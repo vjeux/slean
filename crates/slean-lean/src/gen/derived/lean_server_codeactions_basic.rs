@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Server.instFromJsonCodeActionResolveData.fromJson`.
-pub fn lean_server_inst_from_json_code_action_resolve_data_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
-    except(<lean_types::lean::server::code_actions::basic::CodeActionResolveData as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.instFromJsonCodeActionResolveData.fromJson`.
     pap fn lean_server_inst_from_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonCodeActionResolveData_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_server_inst_from_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::code_actions::basic::CodeActionResolveData>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_from_json_code_action_resolve_data_closure()))
-}
-/// `Lean.Server.instToJsonCodeActionResolveData.toJson`.
-pub fn lean_server_inst_to_json_code_action_resolve_data_to_json(
-        x: lean_types::lean::server::code_actions::basic::CodeActionResolveData) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.instToJsonCodeActionResolveData.toJson`.

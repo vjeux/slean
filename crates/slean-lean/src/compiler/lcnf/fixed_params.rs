@@ -447,11 +447,14 @@ pub mod state_entries {
                     "index out of bounds",
                 )
             });
-            if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(
-                0,
-                &arg,
-                &Arg::fvar(param.fvar_id().clone()),
-            ) && !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(0, &arg, &Arg::erased())
+            if !::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<
+                crate::data::derive_rt::Rt,
+                _,
+            >(0, &arg, &Arg::fvar(param.fvar_id().clone()))
+                && !::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<
+                    crate::data::derive_rt::Rt,
+                    _,
+                >(0, &arg, &Arg::erased())
             {
                 return None;
             }

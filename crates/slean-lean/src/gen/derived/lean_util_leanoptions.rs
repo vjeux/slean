@@ -8,20 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedLeanOption.default`.
-pub fn lean_inst_inhabited_lean_option_default() -> lean_types::lean::util::lean_options::LeanOption {
-    <lean_types::lean::util::lean_options::LeanOption as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLeanOption`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_lean_option() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOption> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOption> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::lean_options::LeanOption>>::mk(
-        <lean_types::lean::util::lean_options::LeanOption as Inhabited>::default_value())
-}
-/// `Lean.instReprLeanOption.repr`.
-pub fn lean_inst_repr_lean_option_repr(x: lean_types::lean::util::lean_options::LeanOption,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprLeanOption.repr`.
     pap fn lean_inst_repr_lean_option_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOption_repr___boxed" / 2;
@@ -30,20 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_lean_option() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOption>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_lean_option_closure()))
-}
-/// `Lean.instInhabitedLeanOptionValue.default`.
-pub fn lean_inst_inhabited_lean_option_value_default() -> lean_types::lean::util::lean_options::LeanOptionValue {
-    <lean_types::lean::util::lean_options::LeanOptionValue as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLeanOptionValue`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_lean_option_value() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptionValue> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptionValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::lean_options::LeanOptionValue>>::mk(
-        <lean_types::lean::util::lean_options::LeanOptionValue as Inhabited>::default_value())
-}
-/// `Lean.instReprLeanOptionValue.repr`.
-pub fn lean_inst_repr_lean_option_value_repr(x: lean_types::lean::util::lean_options::LeanOptionValue,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprLeanOptionValue.repr`.
@@ -76,30 +48,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_lean_options() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptions> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptions> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOptions>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_lean_options_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.LeanOptionValue.ofNat.elim`: an eliminator (its IR's `case`).
-    pub fn lean_lean_option_value_of_nat_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), 2 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.LeanOptionValue.ofString.elim`: an eliminator (its IR's `case`).
-    pub fn lean_lean_option_value_of_string_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), 2 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.LeanOptionValue.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_lean_option_value_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => ([s u8 0]), 2 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.LeanOptionValue.ofBool.elim`: an eliminator (its IR's `case`).
-    pub fn lean_lean_option_value_of_bool_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), 2 => (0), _ => unreachable
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn prod_repr_at_list_repr_at_lean_inst_repr_lean_options_repr_spec_1_spec_1_red_arg<A1: lean_obj::Value>(

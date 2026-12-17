@@ -8,21 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Structural.instInhabitedRecArgInfo.default`.
-pub fn lean_elab_structural_inst_inhabited_rec_arg_info_default() -> lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo {
-    <lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as Inhabited>::default_value()
-}
-/// `Lean.Elab.Structural.instInhabitedRecArgInfo`: its default (a one-field class is its field).
-pub fn lean_elab_structural_inst_inhabited_rec_arg_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>>::mk(
-        <lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as Inhabited>::default_value())
-}
-/// `Lean.Elab.Structural.instReprRecArgInfo.repr`.
-pub fn lean_elab_structural_inst_repr_rec_arg_info_repr(
-        x: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.Structural.instReprRecArgInfo.repr`.
     pap fn lean_elab_structural_inst_repr_rec_arg_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed" / 2;

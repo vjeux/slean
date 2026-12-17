@@ -37,12 +37,6 @@ pub fn lean_lsp_inst_to_json_change_annotation_support() -> lean_types::lean::da
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::ChangeAnnotationSupport> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::ChangeAnnotationSupport>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_change_annotation_support_closure()))
 }
-/// `Lean.Lsp.instFromJsonClientCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_client_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::ClientCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::ClientCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonClientCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonClientCapabilities_fromJson" / 1;
@@ -51,11 +45,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::ClientCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::ClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::ClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_client_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonClientCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_client_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::ClientCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonClientCapabilities.toJson`.
@@ -124,12 +113,6 @@ pub fn lean_lsp_inst_to_json_completion_item_capabilities() -> lean_types::lean:
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::CompletionItemCapabilities> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::CompletionItemCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_completion_item_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonLeanClientCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_lean_client_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::LeanClientCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanClientCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanClientCapabilities_fromJson" / 1;
@@ -138,11 +121,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_lean_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_client_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonLeanClientCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_lean_client_capabilities_to_json(
-        x: &lean_types::lean::data::lsp::capabilities::LeanClientCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonLeanClientCapabilities.toJson`.
@@ -153,12 +131,6 @@ pub fn lean_lsp_inst_to_json_lean_client_capabilities() -> lean_types::lean::dat
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::LeanClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_client_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonLeanServerCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_lean_server_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::LeanServerCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanServerCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_lean_server_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanServerCapabilities_fromJson" / 1;
@@ -167,11 +139,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_lean_server_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_lean_server_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonLeanServerCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_lean_server_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::LeanServerCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonLeanServerCapabilities.toJson`.
@@ -182,12 +149,6 @@ pub fn lean_lsp_inst_to_json_lean_server_capabilities() -> lean_types::lean::dat
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::LeanServerCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_lean_server_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonServerCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_server_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::ServerCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::ServerCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonServerCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_server_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonServerCapabilities_fromJson" / 1;
@@ -196,11 +157,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_server_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::ServerCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::ServerCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::ServerCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_server_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonServerCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_server_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::ServerCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonServerCapabilities.toJson`.
@@ -242,12 +198,6 @@ pub fn lean_lsp_inst_to_json_show_document_client_capabilities() -> lean_types::
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_document_client_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonTextDocumentClientCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_text_document_client_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonTextDocumentClientCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_text_document_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTextDocumentClientCapabilities_fromJson" / 1;
@@ -256,11 +206,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_text_document_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_text_document_client_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonTextDocumentClientCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_text_document_client_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonTextDocumentClientCapabilities.toJson`.
@@ -300,12 +245,6 @@ pub fn lean_lsp_inst_to_json_window_client_capabilities() -> lean_types::lean::d
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::WindowClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::WindowClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_window_client_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonWorkspaceClientCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_workspace_client_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonWorkspaceClientCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_workspace_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWorkspaceClientCapabilities_fromJson" / 1;
@@ -314,11 +253,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_workspace_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_workspace_client_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonWorkspaceClientCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_workspace_client_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonWorkspaceClientCapabilities.toJson`.
@@ -329,12 +263,6 @@ pub fn lean_lsp_inst_to_json_workspace_client_capabilities() -> lean_types::lean
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::capabilities::WorkspaceClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_workspace_client_capabilities_closure()))
 }
-/// `Lean.Lsp.instFromJsonWorkspaceEditClientCapabilities.fromJson`.
-pub fn lean_lsp_inst_from_json_workspace_edit_client_capabilities_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities> {
-    except(<lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonWorkspaceEditClientCapabilities.fromJson`.
     pap fn lean_lsp_inst_from_json_workspace_edit_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWorkspaceEditClientCapabilities_fromJson" / 1;
@@ -343,11 +271,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_workspace_edit_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_workspace_edit_client_capabilities_closure()))
-}
-/// `Lean.Lsp.instToJsonWorkspaceEditClientCapabilities.toJson`.
-pub fn lean_lsp_inst_to_json_workspace_edit_client_capabilities_to_json(
-        x: lean_types::lean::data::lsp::capabilities::WorkspaceEditClientCapabilities) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonWorkspaceEditClientCapabilities.toJson`.

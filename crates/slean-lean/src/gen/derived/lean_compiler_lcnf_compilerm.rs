@@ -8,41 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`.
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context_default() -> lean_types::lean::compiler::lcnf::compiler_m::Context {
-    <lean_types::lean::compiler::lcnf::compiler_m::Context as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::Context>>::mk(
-        <lean_types::lean::compiler::lcnf::compiler_m::Context as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.CompilerM.instInhabitedState.default`.
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state_default() -> lean_types::lean::compiler::lcnf::compiler_m::State {
-    <lean_types::lean::compiler::lcnf::compiler_m::State as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.CompilerM.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::State>>::mk(
-        <lean_types::lean::compiler::lcnf::compiler_m::State as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.instInhabitedNormFVarResult.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result_default() -> lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult {
-    <lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedNormFVarResult`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult>>::mk(
-        <lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.instInhabitedPhase.default`: a scalar constant.
-pub fn lean_compiler_lcnf_inst_inhabited_phase_default() -> u8 {
-    <lean_types::lean::compiler::lcnf::compiler_m::Phase as Inhabited>::default_value() as u8
-}
-/// `Lean.Compiler.LCNF.instInhabitedPhase`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_compiler_lcnf_inst_inhabited_phase() -> u8 {
-    lean_compiler_lcnf_inst_inhabited_phase_default()
-}
 /// `Lean.Compiler.LCNF.instInhabitedCacheExtension`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_inst_inhabited_cache_extension<A3: lean_obj::Value, A4: lean_obj::Value>(_x_3: &A3,
         _x_4: &A4) -> lean_obj::Obj {
@@ -54,45 +19,6 @@ pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_default<A3: lean_obj::V
         _x_4: &A4) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_5
-}
-/// `Lean.Compiler.LCNF.Phase.impure.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_impure_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Compiler.LCNF.Phase.mono.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_mono_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.NormFVarResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_norm_fvar_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => k, _ => unreachable
-}
-/// `Lean.Compiler.LCNF.Phase.base.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_base_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.NormFVarResult.fvar.elim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_norm_fvar_result_fvar_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => k, _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.NormFVarResult.erased.elim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_norm_fvar_result_erased_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => k, _ => unreachable
-}
-/// `Lean.Compiler.LCNF.Phase.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_phase_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 /// `Lean.Compiler.LCNF.instDecidableEqPhase`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_inst_decidable_eq_phase<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,

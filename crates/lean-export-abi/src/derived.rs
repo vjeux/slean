@@ -291,6 +291,18 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         let inst =
             Overrides::named(&o.inst, class).unwrap_or_else(|| format!("{ns}inst{class}{last}"));
         let decl = Overrides::named(&o.decl, class).unwrap_or_else(|| format!("{inst}.{method}"));
+        // `deriving Inhabited` on a private type: its `<inst>.default` is public, but the instance
+        // itself private, in the type's private scope (`_private.M.0.<inst>`).
+        let inst = match head.lean.split_once(".0.") {
+            Some((scope, _))
+                if class == "Inhabited"
+                    && head.lean.starts_with("_private.")
+                    && !inst.starts_with("_private.") =>
+            {
+                format!("{scope}.0.{inst}")
+            }
+            _ => inst,
+        };
         if !type_params.is_empty() {
             let vias = (0..type_params.len()).map(|n| {
                 let n = proc_macro2::Literal::usize_unsuffixed(n);
@@ -1348,6 +1360,28 @@ mod tests {
     /// spec 016 FR69: an object's comparison borrows its arguments; the overrides name the
     /// instance and change how a method takes its value; a parametric type's method takes its type
     /// parameters' instances first and runs at their `Via`s, its instance staying abi-gen's.
+    /// spec 016 FR69: a private type's derived `Inhabited` instance is private, its default
+    /// public (`deriving Inhabited`'s naming), whatever `inst(..)` names the default by.
+    #[test]
+    fn a_private_type_s_inhabited_instance_is_private() {
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_struct("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord")]
+            #[derive(LeanInhabited)]
+            #[lean(inst(Inhabited = "Lake.BuiltinLint.instInhabitedExceptionRecord"))]
+            #[lean(default = ExceptionRecord::mk())]
+            pub struct ExceptionRecord { name: crate::init::prelude::Name }
+        };
+        let e = exports(&item).unwrap();
+        let names: Vec<&str> = e.iter().map(|x| x.lean.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Lake.BuiltinLint.instInhabitedExceptionRecord.default",
+                "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.instInhabitedExceptionRecord",
+            ]
+        );
+    }
+
     /// spec 016 FR69: the ports type Lake's values raw (abi-gen's port blocks give Lake's modules
     /// no views): its derived functions take any value of the representation, read as the type,
     /// and `fromJson?` returns its result with a raw payload.

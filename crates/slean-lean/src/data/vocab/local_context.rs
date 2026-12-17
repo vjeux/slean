@@ -271,7 +271,9 @@ pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
     match d.view() {
         LocalDeclView::Cdecl { .. } => build(Parts { bi, ..parts(&d) }),
         _ => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_local_decl_default(),
+            ::lean_types::lean::local_context::lean_inst_inhabited_local_decl_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.LocalContext",
             "Lean.LocalDecl.setBinderInfo",
             248,

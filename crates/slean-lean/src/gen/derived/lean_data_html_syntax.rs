@@ -8,38 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Html.Syntax.instInhabitedAttrValView.default`.
-pub fn lean_html_syntax_inst_inhabited_attr_val_view_default() -> lean_types::lean::data::html::syntax::AttrValView {
-    <lean_types::lean::data::html::syntax::AttrValView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedAttrValView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_attr_val_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::AttrValView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::AttrValView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::AttrValView>>::mk(
-        <lean_types::lean::data::html::syntax::AttrValView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instInhabitedAttrView.default`.
-pub fn lean_html_syntax_inst_inhabited_attr_view_default() -> lean_types::lean::data::html::syntax::AttrView {
-    <lean_types::lean::data::html::syntax::AttrView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedAttrView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_attr_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::AttrView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::AttrView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::AttrView>>::mk(
-        <lean_types::lean::data::html::syntax::AttrView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instInhabitedContentItemView.default`.
-pub fn lean_html_syntax_inst_inhabited_content_item_view_default() -> lean_types::lean::data::html::syntax::ContentItemView {
-    <lean_types::lean::data::html::syntax::ContentItemView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedContentItemView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_content_item_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ContentItemView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ContentItemView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::ContentItemView>>::mk(
-        <lean_types::lean::data::html::syntax::ContentItemView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instBEqElementView.beq`.
-pub fn lean_html_syntax_inst_beq_element_view_beq(a: &lean_types::lean::data::html::syntax::ElementView,
-        b: &lean_types::lean::data::html::syntax::ElementView) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instBEqElementView.beq`.
     pap fn lean_html_syntax_inst_beq_element_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqElementView_beq___boxed" / 2;
@@ -48,20 +16,6 @@ lean_obj::import! {
 pub fn lean_html_syntax_inst_beq_element_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_element_view_closure()))
-}
-/// `Lean.Html.Syntax.instInhabitedElementView.default`.
-pub fn lean_html_syntax_inst_inhabited_element_view_default() -> lean_types::lean::data::html::syntax::ElementView {
-    <lean_types::lean::data::html::syntax::ElementView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedElementView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_element_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ElementView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
-        <lean_types::lean::data::html::syntax::ElementView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instReprElementView.repr`.
-pub fn lean_html_syntax_inst_repr_element_view_repr(x: lean_types::lean::data::html::syntax::ElementView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instReprElementView.repr`.
@@ -72,26 +26,6 @@ pub fn lean_html_syntax_inst_repr_element_view() -> lean_types::init::data::repr
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_element_view_closure()))
 }
-/// `Lean.Html.Syntax.instBEqInterpView.beq`.
-pub fn lean_html_syntax_inst_beq_interp_view_beq<P0>(_p0: P0, a: &lean_types::lean::data::html::syntax::InterpView,
-        b: &lean_types::lean::data::html::syntax::InterpView) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Html.Syntax.instInhabitedInterpView.default`.
-pub fn lean_html_syntax_inst_inhabited_interp_view_default<P0>(_p0: P0,
-        ) -> lean_types::lean::data::html::syntax::InterpView {
-    <lean_types::lean::data::html::syntax::InterpView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instReprInterpView.repr`.
-pub fn lean_html_syntax_inst_repr_interp_view_repr<P0>(_p0: P0, x: lean_types::lean::data::html::syntax::InterpView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-/// `Lean.Html.Syntax.instBEqTagView.beq`.
-pub fn lean_html_syntax_inst_beq_tag_view_beq(a: &lean_types::lean::data::html::syntax::TagView,
-        b: &lean_types::lean::data::html::syntax::TagView) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instBEqTagView.beq`.
     pap fn lean_html_syntax_inst_beq_tag_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTagView_beq___boxed" / 2;
@@ -100,20 +34,6 @@ lean_obj::import! {
 pub fn lean_html_syntax_inst_beq_tag_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TagView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_tag_view_closure()))
-}
-/// `Lean.Html.Syntax.instInhabitedTagView.default`.
-pub fn lean_html_syntax_inst_inhabited_tag_view_default() -> lean_types::lean::data::html::syntax::TagView {
-    <lean_types::lean::data::html::syntax::TagView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedTagView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_tag_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TagView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TagView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::TagView>>::mk(
-        <lean_types::lean::data::html::syntax::TagView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instReprTagView.repr`.
-pub fn lean_html_syntax_inst_repr_tag_view_repr(x: lean_types::lean::data::html::syntax::TagView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instReprTagView.repr`.
@@ -161,11 +81,6 @@ pub fn lean_html_syntax_inst_repr_text_comments_view() -> lean_types::init::data
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_text_comments_view_closure()))
 }
-/// `Lean.Html.Syntax.instBEqValAttrView.beq`.
-pub fn lean_html_syntax_inst_beq_val_attr_view_beq(a: &lean_types::lean::data::html::syntax::ValAttrView,
-        b: &lean_types::lean::data::html::syntax::ValAttrView) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instBEqValAttrView.beq`.
     pap fn lean_html_syntax_inst_beq_val_attr_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed" / 2;
@@ -174,20 +89,6 @@ lean_obj::import! {
 pub fn lean_html_syntax_inst_beq_val_attr_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_val_attr_view_closure()))
-}
-/// `Lean.Html.Syntax.instInhabitedValAttrView.default`.
-pub fn lean_html_syntax_inst_inhabited_val_attr_view_default() -> lean_types::lean::data::html::syntax::ValAttrView {
-    <lean_types::lean::data::html::syntax::ValAttrView as Inhabited>::default_value()
-}
-/// `Lean.Html.Syntax.instInhabitedValAttrView`: its default (a one-field class is its field).
-pub fn lean_html_syntax_inst_inhabited_val_attr_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ValAttrView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
-        <lean_types::lean::data::html::syntax::ValAttrView as Inhabited>::default_value())
-}
-/// `Lean.Html.Syntax.instReprValAttrView.repr`.
-pub fn lean_html_syntax_inst_repr_val_attr_view_repr(x: lean_types::lean::data::html::syntax::ValAttrView,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Html.Syntax.instReprValAttrView.repr`.
@@ -202,87 +103,6 @@ pub fn lean_html_syntax_inst_repr_val_attr_view() -> lean_types::init::data::rep
 pub fn lean_html_syntax_inst_inhabited_interp_view<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTINHABITEDINTERPVIEW_DEFAULT___CLOSED__0.get().clone();
     x_2
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.ContentItemView.textComments.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_content_item_view_text_comments_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.ContentItemView.element.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_content_item_view_element_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.AttrView.val.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_attr_view_val_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.AttrView.interp.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_attr_view_interp_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.ContentItemView.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_content_item_view_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-/// `Lean.Html.Syntax.AttrValView.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_html_syntax_attr_val_view_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
-        x_3: A3, x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_6
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.AttrView.bool.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_attr_view_bool_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-/// `Lean.Html.Syntax.AttrValView.interp.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_html_syntax_attr_val_view_interp_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.Html.Syntax.AttrValView.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_html_syntax_attr_val_view_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.ContentItemView.interp.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_content_item_view_interp_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.Syntax.AttrView.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_html_syntax_attr_view_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), 2 => ([s u8 0] [o 0]), _ => unreachable
 }
 /// `Lean.Html.Syntax.instBEqAttrValView`, from its IR.
 pub fn lean_html_syntax_inst_beq_attr_val_view() -> lean_obj::Obj {

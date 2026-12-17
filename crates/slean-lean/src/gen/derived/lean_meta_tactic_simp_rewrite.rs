@@ -8,32 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Simp.DischargeResult.proved.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_simp_discharge_result_proved_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Simp.DischargeResult.maxDepth.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_simp_discharge_result_max_depth_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Simp.DischargeResult.notProved.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_simp_discharge_result_not_proved_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Simp.DischargeResult.failedAssign.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_simp_discharge_result_failed_assign_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Simp.DischargeResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_simp_discharge_result_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
 /// `Lean.Meta.Simp.DischargeResult.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_simp_discharge_result_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

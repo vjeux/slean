@@ -37,12 +37,6 @@ pub fn lean_lsp_inst_to_json_message_action_item() -> lean_types::lean::data::js
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::MessageActionItem> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::MessageActionItem>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_message_action_item_closure()))
 }
-/// `Lean.Lsp.instFromJsonShowMessageParams.fromJson`.
-pub fn lean_lsp_inst_from_json_show_message_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::window::ShowMessageParams> {
-    except(<lean_types::lean::data::lsp::window::ShowMessageParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonShowMessageParams.fromJson`.
     pap fn lean_lsp_inst_from_json_show_message_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonShowMessageParams_fromJson" / 1;
@@ -51,11 +45,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_show_message_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::ShowMessageParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_show_message_params_closure()))
-}
-/// `Lean.Lsp.instToJsonShowMessageParams.toJson`.
-pub fn lean_lsp_inst_to_json_show_message_params_to_json(
-        x: &lean_types::lean::data::lsp::window::ShowMessageParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonShowMessageParams.toJson`.
@@ -66,12 +55,6 @@ pub fn lean_lsp_inst_to_json_show_message_params() -> lean_types::lean::data::js
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::ShowMessageParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_message_params_closure()))
 }
-/// `Lean.Lsp.instFromJsonShowMessageRequestParams.fromJson`.
-pub fn lean_lsp_inst_from_json_show_message_request_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::window::ShowMessageRequestParams> {
-    except(<lean_types::lean::data::lsp::window::ShowMessageRequestParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonShowMessageRequestParams.fromJson`.
     pap fn lean_lsp_inst_from_json_show_message_request_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonShowMessageRequestParams_fromJson" / 1;
@@ -81,11 +64,6 @@ pub fn lean_lsp_inst_from_json_show_message_request_params() -> lean_types::lean
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::ShowMessageRequestParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_show_message_request_params_closure()))
 }
-/// `Lean.Lsp.instToJsonShowMessageRequestParams.toJson`.
-pub fn lean_lsp_inst_to_json_show_message_request_params_to_json(
-        x: lean_types::lean::data::lsp::window::ShowMessageRequestParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonShowMessageRequestParams.toJson`.
     pap fn lean_lsp_inst_to_json_show_message_request_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonShowMessageRequestParams_toJson" / 1;
@@ -94,31 +72,5 @@ lean_obj::import! {
 pub fn lean_lsp_inst_to_json_show_message_request_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::ShowMessageRequestParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_message_request_params_closure()))
-}
-/// `Lean.Lsp.MessageType.info.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_message_type_info_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Lsp.MessageType.error.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_message_type_error_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Lsp.MessageType.log.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_message_type_log_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Lsp.MessageType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_message_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Lsp.MessageType.warning.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_message_type_warning_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

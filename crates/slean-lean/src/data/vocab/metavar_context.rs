@@ -51,7 +51,9 @@ fn get_decl_or_default(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
     match find_decl(mctx, m) {
         Some(d) => d,
         None => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_metavar_decl_default(),
+            ::lean_types::lean::metavar_context::lean_inst_inhabited_metavar_decl_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.MetavarContext",
             "Lean.MetavarContext.getDecl",
             521,
@@ -69,7 +71,9 @@ fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMet
     match mctx.l_decls().find(m) {
         Some(d) => d.clone(),
         None => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_level_metavar_decl_default(),
+            ::lean_types::lean::metavar_context::lean_inst_inhabited_level_metavar_decl_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.MetavarContext",
             "Lean.MetavarContext.getLevelDecl",
             508,

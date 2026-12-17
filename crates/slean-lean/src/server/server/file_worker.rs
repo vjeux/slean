@@ -2787,7 +2787,7 @@ pub mod setup {
             LArray::from_vec(diags),
             LOption::none(),
         );
-        let j = crate::derived::lean_lsp_inst_to_json_publish_diagnostics_params_to_json(
+        let j = ::lean_types::lean::data::lsp::diagnostics::lean_lsp_inst_to_json_publish_diagnostics_params_to_json::<crate::data::derive_rt::Rt>(
             n.param().clone(),
         );
         send(chan_out, notification_message(n.method().clone(), j));

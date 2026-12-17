@@ -8,24 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Server.instInhabitedModuleImport.default`.
-pub fn lean_server_inst_inhabited_module_import_default() -> lean_types::lean::server::references::ModuleImport {
-    <lean_types::lean::server::references::ModuleImport as Inhabited>::default_value()
-}
-/// `Lean.Server.instInhabitedModuleImport`: its default (a one-field class is its field).
-pub fn lean_server_inst_inhabited_module_import() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::references::ModuleImport>>::mk(
-        <lean_types::lean::server::references::ModuleImport as Inhabited>::default_value())
-}
-/// `Lean.Server.instInhabitedReferences.default`.
-pub fn lean_server_inst_inhabited_references_default() -> lean_types::lean::server::references::References {
-    <lean_types::lean::server::references::References as Inhabited>::default_value()
-}
-/// `Lean.Server.instInhabitedReferences`: its default (a one-field class is its field).
-pub fn lean_server_inst_inhabited_references() -> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::References> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::server::references::References> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::references::References>>::mk(
-        <lean_types::lean::server::references::References as Inhabited>::default_value())
-}
 /// `Lean.Server.instFromJsonIlean`, from its IR.
 pub fn lean_server_inst_from_json_ilean() -> lean_obj::Obj {
     K_L_LEAN_SERVER_INSTFROMJSONILEAN.get().clone()

@@ -80,7 +80,10 @@ pub fn read_response_as(
         let m = read_lsp_message(stdout(child)?)?;
         match m.view() {
             MessageView::Response { id, result } => {
-                if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(id, &expected_id) {
+                if !::lean_types::lean::data::json_rpc::lean_json_rpc_inst_beq_request_id_beq::<
+                    crate::data::derive_rt::Rt,
+                >(id, &expected_id)
+                {
                     return Err(user_error(format!(
                         "Expected id {}, got id {}",
                         request_id_string(&expected_id),
@@ -172,7 +175,10 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
                 }
                 continue;
             }
-            if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(rid, &id()) {
+            if !::lean_types::lean::data::json_rpc::lean_json_rpc_inst_beq_request_id_beq::<
+                crate::data::derive_rt::Rt,
+            >(rid, &id())
+            {
                 return Err(user_error(format!(
                     "Expected id {}, got id {}",
                     request_no,
@@ -229,7 +235,9 @@ fn num_id(n: &Nat) -> RequestID {
 }
 
 fn same_id(a: &RequestID, b: &RequestID) -> bool {
-    crate::derived::lean_json_rpc_inst_beq_request_id_beq(a, b)
+    ::lean_types::lean::data::json_rpc::lean_json_rpc_inst_beq_request_id_beq::<
+        crate::data::derive_rt::Rt,
+    >(a, b)
 }
 
 /// `writeRequest ⟨id, method, param⟩` with `param`'s `ToJson` instance.

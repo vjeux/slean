@@ -282,11 +282,19 @@ impl Replay<'_> {
                 (
                     Some(ConstantInfoView::CtorInfo { val: a }),
                     Some(ConstantInfoView::CtorInfo { val: b }),
-                ) if !recursors => Some(crate::derived::lean_inst_beq_constructor_val_beq(a, b)),
+                ) if !recursors => Some(
+                    ::lean_types::lean::declaration::lean_inst_beq_constructor_val_beq::<
+                        crate::data::derive_rt::Rt,
+                    >(a, b),
+                ),
                 (
                     Some(ConstantInfoView::RecInfo { val: a }),
                     Some(ConstantInfoView::RecInfo { val: b }),
-                ) if recursors => Some(crate::derived::lean_inst_beq_recursor_val_beq(a, b)),
+                ) if recursors => Some(
+                    ::lean_types::lean::declaration::lean_inst_beq_recursor_val_beq::<
+                        crate::data::derive_rt::Rt,
+                    >(a, b),
+                ),
                 _ => None,
             };
             match ok {

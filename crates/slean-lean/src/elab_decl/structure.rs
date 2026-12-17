@@ -3947,7 +3947,9 @@ fn with_parent_k(
             sfn,
             " is ",
             crate::data::vocab::message::message_of_format(
-                crate::derived::lean_inst_repr_binder_info_repr(
+                ::lean_types::lean::expr::lean_inst_repr_binder_info_repr::<
+                    crate::data::derive_rt::Rt,
+                >(
                     lean_types::lean::expr::BinderInfo::from_repr(binfo as u8),
                     &lean_obj::Nat::from_u64(0),
                 )

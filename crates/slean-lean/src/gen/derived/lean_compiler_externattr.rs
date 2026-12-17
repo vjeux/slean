@@ -44,11 +44,6 @@ pub fn lean_inst_inhabited_extern_attr_data() -> lean_types::init::prelude::Inha
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value())
 }
-/// `Lean.instBEqExternEntry.beq`.
-pub fn lean_inst_beq_extern_entry_beq(a: &lean_types::lean::compiler::extern_attr::ExternEntry,
-        b: &lean_types::lean::compiler::extern_attr::ExternEntry) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqExternEntry.beq`.
     pap fn lean_inst_beq_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternEntry_beq___boxed" / 2;
@@ -58,10 +53,6 @@ pub fn lean_inst_beq_extern_entry() -> lean_types::init::prelude::BEq<lean_types
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_extern_entry_closure()))
 }
-/// `Lean.instHashableExternEntry.hash`.
-pub fn lean_inst_hashable_extern_entry_hash(x: &lean_types::lean::compiler::extern_attr::ExternEntry) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableExternEntry.hash`.
     pap fn lean_inst_hashable_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternEntry_hash___boxed" / 1;
@@ -70,35 +61,5 @@ lean_obj::import! {
 pub fn lean_inst_hashable_extern_entry() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_extern_entry_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.ExternEntry.opaque.elim`: an eliminator (its IR's `case`).
-    pub fn lean_extern_entry_opaque_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 3 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.ExternEntry.standard.elim`: an eliminator (its IR's `case`).
-    pub fn lean_extern_entry_standard_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 3 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.ExternEntry.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_extern_entry_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 3 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.ExternEntry.inline.elim`: an eliminator (its IR's `case`).
-    pub fn lean_extern_entry_inline_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 3 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.ExternEntry.adhoc.elim`: an eliminator (its IR's `case`).
-    pub fn lean_extern_entry_adhoc_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 3 => k, _ => (0, 1)
 }
 }

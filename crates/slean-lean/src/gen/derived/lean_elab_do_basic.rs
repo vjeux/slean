@@ -8,23 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Do.instInhabitedDoElemContKind.default`: a scalar constant.
-pub fn lean_elab_do_inst_inhabited_do_elem_cont_kind_default() -> u8 {
-    <lean_types::lean::elab::r#do::basic::DoElemContKind as Inhabited>::default_value() as u8
-}
-/// `Lean.Elab.Do.instInhabitedDoElemContKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_elab_do_inst_inhabited_do_elem_cont_kind() -> u8 {
-    lean_elab_do_inst_inhabited_do_elem_cont_kind_default()
-}
-/// `Lean.Elab.Do.instInhabitedMutVar.default`.
-pub fn lean_elab_do_inst_inhabited_mut_var_default() -> lean_types::lean::elab::r#do::basic::MutVar {
-    <lean_types::lean::elab::r#do::basic::MutVar as Inhabited>::default_value()
-}
-/// `Lean.Elab.Do.instInhabitedMutVar`: its default (a one-field class is its field).
-pub fn lean_elab_do_inst_inhabited_mut_var() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::basic::MutVar> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::basic::MutVar> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::r#do::basic::MutVar>>::mk(
-        <lean_types::lean::elab::r#do::basic::MutVar as Inhabited>::default_value())
-}
 /// `Lean.Elab.Do.instInhabitedDoElemCont.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_elab_do_inst_inhabited_do_elem_cont_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj,
@@ -65,42 +48,5 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_1(_x_1: &lean_obj::Obj, _x
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_2(x_1: lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     x_2
-}
-/// `Lean.Elab.Do.DoElemContKind.duplicable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_do_elem_cont_kind_duplicable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.Do.CodeLiveness.alive.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_code_liveness_alive_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.Do.DoElemContKind.nonDuplicable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_do_elem_cont_kind_non_duplicable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.Do.CodeLiveness.deadSyntactically.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_code_liveness_dead_syntactically_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.Do.CodeLiveness.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_code_liveness_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Elab.Do.CodeLiveness.deadSemantically.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_code_liveness_dead_semantically_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.Do.DoElemContKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_do_do_elem_cont_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 }

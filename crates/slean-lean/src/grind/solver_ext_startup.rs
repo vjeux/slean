@@ -27,7 +27,7 @@ lean_obj::import! {
 
 /// `builtin_initialize ringExt : SolverExtension State ← registerSolverExtension (return {})`.
 pub fn init_fn_ring_ext() -> Result<SolverExtension<Obj>, IoError> {
-    let s = crate::derived::lean_meta_grind_arith_comm_ring_inst_inhabited_state_default();
+    let s = ::lean_types::lean::meta::tactic::grind::arith::comm_ring::types::lean_meta_grind_arith_comm_ring_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
     crate::grind::types_solvers::register_solver_extension(
         comm_ring_mk_initial(s.into_obj()).into_obj(),
     )
@@ -35,7 +35,7 @@ pub fn init_fn_ring_ext() -> Result<SolverExtension<Obj>, IoError> {
 
 /// `builtin_initialize cutsatExt : SolverExtension State ← registerSolverExtension (return {})`.
 pub fn init_fn_cutsat_ext() -> Result<SolverExtension<Obj>, IoError> {
-    let s = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state_default();
+    let s = ::lean_types::lean::meta::tactic::grind::arith::cutsat::types::lean_meta_grind_arith_cutsat_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
     crate::grind::types_solvers::register_solver_extension(
         cutsat_mk_initial(s.into_obj()).into_obj(),
     )
@@ -43,7 +43,7 @@ pub fn init_fn_cutsat_ext() -> Result<SolverExtension<Obj>, IoError> {
 
 /// `builtin_initialize linearExt : SolverExtension State ← registerSolverExtension (return {})`.
 pub fn init_fn_linear_ext() -> Result<SolverExtension<Obj>, IoError> {
-    let s = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_state_default();
+    let s = ::lean_types::lean::meta::tactic::grind::arith::linear::types::lean_meta_grind_arith_linear_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
     crate::grind::types_solvers::register_solver_extension(
         linear_mk_initial(s.into_obj()).into_obj(),
     )

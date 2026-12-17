@@ -8,63 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.Toml.instInhabitedValue.default`.
-pub fn lake_toml_inst_inhabited_value_default() -> lean_types::lake::toml::data::value::Value {
-    <lean_types::lake::toml::data::value::Value as Inhabited>::default_value()
-}
-/// `Lake.Toml.instInhabitedValue`: its default (a one-field class is its field).
-pub fn lake_toml_inst_inhabited_value() -> lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::value::Value> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::data::value::Value> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::data::value::Value>>::mk(
-        <lean_types::lake::toml::data::value::Value as Inhabited>::default_value())
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.table'.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_table_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.float.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_float_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.array.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_array_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.boolean.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_boolean_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.dateTime.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_date_time_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.string.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_string_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.integer.elim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_integer_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lake.Toml.Value.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lake_toml_value_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    1 => (0, 1), 2 => ([o 0] [b f64 f64 0]), 3 => ([o 0] [s u8 0]), _ => (0, 1)
-}
 /// `Lake.Toml.instBEqValue`, from its IR.
 pub fn lake_toml_inst_beq_value() -> lean_obj::Obj {
     K_L_LAKE_TOML_INSTBEQVALUE.get().clone()

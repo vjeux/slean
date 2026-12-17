@@ -301,7 +301,7 @@ use lean_types::lean::data::json::basic::Json;
 /// `instToJsonCodeActionResolveData.toJson x`: the derived instance, which stays compiled
 /// (derived instances come from lean-derive, never hand ports: PORTING.md).
 pub fn code_action_resolve_data_to_json(x: &CodeActionResolveData) -> Json {
-    crate::derived::lean_server_inst_to_json_code_action_resolve_data_to_json(x.clone())
+    ::lean_types::lean::server::code_actions::basic::lean_server_inst_to_json_code_action_resolve_data_to_json::<crate::data::derive_rt::Rt>(x.clone())
 }
 
 /// The compiled entries.

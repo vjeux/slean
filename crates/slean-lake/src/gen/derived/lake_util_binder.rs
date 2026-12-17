@@ -8,21 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedBinderSyntaxView.default`.
-pub fn lake_inst_inhabited_binder_syntax_view_default() -> lean_types::lake::util::binder::BinderSyntaxView {
-    <lean_types::lake::util::binder::BinderSyntaxView as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedBinderSyntaxView`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_binder_syntax_view() -> lean_types::init::prelude::Inhabited<lean_types::lake::util::binder::BinderSyntaxView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::util::binder::BinderSyntaxView> as lean_types::init::prelude::InhabitedApi<lean_types::lake::util::binder::BinderSyntaxView>>::mk(
-        <lean_types::lake::util::binder::BinderSyntaxView as Inhabited>::default_value())
-}
-/// `Lake.instReprBinderSyntaxView.repr`.
-pub fn lake_inst_repr_binder_syntax_view_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::util::binder::BinderSyntaxView as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprBinderSyntaxView.repr`.
     pap fn lake_inst_repr_binder_syntax_view_closure() -> lean_obj::closure::Closure = "l_Lake_instReprBinderSyntaxView_repr___boxed" / 2;

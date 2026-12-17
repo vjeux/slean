@@ -614,7 +614,7 @@ pub fn infer_rec_arg_pos(
                             let f = array_repr(
                             infos
                                 .iter()
-                                .map(|r| crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr(r.clone(), &Nat::small(0)))
+                                .map(|r| ::lean_types::lean::elab::pre_definition::structural::rec_arg_info::lean_elab_structural_inst_repr_rec_arg_info_repr::<crate::data::derive_rt::Rt>(r.clone(), &Nat::small(0)))
                                 .collect(),
                         );
                             c(

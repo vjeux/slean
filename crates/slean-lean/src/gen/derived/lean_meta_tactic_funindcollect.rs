@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.FunInd.instBEqCall.beq`.
-pub fn lean_meta_fun_ind_inst_beq_call_beq(a: &lean_types::lean::meta::tactic::fun_ind_collect::Call,
-        b: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.FunInd.instBEqCall.beq`.
     pap fn lean_meta_fun_ind_inst_beq_call_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_FunInd_instBEqCall_beq___boxed" / 2;
@@ -21,10 +16,6 @@ lean_obj::import! {
 pub fn lean_meta_fun_ind_inst_beq_call() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::fun_ind_collect::Call>>::mk(
         lean_obj::Value::into_obj(lean_meta_fun_ind_inst_beq_call_closure()))
-}
-/// `Lean.Meta.FunInd.instHashableCall.hash`.
-pub fn lean_meta_fun_ind_inst_hashable_call_hash(x: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.FunInd.instHashableCall.hash`.

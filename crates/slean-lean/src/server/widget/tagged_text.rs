@@ -148,14 +148,20 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
             .rpc_encode()
             .clone();
         let (t, st) = map_state_m(&Closure::from_obj(enc), TT::cast_ref(&t), st);
-        let j = crate::derived::lean_widget_inst_to_json_tagged_text_to_json(
-            lean_types::lean::data::json::from_to_json::basic::ToJson::<Obj>::from_obj(
-                crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
-                    .get()
-                    .clone()
-                    .into_obj(),
+        let j = ::lean_obj::Value::into_obj(
+            ::lean_types::lean::widget::tagged_text::lean_widget_inst_to_json_tagged_text_to_json::<
+                crate::data::derive_rt::Rt,
+                _,
+                _,
+            >(
+                lean_types::lean::data::json::from_to_json::basic::ToJson::<Obj>::from_obj(
+                    crate::lean_globals::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                t,
             ),
-            t,
         );
         Prod::<Obj, Obj>::new(j.into_obj(), st).into_obj()
     });
@@ -163,7 +169,7 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         let parsed = lean_types::init::prelude::Except::<LString, Obj>::from_obj(
-            crate::derived::lean_widget_inst_from_json_tagged_text_from_json(
+            ::lean_obj::Value::into_obj(::lean_types::lean::widget::tagged_text::lean_widget_inst_from_json_tagged_text_from_json::<crate::data::derive_rt::Rt, _, _>(
                 lean_types::lean::data::json::from_to_json::basic::FromJson::<Obj>::from_obj(
                     crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
                         .get()
@@ -171,7 +177,7 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
                         .into_obj(),
                 ),
                 Json::from_obj(j),
-            ),
+            )),
         );
         let t = match parsed.view() {
             ExceptView::Ok { a0 } => TT::from_obj(a0.clone().into_obj()),

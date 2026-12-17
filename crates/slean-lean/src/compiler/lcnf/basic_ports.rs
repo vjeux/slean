@@ -1972,12 +1972,18 @@ pub mod entries {
         let p = pu as u8;
         let args_eq = |a: &LArray<Arg>, b: &LArray<Arg>| {
             arrays_eq(a, b, |x, y| {
-                crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(p, x, y)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<
+                    crate::data::derive_rt::Rt,
+                    _,
+                >(p, x, y)
             })
         };
         match (c1.view(), c2.view()) {
             (CodeView::Let { decl: d1, k: k1 }, CodeView::Let { decl: d2, k: k2 }) => {
-                crate::derived::lean_compiler_lcnf_inst_beq_let_decl_beq(p, d1, d2)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_let_decl_beq::<
+                    crate::data::derive_rt::Rt,
+                    _,
+                >(p, d1, d2)
                     && eq_imp(pu, k1, k2)
             }
             (CodeView::Fun { decl: d1, k: k1 }, CodeView::Fun { decl: d2, k: k2 })
@@ -2012,12 +2018,13 @@ pub mod entries {
                     y: y2,
                     k: k2,
                 },
-            ) => {
-                v1.key_eq(v2)
-                    && i1 == i2
-                    && crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(p, y1, y2)
-                    && eq_imp(pu, k1, k2)
-            }
+            ) => v1.key_eq(v2)
+                && i1 == i2
+                && ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<
+                    crate::data::derive_rt::Rt,
+                    _,
+                >(p, y1, y2)
+                && eq_imp(pu, k1, k2),
             (
                 CodeView::Uset {
                     fvar_id: v1,
@@ -2126,7 +2133,10 @@ pub mod entries {
         d1.fvar_id().key_eq(d2.fvar_id())
             && d1.binder_name().key_eq(d2.binder_name())
             && arrays_eq(d1.params(), d2.params(), |x, y| {
-                crate::derived::lean_compiler_lcnf_inst_beq_param_beq(p, x, y)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_param_beq::<
+                    crate::data::derive_rt::Rt,
+                    _,
+                >(p, x, y)
             })
             && slean_leanobj::expr_eq::expr_eqv(d1.r#type(), d2.r#type())
             && eq_imp(pu, d1.value(), d2.value())
@@ -2159,12 +2169,14 @@ pub mod entries {
             ) => {
                 c1.key_eq(c2)
                     && arrays_eq(ps1, ps2, |x, y| {
-                        crate::derived::lean_compiler_lcnf_inst_beq_param_beq(p, x, y)
+                        ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_param_beq::<crate::data::derive_rt::Rt, _>(p, x, y)
                     })
                     && eq_imp(pu, k1, k2)
             }
             (AltView::CtorAlt { info: i1, code: k1 }, AltView::CtorAlt { info: i2, code: k2 }) => {
-                crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq(i1, i2)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
+                    crate::data::derive_rt::Rt,
+                >(i1, i2)
                     && eq_imp(pu, k1, k2)
             }
             _ => false,

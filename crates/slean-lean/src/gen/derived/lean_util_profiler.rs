@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Firefox.instFromJsonCategory.fromJson`.
-pub fn lean_firefox_inst_from_json_category_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::Category> {
-    except(<lean_types::lean::util::profiler::Category as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonCategory.fromJson`.
     pap fn lean_firefox_inst_from_json_category_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonCategory_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_category() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::Category>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_category_closure()))
-}
-/// `Lean.Firefox.instToJsonCategory.toJson`.
-pub fn lean_firefox_inst_to_json_category_to_json(
-        x: lean_types::lean::util::profiler::Category) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonCategory.toJson`.
@@ -37,12 +26,6 @@ pub fn lean_firefox_inst_to_json_category() -> lean_types::lean::data::json::fro
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::Category>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_category_closure()))
 }
-/// `Lean.Firefox.instFromJsonFrameTable.fromJson`.
-pub fn lean_firefox_inst_from_json_frame_table_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::FrameTable> {
-    except(<lean_types::lean::util::profiler::FrameTable as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonFrameTable.fromJson`.
     pap fn lean_firefox_inst_from_json_frame_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFrameTable_fromJson" / 1;
@@ -51,20 +34,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_frame_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_frame_table_closure()))
-}
-/// `Lean.Firefox.instInhabitedFrameTable.default`.
-pub fn lean_firefox_inst_inhabited_frame_table_default() -> lean_types::lean::util::profiler::FrameTable {
-    <lean_types::lean::util::profiler::FrameTable as Inhabited>::default_value()
-}
-/// `Lean.Firefox.instInhabitedFrameTable`: its default (a one-field class is its field).
-pub fn lean_firefox_inst_inhabited_frame_table() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::util::profiler::FrameTable> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::profiler::FrameTable>>::mk(
-        <lean_types::lean::util::profiler::FrameTable as Inhabited>::default_value())
-}
-/// `Lean.Firefox.instToJsonFrameTable.toJson`.
-pub fn lean_firefox_inst_to_json_frame_table_to_json(
-        x: lean_types::lean::util::profiler::FrameTable) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonFrameTable.toJson`.
@@ -75,12 +44,6 @@ pub fn lean_firefox_inst_to_json_frame_table() -> lean_types::lean::data::json::
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_frame_table_closure()))
 }
-/// `Lean.Firefox.instFromJsonFuncTable.fromJson`.
-pub fn lean_firefox_inst_from_json_func_table_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::FuncTable> {
-    except(<lean_types::lean::util::profiler::FuncTable as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonFuncTable.fromJson`.
     pap fn lean_firefox_inst_from_json_func_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFuncTable_fromJson" / 1;
@@ -89,11 +52,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_func_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FuncTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_func_table_closure()))
-}
-/// `Lean.Firefox.instToJsonFuncTable.toJson`.
-pub fn lean_firefox_inst_to_json_func_table_to_json(
-        x: lean_types::lean::util::profiler::FuncTable) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonFuncTable.toJson`.
@@ -112,12 +70,6 @@ pub fn lean_firefox_inst_inhabited_milliseconds_default() -> f64 {
 pub fn lean_firefox_inst_inhabited_milliseconds() -> f64 {
     lean_firefox_inst_inhabited_milliseconds_default()
 }
-/// `Lean.Firefox.instFromJsonRawMarkerTable.fromJson`.
-pub fn lean_firefox_inst_from_json_raw_marker_table_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::RawMarkerTable> {
-    except(<lean_types::lean::util::profiler::RawMarkerTable as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonRawMarkerTable.fromJson`.
     pap fn lean_firefox_inst_from_json_raw_marker_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson" / 1;
@@ -126,11 +78,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_raw_marker_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_raw_marker_table_closure()))
-}
-/// `Lean.Firefox.instToJsonRawMarkerTable.toJson`.
-pub fn lean_firefox_inst_to_json_raw_marker_table_to_json(
-        x: lean_types::lean::util::profiler::RawMarkerTable) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonRawMarkerTable.toJson`.
@@ -141,12 +88,6 @@ pub fn lean_firefox_inst_to_json_raw_marker_table() -> lean_types::lean::data::j
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_raw_marker_table_closure()))
 }
-/// `Lean.Firefox.instFromJsonResourceTable.fromJson`.
-pub fn lean_firefox_inst_from_json_resource_table_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::ResourceTable> {
-    except(<lean_types::lean::util::profiler::ResourceTable as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonResourceTable.fromJson`.
     pap fn lean_firefox_inst_from_json_resource_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonResourceTable_fromJson" / 1;
@@ -155,11 +96,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_resource_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_resource_table_closure()))
-}
-/// `Lean.Firefox.instToJsonResourceTable.toJson`.
-pub fn lean_firefox_inst_to_json_resource_table_to_json(
-        x: lean_types::lean::util::profiler::ResourceTable) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonResourceTable.toJson`.
@@ -170,12 +106,6 @@ pub fn lean_firefox_inst_to_json_resource_table() -> lean_types::lean::data::jso
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_resource_table_closure()))
 }
-/// `Lean.Firefox.instFromJsonSampleUnits.fromJson`.
-pub fn lean_firefox_inst_from_json_sample_units_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::SampleUnits> {
-    except(<lean_types::lean::util::profiler::SampleUnits as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonSampleUnits.fromJson`.
     pap fn lean_firefox_inst_from_json_sample_units_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonSampleUnits_fromJson" / 1;
@@ -184,11 +114,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_sample_units() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_sample_units_closure()))
-}
-/// `Lean.Firefox.instToJsonSampleUnits.toJson`.
-pub fn lean_firefox_inst_to_json_sample_units_to_json(
-        x: &lean_types::lean::util::profiler::SampleUnits) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonSampleUnits.toJson`.
@@ -199,12 +124,6 @@ pub fn lean_firefox_inst_to_json_sample_units() -> lean_types::lean::data::json:
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_sample_units_closure()))
 }
-/// `Lean.Firefox.instFromJsonStackTable.fromJson`.
-pub fn lean_firefox_inst_from_json_stack_table_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::util::profiler::StackTable> {
-    except(<lean_types::lean::util::profiler::StackTable as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instFromJsonStackTable.fromJson`.
     pap fn lean_firefox_inst_from_json_stack_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonStackTable_fromJson" / 1;
@@ -213,11 +132,6 @@ lean_obj::import! {
 pub fn lean_firefox_inst_from_json_stack_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::StackTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_stack_table_closure()))
-}
-/// `Lean.Firefox.instToJsonStackTable.toJson`.
-pub fn lean_firefox_inst_to_json_stack_table_to_json(
-        x: lean_types::lean::util::profiler::StackTable) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Firefox.instToJsonStackTable.toJson`.

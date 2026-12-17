@@ -351,7 +351,9 @@ pub fn diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<LBool> 
         return Ok(LBool::Undef);
     };
     Ok(to_lbool(
-        !slean_init::derived::inst_decidable_eq_rat_dec_eq(&v, &rat::of_int(Int::from_i64(0))),
+        !::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
+            crate::data::derive_rt::Rt,
+        >(&v, &rat::of_int(Int::from_i64(0))),
     ))
 }
 

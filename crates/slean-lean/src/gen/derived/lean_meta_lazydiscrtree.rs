@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.LazyDiscrTree.instBEqKey.beq`.
-pub fn lean_meta_lazy_discr_tree_inst_beq_key_beq(a: &lean_types::lean::meta::lazy_discr_tree::Key,
-        b: &lean_types::lean::meta::lazy_discr_tree::Key) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.LazyDiscrTree.instBEqKey.beq`.
     pap fn lean_meta_lazy_discr_tree_inst_beq_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed" / 2;
@@ -22,20 +17,6 @@ pub fn lean_meta_lazy_discr_tree_inst_beq_key() -> lean_types::init::prelude::BE
     <lean_types::init::prelude::BEq<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
         lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_beq_key_closure()))
 }
-/// `Lean.Meta.LazyDiscrTree.instInhabitedKey.default`.
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_key_default() -> lean_types::lean::meta::lazy_discr_tree::Key {
-    <lean_types::lean::meta::lazy_discr_tree::Key as Inhabited>::default_value()
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedKey`: its default (a one-field class is its field).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_key() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::Key> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
-        <lean_types::lean::meta::lazy_discr_tree::Key as Inhabited>::default_value())
-}
-/// `Lean.Meta.LazyDiscrTree.instReprKey.repr`.
-pub fn lean_meta_lazy_discr_tree_inst_repr_key_repr(x: lean_types::lean::meta::lazy_discr_tree::Key,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.LazyDiscrTree.instReprKey.repr`.
     pap fn lean_meta_lazy_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed" / 2;
@@ -44,15 +25,6 @@ lean_obj::import! {
 pub fn lean_meta_lazy_discr_tree_inst_repr_key() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
         lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_repr_key_closure()))
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default`.
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_partial_match_default() -> lean_types::lean::meta::lazy_discr_tree::PartialMatch {
-    <lean_types::lean::meta::lazy_discr_tree::PartialMatch as Inhabited>::default_value()
-}
-/// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch`: its default (a one-field class is its field).
-pub fn lean_meta_lazy_discr_tree_inst_inhabited_partial_match() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::PartialMatch> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::PartialMatch> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::lazy_discr_tree::PartialMatch>>::mk(
-        <lean_types::lean::meta::lazy_discr_tree::PartialMatch as Inhabited>::default_value())
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree() -> lean_obj::Obj {
@@ -73,53 +45,5 @@ pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie() -> lean_obj::Obj {
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0.get().clone();
     x_2
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.const.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_const_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.other.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_other_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.arrow.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_arrow_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.star.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_star_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.proj.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_proj_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.fvar.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_fvar_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.LazyDiscrTree.Key.lit.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_lazy_discr_tree_key_lit_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
 }

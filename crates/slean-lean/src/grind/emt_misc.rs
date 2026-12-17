@@ -183,7 +183,7 @@ pub fn ematch_theorems_contains_with_same_patterns(
     find_thms(s, origin).iter().any(|thm| {
         list_eq(thm.patterns(), patterns, |a, b| a == b)
             && list_eq(thm.cnstrs(), cnstrs, |a, b| {
-                crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint_beq(a, b)
+                ::lean_types::lean::meta::tactic::grind::extension::lean_meta_grind_inst_beq_ematch_theorem_constraint_beq::<crate::data::derive_rt::Rt>(a, b)
             })
     })
 }

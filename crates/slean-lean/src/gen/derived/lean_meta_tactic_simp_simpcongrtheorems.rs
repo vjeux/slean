@@ -8,21 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.instInhabitedSimpCongrTheorem.default`.
-pub fn lean_meta_inst_inhabited_simp_congr_theorem_default() -> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem {
-    <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedSimpCongrTheorem`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_simp_congr_theorem() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>>::mk(
-        <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem as Inhabited>::default_value())
-}
-/// `Lean.Meta.instReprSimpCongrTheorem.repr`.
-pub fn lean_meta_inst_repr_simp_congr_theorem_repr(
-        x: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instReprSimpCongrTheorem.repr`.
     pap fn lean_meta_inst_repr_simp_congr_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed" / 2;

@@ -8,20 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.instInhabitedOrigin.default`.
-pub fn lean_meta_grind_inst_inhabited_origin_default() -> lean_types::lean::meta::tactic::grind::theorems::Origin {
-    <lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedOrigin`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_origin() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(
-        <lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.instReprOrigin.repr`.
-pub fn lean_meta_grind_inst_repr_origin_repr(x: lean_types::lean::meta::tactic::grind::theorems::Origin,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instReprOrigin.repr`.
     pap fn lean_meta_grind_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprOrigin_repr___boxed" / 2;
@@ -40,35 +26,5 @@ pub fn lean_meta_grind_inst_inhabited_theorems() -> lean_obj::Obj {
 pub fn lean_meta_grind_inst_inhabited_theorems_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0.get().clone();
     x_2
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Origin.stx.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_origin_stx_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Origin.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_origin_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Origin.decl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_origin_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Origin.local.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_origin_local_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Origin.fvar.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_origin_fvar_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
 }
 }

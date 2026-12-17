@@ -216,7 +216,9 @@ pub fn binding_body_bang(s: SubExpr) -> SubExpr {
             SubExpr::mk(body.clone(), push_u(s.pos(), 1))
         }
         _ => panic_at(
-            crate::derived::lean_inst_inhabited_sub_expr_default(),
+            ::lean_types::lean::sub_expr::lean_inst_inhabited_sub_expr_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.SubExpr.bindingBody!",
             179,
             9,
@@ -231,7 +233,9 @@ pub fn binding_domain_bang(s: SubExpr) -> SubExpr {
             SubExpr::mk(binder_type.clone(), push_u(s.pos(), 0))
         }
         _ => panic_at(
-            crate::derived::lean_inst_inhabited_sub_expr_default(),
+            ::lean_types::lean::sub_expr::lean_inst_inhabited_sub_expr_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.SubExpr.bindingDomain!",
             184,
             9,

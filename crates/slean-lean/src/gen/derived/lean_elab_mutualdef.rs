@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.instInhabitedDefViewElabHeader.default`.
-pub fn lean_elab_inst_inhabited_def_view_elab_header_default() -> lean_types::lean::elab::mutual_def::DefViewElabHeader {
-    <lean_types::lean::elab::mutual_def::DefViewElabHeader as Inhabited>::default_value()
-}
-/// `Lean.Elab.instInhabitedDefViewElabHeader`: its default (a one-field class is its field).
-pub fn lean_elab_inst_inhabited_def_view_elab_header() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_def::DefViewElabHeader> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_def::DefViewElabHeader> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_def::DefViewElabHeader>>::mk(
-        <lean_types::lean::elab::mutual_def::DefViewElabHeader as Inhabited>::default_value())
-}
 /// `Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Elab.Term.AsyncBodyInfo`.
 pub fn lean_elab_term_inst_impl_lean_elab_mutual_def_1607188609_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

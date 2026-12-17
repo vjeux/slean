@@ -335,10 +335,9 @@ impl KeyOps for KeyOpsImpl {
         key_hash(Key::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
-            Key::cast_ref(a),
-            Key::cast_ref(b),
-        )
+        ::lean_types::lean::meta::lazy_discr_tree::lean_meta_lazy_discr_tree_inst_beq_key_beq::<
+            crate::data::derive_rt::Rt,
+        >(Key::cast_ref(a), Key::cast_ref(b))
     }
 }
 
@@ -659,7 +658,10 @@ fn eval_lazy_entry(
     })?;
     let new_entry =
         lean_types::Prod::new(LArray::from_vec(todo), lean_types::Prod::new(lctx, v)).into_obj();
-    if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(&k, &Key::star()) {
+    if ::lean_types::lean::meta::lazy_discr_tree::lean_meta_lazy_discr_tree_inst_beq_key_beq::<
+        crate::data::derive_rt::Rt,
+    >(&k, &Key::star())
+    {
         if star_idx == 0 {
             let star_idx = st.new_trie(new_entry);
             Ok((values, star_idx, children))
@@ -746,7 +748,7 @@ fn drop_key_aux(m: &mut MetaM<'_>, st: &mut Tries, mut next: usize, rest: &[Key]
                 return Ok(());
             }
             Some((k, r)) => {
-                next = if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
+                next = if ::lean_types::lean::meta::lazy_discr_tree::lean_meta_lazy_discr_tree_inst_beq_key_beq::<crate::data::derive_rt::Rt>(
                     k,
                     &Key::star(),
                 ) {
@@ -916,7 +918,7 @@ fn extract_key_aux(
         match rest.split_first() {
             None => return collect_subtree_aux(m, st, next),
             Some((k, r)) => {
-                next = if crate::derived::lean_meta_lazy_discr_tree_inst_beq_key_beq(
+                next = if ::lean_types::lean::meta::lazy_discr_tree::lean_meta_lazy_discr_tree_inst_beq_key_beq::<crate::data::derive_rt::Rt>(
                     k,
                     &Key::star(),
                 ) {

@@ -8,32 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedCacheConfig.default`.
-pub fn lake_inst_inhabited_cache_config_default() -> lean_types::lake::config::lake_config::CacheConfig {
-    <lean_types::lake::config::lake_config::CacheConfig as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedCacheConfig`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_cache_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheConfig> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::CacheConfig>>::mk(
-        <lean_types::lake::config::lake_config::CacheConfig as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedCacheServiceConfig.default`.
-pub fn lake_inst_inhabited_cache_service_config_default() -> lean_types::lake::config::lake_config::CacheServiceConfig {
-    <lean_types::lake::config::lake_config::CacheServiceConfig as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedCacheServiceConfig`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_cache_service_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheServiceConfig> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheServiceConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::CacheServiceConfig>>::mk(
-        <lean_types::lake::config::lake_config::CacheServiceConfig as Inhabited>::default_value())
-}
-/// `Lake.instInhabitedCacheServiceKind.default`: a scalar constant.
-pub fn lake_inst_inhabited_cache_service_kind_default() -> u8 {
-    <lean_types::lake::config::lake_config::CacheServiceKind as Inhabited>::default_value() as u8
-}
-/// `Lake.instInhabitedCacheServiceKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lake_inst_inhabited_cache_service_kind() -> u8 {
-    lake_inst_inhabited_cache_service_kind_default()
-}
 /// `Lake.instInhabitedLakeConfig.default`.
 pub fn lake_inst_inhabited_lake_config_default() -> lean_types::lake::config::lake_config::LakeConfig {
     <lean_types::lake::config::lake_config::LakeConfig as Inhabited>::default_value()
@@ -42,26 +16,5 @@ pub fn lake_inst_inhabited_lake_config_default() -> lean_types::lake::config::la
 pub fn lake_inst_inhabited_lake_config() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::LakeConfig>>::mk(
         <lean_types::lake::config::lake_config::LakeConfig as Inhabited>::default_value())
-}
-/// `Lake.CacheServiceKind.s3.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cache_service_kind_s3_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.CacheServiceKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cache_service_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lake.CacheServiceKind.undef.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cache_service_kind_undef_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.CacheServiceKind.reservoir.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_cache_service_kind_reservoir_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

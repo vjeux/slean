@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqHtml.beq`.
-pub fn lean_inst_beq_html_beq(a: &lean_types::lean::data::html::basic::Html,
-        b: &lean_types::lean::data::html::basic::Html) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqHtml.beq`.
     pap fn lean_inst_beq_html_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHtml_beq___boxed" / 2;
@@ -22,10 +17,6 @@ pub fn lean_inst_beq_html() -> lean_types::init::prelude::BEq<lean_types::lean::
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::basic::Html>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_html_closure()))
 }
-/// `Lean.instHashableHtml.hash`.
-pub fn lean_inst_hashable_html_hash(x: &lean_types::lean::data::html::basic::Html) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instHashableHtml.hash`.
     pap fn lean_inst_hashable_html_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableHtml_hash___boxed" / 1;
@@ -34,20 +25,6 @@ lean_obj::import! {
 pub fn lean_inst_hashable_html() -> lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::HashableApi<lean_types::lean::data::html::basic::Html>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_html_closure()))
-}
-/// `Lean.instInhabitedHtml.default`.
-pub fn lean_inst_inhabited_html_default() -> lean_types::lean::data::html::basic::Html {
-    <lean_types::lean::data::html::basic::Html as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedHtml`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_html() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::basic::Html> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::basic::Html>>::mk(
-        <lean_types::lean::data::html::basic::Html as Inhabited>::default_value())
-}
-/// `Lean.instReprHtml.repr`.
-pub fn lean_inst_repr_html_repr(x: lean_types::lean::data::html::basic::Html,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprHtml.repr`.
@@ -64,36 +41,6 @@ pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
         "Lean")), lean_obj::LString::new("Html"))
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.element.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_element_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.text.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_text_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.raw.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_raw_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_html_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0, 1, 2), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Html.seq.elim`: an eliminator (its IR's `case`).
-    pub fn lean_html_seq_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1, 2), _ => (0)
 }
 /// `Lean.instToExprHtml.toExpr`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_to_expr_html_to_expr<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {

@@ -144,7 +144,10 @@ impl KeyOps for HeadIndexOps {
         crate::core::head_index::hash(HeadIndex::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        crate::derived::lean_inst_beq_head_index_beq(HeadIndex::cast_ref(a), HeadIndex::cast_ref(b))
+        ::lean_types::lean::head_index::lean_inst_beq_head_index_beq::<crate::data::derive_rt::Rt>(
+            HeadIndex::cast_ref(a),
+            HeadIndex::cast_ref(b),
+        )
     }
 }
 

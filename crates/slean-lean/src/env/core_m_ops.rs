@@ -332,7 +332,11 @@ pub fn record_option_access(
             let base = crate::data::data::options::find_q(d.base(), &name);
             let same = match (base.get(), value.get()) {
                 (None, None) => true,
-                (Some(a), Some(b)) => crate::derived::lean_inst_beq_data_value_beq(a, b),
+                (Some(a), Some(b)) => {
+                    ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
+                        crate::data::derive_rt::Rt,
+                    >(a, b)
+                }
                 _ => false,
             };
             (seen, same)

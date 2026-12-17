@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq`.
-pub fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_beq(
-        a: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry,
-        b: &lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry.beq`.
     pap fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq___boxed" / 2;
@@ -22,23 +16,5 @@ lean_obj::import! {
 pub fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure()))
-}
-/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry.default`.
-pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry_default() -> lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry {
-    <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry as Inhabited>::default_value()
-}
-/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry>>::mk(
-        <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry as Inhabited>::default_value())
-}
-/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalState.default`.
-pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_state_default() -> lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState {
-    <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState as Inhabited>::default_value()
-}
-/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalState`: its default (a one-field class is its field).
-pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState>>::mk(
-        <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState as Inhabited>::default_value())
 }
 }

@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Compiler.instBEqSpecializeAttributeKind.beq`.
-pub fn lean_compiler_inst_beq_specialize_attribute_kind_beq(
-        a: lean_types::lean::compiler::specialize::SpecializeAttributeKind,
-        b: lean_types::lean::compiler::specialize::SpecializeAttributeKind) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.instBEqSpecializeAttributeKind.beq`.
     pap fn lean_compiler_inst_beq_specialize_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed" / 2;
@@ -22,31 +16,5 @@ lean_obj::import! {
 pub fn lean_compiler_inst_beq_specialize_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::specialize::SpecializeAttributeKind>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_inst_beq_specialize_attribute_kind_closure()))
-}
-/// `Lean.Compiler.instInhabitedSpecializeAttributeKind.default`: a scalar constant.
-pub fn lean_compiler_inst_inhabited_specialize_attribute_kind_default() -> u8 {
-    <lean_types::lean::compiler::specialize::SpecializeAttributeKind as Inhabited>::default_value() as u8
-}
-/// `Lean.Compiler.instInhabitedSpecializeAttributeKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_compiler_inst_inhabited_specialize_attribute_kind() -> u8 {
-    lean_compiler_inst_inhabited_specialize_attribute_kind_default()
-}
-/// `Lean.Compiler.SpecializeAttributeKind.specialize.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_specialize_attribute_kind_specialize_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Compiler.SpecializeAttributeKind.nospecialize.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_specialize_attribute_kind_nospecialize_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Compiler.SpecializeAttributeKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_specialize_attribute_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
-        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 }

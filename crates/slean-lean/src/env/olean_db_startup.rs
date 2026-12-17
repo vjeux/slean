@@ -557,7 +557,10 @@ pub fn init_fn_class_extension() -> Result<Obj, IoError> {
         true,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
-        crate::derived::lean_inst_inhabited_class_state_default().into_obj(),
+        ::lean_types::lean::class::lean_inst_inhabited_class_state_default::<
+            crate::data::derive_rt::Rt,
+        >()
+        .into_obj(),
     );
     crate::env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
@@ -575,7 +578,9 @@ pub fn class_extension_to_array(es: Obj) -> Obj {
 pub fn class_extension_add_imported(es: &Obj) -> Obj {
     use lean_types::lean::class::ClassEntry;
     let s = LArray::<LArray<ClassEntry>>::cast_ref(es).iter().fold(
-        crate::derived::lean_inst_inhabited_class_state_default(),
+        ::lean_types::lean::class::lean_inst_inhabited_class_state_default::<
+            crate::data::derive_rt::Rt,
+        >(),
         |s, es| {
             es.iter().fold(s, |s, e| {
                 crate::env::class::class_state_add_entry(s, e.clone())

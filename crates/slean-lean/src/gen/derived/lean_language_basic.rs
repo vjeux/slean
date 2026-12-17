@@ -8,33 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Language.Snapshot.instInhabitedDiagnostics.default`.
-pub fn lean_language_snapshot_inst_inhabited_diagnostics_default() -> lean_types::lean::language::basic::Diagnostics {
-    <lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value()
-}
-/// `Lean.Language.Snapshot.instInhabitedDiagnostics`: its default (a one-field class is its field).
-pub fn lean_language_snapshot_inst_inhabited_diagnostics() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::Diagnostics>>::mk(
-        <lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value())
-}
-/// `Lean.Language.SnapshotTask.instInhabitedReportingRange.default`.
-pub fn lean_language_snapshot_task_inst_inhabited_reporting_range_default() -> lean_types::lean::language::basic::ReportingRange {
-    <lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value()
-}
-/// `Lean.Language.SnapshotTask.instInhabitedReportingRange`: its default (a one-field class is its field).
-pub fn lean_language_snapshot_task_inst_inhabited_reporting_range() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::ReportingRange>>::mk(
-        <lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value())
-}
-/// `Lean.Language.instInhabitedSnapshotTree.default`.
-pub fn lean_language_inst_inhabited_snapshot_tree_default() -> lean_types::lean::language::basic::SnapshotTree {
-    <lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value()
-}
-/// `Lean.Language.instInhabitedSnapshotTree`: its default (a one-field class is its field).
-pub fn lean_language_inst_inhabited_snapshot_tree() -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::SnapshotTree>>::mk(
-        <lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value())
-}
 /// `Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30`: `deriving TypeName`'s name of `Lean.Language.SnapshotTree`.
 pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -64,30 +37,6 @@ pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(x
         let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i1_2.clone(), i1_3.clone(), i1_2.clone(), i1_4.clone()],
         0).finish(); i1_5 };
     x_3
-}
-lean_types::lean_elim! {
-    /// `Lean.Language.SnapshotTask.ReportingRange.some.elim`: an eliminator (its IR's `case`).
-    pub fn lean_language_snapshot_task_reporting_range_some_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Language.SnapshotTask.ReportingRange.skip.elim`: an eliminator (its IR's `case`).
-    pub fn lean_language_snapshot_task_reporting_range_skip_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Language.SnapshotTask.ReportingRange.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_language_snapshot_task_reporting_range_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Language.SnapshotTask.ReportingRange.inherit.elim`: an eliminator (its IR's `case`).
-    pub fn lean_language_snapshot_task_reporting_range_inherit_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
 }
 /// `Lean.Language.instInhabitedSnapshotTask.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_language_inst_inhabited_snapshot_task_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {

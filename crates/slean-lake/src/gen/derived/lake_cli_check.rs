@@ -8,13 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.Check.instFromJsonConfig.fromJson`.
-pub fn lake_check_inst_from_json_config_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_obj::Obj> {
-    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(
-        <lean_types::lake::cli::check::Config as FromJson>::from_json::<Rt>(&x))))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.Check.instFromJsonConfig.fromJson`.
     pap fn lake_check_inst_from_json_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instFromJsonConfig_fromJson" / 1;
@@ -23,10 +16,6 @@ lean_obj::import! {
 pub fn lake_check_inst_from_json_config() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::cli::check::Config> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lake::cli::check::Config> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lake::cli::check::Config>>::mk(
         lean_obj::Value::into_obj(lake_check_inst_from_json_config_closure()))
-}
-/// `Lake.Check.instToJsonConfig.toJson`.
-pub fn lake_check_inst_to_json_config_to_json(x: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(<lean_types::lake::cli::check::Config as lean_obj::Value>::cast_ref(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.Check.instToJsonConfig.toJson`.
@@ -37,10 +26,6 @@ pub fn lake_check_inst_to_json_config() -> lean_types::lean::data::json::from_to
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lake::cli::check::Config> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lake::cli::check::Config>>::mk(
         lean_obj::Value::into_obj(lake_check_inst_to_json_config_closure()))
 }
-/// `_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind.hash`.
-pub fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind_hash(x: u8) -> u64 {
-    Hashable::hash(&<lean_types::lake::cli::check::ModuleKind>::from_repr(x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind.hash`.
     pap fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind_closure() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Check_0__Lake_Check_instHashableModuleKind_hash___boxed" / 1;
@@ -49,11 +34,6 @@ lean_obj::import! {
 pub fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>>>::mk(
         lean_obj::Value::into_obj(_private_lake_cli_check_0_lake_check_inst_hashable_module_kind_closure()))
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind.repr`.
-pub fn _private_lake_cli_check_0_lake_check_inst_repr_module_kind_repr(x: u8,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&<lean_types::lake::cli::check::ModuleKind>::from_repr(x), lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.CLI.Check.0.Lake.Check.instReprModuleKind.repr`.
@@ -70,35 +50,11 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     0 => k, 1 => (0), _ => unreachable
 }
-/// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.check.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_module_kind_check_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim`: an eliminator (its IR's `case`).
     pub fn _private_lake_cli_check_0_lake_check_sandbox_location_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0), _ => unreachable
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.challenge.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_module_kind_challenge_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_module_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
-        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.solution.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_module_kind_solution_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 lean_types::lean_elim! {
     /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim`: an eliminator (its IR's `case`).

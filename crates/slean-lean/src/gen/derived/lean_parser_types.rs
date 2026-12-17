@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Parser.instBEqError.beq`.
-pub fn lean_parser_inst_beq_error_beq(a: &lean_types::lean::parser::types::Error,
-        b: &lean_types::lean::parser::types::Error) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Parser.instBEqError.beq`.
     pap fn lean_parser_inst_beq_error_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqError_beq___boxed" / 2;
@@ -22,24 +17,6 @@ pub fn lean_parser_inst_beq_error() -> lean_types::init::prelude::BEq<lean_types
     <lean_types::init::prelude::BEq<lean_types::lean::parser::types::Error> as lean_types::init::prelude::BEqApi<lean_types::lean::parser::types::Error>>::mk(
         lean_obj::Value::into_obj(lean_parser_inst_beq_error_closure()))
 }
-/// `Lean.Parser.instInhabitedError.default`.
-pub fn lean_parser_inst_inhabited_error_default() -> lean_types::lean::parser::types::Error {
-    <lean_types::lean::parser::types::Error as Inhabited>::default_value()
-}
-/// `Lean.Parser.instInhabitedError`: its default (a one-field class is its field).
-pub fn lean_parser_inst_inhabited_error() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::Error> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::Error> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::types::Error>>::mk(
-        <lean_types::lean::parser::types::Error as Inhabited>::default_value())
-}
-/// `Lean.Parser.instInhabitedFirstTokens.default`.
-pub fn lean_parser_inst_inhabited_first_tokens_default() -> lean_types::lean::parser::types::FirstTokens {
-    <lean_types::lean::parser::types::FirstTokens as Inhabited>::default_value()
-}
-/// `Lean.Parser.instInhabitedFirstTokens`: its default (a one-field class is its field).
-pub fn lean_parser_inst_inhabited_first_tokens() -> lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::types::FirstTokens>>::mk(
-        <lean_types::lean::parser::types::FirstTokens as Inhabited>::default_value())
-}
 /// `Lean.Parser.instInhabitedParserInfo.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_parser_inst_inhabited_parser_info_default_lam_0(x_1: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
@@ -47,36 +24,6 @@ pub fn lean_parser_inst_inhabited_parser_info_default_lam_0(x_1: &lean_obj::Obj)
 /// `Lean.Parser.instInhabitedParserInfo.default._lam_1`: a derived default's closure (its IR, straight-line).
 pub fn lean_parser_inst_inhabited_parser_info_default_lam_1(x_1: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Parser.FirstTokens.optTokens.elim`: an eliminator (its IR's `case`).
-    pub fn lean_parser_first_tokens_opt_tokens_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), 3 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Parser.FirstTokens.epsilon.elim`: an eliminator (its IR's `case`).
-    pub fn lean_parser_first_tokens_epsilon_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), 3 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Parser.FirstTokens.tokens.elim`: an eliminator (its IR's `case`).
-    pub fn lean_parser_first_tokens_tokens_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), 3 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Parser.FirstTokens.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_parser_first_tokens_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    2 => (0), 3 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Parser.FirstTokens.unknown.elim`: an eliminator (its IR's `case`).
-    pub fn lean_parser_first_tokens_unknown_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0), 3 => (0), _ => k
 }
 /// `Lean.Parser.instBEqParserCacheKey`, from its IR.
 pub fn lean_parser_inst_beq_parser_cache_key() -> lean_obj::Obj {

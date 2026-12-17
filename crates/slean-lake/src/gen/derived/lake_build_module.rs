@@ -8,21 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedModuleDeps.default`.
-pub fn lake_inst_inhabited_module_deps_default() -> lean_types::lake::build::module::ModuleDeps {
-    <lean_types::lake::build::module::ModuleDeps as Inhabited>::default_value()
-}
-/// `_private.Lake.Build.Module.0.Lake.instInhabitedModuleDeps`: its default (a one-field class is its field).
-pub fn _private_lake_build_module_0_lake_inst_inhabited_module_deps() -> lean_types::init::prelude::Inhabited<lean_types::lake::build::module::ModuleDeps> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::build::module::ModuleDeps> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::module::ModuleDeps>>::mk(
-        <lean_types::lake::build::module::ModuleDeps as Inhabited>::default_value())
-}
-/// `_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr`.
-pub fn _private_lake_build_module_0_lake_inst_repr_module_deps_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::build::module::ModuleDeps as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr`.
     pap fn _private_lake_build_module_0_lake_inst_repr_module_deps_closure() -> lean_obj::closure::Closure = "l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___boxed" / 2;
@@ -82,27 +67,5 @@ lean_types::lean_elim! {
     pub fn _private_lake_build_module_0_lake_module_fetch_state_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => (0), 1 => (0, 1), _ => unreachable
-}
-/// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_._private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
-pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_private_lake_build_module_0_lake_inst_repr_module_deps_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-        let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = call_l_lake_instreprdynlib_repr_redarg(
-        x_4.clone()); let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_9.clone()], 0).finish();
-        let x_11: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00_private_lake_build_module_0_lake_instreprmoduledeps_repr_spec_0_spec_0_spec_2_spec_3(
-        x_1.clone(), x_10.clone(), x_5.clone()); x_11 }; match x_7 as usize { 0 => { x_6.make_mut().expect(
-        "a constructor").set_tag(5, 2, 0); x_6.make_mut().expect("a constructor").set(1, x_1.clone());
-        x_6.make_mut().expect("a constructor").set(0, x_2.clone()); jp_2(
-        x_6.clone()) } 1 => { let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()],
-        0).finish(); jp_2(x_12.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_13: u8 = u8::from(
-        !x_3.is_exclusive()); match x_13 as usize { 0 => {  jp_1(x_3.clone(), x_13) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_13) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
 }
 }

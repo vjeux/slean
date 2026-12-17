@@ -666,7 +666,9 @@ pub fn lit_value_bang(e: &Expr) -> Literal {
     match e.view() {
         ExprView::Lit { a0 } => a0.clone(),
         _ => accessor_panic(
-            crate::derived::lean_inst_inhabited_literal_default(),
+            ::lean_types::lean::expr::lean_inst_inhabited_literal_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.Expr.litValue!",
             961,
             13,

@@ -8,10 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Cadical.Internal.instHashableStatus.hash`.
-pub fn lean_cadical_internal_inst_hashable_status_hash(x: lean_types::lean::cadical::internal::Status) -> u64 {
-    Hashable::hash(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Cadical.Internal.instHashableStatus.hash`.
     pap fn lean_cadical_internal_inst_hashable_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instHashableStatus_hash___boxed" / 1;
@@ -21,19 +17,6 @@ pub fn lean_cadical_internal_inst_hashable_status() -> lean_types::init::prelude
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_internal_inst_hashable_status_closure()))
 }
-/// `Lean.Cadical.Internal.instInhabitedStatus.default`: a scalar constant.
-pub fn lean_cadical_internal_inst_inhabited_status_default() -> u8 {
-    <lean_types::lean::cadical::internal::Status as Inhabited>::default_value() as u8
-}
-/// `Lean.Cadical.Internal.instInhabitedStatus`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_cadical_internal_inst_inhabited_status() -> u8 {
-    lean_cadical_internal_inst_inhabited_status_default()
-}
-/// `Lean.Cadical.Internal.instReprStatus.repr`.
-pub fn lean_cadical_internal_inst_repr_status_repr(x: lean_types::lean::cadical::internal::Status,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Cadical.Internal.instReprStatus.repr`.
     pap fn lean_cadical_internal_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instReprStatus_repr___boxed" / 2;
@@ -42,27 +25,6 @@ lean_obj::import! {
 pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_internal_inst_repr_status_closure()))
-}
-/// `Lean.Cadical.Internal.Status.unsatisfiable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_unsatisfiable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Cadical.Internal.Status.unknown.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_unknown_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Cadical.Internal.Status.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Cadical.Internal.Status.satisfiable.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_cadical_internal_status_satisfiable_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Cadical.Internal.Status.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_cadical_internal_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

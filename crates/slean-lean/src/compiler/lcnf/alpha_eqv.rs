@@ -92,7 +92,9 @@ impl Eqv {
         use LetValueView as V;
         match (e1.view(), e2.view()) {
             (V::Lit { value: v1 }, V::Lit { value: v2 }) => {
-                crate::derived::lean_compiler_lcnf_inst_beq_lit_value_beq(v1, v2)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_lit_value_beq::<
+                    crate::data::derive_rt::Rt,
+                >(v1, v2)
             }
             (V::Erased, V::Erased) => true,
             (
@@ -135,7 +137,9 @@ impl Eqv {
                 },
             ) => self.fvar(f1, f2) && self.args(as1, as2),
             (V::Ctor { i: i1, args: as1 }, V::Ctor { i: i2, args: as2 }) => {
-                crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq(i1, i2)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
+                    crate::data::derive_rt::Rt,
+                >(i1, i2)
                     && self.args(as1, as2)
             }
             (V::Oproj { i: i1, var: v1 }, V::Oproj { i: i2, var: v2 })
@@ -191,7 +195,9 @@ impl Eqv {
                     args: as2,
                 },
             ) => {
-                crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq(i1, i2)
+                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
+                    crate::data::derive_rt::Rt,
+                >(i1, i2)
                     && u1 == u2
                     && self.fvar(v1, v2)
                     && self.args(as1, as2)
@@ -288,7 +294,7 @@ impl Eqv {
                     AltView::CtorAlt { info: i1, code: k1 },
                     AltView::CtorAlt { info: i2, code: k2 },
                 ) => {
-                    crate::derived::lean_compiler_lcnf_inst_beq_ctor_info_beq(i1, i2)
+                    ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<crate::data::derive_rt::Rt>(i1, i2)
                         && self.code(k1, k2)
                 }
                 (AltView::Default { code: k1 }, AltView::Default { code: k2 }) => self.code(k1, k2),

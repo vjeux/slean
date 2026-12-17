@@ -22,10 +22,6 @@ pub fn lean_inst_beq_source_info_lean() -> lean_types::init::prelude::BEq<lean_t
     <lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> as lean_types::init::prelude::BEqApi<lean_types::init::prelude::SourceInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_source_info_lean_closure()))
 }
-/// `Lean.Syntax.instBEqRange.beq`.
-pub fn lean_syntax_inst_beq_range_beq(a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Syntax.instBEqRange.beq`.
     pap fn lean_syntax_inst_beq_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instBEqRange_beq___boxed" / 2;
@@ -35,10 +31,6 @@ pub fn lean_syntax_inst_beq_range() -> lean_types::init::prelude::BEq<lean_types
     <lean_types::init::prelude::BEq<lean_types::lean::syntax::Range> as lean_types::init::prelude::BEqApi<lean_types::lean::syntax::Range>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_beq_range_closure()))
 }
-/// `Lean.Syntax.instHashableRange.hash`.
-pub fn lean_syntax_inst_hashable_range_hash(x: &lean_types::lean::syntax::Range) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Syntax.instHashableRange.hash`.
     pap fn lean_syntax_inst_hashable_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instHashableRange_hash___boxed" / 1;
@@ -47,20 +39,6 @@ lean_obj::import! {
 pub fn lean_syntax_inst_hashable_range() -> lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> {
     <lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> as lean_types::init::prelude::HashableApi<lean_types::lean::syntax::Range>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_hashable_range_closure()))
-}
-/// `Lean.Syntax.instInhabitedRange.default`.
-pub fn lean_syntax_inst_inhabited_range_default() -> lean_types::lean::syntax::Range {
-    <lean_types::lean::syntax::Range as Inhabited>::default_value()
-}
-/// `Lean.Syntax.instInhabitedRange`: its default (a one-field class is its field).
-pub fn lean_syntax_inst_inhabited_range() -> lean_types::init::prelude::Inhabited<lean_types::lean::syntax::Range> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::syntax::Range> as lean_types::init::prelude::InhabitedApi<lean_types::lean::syntax::Range>>::mk(
-        <lean_types::lean::syntax::Range as Inhabited>::default_value())
-}
-/// `Lean.Syntax.instReprRange.repr`.
-pub fn lean_syntax_inst_repr_range_repr(x: lean_types::lean::syntax::Range,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Syntax.instReprRange.repr`.

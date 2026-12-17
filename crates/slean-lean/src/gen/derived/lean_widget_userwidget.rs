@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
-pub fn lean_widget_inst_from_json_get_widget_source_params_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
-    except(<lean_types::lean::widget::user_widget::GetWidgetSourceParams as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
     pap fn lean_widget_inst_from_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_widget_inst_from_json_get_widget_source_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_get_widget_source_params_closure()))
-}
-/// `Lean.Widget.instToJsonGetWidgetSourceParams.toJson`.
-pub fn lean_widget_inst_to_json_get_widget_source_params_to_json(
-        x: lean_types::lean::widget::user_widget::GetWidgetSourceParams) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instToJsonGetWidgetSourceParams.toJson`.
@@ -37,12 +26,6 @@ pub fn lean_widget_inst_to_json_get_widget_source_params() -> lean_types::lean::
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_get_widget_source_params_closure()))
 }
-/// `Lean.Widget.instFromJsonUserWidgetDefinition.fromJson`.
-pub fn lean_widget_inst_from_json_user_widget_definition_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::widget::user_widget::UserWidgetDefinition> {
-    except(<lean_types::lean::widget::user_widget::UserWidgetDefinition as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instFromJsonUserWidgetDefinition.fromJson`.
     pap fn lean_widget_inst_from_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson" / 1;
@@ -51,20 +34,6 @@ lean_obj::import! {
 pub fn lean_widget_inst_from_json_user_widget_definition() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_user_widget_definition_closure()))
-}
-/// `Lean.Widget.instInhabitedUserWidgetDefinition.default`.
-pub fn lean_widget_inst_inhabited_user_widget_definition_default() -> lean_types::lean::widget::user_widget::UserWidgetDefinition {
-    <lean_types::lean::widget::user_widget::UserWidgetDefinition as Inhabited>::default_value()
-}
-/// `Lean.Widget.instInhabitedUserWidgetDefinition`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_user_widget_definition() -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
-        <lean_types::lean::widget::user_widget::UserWidgetDefinition as Inhabited>::default_value())
-}
-/// `Lean.Widget.instToJsonUserWidgetDefinition.toJson`.
-pub fn lean_widget_inst_to_json_user_widget_definition_to_json(
-        x: lean_types::lean::widget::user_widget::UserWidgetDefinition) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instToJsonUserWidgetDefinition.toJson`.
@@ -112,24 +81,6 @@ lean_obj::import! {
 pub fn lean_widget_inst_to_json_widget_source() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_widget_source_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.Widget.PanelWidgetsExtEntry.local.elim`: an eliminator (its IR's `case`).
-    pub fn lean_widget_panel_widgets_ext_entry_local_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Widget.PanelWidgetsExtEntry.global.elim`: an eliminator (its IR's `case`).
-    pub fn lean_widget_panel_widgets_ext_entry_global_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Widget.PanelWidgetsExtEntry.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_widget_panel_widgets_ext_entry_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), _ => unreachable
 }
 /// `Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_get_widgets_response_enc_lean_widget_user_widget_577854155_hyg_ctx_hyg_1(

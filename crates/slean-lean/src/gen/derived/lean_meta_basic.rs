@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.instBEqAbstractMVarsResult.beq`.
-pub fn lean_meta_inst_beq_abstract_mvars_result_beq(a: &lean_types::lean::meta::basic::AbstractMVarsResult,
-        b: &lean_types::lean::meta::basic::AbstractMVarsResult) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instBEqAbstractMVarsResult.beq`.
     pap fn lean_meta_inst_beq_abstract_mvars_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed" / 2;
@@ -22,24 +17,6 @@ pub fn lean_meta_inst_beq_abstract_mvars_result() -> lean_types::init::prelude::
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_abstract_mvars_result_closure()))
 }
-/// `Lean.Meta.instInhabitedAbstractMVarsResult.default`.
-pub fn lean_meta_inst_inhabited_abstract_mvars_result_default() -> lean_types::lean::meta::basic::AbstractMVarsResult {
-    <lean_types::lean::meta::basic::AbstractMVarsResult as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedAbstractMVarsResult`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_abstract_mvars_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::AbstractMVarsResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(
-        <lean_types::lean::meta::basic::AbstractMVarsResult as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedCache.default`.
-pub fn lean_meta_inst_inhabited_cache_default() -> lean_types::lean::meta::basic::Cache {
-    <lean_types::lean::meta::basic::Cache as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedCache`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_cache() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Cache>>::mk(
-        <lean_types::lean::meta::basic::Cache as Inhabited>::default_value())
-}
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
     false as u8
@@ -47,29 +24,6 @@ pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: its default (a one-field class is its field), a scalar constant.
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
     lean_meta_inst_inhabited_can_unfold_predicate_config_default()
-}
-/// `Lean.Meta.instInhabitedConfig.default`.
-pub fn lean_meta_inst_inhabited_config_default() -> lean_types::lean::meta::basic::Config {
-    <lean_types::lean::meta::basic::Config as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedConfig`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Config> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Config>>::mk(
-        <lean_types::lean::meta::basic::Config as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedContext.default`.
-pub fn lean_meta_inst_inhabited_context_default() -> lean_types::lean::meta::basic::Context {
-    <lean_types::lean::meta::basic::Context as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedContext`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_context() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Context> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Context>>::mk(
-        <lean_types::lean::meta::basic::Context as Inhabited>::default_value())
-}
-/// `Lean.Meta.instBEqDefEqCacheKey.beq`.
-pub fn lean_meta_inst_beq_def_eq_cache_key_beq(a: &lean_types::lean::meta::basic::DefEqCacheKey,
-        b: &lean_types::lean::meta::basic::DefEqCacheKey) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instBEqDefEqCacheKey.beq`.
@@ -80,47 +34,6 @@ pub fn lean_meta_inst_beq_def_eq_cache_key() -> lean_types::init::prelude::BEq<l
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::DefEqCacheKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_def_eq_cache_key_closure()))
 }
-/// `Lean.Meta.instInhabitedDefEqCacheKey.default`.
-pub fn lean_meta_inst_inhabited_def_eq_cache_key_default() -> lean_types::lean::meta::basic::DefEqCacheKey {
-    <lean_types::lean::meta::basic::DefEqCacheKey as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedDefEqCacheKey`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_def_eq_cache_key() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::DefEqCacheKey> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::DefEqCacheKey> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::DefEqCacheKey>>::mk(
-        <lean_types::lean::meta::basic::DefEqCacheKey as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedDiagnostics.default`.
-pub fn lean_meta_inst_inhabited_diagnostics_default() -> lean_types::lean::meta::basic::Diagnostics {
-    <lean_types::lean::meta::basic::Diagnostics as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedDiagnostics`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_diagnostics() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Diagnostics> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Diagnostics>>::mk(
-        <lean_types::lean::meta::basic::Diagnostics as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedExprConfigCacheKey.default`.
-pub fn lean_meta_inst_inhabited_expr_config_cache_key_default() -> lean_types::lean::meta::basic::ExprConfigCacheKey {
-    <lean_types::lean::meta::basic::ExprConfigCacheKey as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedExprConfigCacheKey`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_expr_config_cache_key() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprConfigCacheKey> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprConfigCacheKey> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::ExprConfigCacheKey>>::mk(
-        <lean_types::lean::meta::basic::ExprConfigCacheKey as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedExprParamInfo.default`.
-pub fn lean_meta_inst_inhabited_expr_param_info_default() -> lean_types::lean::meta::basic::ExprParamInfo {
-    <lean_types::lean::meta::basic::ExprParamInfo as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedExprParamInfo`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_expr_param_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprParamInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprParamInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::ExprParamInfo>>::mk(
-        <lean_types::lean::meta::basic::ExprParamInfo as Inhabited>::default_value())
-}
-/// `Lean.Meta.instBEqInfoCacheKey.beq`.
-pub fn lean_meta_inst_beq_info_cache_key_beq(a: &lean_types::lean::meta::basic::InfoCacheKey,
-        b: &lean_types::lean::meta::basic::InfoCacheKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instBEqInfoCacheKey.beq`.
     pap fn lean_meta_inst_beq_info_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInfoCacheKey_beq___boxed" / 2;
@@ -130,46 +43,6 @@ pub fn lean_meta_inst_beq_info_cache_key() -> lean_types::init::prelude::BEq<lea
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::InfoCacheKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_info_cache_key_closure()))
 }
-/// `Lean.Meta.instInhabitedInfoCacheKey.default`.
-pub fn lean_meta_inst_inhabited_info_cache_key_default() -> lean_types::lean::meta::basic::InfoCacheKey {
-    <lean_types::lean::meta::basic::InfoCacheKey as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedInfoCacheKey`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_info_cache_key() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::InfoCacheKey> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::InfoCacheKey> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::InfoCacheKey>>::mk(
-        <lean_types::lean::meta::basic::InfoCacheKey as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedParamInfo.default`.
-pub fn lean_meta_inst_inhabited_param_info_default() -> lean_types::lean::meta::basic::ParamInfo {
-    <lean_types::lean::meta::basic::ParamInfo as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedParamInfo`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_param_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ParamInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ParamInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::ParamInfo>>::mk(
-        <lean_types::lean::meta::basic::ParamInfo as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedPostponedEntry.default`.
-pub fn lean_meta_inst_inhabited_postponed_entry_default() -> lean_types::lean::meta::basic::PostponedEntry {
-    <lean_types::lean::meta::basic::PostponedEntry as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedPostponedEntry`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_postponed_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PostponedEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PostponedEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::PostponedEntry>>::mk(
-        <lean_types::lean::meta::basic::PostponedEntry as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedProjReductionKind.default`: a scalar constant.
-pub fn lean_meta_inst_inhabited_proj_reduction_kind_default() -> u8 {
-    <lean_types::lean::meta::basic::ProjReductionKind as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.instInhabitedProjReductionKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_inst_inhabited_proj_reduction_kind() -> u8 {
-    lean_meta_inst_inhabited_proj_reduction_kind_default()
-}
-/// `Lean.Meta.instReprProjReductionKind.repr`.
-pub fn lean_meta_inst_repr_proj_reduction_kind_repr(x: lean_types::lean::meta::basic::ProjReductionKind,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instReprProjReductionKind.repr`.
     pap fn lean_meta_inst_repr_proj_reduction_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprProjReductionKind_repr___boxed" / 2;
@@ -178,24 +51,6 @@ lean_obj::import! {
 pub fn lean_meta_inst_repr_proj_reduction_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_proj_reduction_kind_closure()))
-}
-/// `Lean.Meta.instInhabitedState.default`.
-pub fn lean_meta_inst_inhabited_state_default() -> lean_types::lean::meta::basic::State {
-    <lean_types::lean::meta::basic::State as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedState`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::State> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::State>>::mk(
-        <lean_types::lean::meta::basic::State as Inhabited>::default_value())
-}
-/// `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default`.
-pub fn lean_meta_inst_inhabited_persistent_synth_instance_cache_default() -> lean_types::lean::meta::basic::PersistentSynthInstanceCache {
-    <lean_types::lean::meta::basic::PersistentSynthInstanceCache as Inhabited>::default_value()
-}
-/// `_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache`: its default (a one-field class is its field).
-pub fn _private_lean_meta_basic_0_lean_meta_inst_inhabited_persistent_synth_instance_cache() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PersistentSynthInstanceCache> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PersistentSynthInstanceCache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::PersistentSynthInstanceCache>>::mk(
-        <lean_types::lean::meta::basic::PersistentSynthInstanceCache as Inhabited>::default_value())
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
 pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_hyg_ctx_hyg_12() -> lean_types::init::prelude::Name {
@@ -241,33 +96,6 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result(
         "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("Basic")),
         lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
         lean_obj::LString::new("RealizeValueResult"))
-}
-/// `Lean.Meta.ProjReductionKind.no.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_proj_reduction_kind_no_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.ProjReductionKind.yesWithDeltaI.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_proj_reduction_kind_yes_with_delta_i_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.ProjReductionKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_proj_reduction_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Meta.ProjReductionKind.yes.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_proj_reduction_kind_yes_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.ProjReductionKind.yesWithDelta.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_proj_reduction_kind_yes_with_delta_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Meta.ProjReductionKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

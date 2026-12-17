@@ -15,7 +15,7 @@ lean_obj::import! {
 /// `initFn`. `{}` is the state's default, the value the derived `Inhabited State` gives (the
 /// compiled code shares its closed term).
 pub fn init_fn_ac_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let initial = crate::derived::lean_meta_grind_ac_inst_inhabited_state_default();
+    let initial = ::lean_types::lean::meta::tactic::grind::ac::types::lean_meta_grind_ac_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
     crate::grind::types_solvers::register_solver_extension(
         initial_pap(initial.into_obj()).into_obj(),
     )

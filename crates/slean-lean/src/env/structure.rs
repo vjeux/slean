@@ -138,7 +138,9 @@ pub fn get_structure_info(env: LeanEnvironment, n: Name) -> StructureInfo {
     match structure_info(&env, &n) {
         Some(i) => i,
         None => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_structure_info_default(),
+            ::lean_types::lean::structure::lean_inst_inhabited_structure_info_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.Structure",
             "Lean.getStructureInfo",
             147,
@@ -155,7 +157,9 @@ fn info_or_panic(env: &LeanEnvironment, n: &Name) -> StructureInfo {
 pub fn get_structure_ctor(env: LeanEnvironment, n: Name) -> ConstructorVal {
     let ill_formed = |line: u64, col: u64, msg: &str| {
         crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_constructor_val_default(),
+            ::lean_types::lean::declaration::lean_inst_inhabited_constructor_val_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.Structure",
             "Lean.getStructureCtor",
             line,

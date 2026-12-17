@@ -417,7 +417,10 @@ fn read_response_as_u(
     let m = read_message_u(h, n_bytes)?;
     match m.view() {
         MessageView::Response { id, result } => {
-            if !crate::derived::lean_json_rpc_inst_beq_request_id_beq(id, &expected_id) {
+            if !::lean_types::lean::data::json_rpc::lean_json_rpc_inst_beq_request_id_beq::<
+                crate::data::derive_rt::Rt,
+            >(id, &expected_id)
+            {
                 return Err(user_error(format!(
                     "Expected id {}, got id {}",
                     request_id_string(&expected_id),

@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqReducibilityStatus.beq`.
-pub fn lean_inst_beq_reducibility_status_beq(a: lean_types::lean::reducibility_attrs::ReducibilityStatus,
-        b: lean_types::lean::reducibility_attrs::ReducibilityStatus) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqReducibilityStatus.beq`.
     pap fn lean_inst_beq_reducibility_status_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqReducibilityStatus_beq___boxed" / 2;
@@ -22,19 +17,6 @@ pub fn lean_inst_beq_reducibility_status() -> lean_types::init::prelude::BEq<lea
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_reducibility_status_closure()))
 }
-/// `Lean.instInhabitedReducibilityStatus.default`: a scalar constant.
-pub fn lean_inst_inhabited_reducibility_status_default() -> u8 {
-    <lean_types::lean::reducibility_attrs::ReducibilityStatus as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedReducibilityStatus`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_reducibility_status() -> u8 {
-    lean_inst_inhabited_reducibility_status_default()
-}
-/// `Lean.instReprReducibilityStatus.repr`.
-pub fn lean_inst_repr_reducibility_status_repr(x: lean_types::lean::reducibility_attrs::ReducibilityStatus,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprReducibilityStatus.repr`.
     pap fn lean_inst_repr_reducibility_status_closure() -> lean_obj::closure::Closure = "l_Lean_instReprReducibilityStatus_repr___boxed" / 2;
@@ -43,36 +25,5 @@ lean_obj::import! {
 pub fn lean_inst_repr_reducibility_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_reducibility_status_closure()))
-}
-/// `Lean.ReducibilityStatus.implicitReducible.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_implicit_reducible_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ReducibilityStatus.instanceReducible.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_instance_reducible_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ReducibilityStatus.reducible.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_reducible_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ReducibilityStatus.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.ReducibilityStatus.irreducible.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_irreducible_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ReducibilityStatus.semireducible.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_reducibility_status_semireducible_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

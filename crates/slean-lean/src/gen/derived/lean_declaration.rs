@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqAxiomVal.beq`.
-pub fn lean_inst_beq_axiom_val_beq(a: &lean_types::lean::declaration::AxiomVal,
-        b: &lean_types::lean::declaration::AxiomVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqAxiomVal.beq`.
     pap fn lean_inst_beq_axiom_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAxiomVal_beq___boxed" / 2;
@@ -21,20 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_axiom_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::AxiomVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::AxiomVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::AxiomVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_axiom_val_closure()))
-}
-/// `Lean.instInhabitedAxiomVal.default`.
-pub fn lean_inst_inhabited_axiom_val_default() -> lean_types::lean::declaration::AxiomVal {
-    <lean_types::lean::declaration::AxiomVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedAxiomVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_axiom_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::AxiomVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::AxiomVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::AxiomVal>>::mk(
-        <lean_types::lean::declaration::AxiomVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqConstantInfo.beq`.
-pub fn lean_inst_beq_constant_info_beq(a: &lean_types::lean::declaration::ConstantInfo,
-        b: &lean_types::lean::declaration::ConstantInfo) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqConstantInfo.beq`.
@@ -45,20 +26,6 @@ pub fn lean_inst_beq_constant_info() -> lean_types::init::prelude::BEq<lean_type
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstantInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_info_closure()))
 }
-/// `Lean.instInhabitedConstantInfo.default`.
-pub fn lean_inst_inhabited_constant_info_default() -> lean_types::lean::declaration::ConstantInfo {
-    <lean_types::lean::declaration::ConstantInfo as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedConstantInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_constant_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstantInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstantInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::ConstantInfo>>::mk(
-        <lean_types::lean::declaration::ConstantInfo as Inhabited>::default_value())
-}
-/// `Lean.instBEqConstantVal.beq`.
-pub fn lean_inst_beq_constant_val_beq(a: &lean_types::lean::declaration::ConstantVal,
-        b: &lean_types::lean::declaration::ConstantVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqConstantVal.beq`.
     pap fn lean_inst_beq_constant_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstantVal_beq___boxed" / 2;
@@ -67,20 +34,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_constant_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstantVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_val_closure()))
-}
-/// `Lean.instInhabitedConstantVal.default`.
-pub fn lean_inst_inhabited_constant_val_default() -> lean_types::lean::declaration::ConstantVal {
-    <lean_types::lean::declaration::ConstantVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedConstantVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_constant_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstantVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstantVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::ConstantVal>>::mk(
-        <lean_types::lean::declaration::ConstantVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqConstructor.beq`.
-pub fn lean_inst_beq_constructor_beq(a: &lean_types::lean::declaration::Constructor,
-        b: &lean_types::lean::declaration::Constructor) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqConstructor.beq`.
@@ -91,20 +44,6 @@ pub fn lean_inst_beq_constructor() -> lean_types::init::prelude::BEq<lean_types:
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::Constructor> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::Constructor>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constructor_closure()))
 }
-/// `Lean.instInhabitedConstructor.default`.
-pub fn lean_inst_inhabited_constructor_default() -> lean_types::lean::declaration::Constructor {
-    <lean_types::lean::declaration::Constructor as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedConstructor`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_constructor() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::Constructor> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::Constructor> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::Constructor>>::mk(
-        <lean_types::lean::declaration::Constructor as Inhabited>::default_value())
-}
-/// `Lean.instBEqConstructorVal.beq`.
-pub fn lean_inst_beq_constructor_val_beq(a: &lean_types::lean::declaration::ConstructorVal,
-        b: &lean_types::lean::declaration::ConstructorVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqConstructorVal.beq`.
     pap fn lean_inst_beq_constructor_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstructorVal_beq___boxed" / 2;
@@ -113,20 +52,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_constructor_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstructorVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstructorVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstructorVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constructor_val_closure()))
-}
-/// `Lean.instInhabitedConstructorVal.default`.
-pub fn lean_inst_inhabited_constructor_val_default() -> lean_types::lean::declaration::ConstructorVal {
-    <lean_types::lean::declaration::ConstructorVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedConstructorVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_constructor_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstructorVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ConstructorVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::ConstructorVal>>::mk(
-        <lean_types::lean::declaration::ConstructorVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqDeclaration.beq`.
-pub fn lean_inst_beq_declaration_beq(a: &lean_types::lean::declaration::Declaration,
-        b: &lean_types::lean::declaration::Declaration) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqDeclaration.beq`.
@@ -137,20 +62,6 @@ pub fn lean_inst_beq_declaration() -> lean_types::init::prelude::BEq<lean_types:
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::Declaration> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::Declaration>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_declaration_closure()))
 }
-/// `Lean.instInhabitedDeclaration.default`.
-pub fn lean_inst_inhabited_declaration_default() -> lean_types::lean::declaration::Declaration {
-    <lean_types::lean::declaration::Declaration as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclaration`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_declaration() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::Declaration> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::Declaration> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::Declaration>>::mk(
-        <lean_types::lean::declaration::Declaration as Inhabited>::default_value())
-}
-/// `Lean.instBEqDefinitionSafety.beq`.
-pub fn lean_inst_beq_definition_safety_beq(a: lean_types::lean::declaration::DefinitionSafety,
-        b: lean_types::lean::declaration::DefinitionSafety) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqDefinitionSafety.beq`.
     pap fn lean_inst_beq_definition_safety_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDefinitionSafety_beq___boxed" / 2;
@@ -159,19 +70,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_definition_safety() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_definition_safety_closure()))
-}
-/// `Lean.instInhabitedDefinitionSafety.default`: a scalar constant.
-pub fn lean_inst_inhabited_definition_safety_default() -> u8 {
-    <lean_types::lean::declaration::DefinitionSafety as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedDefinitionSafety`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_definition_safety() -> u8 {
-    lean_inst_inhabited_definition_safety_default()
-}
-/// `Lean.instReprDefinitionSafety.repr`.
-pub fn lean_inst_repr_definition_safety_repr(x: lean_types::lean::declaration::DefinitionSafety,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprDefinitionSafety.repr`.
@@ -182,11 +80,6 @@ pub fn lean_inst_repr_definition_safety() -> lean_types::init::data::repr::Repr<
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_definition_safety_closure()))
 }
-/// `Lean.instBEqDefinitionVal.beq`.
-pub fn lean_inst_beq_definition_val_beq(a: &lean_types::lean::declaration::DefinitionVal,
-        b: &lean_types::lean::declaration::DefinitionVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqDefinitionVal.beq`.
     pap fn lean_inst_beq_definition_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDefinitionVal_beq___boxed" / 2;
@@ -195,20 +88,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_definition_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::DefinitionVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::DefinitionVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::DefinitionVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_definition_val_closure()))
-}
-/// `Lean.instInhabitedDefinitionVal.default`.
-pub fn lean_inst_inhabited_definition_val_default() -> lean_types::lean::declaration::DefinitionVal {
-    <lean_types::lean::declaration::DefinitionVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDefinitionVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_definition_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::DefinitionVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::DefinitionVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::DefinitionVal>>::mk(
-        <lean_types::lean::declaration::DefinitionVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqInductiveType.beq`.
-pub fn lean_inst_beq_inductive_type_beq(a: &lean_types::lean::declaration::InductiveType,
-        b: &lean_types::lean::declaration::InductiveType) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqInductiveType.beq`.
@@ -219,20 +98,6 @@ pub fn lean_inst_beq_inductive_type() -> lean_types::init::prelude::BEq<lean_typ
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveType> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::InductiveType>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_inductive_type_closure()))
 }
-/// `Lean.instInhabitedInductiveType.default`.
-pub fn lean_inst_inhabited_inductive_type_default() -> lean_types::lean::declaration::InductiveType {
-    <lean_types::lean::declaration::InductiveType as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedInductiveType`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_inductive_type() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveType> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveType> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::InductiveType>>::mk(
-        <lean_types::lean::declaration::InductiveType as Inhabited>::default_value())
-}
-/// `Lean.instBEqInductiveVal.beq`.
-pub fn lean_inst_beq_inductive_val_beq(a: &lean_types::lean::declaration::InductiveVal,
-        b: &lean_types::lean::declaration::InductiveVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqInductiveVal.beq`.
     pap fn lean_inst_beq_inductive_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqInductiveVal_beq___boxed" / 2;
@@ -241,20 +106,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_inductive_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::InductiveVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_inductive_val_closure()))
-}
-/// `Lean.instInhabitedInductiveVal.default`.
-pub fn lean_inst_inhabited_inductive_val_default() -> lean_types::lean::declaration::InductiveVal {
-    <lean_types::lean::declaration::InductiveVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedInductiveVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_inductive_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::InductiveVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::InductiveVal>>::mk(
-        <lean_types::lean::declaration::InductiveVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqOpaqueVal.beq`.
-pub fn lean_inst_beq_opaque_val_beq(a: &lean_types::lean::declaration::OpaqueVal,
-        b: &lean_types::lean::declaration::OpaqueVal) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqOpaqueVal.beq`.
@@ -265,20 +116,6 @@ pub fn lean_inst_beq_opaque_val() -> lean_types::init::prelude::BEq<lean_types::
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::OpaqueVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::OpaqueVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_opaque_val_closure()))
 }
-/// `Lean.instInhabitedOpaqueVal.default`.
-pub fn lean_inst_inhabited_opaque_val_default() -> lean_types::lean::declaration::OpaqueVal {
-    <lean_types::lean::declaration::OpaqueVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedOpaqueVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_opaque_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::OpaqueVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::OpaqueVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::OpaqueVal>>::mk(
-        <lean_types::lean::declaration::OpaqueVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqQuotKind.beq`.
-pub fn lean_inst_beq_quot_kind_beq(a: lean_types::lean::declaration::QuotKind,
-        b: lean_types::lean::declaration::QuotKind) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqQuotKind.beq`.
     pap fn lean_inst_beq_quot_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqQuotKind_beq___boxed" / 2;
@@ -287,19 +124,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_quot_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::declaration::QuotKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_quot_kind_closure()))
-}
-/// `Lean.instInhabitedQuotKind.default`: a scalar constant.
-pub fn lean_inst_inhabited_quot_kind_default() -> u8 {
-    <lean_types::lean::declaration::QuotKind as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedQuotKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_quot_kind() -> u8 {
-    lean_inst_inhabited_quot_kind_default()
-}
-/// `Lean.instBEqQuotVal.beq`.
-pub fn lean_inst_beq_quot_val_beq(a: &lean_types::lean::declaration::QuotVal,
-        b: &lean_types::lean::declaration::QuotVal) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqQuotVal.beq`.
@@ -310,20 +134,6 @@ pub fn lean_inst_beq_quot_val() -> lean_types::init::prelude::BEq<lean_types::le
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::QuotVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::QuotVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_quot_val_closure()))
 }
-/// `Lean.instInhabitedQuotVal.default`.
-pub fn lean_inst_inhabited_quot_val_default() -> lean_types::lean::declaration::QuotVal {
-    <lean_types::lean::declaration::QuotVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedQuotVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_quot_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::QuotVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::QuotVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::QuotVal>>::mk(
-        <lean_types::lean::declaration::QuotVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqRecursorRule.beq`.
-pub fn lean_inst_beq_recursor_rule_beq(a: &lean_types::lean::declaration::RecursorRule,
-        b: &lean_types::lean::declaration::RecursorRule) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqRecursorRule.beq`.
     pap fn lean_inst_beq_recursor_rule_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqRecursorRule_beq___boxed" / 2;
@@ -332,20 +142,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_recursor_rule() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorRule> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorRule> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::RecursorRule>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_recursor_rule_closure()))
-}
-/// `Lean.instInhabitedRecursorRule.default`.
-pub fn lean_inst_inhabited_recursor_rule_default() -> lean_types::lean::declaration::RecursorRule {
-    <lean_types::lean::declaration::RecursorRule as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedRecursorRule`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_recursor_rule() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::RecursorRule> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::RecursorRule> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::RecursorRule>>::mk(
-        <lean_types::lean::declaration::RecursorRule as Inhabited>::default_value())
-}
-/// `Lean.instBEqRecursorVal.beq`.
-pub fn lean_inst_beq_recursor_val_beq(a: &lean_types::lean::declaration::RecursorVal,
-        b: &lean_types::lean::declaration::RecursorVal) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqRecursorVal.beq`.
@@ -356,20 +152,6 @@ pub fn lean_inst_beq_recursor_val() -> lean_types::init::prelude::BEq<lean_types
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::RecursorVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_recursor_val_closure()))
 }
-/// `Lean.instInhabitedRecursorVal.default`.
-pub fn lean_inst_inhabited_recursor_val_default() -> lean_types::lean::declaration::RecursorVal {
-    <lean_types::lean::declaration::RecursorVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedRecursorVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_recursor_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::RecursorVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::RecursorVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::RecursorVal>>::mk(
-        <lean_types::lean::declaration::RecursorVal as Inhabited>::default_value())
-}
-/// `Lean.instBEqReducibilityHints.beq`.
-pub fn lean_inst_beq_reducibility_hints_beq(a: &lean_types::lean::declaration::ReducibilityHints,
-        b: &lean_types::lean::declaration::ReducibilityHints) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqReducibilityHints.beq`.
     pap fn lean_inst_beq_reducibility_hints_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqReducibilityHints_beq___boxed" / 2;
@@ -379,20 +161,6 @@ pub fn lean_inst_beq_reducibility_hints() -> lean_types::init::prelude::BEq<lean
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ReducibilityHints> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ReducibilityHints>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_reducibility_hints_closure()))
 }
-/// `Lean.instInhabitedReducibilityHints.default`.
-pub fn lean_inst_inhabited_reducibility_hints_default() -> lean_types::lean::declaration::ReducibilityHints {
-    <lean_types::lean::declaration::ReducibilityHints as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedReducibilityHints`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_reducibility_hints() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ReducibilityHints> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::ReducibilityHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::ReducibilityHints>>::mk(
-        <lean_types::lean::declaration::ReducibilityHints as Inhabited>::default_value())
-}
-/// `Lean.instBEqTheoremVal.beq`.
-pub fn lean_inst_beq_theorem_val_beq(a: &lean_types::lean::declaration::TheoremVal,
-        b: &lean_types::lean::declaration::TheoremVal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqTheoremVal.beq`.
     pap fn lean_inst_beq_theorem_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqTheoremVal_beq___boxed" / 2;
@@ -401,224 +169,5 @@ lean_obj::import! {
 pub fn lean_inst_beq_theorem_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::TheoremVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::TheoremVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::TheoremVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_theorem_val_closure()))
-}
-/// `Lean.instInhabitedTheoremVal.default`.
-pub fn lean_inst_inhabited_theorem_val_default() -> lean_types::lean::declaration::TheoremVal {
-    <lean_types::lean::declaration::TheoremVal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedTheoremVal`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_theorem_val() -> lean_types::init::prelude::Inhabited<lean_types::lean::declaration::TheoremVal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::declaration::TheoremVal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::declaration::TheoremVal>>::mk(
-        <lean_types::lean::declaration::TheoremVal as Inhabited>::default_value())
-}
-/// `Lean.QuotKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_quot_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.opaqueDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_opaque_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.thmDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_thm_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-/// `Lean.ConstantInfo.inductInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_induct_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.ConstantInfo.axiomInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_axiom_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.QuotKind.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_quot_kind_ctor_elim_1<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantInfo.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3,
-        x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_6
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.inductDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_induct_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-/// `Lean.QuotKind.lift.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_quot_kind_lift_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantInfo.recInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_rec_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.DefinitionSafety.unsafe.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_definition_safety_unsafe_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantInfo.thmInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_thm_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.quotDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_quot_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-/// `Lean.QuotKind.type.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_quot_kind_type_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantInfo.ctorInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_ctor_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.mutualDefnDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_mutual_defn_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-/// `Lean.ConstantInfo.quotInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_quot_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.axiomDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_axiom_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-/// `Lean.DefinitionSafety.partial.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_definition_safety_partial_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.ReducibilityHints.regular.elim`: an eliminator (its IR's `case`).
-    pub fn lean_reducibility_hints_regular_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    2 => ([s u32 0]), _ => k
-}
-/// `Lean.DefinitionSafety.safe.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_definition_safety_safe_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.QuotKind.ind.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_quot_kind_ind_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantInfo.defnInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_defn_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.ConstantInfo.opaqueInfo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_info_opaque_info_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.defnDecl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_defn_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.ReducibilityHints.abbrev.elim`: an eliminator (its IR's `case`).
-    pub fn lean_reducibility_hints_abbrev_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    2 => ([s u32 0]), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.ReducibilityHints.opaque.elim`: an eliminator (its IR's `case`).
-    pub fn lean_reducibility_hints_opaque_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    2 => ([s u32 0]), _ => k
-}
-/// `Lean.DefinitionSafety.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_definition_safety_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.ReducibilityHints.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_reducibility_hints_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: &A3, x_5: A5);
-    case x_3 borrowed, k x_5 owned;
-    2 => ([s u32 0]), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Declaration.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_declaration_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    4 => k, 5 => (0), 6 => ([o 0] [o 1] [o 2] [s u8 0]), _ => (0)
 }
 }

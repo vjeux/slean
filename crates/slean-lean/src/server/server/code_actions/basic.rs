@@ -21,7 +21,7 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
             ca.title().as_str()
         ))),
         Some(data) => {
-            match crate::derived::lean_server_inst_from_json_code_action_resolve_data_from_json(
+            match ::lean_types::lean::server::code_actions::basic::lean_server_inst_from_json_code_action_resolve_data_from_json::<crate::data::derive_rt::Rt>(
                 data.clone(),
             )
             .view()

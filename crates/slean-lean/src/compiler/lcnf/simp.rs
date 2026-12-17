@@ -318,7 +318,9 @@ fn let_value_beq(a: &LetValue, b: &LetValue) -> bool {
     match (a.view(), b.view()) {
         (LetValueView::Erased, LetValueView::Erased) => true,
         (LetValueView::Lit { value: x }, LetValueView::Lit { value: y }) => {
-            crate::derived::lean_compiler_lcnf_inst_beq_lit_value_beq(x, y)
+            ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_lit_value_beq::<
+                crate::data::derive_rt::Rt,
+            >(x, y)
         }
         (
             LetValueView::Proj {

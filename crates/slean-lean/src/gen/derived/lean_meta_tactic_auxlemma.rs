@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.instBEqAuxLemmaKey.beq`.
-pub fn lean_meta_inst_beq_aux_lemma_key_beq(a: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey,
-        b: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instBEqAuxLemmaKey.beq`.
     pap fn lean_meta_inst_beq_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed" / 2;
@@ -21,10 +16,6 @@ lean_obj::import! {
 pub fn lean_meta_inst_beq_aux_lemma_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_aux_lemma_key_closure()))
-}
-/// `Lean.Meta.instHashableAuxLemmaKey.hash`.
-pub fn lean_meta_inst_hashable_aux_lemma_key_hash(x: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instHashableAuxLemmaKey.hash`.

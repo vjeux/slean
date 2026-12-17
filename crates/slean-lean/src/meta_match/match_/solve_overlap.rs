@@ -155,10 +155,14 @@ fn injection_any(
 pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<()> {
     trace_m(m, MATCH_EQS.get(), |m| {
         let kind = m.get_mvar_decl(mvar_id)?.kind();
-        let kind = of_format(crate::derived::lean_inst_repr_metavar_kind_repr(
-            lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
-            &Nat::small(0),
-        ));
+        let kind = of_format(
+            ::lean_types::lean::metavar_context::lean_inst_repr_metavar_kind_repr::<
+                crate::data::derive_rt::Rt,
+            >(
+                lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+                &Nat::small(0),
+            ),
+        );
         Ok(m!(
             "solveOverlap ",
             mk_mvar(mvar_id),

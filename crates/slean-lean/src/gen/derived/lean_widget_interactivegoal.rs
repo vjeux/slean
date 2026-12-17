@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default`.
-pub fn lean_widget_inst_inhabited_interactive_hypothesis_bundle_default() -> lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle {
-    <lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as Inhabited>::default_value()
-}
-/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle`: its default (a one-field class is its field).
-pub fn lean_widget_inst_inhabited_interactive_hypothesis_bundle() -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle>>::mk(
-        <lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as Inhabited>::default_value())
-}
 /// `Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoal`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_interactive_goal_enc_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_goal::InteractiveGoal,

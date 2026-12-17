@@ -917,10 +917,9 @@ fn options_beq_bool(o1: Obj, o2: Obj) -> bool {
         .zip(entries(&m2).iter())
         .all(|((k1, v1), (k2, v2))| {
             Name::cast_ref(k1) == Name::cast_ref(k2)
-                && crate::derived::lean_inst_beq_data_value_beq(
-                    DataValue::cast_ref(v1),
-                    DataValue::cast_ref(v2),
-                )
+                && ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
+                    crate::data::derive_rt::Rt,
+                >(DataValue::cast_ref(v1), DataValue::cast_ref(v2))
         })
 }
 

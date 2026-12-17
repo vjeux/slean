@@ -91,24 +91,6 @@ pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries_default() -> lean
     let x_2: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSCOPEDENTRIES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
-lean_types::lean_elim! {
-    /// `Lean.ScopedEnvExtension.Entry.global.elim`: an eliminator (its IR's `case`).
-    pub fn lean_scoped_env_extension_entry_global_elim<A3, A5>(x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.ScopedEnvExtension.Entry.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_scoped_env_extension_entry_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
-    case x_4 owned, k x_6 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.ScopedEnvExtension.Entry.scoped.elim`: an eliminator (its IR's `case`).
-    pub fn lean_scoped_env_extension_entry_scoped_elim<A3, A5>(x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

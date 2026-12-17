@@ -8,42 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Command.instInhabitedCtorView.default`.
-pub fn lean_elab_command_inst_inhabited_ctor_view_default() -> lean_types::lean::elab::mutual_inductive::CtorView {
-    <lean_types::lean::elab::mutual_inductive::CtorView as Inhabited>::default_value()
-}
-/// `Lean.Elab.Command.instInhabitedCtorView`: its default (a one-field class is its field).
-pub fn lean_elab_command_inst_inhabited_ctor_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::CtorView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::CtorView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_inductive::CtorView>>::mk(
-        <lean_types::lean::elab::mutual_inductive::CtorView as Inhabited>::default_value())
-}
-/// `Lean.Elab.Command.instInhabitedElabHeaderResult.default`.
-pub fn lean_elab_command_inst_inhabited_elab_header_result_default() -> lean_types::lean::elab::mutual_inductive::ElabHeaderResult {
-    <lean_types::lean::elab::mutual_inductive::ElabHeaderResult as Inhabited>::default_value()
-}
-/// `Lean.Elab.Command.instInhabitedElabHeaderResult`: its default (a one-field class is its field).
-pub fn lean_elab_command_inst_inhabited_elab_header_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::ElabHeaderResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::ElabHeaderResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_inductive::ElabHeaderResult>>::mk(
-        <lean_types::lean::elab::mutual_inductive::ElabHeaderResult as Inhabited>::default_value())
-}
-/// `Lean.Elab.Command.instInhabitedInductiveView.default`.
-pub fn lean_elab_command_inst_inhabited_inductive_view_default() -> lean_types::lean::elab::mutual_inductive::InductiveView {
-    <lean_types::lean::elab::mutual_inductive::InductiveView as Inhabited>::default_value()
-}
-/// `Lean.Elab.Command.instInhabitedInductiveView`: its default (a one-field class is its field).
-pub fn lean_elab_command_inst_inhabited_inductive_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::InductiveView> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::InductiveView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_inductive::InductiveView>>::mk(
-        <lean_types::lean::elab::mutual_inductive::InductiveView as Inhabited>::default_value())
-}
-/// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default`.
-pub fn lean_elab_command_inst_inhabited_pre_elab_header_result_default() -> lean_types::lean::elab::mutual_inductive::PreElabHeaderResult {
-    <lean_types::lean::elab::mutual_inductive::PreElabHeaderResult as Inhabited>::default_value()
-}
-/// `Lean.Elab.Command.instInhabitedPreElabHeaderResult`: its default (a one-field class is its field).
-pub fn lean_elab_command_inst_inhabited_pre_elab_header_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::PreElabHeaderResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_inductive::PreElabHeaderResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_inductive::PreElabHeaderResult>>::mk(
-        <lean_types::lean::elab::mutual_inductive::PreElabHeaderResult as Inhabited>::default_value())
-}
 /// `Lean.Elab.Command.instInhabitedInductiveElabDescr.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_elab_command_inst_inhabited_inductive_elab_descr_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,

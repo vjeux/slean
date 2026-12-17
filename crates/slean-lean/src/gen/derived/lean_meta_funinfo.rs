@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`.
-pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_beq(
-        a: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey,
-        b: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`.
     pap fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey_beq___boxed" / 2;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure()))
-}
-/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey.hash`.
-pub fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_hash(
-        x: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey.hash`.

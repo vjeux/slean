@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqAsyncBranch.beq`.
-pub fn lean_inst_beq_async_branch_beq(a: lean_types::lean::environment::AsyncBranch,
-        b: lean_types::lean::environment::AsyncBranch) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqAsyncBranch.beq`.
     pap fn lean_inst_beq_async_branch_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAsyncBranch_beq___boxed" / 2;
@@ -21,20 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_async_branch() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_async_branch_closure()))
-}
-/// `Lean.instInhabitedAsyncConstantInfo.default`.
-pub fn lean_inst_inhabited_async_constant_info_default() -> lean_types::lean::environment::AsyncConstantInfo {
-    <lean_types::lean::environment::AsyncConstantInfo as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedAsyncConstantInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_async_constant_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConstantInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConstantInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::AsyncConstantInfo>>::mk(
-        <lean_types::lean::environment::AsyncConstantInfo as Inhabited>::default_value())
-}
-/// `Lean.instBEqConstantKind.beq`.
-pub fn lean_inst_beq_constant_kind_beq(a: lean_types::lean::environment::ConstantKind,
-        b: lean_types::lean::environment::ConstantKind) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqConstantKind.beq`.
@@ -45,19 +26,6 @@ pub fn lean_inst_beq_constant_kind() -> lean_types::init::prelude::BEq<lean_type
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_kind_closure()))
 }
-/// `Lean.instInhabitedConstantKind.default`: a scalar constant.
-pub fn lean_inst_inhabited_constant_kind_default() -> u8 {
-    <lean_types::lean::environment::ConstantKind as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedConstantKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_constant_kind() -> u8 {
-    lean_inst_inhabited_constant_kind_default()
-}
-/// `Lean.instReprConstantKind.repr`.
-pub fn lean_inst_repr_constant_kind_repr(x: lean_types::lean::environment::ConstantKind,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprConstantKind.repr`.
     pap fn lean_inst_repr_constant_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprConstantKind_repr___boxed" / 2;
@@ -66,38 +34,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_constant_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_constant_kind_closure()))
-}
-/// `Lean.instInhabitedDeclChangeLog.default`.
-pub fn lean_inst_inhabited_decl_change_log_default() -> lean_types::lean::environment::DeclChangeLog {
-    <lean_types::lean::environment::DeclChangeLog as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclChangeLog`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_decl_change_log() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::DeclChangeLog> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::DeclChangeLog> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::DeclChangeLog>>::mk(
-        <lean_types::lean::environment::DeclChangeLog as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedEffectiveImport.default`.
-pub fn lean_inst_inhabited_effective_import_default() -> lean_types::lean::environment::EffectiveImport {
-    <lean_types::lean::environment::EffectiveImport as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedEffectiveImport`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_effective_import() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::EffectiveImport> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::EffectiveImport> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::EffectiveImport>>::mk(
-        <lean_types::lean::environment::EffectiveImport as Inhabited>::default_value())
-}
-/// `Lean.EnvExtension.instInhabitedAsyncMode.default`.
-pub fn lean_env_extension_inst_inhabited_async_mode_default() -> lean_types::lean::environment::AsyncMode {
-    <lean_types::lean::environment::AsyncMode as Inhabited>::default_value()
-}
-/// `Lean.EnvExtension.instInhabitedAsyncMode`: its default (a one-field class is its field).
-pub fn lean_env_extension_inst_inhabited_async_mode() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncMode> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncMode> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::AsyncMode>>::mk(
-        <lean_types::lean::environment::AsyncMode as Inhabited>::default_value())
-}
-/// `Lean.Environment.instBEqVisibility.beq`.
-pub fn lean_environment_inst_beq_visibility_beq(a: lean_types::lean::environment::Visibility,
-        b: lean_types::lean::environment::Visibility) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Environment.instBEqVisibility.beq`.
@@ -108,46 +44,6 @@ pub fn lean_environment_inst_beq_visibility() -> lean_types::init::prelude::BEq<
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::Visibility>>>::mk(
         lean_obj::Value::into_obj(lean_environment_inst_beq_visibility_closure()))
 }
-/// `Lean.Environment.instInhabitedVisibility.default`: a scalar constant.
-pub fn lean_environment_inst_inhabited_visibility_default() -> u8 {
-    <lean_types::lean::environment::Visibility as Inhabited>::default_value() as u8
-}
-/// `Lean.Environment.instInhabitedVisibility`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_environment_inst_inhabited_visibility() -> u8 {
-    lean_environment_inst_inhabited_visibility_default()
-}
-/// `Lean.instInhabitedImportState.default`.
-pub fn lean_inst_inhabited_import_state_default() -> lean_types::lean::environment::ImportState {
-    <lean_types::lean::environment::ImportState as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedImportState`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_import_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::ImportState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::ImportState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::ImportState>>::mk(
-        <lean_types::lean::environment::ImportState as Inhabited>::default_value())
-}
-/// `Lean.Kernel.instInhabitedDiagnostics.default`.
-pub fn lean_kernel_inst_inhabited_diagnostics_default() -> lean_types::lean::environment::Diagnostics {
-    <lean_types::lean::environment::Diagnostics as Inhabited>::default_value()
-}
-/// `Lean.Kernel.instInhabitedDiagnostics`: its default (a one-field class is its field).
-pub fn lean_kernel_inst_inhabited_diagnostics() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::Diagnostics> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::Diagnostics>>::mk(
-        <lean_types::lean::environment::Diagnostics as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedModuleData.default`.
-pub fn lean_inst_inhabited_module_data_default() -> lean_types::lean::environment::ModuleData {
-    <lean_types::lean::environment::ModuleData as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedModuleData`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_module_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::ModuleData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::ModuleData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::ModuleData>>::mk(
-        <lean_types::lean::environment::ModuleData as Inhabited>::default_value())
-}
-/// `Lean.instOrdOLeanLevel.ord`.
-pub fn lean_inst_ord_olean_level_ord(a: lean_types::lean::environment::OLeanLevel,
-        b: lean_types::lean::environment::OLeanLevel) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(&a, &b))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instOrdOLeanLevel.ord`.
     pap fn lean_inst_ord_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instOrdOLeanLevel_ord___boxed" / 2;
@@ -157,11 +53,6 @@ pub fn lean_inst_ord_olean_level() -> lean_types::init::data::ord::basic::Ord<le
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
         lean_obj::Value::into_obj(lean_inst_ord_olean_level_closure()))
 }
-/// `Lean.instReprOLeanLevel.repr`.
-pub fn lean_inst_repr_olean_level_repr(x: lean_types::lean::environment::OLeanLevel,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprOLeanLevel.repr`.
     pap fn lean_inst_repr_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprOLeanLevel_repr___boxed" / 2;
@@ -170,15 +61,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_olean_level() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
-}
-/// `Lean.instInhabitedAsyncConsts.default`.
-pub fn lean_inst_inhabited_async_consts_default() -> lean_types::lean::environment::AsyncConsts {
-    <lean_types::lean::environment::AsyncConsts as Inhabited>::default_value()
-}
-/// `_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts`: its default (a one-field class is its field).
-pub fn _private_lean_environment_0_lean_inst_inhabited_async_consts() -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConsts> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConsts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::AsyncConsts>>::mk(
-        <lean_types::lean::environment::AsyncConsts as Inhabited>::default_value())
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
@@ -329,286 +211,6 @@ pub fn _private_lean_environment_0_lean_inst_inhabited_visibility_map<A2: lean_o
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone()], 0).finish();
     x_3
 }
-/// `Lean.Environment.Visibility.private.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_environment_visibility_private_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantKind.recursor.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_recursor_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.WriteLog.decl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_write_log_decl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
-}
-/// `Lean.AsyncBranch.mainEnv.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_async_branch_main_env_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.interrupted.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_interrupted_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.ConstantKind.induct.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_induct_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.invalidProj.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_invalid_proj_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.ConstantKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.OLeanLevel.exported.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_olean_level_exported_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.ConstantKind.opaque.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_opaque_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AsyncBranch.asyncEnv.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_async_branch_async_env_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.exprTypeMismatch.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_expr_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.unknownConstant.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_unknown_constant_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.appTypeMismatch.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_app_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.AsyncBranch.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_async_branch_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.ConstantKind.quot.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_quot_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.thmTypeIsNotProp.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_thm_type_is_not_prop_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.typeExpected.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_type_expected_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.AsyncMode.sync.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_async_mode_sync_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    3 => ([s u8 0]), _ => k
-}
-/// `Lean.Environment.Visibility.public.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_environment_visibility_public_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.AsyncMode.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_async_mode_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: &A3, x_5: A5);
-    case x_3 borrowed, k x_5 owned;
-    3 => ([s u8 0]), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.AsyncMode.async.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_async_mode_async_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    3 => ([s u8 0]), _ => k
-}
-/// `Lean.OLeanLevel.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_olean_level_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.alreadyDeclared.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_already_declared_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.declHasMVars.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_decl_has_mvars_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.ConstantKind.thm.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_thm_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.letTypeMismatch.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_let_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.Environment.Visibility.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_environment_visibility_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.ConstantKind.axiom.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_axiom_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.declTypeMismatch.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_decl_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.OLeanLevel.private.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_olean_level_private_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.deterministicTimeout.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_deterministic_timeout_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.WriteLog.unlogged.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_write_log_unlogged_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.WriteLog.missing.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_write_log_missing_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.excessiveMemory.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_excessive_memory_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.AsyncMode.local.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_async_mode_local_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    3 => ([s u8 0]), _ => k
-}
-/// `Lean.OLeanLevel.server.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_olean_level_server_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.deepRecursion.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_deep_recursion_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.WriteLog.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_write_log_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    1 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.other.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_other_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.funExpected.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_fun_expected_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Kernel.Exception.declHasFVars.elim`: an eliminator (its IR's `case`).
-    pub fn lean_kernel_exception_decl_has_fvars_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1,
-        2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
-}
-/// `Lean.ConstantKind.defn.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_defn_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.EnvExtension.AsyncMode.mainOnly.elim`: an eliminator (its IR's `case`).
-    pub fn lean_env_extension_async_mode_main_only_elim<A2, A4>(x_2: &A2, x_4: A4);
-    case x_2 borrowed, k x_4 owned;
-    3 => ([s u8 0]), _ => k
-}
-/// `Lean.ConstantKind.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_constant_kind_ctor_elim_1<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Kernel.Exception.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3,
-        x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_3.clone(), x_5.clone());
-    x_6
-}
 /// `Lean.OLeanLevel.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_olean_level_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -643,70 +245,5 @@ pub fn lean_inst_decidable_eq_olean_level<A1: lean_types::BoxedScalar, A2: lean_
 pub fn lean_inst_inhabited_env_extension_default_red_arg() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1.get().clone();
     x_2
-}
-/// `Lean.Kernel.Exception.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
-        x_2: A2) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
-        "an object"))) { 0 => { let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-        let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_3.clone(), x_4.clone()]); x_5 } 1 => { let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(
-        0).clone(); let x_7: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_8: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_6.clone(), x_7.clone()]); x_8 } 2 => { let x_9: lean_obj::Obj = x_1.ctor().expect("a constructor").field(
-        0).clone(); let x_10: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_11: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_9.clone(), x_10.clone(), x_11.clone()]); x_12 } 3 => { let x_13: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_14: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_15: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_16: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_13.clone(), x_14.clone(), x_15.clone()]); x_16 } 4 => { let x_17: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_18: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_19: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_20: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_17.clone(), x_18.clone(), x_19.clone()]); x_20 } 5 => { let x_21: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_22: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_23: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_24: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_21.clone(), x_22.clone(), x_23.clone()]); x_24 } 6 => { let x_25: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_26: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_27: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_28: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_25.clone(), x_26.clone(), x_27.clone()]); x_28 } 7 => { let x_29: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_30: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_31: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_32: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-        let x_33: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
-        let x_34: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_29.clone(), x_30.clone(), x_31.clone(), x_32.clone(), x_33.clone()]);
-        x_34 } 8 => { let x_35: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-        let x_36: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_37: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_38: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-        let x_39: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_35.clone(), x_36.clone(), x_37.clone(), x_38.clone()]);
-        x_39 } 9 => { let x_40: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-        let x_41: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_42: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_43: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
-        let x_44: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
-        let x_45: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_40.clone(), x_41.clone(), x_42.clone(), x_43.clone(), x_44.clone()]);
-        x_45 } 10 => { let x_46: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
-        let x_47: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_48: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_49: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_46.clone(), x_47.clone(), x_48.clone()]); x_49 } 11 => { let x_50: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone(); let x_51: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
-        let x_52: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
-        let x_53: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_50.clone(), x_51.clone(), x_52.clone()]); x_53 } 12 => { let x_54: lean_obj::Obj = x_1.ctor().expect(
-        "a constructor").field(0).clone();
-        let x_55: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2.clone()).apply(
-        vec![x_54.clone()]); x_55 } _ => {  x_2 } }
 }
 }

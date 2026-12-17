@@ -417,7 +417,10 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
     let eb = reify(m, &mut st, &b)?;
     let pa = slean_init::tactics::init::grind::module::nat_module_norm::to_poly_n(ea.clone());
     let pb = slean_init::tactics::init::grind::module::nat_module_norm::to_poly_n(eb.clone());
-    if !slean_init::derived::lean_grind_linarith_inst_beq_poly_beq(&pa, &pb) {
+    if !::lean_types::init::grind::ordered::linarith::lean_grind_linarith_inst_beq_poly_beq::<
+        crate::data::derive_rt::Rt,
+    >(&pa, &pb)
+    {
         return Ok(());
     }
     let ns = get_nat_struct(m)?;

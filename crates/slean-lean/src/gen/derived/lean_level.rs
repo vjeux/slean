@@ -94,12 +94,6 @@ lean_types::lean_elim! {
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
     /// `Lean.Level.succ.elim`: an eliminator (its IR's `case`).
     pub fn lean_level_succ_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
@@ -110,12 +104,6 @@ lean_types::lean_elim! {
     pub fn lean_level_zero_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.offset.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_offset_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.mvar.elim`: an eliminator (its IR's `case`).
@@ -130,33 +118,9 @@ lean_types::lean_elim! {
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.leaf.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_leaf_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.imaxNode.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_imax_node_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.num.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_num_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
     /// `Lean.Level.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_level_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Level.PP.Result.maxNode.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_pp_result_max_node_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => (0, 1), _ => (0)
 }
 }

@@ -8,24 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedOptionDecl.default`.
-pub fn lean_inst_inhabited_option_decl_default() -> lean_types::lean::data::options::OptionDecl {
-    <lean_types::lean::data::options::OptionDecl as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedOptionDecl`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_option_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDecl> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::options::OptionDecl>>::mk(
-        <lean_types::lean::data::options::OptionDecl as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedOptionDeprecation.default`.
-pub fn lean_inst_inhabited_option_deprecation_default() -> lean_types::lean::data::options::OptionDeprecation {
-    <lean_types::lean::data::options::OptionDeprecation as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedOptionDeprecation`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_option_deprecation() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDeprecation> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDeprecation> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::options::OptionDeprecation>>::mk(
-        <lean_types::lean::data::options::OptionDeprecation as Inhabited>::default_value())
-}
 /// `Lean.instInhabitedOption`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_inst_inhabited_option<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);

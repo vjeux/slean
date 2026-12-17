@@ -8,46 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedLevelMetavarDecl.default`.
-pub fn lean_inst_inhabited_level_metavar_decl_default() -> lean_types::lean::metavar_context::LevelMetavarDecl {
-    <lean_types::lean::metavar_context::LevelMetavarDecl as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLevelMetavarDecl`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_level_metavar_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LevelMetavarDecl> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LevelMetavarDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::LevelMetavarDecl>>::mk(
-        <lean_types::lean::metavar_context::LevelMetavarDecl as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedLocalInstance.default`.
-pub fn lean_inst_inhabited_local_instance_default() -> lean_types::lean::metavar_context::LocalInstance {
-    <lean_types::lean::metavar_context::LocalInstance as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLocalInstance`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_local_instance() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LocalInstance> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::LocalInstance> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::LocalInstance>>::mk(
-        <lean_types::lean::metavar_context::LocalInstance as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedMetavarDecl.default`.
-pub fn lean_inst_inhabited_metavar_decl_default() -> lean_types::lean::metavar_context::MetavarDecl {
-    <lean_types::lean::metavar_context::MetavarDecl as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedMetavarDecl`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_metavar_decl() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::MetavarDecl> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::MetavarDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::MetavarDecl>>::mk(
-        <lean_types::lean::metavar_context::MetavarDecl as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedMetavarKind.default`: a scalar constant.
-pub fn lean_inst_inhabited_metavar_kind_default() -> u8 {
-    <lean_types::lean::metavar_context::MetavarKind as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedMetavarKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_metavar_kind() -> u8 {
-    lean_inst_inhabited_metavar_kind_default()
-}
-/// `Lean.instReprMetavarKind.repr`.
-pub fn lean_inst_repr_metavar_kind_repr(x: lean_types::lean::metavar_context::MetavarKind,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprMetavarKind.repr`.
     pap fn lean_inst_repr_metavar_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprMetavarKind_repr___boxed" / 2;
@@ -65,22 +25,6 @@ pub fn lean_inst_inhabited_synth_norm_memo_slot_default() -> lean_types::lean::m
 pub fn lean_inst_inhabited_synth_norm_memo_slot() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::SynthNormMemoSlot>>::mk(
         <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value())
-}
-/// `Lean.MetavarKind.syntheticOpaque.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_metavar_kind_synthetic_opaque_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.MetavarKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_metavar_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.MetavarKind.natural.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_metavar_kind_natural_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim<A1: lean_obj::Value, A2: lean_obj::Value,
@@ -284,11 +228,6 @@ pub fn _private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim<A1: 
         let x_144: lean_obj::Obj = call_l_private_lean_metavarcontext_0_lean_metavarcontext_mkbinding_elimapp(x_1,
         x_2.clone(), x_143.clone(), x_3, x_4.clone()); x_144 } _ => { let x_145: lean_obj::Obj = lean_obj::Obj::new_ctor(
         0, [x_2.clone(), x_4.clone()], 0).finish(); x_145 } }
-}
-/// `Lean.MetavarKind.synthetic.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_metavar_kind_synthetic_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Expr.withAppAux._at_._private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim.spec_1`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_expr_with_app_aux_at_private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim_spec_1<A1: lean_obj::Value,

@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqAttributeApplicationTime.beq`.
-pub fn lean_inst_beq_attribute_application_time_beq(a: lean_types::lean::attributes::AttributeApplicationTime,
-        b: lean_types::lean::attributes::AttributeApplicationTime) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqAttributeApplicationTime.beq`.
     pap fn lean_inst_beq_attribute_application_time_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeApplicationTime_beq___boxed" / 2;
@@ -22,37 +17,6 @@ pub fn lean_inst_beq_attribute_application_time() -> lean_types::init::prelude::
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_attribute_application_time_closure()))
 }
-/// `Lean.instInhabitedAttributeApplicationTime.default`: a scalar constant.
-pub fn lean_inst_inhabited_attribute_application_time_default() -> u8 {
-    <lean_types::lean::attributes::AttributeApplicationTime as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedAttributeApplicationTime`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_attribute_application_time() -> u8 {
-    lean_inst_inhabited_attribute_application_time_default()
-}
-/// `Lean.instInhabitedAttributeExtensionState.default`.
-pub fn lean_inst_inhabited_attribute_extension_state_default() -> lean_types::lean::attributes::AttributeExtensionState {
-    <lean_types::lean::attributes::AttributeExtensionState as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedAttributeExtensionState`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_attribute_extension_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::AttributeExtensionState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::attributes::AttributeExtensionState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::attributes::AttributeExtensionState>>::mk(
-        <lean_types::lean::attributes::AttributeExtensionState as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedAttributeImplCore.default`.
-pub fn lean_inst_inhabited_attribute_impl_core_default() -> lean_types::lean::attributes::AttributeImplCore {
-    <lean_types::lean::attributes::AttributeImplCore as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedAttributeImplCore`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_attribute_impl_core() -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::AttributeImplCore> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::attributes::AttributeImplCore> as lean_types::init::prelude::InhabitedApi<lean_types::lean::attributes::AttributeImplCore>>::mk(
-        <lean_types::lean::attributes::AttributeImplCore as Inhabited>::default_value())
-}
-/// `Lean.instBEqAttributeKind.beq`.
-pub fn lean_inst_beq_attribute_kind_beq(a: lean_types::lean::attributes::AttributeKind,
-        b: lean_types::lean::attributes::AttributeKind) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqAttributeKind.beq`.
     pap fn lean_inst_beq_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeKind_beq___boxed" / 2;
@@ -61,14 +25,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_attribute_kind_closure()))
-}
-/// `Lean.instInhabitedAttributeKind.default`: a scalar constant.
-pub fn lean_inst_inhabited_attribute_kind_default() -> u8 {
-    <lean_types::lean::attributes::AttributeKind as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedAttributeKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_attribute_kind() -> u8 {
-    lean_inst_inhabited_attribute_kind_default()
 }
 /// `Lean.instInhabitedAttributeImpl.default._lam_1`: a derived default's closure (its IR, straight-line).
 pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, x_3: &lean_obj::Obj,
@@ -190,50 +146,5 @@ pub fn lean_inst_inhabited_tag_attribute_default_lam_2(_x_1: &lean_obj::Obj, _x_
 /// `Lean.instInhabitedTagAttribute.default._lam_1`: a derived default's closure (its IR, straight-line).
 pub fn lean_inst_inhabited_tag_attribute_default_lam_1(x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
-}
-/// `Lean.AttributeKind.local.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_kind_local_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeKind.global.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_kind_global_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeKind.scoped.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_kind_scoped_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.AttributeApplicationTime.beforeElaboration.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_application_time_before_elaboration_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeApplicationTime.afterTypeChecking.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_application_time_after_type_checking_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeApplicationTime.afterCompilation.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_application_time_after_compilation_elim<A2, A4: lean_obj::Value>(_x_2: A2,
-        x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.AttributeApplicationTime.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_attribute_application_time_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 }
