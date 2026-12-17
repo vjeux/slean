@@ -108,6 +108,13 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("lean::doc_string::extension::ElabInline", &["Repr"]),
     ("lean::doc_string::extension::ElabBlock", &["Repr"]),
     ("lean::setup::Plugin", &["FromJson"]),
+    // By `Origin.key` (Lean/Meta/Tactic/Grind/Theorems.lean).
+    (
+        "lean::meta::tactic::grind::theorems::Origin",
+        &["BEq", "Hashable"],
+    ),
+    // `⟨(·.toString)⟩` (Lake/Util/Version.lean).
+    ("lake::util::version::StdVer", &["ToJson"]),
     (
         "lean_std::time::date_time::DateTime",
         &["ToJson", "FromJson"],

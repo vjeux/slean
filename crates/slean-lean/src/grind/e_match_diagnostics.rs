@@ -31,16 +31,12 @@ crate::name! {
 pub(crate) struct NodeOps;
 
 impl KeyOps for NodeOps {
+    // The derived instances (lean-types').
     fn hash(&self, k: &Obj) -> u64 {
-        crate::derived::lean_meta_grind_inst_hashable_ematch_diag_node_hash(
-            EMatchDiagNode::cast_ref(k),
-        )
+        lean_types::derive::Hashable::hash(EMatchDiagNode::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        crate::derived::lean_meta_grind_inst_beq_ematch_diag_node_beq(
-            EMatchDiagNode::cast_ref(a),
-            EMatchDiagNode::cast_ref(b),
-        )
+        lean_types::derive::BEq::beq(EMatchDiagNode::cast_ref(a), EMatchDiagNode::cast_ref(b))
     }
 }
 

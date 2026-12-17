@@ -1787,6 +1787,30 @@ pub fn float_array_beq(a: &crate::FloatArray, b: &crate::FloatArray) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
 }
 
+/// `Origin.key` (Lean/Meta/Tactic/Grind/Theorems.lean): the name that identifies a grind
+/// origin.
+fn grind_origin_key(o: &crate::lean::meta::tactic::grind::theorems::Origin) -> Name {
+    use crate::lean::meta::tactic::grind::theorems::OriginView;
+    match o.view() {
+        OriginView::Decl { decl_name } => decl_name.clone(),
+        OriginView::Fvar { fvar_id } => fvar_id.name().clone(),
+        OriginView::Stx { id, .. } => id.clone(),
+        OriginView::Local { id } => id.clone(),
+    }
+}
+/// `instance : BEq Origin` (Grind's): `a.key == b.key`.
+impl BEq for crate::lean::meta::tactic::grind::theorems::Origin {
+    fn beq(&self, other: &Self) -> bool {
+        grind_origin_key(self).beq(&grind_origin_key(other))
+    }
+}
+/// `instance : Hashable Origin` (Grind's): `hash a.key`.
+impl Hashable for crate::lean::meta::tactic::grind::theorems::Origin {
+    fn hash(&self) -> u64 {
+        grind_origin_key(self).hash()
+    }
+}
+
 #[cfg(test)]
 mod float_json_tests {
     use super::float_of_scientific;
