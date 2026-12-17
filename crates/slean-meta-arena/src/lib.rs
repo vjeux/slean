@@ -20,7 +20,7 @@
 mod assign;
 pub mod defeq;
 pub mod discr;
-mod funinfo;
+pub mod funinfo;
 pub mod infer;
 mod level;
 mod offset;
@@ -677,6 +677,23 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
+
+    /// A `getFunInfoNArgs` result an earlier question computed for a closed function (no free
+    /// variable, no metavariable: it depends on the environment alone, [`funinfo::FunInfoKey`]).
+    fn fun_info_memo(
+        _chk: &mut Checker<'_, Self>,
+        _key: funinfo::FunInfoKey,
+    ) -> Option<std::rc::Rc<[funinfo::ParamInfo]>> {
+        None
+    }
+
+    /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
+    fn fun_info_memo_insert(
+        _chk: &mut Checker<'_, Self>,
+        _key: funinfo::FunInfoKey,
+        _infos: std::rc::Rc<[funinfo::ParamInfo]>,
+    ) {
+    }
 
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).

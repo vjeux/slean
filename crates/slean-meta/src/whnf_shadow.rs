@@ -257,6 +257,13 @@ struct MetaCtx {
     unfold: RefCell<FxHashMap<NameId, bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
+    /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
+    fun_infos: RefCell<
+        FxHashMap<
+            slean_meta_arena::funinfo::FunInfoKey,
+            std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
+        >,
+    >,
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
@@ -451,6 +458,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             return Ok(None);
         }
         unfold_proj_inst(chk, e, c)
+    }
+
+    fn fun_info_memo(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        key: slean_meta_arena::funinfo::FunInfoKey,
+    ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
+        chk.ctx.fun_infos.borrow().get(&key).cloned()
+    }
+
+    fn fun_info_memo_insert(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        key: slean_meta_arena::funinfo::FunInfoKey,
+        infos: std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
+    ) {
+        chk.ctx.fun_infos.borrow_mut().insert(key, infos);
     }
 
     fn unification_hint_candidates(
@@ -1874,6 +1896,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
+        fun_infos: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
         synth: None,
         lean_caches: None,
@@ -2009,6 +2032,10 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
 struct GlueSession {
     kernel: slean_kernel::Session,
     names: FxHashMap<NameId, Name>,
+    fun_infos: FxHashMap<
+        slean_meta_arena::funinfo::FunInfoKey,
+        std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
+    >,
     env: usize,
 }
 
@@ -2018,6 +2045,7 @@ impl GlueSession {
         GlueSession {
             kernel: chk.take_session(),
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
+            fun_infos: std::mem::take(&mut *chk.ctx.fun_infos.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
         }
     }
@@ -2026,6 +2054,7 @@ impl GlueSession {
     fn put(self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) {
         chk.put_session(self.kernel);
         *chk.ctx.names.borrow_mut() = self.names;
+        *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
     }
 }
 

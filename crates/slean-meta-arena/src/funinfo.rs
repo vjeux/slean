@@ -7,13 +7,21 @@ use slean_term::{BinderInfo, ExprId, ExprView, Terms as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ParamInfo {
+pub struct ParamInfo {
+    /// `binderInfo`
     pub bi: BinderInfo,
+    /// `isProp`
     pub is_prop: bool,
+    /// `isInstance`
     pub is_instance: bool,
+    /// `higherOrderOutParam`
     pub ho_out: bool,
+    /// `dependsOnHigherOrderOutParam`
     pub dep_ho_out: bool,
 }
+
+/// A `getFunInfoNArgs` question: the transparency, the function and the number of arguments.
+pub type FunInfoKey = (Transparency, ExprId, u32);
 
 /// `isProp ty`: `ty`'s type is `Prop`.
 pub(crate) fn is_prop_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
@@ -38,12 +46,22 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
-) -> R<Vec<ParamInfo>> {
+) -> R<std::rc::Rc<[ParamInfo]>> {
     let mut cfg = chk.ctx.config();
     let key = (cfg.transparency, f, n as u32);
     let mint =
         !chk.ctx.mctx().fun_info_done.contains(&key) && !C::fun_info_cached(chk, f, Some(n as u32));
     crate::trace(|| format!("  funInfo {} {n} mint {mint}", chk.pp(f)));
+    // A closed function's answer an earlier question computed, where Meta answers from its
+    // cache (where it computes, the names its computation takes depend on its other caches: the
+    // computation runs).
+    let closed = !chk.st.expr(f).has_fvar() && !chk.st.expr(f).has_mvar();
+    if closed
+        && !mint
+        && let Some(infos) = C::fun_info_memo(chk, key)
+    {
+        return Ok(infos);
+    }
     if cfg.transparency < Transparency::Default {
         cfg.transparency = Transparency::Default;
     }
@@ -60,11 +78,14 @@ pub(crate) fn fun_info<C: ArenaCtx>(
         m.ngen.idx = idx;
         m.fresh_names = fresh;
     }
-    let r = r?;
+    let infos: std::rc::Rc<[ParamInfo]> = r?.into();
+    if closed {
+        C::fun_info_memo_insert(chk, key, infos.clone());
+    }
     if chk.ctx.mctx().quiet == 0 {
         chk.ctx.mctx_mut().fun_info_done.insert(key);
     }
-    Ok(r)
+    Ok(infos)
 }
 
 /// `getFunInfoAux`: the telescope (`forallBoundedTelescope fnType n`, a fresh variable per
