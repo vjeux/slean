@@ -1,7 +1,11 @@
-//! Windows cxx bridge for CaDiCaL 2.1.2 (spec 028 DEC-3, spec 035 FR11), exposing the same
-//! `ffi` surface as `cadical_sys::bridge::ffi` for the functions `slean-cadical` calls.
+//! The cxx bridge of slean-cadical's calls into CaDiCaL's C++ API (spec 028 DEC-3): the `ffi`
+//! surface Lean's bindings ([`crate::binding`]) and the command-line application ([`crate::app`])
+//! use. The C++ side, `slean_cadical_bridge.hpp`, is written by the build script, which compiles it
+//! against the CaDiCaL that cadical-sys compiles (3.0.1, the solver Lean v4.37.0 links). Its types
+//! are aliases in the `slean_cadical` namespace, so its cxx glue never collides with cadical-sys's
+//! own bridge over the same C++ class.
 
-#[cxx::bridge]
+#[cxx::bridge(namespace = "slean_cadical")]
 pub mod ffi {
     unsafe extern "C++" {
         include!("slean_cadical_bridge.hpp");
@@ -30,7 +34,7 @@ pub mod ffi {
         pub fn state(solver: &UniquePtr<Solver>) -> i32;
         pub fn status(solver: &UniquePtr<Solver>) -> i32;
         pub fn vars(solver: &mut UniquePtr<Solver>) -> i32;
-        pub fn reserve(solver: &mut UniquePtr<Solver>, min_max_var: i32);
+        pub fn resize(solver: &mut UniquePtr<Solver>, min_max_var: i32);
 
         pub fn is_valid_option(name: String) -> bool;
         pub fn is_preprocessing_option(name: String) -> bool;

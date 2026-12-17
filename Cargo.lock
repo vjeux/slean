@@ -127,10 +127,11 @@ dependencies = [
 
 [[package]]
 name = "cadical-sys"
-version = "0.4.1"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25b9536891db68b4ed55bd5505b4288e2047015f20d1b40cc3017e3d11cb7a45"
+checksum = "cac0ce7123e5be33dc973a3da8db5475db8a86110730286d473943192ef74f45"
 dependencies = [
+ "cc",
  "cxx",
  "cxx-build",
 ]
@@ -1115,7 +1116,6 @@ dependencies = [
  "cxx",
  "cxx-build",
  "lean-obj",
- "sha2",
  "slean-rt-core",
  "windows-sys 0.61.2",
 ]

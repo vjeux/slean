@@ -1,17 +1,14 @@
 //! Lean's CaDiCaL bindings in Rust: the `@[extern]` functions of `Lean.Cadical.Internal`, ported
-//! from Lean v4.36.0's src/runtime/cadical.cpp (Apache 2.0) one function for one, over the CaDiCaL
-//! 2.1.2 cadical-sys compiles from its bundled source (byte-identical to the source Lean builds;
-//! spec 028 FR5, DEC-3). A solver is a Lean external object whose data is the `CaDiCaL::Solver`
+//! from Lean's src/runtime/cadical.cpp (Apache 2.0) one function for one, over the CaDiCaL 3.0.1
+//! cadical-sys compiles from its bundled source (upstream rel-3.0.1's, which Lean v4.37.0 builds;
+//! spec 028 FR5, DEC-3), through the crate's bridge. A solver is a Lean external object whose data is the `CaDiCaL::Solver`
 //! pointer, as Lean's binding makes it, deleted by the class's finalizer. Every function but `new`
 //! takes the solver borrowed (`@&`), so none takes ownership of it.
 //!
 //! Tier 1 (SAFETY.md): the C entries Lean's compiled code and the IR interpreter call, reading
 //! Lean's objects through the runtime's `lean.h` functions.
 
-#[cfg(windows)]
-use crate::win_bridge::ffi;
-#[cfg(unix)]
-use cadical_sys::bridge::ffi;
+use crate::bridge::ffi;
 use cxx::UniquePtr;
 use slean_rt::lean::{
     lean_alloc_external, lean_box, lean_external_class, lean_get_external_data,
@@ -279,11 +276,10 @@ pub extern "C" fn lean_cadical_solver_vars(s: Obj) -> u32 {
     to_int32(with_solver(s, |p| ffi::vars(p)))
 }
 
-/// `Solver.resize (s : @& Solver) (minMaxVar : Int32) : BaseIO Unit`: CaDiCaL 2.1's `reserve`
-/// (renamed `resize`, with unchanged semantics, in CaDiCaL 2.2).
+/// `Solver.resize (s : @& Solver) (minMaxVar : Int32) : BaseIO Unit`.
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_cadical_solver_resize(s: Obj, min_max_var: u32) -> Obj {
-    with_solver(s, |p| ffi::reserve(p, to_lit(min_max_var)));
+    with_solver(s, |p| ffi::resize(p, to_lit(min_max_var)));
     unit()
 }
 
@@ -493,7 +489,7 @@ mod tests {
         l as u32
     }
 
-    /// spec 028 FR5, DEC-3: Lean's bindings, ported over cadical-sys's CaDiCaL 2.1.2, answer as
+    /// spec 028 FR5, DEC-3: Lean's bindings, ported over cadical-sys's CaDiCaL 3.0.1, answer as
     /// Lean's own (the answers of Lean v4.36.0's binary on tests/lean/runtime/cadical_api.lean):
     /// the signature, a satisfiable problem's model, an assumption's failure, an inconsistent
     /// problem, and the solver's deletion by its external object's finalizer.
@@ -502,7 +498,7 @@ mod tests {
         let sig = lean_cadical_signature(lean_box(0));
         // SAFETY: the signature, a fresh Lean string, read before it is released.
         let text = unsafe { CStr::from_ptr(lean_string_cstr(sig) as *const c_char) };
-        assert_eq!(text.to_str(), Ok("cadical-2.1.2"));
+        assert_eq!(text.to_str(), Ok("cadical-3.0.1"));
         // SAFETY: the string's only reference.
         unsafe { lean_dec_ref(sig) };
 

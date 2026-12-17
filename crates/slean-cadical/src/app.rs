@@ -1,4 +1,4 @@
-//! CaDiCaL's command-line application in Rust: `App` of CaDiCaL 2.1.2's src/cadical.cpp (MIT),
+//! CaDiCaL's command-line application in Rust: `App` of CaDiCaL 3.0.1's src/cadical.cpp (MIT),
 //! over the library cadical-sys compiles (spec 028 DEC-3). It is the toolchain's `bin/cadical`, a
 //! link to the multi-call binary, which `bv_decide`'s external path runs (`External.satQuery`:
 //! `cadical <problem> <proof> --<configuration> --lrat --quiet --shrink=0 --binary=<0|1>`), so no
@@ -19,10 +19,7 @@ use super::{
     CFile, CSolver, fclose, solver_close_proof_trace, solver_read_dimacs, solver_terminate,
     solver_trace_proof,
 };
-#[cfg(windows)]
-use crate::win_bridge::ffi;
-#[cfg(unix)]
-use cadical_sys::bridge::ffi;
+use crate::bridge::ffi;
 use cxx::UniquePtr;
 use std::ffi::{CString, c_char, c_int};
 use std::io::Write;
@@ -194,7 +191,7 @@ pub fn run(args: &[String]) -> Result<(i32, String), String> {
                 if let Some((_, prev)) = &slot.2 {
                     return Err(format!("multiple {what} '{a} {prev}' and '{a} {v}'"));
                 }
-                // The App's message for `-t` names `-d` (CaDiCaL 2.1.2).
+                // The App's message for `-t` names `-d` (CaDiCaL 3.0.1's src/cadical.cpp, as 2.1.2's).
                 let shown = if a == "-t" { "-d" } else { a };
                 let n = parse_int(v).ok_or(format!("invalid argument in '{shown} {v}'"))?;
                 if n < 0 {
@@ -367,18 +364,18 @@ mod tests {
     }
 
     /// spec 028 DEC-3: on random 3-SAT problems around the threshold (satisfiable and not), with
-    /// text and binary LRAT proofs, the port prints, exits and proves exactly as Lean v4.36.0's
-    /// `cadical` binary (when an elan toolchain has it; skipped otherwise).
+    /// text and binary LRAT proofs, the port prints, exits and proves exactly as Lean v4.37.0's
+    /// `cadical` binary, CaDiCaL 3.0.1 (when an elan toolchain has it; skipped otherwise).
     #[test]
     fn the_app_answers_as_lean_s_cadical_binary() {
         let home = std::env::var_os("ELAN_HOME")
             .map(std::path::PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".elan")));
         let Some(bin) = home
-            .map(|h| h.join("toolchains/leanprover--lean4---v4.36.0/bin/cadical"))
+            .map(|h| h.join("toolchains/leanprover--lean4---v4.37.0/bin/cadical"))
             .filter(|b| b.exists())
         else {
-            eprintln!("no Lean v4.36.0 `cadical` in elan: skipped");
+            eprintln!("no Lean v4.37.0 `cadical` in elan: skipped");
             return;
         };
         let dir = std::env::temp_dir().join(format!("slean-cadical-diff-{}", std::process::id()));

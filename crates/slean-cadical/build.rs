@@ -1,51 +1,30 @@
-//! Windows build script for `slean-cadical` (spec 028 DEC-3, spec 035 FR11).
+//! Build script of slean-cadical (spec 028 DEC-3, spec 035 FR11): compiles the crate's cxx bridge
+//! (`src/bridge.rs`) and its C++ side, written here to `OUT_DIR`, on every platform.
 //!
-//! On Unix, `cadical-sys = "=0.4.1"` compiles CaDiCaL 2.1.2 and its cxx bridge directly.
-//! On Windows (`x86_64-pc-windows-gnullvm`), `cadical-sys 0.4.1`'s own build script fails because
-//! it compiles POSIX-only `mobical.cpp` (which uses `fork`/`wait`/`SIGBUS`), matches `/cadical.cpp`
-//! with a forward slash only, and omits `#include <cstdlib>` in `cadical_bridge.hpp`.
-//! Here we compile the exact same CaDiCaL 2.1.2 sources (excluding `cadical.cpp` and `mobical.cpp`
-//! by file name) and our Windows cxx bridge with identical defines (`NDEBUG`, `NBUILD`,
-//! `NUNLOCKED`, `NTRACING`, `QUIET`, `NCLOSEFROM`, `VERSION="2.1.2"`).
+//! CaDiCaL itself is compiled by cadical-sys (`=0.8.0`: CaDiCaL 3.0.1, the solver Lean v4.37.0
+//! links), from the sources its package bundles, offline. Its build exports its package directory
+//! to dependents (cxx-build's `DEP_CADICAL_CXXBRIDGE_DIR*`), which is how the bridge includes
+//! `cadical-sys/cadical/src/cadical.hpp`. The defines are cadical-sys's: `CaDiCaL::Solver`'s layout
+//! depends on them (`NTRACING`), so the bridge sees the class CaDiCaL was compiled as.
 
-fn main() {
-    println!("cargo:rerun-if-env-changed=SLEAN_CADICAL_SRC");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return;
-    }
-    #[cfg(target_os = "windows")]
-    win::build();
-    #[cfg(not(target_os = "windows"))]
-    {
-        // Cross-compiling from Unix to Windows uses the same logic when `cxx-build` is enabled via
-        // `[target.'cfg(windows)'.build-dependencies]`; on Unix host builds targeting Unix this
-        // script returns above.
-    }
-}
+use std::path::PathBuf;
 
-#[cfg(target_os = "windows")]
-mod win {
-    use sha2::{Digest, Sha256};
-    use std::path::{Path, PathBuf};
-    use std::process::Command;
-
-    const CADICAL_URL: &str =
-        "https://github.com/arminbiere/cadical/archive/refs/tags/rel-2.1.2.tar.gz";
-    const CADICAL_SHA256: &str = "292c2bb8d712d6d05fce3d3df63b922b8fa45e03974a79f7bae5bf68c284f131";
-
-    const BRIDGE_HPP: &str = r#"#pragma once
-#include "cadical.hpp"
-#include "tracer.hpp"
+const BRIDGE_HPP: &str = r#"#pragma once
+#include "cadical-sys/cadical/src/cadical.hpp"
+#include "cadical-sys/cadical/src/tracer.hpp"
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
 #include "rust/cxx.h"
 
-using CaDiCaL::Solver;
-using CaDiCaL::Terminator;
+namespace slean_cadical {
 
-inline rust::String _slean_cadical_str(const char *str) {
+using Solver = ::CaDiCaL::Solver;
+using Terminator = ::CaDiCaL::Terminator;
+
+inline rust::String str_or_null(const char *str) {
     return str == nullptr ? rust::String("Null") : rust::String(str);
 }
 
@@ -53,7 +32,7 @@ inline std::unique_ptr<Solver> constructor() {
     return std::unique_ptr<Solver>(new Solver());
 }
 
-inline rust::String signature() { return _slean_cadical_str(Solver::signature()); }
+inline rust::String signature() { return str_or_null(Solver::signature()); }
 inline rust::String version() { return Solver::version(); }
 
 inline void add(std::unique_ptr<Solver> &solver, int literal) { solver->add(literal); }
@@ -77,8 +56,8 @@ inline void reset_constraint(std::unique_ptr<Solver> &solver) { solver->reset_co
 inline int state(const std::unique_ptr<Solver> &solver) { return solver->state(); }
 inline int status(const std::unique_ptr<Solver> &solver) { return solver->status(); }
 inline int vars(std::unique_ptr<Solver> &solver) { return solver->vars(); }
-inline void reserve(std::unique_ptr<Solver> &solver, int min_max_var) {
-    solver->reserve(min_max_var);
+inline void resize(std::unique_ptr<Solver> &solver, int min_max_var) {
+    solver->resize(min_max_var);
 }
 inline bool is_valid_option(rust::String name) { return Solver::is_valid_option(name.c_str()); }
 inline bool is_preprocessing_option(rust::String name) {
@@ -152,140 +131,31 @@ inline void connect_terminator(
 inline void disconnect_terminator(std::unique_ptr<Solver> &solver) {
     solver->disconnect_terminator();
 }
+
+} // namespace slean_cadical
 "#;
 
-    fn is_cadical_root(dir: &Path) -> bool {
-        dir.join("src").join("solver.cpp").is_file() && dir.join("VERSION").is_file()
-    }
+fn main() {
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    let include = out_dir.join("include");
+    std::fs::create_dir_all(&include).expect("create OUT_DIR/include");
+    std::fs::write(include.join("slean_cadical_bridge.hpp"), BRIDGE_HPP)
+        .expect("write slean_cadical_bridge.hpp");
 
-    fn find_local_cadical(out_dir: &Path) -> Option<PathBuf> {
-        let cached = out_dir.join("cadical-rel-2.1.2");
-        if is_cadical_root(&cached) {
-            return Some(cached);
-        }
-        if let Ok(cargo_home) = std::env::var("CARGO_HOME") {
-            let cargo_home = PathBuf::from(cargo_home);
-            let reg = cargo_home.join("registry").join("src");
-            if let Ok(entries) = std::fs::read_dir(&reg) {
-                for entry in entries.flatten() {
-                    let cand = entry.path().join("cadical-sys-0.4.1").join("cadical");
-                    if is_cadical_root(&cand) {
-                        return Some(cand);
-                    }
-                }
-            }
-            if let Some(parent) = cargo_home.parent() {
-                let cand = parent.join("vendor").join("cadical-sys").join("cadical");
-                if is_cadical_root(&cand) {
-                    return Some(cand);
-                }
-            }
-        }
-        if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
-            let root = PathBuf::from(manifest);
-            for anc in root.ancestors().take(4) {
-                let cand = anc.join("vendor").join("cadical-sys").join("cadical");
-                if is_cadical_root(&cand) {
-                    return Some(cand);
-                }
-            }
-        }
-        None
-    }
+    cxx_build::bridge("src/bridge.rs")
+        .include(&include)
+        .flag_if_supported("-std=c++11")
+        .warnings(false)
+        .define("NDEBUG", None)
+        .define("NBUILD", None)
+        .define("NUNLOCKED", None)
+        .define("NTRACING", None)
+        .define("QUIET", None)
+        .define("NCLOSEFROM", None)
+        .debug(false)
+        .opt_level(3)
+        .compile("slean-cadical-bridge");
 
-    fn download_cadical(out_dir: &Path) -> PathBuf {
-        let tgz = out_dir.join("cadical-rel-2.1.2.tar.gz");
-        let st = Command::new("curl.exe")
-            .args(["-fsSL", CADICAL_URL, "-o"])
-            .arg(&tgz)
-            .status()
-            .expect(
-                "slean-cadical: failed to run curl.exe (set SLEAN_CADICAL_SRC for offline builds)",
-            );
-        assert!(
-            st.success(),
-            "slean-cadical: curl.exe failed downloading CaDiCaL 2.1.2 (set SLEAN_CADICAL_SRC for offline builds)"
-        );
-        let bytes = std::fs::read(&tgz).expect("read downloaded cadical tarball");
-        let got: String = Sha256::digest(&bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        assert_eq!(
-            got, CADICAL_SHA256,
-            "slean-cadical: SHA-256 mismatch for CaDiCaL 2.1.2 tarball"
-        );
-        let st = Command::new("tar")
-            .arg("-xzf")
-            .arg(&tgz)
-            .arg("-C")
-            .arg(out_dir)
-            .status()
-            .expect("slean-cadical: failed to run tar");
-        assert!(
-            st.success(),
-            "slean-cadical: tar failed extracting CaDiCaL 2.1.2"
-        );
-        let dir = out_dir.join("cadical-rel-2.1.2");
-        assert!(
-            is_cadical_root(&dir),
-            "slean-cadical: extracted archive missing src/solver.cpp"
-        );
-        dir
-    }
-
-    pub fn build() {
-        let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
-        let cadical = find_local_cadical(&out_dir).unwrap_or_else(|| download_cadical(&out_dir));
-        let src_dir = cadical.join("src");
-        let version = std::fs::read_to_string(cadical.join("VERSION"))
-            .expect("slean-cadical: missing VERSION")
-            .trim()
-            .to_string();
-
-        let bridge_hpp = out_dir.join("slean_cadical_bridge.hpp");
-        std::fs::write(&bridge_hpp, BRIDGE_HPP).expect("write slean_cadical_bridge.hpp");
-
-        let mut build = cxx_build::bridge("src/win_bridge.rs");
-        build
-            .cpp(true)
-            .include(&out_dir)
-            .include(&src_dir)
-            .flag_if_supported("-std=c++11")
-            .warnings(false)
-            .define("NDEBUG", None)
-            .define("NBUILD", None)
-            .define("NUNLOCKED", None)
-            .define("NTRACING", None)
-            .define("QUIET", None)
-            .define("NCLOSEFROM", None)
-            .define("VERSION", format!("\"{version}\"").as_str())
-            .debug(false)
-            .opt_level(3);
-
-        let mut files = Vec::new();
-        for entry in std::fs::read_dir(&src_dir).expect("read cadical/src") {
-            let path = entry.expect("dir entry").path();
-            let is_cpp = path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("cpp"));
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if is_cpp
-                && !name.eq_ignore_ascii_case("cadical.cpp")
-                && !name.eq_ignore_ascii_case("mobical.cpp")
-            {
-                files.push(path);
-            }
-        }
-        files.sort();
-        build.files(&files);
-
-        println!("cargo:rerun-if-changed=src/win_bridge.rs");
-        println!("cargo:rerun-if-changed=build.rs");
-
-        if build.get_compiler().is_like_clang() {
-            build.cpp_set_stdlib("c++");
-        }
-        build.compile("slean-cadical-win-bridge");
-    }
+    println!("cargo:rerun-if-changed=src/bridge.rs");
+    println!("cargo:rerun-if-changed=build.rs");
 }

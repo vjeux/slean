@@ -1,5 +1,5 @@
 //! CaDiCaL in process (perf-sat track, spec 028 FR5): the solver Lean's `cadical` binary runs
-//! (CaDiCaL 2.1.2, compiled from source by cadical-sys and linked into every toolchain binary with
+//! (CaDiCaL 3.0.1, compiled from source by cadical-sys and linked into every toolchain binary with
 //! Lean's bindings, src/runtime/cadical.cpp, ported in [`binding`]), driven exactly as that
 //! binary's `main` (CaDiCaL's src/cadical.cpp,
 //! MIT) drives it for `bv_decide`: options in command-line order, the proof traced to a file,
@@ -15,8 +15,10 @@
 
 pub mod app;
 pub mod binding;
-#[cfg(windows)]
-mod win_bridge;
+mod bridge;
+
+// CaDiCaL's compiled library: nothing of the crate's Rust API is used (spec 028 DEC-3).
+use cadical_sys as _;
 
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -74,8 +76,9 @@ unsafe extern "C" {
     ) -> *const c_char;
     #[link_name = "_ZN7CaDiCaL6Solver5solveEv"]
     fn solver_solve(s: *mut CSolver) -> c_int;
-    #[link_name = "_ZN7CaDiCaL6Solver3valEi"]
-    fn solver_val(s: *mut CSolver, lit: c_int) -> c_int;
+    // CaDiCaL 3: `val (int lit, bool use_default_value_for_declared_but_not_used_variable = true)`.
+    #[link_name = "_ZN7CaDiCaL6Solver3valEib"]
+    fn solver_val(s: *mut CSolver, lit: c_int, use_default: bool) -> c_int;
     #[link_name = "_ZN7CaDiCaL6Solver17close_proof_traceEb"]
     fn solver_close_proof_trace(s: *mut CSolver, print: bool);
     #[link_name = "_ZN7CaDiCaL6Solver9terminateEv"]
@@ -420,7 +423,7 @@ impl Solver {
     /// `solver->val (lit)`, after a satisfiable `solve`.
     pub fn val(&self, lit: i32) -> i32 {
         // SAFETY: a live solver; CaDiCaL checks its state and the literal.
-        unsafe { solver_val(self.raw, lit) }
+        unsafe { solver_val(self.raw, lit, true) }
     }
 
     /// `solver->close_proof_trace (false)` and the proof traced since
@@ -489,7 +492,7 @@ impl Terminator<'_> {
     }
 }
 
-/// `CaDiCaL::Solver::signature ()`: the linked solver's name and version (`cadical-2.1.2`).
+/// `CaDiCaL::Solver::signature ()`: the linked solver's name and version (`cadical-3.0.1`).
 pub fn signature() -> String {
     // SAFETY: a static member function returning a pointer to a static NUL-terminated string.
     unsafe { std::ffi::CStr::from_ptr(solver_signature()) }
