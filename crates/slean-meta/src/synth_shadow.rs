@@ -55,7 +55,20 @@ pub(crate) struct SynthState {
     fresh_infer: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
+    /// The parts of a nested query's cache key the question fixes, and Meta's resolution cache
+    /// before the search (the environment's tier is in `env`).
+    opts: lean_types::lean::data::options::Options,
+    option_flags: u16,
+    tracing: bool,
+    synth_cache: SynthCache,
+    /// The nested queries this question resolved (cached from then on, as Lean caches them).
+    nested_done: FxHashSet<(ExprId, Vec<(NameId, ExprId)>, u32)>,
 }
+
+type SynthCache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+    lean_types::lean::meta::basic::SynthInstanceCacheKey,
+    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+>;
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
 pub(crate) struct InstTree {
@@ -331,6 +344,24 @@ impl SynthHost for MetaCtx {
         state(chk).max_size
     }
 
+    fn synth_cache_hit(chk: &mut slean_kernel::Checker<'_, Self>, ty: ExprId) -> bool {
+        let spd = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
+        let li = chk
+            .ctx
+            .synth
+            .as_ref()
+            .expect("a resolution")
+            .local_insts
+            .clone();
+        let done = (ty, li.clone(), spd);
+        if state(chk).nested_done.contains(&done) {
+            return true;
+        }
+        let hit = synth_cache_peek(chk, ty, &li, spd);
+        state(chk).nested_done.insert(done);
+        hit
+    }
+
     fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
@@ -426,6 +457,7 @@ pub(crate) fn shadow(
         lean_types::lean::meta::basic::ExprConfigCacheKey,
         Expr,
     >,
+    synth_cache: SynthCache,
 ) {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -512,6 +544,11 @@ pub(crate) fn shadow(
                 .to_u64()
                 .map_or(usize::MAX, |v| v as usize)
         },
+        opts: m.inner().options().clone(),
+        option_flags: m.inner().ctx().option_flags(),
+        tracing: crate::synth_instance::synth_tracing(m),
+        synth_cache,
+        nested_done: FxHashSet::default(),
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -806,6 +843,13 @@ fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Ex
                 lean_types::List::from_vec(us),
             ))
         }
+        TExprView::FVar(FVarId(i)) if i == slean_meta_arena::synth::WILD_FVAR => {
+            use lean_types::lean::expr::FVarIdApi as _;
+            Some(Expr::fvar(lean_types::lean::expr::FVarId::mk(Name::str(
+                Name::anonymous(),
+                lean_obj::LString::new("__wild__"),
+            ))))
+        }
         TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR != 0 => {
             let o = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
             Some(Expr::fvar(
@@ -984,4 +1028,42 @@ pub(super) fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e:
         state(chk).fresh_infer += 1;
     }
     hit
+}
+
+/// Whether Meta's resolution cache (its transient tier before the search, or the environment's)
+/// holds the raw key of a nested query: `findCachedResult? rawKey` without re-stamping. The
+/// free-variable-normalized key (`normalizeContext?`) is not looked up.
+fn synth_cache_peek(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    ty: ExprId,
+    local_insts: &[(NameId, ExprId)],
+    spd: u32,
+) -> bool {
+    use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let Some(key_ty) = encode_expr(chk, ty, &mut FxHashMap::default()) else {
+        return false;
+    };
+    let mut lis = Vec::with_capacity(local_insts.len());
+    for &(c, x) in local_insts {
+        let Some(fv) = encode_head(chk, x) else {
+            return false;
+        };
+        lis.push(lean_types::lean::metavar_context::LocalInstance::mk(
+            chk.ctx.name_obj(&chk.st, c),
+            fv,
+        ));
+    }
+    let s = chk.ctx.synth.as_ref().expect("a resolution");
+    let key = lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
+        lean_obj::LArray::from_vec(lis),
+        key_ty,
+        lean_obj::Nat::small(spd as usize),
+        lean_obj::Nat::small(s.max_size),
+        s.option_flags,
+        s.tracing,
+        s.exporting,
+        lean_obj::LArray::new(),
+    );
+    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.env, &s.synth_cache, &key)
 }

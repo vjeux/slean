@@ -99,6 +99,12 @@ pub trait SynthHost: ArenaCtx {
 
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
     fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
+
+    /// Whether Meta's type class resolution cache holds a nested query (`findCachedResult?` with
+    /// the raw key: the current local instances, `cache_key_type`, the configuration's
+    /// `synthPendingDepth` and `maxResultSize`), the queries this question resolved counting as
+    /// cached afterwards. A hit takes none of the names a search takes.
+    fn synth_cache_hit(chk: &mut Checker<'_, Self>, cache_key_type: ExprId) -> bool;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1372,33 +1378,69 @@ enum PreprocessKind {
     MVarsOutputParams,
 }
 
-/// `preprocess type`: the type with its body in weak head normal form, and its kind (the cache key
-/// is not needed: no cache here).
-fn preprocess<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<(ExprId, PreprocessKind)> {
+/// `preprocess`'s `keyExprWildcard` (`mkFVar { name := `__wild__ }`): a free variable id no
+/// context reaches, given to Lean as that one.
+pub const WILD_FVAR: u32 = (1 << 29) - 1;
+
+/// `preprocess type`: the type with its body in weak head normal form, the cache key's type (the
+/// output parameters, and the universe parameters only they use, replaced by wildcards) and the
+/// kind.
+fn preprocess<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+) -> R<(ExprId, ExprId, PreprocessKind)> {
     forall_telescope_reducing(chk, ty, false, |chk, xs, body| {
         let body = chk.whnf(body)?;
         let xs = xs.to_vec();
         let ty = mk_forall_fvars(chk, &xs, body)?;
         if !chk.st.expr(ty).has_mvar() {
-            return Ok((ty, PreprocessKind::NoMVars));
+            return Ok((ty, ty, PreprocessKind::NoMVars));
         }
         let mut args = Vec::new();
         let f = chk.st.app_spine(body, &mut args);
-        let ExprView::Const(c, _) = chk.st.expr_view(f) else {
-            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+        let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+            return Ok((ty, ty, PreprocessKind::MVarsNoOutputParams));
         };
         if args.is_empty() {
             // `typeBody.isConst`
-            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+            return Ok((ty, ty, PreprocessKind::MVarsNoOutputParams));
         }
         let Some(out) = C::out_param_positions(chk, c) else {
-            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+            return Ok((ty, ty, PreprocessKind::MVarsNoOutputParams));
         };
         let out_levels = C::out_level_param_positions(chk, c).unwrap_or_default();
         if out.is_empty() && out_levels.is_empty() {
-            return Ok((ty, PreprocessKind::MVarsNoOutputParams));
+            return Ok((ty, ty, PreprocessKind::MVarsNoOutputParams));
         }
-        Ok((ty, PreprocessKind::MVarsOutputParams))
+        let head = if out_levels.is_empty() {
+            f
+        } else {
+            let wild = chk.st.mk_name_str(NameId::ANONYMOUS, "__wild__");
+            let wild = chk.st.mk_param(wild);
+            let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
+            let us: Vec<LevelId> = us
+                .into_iter()
+                .enumerate()
+                .map(|(i, u)| {
+                    if out_levels.contains(&(i as u32)) {
+                        wild
+                    } else {
+                        u
+                    }
+                })
+                .collect();
+            let ls = chk.st.intern_levels(&us);
+            chk.st.mk_const(c, ls)
+        };
+        let wild = chk.st.mk_fvar(FVarId(WILD_FVAR));
+        let args: Vec<ExprId> = args
+            .iter()
+            .enumerate()
+            .map(|(i, &a)| if out.contains(&(i as u32)) { wild } else { a })
+            .collect();
+        let key_body = chk.st.mk_apps(head, &args);
+        let key = mk_forall_fvars(chk, &xs, key_body)?;
+        Ok((ty, key, PreprocessKind::MVarsOutputParams))
     })
 }
 
@@ -1526,8 +1568,15 @@ fn apply_abstract_result<C: SynthHost>(
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     let ty = inst(chk, ty);
-    let (ty, kind) = preprocess(chk, ty)?;
+    let (ty, key, kind) = preprocess(chk, ty)?;
     let max = C::max_result_size(chk);
+    // A query Meta's cache answers runs no search: the native search still gives the answer, the
+    // names it takes given back and nothing it computes recorded as computed.
+    let hit = C::synth_cache_hit(chk, key);
+    let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
+    if hit {
+        mctx(chk).quiet += 1;
+    }
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
     let saved = snapshot(chk);
     let depth = chk.ctx.mctx().depth;
@@ -1542,6 +1591,12 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     })();
     restore(chk, &saved);
     mctx(chk).depth = depth;
+    if hit {
+        let m = mctx(chk);
+        m.quiet -= 1;
+        m.ngen.idx = idx;
+        m.fresh_names = fresh;
+    }
     let r = r?;
     apply_abstract_result(chk, ty, r)
 }
