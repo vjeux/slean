@@ -395,7 +395,7 @@ pub fn main(ported: &'static str) {
         Some(code) => {
             // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
             write_region_stats();
-            std::process::exit(code)
+            slean_rt::io::process_exit(code)
         }
         None => unsupported(&format!(
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see crates/slean-frontend/README.md)"

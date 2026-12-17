@@ -1238,20 +1238,66 @@ pub fn at_exit(f: fn()) {
     EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).push(f);
 }
 
+/// Ends the process with `code` after running [`at_exit`] hooks and flushing Rust and C stdio
+/// streams (spec 010 FR41, spec 035 FR11).
+///
+/// On Windows, `std::process::exit` and UCRT `_exit` invoke `ExitProcess`, which suspends live
+/// worker threads before running `DLL_PROCESS_DETACH` and FLS/TLS destructors (such as
+/// `abandon_at_exit_win`), deadlocking whenever a suspended worker holds an allocator or CRT lock.
+/// Once buffers are flushed, `TerminateProcess(GetCurrentProcess(), code as u32)` terminates the
+/// process immediately without running detach/TLS callbacks on frozen threads.
+pub fn process_exit(code: i32) -> ! {
+    exit_impl(code, true, true)
+}
+
+fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
+    if run_hooks {
+        let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
+        for f in hooks.into_iter().rev() {
+            f();
+        }
+    }
+    if flush {
+        use std::io::Write as _;
+        let _ = std::io::stdout().flush();
+        let _ = std::io::stderr().flush();
+    }
+    // SAFETY: on Windows, flushes every open C stream (when `flush` is set) and ends the current
+    // process immediately via `TerminateProcess(GetCurrentProcess(), code as u32)` instead of UCRT
+    // `exit`/`_exit` (`ExitProcess`, avoiding `DLL_PROCESS_DETACH`/FLS deadlocks with live
+    // TaskManager workers); on Unix, calls `std::process::exit` when `run_hooks` or `_exit`
+    // otherwise.
+    unsafe {
+        #[cfg(windows)]
+        {
+            if flush {
+                libc::fflush(core::ptr::null_mut());
+            }
+            windows_sys::Win32::System::Threading::TerminateProcess(
+                windows_sys::Win32::System::Threading::GetCurrentProcess(),
+                code as u32,
+            );
+            std::process::abort()
+        }
+        #[cfg(not(windows))]
+        {
+            if run_hooks {
+                std::process::exit(code as c_int)
+            } else {
+                libc::_exit(code as c_int)
+            }
+        }
+    }
+}
+
 #[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
-    let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
-    for f in hooks.into_iter().rev() {
-        f();
-    }
-    // the C library's `exit`: its exit handlers run, and the process ends
-    std::process::exit(c_int::from(code))
+    exit_impl(i32::from(code), true, true)
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
-    // SAFETY: `_exit` ends the process at once.
-    unsafe { libc::_exit(code as c_int) }
+    exit_impl(i32::from(code), false, false)
 }
 
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`

@@ -121,5 +121,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    std::process::exit(run(args));
+    slean_rt::io::process_exit(run(args));
 }
