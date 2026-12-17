@@ -971,7 +971,11 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
     if let Some(s2) = unstuck_mvar(chk, s)? {
         return is_expr_def_eq_aux(chk, t, s2);
     }
-    try_unification_hints(chk, t, s)
+    // `tryUnificationHints t s <||> tryUnificationHints s t`
+    if try_unification_hints(chk, t, s)? {
+        return Ok(true);
+    }
+    try_unification_hints(chk, s, t)
 }
 
 /// `tryUnificationHints t s`: a hint whose pattern matches `t =?= s` at reducible

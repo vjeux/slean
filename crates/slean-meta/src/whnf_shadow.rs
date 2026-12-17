@@ -236,10 +236,10 @@ struct MetaCtx {
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
-    /// The caches of the other configurations the engine switched away from, by configuration
-    /// (the checker's reduction facts and `unfold`), swapped back in when it returns to one.
-    cache_sets:
-        FxHashMap<slean_meta_arena::Config, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
+    /// The caches of the other reduction settings the engine switched away from, by
+    /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
+    /// `unfold`), swapped back in when it returns to one.
+    cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
 }
@@ -321,20 +321,23 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
                 slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
             };
         };
-        // The caches of `old` are parked, `cfg`'s taken out (empty the first time), and back.
-        let switch = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-                      from: slean_meta_arena::Config,
-                      to: slean_meta_arena::Config| {
+        // The caches of `old`'s reduction settings are parked, `cfg`'s taken out (empty the
+        // first time), and back; settings that reduce alike share theirs.
+        let switch = |chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u32| {
+            if from == to {
+                return;
+            }
             let (mut caches, unfold) = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
             chk.swap_caches(&mut caches);
             let parked = std::mem::replace(&mut *chk.ctx.unfold.borrow_mut(), unfold);
             chk.ctx.cache_sets.insert(from, (caches, parked));
         };
+        let (ko, kc) = (old.reduction_key(), cfg.reduction_key());
         set(&mut chk.ctx, cfg);
-        switch(chk, old, cfg);
+        switch(chk, ko, kc);
         let r = f(chk);
         set(&mut chk.ctx, old);
-        switch(chk, cfg, old);
+        switch(chk, kc, ko);
         r
     }
 

@@ -113,6 +113,22 @@ pub struct Config {
 }
 
 impl Config {
+    /// The fields the checker's reduction depends on (and so its caches), packed: transparency,
+    /// beta, iota, the zetas, proj, etaStruct, proofIrrelevance and inTypeClassResolution.
+    pub fn reduction_key(&self) -> u32 {
+        (self.transparency as u32)
+            | (self.beta as u32) << 3
+            | (self.iota as u32) << 4
+            | (self.zeta as u32) << 5
+            | (self.zeta_have as u32) << 6
+            | (self.zeta_delta as u32) << 7
+            | (self.zeta_unused as u32) << 8
+            | (self.proj as u32) << 9
+            | (self.eta_struct as u32) << 12
+            | (self.proof_irrelevance as u32) << 15
+            | (self.in_type_class_resolution as u32) << 16
+    }
+
     /// The context's `univApprox`.
     pub fn univ_approx(&self) -> bool {
         self.univ_approx
