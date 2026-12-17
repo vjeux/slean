@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod array;
+pub mod empty;
+pub mod monadic;
+pub mod range;
+pub mod repeat;
+pub mod slice;
+pub mod vector;

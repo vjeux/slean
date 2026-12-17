@@ -13,3 +13,5 @@ pub struct Context<T0> {
 pub mod kinds {
     pub struct Context<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }
+
+pub mod attribute;

@@ -131,3 +131,8 @@ pub mod kinds {
     pub struct DocCode;
     pub struct DocHighlight;
 }
+
+pub mod keywords;
+pub mod parsing;
+pub mod postponed;
+pub mod scopes;

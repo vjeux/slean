@@ -4,3 +4,8 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod core;
+pub mod frontend;
+pub mod min_nat_abs;
+pub mod omega_m;

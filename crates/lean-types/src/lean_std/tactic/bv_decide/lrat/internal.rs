@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod add;
+pub mod assignment;
+pub mod basic;
+pub mod checker;
+pub mod delete;
+pub mod empty;
+pub mod rat;
+pub mod rup;

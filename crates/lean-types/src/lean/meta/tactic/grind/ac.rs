@@ -4,3 +4,17 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod action;
+pub mod denote_expr;
+pub mod eq;
+pub mod internalize;
+pub mod inv;
+pub mod pp;
+pub mod proof;
+pub mod seq;
+pub mod to_expr;
+pub mod types;
+pub mod util;
+pub mod var;
+pub mod var_rename;

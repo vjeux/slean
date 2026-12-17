@@ -4,3 +4,13 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod attributes;
+pub mod basic;
+pub mod builtins;
+pub mod decl_with_sig;
+pub mod field_notation;
+pub mod metavariable;
+pub mod options;
+pub mod sub_expr;
+pub mod top_down_analyze;

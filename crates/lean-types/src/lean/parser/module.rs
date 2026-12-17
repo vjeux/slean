@@ -15,3 +15,5 @@ pub struct ModuleParserState {
 pub mod kinds {
     pub struct ModuleParserState;
 }
+
+pub mod syntax;

@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod any;
+pub mod basic;
+pub mod empty;
+pub mod full;
+pub mod length;
+pub mod replayable;
+pub mod stream;

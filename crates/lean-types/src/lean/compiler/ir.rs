@@ -4,3 +4,17 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod checker;
+pub mod compiler_m;
+pub mod emit_llvm;
+pub mod emit_util;
+pub mod format;
+pub mod llvm_bindings;
+pub mod meta;
+pub mod norm_ids;
+pub mod sorry;
+pub mod to_ir;
+pub mod to_ir_type;
+pub mod unbox_result;

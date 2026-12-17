@@ -4,3 +4,10 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod char;
+pub mod chunked_buffer;
+pub mod encode;
+pub mod index_multi_map;
+pub mod lower_case;
+pub mod string;

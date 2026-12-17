@@ -4,3 +4,16 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod comm_ring;
+pub mod cutsat;
+pub mod field_norm_num;
+pub mod is_relevant;
+pub mod linear;
+pub mod main;
+pub mod model;
+pub mod model_util;
+pub mod propagate;
+pub mod simproc;
+pub mod types;
+pub mod util;

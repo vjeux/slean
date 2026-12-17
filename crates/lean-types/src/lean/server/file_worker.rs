@@ -111,3 +111,12 @@ pub mod kinds {
     pub struct WorkerState;
     pub struct ReportSnapshotsState;
 }
+
+pub mod example_hover;
+pub mod inlay_hints;
+pub mod request_handling;
+pub mod semantic_highlighting;
+pub mod setup_file;
+pub mod signature_help;
+pub mod utils;
+pub mod widget_requests;

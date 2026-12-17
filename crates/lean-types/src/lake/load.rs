@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod config;
+pub mod lean;
+pub mod manifest;
+pub mod materialize;
+pub mod package;
+pub mod resolve;
+pub mod toml;
+pub mod workspace;

@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod data;
+pub mod decode;
+pub mod elab;
+pub mod encode;
+pub mod grammar;
+pub mod load;
+pub mod parser_util;

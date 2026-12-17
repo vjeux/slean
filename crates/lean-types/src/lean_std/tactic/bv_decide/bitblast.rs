@@ -4,3 +4,7 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod bool_expr;
+pub mod bv_expr;
+pub mod efficient_eval;

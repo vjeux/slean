@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod array;
+pub mod basic;
+pub mod bit_vec;
+pub mod s_int;
+pub mod string;
+pub mod u_int;
+pub mod vector;

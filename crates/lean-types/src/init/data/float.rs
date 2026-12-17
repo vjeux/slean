@@ -4,3 +4,7 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod float;
+pub mod float32;
+pub mod model;

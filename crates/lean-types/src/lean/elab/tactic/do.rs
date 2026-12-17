@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod attr;
+pub mod conjunctive_pre;
+pub mod contract;
+pub mod let_elim;
+pub mod proof_mode;
+pub mod spec;
+pub mod syntax;
+pub mod vc_gen;

@@ -4,3 +4,15 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod r#async;
+pub mod data;
+pub mod r#do;
+pub mod http;
+pub mod internal;
+pub mod net;
+pub mod sat;
+pub mod sync;
+pub mod tactic;
+pub mod time;
+pub mod wp;

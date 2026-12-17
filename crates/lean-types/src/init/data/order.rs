@@ -4,3 +4,14 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod classes;
+pub mod classes_extra;
+pub mod factories;
+pub mod factories_extra;
+pub mod lemmas;
+pub mod lemmas_extra;
+pub mod min_max_on;
+pub mod opposite;
+pub mod ord;
+pub mod package_factories;

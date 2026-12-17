@@ -4,3 +4,8 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod dup_namespace;
+pub mod unnecessary_seq_focus;
+pub mod unreachable_tactic;
+pub mod unused_decidable_in_type;

@@ -4,3 +4,10 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod coeffs;
+pub mod constraint;
+pub mod int;
+pub mod int_list;
+pub mod linear_combo;
+pub mod logic;

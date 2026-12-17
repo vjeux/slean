@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod array;
+pub mod basic;
+pub mod internal_lemmas;
+pub mod lemmas;
+pub mod list;
+pub mod notation;
+pub mod operations;

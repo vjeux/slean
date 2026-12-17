@@ -4,3 +4,9 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod derived_laws;
+pub mod laws;
+pub mod notation;
+pub mod s_pred;
+pub mod s_val;

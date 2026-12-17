@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod assert;
+pub mod internalize;
+pub mod order_m;
+pub mod proof;
+pub mod struct_id;
+pub mod types;
+pub mod util;

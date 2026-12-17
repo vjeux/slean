@@ -4,3 +4,15 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod r#for;
+pub mod forward;
+pub mod r#if;
+pub mod jump;
+pub mod r#let;
+pub mod r#match;
+pub mod match_expr;
+pub mod misc;
+pub mod repeat;
+pub mod try_catch;

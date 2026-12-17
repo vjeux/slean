@@ -4,3 +4,9 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod access;
+pub mod collect;
+pub mod r#loop;
+pub mod partial;
+pub mod total;

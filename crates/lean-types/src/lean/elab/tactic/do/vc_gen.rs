@@ -12,3 +12,7 @@ pub struct Result {
 pub mod kinds {
     pub struct Result;
 }
+
+pub mod basic;
+pub mod split;
+pub mod suggest_invariant;

@@ -4,3 +4,9 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod drop;
+pub mod drop_while;
+pub mod filter_map;
+pub mod take_while;
+pub mod zip;

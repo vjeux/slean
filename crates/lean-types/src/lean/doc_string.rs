@@ -4,3 +4,14 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod add;
+pub mod deferred_check;
+pub mod extension;
+pub mod formatter;
+pub mod links;
+pub mod markdown;
+pub mod parser;
+pub mod syntax;
+pub mod types;
+pub mod view;

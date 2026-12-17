@@ -130,3 +130,5 @@ pub mod kinds {
     pub struct ElabLink;
     pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }
+
+pub mod builtin;

@@ -4,3 +4,14 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod eqns;
+pub mod fix;
+pub mod float_rec_app;
+pub mod guess_lex;
+pub mod main;
+pub mod pack_mutual;
+pub mod preprocess;
+pub mod rel;
+pub mod unfold;

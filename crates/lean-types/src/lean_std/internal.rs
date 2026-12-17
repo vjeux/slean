@@ -4,3 +4,8 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod for_in;
+pub mod order;
+pub mod parsec;
+pub mod uv;

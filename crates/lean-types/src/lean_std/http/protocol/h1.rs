@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod config;
+pub mod error;
+pub mod event;
+pub mod message;
+pub mod parser;
+pub mod reader;
+pub mod redirect;
+pub mod writer;

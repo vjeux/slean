@@ -4,3 +4,9 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod combinators;
+pub mod consumers;
+pub mod equivalence;
+pub mod monadic;
+pub mod producers;

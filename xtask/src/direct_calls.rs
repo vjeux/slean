@@ -1108,9 +1108,10 @@ pub fn tidy_uses(
 
 /// The lean-types enums lean-calls passes as their constructor index (`u8`) and the ports take
 /// as themselves: short name → path (`Purity` → `lean_types::lean::compiler::lcnf::basic::Purity`),
-/// each generated enum with a `from_repr(v: u8)`; a short name two modules share is left out.
+/// each `#[lean_enum]` enumeration (spec 016 FR68: `src/<module path>.rs`, with a
+/// `from_repr(v: u8)`); a short name two modules share is left out.
 pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
-    let gen_dir = root.join("crates/lean-types/src/gen");
+    let gen_dir = root.join("crates/lean-types/src");
     let mut files = vec![];
     util::walk(&gen_dir, &mut files);
     files.sort();
@@ -1123,11 +1124,19 @@ pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
         let Ok(rel) = f.strip_prefix(&gen_dir) else {
             continue;
         };
+        // A keyword's module is its raw identifier (`match.rs` is `r#match`).
         let module = rel
             .with_extension("")
             .components()
             .map(|c| c.as_os_str().to_string_lossy().to_string())
             .filter(|c| c != "mod")
+            .map(|c| {
+                if syn::parse_str::<syn::Ident>(&c).is_ok() {
+                    c
+                } else {
+                    format!("r#{c}")
+                }
+            })
             .collect::<Vec<_>>()
             .join("::");
         let text = std::fs::read_to_string(f).unwrap_or_default();
@@ -1143,9 +1152,37 @@ pub fn repr_enums(root: &Path) -> BTreeMap<String, String> {
     out
 }
 
-/// One generated lean-types file's enums with a `from_repr(v: u8)`: (name, path).
+/// One lean-types file's enums with a `from_repr(v: u8)`: (name, path). A `#[lean_enum]`
+/// enumeration (unit constructors, at most 256) is one, as are a generated view's.
 pub fn repr_enums_of(module: &str, text: &str) -> Vec<(String, String)> {
     let mut out = vec![];
+    let path_of = |n: &str| {
+        if module.is_empty() {
+            format!("lean_types::{n}")
+        } else {
+            format!("lean_types::{module}::{n}")
+        }
+    };
+    if text.contains("lean_enum(")
+        && let Ok(file) = syn::parse_file(text)
+    {
+        for item in &file.items {
+            if let syn::Item::Enum(e) = item
+                && e.attrs.iter().any(|a| {
+                    a.path()
+                        .segments
+                        .last()
+                        .is_some_and(|s| s.ident == "lean_enum")
+                })
+                && e.variants.len() <= 256
+                && e.variants
+                    .iter()
+                    .all(|v| matches!(v.fields, syn::Fields::Unit))
+            {
+                out.push((e.ident.to_string(), path_of(&e.ident.to_string())));
+            }
+        }
+    }
     let mut current: Option<String> = None;
     let mut macro_enum = false;
     for line in text.lines() {
@@ -3297,6 +3334,18 @@ mod tests {
         );
         assert_eq!(
             macro_enums,
+            vec![(
+                "Purity".to_string(),
+                "lean_types::lean::compiler::lcnf::basic::Purity".to_string()
+            )]
+        );
+        // spec 016 FR68: a `#[lean_enum]` enumeration; an inductive (fields) is not one.
+        let item_enums = repr_enums_of(
+            "lean::compiler::lcnf::basic",
+            "#[lean_obj::lean_enum(\"Lean.Compiler.LCNF.Purity\")]\n#[derive(LeanBEq)]\npub enum Purity {\n    Pure,\n    Impure,\n}\n\n#[lean_obj::lean_enum(\"Lean.Compiler.LCNF.Arg\")]\npub enum Arg {\n    Erased,\n    Fvar(crate::lean::expr::FVarId),\n}\n",
+        );
+        assert_eq!(
+            item_enums,
             vec![(
                 "Purity".to_string(),
                 "lean_types::lean::compiler::lcnf::basic::Purity".to_string()

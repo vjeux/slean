@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod carry;
+pub mod r#const;
+pub mod expr;
+pub mod operations;
+pub mod pred;
+pub mod substructure;
+pub mod var;

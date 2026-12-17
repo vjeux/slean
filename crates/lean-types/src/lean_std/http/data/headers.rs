@@ -16,3 +16,7 @@ pub struct Headers {
 pub mod kinds {
     pub struct Headers;
 }
+
+pub mod basic;
+pub mod name;
+pub mod value;

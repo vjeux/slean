@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod basic_aux;
+pub mod bitblast;
+pub mod bootstrap;
+pub mod decidable;
+pub mod folds;
+pub mod lemmas;
+pub mod package;

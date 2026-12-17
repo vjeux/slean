@@ -4,3 +4,10 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod elab;
+pub mod from_to_json;
+pub mod parser;
+pub mod printer;
+pub mod stream;

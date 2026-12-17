@@ -4,3 +4,16 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod actions;
+pub mod build;
+pub mod builtin_lint;
+pub mod check;
+pub mod error;
+pub mod help;
+pub mod init;
+pub mod main;
+pub mod samply;
+pub mod serve;
+pub mod shake;
+pub mod translate;

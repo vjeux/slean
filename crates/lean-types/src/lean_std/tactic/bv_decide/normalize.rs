@@ -4,3 +4,9 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod bit_vec;
+pub mod bool;
+pub mod canonicalize;
+pub mod equal;
+pub mod prop;

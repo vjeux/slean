@@ -4,3 +4,14 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod assertion;
+pub mod basic;
+pub mod conjunctive;
+pub mod e_post_slot;
+pub mod e_stack;
+pub mod frame;
+pub mod gadget;
+pub mod monad;
+pub mod tactic;
+pub mod triple;

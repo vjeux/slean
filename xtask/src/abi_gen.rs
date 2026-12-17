@@ -4502,70 +4502,26 @@ fn safe_views(
             "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
         );
     }
-    // spec 016 FR68: a module `cargo xtask migrate-types-to-macro` moved to `#[lean_struct]`/
-    // `#[lean_enum]` items is its own file outside `src/gen`: a leaf module's parent names it by
-    // `#[path]`; a module with child modules keeps its generated file for them, which mounts the
-    // migrated items and re-exports them (`kinds::T` included) at the module's path.
+    // spec 016 FR68: every module's types are `#[lean_struct]`/`#[lean_enum]` items in
+    // `crates/lean-types/src/<module path>.rs`, whose files also declare their child modules:
+    // nothing is generated for them, and nothing regenerates them; each is checked against its view
+    // from the IR instead.
     if is_default {
         for m in &modules {
-            let Some(hand) = crate::migrate_types::migrated_file(m) else {
-                continue;
-            };
-            // Nothing regenerates its file: its items are checked against this view instead.
-            crate::migrate_types::verify(m, code.get(m).map_or("", String::as_str))?;
-            let rel = lean_abi_gen::types::module_path(m);
-            let parts: Vec<&str> = rel
-                .split("::")
-                .map(|p| p.trim_start_matches("r#"))
-                .collect();
-            let n = parts.len();
-            let own = parts.join("/") + ".rs";
-            let target = hand
-                .strip_prefix("crates/lean-types/src")
-                .map_err(|e| e.to_string())?
-                .display()
-                .to_string();
-            let text = files.get(&own).cloned().unwrap_or_default();
-            let kids: Vec<&str> = text
-                .lines()
-                .filter(|l| {
-                    l.starts_with("#[path = ") || l.starts_with("pub mod ") && l.ends_with(';')
-                })
-                .collect();
-            if !kids.is_empty() {
-                let head: String = text
-                    .lines()
-                    .take_while(|l| l.starts_with("//"))
-                    .map(|l| format!("{l}\n"))
-                    .collect();
-                let path = format!("{}{target}", "../".repeat(n));
-                files.insert(
-                    own,
-                    format!(
-                        "{head}\n#[path = \"{path}\"]\nmod migrated;\npub use migrated::*;\n\n{}\n",
-                        kids.join("\n")
-                    ),
-                );
-                continue;
+            match crate::migrate_types::migrated_file(m) {
+                Some(_) => crate::migrate_types::verify(m, code.get(m).map_or("", String::as_str))?,
+                None if code.get(m).is_some_and(|c| {
+                    c.contains("lean_structure!")
+                        || c.contains("lean_inductive!")
+                        || c.contains("lean_enum!")
+                }) =>
+                {
+                    return Err(format!(
+                        "abi-gen --safe: {m} has types but no file in crates/lean-types/src (`cargo xtask migrate-types-to-macro {m}`)"
+                    ));
+                }
+                None => {}
             }
-            files.remove(&own);
-            let parent_file = if n == 1 {
-                "mod.rs".to_string()
-            } else {
-                parts[..n - 1].join("/") + ".rs"
-            };
-            let path = format!("{}{target}", "../".repeat((n - 1).max(1)));
-            let leaf = rel.rsplit("::").next().unwrap_or_default();
-            let decl = format!("pub mod {leaf};\n");
-            let parent = files
-                .get_mut(&parent_file)
-                .ok_or(format!("abi-gen --safe: no parent module file for {m}"))?;
-            if !parent.contains(&decl) {
-                return Err(format!(
-                    "abi-gen --safe: {parent_file} declares no module {leaf}"
-                ));
-            }
-            *parent = parent.replace(&decl, &format!("#[path = \"{path}\"]\n{decl}"));
         }
     }
     let (out, prelude_path, glue_dir) = if is_default {
@@ -4585,8 +4541,9 @@ fn safe_views(
     if out.exists() {
         std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     }
+    // The views are written for another version only (its out-of-tree lean-types).
     let mut lines = 0usize;
-    for (rel, text) in &files {
+    for (rel, text) in files.iter().filter(|_| !is_default) {
         let p = out.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -4614,7 +4571,7 @@ fn safe_views(
             for name in api_traits(&view_text) {
                 {
                     extra_view_prelude.push_str(&format!(
-                        "pub use crate::generated::lean::doc_string::view::{name} as _;\n"
+                        "pub use crate::lean::doc_string::view::{name} as _;\n"
                     ));
                 }
             }
@@ -4631,7 +4588,7 @@ fn safe_views(
                 if m.starts_with("Lake") {
                     prelude.push_str("#[cfg(feature = \"lake\")]\n");
                 }
-                prelude.push_str(&format!("pub use crate::generated::{path}::{name} as _;\n"));
+                prelude.push_str(&format!("pub use crate::{path}::{name} as _;\n"));
             }
         }
     }

@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod combinators;
+pub mod consumers;
+pub mod internal;
+pub mod lemmas;
+pub mod postcondition_monad;
+pub mod producers;
+pub mod to_iterator;

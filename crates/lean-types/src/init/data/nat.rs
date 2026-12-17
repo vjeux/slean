@@ -4,3 +4,26 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod bitwise;
+pub mod compare;
+pub mod control;
+pub mod coprime;
+pub mod div;
+pub mod dvd;
+pub mod fold;
+pub mod gcd;
+pub mod internal;
+pub mod lcm;
+pub mod lemmas;
+pub mod log2;
+pub mod min_max;
+pub mod mod_;
+pub mod order;
+pub mod package;
+pub mod pow_mod;
+pub mod power2;
+pub mod simproc;
+pub mod sqrt;
+pub mod to_string;

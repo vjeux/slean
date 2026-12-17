@@ -4,3 +4,10 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod conjunctive;
+pub mod frame;
+pub mod instances;
+pub mod lemmas;
+pub mod sound;

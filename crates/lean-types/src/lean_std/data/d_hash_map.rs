@@ -4,3 +4,15 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod additional_operations;
+pub mod basic;
+pub mod decidable_equiv;
+pub mod internal;
+pub mod iterator;
+pub mod iterator_lemmas;
+pub mod lemmas;
+pub mod raw;
+pub mod raw_decidable_equiv;
+pub mod raw_def;
+pub mod raw_lemmas;

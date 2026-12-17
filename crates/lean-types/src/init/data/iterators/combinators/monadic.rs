@@ -4,3 +4,10 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod append;
+pub mod attach;
+pub mod filter_map;
+pub mod flat_map;
+pub mod take;
+pub mod u_lift;

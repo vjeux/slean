@@ -4,3 +4,15 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod dimacs;
+pub mod entails;
+pub mod literal;
+pub mod negation;
+pub mod redundancy;
+pub mod relabel;
+pub mod relabel_fin;
+pub mod sat;
+pub mod spec_lemmas;
+pub mod unit;

@@ -4,3 +4,13 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod bitwise;
+pub mod fold;
+pub mod iterate;
+pub mod lemmas;
+pub mod log2;
+pub mod min_max;
+pub mod overflow_aware;
+pub mod package;

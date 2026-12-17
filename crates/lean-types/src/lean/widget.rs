@@ -4,3 +4,13 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod commands;
+pub mod diff;
+pub mod interactive_code;
+pub mod interactive_diagnostic;
+pub mod interactive_goal;
+pub mod tagged_text;
+pub mod types;
+pub mod user_widget;

@@ -4,3 +4,14 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod array;
+pub mod attach;
+pub mod basic;
+pub mod basic_aux;
+pub mod coe;
+pub mod function;
+pub mod instances;
+pub mod lemmas;
+pub mod list;
+pub mod monadic;

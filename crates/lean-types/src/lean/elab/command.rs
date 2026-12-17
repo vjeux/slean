@@ -95,3 +95,6 @@ pub mod kinds {
     pub struct StatefulLinter<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct StatefulLinterEntry;
 }
+
+pub mod scope;
+pub mod with_weak_namespace;

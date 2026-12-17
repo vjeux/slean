@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod dns;
+pub mod r#loop;
+pub mod signal;
+pub mod system;
+pub mod tcp;
+pub mod timer;
+pub mod udp;

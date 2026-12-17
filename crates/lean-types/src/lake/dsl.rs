@@ -4,3 +4,17 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod attributes;
+pub mod attributes_core;
+pub mod config;
+pub mod decl_util;
+pub mod extensions;
+pub mod key;
+pub mod meta;
+pub mod package;
+pub mod require;
+pub mod script;
+pub mod syntax;
+pub mod targets;
+pub mod ver_lit;

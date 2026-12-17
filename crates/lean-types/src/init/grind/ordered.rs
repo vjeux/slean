@@ -4,3 +4,11 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod field;
+pub mod int;
+pub mod linarith;
+pub mod module;
+pub mod order;
+pub mod rat;
+pub mod ring;

@@ -4,3 +4,12 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod builtin_cbv_simprocs;
+pub mod cbv_eval_ext;
+pub mod cbv_simproc;
+pub mod control_flow;
+pub mod main;
+pub mod opaque;
+pub mod theorems_lookup;
+pub mod util;

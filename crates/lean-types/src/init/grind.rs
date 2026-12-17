@@ -4,3 +4,27 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod ac;
+pub mod annotated;
+pub mod attr;
+pub mod cases;
+pub mod config;
+pub mod ext;
+pub mod field_norm_num;
+pub mod homo;
+pub mod injective;
+pub mod interactive;
+pub mod lemmas;
+pub mod lint;
+pub mod module;
+pub mod norm;
+pub mod offset;
+pub mod order;
+pub mod ordered;
+pub mod pp;
+pub mod propagator;
+pub mod ring;
+pub mod tactics;
+pub mod to_int;
+pub mod util;

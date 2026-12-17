@@ -4,3 +4,8 @@
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
+
+pub mod basic;
+pub mod hour_marker;
+pub mod plain_time;
+pub mod unit;
