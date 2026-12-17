@@ -68,6 +68,7 @@ fn expand_pap(item: &Import, arity: &syn::LitInt) -> syn::Result<Tokens> {
         fixed.push(quote!(<#ty as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n)));
     }
     let sym = syn::Ident::new(&symbol.value(), symbol.span());
+    let count = fixed.len();
     Ok(quote! {
         #(#attrs)*
         #vis #sig {
@@ -75,7 +76,9 @@ fn expand_pap(item: &Import, arity: &syn::LitInt) -> syn::Result<Tokens> {
             unsafe extern "C" {
                 fn #sym();
             }
-            let fixed: ::std::vec::Vec<::lean_obj::Obj> = ::std::vec![#(#fixed),*];
+            // The arguments in an array: a closure built as compiled code builds it, with no heap
+            // buffer in between (spec 016 FR21).
+            let fixed: [::lean_obj::Obj; #count] = [#(#fixed),*];
             // SAFETY: `symbol` is a compiled function of `arity` owned object parameters (a
             // `___boxed` form, or a function whose parameters are all objects).
             unsafe { ::lean_obj::closure::Closure::pap(#sym as *const ::core::ffi::c_void, #arity, fixed) }

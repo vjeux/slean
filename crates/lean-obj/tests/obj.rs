@@ -498,3 +498,36 @@ fn a_pap_of_more_than_16_parameters_takes_an_args_array() {
     let r = c.apply((2..=18).map(Obj::boxed).collect());
     assert_eq!(r.unbox(), Some((1..=18).sum()));
 }
+
+/// `a * 100 + b * 10 + c` over three boxed scalars, owned: the function of
+/// [`a_pap_over_an_array_fixes_its_arguments_in_order`]'s closures.
+unsafe extern "C" fn digits3(
+    a: *mut lean_obj::ffi::lean_object,
+    b: *mut lean_obj::ffi::lean_object,
+    c: *mut lean_obj::ffi::lean_object,
+) -> *mut lean_obj::ffi::lean_object {
+    let v = |o: *mut lean_obj::ffi::lean_object| o as usize >> 1;
+    (((v(a) * 100 + v(b) * 10 + v(c)) << 1) | 1) as *mut lean_obj::ffi::lean_object
+}
+
+/// spec 016 FR21: a `pap` over an array of fixed arguments (what `import!`'s `pap` items pass,
+/// with no heap buffer in between) or a vector of them is the closure compiled code builds: its
+/// fixed arguments first, in order, then the ones it is applied to.
+#[test]
+fn a_pap_over_an_array_fixes_its_arguments_in_order() {
+    let f = digits3 as *const core::ffi::c_void;
+    // SAFETY: `digits3` takes its 3 arguments, boxed scalars, owned.
+    let (two, one, vec) = unsafe {
+        (
+            lean_obj::closure::Closure::pap(f, 3, [Obj::boxed(1), Obj::boxed(2)]),
+            lean_obj::closure::Closure::pap(f, 3, [Obj::boxed(4)]),
+            lean_obj::closure::Closure::pap(f, 3, vec![Obj::boxed(7), Obj::boxed(8)]),
+        )
+    };
+    assert_eq!(two.apply(vec![Obj::boxed(3)]).unbox(), Some(123));
+    assert_eq!(
+        one.apply(vec![Obj::boxed(5), Obj::boxed(6)]).unbox(),
+        Some(456)
+    );
+    assert_eq!(vec.apply(vec![Obj::boxed(9)]).unbox(), Some(789));
+}
