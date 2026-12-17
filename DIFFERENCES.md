@@ -32,7 +32,7 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 ## Generated metavariable and unique IDs
 
-The numbers in the `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` names that messages print (metavariables, universe metavariables, unique names and free variables) can differ from stock Lean's: slean's native meta engines do not reproduce the exact increments of Lean's name generator (`Core.ngen`), which mints all four. The IDs mean nothing outside the run that made them, so the oracle compares each output up to a consistent renaming: every distinct ID of each kind is renumbered in order of first appearance, on each side. Two IDs that one side keeps apart and the other merges still count as a difference (spec 001 FR1, DEC-9).
+The numbers in the `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` names that messages print (metavariables, universe metavariables, unique names and free variables) can differ from stock Lean's: slean's native meta engines do not reproduce the exact increments of Lean's name generator (`Core.ngen`), which mints all four. The IDs mean nothing outside the run that made them, so the oracle compares each output up to a consistent renaming: every distinct ID of each kind is renumbered in order of first appearance, on each side. The free variables of the compiled declarations an `.olean` file stores (the compiler's `baseExt`, `monoExt` and `impureSigExt` entries) are compared the same way, each declaration up to its own consistent renaming of its `_uniq.N` names. Two IDs that one side keeps apart and the other merges still count as a difference (spec 001 FR1, DEC-9).
 
 ## Opt-in proof shortcuts
 

@@ -16,6 +16,16 @@ const THM_INFO: u8 = 2;
 /// The name of the extension whose entries are each theorem's axioms.
 const EXPORTED_AXIOMS: &str = "_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt";
 
+/// spec 001 DEC-9: the extensions whose entries are compiled declarations or their signatures, whose
+/// free variables are `_uniq.<N>` names from Lean's name generator (`Core.ngen`): compared entry by
+/// entry up to a consistent renaming of those names, each entry on its own (a declaration's free
+/// variables are its own: the compiler refreshes them when it reads a declaration back).
+const UNIQ_RENAMED: [&str; 3] = [
+    "Lean.Compiler.LCNF.baseExt",
+    "Lean.Compiler.LCNF.monoExt",
+    "Lean.Compiler.LCNF.impureSigExt",
+];
+
 /// How two equivalent module files differ.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Equivalence {
@@ -26,6 +36,9 @@ pub struct Equivalence {
     /// The auxiliary theorems of a theorem's proof (`<theorem>._proof_N`: part of that proof, DEC-7)
     /// whose statements differ.
     pub auxiliaries_differ: Vec<String>,
+    /// spec 001 DEC-9: the extensions ([`UNIQ_RENAMED`]) whose entries are the reference's only up to a
+    /// consistent renaming of their `_uniq.<N>` free variables.
+    pub uniq_renamed: Vec<String>,
 }
 
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
@@ -37,6 +50,7 @@ pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
         a: reference,
         b: slean,
         equal: FxHashSet::default(),
+        uniq: None,
     };
     let mut out = Equivalence::default();
     let differ = |what: String| corrupt(format!("the modules differ: {what}"));
@@ -141,6 +155,13 @@ pub fn equivalent(reference: &Image, slean: &Image) -> Result<Equivalence> {
             continue;
         }
         let ext = reference.name_string(nx)?;
+        if UNIQ_RENAMED.contains(&ext.as_str()) {
+            if !same_up_to_uniq(reference, slean, ex, ey)? {
+                return Err(differ(format!("the entries of {ext}")));
+            }
+            out.uniq_renamed.push(ext);
+            continue;
+        }
         if ext != EXPORTED_AXIOMS {
             return Err(differ(format!("the entries of {ext}")));
         }
@@ -178,12 +199,80 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
     Ok(())
 }
 
+/// spec 001 DEC-9: [`UNIQ_RENAMED`]'s entries, the reference's and slean's, compared one by one, each up to
+/// its own consistent renaming of `_uniq.<N>` names (a renaming merging two names or splitting one
+/// is no renaming: the entries differ).
+fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
+    let xs: Vec<Ptr> = a.array(ex)?.collect();
+    let ys: Vec<Ptr> = b.array(ey)?.collect();
+    if xs.len() != ys.len() {
+        return Ok(false);
+    }
+    for (&x, &y) in xs.iter().zip(&ys) {
+        let mut cmp = Cmp {
+            a,
+            b,
+            equal: FxHashSet::default(),
+            uniq: Some(Uniq::default()),
+        };
+        if !cmp.same(x, y)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The numbers of the name `_uniq.<N>` (or `_uniq.<N>.<M>…`, a child generator's: LCNF's fresh
+/// variables are `_uniq.318.245`) at `p` in `img`, innermost last, else `None`: `Name.num` objects
+/// of small numbers down to `Name.str .anonymous "_uniq"`.
+fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
+    let inside = |q: Ptr| !q.is_scalar() && img.part_of(q.0).is_some();
+    let mut numbers = Vec::new();
+    let mut q = p;
+    loop {
+        if !inside(q) {
+            return Ok(None);
+        }
+        let o = img.obj(q)?;
+        if !o.is_ctor() || o.num_objs() != 2 {
+            return Ok(None);
+        }
+        let (prefix, last) = (o.field(0)?, o.field(1)?);
+        match o.tag() {
+            2 => match last.unbox() {
+                Some(n) => numbers.push(n),
+                None => return Ok(None),
+            },
+            1 if !numbers.is_empty() && prefix == Ptr::boxed(0) && inside(last) => {
+                if img.str(last)? != "_uniq" {
+                    return Ok(None);
+                }
+                numbers.reverse();
+                return Ok(Some(numbers));
+            }
+            _ => return Ok(None),
+        }
+        q = prefix;
+    }
+}
+
+/// A renaming of `_uniq.<N>` names being built, both ways (each name of one side stands for one
+/// name of the other).
+#[derive(Default)]
+struct Uniq {
+    ab: rustc_hash::FxHashMap<Vec<u64>, Vec<u64>>,
+    ba: rustc_hash::FxHashMap<Vec<u64>, Vec<u64>>,
+}
+
 /// Structural equality of objects across two images, each pair of objects compared once.
 struct Cmp<'a> {
     a: &'a Image,
     b: &'a Image,
     /// Pairs found equal, or being compared.
     equal: FxHashSet<(u64, u64)>,
+    /// spec 001 DEC-9: with a renaming, two `_uniq.<N>` names are the same when the renaming maps
+    /// one to the other (extending it when neither is mapped yet).
+    uniq: Option<Uniq>,
 }
 
 impl Cmp<'_> {
@@ -225,6 +314,20 @@ impl Cmp<'_> {
             if !inside_a || !inside_b {
                 if inside_a || inside_b || x != y {
                     return Ok(false);
+                }
+                continue;
+            }
+            if self.uniq.is_some()
+                && let (Some(i), Some(j)) = (uniq_number(self.a, x)?, uniq_number(self.b, y)?)
+            {
+                let u = self.uniq.as_mut().expect("a renaming");
+                match (u.ab.get(&i), u.ba.get(&j)) {
+                    (None, None) => {
+                        u.ab.insert(i.clone(), j.clone());
+                        u.ba.insert(j, i);
+                    }
+                    (Some(j2), Some(i2)) if *j2 == j && *i2 == i => {}
+                    _ => return Ok(false),
                 }
                 continue;
             }
@@ -273,6 +376,90 @@ mod tests {
             .join("tests/data/equiv")
             .join(name);
         Image::open_module(&p).unwrap()
+    }
+
+    /// The `_uniq.<N>` names reachable from [`UNIQ_RENAMED`]'s entries in `img`: (extension, entry
+    /// index, the name object, `N`).
+    fn uniq_names(img: &Image) -> Vec<(String, usize, Ptr, Vec<u64>)> {
+        let m = ModuleData::read(img, img.root()).unwrap();
+        let mut out = Vec::new();
+        for &(n, e) in &m.entries {
+            let ext = img.name_string(n).unwrap();
+            if !UNIQ_RENAMED.contains(&ext.as_str()) {
+                continue;
+            }
+            for (i, entry) in img.array(e).unwrap().enumerate() {
+                let (mut todo, mut seen) = (vec![entry], FxHashSet::default());
+                while let Some(p) = todo.pop() {
+                    if p.is_scalar() || img.part_of(p.0).is_none() || !seen.insert(p.0) {
+                        continue;
+                    }
+                    if let Some(k) = uniq_number(img, p).unwrap() {
+                        out.push((ext.clone(), i, p, k));
+                        continue;
+                    }
+                    todo.extend(img.obj(p).unwrap().children());
+                }
+            }
+        }
+        out
+    }
+
+    /// `uniq.olean` with each listed `_uniq` name object's number replaced (its `Nat` field: the
+    /// object's second word after its header).
+    fn renumbered(img: &Image, renames: &[(Ptr, u64)]) -> Image {
+        let part = &img.parts()[0];
+        let mut bytes = part.bytes().to_vec();
+        for &(p, k) in renames {
+            let at = (p.0 - part.base()) as usize + 16;
+            bytes[at..at + 8].copy_from_slice(&Ptr::boxed(k).0.to_le_bytes());
+        }
+        Image::from_parts(vec![
+            crate::image::Part::from_vec(PathBuf::from("renumbered.olean"), bytes).unwrap(),
+        ])
+        .unwrap()
+    }
+
+    /// spec 001 DEC-9: a module whose compiled declarations' free variables (`_uniq.<N>` in
+    /// baseExt, monoExt and impureSigExt, tests/data/equiv/Uniq.lean.txt compiled by Lean v4.36.0)
+    /// are renumbered consistently is the reference's module; one where two of a declaration's free
+    /// variables become one is not (positive control).
+    #[test]
+    fn compiled_declarations_compare_up_to_renumbered_free_variables() {
+        let stock = open("uniq.olean");
+        let names = uniq_names(&stock);
+        assert!(names.len() >= 3, "{names:?}");
+        let last = |k: &[u64]| *k.last().expect("a number");
+        let shifted: Vec<(Ptr, u64)> = names
+            .iter()
+            .map(|(_, _, p, k)| (*p, last(k) + 1000))
+            .collect();
+        let e = equivalent(&stock, &renumbered(&stock, &shifted)).unwrap();
+        assert!(!e.uniq_renamed.is_empty(), "{e:?}");
+        assert!(
+            e.uniq_renamed
+                .iter()
+                .all(|x| UNIQ_RENAMED.contains(&x.as_str())),
+            "{e:?}"
+        );
+        assert_eq!(equivalent(&stock, &stock).unwrap(), Equivalence::default());
+        // Two distinct free variables of one entry made one: no renaming maps them.
+        let (ext, i, p, _) = names[0].clone();
+        let k0 = names[0].3.clone();
+        let other = names
+            .iter()
+            .find(|(x, j, q, k)| {
+                *x == ext
+                    && *j == i
+                    && *q != p
+                    && *k != k0
+                    && k[..k.len() - 1] == k0[..k0.len() - 1]
+            })
+            .expect("an entry with two free variables");
+        let err = equivalent(&stock, &renumbered(&stock, &[(p, last(&other.3))]))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(&format!("the entries of {ext}")), "{err}");
     }
 
     /// spec 001 DEC-7: a module whose only difference is a theorem's proof is the reference's

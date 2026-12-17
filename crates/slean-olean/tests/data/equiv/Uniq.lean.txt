@@ -1,0 +1,7 @@
+-- spec 001 DEC-9: compiled definitions with parameters and local bindings, whose LCNF entries
+-- (baseExt, monoExt) hold `_uniq.<N>` free variables.
+def addOne (x : Nat) : Nat := x + 1
+
+def twice (f : Nat → Nat) (x : Nat) : Nat :=
+  let y := f x
+  f y
