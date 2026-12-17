@@ -6797,7 +6797,10 @@ fn derived_exports(
         if !matches!(*rt, "crate" | "crate::data") {
             continue;
         }
-        let ports = std::fs::read_to_string(format!("crates/{c}/ports.txt")).unwrap_or_default();
+        // Its port list (an attributed crate's from its attributes, spec 016 FR67).
+        let ports =
+            crate::lean_export::ports_text_raw(std::path::Path::new(&format!("crates/{c}")))
+                .unwrap_or_default();
         let value = |decl: &str| {
             ports.lines().find_map(|l| {
                 let l = l

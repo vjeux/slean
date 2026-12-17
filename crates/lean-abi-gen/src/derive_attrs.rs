@@ -1065,7 +1065,8 @@ impl TypeDb {
                 return out;
             };
             for d in dirs.flatten() {
-                let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+                // Every crate's port list, an attributed crate's included (spec 016 FR67).
+                let Some(text) = crate::port_list(&d.path()) else {
                     continue;
                 };
                 for l in text.lines() {

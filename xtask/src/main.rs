@@ -231,6 +231,8 @@ fn main() {
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();
+    // spec 016 FR67: the generators read an attributed crate's port list from its attributes.
+    lean_abi_gen::set_port_list_reader(|dir| crate::lean_export::ports_text_raw(dir).ok());
     let mut args = std::env::args().skip(1);
     let task = args.next();
     let result = match task.as_deref() {

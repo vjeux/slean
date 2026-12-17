@@ -1060,7 +1060,7 @@ pub(crate) fn derived_inputs(root: &Path) -> Vec<String> {
         .flatten()
         .flatten()
     {
-        let Ok(text) = std::fs::read_to_string(e.path().join("ports.txt")) else {
+        let Ok(text) = ports_text_raw(&e.path()) else {
             continue;
         };
         for l in text.lines() {
@@ -2929,6 +2929,25 @@ mod tests {
             "{}\nderived ::lean_types::lean::message\nLean.inst = derived::lean_inst\n",
             crate::abi_gen::DERIVED_SECTION.begin
         )));
+    }
+
+    /// spec 016 FR67: lean-abi-gen reads an attributed crate's port list through xtask's reader
+    /// (its attributes rendered), not through its ports.txt, which it no longer has.
+    #[test]
+    fn the_generators_read_an_attributed_crates_port_list() {
+        let root = std::env::temp_dir().join(format!("lean-plist-{}", std::process::id()));
+        let dir = root.join("crates/c");
+        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
+        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::write(
+            dir.join("src/lib.rs"),
+            "#[lean_obj::lean_export(\"Lean.f\")]\npub fn f(x: u8) -> u8 { x }\n",
+        )
+        .unwrap();
+        lean_abi_gen::set_port_list_reader(|d| ports_text_raw(d).ok());
+        let text = lean_abi_gen::port_list(&dir).unwrap();
+        assert!(text.contains("\nLean.f = f\n"), "{text}");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 016 FR69: an attributed crate's derived section, as abi-gen's derived writer renders
