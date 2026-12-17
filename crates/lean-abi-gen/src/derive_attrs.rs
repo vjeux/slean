@@ -2154,66 +2154,6 @@ impl TypeDb {
         )
     }
 
-    /// `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`, spec 002 FR17):
-    /// (configuration type, instance, its `evalExpr`), for every instance constant named
-    /// `…instEvalExpr…` of type `Lean.Elab.ConfigEval.EvalExpr S` with an `evalExpr` definition.
-    pub fn eval_expr_instances(&self) -> Vec<(String, String, String)> {
-        self.config_eval_instances("EvalExpr", "evalExpr")
-    }
-
-    /// Whether `name` is an enumeration (an inductive type of nullary constructors only, a
-    /// scalar to compiled code).
-    pub fn is_enumeration(&self, name: &str) -> bool {
-        self.inductive(name).is_some_and(|ind| {
-            ind.num_params == 0
-                && ind.num_indices == 0
-                && ind.ctors.len() > 1
-                && ind
-                    .ctors
-                    .iter()
-                    .all(|c| self.ctor_fields(&ind, c).is_empty())
-        })
-    }
-
-    /// The derived `EvalTerm` instances (`ensureEvalTerm`, `ensure_eval_term_expr_instances`):
-    /// (configuration type, instance, its `evalTerm`).
-    pub fn eval_term_instances(&self) -> Vec<(String, String, String)> {
-        self.config_eval_instances("EvalTerm", "evalTerm")
-    }
-
-    fn config_eval_instances(&self, class: &str, method: &str) -> Vec<(String, String, String)> {
-        let t = self.db.terms();
-        let mut out = Vec::new();
-        let prefix = format!("inst{class}");
-        let class = format!("Lean.Elab.ConfigEval.{class}");
-        for c in self.db.consts() {
-            let name = self.name(slean_term::NameId(c.name));
-            if !name
-                .rsplit('.')
-                .next()
-                .is_some_and(|l| l.starts_with(prefix.as_str()))
-            {
-                continue;
-            }
-            let ExprView::App(f, a) = t.expr_view(ExprId(c.ty)) else {
-                continue;
-            };
-            let (ExprView::Const(fc, _), ExprView::Const(s, _)) = (t.expr_view(f), t.expr_view(a))
-            else {
-                continue;
-            };
-            if self.name(fc) != class {
-                continue;
-            }
-            let eval = format!("{name}.{method}");
-            if self.record(&eval).is_some() {
-                out.push((self.name(s), name, eval));
-            }
-        }
-        out.sort();
-        out
-    }
-
     /// The types `#[derive(LeanConfig)]` describes (spec 002 FR20, DEC-12): every `S` some
     /// constant has an `EvalConfigItem S`, `EvalExpr S` or `EvalTerm S` type for (the
     /// `def_eval_config_item` definitions and the derived instances) and, transitively, the
