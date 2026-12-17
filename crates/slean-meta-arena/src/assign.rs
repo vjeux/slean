@@ -322,7 +322,8 @@ fn check_types_and_assign<C: ArenaCtx>(
     if d.instance_typed && flags.respect_transparency_instance_search_types {
         let v = inst(chk, v);
         if spine_mvars_admissible(chk, v)? {
-            let mty = inst(chk, d.ty);
+            // `inferType mvar`: the declared type, as it is.
+            let mty = d.ty;
             let vty = crate::infer::infer_type(chk, v)?;
             if check_types_for_instance_typed(chk, mty, vty, v)? {
                 chk.ctx.mctx_mut().assign(mvar, v);
@@ -331,7 +332,7 @@ fn check_types_and_assign<C: ArenaCtx>(
         }
         return decline("checkTypesAndAssign: synthInstanceTypedMVarAndUnify");
     }
-    let mty = inst(chk, d.ty);
+    let mty = d.ty;
     let vty = crate::infer::infer_type(chk, v)?;
     let ok = if flags.respect_transparency_types && flags.respect_transparency {
         let cfg = implicit_config(chk.ctx.config());
