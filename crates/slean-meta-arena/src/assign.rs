@@ -10,7 +10,7 @@ use crate::defeq::{
     is_expr_def_eq_aux,
 };
 use crate::{ArenaCtx, beta_rev, decline, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use slean_kernel::ctx::FOREIGN_FVAR;
 use slean_kernel::{Checker, R};
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
@@ -66,18 +66,18 @@ fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) 
         return true;
     }
     let e = inst(chk, e);
-    !mentions(chk, e, mvar)
+    !mentions_mvar(chk, e, mvar)
 }
 
-/// Whether the term `x` occurs in `e`.
-fn mentions<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
+/// Whether the metavariable `x` occurs in `e` (only terms with metavariables are visited).
+fn mentions_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
     let mut stack = vec![e];
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
         if y == x {
             return true;
         }
-        if !seen.insert(y) {
+        if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
             continue;
         }
         match chk.st.expr_view(y) {
@@ -382,9 +382,9 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
     };
     let mut stack: Vec<ExprId> = vec![d.ty];
     stack.extend(d.value);
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
+    let mut seen = crate::LazySeen::new();
     while let Some(y) = stack.pop() {
-        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.insert(y) {
+        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
             continue;
         }
         match chk.st.expr_view(y) {
