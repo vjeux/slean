@@ -21,14 +21,18 @@ use crate::level::LevelOps;
 use crate::names::Names;
 
 /// What a checker's session computed that a later session on the same overlay and environment
-/// may keep ([`Checker::take_session`], [`Checker::put_session`]): its caches, and the free
-/// variables it made, whose numbers stay taken so that the cached terms keep their meaning.
+/// may keep ([`Checker::take_session`], [`Checker::put_session`]): its caches, the free
+/// variables it made (whose numbers stay taken, so that the cached terms keep their meaning),
+/// and the constants and values its loader decoded into the overlay.
 #[derive(Default)]
 pub struct Session {
     caches: Caches,
     lctx: Vec<LocalDecl>,
     fvar_exprs: Vec<(ExprId, bool)>,
     fvar_cache: FxHashMap<(u32, u32), u32>,
+    loaded: FxHashMap<NameId, ExprId>,
+    loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    related_done: FxHashSet<NameId>,
 }
 
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
@@ -687,6 +691,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             lctx: std::mem::take(&mut self.lctx),
             fvar_exprs: std::mem::take(&mut self.fvar_exprs),
             fvar_cache: std::mem::take(&mut self.fvar_cache),
+            loaded: std::mem::take(&mut self.loaded),
+            loaded_consts: std::mem::take(&mut self.loaded_consts),
+            related_done: std::mem::take(&mut self.related_done),
         }
     }
 
@@ -698,6 +705,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.lctx = s.lctx;
         self.fvar_exprs = s.fvar_exprs;
         self.fvar_cache = s.fvar_cache;
+        self.loaded = s.loaded;
+        self.loaded_consts = s.loaded_consts;
+        self.related_done = s.related_done;
     }
 
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules

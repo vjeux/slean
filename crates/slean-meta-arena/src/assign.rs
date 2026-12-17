@@ -697,7 +697,15 @@ fn check_types_and_assign<C: ArenaCtx>(
                 return Ok(true);
             }
         }
-        return decline("checkTypesAndAssign: synthInstanceTypedMVarAndUnify");
+        // `synthInstanceTypedMVarAndUnify mvar v`: the instance synthesized now, the candidate
+        // then required to be definitionally equal to it.
+        return crate::defeq::check_point(chk, |chk| {
+            if !C::synth_pending(chk, mvar)? {
+                return Ok(false);
+            }
+            let synthesized = inst(chk, mvar);
+            crate::defeq::is_expr_def_eq_aux(chk, v, synthesized)
+        });
     }
     let mty = d.ty;
     let vty = crate::infer::infer_type(chk, v)?;
