@@ -11,6 +11,10 @@ pub struct ClientInfo {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.InitializationOptions")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "hasWidgets?", get = has_widgets_q, ty = crate::Option<crate::Boxed<bool>>)]
+#[lean(field = "logCfg?", get = log_cfg_q, ty = crate::Option<crate::lean::data::lsp::init_shutdown::LogConfig>)]
+#[lean(mk = <crate::lean::data::lsp::init_shutdown::InitializationOptions as crate::lean::data::lsp::init_shutdown::InitializationOptionsApi>::mk(has_widgets_q, log_cfg_q))]
 pub struct InitializationOptions {
     #[lean("hasWidgets?")]
     has_widgets_q: crate::Option<crate::Boxed<bool>>,
@@ -19,6 +23,14 @@ pub struct InitializationOptions {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.InitializeParams")]
+#[derive(LeanToJson)]
+#[lean(field = "processId?", get = process_id_q, ty = crate::Option<lean_obj::Int>)]
+#[lean(field = "clientInfo?", get = client_info_q, ty = crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo>)]
+#[lean(field = "rootUri?", get = root_uri_q, ty = crate::Option<lean_obj::LString>)]
+#[lean(field = "initializationOptions?", get = initialization_options_q, ty = crate::Option<crate::lean::data::lsp::init_shutdown::InitializationOptions>)]
+#[lean(field = "capabilities", get = capabilities, ty = crate::lean::data::lsp::capabilities::ClientCapabilities)]
+#[lean(field = "trace", get = trace, ty = crate::lean::data::lsp::init_shutdown::Trace)]
+#[lean(field = "workspaceFolders?", get = workspace_folders_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::workspace::WorkspaceFolder>>)]
 pub struct InitializeParams {
     #[lean("processId?")]
     process_id_q: crate::Option<lean_obj::Int>,
@@ -51,6 +63,11 @@ pub enum InitializedParams {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.LogConfig")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "logDir?", get = log_dir_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+#[lean(field = "allowedMethods?", get = allowed_methods_q, ty = crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>)]
+#[lean(field = "disallowedMethods?", get = disallowed_methods_q, ty = crate::Option<crate::lean_std::data::hash_set::basic::HashSet<lean_obj::LString>>)]
+#[lean(mk = <crate::lean::data::lsp::init_shutdown::LogConfig as crate::lean::data::lsp::init_shutdown::LogConfigApi>::mk(log_dir_q, allowed_methods_q, disallowed_methods_q))]
 pub struct LogConfig {
     #[lean("logDir?")]
     log_dir_q: crate::Option<crate::init::system::file_path::FilePath>,

@@ -47,6 +47,10 @@ pub trait JsonRt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString;
     /// `Std.Time.DateTime.fromISO8601String s`: the date-time object, or the parse error.
     fn date_time_of_iso8601(s: LString) -> Result<lean_obj::Obj, LString>;
+    /// `s.toArray` of a `Std.HashSet String`: its elements bucket by bucket.
+    fn string_hash_set_to_array(s: &lean_obj::Obj) -> Vec<LString>;
+    /// `Std.HashSet.ofArray xs` of `String`s: each inserted (`insertIfNew`) into `∅`.
+    fn string_hash_set_of_array(xs: Vec<LString>) -> lean_obj::Obj;
     /// `toJson m` of a `Lean.Lsp.ModuleRefs` (`instToJsonModuleRefs`, hand-written in
     /// Lean/Data/Lsp/Internal.lean: keyed by each identifier's compressed JSON).
     fn module_refs_to_json(m: &lean_obj::Obj) -> Json;
@@ -776,7 +780,7 @@ pub fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
     };
     it.fold(first, |acc, f| app(app(acc, sep.clone()), f))
 }
-fn comma_line() -> Format {
+pub fn comma_line() -> Format {
     app(text(","), Format::line())
 }
 /// `Char.quoteCore c inString`.

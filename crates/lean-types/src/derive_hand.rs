@@ -233,6 +233,18 @@ impl FromJson for CompletionItemTag {
     }
 }
 
+/// `Trace.hasToJson` (Lean/Data/Lsp/InitShutdown.lean): `"off"`, `"messages"`, `"verbose"`.
+use crate::lean::data::lsp::init_shutdown::Trace;
+impl ToJson for Trace {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::str(LString::new(match self {
+            Trace::Off => "off",
+            Trace::Messages => "messages",
+            Trace::Verbose => "verbose",
+        }))
+    }
+}
+
 /// Lean/Data/Lsp/Basic.lean: `| MarkupKind.plaintext => str "plaintext" | MarkupKind.markdown => str "markdown"`.
 use crate::lean::data::lsp::basic::MarkupKind;
 impl ToJson for MarkupKind {
@@ -669,6 +681,37 @@ impl ToJson for ParameterInformationLabel {
                 end_utf16_offset.to_json::<R>(),
             ])),
             ParameterInformationLabelView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+use crate::lean_std::data::hash_set::basic::HashSet;
+/// The local `ToJson (Std.HashSet α)` of Lean/Data/Lsp/InitShutdown.lean, `.arr (s.toArray.map
+/// toJson)`, at `String` (its only use: LogConfig's method filters).
+impl ToJson for HashSet<LString> {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::arr(lean_obj::LArray::from_vec(
+            R::string_hash_set_to_array(lean_obj::Value::as_obj(self))
+                .iter()
+                .map(|x| x.to_json::<R>())
+                .collect(),
+        ))
+    }
+}
+/// The local `FromJson (Std.HashSet α)` of Lean/Data/Lsp/InitShutdown.lean: an array's elements
+/// (`a.mapM fromJson?`) into `Std.HashSet.ofArray`.
+impl FromJson for HashSet<LString> {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Arr { elems } => {
+                let xs = elems
+                    .iter()
+                    .map(|x| LString::from_json::<R>(x))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(lean_obj::Value::from_obj(R::string_hash_set_of_array(xs)))
+            }
+            _ => Err(LString::new(
+                "Expected array when converting JSON to Std.HashSet",
+            )),
         }
     }
 }

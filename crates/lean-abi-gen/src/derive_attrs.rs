@@ -92,6 +92,13 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean::data::lsp::internal::ImportInfo",
         &["ToJson", "FromJson"],
     ),
+    // `Trace.hasToJson` (Lean/Data/Lsp/InitShutdown.lean).
+    ("lean::data::lsp::init_shutdown::Trace", &["ToJson"]),
+    // Lean/Data/Lsp/InitShutdown.lean's local instances (`String`s, LogConfig's filters).
+    (
+        "lean_std::data::hash_set::basic::HashSet",
+        &["ToJson", "FromJson"],
+    ),
     // Their `Dynamic`'s type name (Lean/DocString/Extension.lean).
     ("lean::doc_string::extension::ElabInline", &["Repr"]),
     ("lean::doc_string::extension::ElabBlock", &["Repr"]),
@@ -320,6 +327,13 @@ const VIA: &[(&str, &[&str], &str)] = &[
         "Lean.Lsp.Decls",
         &["ToJson", "FromJson"],
         "crate::lean::data::lsp::internal::DeclsJson",
+    ),
+    // `Array (Target α)`, each target its `BuildKey` object shown as `Lake.Target.mk <key>`
+    // (Lake/Build/Target/Basic.lean).
+    (
+        "Lake.TargetArray",
+        &["Repr"],
+        "crate::lake::build::target::basic::TargetArrayRepr",
     ),
     // One-field structures stored as their scalar, whose derived `Repr` is a structure's
     // (`{ val := n }`), not their field's.
@@ -1433,8 +1447,9 @@ impl TypeDb {
                     head.as_deref(),
                     Some("Lean.Firefox.Milliseconds" | "Lean.Firefox.Microseconds")
                 ) && matches!(class, "ToJson" | "FromJson")));
-        // A one-field structure stored as its scalar with a wrapper of its own (`VIA`).
-        if matches!(ty, RustTy::Bool | RustTy::Scalar(_))
+        // A one-field structure stored as its scalar, or a type without a view
+        // (`Lake.TargetArray`), with a wrapper of its own (`VIA`).
+        if matches!(ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
             && head.as_deref().is_some_and(|h| via(class, h).is_some())
         {
             return true;
@@ -1939,16 +1954,18 @@ impl TypeDb {
                                 "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
                                 f.lean_name, f.ident
                             ));
-                        } else if let Some(w) = matches!(f.ty, RustTy::Bool | RustTy::Scalar(_))
-                            .then(|| {
-                                exprs
-                                    .get(i)
-                                    .and_then(|(_, e)| self.head_args(*e).0)
-                                    .and_then(|h| via("Repr", &h))
-                            })
-                            .flatten()
+                        } else if let Some(w) =
+                            matches!(f.ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
+                                .then(|| {
+                                    exprs
+                                        .get(i)
+                                        .and_then(|(_, e)| self.head_args(*e).0)
+                                        .and_then(|h| via("Repr", &h))
+                                })
+                                .flatten()
                         {
-                            // A one-field structure stored as its scalar: its wrapper's (`VIA`).
+                            // A one-field structure stored as its scalar, or a type without a
+                            // view: its wrapper's (`VIA`).
                             s.push_str(&format!(
                                 "#[lean(reprfield = \"{}\", get = {}, via = {w})]\n",
                                 f.lean_name, f.ident

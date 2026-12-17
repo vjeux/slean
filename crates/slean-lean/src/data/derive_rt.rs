@@ -6,7 +6,7 @@ use crate::data::data::json::{get_obj_val_d, mk_obj, pretty};
 use crate::data::data::json_from_to::{
     get_tag_q, name_from_json_q, parse_ctor_fields, uint64_from_json_q, usize_from_json_q,
 };
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::derive::JsonRt;
 use lean_types::init::prelude::{ExceptView, Name, NameApi};
 use lean_types::lean::data::json::basic::Json;
@@ -99,6 +99,25 @@ impl JsonRt for Rt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString {
         date_time_to_iso(dt)
     }
+    fn string_hash_set_to_array(s: &lean_obj::Obj) -> Vec<LString> {
+        lean_containers::hash_map::raw::fold(s, Vec::new(), |mut acc, k, _| {
+            acc.push(LString::cast_ref(k).clone());
+            acc
+        })
+    }
+    fn string_hash_set_of_array(xs: Vec<LString>) -> lean_obj::Obj {
+        // `HashSet.ofArray`: `xs.foldl (·.insert ·) ∅`, `insert` keeping the element present.
+        xs.into_iter()
+            .fold(lean_containers::hash_map::raw::empty(8), |m, x| {
+                lean_containers::hash_map::raw::insert(
+                    &StrOps,
+                    m,
+                    x.into_obj(),
+                    lean_obj::Obj::boxed(0),
+                    false,
+                )
+            })
+    }
     fn module_refs_to_json(m: &lean_obj::Obj) -> Json {
         crate::data::data::lsp::ilean_json::module_refs_to_json(m)
     }
@@ -154,5 +173,17 @@ impl lean_types::derive::ReprRt for Rt {
     }
     fn inst(decl: &'static str) -> lean_obj::Obj {
         crate::derived::repr_inst(decl)
+    }
+}
+
+/// A `Std.HashSet String`'s keys: `String.hash` and `==`.
+struct StrOps;
+
+impl lean_containers::key::KeyOps for StrOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_types::derive::Hashable::hash(LString::cast_ref(k))
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
     }
 }
