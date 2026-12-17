@@ -1303,6 +1303,7 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "cranelift-object",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "object",

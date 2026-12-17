@@ -23,6 +23,9 @@ slean-version = { path = "../slean-version" }
 # the environment's module index (slean-env), the IR declarations (slean-compiler-ir), options
 # (slean-data).
 slean-lean = { path = "../slean-lean", optional = true }
+# Only with `capi`: how many times regions were released (spec 003 FR17), which empties the caches
+# keyed by the addresses of persistent objects (code.rs `ByAddr`).
+lean-containers = { path = "../lean-containers", optional = true }
 # Only with `capi`: the Init ports its entry points call directly (Lean.Name.mkStr, mkNum).
 slean-init = { path = "../slean-init", optional = true }
 cranelift-codegen = { workspace = true }
@@ -59,6 +62,7 @@ capi = [
     "dep:lean-types",
     "dep:slean-lean",
     "dep:slean-init",
+    "dep:lean-containers",
 ]
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
 # count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).

@@ -17,7 +17,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 
 use crate::abi::{self, Obj};
-use crate::code::{Code, FnId, FxMap, intern, name_of};
+use crate::code::{ByAddr, Code, FnId, FxMap, intern, name_of};
 use crate::decode::{Decoder, LiveObj};
 use crate::interp::{self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter};
 use crate::name::{Comp, Name};
@@ -111,12 +111,13 @@ fn decode_name(n: &LObj) -> Name {
 }
 
 /// Code compiled from `Decl` objects, by object address. Persistent (imported) declarations stay
-/// for the process; the current module's declarations are kept alive by a reference while cached,
-/// so that their address cannot be reused, and the cache of those is emptied when it grows past
-/// [`LOCAL_CODES_MAX`].
+/// until their regions are released; the current module's declarations are kept alive by a
+/// reference while cached, so that their address cannot be reused, and the cache of those is
+/// emptied when it grows past [`LOCAL_CODES_MAX`]. Both forget what they hold once regions are
+/// released ([`ByAddr::forgetting`]): a code holds its `Decl` object, which may lie in them.
 struct DeclCodes {
-    persistent: FxMap<usize, Arc<Code>>,
-    local: FxMap<usize, (Arc<Code>, Held<LObj>)>,
+    persistent: ByAddr<Arc<Code>>,
+    local: ByAddr<(Arc<Code>, Held<LObj>)>,
 }
 
 const LOCAL_CODES_MAX: usize = 10_000;
@@ -125,8 +126,8 @@ fn decl_codes() -> &'static RwLock<DeclCodes> {
     static C: OnceLock<RwLock<DeclCodes>> = OnceLock::new();
     C.get_or_init(|| {
         RwLock::new(DeclCodes {
-            persistent: FxMap::default(),
-            local: FxMap::default(),
+            persistent: ByAddr::forgetting(),
+            local: ByAddr::forgetting(),
         })
     })
 }
@@ -167,12 +168,13 @@ fn name_obj_eq(o: &LObj, comps: &[Comp]) -> bool {
 
 /// The function id of the (borrowed) Lean `Name` object `o`. Persistent names (those of
 /// imported declarations) are cached by address; others are found by Lean's cached hash and
-/// compared, and decoded only the first time their name is seen.
+/// compared, and decoded only the first time their name is seen (until their regions are
+/// released: [`ByAddr`]).
 fn name_id(o: &LObj) -> FnId {
-    static C: OnceLock<RwLock<FxMap<usize, FnId>>> = OnceLock::new();
+    static C: OnceLock<RwLock<ByAddr<FnId>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
     let persistent = is_persistent(o);
-    if persistent && let Some(&f) = c.read().unwrap().get(&o.addr()) {
+    if persistent && let Some(&f) = c.read().unwrap().get(o.addr()) {
         return f;
     }
     let h = lean_name_hash(o);
@@ -246,9 +248,9 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     {
         let c = decl_codes().read().unwrap();
         let found = if persistent {
-            c.persistent.get(&addr)
+            c.persistent.get(addr)
         } else {
-            c.local.get(&addr).map(|(code, _)| code)
+            c.local.get(addr).map(|(code, _)| code)
         };
         if let Some(code) = found {
             return code.clone();
@@ -264,10 +266,11 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     if persistent {
         c.persistent.insert(addr, code.clone());
     } else {
-        if c.local.len() >= LOCAL_CODES_MAX {
-            c.local.clear();
+        let local = c.local.current();
+        if local.len() >= LOCAL_CODES_MAX {
+            local.clear();
         }
-        c.local
+        local
             .entry(addr)
             .or_insert_with(|| (code.clone(), Held(d.clone())));
     }
@@ -504,9 +507,9 @@ impl Env for LeanEnv {
             // The module being elaborated, or no module at all.
             return true;
         };
-        static CACHE: OnceLock<RwLock<FxMap<usize, bool>>> = OnceLock::new();
+        static CACHE: OnceLock<RwLock<ByAddr<bool>>> = OnceLock::new();
         let cache = CACHE.get_or_init(Default::default);
-        if let Some(&b) = cache.read().unwrap().get(&key) {
+        if let Some(&b) = cache.read().unwrap().get(key) {
             return b;
         }
         let b = !abi::lookup_symbol(&self.module_init_symbol(&module).1).is_null();
@@ -660,12 +663,13 @@ impl crate::jit::JitEnv for LeanEnv {
     }
 }
 
-/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects).
+/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
+/// their regions are released: [`ByAddr`]).
 fn decoded_decl(d: &LObj) -> Option<Arc<crate::types::Decl>> {
-    static CACHE: OnceLock<RwLock<FxMap<usize, Arc<crate::types::Decl>>>> = OnceLock::new();
+    static CACHE: OnceLock<RwLock<ByAddr<Arc<crate::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
-    if persistent && let Some(x) = cache.read().unwrap().get(&d.addr()) {
+    if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
     let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);

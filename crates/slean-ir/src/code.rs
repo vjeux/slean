@@ -77,6 +77,109 @@ impl std::hash::Hasher for FxHasher {
 pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
 pub type FxSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
 
+/// How many times regions were released in this process (spec 003 FR17): with `capi`, the
+/// unmappings of Lean's imported regions that `Environment.freeRegions` counts
+/// (`lean_containers::regions::generation`); without it, the process holds no object of a region
+/// and the count moves only in slean-ir's own tests (`note_regions_released`).
+pub fn regions_generation() -> u64 {
+    #[cfg(feature = "capi")]
+    {
+        lean_containers::regions::generation()
+    }
+    #[cfg(not(feature = "capi"))]
+    {
+        RELEASED_WITHOUT_CAPI.load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
+#[cfg(not(feature = "capi"))]
+static RELEASED_WITHOUT_CAPI: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a release of regions, as `Environment.freeRegions` does, for slean-ir's tests.
+#[cfg(test)]
+pub(crate) fn note_regions_released() {
+    #[cfg(feature = "capi")]
+    lean_containers::regions::note_freed();
+    #[cfg(not(feature = "capi"))]
+    RELEASED_WITHOUT_CAPI.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+}
+
+/// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
+/// addresses: a persistent object is never freed, but the region holding it is released with its
+/// environment (`Environment.freeRegions`), and another region mapped there later holds other
+/// objects at the same addresses. So the map answers nothing once [`regions_generation`] moved
+/// since it was filled, and is emptied before it takes another entry (spec 003 FR17). The entries
+/// it empties are dropped, or forgotten for a map made [`ByAddr::forgetting`], whose values hold
+/// Lean objects of the released regions (releasing one would read the unmapped memory).
+pub struct ByAddr<V> {
+    generation: u64,
+    forget: bool,
+    map: FxMap<usize, V>,
+}
+
+impl<V> ByAddr<V> {
+    /// An empty map whose stale entries are dropped.
+    pub fn new() -> Self {
+        ByAddr {
+            generation: regions_generation(),
+            forget: false,
+            map: FxMap::default(),
+        }
+    }
+
+    /// An empty map whose stale entries are forgotten, never dropped.
+    pub fn forgetting() -> Self {
+        let mut m = ByAddr::new();
+        m.forget = true;
+        m
+    }
+
+    /// The value recorded for `addr`, unless regions were released since it was.
+    pub fn get(&self, addr: usize) -> Option<&V> {
+        if self.generation != regions_generation() {
+            return None;
+        }
+        self.map.get(&addr)
+    }
+
+    /// The entries, for an update: emptied first if regions were released since they were
+    /// recorded.
+    pub fn current(&mut self) -> &mut FxMap<usize, V> {
+        let now = regions_generation();
+        if self.generation != now {
+            self.drop_stale();
+            self.generation = now;
+        }
+        &mut self.map
+    }
+
+    /// Records `v` for `addr`.
+    pub fn insert(&mut self, addr: usize, v: V) {
+        self.current().insert(addr, v);
+    }
+
+    fn drop_stale(&mut self) {
+        let stale = std::mem::take(&mut self.map);
+        if self.forget {
+            std::mem::forget(stale);
+        }
+    }
+}
+
+impl<V> Default for ByAddr<V> {
+    fn default() -> Self {
+        ByAddr::new()
+    }
+}
+
+impl<V> Drop for ByAddr<V> {
+    fn drop(&mut self) {
+        if self.generation != regions_generation() {
+            self.drop_stale();
+        }
+    }
+}
+
 struct Interner {
     ids: FxMap<Name, FnId>,
     names: Vec<Name>,
@@ -782,6 +885,71 @@ mod intern_tests {
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
+    }
+}
+
+#[cfg(test)]
+mod by_addr_tests {
+    use super::ByAddr;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static DROPS: AtomicUsize = AtomicUsize::new(0);
+
+    /// A value counting its drops.
+    struct Counted;
+
+    impl Drop for Counted {
+        fn drop(&mut self) {
+            DROPS.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    fn drops() -> usize {
+        DROPS.load(Ordering::SeqCst)
+    }
+
+    /// spec 003 FR17: a map by the addresses of persistent objects answers nothing for an address
+    /// recorded before regions were released (a region mapped there since holds other objects:
+    /// `name_id`'s function ids, the decoders' names, the compiled and decoded declarations), and
+    /// is emptied before it takes another entry: a plain map drops what it held, a forgetting one
+    /// (whose values hold Lean objects of the released regions) never releases it, when emptied
+    /// or dropped.
+    #[test]
+    fn maps_by_address_answer_nothing_once_regions_are_released() {
+        let (mut plain, mut forgetting) = (ByAddr::new(), ByAddr::forgetting());
+        plain.insert(16, Counted);
+        forgetting.insert(16, Counted);
+        assert!(plain.get(16).is_some() && forgetting.get(16).is_some());
+
+        super::note_regions_released();
+        assert!(
+            plain.get(16).is_none(),
+            "a released region's address names nothing"
+        );
+        assert!(forgetting.get(16).is_none());
+
+        let before = drops();
+        plain.insert(32, Counted);
+        assert_eq!(drops(), before + 1, "the stale plain value is dropped");
+        forgetting.insert(32, Counted);
+        assert_eq!(
+            drops(),
+            before + 1,
+            "the stale value holding objects is forgotten"
+        );
+        assert!(plain.get(32).is_some() && forgetting.get(32).is_some());
+        assert_eq!((plain.current().len(), forgetting.current().len()), (1, 1));
+
+        // Dropped while current: released as usual. Dropped stale: a forgetting map's values stay.
+        drop(plain);
+        assert_eq!(drops(), before + 2);
+        super::note_regions_released();
+        drop(forgetting);
+        assert_eq!(
+            drops(),
+            before + 2,
+            "a stale forgetting map releases nothing when dropped"
+        );
     }
 }
 

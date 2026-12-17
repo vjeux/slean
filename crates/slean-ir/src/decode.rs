@@ -50,7 +50,8 @@ pub trait View: Copy {
         Ok(self.string()?.into())
     }
     /// Whether this is a persistent heap object of the running process (`lean_is_persistent`):
-    /// immortal, so its address names it for the rest of the process.
+    /// never freed, so its address names it until its region is released (spec 003 FR17: the
+    /// caches by address answer nothing after that, [`crate::code::ByAddr`]).
     fn persistent(self) -> bool {
         false
     }
@@ -71,7 +72,7 @@ pub struct LiveObj(pub abi::Obj);
 
 impl LiveObj {
     /// A heap object's tag, and whether it is persistent (`m_rc == 0`: never freed, so its
-    /// address names it for the rest of the process).
+    /// address names it until its region, if any, is released).
     fn header(self) -> Result<(u8, bool)> {
         if self.is_scalar() {
             return err("expected a heap object, found a scalar");
@@ -242,7 +243,11 @@ impl Decoder {
             }
         }
         if !fresh_persistent.is_empty() {
-            persistent_names().write().unwrap().extend(fresh_persistent);
+            persistent_names()
+                .write()
+                .unwrap()
+                .current()
+                .extend(fresh_persistent);
         }
         Ok(name)
     }
@@ -672,26 +677,26 @@ fn body_max_indices(params: &[Param], body: &FnBody) -> (u32, u32) {
 }
 
 /// The names of persistent name objects, by address, for every [`Decoder`] of the process: such
-/// objects are immortal (imported declarations' names live in mapped regions), so an address
-/// names the same object for the rest of the process, and each is decoded once instead of once
-/// per declaration that mentions it.
-fn persistent_names() -> &'static std::sync::RwLock<crate::code::FxMap<usize, Name>> {
-    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<usize, Name>>> =
+/// objects are never freed, so an address names the same object until its region is released
+/// with its environment (`Environment.freeRegions`; then the map answers nothing: [`ByAddr`],
+/// spec 003 FR17), and each is decoded once instead of once per declaration that mentions it.
+fn persistent_names() -> &'static std::sync::RwLock<crate::code::ByAddr<Name>> {
+    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::ByAddr<Name>>> =
         std::sync::OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-/// The name decoded from the persistent `Name` object at `addr`, if one was: from this thread's
-/// copy first (no lock), then the process's, which fills it.
+/// The name decoded from the persistent `Name` object at `addr`, if one was (since regions were
+/// last released): from this thread's copy first (no lock), then the process's, which fills it.
 fn persistent_name(addr: usize) -> Option<Name> {
     thread_local! {
-        static L1: std::cell::RefCell<crate::code::FxMap<usize, Name>> =
-            std::cell::RefCell::new(crate::code::FxMap::default());
+        static L1: std::cell::RefCell<crate::code::ByAddr<Name>> =
+            std::cell::RefCell::new(crate::code::ByAddr::new());
     }
-    if let Some(n) = L1.with(|m| m.borrow().get(&addr).cloned()) {
+    if let Some(n) = L1.with(|m| m.borrow().get(addr).cloned()) {
         return Some(n);
     }
-    let n = persistent_names().read().unwrap().get(&addr).cloned()?;
+    let n = persistent_names().read().unwrap().get(addr).cloned()?;
     L1.with(|m| m.borrow_mut().insert(addr, n.clone()));
     Some(n)
 }
@@ -828,5 +833,35 @@ mod decl_info_tests {
         assert_eq!(info.sorry_dep, Some(Name::from_dotted("foo")));
         assert_eq!(info.max_jp, 11);
         assert_eq!(info.max_var, 42);
+    }
+}
+
+#[cfg(test)]
+mod persistent_name_tests {
+    use super::*;
+
+    /// spec 003 FR17: the name decoded from a persistent object's address is not given for that
+    /// address once regions were released (another region's object may be there since), from the
+    /// thread's copy nor the process's.
+    #[test]
+    fn a_persistent_name_is_not_given_for_its_address_once_regions_are_released() {
+        // An address no object of this process has: never dereferenced.
+        let addr = 0x7fff_0000_1230;
+        let old = Name::from_dotted("Slean.Test.released.old");
+        persistent_names()
+            .write()
+            .unwrap()
+            .insert(addr, old.clone());
+        assert_eq!(persistent_name(addr), Some(old.clone()));
+        // Twice: the second answer is the thread's copy.
+        assert_eq!(persistent_name(addr), Some(old));
+        crate::code::note_regions_released();
+        assert_eq!(persistent_name(addr), None);
+        let new = Name::from_dotted("Slean.Test.released.new");
+        persistent_names()
+            .write()
+            .unwrap()
+            .insert(addr, new.clone());
+        assert_eq!(persistent_name(addr), Some(new));
     }
 }
