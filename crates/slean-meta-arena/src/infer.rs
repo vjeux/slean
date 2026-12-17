@@ -357,12 +357,12 @@ fn infer_proj_type<C: ArenaCtx>(
 /// applications around `e` removed.
 fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let two = [
-        chk.st.mk_name_from_dotted("optParam"),
-        chk.st.mk_name_from_dotted("autoParam"),
+        C::static_name(chk, "optParam"),
+        C::static_name(chk, "autoParam"),
     ];
     let one = [
-        chk.st.mk_name_from_dotted("outParam"),
-        chk.st.mk_name_from_dotted("semiOutParam"),
+        C::static_name(chk, "outParam"),
+        C::static_name(chk, "semiOutParam"),
     ];
     let mut e = e;
     loop {
@@ -535,9 +535,7 @@ fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> Arr
         ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
         ExprView::MData(_, x) => check_prop(chk, x, n),
         ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == chk.st.mk_name_from_dotted("outParam") => {
-                check_prop(chk, a, n)
-            }
+            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, n),
             _ => ArrowProp::Unknown,
         },
         _ => ArrowProp::Unknown,

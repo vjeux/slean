@@ -785,6 +785,9 @@ pub(crate) fn native_main(
             let dec = &mut *pdec;
             let mut moved = false;
             let mut ran = false;
+            // The imported constants' memos, kept between questions with the arena (the isDefEq
+            // glue's [`ImportedMemo`]).
+            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let out = (|| {
                 dec.begin(lctx.clone(), Some(before.clone()));
                 let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
@@ -998,6 +1001,7 @@ pub(crate) fn native_main(
                     )),
                 }
             })();
+            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
             if moved {
                 // The decoder's tables back from the checker (which may have added variables).
                 dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);

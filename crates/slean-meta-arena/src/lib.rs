@@ -295,6 +295,9 @@ pub fn decline<T>(why: &'static str) -> R<T> {
     }))
 }
 
+/// The constants the `Nat` offset and literal reductions look at, by name ([`ArenaCtx::nat_heads`]).
+pub type NatHeads = std::rc::Rc<FxHashMap<NameId, &'static str>>;
+
 /// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]).
 pub const LOCAL_FVAR: u32 = 1 << 30;
 
@@ -951,12 +954,12 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// The constants the `Nat` offset and literal reductions look at ([`offset`]), interned by an
     /// earlier question on this store (`None`: made again).
-    fn nat_heads(_chk: &mut Checker<'_, Self>) -> Option<std::rc::Rc<FxHashSet<NameId>>> {
+    fn nat_heads(_chk: &mut Checker<'_, Self>) -> Option<NatHeads> {
         None
     }
 
     /// Keeps [`ArenaCtx::nat_heads`] for the questions after this one.
-    fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: std::rc::Rc<FxHashSet<NameId>>) {}
+    fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
 
     /// Records a `getFunInfoNArgs` result for a closed function ([`ArenaCtx::fun_info_memo`]).
     fn fun_info_memo_insert(
@@ -982,6 +985,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// The unification hints whose pattern may match `t`: `getMatch` of the hints' tree
     /// (`tryUnificationHints`' candidates, in Lean's order).
     fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;
+
+    /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
+    /// the host may remember it while the overlay lives.
+    fn static_name(chk: &mut Checker<'_, Self>, dotted: &'static str) -> NameId {
+        chk.st.mk_name_from_dotted(dotted)
+    }
 
     /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read
     /// as Meta does.

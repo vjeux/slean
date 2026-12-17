@@ -811,7 +811,7 @@ fn is_def_eq_proj_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Expr
 /// `isDefEqStringLit t s`
 fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     let is_str = |chk: &Checker<'_, C>, e: ExprId| matches!(chk.st.expr_view(e), ExprView::Str(_));
-    let of_list = chk.st.mk_name_from_dotted("String.ofList");
+    let of_list = C::static_name(chk, "String.ofList");
     let is_of_list =
         |chk: &Checker<'_, C>, e: ExprId| const_head(chk, e).is_some_and(|(c, _)| c == of_list);
     if is_str(chk, t) && is_of_list(chk, s) {
@@ -1152,7 +1152,7 @@ fn decode_unification_hint<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mut e: ExprId,
 ) -> Option<((ExprId, ExprId), Vec<(ExprId, ExprId)>)> {
-    let eq = chk.st.mk_name_from_dotted("Eq");
+    let eq = C::static_name(chk, "Eq");
     let decode = |chk: &mut Checker<'_, C>, e: ExprId| -> Option<(ExprId, ExprId)> {
         let (f, args) = spine(chk, e);
         match chk.st.expr_view(f) {

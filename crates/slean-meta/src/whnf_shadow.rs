@@ -578,17 +578,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         unfold_proj_inst(chk, e, c)
     }
 
-    fn nat_heads(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-    ) -> Option<std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>> {
+    fn nat_heads(chk: &mut slean_kernel::Checker<'_, Self>) -> Option<slean_meta_arena::NatHeads> {
         chk.ctx.imported.borrow().nat_heads.clone()
     }
 
-    fn set_nat_heads(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        heads: std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>,
-    ) {
+    fn set_nat_heads(chk: &mut slean_kernel::Checker<'_, Self>, heads: slean_meta_arena::NatHeads) {
         chk.ctx.imported.borrow_mut().nat_heads = Some(heads);
+    }
+
+    fn static_name(chk: &mut slean_kernel::Checker<'_, Self>, dotted: &'static str) -> NameId {
+        if let Some(&n) = chk.ctx.imported.borrow().names.get(dotted) {
+            return n;
+        }
+        let n = chk.st.mk_name_from_dotted(dotted);
+        chk.ctx.imported.borrow_mut().names.insert(dotted, n);
+        n
     }
 
     fn fun_info_memo(
@@ -1651,10 +1655,12 @@ pub(crate) struct ConstFacts {
 /// What reduction read of imported constants, kept with the arena across Meta's environments
 /// (an imported constant does not change while the imports stay, unlike this file's, whose
 /// names a later environment may give to other constants): their [`ConstFacts`], matchers'
-/// types and values and `_sunfold` bodies at universe levels.
+/// types and values and `_sunfold` bodies at universe levels; and the engine's own names
+/// ([`slean_meta_arena::ArenaCtx::static_name`]).
 #[derive(Default)]
 pub(crate) struct ImportedMemo {
-    nat_heads: Option<std::rc::Rc<slean_meta_arena::FxHashSet<NameId>>>,
+    nat_heads: Option<slean_meta_arena::NatHeads>,
+    names: FxHashMap<&'static str, NameId>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,

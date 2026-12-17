@@ -106,8 +106,8 @@ fn const_name<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<NameId> {
     }
 }
 
-fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: &str) -> bool {
-    n == chk.st.mk_name_from_dotted(dotted)
+fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: &'static str) -> bool {
+    n == C::static_name(chk, dotted)
 }
 
 /// `e.getAppFn` and `e.getAppArgs`.
