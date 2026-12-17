@@ -250,3 +250,80 @@ fn flat_and_table_reads_give_the_same_verdicts() {
         assert_eq!(flat, table);
     }
 }
+
+/// `Nat` and its recursor (`good_issue5_nat_literals.ndjson`'s, lean4export's output) followed by
+/// `low n := Nat.rec 0 (fun _ _ => 0) n` (an abbreviation), `slow n := Nat.rec 0 (fun _ ih => ih) n`
+/// (it recurses `n` times), `wrap := low (slow 10^18)`, axioms `Q : Nat → Prop`, `q : Q wrap`,
+/// and `check : Q (low (slow 10^18)) := q`.
+fn recursor_waits() -> Vec<u8> {
+    let nat = include_str!("data/gruszka/good_issue5_nat_literals.ndjson");
+    let mut s = String::new();
+    for l in nat.lines() {
+        s.push_str(l);
+        s.push('\n');
+        if l.starts_with(r#"{"inductive""#) {
+            break;
+        }
+    }
+    // Names 20.., expressions 36.. (the prefix's: 1 `Nat`, 2 `Nat → Nat`, 5 `#0`, 6 `Nat.zero`,
+    // 9 `Nat.rec`; level 1 is `1`).
+    for (i, name) in ["Q", "q", "low", "slow", "wrap", "check", "n", "ih", "x"]
+        .iter()
+        .enumerate()
+    {
+        s.push_str(&format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            20 + i
+        ));
+        s.push('\n');
+    }
+    let lines = [
+        r#"{"sort":0,"ie":36}"#,
+        r#"{"forallE":{"binderInfo":"default","body":36,"name":28,"type":1},"ie":37}"#,
+        r#"{"axiom":{"name":20,"type":37,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"const":{"name":20,"us":[]},"ie":38}"#,
+        r#"{"const":{"name":9,"us":[1]},"ie":39}"#,
+        r#"{"ie":40,"lam":{"binderInfo":"default","body":1,"name":28,"type":1}}"#,
+        r#"{"app":{"arg":40,"fn":39},"ie":41}"#,
+        r#"{"app":{"arg":6,"fn":41},"ie":42}"#,
+        r#"{"ie":43,"lam":{"binderInfo":"default","body":6,"name":27,"type":1}}"#,
+        r#"{"ie":44,"lam":{"binderInfo":"default","body":43,"name":26,"type":1}}"#,
+        r#"{"app":{"arg":44,"fn":42},"ie":45}"#,
+        r#"{"app":{"arg":5,"fn":45},"ie":46}"#,
+        r#"{"ie":47,"lam":{"binderInfo":"default","body":46,"name":28,"type":1}}"#,
+        r#"{"def":{"name":22,"type":2,"value":47,"levelParams":[],"all":[22],"hints":"abbrev","safety":"safe"}}"#,
+        r#"{"ie":48,"lam":{"binderInfo":"default","body":5,"name":27,"type":1}}"#,
+        r#"{"ie":49,"lam":{"binderInfo":"default","body":48,"name":26,"type":1}}"#,
+        r#"{"app":{"arg":49,"fn":42},"ie":50}"#,
+        r#"{"app":{"arg":5,"fn":50},"ie":51}"#,
+        r#"{"ie":52,"lam":{"binderInfo":"default","body":51,"name":28,"type":1}}"#,
+        r#"{"def":{"name":23,"type":2,"value":52,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
+        r#"{"natVal":"1000000000000000000","ie":53}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":54}"#,
+        r#"{"app":{"arg":53,"fn":54},"ie":55}"#,
+        r#"{"const":{"name":22,"us":[]},"ie":56}"#,
+        r#"{"app":{"arg":55,"fn":56},"ie":57}"#,
+        r#"{"def":{"name":24,"type":1,"value":57,"levelParams":[],"all":[24],"hints":{"regular":2},"safety":"safe"}}"#,
+        r#"{"const":{"name":24,"us":[]},"ie":58}"#,
+        r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
+        r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":61}"#,
+        r#"{"thm":{"name":25,"type":60,"value":61,"levelParams":[],"all":[25]}}"#,
+    ];
+    for l in lines {
+        s.push_str(l);
+        s.push('\n');
+    }
+    s.into_bytes()
+}
+
+/// spec 014 FR37: a recursor application on the side lazy delta reduction unfolds waits, when its
+/// major premise takes long to reduce, for the other side, which lands on that side's earlier
+/// form: `low (slow 10^18) =?= wrap` (`low` an abbreviation, unfolded first) is decided at once,
+/// where reducing `slow 10^18` first never ends.
+#[test]
+fn a_recursor_whose_major_premise_computes_at_length_waits() {
+    let r = verdict(recursor_waits(), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
