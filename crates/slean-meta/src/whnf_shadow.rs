@@ -1047,10 +1047,11 @@ impl ReduceCtx for MetaCtx {
     }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
-        self.fvars
-            .get((fv.0 & !FOREIGN_FVAR) as usize)
-            .copied()
-            .flatten()
+        let k = fv.0 & !FOREIGN_FVAR;
+        if k >= PLACEHOLDER_FVAR {
+            return self.imported.borrow().placeholder_decl;
+        }
+        self.fvars.get(k as usize).copied().flatten()
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
@@ -1660,6 +1661,11 @@ pub(crate) struct ConstFacts {
 pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
     names: FxHashMap<&'static str, NameId>,
+    /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the
+    /// placeholder variables made so far, and their declaration.
+    matcher_bodies: FxHashMap<ExprId, std::rc::Rc<MatcherBody>>,
+    placeholders: u32,
+    placeholder_decl: Option<LocalDecl>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
@@ -2029,6 +2035,23 @@ fn reduce_matcher_core(
             x
         }
     };
+    let t = chk.ctx.transparency;
+    let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+    // The value with its alternatives' variables already in place ([`MatcherBody`]): applied
+    // to the prefix, only the `casesOn` tree's spine is instantiated.
+    if let Some(body) = matcher_body(chk, cval, prefix, num_alts) {
+        let app = chk.st.mk_apps(body.lam, &args[..prefix]);
+        let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
+        let mut rargs = Vec::new();
+        let rf = chk.st.app_spine(r, &mut rargs);
+        if let Some(j) = body.alts.iter().position(|&h| h == rf) {
+            let res = chk.st.mk_apps(args[prefix + j], &rargs);
+            return Ok(Matched::Reduced(
+                chk.st.mk_apps(res, &args[prefix + num_alts..]),
+            ));
+        }
+        return Ok(Matched::Stuck(r));
+    }
     // `auxApp`: the value applied to the prefix.
     let aux = chk.st.mk_apps(cval, &args[..prefix]);
     // `inferType auxApp`: the type's first `prefix` binders instantiated by the prefix at once.
@@ -2065,8 +2088,6 @@ fn reduce_matcher_core(
         rest = body;
     }
     let app = chk.st.mk_apps(aux, &hs);
-    let t = chk.ctx.transparency;
-    let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
     let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
     let mut rargs = Vec::new();
     let rf = chk.st.app_spine(r, &mut rargs);
@@ -2079,6 +2100,81 @@ fn reduce_matcher_core(
         }
     }
     Ok(Matched::Stuck(r))
+}
+
+/// A matcher's value (at its universe levels) with its alternatives' variables in place:
+/// `fun params motive discrs => body[alts := alts]`, the alternatives being placeholder variables
+/// ([`PLACEHOLDER_FVAR`]) that live as long as the overlay. `whnf` of it applied to a prefix
+/// instantiates only the subterms that mention the prefix (the `casesOn` tree's spine and
+/// motives), not the alternatives' leaves; a result headed by a placeholder selects that
+/// alternative. Nothing in `whnf`'s iota path infers an alternative's type: a placeholder's is a
+/// constant no environment has, so a use of it declines.
+pub(crate) struct MatcherBody {
+    lam: ExprId,
+    alts: Vec<ExprId>,
+}
+
+/// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
+/// past any question's own.
+const PLACEHOLDER_FVAR: u32 = 1 << 29;
+
+/// [`MatcherBody`] of the matcher value `cval` (memoized by it for the overlay); `None` when the
+/// value is not a `fun` of `prefix + num_alts` binders.
+fn matcher_body(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    cval: ExprId,
+    prefix: usize,
+    num_alts: usize,
+) -> Option<std::rc::Rc<MatcherBody>> {
+    if let Some(b) = chk.ctx.imported.borrow().matcher_bodies.get(&cval) {
+        return Some(b.clone());
+    }
+    let mut binders = Vec::with_capacity(prefix);
+    let mut e = cval;
+    for i in 0..prefix + num_alts {
+        let TExprView::Lam(n, t, b, bi) = chk.st.expr_view(e) else {
+            return None;
+        };
+        if i < prefix {
+            binders.push((n, t, bi));
+        }
+        e = b;
+    }
+    if chk.ctx.imported.borrow().placeholder_decl.is_none() {
+        use slean_meta_arena::ArenaCtx as _;
+        let c = MetaCtx::static_name(chk, "_slean.matcherAlternative");
+        let ls = chk.st.intern_levels(&[]);
+        let ty = chk.st.mk_const(c, ls);
+        chk.ctx.imported.borrow_mut().placeholder_decl = Some(LocalDecl {
+            name: c,
+            ty,
+            value: None,
+            bi: slean_term::BinderInfo::Default,
+        });
+    }
+    let first = {
+        let mut im = chk.ctx.imported.borrow_mut();
+        let first = im.placeholders;
+        im.placeholders += num_alts as u32;
+        first
+    };
+    let alts: Vec<ExprId> = (0..num_alts as u32)
+        .map(|i| {
+            chk.st
+                .mk_fvar(FVarId(FOREIGN_FVAR | PLACEHOLDER_FVAR | (first + i)))
+        })
+        .collect();
+    let mut lam = chk.instantiate_rev(e, &alts);
+    for &(n, t, bi) in binders.iter().rev() {
+        lam = chk.st.mk_lam(n, t, lam, bi);
+    }
+    let body = std::rc::Rc::new(MatcherBody { lam, alts });
+    chk.ctx
+        .imported
+        .borrow_mut()
+        .matcher_bodies
+        .insert(cval, body.clone());
+    Some(body)
 }
 
 /// `whnf e`, shadowed: `f` is the real call.
