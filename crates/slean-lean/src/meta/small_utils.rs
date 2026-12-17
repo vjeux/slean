@@ -390,6 +390,7 @@ pub fn with_shared_ctor_indices(
 pub mod exports {
 
     /// `withSharedCtorIndices ctor k`.
+    #[lean_obj::lean_export("Lean.Meta.withSharedCtorIndices", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_shared_ctor_indices(
         m: &mut MetaM<'_>,
         ctor: Expr,
@@ -403,28 +404,35 @@ pub mod exports {
         a.iter().cloned().collect()
     }
 
+    #[lean_obj::lean_export("Lean.mkHasNotBit", boxed)]
     pub fn mk_has_not_bit(e: Expr, ns: &LArray<Nat>) -> Expr {
         super::mk_has_not_bit(&e, &nats(ns))
     }
+    #[lean_obj::lean_export("Lean.mkHasNotBitProof", boxed)]
     pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: &LArray<Nat>) -> R<Expr> {
         super::mk_has_not_bit_proof(m, &e, &nats(ns))
     }
     /// `e` is borrowed in v4.37's compiled signature and owned before.
+    #[lean_obj::lean_export("Lean.isHasNotBit?", types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn is_has_not_bit_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_has_not_bit_q(e.borrow()))
     }
+    #[lean_obj::lean_export("Lean.refutableHasNotBit?", boxed)]
     pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(
             super::refutable_has_not_bit_q(m, &e)?,
         ))
     }
+    #[lean_obj::lean_export("Lean.mkNatLookupTable", boxed)]
     pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: Expr, ty: Expr, es: &LArray<Expr>) -> R<Expr> {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::mk_nat_lookup_table(m, &i, &ty, &es)
     }
+    #[lean_obj::lean_export("Lean.Meta.occursOrInType", boxed)]
     pub fn occurs_or_in_type(lctx: LocalContext, e: Expr, t: &Expr) -> bool {
         super::occurs_or_in_type(&lctx, &e, t)
     }
+    #[lean_obj::lean_export("Lean.Meta.occursInCtorTypeMask", boxed)]
     pub fn occurs_in_ctor_type_mask(
         m: &mut MetaM<'_>,
         ctor_name: Name,
@@ -447,7 +455,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1" = {
         c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_0" = { s("Lean") } }
@@ -512,7 +520,7 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3")] pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3" = {
         c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
     } }
 }

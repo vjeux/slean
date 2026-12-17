@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_inst_beq_compute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqComputeKind_beq___boxed" / 2;
 }
 /// `Lean.Elab.instBEqComputeKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.instBEqComputeKind")]
 pub fn lean_elab_inst_beq_compute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>>>::mk(
         lean_obj::Value::into_obj(lean_elab_inst_beq_compute_kind_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_elab_inst_repr_compute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprComputeKind_repr___boxed" / 2;
 }
 /// `Lean.Elab.instReprComputeKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.instReprComputeKind")]
 pub fn lean_elab_inst_repr_compute_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>>>::mk(
         lean_obj::Value::into_obj(lean_elab_inst_repr_compute_kind_closure()))

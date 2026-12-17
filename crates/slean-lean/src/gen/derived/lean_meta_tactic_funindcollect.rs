@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_fun_ind_inst_beq_call_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_FunInd_instBEqCall_beq___boxed" / 2;
 }
 /// `Lean.Meta.FunInd.instBEqCall`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.FunInd.instBEqCall")]
 pub fn lean_meta_fun_ind_inst_beq_call() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::fun_ind_collect::Call> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::fun_ind_collect::Call>>::mk(
         lean_obj::Value::into_obj(lean_meta_fun_ind_inst_beq_call_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_meta_fun_ind_inst_hashable_call_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_FunInd_instHashableCall_hash___boxed" / 1;
 }
 /// `Lean.Meta.FunInd.instHashableCall`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.FunInd.instHashableCall")]
 pub fn lean_meta_fun_ind_inst_hashable_call() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::fun_ind_collect::Call> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::fun_ind_collect::Call> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::fun_ind_collect::Call>>::mk(
         lean_obj::Value::into_obj(lean_meta_fun_ind_inst_hashable_call_closure()))

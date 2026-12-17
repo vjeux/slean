@@ -93,6 +93,7 @@ pub mod entries {
         range = "419:0-419:29",
         selection = "419:7-419:15"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabEval", boxed)]
     pub fn elab_eval(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let _full = crate::elab::info_tree::batch::enter_full_info();
         elab_eval_cmd(m, &stx, "eval", false)
@@ -104,6 +105,7 @@ pub mod entries {
         decl = "Lean.Elab.Command.elabEvalBang",
         lean_src = "Lean/Elab/BuiltinEvalCommand.lean:270"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabEvalBang", boxed)]
     pub fn elab_eval_bang(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let _full = crate::elab::info_tree::batch::enter_full_info();
         elab_eval_cmd(m, &stx, "evalBang", true)
@@ -117,6 +119,7 @@ pub mod entries {
         range = "426:0-433:31",
         selection = "426:4-426:14"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabRunCmd", boxed)]
     pub fn elab_run_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let _full = crate::elab::info_tree::batch::enter_full_info();
         elab_run(
@@ -136,6 +139,7 @@ pub mod entries {
         range = "436:0-443:31",
         selection = "436:4-436:15"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabRunElab", boxed)]
     pub fn elab_run_elab(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_run(
             m,
@@ -154,6 +158,7 @@ pub mod entries {
         range = "446:0-452:31",
         selection = "446:4-446:15"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabRunMeta", boxed)]
     pub fn elab_run_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_run(
             m,
@@ -175,6 +180,10 @@ pub mod entries {
 /// `mkDeltaInstProj inst projFn e ty? tryReduce` (private, partial): `@projFn ty inst e`, unfolding
 /// `e`'s type `ty` (`whnfCore`, then `unfoldDefinition?`) until the instance synthesizes; with
 /// nothing left to unfold, once `reduce (skipTypes := false)`d when `tryReduce`, else `failure`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkDeltaInstProj",
+    boxed
+)]
 pub fn mk_delta_inst_proj(
     m: &mut lean_types::monad::MetaM<'_>,
     inst: Name,
@@ -231,6 +240,10 @@ pub mod proj_entries {
     use super::*;
 
     /// `mkToString e ty?`: `toString e`, unfolding `e`'s type to find a `ToString` instance.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToString",
+        boxed
+    )]
     pub fn mk_to_string(
         m: &mut lean_types::monad::MetaM<'_>,
         e: lean_types::lean::expr::Expr,
@@ -240,6 +253,10 @@ pub mod proj_entries {
     }
 
     /// `mkRepr e ty?`: `repr e`, unfolding `e`'s type to find a `Repr` instance.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkRepr",
+        boxed
+    )]
     pub fn mk_repr(
         m: &mut lean_types::monad::MetaM<'_>,
         e: lean_types::lean::expr::Expr,
@@ -249,6 +266,10 @@ pub mod proj_entries {
     }
 
     /// `mkToExpr e ty?`: `toExpr e`, unfolding `e`'s type to find a `ToExpr` instance.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToExpr",
+        boxed
+    )]
     pub fn mk_to_expr(
         m: &mut lean_types::monad::MetaM<'_>,
         e: lean_types::lean::expr::Expr,
@@ -292,6 +313,10 @@ fn message_data_of_expr(
 /// `mkMessageData e` (private): an expression for `e`'s `MessageData`: `MessageData.ofExpr
 /// (toExpr e)` when `eval.pp` is set, else `MessageData.ofFormat` of `mkFormat e`, else the
 /// error. Each alternative restores the state the failed one changed (`<|>` in MetaM).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkMessageData",
+    boxed
+)]
 pub fn mk_message_data(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -403,6 +428,10 @@ fn derive_repr_and_retry(
 /// (toString e)` (each restoring the state a failed one changed), else, when
 /// `eval.derive.repr` is set and `e`'s type is headed by a constant, `repr e` after deriving a
 /// `Repr` instance for it, else the error.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkFormat",
+    boxed
+)]
 pub fn mk_format(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -460,6 +489,10 @@ pub fn mk_format(
 
 /// `elabTermForEval.mkFreshMonadApp n` (private): `n` applied to a fresh metavariable for its
 /// first explicit argument (`n` with fresh universe levels).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.mkFreshMonadApp",
+    boxed
+)]
 pub fn mk_fresh_monad_app(
     m: &mut lean_types::monad::MetaM<'_>,
     n: Name,
@@ -494,6 +527,10 @@ fn try_monad_hint(
 /// `elabTermForEval.synthesizeWithHinting ty` (private): synthesize the pending metavariables,
 /// hinting on failure that `ty` is a `CommandElabM`, `TermElabM` or `IO` application (each try
 /// from the state before the failure); none working, the original error, from the state it left.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval.synthesizeWithHinting",
+    boxed
+)]
 pub fn synthesize_with_hinting(
     m: &mut lean_types::monad::TermM<'_>,
     ty: lean_types::lean::expr::Expr,
@@ -540,6 +577,10 @@ fn term_instantiate_m_vars(
 /// `expectedType?` or a fresh type), its metavariables synthesized with monad hints and
 /// instantiated, a proposition turned into its `decide`; proofs, types and unassigned
 /// metavariables are errors.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.elabTermForEval",
+    boxed
+)]
 pub fn elab_term_for_eval(
     m: &mut lean_types::monad::TermM<'_>,
     term: Syntax,
@@ -701,6 +742,10 @@ fn eval_definition_syntax(
 /// private, unsafe, meta definition `declName` (through `elabMutualDef`, so `let rec` works),
 /// compiled with the permissive meta-phase checks; a value depending on `sorryAx` is refused
 /// unless `allowSorry`. Returns the private name.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.addAndCompileExprForEval",
+    boxed
+)]
 pub fn add_and_compile_expr_for_eval(
     m: &mut lean_types::monad::TermM<'_>,
     decl_name: Name,
@@ -1427,6 +1472,7 @@ fn cmd_bool_option(m: &mut CommandM<'_>, n: &[&str], d: bool) -> R<bool> {
 /// `elabEvalCoreUnsafe bang tk term expectedType?`: `#eval`/`#eval!` at `tk`: the term's action
 /// built and run with its output streams isolated (`mkAct`'s action, made by `runTermElabM`); its captured output, then its exception or its value (with
 /// its type under `eval.type`) are logged.
+#[lean_obj::lean_export("Lean.Elab.Command.elabEvalCoreUnsafe", boxed)]
 pub fn elab_eval_core_unsafe(
     m: &mut CommandM<'_>,
     bang: bool,

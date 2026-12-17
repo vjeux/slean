@@ -60,12 +60,14 @@ fn theorem_pairs_of(
 }
 
 /// `thms.isEmpty`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.isEmpty", boxed)]
 pub fn theorems_is_empty(thms: &Theorems) -> bool {
     let main_empty = thms.thms().root().is_empty();
     main_empty && thms.fallback().root().is_empty()
 }
 
 /// `thms.getMatch mctx e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getMatch", boxed)]
 pub fn theorems_get_match(thms: &Theorems, mctx: &MetavarContext, e: &Expr) -> LArray<Theorem> {
     theorems_of(crate::sym::simp::discr_tree::get_match(
         mctx,
@@ -75,6 +77,7 @@ pub fn theorems_get_match(thms: &Theorems, mctx: &MetavarContext, e: &Expr) -> L
 }
 
 /// `thms.getMatchWithExtra mctx e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getMatchWithExtra", boxed)]
 pub fn theorems_get_match_with_extra(
     thms: &Theorems,
     mctx: &MetavarContext,
@@ -88,6 +91,7 @@ pub fn theorems_get_match_with_extra(
 }
 
 /// `thms.getFallbackMatchWithExtra mctx e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getFallbackMatchWithExtra", boxed)]
 pub fn theorems_get_fallback_match_with_extra(
     thms: &Theorems,
     mctx: &MetavarContext,
@@ -363,6 +367,7 @@ pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `isPerm numVars lhs rhs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.isPerm", boxed)]
 pub fn entry_is_perm(num_vars: Nat, lhs: &Expr, rhs: &Expr) -> bool {
     is_perm(
         num_vars.to_u64().map_or(usize::MAX, |v| v as usize),
@@ -372,11 +377,13 @@ pub fn entry_is_perm(num_vars: Nat, lhs: &Expr, rhs: &Expr) -> bool {
 }
 
 /// `mkTheoremFromDecl declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromDecl", boxed)]
 pub fn entry_mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<Theorem> {
     mk_theorem_from_decl(m, &decl_name)
 }
 
 /// `mkTheoremFromExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromExpr", boxed)]
 pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
     mk_theorem_from_expr(m, &e)
 }
@@ -385,6 +392,7 @@ pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
 // lambda.
 
 /// `instBEqTheorem._lam_0 thm₁ thm₂`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instBEqTheorem._lam_0", boxed)]
 pub fn entry_inst_beq_theorem_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
     use lean_obj::Value;
     u8::from(slean_leanobj::expr_eq::expr_eqv(
@@ -398,6 +406,7 @@ lean_obj::import! {
 }
 
 /// `instBEqTheorem`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instBEqTheorem")]
 pub fn inst_beq_theorem() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_theorem_pap())
 }
@@ -406,6 +415,7 @@ pub fn inst_beq_theorem() -> lean_obj::Obj {
 
 /// `thms.insert thm`: `thm` in the fallback tree when it is a fallback theorem, in the main one
 /// otherwise (`insertPattern` with the `BEq Theorem` instance).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.insert")]
 pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
     use lean_types::lean::meta::sym::simp::theorems::{TheoremApi, TheoremsApi};
     let inst = lean_types::init::prelude::BEq::from_obj(inst_beq_theorem());
@@ -558,6 +568,7 @@ pub fn mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<
 }
 
 /// `ext.getTheorems`: the extension's theorems in the current environment.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn sym_simp_extension_get_theorems(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     ext: &Obj,
@@ -611,6 +622,7 @@ pub fn get_sym_simp_extension_q(
 }
 
 /// `getSimpTheoremNames declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSimpTheoremNames", boxed)]
 pub fn entry_get_simp_theorem_names(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -619,16 +631,22 @@ pub fn entry_get_simp_theorem_names(
 }
 
 /// `isUnfoldEqn declName eqn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn",
+    boxed
+)]
 pub fn entry_is_unfold_eqn(m: &mut MetaM<'_>, decl_name: Name, eqn: Name) -> Res<bool> {
     is_unfold_eqn(m, &decl_name, &eqn)
 }
 
 /// `mkTheoremsFromDecl declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremsFromDecl", boxed)]
 pub fn entry_mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<LArray<Theorem>> {
     mk_theorems_from_decl(m, &decl_name)
 }
 
 /// `getSymSimpExtension? attrName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSymSimpExtension?", boxed)]
 pub fn entry_get_sym_simp_extension_q(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     attr_name: &Name,
@@ -655,6 +673,7 @@ lean_obj::import! {
 /// `mkSymSimpExt._lam_0 env thm`: a theorem about a private constant is exported only to the
 /// private part of the environment (`⟨none, none, some thm⟩`), any other one everywhere
 /// (`.uniform (some thm)`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0", boxed)]
 pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
     use lean_obj::Value;
     let e = Theorem::cast_ref(&thm).expr();
@@ -671,6 +690,7 @@ pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
 
 /// `mkSymSimpExt._lam_1 s`: `s` (`finalizeImport`'s `id`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1", boxed)]
 pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
     s.clone()
 }
@@ -701,6 +721,7 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
 }
 
 /// `mkSymSimpExt name`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt", io, boxed)]
 pub fn entry_mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_sym_simp_ext(name)
 }

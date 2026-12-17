@@ -52,6 +52,12 @@ fn reg_elab_quot(kind: &[&str], ctx: u64, value: Closure) -> IoResult<Obj> {
 }
 
 /// `elab_stx_quot Parser.Term.quot`: its `_regBuiltin` `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_reg_elab_quot_term() -> IoResult<Obj> {
     reg_elab_quot(
         &["Lean", "Parser", "Term", "quot"],
@@ -60,6 +66,12 @@ pub fn init_fn_reg_elab_quot_term() -> IoResult<Obj> {
     )
 }
 /// `elab_stx_quot Parser.Tactic.quot`: its `_regBuiltin` `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.3453465178._hygCtx._hyg.3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_reg_elab_quot_tactic() -> IoResult<Obj> {
     reg_elab_quot(
         &["Lean", "Parser", "Tactic", "quot"],
@@ -68,6 +80,12 @@ pub fn init_fn_reg_elab_quot_tactic() -> IoResult<Obj> {
     )
 }
 /// `elab_stx_quot Parser.Tactic.quotSeq`: its `_regBuiltin` `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.2128791227._hygCtx._hyg.3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_reg_elab_quot_tactic_seq() -> IoResult<Obj> {
     reg_elab_quot(
         &["Lean", "Parser", "Tactic", "quotSeq"],
@@ -76,6 +94,12 @@ pub fn init_fn_reg_elab_quot_tactic_seq() -> IoResult<Obj> {
     )
 }
 /// `elab_stx_quot Parser.Term.dynamicQuot`: its `_regBuiltin` `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.1964439861._hygCtx._hyg.3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_reg_elab_quot_dynamic() -> IoResult<Obj> {
     reg_elab_quot(
         &["Lean", "Parser", "Term", "dynamicQuot"],
@@ -84,6 +108,12 @@ pub fn init_fn_reg_elab_quot_dynamic() -> IoResult<Obj> {
     )
 }
 /// `elab_stx_quot Parser.Command.quot`: its `_regBuiltin` `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.360195806._hygCtx._hyg.3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_reg_elab_quot_command() -> IoResult<Obj> {
     reg_elab_quot(
         &["Lean", "Parser", "Command", "quot"],
@@ -96,8 +126,8 @@ pub fn init_fn_reg_elab_quot_command() -> IoResult<Obj> {
 
 crate::builtin_options! {
     namespace "Lean.Elab.Term.Quotation";
-    init_fn_quot_precheck = "quotPrecheck": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.1586858797._hygCtx._hyg.4", io, boxed)] init_fn_quot_precheck = "quotPrecheck": Bool = true,
         "Enable eager name analysis on notations in order to find unbound identifiers early.\nNote that type-sensitive syntax (\"elaborators\") needs special support for this kind of check, so it might need to be turned off when using such syntax.";
-    init_fn_quot_precheck_allow_section_vars = "quotPrecheck.allowSectionVars": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.1009736623._hygCtx._hyg.4", io, boxed)] init_fn_quot_precheck_allow_section_vars = "quotPrecheck.allowSectionVars": Bool = false,
         "Allow occurrences of section variables in checked quotations, it is useful when declaring local notation.";
 }

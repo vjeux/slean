@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_sym_arith_inst_beq_rel_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed" / 2;
 }
 /// `Lean.Meta.Sym.Arith.instBEqRelKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instBEqRelKind")]
 pub fn lean_meta_sym_arith_inst_beq_rel_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>>>::mk(
         lean_obj::Value::into_obj(lean_meta_sym_arith_inst_beq_rel_kind_closure()))

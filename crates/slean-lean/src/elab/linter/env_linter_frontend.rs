@@ -718,6 +718,7 @@ pub mod entries {
     use super::*;
 
     /// `getEnvLinters opts?`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getEnvLinters", boxed)]
     pub fn get_env_linters(
         m: &mut CoreM<'_>,
         opts_q: &lean_types::Option<lean_types::lean::linter::init::LinterOptions>,
@@ -725,6 +726,7 @@ pub mod entries {
         super::get_env_linters(m, opts_q.get()).map(LArray::from_vec)
     }
     /// `lintCore decls linters`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.lintCore", boxed)]
     pub fn lint_core(
         m: &mut CoreM<'_>,
         decls: &LArray<Name>,
@@ -733,6 +735,7 @@ pub mod entries {
         super::lint_core(m, decls, &linters).map(LArray::from_vec)
     }
     /// `sortResults results` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.sortResults", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn sort_results(
         m: &mut CoreM<'_>,
         results: &super::HashMapOf<lean_obj::Obj>,
@@ -745,6 +748,7 @@ pub mod entries {
         ))
     }
     /// `printWarning declName warning useErrorFormat filePath`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.printWarning", boxed)]
     pub fn print_warning(
         m: &mut CoreM<'_>,
         decl: Name,
@@ -755,6 +759,7 @@ pub mod entries {
         super::print_warning(m, &decl, warning, use_error_format, &file_path)
     }
     /// `printWarnings results filePath useErrorFormat`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.printWarnings", boxed)]
     pub fn print_warnings(
         m: &mut CoreM<'_>,
         results: &super::HashMapOf<MessageData>,
@@ -764,6 +769,7 @@ pub mod entries {
         super::print_warnings(m, results, &file_path, use_error_format)
     }
     /// `groupedByFilename results useErrorFormat`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.groupedByFilename", boxed)]
     pub fn grouped_by_filename(
         m: &mut CoreM<'_>,
         results: &super::HashMapOf<MessageData>,
@@ -772,6 +778,7 @@ pub mod entries {
         super::grouped_by_filename(m, results, use_error_format)
     }
     /// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.formatLinterResults", boxed)]
     pub fn format_linter_results(
         m: &mut CoreM<'_>,
         results: LArray<Prod<NamedEnvLinter, super::HashMapOf<MessageData>>>,
@@ -792,6 +799,7 @@ pub mod entries {
         )
     }
     /// `getEnvLinter optName declName` (Lean/Linter/EnvLinter/Basic.lean).
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getEnvLinter", boxed)]
     pub fn get_env_linter(
         m: &mut CoreM<'_>,
         opt_name: Name,
@@ -801,6 +809,7 @@ pub mod entries {
     }
 
     /// `isLinterEnabledFor`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.isLinterEnabledFor", boxed)]
     pub fn is_linter_enabled_for(
         env: LeanEnvironment,
         linter: &NamedEnvLinter,
@@ -809,15 +818,18 @@ pub mod entries {
         super::is_linter_enabled_for(env, linter, decl)
     }
     /// `getDeclsInCurrModule`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInCurrModule", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
         Ok(LArray::from_vec(super::get_decls_in_curr_module(m)))
     }
 
     /// `getAllDecls`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getAllDecls", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_all_decls(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
         Ok(LArray::from_vec(super::get_all_decls(m)))
     }
     /// `getDeclsInPackage`.
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInPackage", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Result<LArray<Name>, Exception> {
         Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
     }
@@ -848,6 +860,11 @@ pub mod basic_startup {
 
     /// `builtin_initialize envLinterExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name)`:
     /// its `initFn` (every descriptor function a Rust closure).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_env_linter_ext() -> Result<
         lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
         lean_types::init::system::io_error::Error,
@@ -1171,6 +1188,11 @@ pub mod builtin_env_linter_attr {
     /// The attribute's `add` (`_lam_1`; eight hoisted values first: the anonymous name, the
     /// strings `Lean`, `Linter`, `EnvLinter`, 0, two empty `NameMap`s, `builtin_env_linter`).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_1._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn builtin_env_linter_attr_add(
         c: &mut CoreM<'_>,
         _x0: Obj,
@@ -1195,6 +1217,11 @@ pub mod builtin_env_linter_attr {
     }
 
     /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn builtin_env_linter_attr_erase(
         c: &mut CoreM<'_>,
         attr: Obj,
@@ -1205,6 +1232,12 @@ pub mod builtin_env_linter_attr {
 
     /// The attribute's `initFn`: `add`/`erase` are paps of the initFn lambdas' exported entries
     /// with the compiled closed term's values (spec 002 FR26).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2",
+        io,
+        boxed,
+        types(ret = "()")
+    )]
     pub fn init_fn_builtin_env_linter_attr()
     -> Result<Obj, lean_types::init::system::io_error::Error> {
         let attr_name = name(&["builtin_env_linter"]);
@@ -1254,7 +1287,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_linter_envlinter_builtin_env_linter "Lean.Linter.EnvLinter.builtin_env_linter" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.EnvLinter.builtin_env_linter")] pub c_l_lean_linter_envlinter_builtin_env_linter "Lean.Linter.EnvLinter.builtin_env_linter" = {
         let v913_x_1 = s("ident");
         let v914_x_1 = f_l_lean_name_mkstr1(v913_x_1.clone());
         let v915_x_1 = ctor(0, [v914_x_1.clone()], 0).finish();

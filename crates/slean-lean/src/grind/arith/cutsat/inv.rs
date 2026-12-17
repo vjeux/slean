@@ -45,6 +45,7 @@ fn int(n: i64) -> Int {
 }
 
 /// `Poly.checkCoeffs p`: no coefficient is `0`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkCoeffs", boxed)]
 pub fn poly_check_coeffs(p: &Poly) -> bool {
     let mut p = p;
     loop {
@@ -61,6 +62,7 @@ pub fn poly_check_coeffs(p: &Poly) -> bool {
 }
 
 /// `Poly.checkNoElimVars p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkNoElimVars", boxed)]
 pub fn poly_check_no_elim_vars(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     let mut p = p;
     while let PolyView::Add { v: x, p: rest, .. } = p.view() {
@@ -78,6 +80,7 @@ pub fn poly_check_no_elim_vars(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
 }
 
 /// `Poly.checkOccs p`: the leading variable occurs in every other variable's occurrences.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkOccs", boxed)]
 pub fn poly_check_occs(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     let PolyView::Add { v: y, p: rest, .. } = p.view() else {
         return Ok(());
@@ -98,6 +101,7 @@ pub fn poly_check_occs(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
 }
 
 /// `Poly.checkCnstrOf p x`: a stored constraint of `x`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.checkCnstrOf", boxed)]
 pub fn poly_check_cnstr_of(g: &mut GoalM<'_>, p: &Poly, x: &Nat) -> Res<()> {
     const DECL: &str = "Int.Internal.Linear.Poly.checkCnstrOf";
     check(poly_is_sorted(p), DECL, 35, 2, "p.isSorted\n  ")?;
@@ -149,6 +153,7 @@ pub fn check_le_cnstrs(
 type Bounds = PersistentArray<PersistentArray<LeCnstr>>;
 
 /// `checkLowers`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkLowers", boxed)]
 pub fn check_lowers(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let lowers = Bounds::cast_ref(s.lowers()).clone();
@@ -163,6 +168,7 @@ pub fn check_lowers(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkUppers`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkUppers", boxed)]
 pub fn check_uppers(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let uppers = Bounds::cast_ref(s.uppers()).clone();
@@ -177,6 +183,7 @@ pub fn check_uppers(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkDvds`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkDvds", boxed)]
 pub fn check_dvds(g: &mut GoalM<'_>) -> Res<()> {
     const DECL: &str = "Lean.Meta.Grind.Arith.Cutsat.checkDvds";
     let s = get(g)?;
@@ -202,6 +209,7 @@ pub fn check_dvds(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkVars`: `varMap` and `vars` agree.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkVars", boxed)]
 pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
     const DECL: &str = "Lean.Meta.Grind.Arith.Cutsat.checkVars";
     let s = get(g)?;
@@ -237,6 +245,7 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkElimEqs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkElimEqs", boxed)]
 pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
     const DECL: &str = "Lean.Meta.Grind.Arith.Cutsat.checkElimEqs";
     let s = get(g)?;
@@ -285,6 +294,7 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkElimStack`: every variable on the elimination stack is eliminated.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkElimStack", boxed)]
 pub fn check_elim_stack(g: &mut GoalM<'_>) -> Res<()> {
     let stack = get(g)?.elim_stack().clone();
     for x in stack.iter() {
@@ -301,6 +311,7 @@ pub fn check_elim_stack(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkDiseqCnstrs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkDiseqCnstrs", boxed)]
 pub fn check_diseq_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
@@ -329,6 +340,7 @@ pub fn check_diseq_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkInvariants`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     check_vars(g)?;
     check_dvds(g)?;
@@ -340,6 +352,7 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkLeCnstrs`'s C entry signature (the array of arrays as an object).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkLeCnstrs", boxed)]
 pub fn entry_check_le_cnstrs(g: &mut GoalM<'_>, css: &lean_obj::Obj, is_lower: bool) -> Res<()> {
     check_le_cnstrs(g, Bounds::cast_ref(css), is_lower)
 }

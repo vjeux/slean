@@ -133,6 +133,10 @@ pub mod exports {
         keys = "c:Or:2 * *",
         phase = "pre"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Core.0.Lean.Meta.Sym.Simp.simpOr",
+        boxed
+    )]
     pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_or(d, &e)
@@ -143,6 +147,10 @@ pub mod exports {
         lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/Core.lean:37",
         keys = "c:And:2 * *",
         phase = "pre"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Core.0.Lean.Meta.Sym.Simp.simpAnd",
+        boxed
     )]
     pub fn simp_and(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();

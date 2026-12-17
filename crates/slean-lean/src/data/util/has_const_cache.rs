@@ -86,6 +86,7 @@ impl Run<'_> {
 }
 
 /// `HasConstCache.containsUnsafe e s`: the answer and the updated cache.
+#[lean_obj::lean_export("Lean.HasConstCache.containsUnsafe", boxed)]
 pub fn contains_unsafe(decl_names: &LArray<Name>, e: Expr, s: HasConstCache) -> Obj {
     let mut run = Run {
         names: decl_names,

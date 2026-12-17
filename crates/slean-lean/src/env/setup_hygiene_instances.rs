@@ -13,12 +13,14 @@ use lean_types::lean::setup::{Import, ImportApi as _};
 
 /// `instance : Coe Name Import := ⟨({module := ·})⟩` (`_lam_0`): the other fields their defaults
 /// (`importAll := false`, `isExported := true`, `isMeta := false`).
+#[lean_obj::lean_export("Lean.instCoeNameImport._lam_0")]
 pub fn inst_coe_name_import_lam_0(module: Obj) -> Obj {
     Import::mk(Name::from_obj(module), false, true, false).into_obj()
 }
 
 /// `instance : ToString Import` (`_lam_0`): `s!"{if imp.isExported then "public " else ""}{if
 /// imp.isMeta then "meta " else ""}import {if imp.importAll then "all " else ""}{imp.module}"`.
+#[lean_obj::lean_export("Lean.instToStringImport._lam_0")]
 pub fn inst_to_string_import_lam_0(imp: Obj) -> Obj {
     let imp = Import::from_obj(imp);
     let mut s = String::new();
@@ -42,6 +44,7 @@ pub fn inst_to_string_import_lam_0(imp: Obj) -> Obj {
 
 /// `instance : ToJson ImportArtifacts := ⟨(toJson ·.toArrays)⟩` (`_lam_0`, over the arrays'
 /// element instance; `ImportArtifacts` is its arrays).
+#[lean_obj::lean_export("Lean.instToJsonImportArtifacts._lam_0")]
 pub fn inst_to_json_import_artifacts_lam_0(inst: Obj, arts: Obj) -> Obj {
     crate::data::data::json_from_to::array_to_json(ToJson::from_obj(inst), LArray::from_obj(arts))
         .into_obj()
@@ -49,6 +52,7 @@ pub fn inst_to_json_import_artifacts_lam_0(inst: Obj, arts: Obj) -> Obj {
 
 /// `instance : FromJson ImportArtifacts := ⟨(.ofArrays <$> fromJson? ·)⟩` (`_lam_0`, over the
 /// arrays' element instance; `.ofArrays` is the identity on the arrays).
+#[lean_obj::lean_export("Lean.instFromJsonImportArtifacts._lam_0")]
 pub fn inst_from_json_import_artifacts_lam_0(inst: Obj, j: Obj) -> Obj {
     crate::data::data::json_from_to::array_from_json_q(FromJson::from_obj(inst), Json::from_obj(j))
         .into_obj()
@@ -61,12 +65,14 @@ fn pair(a: Obj, s: Obj) -> Obj {
 
 /// `getRef := return (← read).ref` (`MonadQuotation Unhygienic`'s `_lam_0`): over the context
 /// read.
+#[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation._lam_0", boxed)]
 pub fn unhygienic_get_ref(ctx: Obj, _x_2: &Obj, s: Obj) -> Obj {
     pair(Context::from_obj(ctx).r#ref().clone().into_obj(), s)
 }
 
 /// `withRef := fun ref => withReader ({ · with ref := ref })` (`_lam_1`): `x` run under the
 /// context with the new reference.
+#[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation._lam_1", erased = [0], boxed)]
 pub fn unhygienic_with_ref(r: Obj, x: Obj, ctx: &Obj, s: Obj) -> Obj {
     let ctx = Context::cast_ref(ctx);
     let ctx = Context::mk(Syntax::from_obj(r), ctx.scope().clone());
@@ -74,12 +80,14 @@ pub fn unhygienic_with_ref(r: Obj, x: Obj, ctx: &Obj, s: Obj) -> Obj {
 }
 
 /// `getCurrMacroScope := return (← read).scope` (`_lam_2`): over the context read.
+#[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation._lam_2", boxed)]
 pub fn unhygienic_get_curr_macro_scope(ctx: Obj, _x_2: &Obj, s: Obj) -> Obj {
     pair(Context::from_obj(ctx).scope().clone().into_obj(), s)
 }
 
 /// `withFreshMacroScope := fun x => do let fresh ← modifyGet fun n => (n, n + 1); withReader ({ ·
 /// with scope := fresh }) x` (`_lam_3`).
+#[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation._lam_3", erased = [0], boxed)]
 pub fn unhygienic_with_fresh_macro_scope(x: Obj, ctx: &Obj, s: Obj) -> Obj {
     let fresh = Nat::from_obj(s);
     let next = fresh.add(&Nat::small(1));
@@ -115,7 +123,7 @@ pub mod lean_consts {
         pap fn p_l_statet_map_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_map" / 8;
         pap fn p_l_statet_pure_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_pure" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_unhygienic_instmonadquotation "Lean.Unhygienic.instMonadQuotation" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation")] pub c_l_lean_unhygienic_instmonadquotation "Lean.Unhygienic.instMonadQuotation" = {
         let v1787_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_3_boxed_0());
         let v1784_x_1 = s("UnhygienicMain");
         let v1786_x_1 = f_l_lean_name_mkstr1(v1784_x_1.clone());

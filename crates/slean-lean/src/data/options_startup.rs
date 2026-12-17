@@ -5,6 +5,6 @@
 // src/Lean/Message.lean
 crate::builtin_options! {
     namespace "Lean.MessageData";
-    init_fn_max_trace_children = "maxTraceChildren": Nat = 50,
+    #[lean_obj::lean_export("_private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4", io, boxed)] init_fn_max_trace_children = "maxTraceChildren": Nat = 50,
         "Maximum number of trace node children to display";
 }

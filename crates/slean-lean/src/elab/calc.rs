@@ -27,6 +27,7 @@ fn compose_all<const N: usize>(parts: [MessageData; N]) -> MessageData {
 
 /// `getCalcRelation? e`: `e` as `(r, a, b)` when it is an application with two or more
 /// arguments (the last two assumed explicit).
+#[lean_obj::lean_export("Lean.Elab.Term.getCalcRelation?", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_calc_relation_q(
     _m: &mut MetaM<'_>,
     e: &Expr,
@@ -54,6 +55,7 @@ fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 }
 
 /// `getRelUniv r`: the universe of the relation's codomain sort.
+#[lean_obj::lean_export("_private.Lean.Elab.Calc.0.Lean.Elab.Term.getRelUniv", boxed)]
 pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::level::Level> {
     let r_type = crate::meta::infer_type::exports::infer_type_imp(m, r)?;
     let r_type2 = r_type.clone();
@@ -87,6 +89,7 @@ fn unreachable_msg(decl: &str, line: u64, col: u64) -> LString {
 
 /// `mkCalcTrans result resultType step stepType`: `Trans.trans result step` through a
 /// synthesized `Trans` instance, with its (beta-reduced) relation type.
+#[lean_obj::lean_export("Lean.Elab.Term.mkCalcTrans", boxed)]
 pub fn mk_calc_trans(
     m: &mut MetaM<'_>,
     result: Expr,
@@ -208,6 +211,7 @@ fn typed_expr_msg(m: &mut MetaM<'_>, e: &Expr) -> Result<MessageData> {
 }
 
 /// `elabCalcSteps steps`: the steps elaborated and chained with `Trans.trans`.
+#[lean_obj::lean_export("Lean.Elab.Term.elabCalcSteps", boxed)]
 pub fn elab_calc_steps(
     m: &mut TermM<'_>,
     steps: &LArray<CalcStepView>,
@@ -307,6 +311,7 @@ pub fn elab_calc_steps(
 
 /// `throwCalcFailure steps expectedType result`: errors at the mismatching ends of the chain
 /// (then an abort), or a type mismatch.
+#[lean_obj::lean_export("Lean.Elab.Term.throwCalcFailure", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn throw_calc_failure(
     m: &mut MetaM<'_>,
     steps: &LArray<CalcStepView>,
@@ -403,6 +408,7 @@ static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     range = "116:0-121:15",
     selection = "116:4-116:12"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCalc", boxed)]
 pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let n = |i: u64| Nat::from_u64(i);
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), LEAN_CALC.get()) {
@@ -445,6 +451,7 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
 
 /// `mkCalcFirstStepView step0`: the first `calc` step's view; a bare `term` becomes
 /// `term = _` proved by `rfl`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkCalcFirstStepView", boxed)]
 pub fn mk_calc_first_step_view(
     m: &mut TermM<'_>,
     step0: lean_types::init::prelude::TSyntax,
@@ -489,6 +496,7 @@ pub fn mk_calc_first_step_view(
 }
 
 /// `mkCalcStepViews steps`: the views of a `calc` block's steps.
+#[lean_obj::lean_export("Lean.Elab.Term.mkCalcStepViews", boxed)]
 pub fn mk_calc_step_views(
     m: &mut TermM<'_>,
     steps: lean_types::init::prelude::TSyntax,
@@ -528,6 +536,7 @@ pub fn mk_calc_step_views(
 
 /// `annotateFirstHoleWithType t type`: `t` with a hole at its very beginning annotated with
 /// `type`, so coercions can trigger (lean4#2040).
+#[lean_obj::lean_export("Lean.Elab.Term.annotateFirstHoleWithType", boxed)]
 pub fn annotate_first_hole_with_type(
     m: &mut TermM<'_>,
     t: lean_types::init::prelude::TSyntax,
@@ -539,6 +548,10 @@ pub fn annotate_first_hole_with_type(
 }
 
 /// `annotateFirstHoleWithType.go t` (`StateT Bool TermElabM` entry): `t` and the final state.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Calc.0.Lean.Elab.Term.annotateFirstHoleWithType.go",
+    boxed
+)]
 pub fn annotate_first_hole_with_type_go(
     m: &mut TermM<'_>,
     ty: Expr,

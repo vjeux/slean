@@ -98,6 +98,7 @@ pub fn elab_m_constructor(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mConstructorCore", boxed)]
     pub fn m_constructor_core(
         m: &mut MetaM<'_>,
         mvar: MVarId,
@@ -111,6 +112,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMConstructor",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Constructor.lean:30"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMConstructor", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_constructor(t, stx)
     }

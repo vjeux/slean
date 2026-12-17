@@ -44,6 +44,11 @@ impl KeyOps for StrKeyOps {
 }
 
 /// `getUnblockedCancelTk`: the shared token `unblock` sets, created on first use.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.getUnblockedCancelTk",
+    world,
+    boxed
+)]
 pub fn get_unblocked_cancel_tk() -> CancelToken {
     let fresh = slean_init::system::init::system::cancel_token::new();
     let r: LeanRef<LOption<CancelToken>> =
@@ -55,6 +60,7 @@ pub fn get_unblocked_cancel_tk() -> CancelToken {
 }
 
 /// `mkTestTask label`: a fresh promise registered under `label`, or `none` when one is.
+#[lean_obj::lean_export("Lean.Server.Test.Cancel.mkTestTask", world, boxed)]
 pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
     let prom: Promise<Obj> = lean_types::externs::init::system::promise::new();
     let r: LeanRef<Obj> =
@@ -71,6 +77,7 @@ pub fn mk_test_task(label: LString) -> LOption<Promise<Obj>> {
 }
 
 /// `getSyncPromise label`: the promise registered under `label`, registering a fresh one.
+#[lean_obj::lean_export("Lean.Server.Test.Cancel.getSyncPromise", world, boxed)]
 pub fn get_sync_promise(label: LString) -> Promise<Obj> {
     let fresh: Promise<Obj> = lean_types::externs::init::system::promise::new();
     let r: LeanRef<Obj> =
@@ -93,6 +100,7 @@ pub fn get_sync_promise(label: LString) -> Promise<Obj> {
 }
 
 /// `resolveSyncPromise label`.
+#[lean_obj::lean_export("Lean.Server.Test.Cancel.resolveSyncPromise", world, boxed)]
 pub fn resolve_sync_promise(label: LString) -> Obj {
     let p = get_sync_promise(label);
     lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &p)
@@ -169,6 +177,11 @@ fn wait_resolved(t: Obj) -> bool {
 }
 
 /// `unblock`: sets the shared token.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticUnblock_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx, &kind("tacticUnblock")) {
         return unsupported_syntax();
@@ -180,6 +193,7 @@ pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
 }
 
 /// `wait_for_test_task label`: waits for the task registered under `label`.
+#[lean_obj::lean_export("Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_test_task__1", boxed, red_arg(x0, x7 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn elab_wait_for_test_task(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -212,6 +226,7 @@ pub fn elab_wait_for_test_task(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj>
 }
 
 /// `wait_for_sync label`: waits for the sync promise registered under `label`.
+#[lean_obj::lean_export("Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_sync__1", boxed, red_arg(x0, x7 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn elab_wait_for_sync(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -235,6 +250,11 @@ pub fn elab_wait_for_sync(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
 
 /// `block_until_cancelled label`: registers a test task under `label` and blocks until the
 /// elaboration is cancelled (resolving the task then), or waits for the registered one.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticBlock_until_cancelled__1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -472,6 +492,11 @@ fn log_async(core: &mut CoreM<'_>, act: Obj, cancel_tk: CancelToken) -> TResult<
 
 /// `wait_for_cancel_once`: on first use, sends "blocked", blocks until cancelled and eprints
 /// "cancelled!"; later uses wait for that.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_cancel_once_1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -505,6 +530,11 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
 }
 
 /// `wait_for_unblock`: sends "blocked" and waits for `unblock`; complains if cancelled first.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_unblock(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_unblock_1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -545,6 +575,11 @@ fn eprintln_term(m: &mut TermM<'_>, s: &'static str) -> TResult<()> {
 }
 
 /// `wait_for_unblock_async`: a snapshot task that waits for `unblock`, then "blocked".
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_unblock_async_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_unblock_async_1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -628,6 +663,11 @@ fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closu
 
 /// `wait_for_cancel_once_async`: like `wait_for_cancel_once`, waiting in a snapshot task for that
 /// task's own cancellation.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_cancel_once_async_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_cancel_once_async_1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -661,6 +701,11 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
 
 /// `wait_for_main_cancel_once_async`: like `wait_for_cancel_once_async`, waiting for the main
 /// thread's token.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_tacticWait_for_main_cancel_once_async_1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_main_cancel_once_async_1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -695,6 +740,11 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
 }
 
 /// `wait_for_cancel_once_command n`: the command form, in `liftCoreM`.
+#[lean_obj::lean_export(
+    "Lean.Server.Test.Cancel._aux_Lean_Server_Test_Cancel___elabRules_Lean_Server_Test_Cancel_commandWait_for_cancel_once_command__1",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "commandWait_for_cancel_once_command__1";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -782,28 +832,53 @@ fn ref_empty_map() -> Result<Obj, lean_types::init::system::io_error::Error> {
 }
 
 /// `meta initialize onceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.3167384629._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_none()
 }
 
 /// `meta initialize unblockedCancelTkRef : IO.Ref (Option IO.CancelToken) ← IO.mkRef none`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.2861725383._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_unblocked_cancel_tk_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_none()
 }
 
 /// `meta initialize cmdOnceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.4281145543._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cmd_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_none()
 }
 
 /// `meta initialize testTasksRef : IO.Ref (Std.HashMap String (Task (Option Unit))) ← IO.mkRef
 /// {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.651650561._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_test_tasks_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_empty_map()
 }
 
 /// `meta initialize syncPromisesRef : IO.Ref (Std.HashMap String (IO.Promise Unit)) ← IO.mkRef
 /// {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.1277954624._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sync_promises_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_empty_map()
 }
@@ -816,7 +891,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
     }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_commandwait_for_cancel_once_command "Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_")] pub c_l_lean_server_test_cancel_commandwait_for_cancel_once_command "Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_" = {
         let v1675_x_1 = s("num");
         let v1676_x_1 = f_l_lean_name_mkstr1(v1675_x_1.clone());
         let v1677_x_1 = ctor(0, [v1676_x_1.clone()], 0).finish();
@@ -837,7 +912,7 @@ pub mod lean_consts {
         let x_1 = s("andthen");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticblock_until_cancelled "Lean.Server.Test.Cancel.tacticBlock_until_cancelled_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticBlock_until_cancelled_")] pub c_l_lean_server_test_cancel_tacticblock_until_cancelled "Lean.Server.Test.Cancel.tacticBlock_until_cancelled_" = {
         let v1682_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
         let v1681_x_1 = 0u8;
         let v1681_x_2 = s("block_until_cancelled");
@@ -853,7 +928,7 @@ pub mod lean_consts {
         let v1683_x_3 = f_l_lean_name_mkstr5(v1679_x_5.clone(), v1679_x_4.clone(), v1679_x_3.clone(), v1679_x_2.clone(), v1679_x_1.clone());
         ctor(3, [v1683_x_3.clone(), v1683_x_2.clone(), v1683_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticunblock "Lean.Server.Test.Cancel.tacticUnblock" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticUnblock")] pub c_l_lean_server_test_cancel_tacticunblock "Lean.Server.Test.Cancel.tacticUnblock" = {
         let v1687_x_1 = 0u8;
         let v1687_x_2 = s("unblock");
         let v1688_x_1 = ctor(6, [v1687_x_2.clone()], 1).u8(0, v1687_x_1).finish();
@@ -866,7 +941,7 @@ pub mod lean_consts {
         let v1688_x_3 = f_l_lean_name_mkstr5(v1685_x_5.clone(), v1685_x_4.clone(), v1685_x_3.clone(), v1685_x_2.clone(), v1685_x_1.clone());
         ctor(3, [v1688_x_3.clone(), v1688_x_2.clone(), v1688_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once "Lean.Server.Test.Cancel.tacticWait_for_cancel_once" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_cancel_once")] pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once "Lean.Server.Test.Cancel.tacticWait_for_cancel_once" = {
         let v1697_x_1 = 0u8;
         let v1697_x_2 = s("wait_for_cancel_once");
         let v1698_x_1 = ctor(6, [v1697_x_2.clone()], 1).u8(0, v1697_x_1).finish();
@@ -879,7 +954,7 @@ pub mod lean_consts {
         let v1698_x_3 = f_l_lean_name_mkstr5(v1695_x_5.clone(), v1695_x_4.clone(), v1695_x_3.clone(), v1695_x_2.clone(), v1695_x_1.clone());
         ctor(3, [v1698_x_3.clone(), v1698_x_2.clone(), v1698_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async")] pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async" = {
         let v1692_x_1 = 0u8;
         let v1692_x_2 = s("wait_for_cancel_once_async");
         let v1693_x_1 = ctor(6, [v1692_x_2.clone()], 1).u8(0, v1692_x_1).finish();
@@ -896,7 +971,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_1" = { s("Server") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_2" = { s("Test") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_3" = { s("Cancel") } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async")] pub c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async" = {
         let v1702_x_1 = 0u8;
         let v1702_x_2 = s("wait_for_main_cancel_once_async");
         let v1703_x_1 = ctor(6, [v1702_x_2.clone()], 1).u8(0, v1702_x_1).finish();
@@ -909,7 +984,7 @@ pub mod lean_consts {
         let v1703_x_3 = f_l_lean_name_mkstr5(v1700_x_5.clone(), v1700_x_4.clone(), v1700_x_3.clone(), v1700_x_2.clone(), v1700_x_1.clone());
         ctor(3, [v1703_x_3.clone(), v1703_x_2.clone(), v1703_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_sync "Lean.Server.Test.Cancel.tacticWait_for_sync_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_sync_")] pub c_l_lean_server_test_cancel_tacticwait_for_sync "Lean.Server.Test.Cancel.tacticWait_for_sync_" = {
         let v1708_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
         let v1707_x_1 = 0u8;
         let v1707_x_2 = s("wait_for_sync ");
@@ -925,7 +1000,7 @@ pub mod lean_consts {
         let v1709_x_3 = f_l_lean_name_mkstr5(v1705_x_5.clone(), v1705_x_4.clone(), v1705_x_3.clone(), v1705_x_2.clone(), v1705_x_1.clone());
         ctor(3, [v1709_x_3.clone(), v1709_x_2.clone(), v1709_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_test_task "Lean.Server.Test.Cancel.tacticWait_for_test_task_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_test_task_")] pub c_l_lean_server_test_cancel_tacticwait_for_test_task "Lean.Server.Test.Cancel.tacticWait_for_test_task_" = {
         let v1716_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
         let v1713_x_1 = 0u8;
         let v1713_x_2 = s("wait_for_test_task ");
@@ -946,7 +1021,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v1715_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_unblock "Lean.Server.Test.Cancel.tacticWait_for_unblock" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_unblock")] pub c_l_lean_server_test_cancel_tacticwait_for_unblock "Lean.Server.Test.Cancel.tacticWait_for_unblock" = {
         let v1726_x_1 = 0u8;
         let v1726_x_2 = s("wait_for_unblock");
         let v1727_x_1 = ctor(6, [v1726_x_2.clone()], 1).u8(0, v1726_x_1).finish();
@@ -959,7 +1034,7 @@ pub mod lean_consts {
         let v1727_x_3 = f_l_lean_name_mkstr5(v1724_x_5.clone(), v1724_x_4.clone(), v1724_x_3.clone(), v1724_x_2.clone(), v1724_x_1.clone());
         ctor(3, [v1727_x_3.clone(), v1727_x_2.clone(), v1727_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_unblock_async "Lean.Server.Test.Cancel.tacticWait_for_unblock_async" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Test.Cancel.tacticWait_for_unblock_async")] pub c_l_lean_server_test_cancel_tacticwait_for_unblock_async "Lean.Server.Test.Cancel.tacticWait_for_unblock_async" = {
         let v1721_x_1 = 0u8;
         let v1721_x_2 = s("wait_for_unblock_async");
         let v1722_x_1 = ctor(6, [v1721_x_2.clone()], 1).u8(0, v1721_x_1).finish();

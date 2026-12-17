@@ -11,30 +11,30 @@ use lean_obj::{Obj, Value as _};
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "AC"];
     namespace ["Lean", "Meta", "Grind", "AC"];
-    init_fn_grind_ac = 3214356224: "grind.ac", false;
-    init_fn_grind_ac_assert = 728928005: "grind.ac.assert", false;
-    init_fn_grind_ac_internalize = 2063561435: "grind.ac.internalize", false;
-    init_fn_grind_ac_basis = 3749149120: "grind.ac.basis", false;
-    init_fn_grind_debug_ac_op = 1142390893: "grind.debug.ac.op", false;
-    init_fn_grind_debug_ac_simp = 4001898889: "grind.debug.ac.simp", false;
-    init_fn_grind_debug_ac_check = 3362372890: "grind.debug.ac.check", false;
-    init_fn_grind_debug_ac_queue = 1839863265: "grind.debug.ac.queue", false;
-    init_fn_grind_debug_ac_superpose = 3823406372: "grind.debug.ac.superpose", false;
-    init_fn_grind_debug_ac_eq = 1601100932: "grind.debug.ac.eq", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.3214356224._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_ac = 3214356224: "grind.ac", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.728928005._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_ac_assert = 728928005: "grind.ac.assert", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.2063561435._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_ac_internalize = 2063561435: "grind.ac.internalize", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.3749149120._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_ac_basis = 3749149120: "grind.ac.basis", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.1142390893._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_op = 1142390893: "grind.debug.ac.op", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.4001898889._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_simp = 4001898889: "grind.debug.ac.simp", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.3362372890._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_check = 3362372890: "grind.debug.ac.check", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.1839863265._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_queue = 1839863265: "grind.debug.ac.queue", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.3823406372._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_superpose = 3823406372: "grind.debug.ac.superpose", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.1601100932._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_ac_eq = 1601100932: "grind.debug.ac.eq", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "Order"];
     namespace ["Lean", "Meta", "Grind", "Order"];
-    init_fn_grind_order = 3007973156: "grind.order", false;
-    init_fn_grind_order_assert = 344686027: "grind.order.assert", false;
-    init_fn_grind_order_internalize = 563761110: "grind.order.internalize", false;
-    init_fn_grind_order_internalize_term = 413082279: "grind.order.internalize.term", false;
-    init_fn_grind_debug_order = 907713757: "grind.debug.order", false;
-    init_fn_grind_debug_order_add_edge = 3999496204: "grind.debug.order.add_edge", true;
-    init_fn_grind_debug_order_propagate = 3855794043: "grind.debug.order.propagate", true;
-    init_fn_grind_debug_order_check_eq_true = 185970682: "grind.debug.order.check_eq_true", true;
-    init_fn_grind_debug_order_check_eq_false = 673264261: "grind.debug.order.check_eq_false", true;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.3007973156._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_order = 3007973156: "grind.order", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.344686027._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_order_assert = 344686027: "grind.order.assert", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.563761110._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_order_internalize = 563761110: "grind.order.internalize", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.413082279._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_order_internalize_term = 413082279: "grind.order.internalize.term", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.907713757._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_order = 907713757: "grind.debug.order", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.3999496204._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_order_add_edge = 3999496204: "grind.debug.order.add_edge", true;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.3855794043._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_order_propagate = 3855794043: "grind.debug.order.propagate", true;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.185970682._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_order_check_eq_true = 185970682: "grind.debug.order.check_eq_true", true;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.673264261._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_order_check_eq_false = 673264261: "grind.debug.order.check_eq_false", true;
 }
 
 lean_obj::import! {
@@ -71,6 +71,12 @@ fn ext_of(e: &Obj) -> &lean_types::lean::meta::tactic::grind::types::SolverExten
 /// `builtin_initialize acExt.setMethods (internalize := AC.internalize) (newEq :=
 /// AC.processNewEq) (newDiseq := AC.processNewDiseq) (action := Action.ac) (check := AC.check')
 /// (checkInv := AC.checkInvariants)`: its `initFn` (`mbtc` the default).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._@.Lean.Meta.Tactic.Grind.AC.3475356978._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_ac_set_methods() -> IoResult {
     crate::grind::types_solvers::solver_extension_set_methods(
         ext_of(
@@ -91,6 +97,12 @@ pub fn init_fn_ac_set_methods() -> IoResult {
 
 /// `builtin_initialize orderExt.setMethods (internalize := Order.internalize) (newEq :=
 /// Order.processNewEq)`: its `initFn`, the other handlers `setMethods`' defaults.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.2371102220._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_order_set_methods() -> IoResult {
     let ret_false = order_return_bool(Obj::boxed(0)).into_obj();
     crate::grind::types_solvers::solver_extension_set_methods(
@@ -113,6 +125,11 @@ pub fn init_fn_order_set_methods() -> IoResult {
 /// `builtin_initialize orderExt : SolverExtension State ← registerSolverExtension (return {})`
 /// (`Order.Types`): its `initFn`, `{}` the derived default (the compiled code shares its closed
 /// term).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._@.Lean.Meta.Tactic.Grind.Order.Types.4206127938._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_order_ext() -> IoResult {
     let initial = ::lean_types::lean::meta::tactic::grind::order::types::lean_meta_grind_order_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
     crate::grind::types_solvers::register_solver_extension(
@@ -122,12 +139,22 @@ pub fn init_fn_order_ext() -> IoResult {
 }
 
 /// `return s` (`Order.Types`' `initFn._lam_0`, over the initial state).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Types.0.Lean.Meta.Grind.Order.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Order.Types.4206127938._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn order_types_lam_0(s: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
 /// `fun _ => return b` (`AC`'s `initFn._lam_0`, `Order`'s `_lam_2`, over `b`): `EST.Out.ok b`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.0.Lean.Meta.Grind.AC.initFn._lam_0._@.Lean.Meta.Tactic.Grind.AC.3475356978._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn return_bool_lam(
     b: u8,
     _x_2: &Obj,
@@ -146,6 +173,11 @@ pub fn return_bool_lam(
 
 /// `Order`'s `initFn._lam_2`: as [`return_bool_lam`].
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Order.2371102220._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn order_lam_2(
     b: u8,
     x_2: &Obj,
@@ -164,6 +196,11 @@ pub fn order_lam_2(
 
 /// `fun _ => return u` (`Order`'s `initFn._lam_3`, over `()`): `EST.Out.ok u`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._lam_3._@.Lean.Meta.Tactic.Grind.Order.2371102220._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn order_lam_3(
     u: Obj,
     _x_2: &Obj,
@@ -182,6 +219,11 @@ pub fn order_lam_3(
 
 /// `fun _ _ => return ()` (`Order`'s default `newDiseq`, `initFn._lam_0`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Order.2371102220._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn order_lam_0(
     _x_1: &Obj,
     _x_2: &Obj,
@@ -202,6 +244,11 @@ pub fn order_lam_0(
 /// The default `action goal k := k goal` (`Order`'s `initFn._lam_1`): `k` applied to the goal and
 /// the monad's arguments (the third argument unused), the `EST.Out` its application returns.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.0.Lean.Meta.Grind.Order.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Order.2371102220._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn order_lam_1(
     goal: Obj,
     k: Obj,

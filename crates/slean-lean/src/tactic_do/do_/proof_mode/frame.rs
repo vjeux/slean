@@ -165,6 +165,7 @@ pub fn elab_m_frame(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.transferHypNames", boxed)]
     pub fn transfer_hyp_names(m: &mut MetaM<'_>, p: Expr, p_prime: Expr) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::transfer_hyp_names(m, &p, &p_prime)
@@ -175,6 +176,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMFrame",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Frame.lean:76"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMFrame", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_frame(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_frame(t, stx)

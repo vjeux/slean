@@ -44,6 +44,7 @@ pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Na
 }
 
 /// `measure.structuralArg`.
+#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.structuralArg", boxed)]
 pub fn entry_structural_arg(m: &mut MetaM<'_>, measure: TerminationMeasure) -> Res<Nat> {
     structural_arg(m, &measure)
 }
@@ -149,6 +150,7 @@ fn default_exception() -> Exception {
 /// `TerminationMeasure.elab funName type arity extraParams hint` (`TermElabM`, under
 /// `withDeclName funName`): the measure's function, abstracted over the parameters before the
 /// colon, the variables `termination_by` binds and the remaining extra parameters.
+#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.elab", boxed)]
 pub fn elab(
     m: &mut TermM<'_>,
     fun_name: Name,
@@ -443,6 +445,7 @@ pub fn delab(
 }
 
 /// `TerminationMeasure.delab arity extraParams measure` as an entry.
+#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.delab", boxed)]
 pub fn entry_delab(
     m: &mut MetaM<'_>,
     arity: &Nat,

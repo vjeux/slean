@@ -31,6 +31,7 @@ fn table(env: &LeanEnvironment) -> TreeMap<Name, Obj> {
     TreeMap::from_obj(s)
 }
 /// `getErrorExplanationRaw? env name`.
+#[lean_obj::lean_export("Lean.getErrorExplanationRaw?", boxed)]
 pub fn get_error_explanation_raw_q(env: LeanEnvironment, name: &Name) -> LOption<Expl> {
     LOption::from_option(
         table(&env)
@@ -39,6 +40,7 @@ pub fn get_error_explanation_raw_q(env: LeanEnvironment, name: &Name) -> LOption
     )
 }
 /// `getErrorExplanationsRaw env`: the table ordered by the names' strings.
+#[lean_obj::lean_export("Lean.getErrorExplanationsRaw")]
 pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Expl>> {
     let mut v: Vec<(String, Name, Obj)> = table(&env).foldl(Vec::new(), |mut v, k, x| {
         let s = slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true)
@@ -57,6 +59,7 @@ pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Exp
 
 /// `ErrorExplanation.summaryWithSeverity explan`:
 /// `s!"({explan.metadata.severity}) {explan.metadata.summary}"` (`MessageSeverity.toString`).
+#[lean_obj::lean_export("Lean.ErrorExplanation.summaryWithSeverity", boxed)]
 pub fn summary_with_severity(explan: &Expl) -> lean_obj::LString {
     use lean_types::lean::error_explanation::{ErrorExplanationApi as _, MetadataApi as _};
     use lean_types::lean::message::MessageSeverity as S;

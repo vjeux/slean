@@ -13,20 +13,24 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_custom_eliminator_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCustomEliminator_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprCustomEliminator`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprCustomEliminator")]
 pub fn lean_meta_inst_repr_custom_eliminator() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminator> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminator>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminator_closure()))
 }
 /// `Lean.Meta.instInhabitedCustomEliminators.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedCustomEliminators.default")]
 pub fn lean_meta_inst_inhabited_custom_eliminators_default() -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
     <lean_types::lean::meta::tactic::elim_info::CustomEliminators as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedCustomEliminators`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedCustomEliminators")]
 pub fn lean_meta_inst_inhabited_custom_eliminators() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::elim_info::CustomEliminators> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::elim_info::CustomEliminators> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::elim_info::CustomEliminators>>::mk(
         <lean_types::lean::meta::tactic::elim_info::CustomEliminators as Inhabited>::default_value())
 }
 /// `Lean.Meta.instReprCustomEliminators.repr`.
+#[lean_obj::lean_export("Lean.Meta.instReprCustomEliminators.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn lean_meta_inst_repr_custom_eliminators_repr(x: &lean_types::lean::meta::tactic::elim_info::CustomEliminators,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -36,6 +40,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_custom_eliminators_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCustomEliminators_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprCustomEliminators`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprCustomEliminators")]
 pub fn lean_meta_inst_repr_custom_eliminators() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminators>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminators_closure()))
@@ -45,6 +50,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_elim_alt_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprElimAltInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprElimAltInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprElimAltInfo")]
 pub fn lean_meta_inst_repr_elim_alt_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimAltInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimAltInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::ElimAltInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_elim_alt_info_closure()))
@@ -54,11 +60,16 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_elim_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprElimInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprElimInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprElimInfo")]
 pub fn lean_meta_inst_repr_elim_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::ElimInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::ElimInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_elim_info_closure()))
 }
 /// `Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2._redArg._lam_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
 pub fn lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_2_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
         x_4: A4) -> lean_obj::Obj {
@@ -71,6 +82,11 @@ pub fn lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_
     x_5
 }
 /// `Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_2_spec_4_spec_7_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -109,6 +125,10 @@ pub fn lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_a
         x_1.clone(), &x_11, &x_12, x_13.clone(), x_3.clone()); x_14 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0._redArg._lam_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -119,6 +139,10 @@ pub fn lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_r
     x_5
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_meta_inst_repr_custom_eliminators_repr_spec_1_spec_2_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -159,6 +183,10 @@ pub fn prod_repr_at_list_repr_at_lean_meta_inst_repr_custom_eliminators_repr_spe
         x_24) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_1._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -197,6 +225,11 @@ pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_smap_fold_at_lean_smap_
         "a constructor the case lists") } }; x_8 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_3._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_3._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "usize", x3 = "usize", x4 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_3_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar, A5: lean_obj::Value>(x_1: A1,
         x_2: &A2, x_3: A3, x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -238,6 +271,10 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_smap_fo
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_3.spec_9.spec_12`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_3.spec_9.spec_12",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_inst_repr_custom_eliminators_repr_spec_1_spec_3_spec_9_spec_12<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -288,6 +325,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2.spec_7.spec_9`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2.spec_7.spec_9",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_inst_repr_custom_eliminators_repr_spec_1_spec_2_spec_7_spec_9<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -323,6 +364,10 @@ pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_
         "a constructor the case lists") }
 }
 /// `Prod.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2.spec_6._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprCustomEliminators.repr.spec_1.spec_2.spec_6._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_prod_repr_at_list_repr_at_lean_meta_inst_repr_custom_eliminators_repr_spec_1_spec_2_spec_6_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -366,6 +411,11 @@ pub fn prod_repr_at_prod_repr_at_list_repr_at_lean_meta_inst_repr_custom_elimina
         x_24) } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_12._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_12._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "usize", x3 = "usize", x4 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_2_spec_4_spec_7_spec_12_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar, A5: lean_obj::Value>(x_1: A1,
         x_2: &A2, x_3: A3, x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -405,6 +455,11 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_persist
         "a constructor the case lists") } } 1 => {  x_5 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_13._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprCustomEliminators.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_13._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj")
+)]
 pub fn _private_lean_data_persistent_hash_map_0_lean_persistent_hash_map_foldl_maux_traverse_at_lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_custom_eliminators_repr_spec_0_spec_0_spec_2_spec_4_spec_7_spec_13_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: &A3,
         x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -435,6 +490,10 @@ pub fn _private_lean_data_persistent_hash_map_0_lean_persistent_hash_map_foldl_m
         x_1.clone(), x_2, x_3, x_12.clone(), x_10.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Meta.instReprCustomEliminator.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Meta.instReprCustomEliminator.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_meta_inst_repr_custom_eliminator_repr_spec_0<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
@@ -503,6 +562,10 @@ pub fn array_repr_at_lean_meta_inst_repr_custom_eliminator_repr_spec_0<A1: lean_
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprCustomEliminator.repr.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprCustomEliminator.repr.spec_0.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_custom_eliminator_repr_spec_0_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

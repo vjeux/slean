@@ -243,11 +243,13 @@ fn eq_parts(e: &Expr) -> Option<(List<Level>, Expr, Expr, Expr)> {
 }
 
 /// `mkEqCongrProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = a₂` and `b₁ = b₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrProof", boxed)]
 pub fn mk_eq_congr_proof(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<Expr> {
     with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, &lhs, &rhs, false))
 }
 
 /// `mkEqCongrSymmProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = b₂` and `b₁ = a₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrSymmProof", boxed)]
 pub fn mk_eq_congr_symm_proof(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<Expr> {
     with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, &lhs, &rhs, true))
 }
@@ -678,6 +680,7 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
 }
 
 /// `mkEqProof a b` (`mkEqProofImpl`, exported as `lean_grind_mk_eq_proof`).
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqProofImpl", symbol = "lean_grind_mk_eq_proof", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     if !crate::grind::goal_types::has_same_type(meta(g), a.clone(), b.clone())? {
         let ta = infer_type(meta(g), a.clone())?;
@@ -700,6 +703,7 @@ pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
 }
 
 /// `mkHEqProof a b` (`mkHEqProofImpl`, exported as `lean_grind_mk_heq_proof`).
+#[lean_obj::lean_export("Lean.Meta.Grind.mkHEqProofImpl", symbol = "lean_grind_mk_heq_proof", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn mk_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     mk_eq_proof_core(g, &a, &b, true)
 }

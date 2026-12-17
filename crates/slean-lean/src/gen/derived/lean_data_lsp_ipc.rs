@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_lsp_ipc_inst_from_json_call_hierarchy_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_Ipc_instFromJsonCallHierarchy_fromJson" / 1;
 }
 /// `Lean.Lsp.Ipc.instFromJsonCallHierarchy`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.instFromJsonCallHierarchy")]
 pub fn lean_lsp_ipc_inst_from_json_call_hierarchy() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::ipc::CallHierarchy> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::ipc::CallHierarchy> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::ipc::CallHierarchy>>::mk(
         lean_obj::Value::into_obj(lean_lsp_ipc_inst_from_json_call_hierarchy_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_lsp_ipc_inst_to_json_call_hierarchy_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_Ipc_instToJsonCallHierarchy_toJson" / 1;
 }
 /// `Lean.Lsp.Ipc.instToJsonCallHierarchy`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.instToJsonCallHierarchy")]
 pub fn lean_lsp_ipc_inst_to_json_call_hierarchy() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::ipc::CallHierarchy> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::ipc::CallHierarchy> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::ipc::CallHierarchy>>::mk(
         lean_obj::Value::into_obj(lean_lsp_ipc_inst_to_json_call_hierarchy_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_lsp_ipc_inst_from_json_module_hierarchy_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_Ipc_instFromJsonModuleHierarchy_fromJson" / 1;
 }
 /// `Lean.Lsp.Ipc.instFromJsonModuleHierarchy`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.instFromJsonModuleHierarchy")]
 pub fn lean_lsp_ipc_inst_from_json_module_hierarchy() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::ipc::ModuleHierarchy> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::ipc::ModuleHierarchy> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::ipc::ModuleHierarchy>>::mk(
         lean_obj::Value::into_obj(lean_lsp_ipc_inst_from_json_module_hierarchy_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_lsp_ipc_inst_to_json_module_hierarchy_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_Ipc_instToJsonModuleHierarchy_toJson" / 1;
 }
 /// `Lean.Lsp.Ipc.instToJsonModuleHierarchy`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.instToJsonModuleHierarchy")]
 pub fn lean_lsp_ipc_inst_to_json_module_hierarchy() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::ipc::ModuleHierarchy> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::ipc::ModuleHierarchy> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::ipc::ModuleHierarchy>>::mk(
         lean_obj::Value::into_obj(lean_lsp_ipc_inst_to_json_module_hierarchy_closure()))

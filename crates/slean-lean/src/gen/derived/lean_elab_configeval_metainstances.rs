@@ -10,6 +10,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.ApplyNewGoals` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr", boxed, ret_repr = u8)]
 pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -27,11 +28,13 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprApplyNewGoals")]
 pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure())
 }
 /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.EtaStructMode` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr", boxed, ret_repr = u8)]
 pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -49,11 +52,13 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprEtaStructMode")]
 pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure())
 }
 /// `Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Occurrences` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr", boxed)]
 pub fn lean_elab_config_eval_inst_eval_expr_occurrences_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -69,11 +74,13 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_occurrences_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprOccurrences`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprOccurrences")]
 pub fn lean_elab_config_eval_inst_eval_expr_occurrences() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_occurrences_closure())
 }
 /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.TransparencyMode` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr", boxed, ret_repr = u8)]
 pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -91,11 +98,17 @@ lean_obj::import! {
     pap fn lean_elab_config_eval_inst_eval_expr_transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed" / 6;
 }
 /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprTransparencyMode")]
 pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_transparency_mode_closure())
 }
 /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm`: the derived `EvalTerm Lean.Meta.ApplyNewGoals` (`ensureEvalTerm`), config_eval's term reader over
 /// the type's descriptor.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm",
+    boxed,
+    types(x0 = "lean_types::init::prelude::TSyntax")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term<S: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     stx: S,
@@ -109,6 +122,11 @@ pub fn lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term<S: lean_ob
 }
 /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm`: the derived `EvalTerm Lean.Meta.EtaStructMode` (`ensureEvalTerm`), config_eval's term reader over
 /// the type's descriptor.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm",
+    boxed,
+    types(x0 = "lean_types::init::prelude::TSyntax")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term<S: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     stx: S,
@@ -122,6 +140,11 @@ pub fn lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term<S: lean_ob
 }
 /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm`: the derived `EvalTerm Lean.Meta.Occurrences` (`ensureEvalTerm`), config_eval's term reader over
 /// the type's descriptor.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm",
+    boxed,
+    types(x0 = "lean_types::init::prelude::TSyntax")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_occurrences_eval_term<S: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     stx: S,
@@ -135,6 +158,11 @@ pub fn lean_elab_config_eval_inst_eval_term_occurrences_eval_term<S: lean_obj::V
 }
 /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm`: the derived `EvalTerm Lean.Meta.TransparencyMode` (`ensureEvalTerm`), config_eval's term reader over
 /// the type's descriptor.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm",
+    boxed,
+    types(x0 = "lean_types::init::prelude::TSyntax")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_transparency_mode_eval_term<S: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     stx: S,
@@ -147,6 +175,12 @@ pub fn lean_elab_config_eval_inst_eval_term_transparency_mode_eval_term<S: lean_
     .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
 }
 /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_eval_expr_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3,
         x_4: &A4, x_5: &A5, x_6: &A6) -> lean_obj::Obj {
@@ -288,6 +322,12 @@ pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_eval_expr_lam_0<A1: 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_eval_expr_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3,
         x_4: &A4, x_5: &A5, x_6: &A6) -> lean_obj::Obj {
@@ -429,6 +469,12 @@ pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_eval_expr_lam_0<A1: 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_occurrences_eval_expr_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,
@@ -620,6 +666,12 @@ pub fn lean_elab_config_eval_inst_eval_expr_occurrences_eval_expr_lam_0<A1: lean
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode_eval_expr_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3,
         x_4: &A4, x_5: &A5, x_6: &A6) -> lean_obj::Obj {
@@ -899,6 +951,12 @@ pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode_eval_expr_lam_0<A1
         "a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
@@ -996,6 +1054,12 @@ pub fn lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term_lam_0<A1: 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
@@ -1093,6 +1157,12 @@ pub fn lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term_lam_0<A1: 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_occurrences_eval_term_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
@@ -1238,6 +1308,12 @@ pub fn lean_elab_config_eval_inst_eval_term_occurrences_eval_term_lam_0<A1: lean
         "a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_inst_eval_term_transparency_mode_eval_term_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,

@@ -5,7 +5,7 @@
 // src/Lean/Elab/Tactic/Do/VCGen/Basic.lean
 crate::builtin_options! {
     namespace "Lean.Elab.Tactic.Do";
-    init_fn_mvcgen_warning = "mvcgen.warning": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4", io, boxed)] init_fn_mvcgen_warning = "mvcgen.warning": Bool = true,
         "this option has no effect; `mvcgen` reports a deprecation warning controlled by `linter.deprecated.syntax`";
 }
 
@@ -13,6 +13,6 @@ crate::builtin_options! {
 crate::builtin_options! {
     namespace "";
     private "Lean.Elab.Tactic.VCGen.Frontend";
-    init_fn_experimental_vcgen = "experimental.vcgen": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.initFn._@.Lean.Elab.Tactic.VCGen.Frontend.2212016760._hygCtx._hyg.4", io, boxed)] init_fn_experimental_vcgen = "experimental.vcgen": Bool = false,
         "acknowledge that the `vcgen` tactic is experimental and subject to change; `true` silences the warning that each `vcgen` call reports";
 }

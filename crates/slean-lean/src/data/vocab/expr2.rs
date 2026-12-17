@@ -63,6 +63,7 @@ fn rev_args(e: &Expr) -> Vec<Expr> {
 }
 
 /// `Expr.hasLooseBVarInExplicitDomain e bvarIdx considerRange`.
+#[lean_obj::lean_export("Lean.Expr.hasLooseBVarInExplicitDomain", boxed)]
 pub fn has_loose_bvar_in_explicit_domain(e: &Expr, bvar_idx: Nat, consider_range: bool) -> bool {
     explicit_domain(e, &bvar_idx, consider_range)
 }
@@ -83,6 +84,7 @@ fn explicit_domain(e: &Expr, bvar_idx: &Nat, consider_range: bool) -> bool {
     }
 }
 /// `Expr.inferImplicit e numParams considerRange`.
+#[lean_obj::lean_export("Lean.Expr.inferImplicit", boxed)]
 pub fn infer_implicit(e: Expr, num_params: &Nat, consider_range: bool) -> Expr {
     fn go(e: &Expr, n: u64, consider_range: bool) -> Expr {
         match e.view() {
@@ -108,6 +110,7 @@ pub fn infer_implicit(e: Expr, num_params: &Nat, consider_range: bool) -> Expr {
     go(&e, num_params.to_u64().unwrap_or(u64::MAX), consider_range)
 }
 /// `Expr.updateForallBinderInfos e binderInfos?`.
+#[lean_obj::lean_export("Lean.Expr.updateForallBinderInfos", boxed)]
 pub fn update_forall_binder_infos(e: Expr, bis: &List<LOption<Boxed<BinderInfo>>>) -> Expr {
     fn go(e: &Expr, bis: &[LOption<Boxed<BinderInfo>>]) -> Expr {
         match (e.view(), bis.split_first()) {
@@ -134,6 +137,7 @@ pub fn update_forall_binder_infos(e: Expr, bis: &List<LOption<Boxed<BinderInfo>>
     go(&e, &v)
 }
 /// `Expr.updateBinderNames e binderNames?`.
+#[lean_obj::lean_export("Lean.Expr.updateBinderNames")]
 pub fn update_binder_names(e: Expr, names: List<LOption<Name>>) -> Expr {
     fn go(e: &Expr, ns: &[LOption<Name>]) -> Expr {
         let Some((nn, rest)) = ns.split_first() else {
@@ -167,19 +171,23 @@ pub fn update_binder_names(e: Expr, names: List<LOption<Name>>) -> Expr {
     go(&e, &v)
 }
 /// `Expr.replaceFVar e fvar v`: `(e.abstract #[fvar]).instantiate1 v`.
+#[lean_obj::lean_export("Lean.Expr.replaceFVar", boxed)]
 pub fn replace_fvar(e: &Expr, fvar: Expr, v: &Expr) -> Expr {
     let a = slean_leanobj::abstract_::abstract_(e, &LArray::from_vec(vec![fvar]));
     slean_leanobj::instantiate::instantiate1(&a, v)
 }
 /// `Expr.replaceFVarId e fvarId v`.
+#[lean_obj::lean_export("Lean.Expr.replaceFVarId", boxed)]
 pub fn replace_fvar_id(e: &Expr, f: FVarId, v: &Expr) -> Expr {
     replace_fvar(e, Expr::fvar(f), v)
 }
 /// `Expr.replaceFVars e fvars vs`.
+#[lean_obj::lean_export("Lean.Expr.replaceFVars", boxed)]
 pub fn replace_fvars(e: &Expr, fvars: &LArray<Expr>, vs: &LArray<Expr>) -> Expr {
     slean_leanobj::instantiate::instantiate_rev(&slean_leanobj::abstract_::abstract_(e, fvars), vs)
 }
 /// `Expr.isAtomic e`.
+#[lean_obj::lean_export("Lean.Expr.isAtomic", boxed)]
 pub fn is_atomic(e: &Expr) -> bool {
     matches!(
         e.view(),
@@ -192,18 +200,22 @@ pub fn is_atomic(e: &Expr) -> bool {
     )
 }
 /// `mkDecIsTrue pred proof`.
+#[lean_obj::lean_export("Lean.mkDecIsTrue")]
 pub fn mk_dec_is_true(p: Expr, h: Expr) -> Expr {
     Expr::app(Expr::app(closed::C_DECIDABLE_IS_TRUE.get().clone(), p), h)
 }
 /// `mkDecIsFalse pred proof`.
+#[lean_obj::lean_export("Lean.mkDecIsFalse")]
 pub fn mk_dec_is_false(p: Expr, h: Expr) -> Expr {
     Expr::app(Expr::app(closed::C_DECIDABLE_IS_FALSE.get().clone(), p), h)
 }
 /// `ExprStructEq.beq a b`: `Expr.equal`.
+#[lean_obj::lean_export("Lean.ExprStructEq.beq", boxed)]
 pub fn expr_struct_eq_beq(a: &ExprStructEq, b: &ExprStructEq) -> bool {
     slean_leanobj::expr_eq::expr_equal(Expr::cast_ref(a.as_obj()), Expr::cast_ref(b.as_obj()))
 }
 /// `ExprStructEq.hash e`.
+#[lean_obj::lean_export("Lean.ExprStructEq.hash", boxed)]
 pub fn expr_struct_eq_hash(e: &ExprStructEq) -> u64 {
     Expr::cast_ref(e.as_obj()).hash()
 }
@@ -219,12 +231,14 @@ fn mk_app_rev_range_u(f: Expr, begin: usize, end: usize, rev_args: &LArray<Expr>
 }
 /// `Expr.mkAppRevRangeAux revArgs start b i` (private; compiled code inlining `mkAppRevRange`
 /// calls it): `b` applied to `revArgs[i-1]` down to `revArgs[start]`.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux", boxed)]
 pub fn mk_app_rev_range_aux(rev_args: &LArray<Expr>, start: &Nat, b: Expr, i: Nat) -> Expr {
     mk_app_rev_range(b, start, i, rev_args)
 }
 /// `Expr.mkAppRevRange f beginIdx endIdx revArgs` (`mkAppRevRangeAux`): `revArgs[endIdx-1]` down
 /// to `revArgs[beginIdx]` applied in turn; each index past the end panics as `revArgs[i]!` does
 /// and applies the default expression.
+#[lean_obj::lean_export("Lean.Expr.mkAppRevRange", boxed)]
 pub fn mk_app_rev_range(f: Expr, begin: &Nat, end: Nat, rev_args: &LArray<Expr>) -> Expr {
     let (begin, mut i) = (
         begin.to_u64().unwrap_or(u64::MAX),
@@ -279,16 +293,19 @@ fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata:
 }
 /// `Expr.betaRev f revArgs useZeta preserveMData`: `f` applied to the arguments (reversed),
 /// beta-reducing its head lambdas (and lets, with `useZeta`).
+#[lean_obj::lean_export("Lean.Expr.betaRev", boxed)]
 pub fn beta_rev(f: Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
     beta_rev_u(&f, rev_args, use_zeta, preserve_mdata)
 }
 /// `Expr.beta f args`.
+#[lean_obj::lean_export("Lean.Expr.beta")]
 pub fn beta(f: Expr, args: LArray<Expr>) -> Expr {
     let mut v: Vec<Expr> = args.iter().cloned().collect();
     v.reverse();
     beta_rev_u(&f, &LArray::from_vec(v), false, false)
 }
 /// `Expr.getNumHeadLambdas e`: through metadata.
+#[lean_obj::lean_export("Lean.Expr.getNumHeadLambdas", boxed)]
 pub fn get_num_head_lambdas(e: &Expr) -> Nat {
     let mut n = 0u64;
     let mut e = e;
@@ -304,6 +321,7 @@ pub fn get_num_head_lambdas(e: &Expr) -> Nat {
     }
 }
 /// `Expr.getLambdaBody e`: through metadata.
+#[lean_obj::lean_export("Lean.Expr.getLambdaBody", boxed)]
 pub fn get_lambda_body(e: &Expr) -> Expr {
     let mut e = e;
     loop {
@@ -323,6 +341,7 @@ fn head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
     }
 }
 /// `Expr.isHeadBetaTargetFn useZeta e`.
+#[lean_obj::lean_export("Lean.Expr.isHeadBetaTargetFn", boxed)]
 pub fn is_head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
     head_beta_target_fn(use_zeta, e)
 }
@@ -335,6 +354,7 @@ fn head_beta_u(e: &Expr) -> Expr {
     }
 }
 /// `Expr.headBeta e`.
+#[lean_obj::lean_export("Lean.Expr.headBeta")]
 pub fn head_beta(e: Expr) -> Expr {
     head_beta_u(&e)
 }
@@ -342,6 +362,7 @@ fn is_head_beta_target_u(e: &Expr, use_zeta: bool) -> bool {
     matches!(e.view(), ExprView::App { .. }) && head_beta_target_fn(use_zeta, app_fn(e))
 }
 /// `Expr.isHeadBetaTarget e useZeta`.
+#[lean_obj::lean_export("Lean.Expr.isHeadBetaTarget", boxed)]
 pub fn is_head_beta_target(e: &Expr, use_zeta: bool) -> bool {
     is_head_beta_target_u(e, use_zeta)
 }
@@ -376,16 +397,19 @@ fn eta_expanded_aux(e: &Expr, n: u64) -> Option<Expr> {
     eta_expanded_body(e, n, 0)
 }
 /// `Expr.etaExpanded? e`.
+#[lean_obj::lean_export("Lean.Expr.etaExpanded?")]
 pub fn eta_expanded_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(eta_expanded_aux(&e, 0))
 }
 /// `Expr.etaExpandedAux e n` (private; compiled code inlining `etaExpanded?` calls it): past the
 /// leading lambdas, counted on from `n`, the body's eta-reduced head.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.etaExpandedAux")]
 pub fn eta_expanded_aux_q(e: Expr, n: Nat) -> LOption<Expr> {
     // A count past `u64` needs as many applications in the body: the walk fails first.
     LOption::from_option(eta_expanded_aux(&e, n.to_u64().unwrap_or(u64::MAX)))
 }
 /// `Expr.etaExpandedStrict? e`: at least one lambda.
+#[lean_obj::lean_export("Lean.Expr.etaExpandedStrict?")]
 pub fn eta_expanded_strict_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(match e.view() {
         ExprView::Lam { body, .. } => eta_expanded_aux(body, 1),
@@ -399,30 +423,37 @@ fn last_arg(e: &Expr) -> Expr {
     }
 }
 /// `Expr.getOptParamDefault? e`.
+#[lean_obj::lean_export("Lean.Expr.getOptParamDefault?", boxed)]
 pub fn get_opt_param_default_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(of_arity(e, &closed::OPT_PARAM, 2).then(|| last_arg(e)))
 }
 /// `Expr.getAutoParamTactic? e`.
+#[lean_obj::lean_export("Lean.Expr.getAutoParamTactic?", boxed)]
 pub fn get_auto_param_tactic_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(of_arity(e, &closed::AUTO_PARAM, 2).then(|| last_arg(e)))
 }
 /// `Expr.isOutParam e`.
+#[lean_obj::lean_export("Lean.Expr.isOutParam", boxed)]
 pub fn is_out_param(e: &Expr) -> bool {
     of_arity(e, &closed::OUT_PARAM, 1)
 }
 /// `Expr.isSemiOutParam e`.
+#[lean_obj::lean_export("Lean.Expr.isSemiOutParam", boxed)]
 pub fn is_semi_out_param(e: &Expr) -> bool {
     of_arity(e, &closed::SEMI_OUT_PARAM, 1)
 }
 /// `Expr.isOptParam e`.
+#[lean_obj::lean_export("Lean.Expr.isOptParam", boxed)]
 pub fn is_opt_param(e: &Expr) -> bool {
     of_arity(e, &closed::OPT_PARAM, 2)
 }
 /// `Expr.isAutoParam e`.
+#[lean_obj::lean_export("Lean.Expr.isAutoParam", boxed)]
 pub fn is_auto_param(e: &Expr) -> bool {
     of_arity(e, &closed::AUTO_PARAM, 2)
 }
 /// `Expr.isTypeAnnotation e`.
+#[lean_obj::lean_export("Lean.Expr.isTypeAnnotation", boxed)]
 pub fn is_type_annotation(e: &Expr) -> bool {
     let f = app_fn(e);
     [
@@ -490,6 +521,10 @@ fn owned_via(e: Expr, f: impl for<'a> Fn(&'a Expr) -> &'a Expr) -> Expr {
     other.unwrap_or(e)
 }
 /// `Expr.consumeTypeAnnotations e` (`lean_expr_consume_type_annotations`).
+#[lean_obj::lean_export(
+    "Lean.Expr.consumeTypeAnnotations",
+    symbol = "lean_expr_consume_type_annotations"
+)]
 pub fn consume_type_annotations(e: Expr) -> Expr {
     owned_via(e, consume_type_annotations_ref)
 }
@@ -515,26 +550,43 @@ fn cleanup_annotations_u(e: &Expr) -> Expr {
 }
 /// `Expr.cleanupAnnotations e`: metadata and type annotations removed at the head.
 /// Borrowed from v4.37 (`&Expr`), owned up to v4.36 (`Expr`), spec 036 FR4.
+#[lean_obj::lean_export(
+    "Lean.Expr.cleanupAnnotations",
+    types(x0 = "lean_types::lean::expr::Expr")
+)]
 pub fn cleanup_annotations(e: impl std::borrow::Borrow<Expr>) -> Expr {
     cleanup_annotations_ref(e.borrow()).clone()
 }
 /// `Expr.isFalse e`.
+#[lean_obj::lean_export("Lean.Expr.isFalse", boxed, types(x0 = "lean_types::lean::expr::Expr"))]
 pub fn is_false(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::FALSE)
 }
 /// `Expr.isTrue e`.
+#[lean_obj::lean_export("Lean.Expr.isTrue", boxed, types(x0 = "lean_types::lean::expr::Expr"))]
 pub fn is_true(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::TRUE)
 }
 /// `Expr.isBoolFalse e`.
+#[lean_obj::lean_export(
+    "Lean.Expr.isBoolFalse",
+    boxed,
+    types(x0 = "lean_types::lean::expr::Expr")
+)]
 pub fn is_bool_false(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_FALSE)
 }
 /// `Expr.isBoolTrue e`.
+#[lean_obj::lean_export(
+    "Lean.Expr.isBoolTrue",
+    boxed,
+    types(x0 = "lean_types::lean::expr::Expr")
+)]
 pub fn is_bool_true(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_TRUE)
 }
 /// `Expr.getForallArity e`: through metadata, pending beta reductions and annotations.
+#[lean_obj::lean_export("Lean.Expr.getForallArity")]
 pub fn get_forall_arity(e: Expr) -> Nat {
     let mut n = 0u64;
     let mut e = e.clone();
@@ -602,10 +654,12 @@ fn nat_u(e: &Expr) -> Option<Nat> {
     }
 }
 /// `Expr.nat? e`: `OfNat.ofNat _ (lit n) _`.
+#[lean_obj::lean_export("Lean.Expr.nat?", types(x0 = "lean_types::lean::expr::Expr"))]
 pub fn nat_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Nat> {
     LOption::from_option(nat_u(e.borrow()))
 }
 /// `Expr.int? e`: a natural numeral, or `Neg.neg _ _ a` of a positive one.
+#[lean_obj::lean_export("Lean.Expr.int?", types(x0 = "lean_types::lean::expr::Expr"))]
 pub fn int_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Int> {
     let e = e.borrow();
     LOption::from_option(match let_expr(e, &closed::NEG_NEG, 3) {
@@ -663,26 +717,31 @@ fn any_mvar(e: &Expr, p: &dyn Fn(&MVarId) -> bool) -> bool {
     }
 }
 /// `Expr.hasAnyFVar e p`.
+#[lean_obj::lean_export("Lean.Expr.hasAnyFVar", boxed)]
 pub fn has_any_fvar(e: Expr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
     any_fvar(&e, &|f| p.apply1(f.clone().into_obj()).unbox() == Some(1))
 }
 /// `Expr.containsFVar e fvarId`.
+#[lean_obj::lean_export("Lean.Expr.containsFVar", boxed)]
 pub fn contains_fvar(e: &Expr, f: &FVarId) -> bool {
     any_fvar(e, &|g| g == f)
 }
 /// `Expr.hasAnyMVar e p`.
+#[lean_obj::lean_export("Lean.Expr.hasAnyMVar", boxed)]
 pub fn has_any_mvar(e: Expr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
     any_mvar(&e, &|m| p.apply1(m.clone().into_obj()).unbox() == Some(1))
 }
 /// `Expr.containsMVar e mvarId`.
+#[lean_obj::lean_export("Lean.Expr.containsMVar", boxed)]
 pub fn contains_mvar(e: &Expr, m: &MVarId) -> bool {
     any_mvar(e, &|n| n == m)
 }
 
 /// `hasAnyFVar.visit p e` (the `let rec` of `Expr.hasAnyFVar`, Lean/Expr.lean, which compiled
 /// code calls directly): whether `p` holds of a free variable of `e`.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.hasAnyFVar.visit", boxed)]
 pub fn has_any_fvar_visit(p: Obj, e: Expr) -> bool {
     has_any_fvar(e, p)
 }

@@ -53,6 +53,7 @@ fn lift1(inst_lift: &MonadLift<Obj>, f: Obj) -> Obj {
 
 /// `instance [MonadLift m n] [MonadRing m] : MonadRing n`: `getRing := liftM getRing`,
 /// `modifyRing f := liftM (modifyRing f)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadRingOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_ring_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadRing<Obj>,
@@ -62,6 +63,7 @@ pub fn inst_monad_ring_of_monad_lift(
 }
 
 /// `instance [MonadLift m n] [MonadCommRing m] : MonadCommRing n`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommRingOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_comm_ring_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadCommRing<Obj>,
@@ -71,6 +73,7 @@ pub fn inst_monad_comm_ring_of_monad_lift(
 }
 
 /// `instance [MonadLift m n] [MonadSemiring m] : MonadSemiring n`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadSemiringOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_semiring_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadSemiring<Obj>,
@@ -80,6 +83,7 @@ pub fn inst_monad_semiring_of_monad_lift(
 }
 
 /// `instance [MonadLift m n] [MonadCommSemiring m] : MonadCommSemiring n`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommSemiringOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_comm_semiring_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadCommSemiring<Obj>,
@@ -90,6 +94,7 @@ pub fn inst_monad_comm_semiring_of_monad_lift(
 
 /// `instance [MonadLift m n] [MonadCanon m] : MonadCanon n`: `canonExpr e := liftM (canonExpr e)`,
 /// `synthInstance? e := liftM (synthInstance? e)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCanonOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_canon_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadCanon<Obj>,
@@ -101,6 +106,7 @@ pub fn inst_monad_canon_of_monad_lift(
 }
 
 /// `instance [MonadLift m n] [MonadGetVar m] : MonadGetVar n`: `getVar x := liftM (getVar x)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadGetVarOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_get_var_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadGetVar<Obj>,
@@ -109,6 +115,7 @@ pub fn inst_monad_get_var_of_monad_lift(
 }
 
 /// `instance [MonadLift m n] [MonadMkVar m] : MonadMkVar n`: `mkVar e := liftM (mkVar e)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadMkVarOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_mk_var_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst: MonadMkVar<Obj>,
@@ -127,6 +134,7 @@ fn map_pure(monad: &Monad<Obj>, x: Obj, g: fn(Obj) -> Obj) -> Obj {
 
 /// `instance [Monad m] [MonadCommRing m] : MonadRing m`: `getRing := return (← getCommRing).toRing`,
 /// `modifyRing f := modifyCommRing fun s => { s with toRing := f s.toRing }`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadRingOfMonadOfMonadCommRing", erased = [0], red_arg(x1, x2))]
 pub fn inst_monad_ring_of_monad_of_monad_comm_ring(
     monad: Monad<Obj>,
     inst: MonadCommRing<Obj>,
@@ -148,6 +156,7 @@ pub fn inst_monad_ring_of_monad_of_monad_comm_ring(
 /// `instance [Monad m] [MonadCommSemiring m] : MonadSemiring m`: `getSemiring := return
 /// (← getCommSemiring).toSemiring`, `modifySemiring f := modifyCommSemiring fun s => { s with
 /// toSemiring := f s.toSemiring }`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadSemiringOfMonadOfMonadCommSemiring", erased = [0], red_arg(x1, x2))]
 pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
     monad: Monad<Obj>,
     inst: MonadCommSemiring<Obj>,
@@ -172,6 +181,7 @@ pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
 
 /// `MonadCanon.synthInstance type` (`MonadCanon.lean`): `synthInstance? type` through the caller's
 /// dictionaries, throwing `failed to find instance{indentExpr type}` when it finds none.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.MonadCanon.synthInstance", erased = [0])]
 pub fn monad_canon_synth_instance(
     inst_monad: Monad<Obj>,
     inst_err: lean_types::lean::exception::MonadError<Obj>,
@@ -208,6 +218,7 @@ pub fn monad_canon_synth_instance(
 }
 
 /// `MonadCanon.synthInstance._redArg`: the same with the dictionaries as raw objects.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.MonadCanon.synthInstance._redArg")]
 pub fn monad_canon_synth_instance_red(
     inst_monad: Obj,
     inst_err: Obj,

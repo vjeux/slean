@@ -18,6 +18,7 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::prelude::*;
 
 /// `Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie imports`.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie", boxed)]
 pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
     let mut trie = crate::data::data::name_trie::empty();
     for i in imports.iter() {
@@ -37,6 +38,7 @@ fn add_char(p: &PosRaw, c: char) -> PosRaw {
 
 /// `Lean.Lsp.ImportCompletion.isImportCompletionRequest text headerStx params`: whether the
 /// completion position is at most two spaces past the header.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.isImportCompletionRequest", boxed)]
 pub fn is_import_completion_request(
     text: &FileMap,
     header_stx: &TSyntax,
@@ -61,6 +63,7 @@ pub fn is_import_completion_request(
 
 /// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake` (IO): `lake available-imports`'s
 /// modules, `none` when it fails.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake", io, boxed)]
 pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, IoError> {
     let lake_path = crate::data::util::misc::determine_lake_path()?;
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
@@ -114,6 +117,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
 
 /// `Lean.Lsp.ImportCompletion.collectAvailableImports` (IO): Lake's modules, else those under
 /// the source search path.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.collectAvailableImports", io, boxed)]
 pub fn collect_available_imports() -> Result<LArray<Name>, IoError> {
     match collect_available_imports_from_lake()?.get() {
         // Lake is not available: walk LEAN_SRC_PATH for an approximation.
@@ -124,6 +128,7 @@ pub fn collect_available_imports() -> Result<LArray<Name>, IoError> {
 
 /// `Lean.Lsp.ImportCompletion.addCompletionItemData uri pos completionList`: every item's
 /// `data?` set to the request's document and position (so that resolution is routed).
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.addCompletionItemData")]
 pub fn add_completion_item_data(
     uri: LString,
     pos: Position,
@@ -158,6 +163,7 @@ fn item(label: LString) -> CompletionItem {
 /// `Lean.Lsp.ImportCompletion.find uri pos text headerStx availableImports`: all module names
 /// after `import `, `import <module>` items in free header space, else the completions of the
 /// partial module name.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.find", boxed)]
 pub fn find(
     uri: LString,
     pos: Position,
@@ -197,6 +203,7 @@ pub fn find(
 }
 
 /// `Lean.Lsp.ImportCompletion.computeCompletions uri pos text headerStx` (IO).
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.computeCompletions", io, boxed)]
 pub fn compute_completions(
     uri: LString,
     pos: Position,
@@ -256,6 +263,7 @@ fn tail_pos(stx: &lean_types::init::prelude::Syntax) -> Option<PosRaw> {
 
 /// `Lean.Lsp.ImportCompletion.isImportNameCompletionRequest headerStx completionPos`: whether
 /// the position is one space past an import's keywords whose module name is missing.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.isImportNameCompletionRequest", boxed)]
 pub fn is_import_name_completion_request(header_stx: TSyntax, completion_pos: &PosRaw) -> bool {
     let Some(imports) = header_imports(&header_stx) else {
         return false;
@@ -281,6 +289,7 @@ pub fn is_import_name_completion_request(header_stx: TSyntax, completion_pos: &P
 
 /// `Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest headerStx completionPos`: whether
 /// the position is in free space of the header (inside no import's argument).
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.isImportCmdCompletionRequest", boxed)]
 pub fn is_import_cmd_completion_request(header_stx: TSyntax, completion_pos: &PosRaw) -> bool {
     let Some(imports) = header_imports(&header_stx) else {
         return false;
@@ -368,6 +377,7 @@ fn partial_import_at(
 /// `Lean.Lsp.ImportCompletion.computePartialImportCompletions headerStx completionPos
 /// availableImports`: the available modules completing the partial module name at the position,
 /// sorted by `Name.quickLt`.
+#[lean_obj::lean_export("Lean.Lsp.ImportCompletion.computePartialImportCompletions", boxed)]
 pub fn compute_partial_import_completions(
     header_stx: TSyntax,
     completion_pos: &PosRaw,
@@ -407,6 +417,11 @@ pub fn compute_partial_import_completions(
 
 /// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath` (IO): the modules under
 /// the source search path's directories, in walk order.
+#[lean_obj::lean_export(
+    "Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath",
+    io,
+    boxed
+)]
 pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
     let mut mods: Vec<Name> = Vec::new();
     for p in crate::data::util::path::get_src_search_path()?.iter() {

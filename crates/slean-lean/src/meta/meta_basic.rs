@@ -751,6 +751,7 @@ pub fn mk_level_error_message(
 pub mod exports {
 
     /// `checkpointDefEq x mayPostpone` with `x` a Lean `MetaM Bool` action.
+    #[lean_obj::lean_export("Lean.Meta.checkpointDefEq", boxed)]
     pub fn checkpoint_def_eq_e(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -766,6 +767,7 @@ pub mod exports {
 
     /// `withNewLocalInstancesImp fvars i k` (private): the Rust `with_new_local_instances`, `k` a
     /// Lean action.
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_new_local_instances_imp(
         m: &mut MetaM<'_>,
         fvars: lean_obj::LArray<Expr>,
@@ -779,6 +781,7 @@ pub mod exports {
     }
     /// `withNewLocalInstanceImp className fvar k` (private): the Rust `with_new_local_instance`,
     /// `k` a Lean action.
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_new_local_instance_imp(
         m: &mut MetaM<'_>,
         class_name: Name,
@@ -795,6 +798,7 @@ pub mod exports {
     }
 
     /// `mkLevelStuckErrorMessage entry`.
+    #[lean_obj::lean_export("Lean.Meta.mkLevelStuckErrorMessage", boxed)]
     pub fn mk_level_stuck_error_message(
         m: &mut MetaM<'_>,
         entry: lean_types::lean::meta::basic::PostponedEntry,
@@ -802,6 +806,7 @@ pub mod exports {
         super::mk_level_stuck_error_message(m, &entry)
     }
     /// `mkLevelErrorMessage entry`.
+    #[lean_obj::lean_export("Lean.Meta.mkLevelErrorMessage", boxed)]
     pub fn mk_level_error_message(
         m: &mut MetaM<'_>,
         entry: lean_types::lean::meta::basic::PostponedEntry,
@@ -815,6 +820,7 @@ pub mod exports {
     }
 
     /// `whnfForall e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfForall", boxed)]
     pub fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         let e2 = m.whnf(e.clone())?;
         Ok(if e2.is_forall() { e2 } else { e })
@@ -824,6 +830,7 @@ pub mod exports {
 
     /// `mkFreshExprMVarAtCore mvarId lctx localInsts type kind userName numScopeArgs`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarAtCore", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, void), red_arg_boxed, repr(x4 = u8))]
     pub fn mk_fresh_expr_mvar_at_core_e(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -847,6 +854,7 @@ pub mod exports {
     }
 
     /// `mkFreshExprMVarCore type kind userName`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarCore", boxed, repr(x1 = u8))]
     pub fn mk_fresh_expr_mvar_core_e(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -857,6 +865,7 @@ pub mod exports {
     }
 
     /// `mkFreshExprMVarImpl type? kind userName`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarImpl", boxed, repr(x1 = u8))]
     pub fn mk_fresh_expr_mvar_impl_e(
         m: &mut MetaM<'_>,
         ty: lean_types::Option<Expr>,
@@ -872,6 +881,7 @@ pub mod exports {
     }
 
     /// `mkFreshExprMVarWithIdCore mvarId type kind userName numScopeArgs`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarWithIdCore", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, void), red_arg_boxed, repr(x2 = u8))]
     pub fn mk_fresh_expr_mvar_with_id_core_e(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -895,6 +905,7 @@ pub mod exports {
     }
 
     /// `mkFreshExprMVarAt lctx localInsts type kind userName numScopeArgs`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshExprMVarAt", boxed, repr(x3 = u8))]
     pub fn mk_fresh_expr_mvar_at(
         m: &mut MetaM<'_>,
         lctx: LocalContext,
@@ -916,11 +927,13 @@ pub mod exports {
     }
 
     /// `mkFreshLevelMVar`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshLevelMVar", boxed)]
     pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<Level> {
         Ok(super::mk_fresh_level_mvar(m))
     }
 
     /// `mkFreshExprMVar type? kind userName`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshExprMVar", boxed, repr(x1 = u8))]
     pub fn mk_fresh_expr_mvar(
         m: &mut MetaM<'_>,
         ty: lean_types::Option<Expr>,
@@ -936,6 +949,7 @@ pub mod exports {
     }
 
     /// `mkFreshTypeMVar kind userName`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshTypeMVar", boxed, repr(x0 = u8))]
     pub fn mk_fresh_type_mvar(
         m: &mut MetaM<'_>,
         kind: lean_types::lean::metavar_context::MetavarKind,
@@ -945,6 +959,7 @@ pub mod exports {
     }
 
     /// `mkFreshExprMVarWithId mvarId type? kind userName`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshExprMVarWithId", boxed, repr(x2 = u8))]
     pub fn mk_fresh_expr_mvar_with_id(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -962,6 +977,7 @@ pub mod exports {
     }
 
     /// `mkFreshLevelMVars num`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshLevelMVars", boxed)]
     pub fn mk_fresh_level_mvars(m: &mut MetaM<'_>, num: Nat) -> MetaResult<List<Level>> {
         Ok(super::mk_fresh_level_mvars(
             m,
@@ -970,6 +986,7 @@ pub mod exports {
     }
 
     /// `mkFreshLevelMVarsFor info`.
+    #[lean_obj::lean_export("Lean.Meta.mkFreshLevelMVarsFor", boxed)]
     pub fn mk_fresh_level_mvars_for(
         m: &mut MetaM<'_>,
         info: &ConstantInfo,
@@ -978,26 +995,31 @@ pub mod exports {
     }
 
     /// `mkConstWithFreshMVarLevels declName`.
+    #[lean_obj::lean_export("Lean.Meta.mkConstWithFreshMVarLevels", boxed)]
     pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<Expr> {
         super::mk_const_with_fresh_mvar_levels(m, &decl_name)
     }
 
     /// `getTransparency`.
+    #[lean_obj::lean_export("Lean.Meta.getTransparency", boxed, red_arg(x0 borrowed, void), red_arg_boxed, ret_repr = u8)]
     pub fn get_transparency(m: &mut MetaM<'_>) -> MetaResult<u8> {
         Ok(m.transparency() as u8)
     }
 
     /// `shouldReduceAll`.
+    #[lean_obj::lean_export("Lean.Meta.shouldReduceAll", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn should_reduce_all(m: &mut MetaM<'_>) -> MetaResult<bool> {
         Ok(m.transparency() == TransparencyMode::All)
     }
 
     /// `shouldReduceReducibleOnly`.
+    #[lean_obj::lean_export("Lean.Meta.shouldReduceReducibleOnly", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn should_reduce_reducible_only(m: &mut MetaM<'_>) -> MetaResult<bool> {
         Ok(m.transparency() == TransparencyMode::Reducible)
     }
 
     /// `MVarId.findDecl? mvarId`.
+    #[lean_obj::lean_export("Lean.MVarId.findDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn mvar_id_find_decl_q(
         m: &mut MetaM<'_>,
         id: &MVarId,
@@ -1006,21 +1028,25 @@ pub mod exports {
     }
 
     /// `MVarId.getDecl mvarId`.
+    #[lean_obj::lean_export("Lean.MVarId.getDecl", boxed)]
     pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<MetavarDecl> {
         super::mvar_id_get_decl(m, &id)
     }
 
     /// `MVarId.getKind mvarId`.
+    #[lean_obj::lean_export("Lean.MVarId.getKind", boxed, ret_repr = u8)]
     pub fn mvar_id_get_kind(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<u8> {
         super::mvar_id_get_kind(m, &id)
     }
 
     /// `isSyntheticMVar e`.
+    #[lean_obj::lean_export("Lean.Meta.isSyntheticMVar", boxed)]
     pub fn is_synthetic_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         super::is_synthetic_mvar(m, e)
     }
 
     /// `MVarId.setKind mvarId kind`.
+    #[lean_obj::lean_export("Lean.MVarId.setKind", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, repr(x1 = u8), types(ret = "()"))]
     pub fn mvar_id_set_kind(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -1037,17 +1063,20 @@ pub mod exports {
     }
 
     /// `MVarId.setType mvarId type`.
+    #[lean_obj::lean_export("Lean.MVarId.setType", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn mvar_id_set_type(m: &mut MetaM<'_>, id: MVarId, ty: Expr) -> MetaResult<lean_obj::Obj> {
         m.modify_mctx(|mctx| crate::data::vocab::metavar_context::set_mvar_type(mctx, id, ty));
         Ok(lean_obj::Obj::boxed(0))
     }
 
     /// `MVarId.isReadOnly mvarId`.
+    #[lean_obj::lean_export("Lean.MVarId.isReadOnly", boxed)]
     pub fn mvar_id_is_read_only(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<bool> {
         super::mvar_id_is_read_only(m, &id)
     }
 
     /// `MVarId.isReadOnlyOrSyntheticOpaque mvarId`.
+    #[lean_obj::lean_export("Lean.MVarId.isReadOnlyOrSyntheticOpaque", boxed)]
     pub fn mvar_id_is_read_only_or_synthetic_opaque(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -1056,16 +1085,19 @@ pub mod exports {
     }
 
     /// `LMVarId.getLevel mvarId`.
+    #[lean_obj::lean_export("Lean.LMVarId.getLevel", boxed)]
     pub fn lmvar_id_get_level(m: &mut MetaM<'_>, id: LevelMVarId) -> MetaResult<Nat> {
         super::lmvar_id_get_level(m, &id)
     }
 
     /// `LMVarId.isReadOnly mvarId`.
+    #[lean_obj::lean_export("Lean.LMVarId.isReadOnly", boxed)]
     pub fn lmvar_id_is_read_only(m: &mut MetaM<'_>, id: LevelMVarId) -> MetaResult<bool> {
         super::lmvar_id_is_read_only(m, &id)
     }
 
     /// `MVarId.setUserName mvarId newUserName`.
+    #[lean_obj::lean_export("Lean.MVarId.setUserName", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn mvar_id_set_user_name(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -1078,6 +1110,7 @@ pub mod exports {
     }
 
     /// `FVarId.findDecl? fvarId`.
+    #[lean_obj::lean_export("Lean.FVarId.findDecl?", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_find_decl_q(
         m: &mut MetaM<'_>,
         id: FVarId,
@@ -1086,21 +1119,25 @@ pub mod exports {
     }
 
     /// `FVarId.getDecl fvarId`.
+    #[lean_obj::lean_export("Lean.FVarId.getDecl", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
         super::fvar_id_get_decl(m, &id)
     }
 
     /// `FVarId.getType fvarId`.
+    #[lean_obj::lean_export("Lean.FVarId.getType", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_get_type(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Expr> {
         Ok(super::fvar_id_get_decl(m, &id)?.type_().clone())
     }
 
     /// `FVarId.getBinderInfo fvarId`.
+    #[lean_obj::lean_export("Lean.FVarId.getBinderInfo", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, ret_repr = u8)]
     pub fn fvar_id_get_binder_info(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<u8> {
         Ok(super::fvar_id_get_decl(m, &id)?.binder_info() as u8)
     }
 
     /// `FVarId.getValue? fvarId allowNondep`.
+    #[lean_obj::lean_export("Lean.FVarId.getValue?", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_get_value_q(
         m: &mut MetaM<'_>,
         id: FVarId,
@@ -1111,12 +1148,14 @@ pub mod exports {
     }
 
     /// `FVarId.getUserName fvarId`.
+    #[lean_obj::lean_export("Lean.FVarId.getUserName", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_get_user_name(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Name> {
         let d = super::fvar_id_get_decl(m, &id)?;
         Ok(crate::data::vocab::local_context::user_name(&d))
     }
 
     /// `FVarId.isLetVar fvarId allowNondep`.
+    #[lean_obj::lean_export("Lean.FVarId.isLetVar", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn fvar_id_is_let_var(
         m: &mut MetaM<'_>,
         id: FVarId,
@@ -1127,68 +1166,81 @@ pub mod exports {
     }
 
     /// `getFVarLocalDecl fvar`.
+    #[lean_obj::lean_export("Lean.Meta.getFVarLocalDecl", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn get_fvar_local_decl(m: &mut MetaM<'_>, fvar: &Expr) -> MetaResult<LocalDecl> {
         let id = fvar.fvar_id().clone();
         super::fvar_id_get_decl(m, &id)
     }
 
     /// `whnfR e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfR", boxed)]
     pub fn whnf_r(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         m.with_transparency(TransparencyMode::Reducible, |m| m.whnf(e))
     }
 
     /// `whnfD e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfD", boxed)]
     pub fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         m.with_transparency(TransparencyMode::Default, |m| m.whnf(e))
     }
 
     /// `whnfI e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfI", boxed)]
     pub fn whnf_i(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         m.with_transparency(TransparencyMode::Instances, |m| m.whnf(e))
     }
 
     /// `whnfAtMostI e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfAtMostI", boxed)]
     pub fn whnf_at_most_i(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_at_most_i(m, e)
     }
 
     /// `useEtaStruct inductName`.
+    #[lean_obj::lean_export("Lean.Meta.useEtaStruct", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn use_eta_struct(m: &mut MetaM<'_>, induct_name: &Name) -> MetaResult<bool> {
         Ok(super::use_eta_struct(m, induct_name))
     }
 
     /// `getLocalInstances`.
+    #[lean_obj::lean_export("Lean.Meta.getLocalInstances", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_local_instances(m: &mut MetaM<'_>) -> MetaResult<LArray<LocalInstance>> {
         Ok(m.local_instances().clone())
     }
 
     /// `getConfig`.
+    #[lean_obj::lean_export("Lean.Meta.getConfig", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_config(m: &mut MetaM<'_>) -> MetaResult<lean_types::lean::meta::basic::Config> {
         Ok(m.config())
     }
 
     /// `normalizeLevel u`.
+    #[lean_obj::lean_export("Lean.Meta.normalizeLevel", boxed)]
     pub fn normalize_level(m: &mut MetaM<'_>, u: Level) -> MetaResult<Level> {
         let u = lean::instantiate_level_mvars(m, u);
         Ok(crate::data::vocab::level::normalize(&u))
     }
 
     /// `isExprDefEq t s`.
+    #[lean_obj::lean_export("Lean.Meta.isExprDefEq", boxed)]
     pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::is_expr_def_eq(m, t, s)
     }
 
     /// `isExprDefEqGuarded a b`.
+    #[lean_obj::lean_export("Lean.Meta.isExprDefEqGuarded", boxed)]
     pub fn is_expr_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_expr_def_eq_guarded(m, a, b)
     }
 
     /// `isLevelDefEq u v`.
+    #[lean_obj::lean_export("Lean.Meta.isLevelDefEq", boxed)]
     pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
         super::is_level_def_eq(m, u, v)
     }
 
     /// `isDefEqD t s`.
+    #[lean_obj::lean_export("Lean.Meta.isDefEqD", boxed)]
     pub fn is_def_eq_d(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         m.with_transparency(TransparencyMode::Default, |m| {
             super::is_expr_def_eq(m, t, s)
@@ -1197,6 +1249,7 @@ pub mod exports {
 
     /// `isDefEqI t s`: `withImplicit <| isDefEq t s` from v4.36, `withReducibleAndInstances` on
     /// <= v4.35 (spec 036 FR5).
+    #[lean_obj::lean_export("Lean.Meta.isDefEqI", boxed)]
     pub fn is_def_eq_i(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         m.with_transparency(crate::meta::inst_testers::is_def_eq_i_transparency(), |m| {
             super::is_expr_def_eq(m, t, s)
@@ -1204,6 +1257,7 @@ pub mod exports {
     }
 
     /// `processPostponed mayPostpone exceptionOnFailure`.
+    #[lean_obj::lean_export("Lean.Meta.processPostponed", boxed)]
     pub fn process_postponed(
         m: &mut MetaM<'_>,
         may_postpone: bool,
@@ -1213,11 +1267,13 @@ pub mod exports {
     }
 
     /// `getNumPostponed`.
+    #[lean_obj::lean_export("Lean.Meta.getNumPostponed", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_num_postponed(m: &mut MetaM<'_>) -> MetaResult<Nat> {
         Ok(Nat::small(super::num_postponed(m)))
     }
 
     /// `getResetPostponed`.
+    #[lean_obj::lean_export("Lean.Meta.getResetPostponed", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_reset_postponed(m: &mut MetaM<'_>) -> MetaResult<super::Postponed> {
         Ok(super::get_reset_postponed(m))
     }

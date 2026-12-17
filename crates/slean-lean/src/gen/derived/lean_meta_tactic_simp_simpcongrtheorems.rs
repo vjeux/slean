@@ -13,20 +13,24 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_simp_congr_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprSimpCongrTheorem`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprSimpCongrTheorem")]
 pub fn lean_meta_inst_repr_simp_congr_theorem() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_simp_congr_theorem_closure()))
 }
 /// `Lean.Meta.instInhabitedSimpCongrTheorems.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedSimpCongrTheorems.default")]
 pub fn lean_meta_inst_inhabited_simp_congr_theorems_default() -> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems {
     <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedSimpCongrTheorems`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedSimpCongrTheorems")]
 pub fn lean_meta_inst_inhabited_simp_congr_theorems() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems>>::mk(
         <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems as Inhabited>::default_value())
 }
 /// `Lean.Meta.instReprSimpCongrTheorems.repr`.
+#[lean_obj::lean_export("Lean.Meta.instReprSimpCongrTheorems.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn lean_meta_inst_repr_simp_congr_theorems_repr(
         x: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
@@ -37,11 +41,16 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_simp_congr_theorems_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprSimpCongrTheorems`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprSimpCongrTheorems")]
 pub fn lean_meta_inst_repr_simp_congr_theorems() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_simp_congr_theorems_closure()))
 }
 /// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instReprSimpCongrTheorem.repr._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_meta_inst_repr_simp_congr_theorem_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -105,6 +114,10 @@ pub fn lean_meta_inst_repr_simp_congr_theorem_repr_red_arg<A1: lean_obj::Value>(
     x_54
 }
 /// `Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
@@ -131,6 +144,10 @@ pub fn array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0<A1: lean
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2._redArg._lam_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
 pub fn lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_2_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
         x_4: A4) -> lean_obj::Obj {
@@ -143,6 +160,11 @@ pub fn lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_
     x_5
 }
 /// `Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_2_spec_4_spec_7_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -181,6 +203,10 @@ pub fn lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_a
         x_1.clone(), &x_11, &x_12, x_13.clone(), x_3.clone()); x_14 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0._redArg._lam_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -191,6 +217,10 @@ pub fn lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_
     x_5
 }
 /// `Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_1._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -229,6 +259,11 @@ pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_smap_fold_at_lean_smap_
         "a constructor the case lists") } }; x_8 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_3._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_3._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "usize", x3 = "usize", x4 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_3_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar, A5: lean_obj::Value>(x_1: A1,
         x_2: &A2, x_3: A3, x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -270,6 +305,10 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_smap_fo
         "a constructor the case lists") }
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_2_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -347,6 +386,10 @@ pub fn prod_repr_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_sp
         x_24) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -366,6 +409,11 @@ pub fn std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_simp_congr_theor
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_12._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_12._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "usize", x3 = "usize", x4 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_2_spec_4_spec_7_spec_12_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar, A5: lean_obj::Value>(x_1: A1,
         x_2: &A2, x_3: A3, x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -405,6 +453,11 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_persist
         "a constructor the case lists") } } 1 => {  x_5 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_13._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlMAux.traverse._at_.Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.SMap.fold._at_.Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0.spec_0.spec_2.spec_4.spec_7.spec_13._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj")
+)]
 pub fn _private_lean_data_persistent_hash_map_0_lean_persistent_hash_map_foldl_maux_traverse_at_lean_persistent_hash_map_foldl_maux_at_lean_persistent_hash_map_foldl_m_at_lean_persistent_hash_map_foldl_at_lean_smap_fold_at_lean_smap_to_list_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_0_spec_0_spec_2_spec_4_spec_7_spec_13_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: &A3,
         x_4: A4, x_5: A5) -> lean_obj::Obj {
@@ -435,6 +488,10 @@ pub fn _private_lean_data_persistent_hash_map_0_lean_persistent_hash_map_foldl_m
         x_1.clone(), x_2, x_3, x_12.clone(), x_10.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_3.spec_9.spec_13`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_3.spec_9.spec_13",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_3_spec_9_spec_13<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -471,6 +528,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_6.spec_8.spec_11.spec_16`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_6.spec_8.spec_11.spec_16",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_2_spec_6_spec_8_spec_11_spec_16<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -493,6 +554,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0_spec_0_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -516,6 +581,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_si
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_7.spec_10`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_1.spec_2.spec_7.spec_10",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_inst_repr_simp_congr_theorems_repr_spec_1_spec_2_spec_7_spec_10<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -551,6 +620,10 @@ pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0.spec_0.spec_2.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_inst_repr_simp_congr_theorem_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

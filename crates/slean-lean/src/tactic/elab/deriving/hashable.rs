@@ -395,17 +395,20 @@ pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaRes
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.Hashable.mkHashableHandler", boxed)]
     pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: LArray<Name>) -> MetaResult<bool> {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_hashable_handler(c, &names)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.Hashable.mkHashableHeader", boxed)]
     pub fn mk_hashable_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
         crate::tactic::init_ports();
         super::mk_hashable_header(meta(t), &ind_val)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.Hashable.mkMatch", boxed)]
     pub fn mk_match(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -417,6 +420,7 @@ pub mod exports {
         Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.Hashable.mkAuxFunction", boxed)]
     pub fn mk_aux_function(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -427,11 +431,16 @@ pub mod exports {
         Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.Hashable.mkHashFuncs", boxed)]
     pub fn mk_hash_funcs(t: &mut TermM<'_>, ctx: Context) -> MetaResult<Syntax> {
         crate::tactic::init_ports();
         super::mk_hash_funcs(meta(t), &ctx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Hashable.0.Lean.Elab.Deriving.Hashable.mkHashableInstanceCmds",
+        boxed
+    )]
     pub fn mk_hashable_instance_cmds(
         t: &mut TermM<'_>,
         decl_name: Name,

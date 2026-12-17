@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_beq_element_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqElementView_beq___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instBEqElementView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqElementView")]
 pub fn lean_html_syntax_inst_beq_element_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_element_view_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_repr_element_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprElementView_repr___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instReprElementView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprElementView")]
 pub fn lean_html_syntax_inst_repr_element_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ElementView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ElementView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::ElementView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_element_view_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_beq_tag_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTagView_beq___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instBEqTagView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTagView")]
 pub fn lean_html_syntax_inst_beq_tag_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TagView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TagView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_tag_view_closure()))
@@ -40,11 +43,13 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_repr_tag_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprTagView_repr___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instReprTagView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprTagView")]
 pub fn lean_html_syntax_inst_repr_tag_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TagView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_tag_view_closure()))
 }
 /// `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTextCommentsView.beq", boxed)]
 pub fn lean_html_syntax_inst_beq_text_comments_view_beq(a: &lean_types::lean::data::html::syntax::TextCommentsView,
         b: &lean_types::lean::data::html::syntax::TextCommentsView) -> bool {
     BEq::beq(a, b)
@@ -54,20 +59,24 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_beq_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instBEqTextCommentsView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqTextCommentsView")]
 pub fn lean_html_syntax_inst_beq_text_comments_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_text_comments_view_closure()))
 }
 /// `Lean.Html.Syntax.instInhabitedTextCommentsView.default`.
+#[lean_obj::lean_export("Lean.Html.Syntax.instInhabitedTextCommentsView.default")]
 pub fn lean_html_syntax_inst_inhabited_text_comments_view_default() -> lean_types::lean::data::html::syntax::TextCommentsView {
     <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value()
 }
 /// `Lean.Html.Syntax.instInhabitedTextCommentsView`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Html.Syntax.instInhabitedTextCommentsView")]
 pub fn lean_html_syntax_inst_inhabited_text_comments_view() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         <lean_types::lean::data::html::syntax::TextCommentsView as Inhabited>::default_value())
 }
 /// `Lean.Html.Syntax.instReprTextCommentsView.repr`.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprTextCommentsView.repr", boxed, red_arg(x0))]
 pub fn lean_html_syntax_inst_repr_text_comments_view_repr(x: lean_types::lean::data::html::syntax::TextCommentsView,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -77,6 +86,7 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_repr_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instReprTextCommentsView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprTextCommentsView")]
 pub fn lean_html_syntax_inst_repr_text_comments_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_text_comments_view_closure()))
@@ -86,6 +96,7 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_beq_val_attr_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instBEqValAttrView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqValAttrView")]
 pub fn lean_html_syntax_inst_beq_val_attr_view() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_beq_val_attr_view_closure()))
@@ -95,20 +106,34 @@ lean_obj::import! {
     pap fn lean_html_syntax_inst_repr_val_attr_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instReprValAttrView_repr___boxed" / 2;
 }
 /// `Lean.Html.Syntax.instReprValAttrView`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprValAttrView")]
 pub fn lean_html_syntax_inst_repr_val_attr_view() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ValAttrView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::ValAttrView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::ValAttrView>>::mk(
         lean_obj::Value::into_obj(lean_html_syntax_inst_repr_val_attr_view_closure()))
 }
 /// `Lean.Html.Syntax.instInhabitedInterpView`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instInhabitedInterpView",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "bool")
+)]
 pub fn lean_html_syntax_inst_inhabited_interp_view<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTINHABITEDINTERPVIEW_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Html.Syntax.instBEqAttrValView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrValView")]
 pub fn lean_html_syntax_inst_beq_attr_val_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVALVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instBEqAttrValView.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instBEqAttrValView.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::data::html::syntax::AttrValView", x1 = "&lean_types::lean::data::html::syntax::AttrValView")
+)]
 pub fn lean_html_syntax_inst_beq_attr_val_view_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -125,10 +150,16 @@ pub fn lean_html_syntax_inst_beq_attr_val_view_beq<A1: lean_obj::Value, A2: lean
         x_10 } } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Html.Syntax.instBEqAttrView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqAttrView")]
 pub fn lean_html_syntax_inst_beq_attr_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQATTRVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instBEqAttrView.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instBEqAttrView.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::data::html::syntax::AttrView", x1 = "&lean_types::lean::data::html::syntax::AttrView")
+)]
 pub fn lean_html_syntax_inst_beq_attr_view_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
@@ -156,10 +187,16 @@ pub fn lean_html_syntax_inst_beq_attr_view_beq<A1: lean_obj::Value, A2: lean_obj
         "a constructor the case lists") }) != 0
 }
 /// `Lean.Html.Syntax.instBEqContentItemView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqContentItemView")]
 pub fn lean_html_syntax_inst_beq_content_item_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTBEQCONTENTITEMVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instBEqContentItemView.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instBEqContentItemView.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::data::html::syntax::ContentItemView", x1 = "&lean_types::lean::data::html::syntax::ContentItemView")
+)]
 pub fn lean_html_syntax_inst_beq_content_item_view_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -188,6 +225,7 @@ pub fn lean_html_syntax_inst_beq_content_item_view_beq<A1: lean_obj::Value, A2: 
         "a constructor the case lists") }) != 0
 }
 /// `Lean.Html.Syntax.instBEqInterpView`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Html.Syntax.instBEqInterpView", boxed, types(x0 = "bool"))]
 pub fn lean_html_syntax_inst_beq_interp_view<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -196,10 +234,16 @@ pub fn lean_html_syntax_inst_beq_interp_view<A1: lean_types::BoxedScalar>(x_1: A
     x_3
 }
 /// `Lean.Html.Syntax.instReprAttrValView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrValView")]
 pub fn lean_html_syntax_inst_repr_attr_val_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instReprAttrValView.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instReprAttrValView.repr",
+    boxed,
+    types(x0 = "lean_types::lean::data::html::syntax::AttrValView", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_html_syntax_inst_repr_attr_val_view_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -267,10 +311,16 @@ pub fn lean_html_syntax_inst_repr_attr_val_view_repr<A1: lean_obj::Value, A2: le
         "a constructor the case lists") }
 }
 /// `Lean.Html.Syntax.instReprAttrView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprAttrView")]
 pub fn lean_html_syntax_inst_repr_attr_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instReprAttrView.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instReprAttrView.repr",
+    boxed,
+    types(x0 = "lean_types::lean::data::html::syntax::AttrView", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_html_syntax_inst_repr_attr_view_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -365,10 +415,16 @@ pub fn lean_html_syntax_inst_repr_attr_view_repr<A1: lean_obj::Value, A2: lean_o
         "a constructor the case lists") }
 }
 /// `Lean.Html.Syntax.instReprContentItemView`, from its IR.
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprContentItemView")]
 pub fn lean_html_syntax_inst_repr_content_item_view() -> lean_obj::Obj {
     K_L_LEAN_HTML_SYNTAX_INSTREPRCONTENTITEMVIEW.get().clone()
 }
 /// `Lean.Html.Syntax.instReprContentItemView.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instReprContentItemView.repr",
+    boxed,
+    types(x0 = "lean_types::lean::data::html::syntax::ContentItemView", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_html_syntax_inst_repr_content_item_view_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -478,6 +534,7 @@ pub fn lean_html_syntax_inst_repr_content_item_view_repr<A1: lean_obj::Value, A2
         "a constructor the case lists") }
 }
 /// `Lean.Html.Syntax.instReprInterpView`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Html.Syntax.instReprInterpView", boxed, types(x0 = "bool"))]
 pub fn lean_html_syntax_inst_repr_interp_view<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -486,6 +543,10 @@ pub fn lean_html_syntax_inst_repr_interp_view<A1: lean_types::BoxedScalar>(x_1: 
     x_3
 }
 /// `Lean.Html.Syntax.instReprValAttrView.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.instReprValAttrView.repr._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_html_syntax_inst_repr_val_attr_view_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -566,6 +627,10 @@ pub fn lean_html_syntax_inst_repr_val_attr_view_repr_red_arg<A1: lean_obj::Value
     x_42
 }
 /// `Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -607,6 +672,10 @@ pub fn array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0<A
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_tag_view_repr_spec_0_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -672,6 +741,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_htm
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -711,6 +784,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_htm
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -750,6 +827,11 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_
         "a constructor the case lists") }
 }
 /// `Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn sum_repr_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

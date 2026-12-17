@@ -36,6 +36,7 @@ fn get_bool_q(opts: &Options, k: &Name) -> Option<bool> {
 }
 /// `checkTraceOption inherited opts cls`: `trace.cls` set, or inherited from a set ancestor
 /// through classes registered as inherited.
+#[lean_obj::lean_export("Lean.checkTraceOption", boxed)]
 pub fn check_trace_option(inherited: &HashSet<Name>, opts: &Options, cls: Name) -> bool {
     if !opts.has_trace() {
         return false;
@@ -45,6 +46,7 @@ pub fn check_trace_option(inherited: &HashSet<Name>, opts: &Options, cls: Name) 
 
 /// `checkTraceOption.go opt`: `opts.get? opt`, else for `.str parent _` whether it is inherited and
 /// its parent is enabled, else false.
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.checkTraceOption.go", boxed)]
 pub fn check_trace_option_go(inherited: &HashSet<Name>, opts: &Options, opt: &Name) -> bool {
     let mut opt = opt.clone();
     loop {
@@ -63,6 +65,7 @@ pub fn check_trace_option_go(inherited: &HashSet<Name>, opts: &Options, opt: &Na
 }
 /// `trace.profiler.isExporting opts`: profiler data kept for `trace.profiler.output` or
 /// `trace.profiler.serve`.
+#[lean_obj::lean_export("Lean.trace.profiler.isExporting", boxed)]
 pub fn profiler_is_exporting(opts: &Options) -> bool {
     let output = matches!(
         crate::data::data::options::find_q(opts, PROFILER_OUTPUT.get())
@@ -73,6 +76,7 @@ pub fn profiler_is_exporting(opts: &Options) -> bool {
     output || get_bool(opts, PROFILER_SERVE.get(), false)
 }
 /// `trace.profiler.threshold.unitAdjusted o`: heartbeats, or milliseconds as seconds.
+#[lean_obj::lean_export("Lean.trace.profiler.threshold.unitAdjusted", boxed)]
 pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
     let t = get_nat(o, PROFILER_THRESHOLD.get(), 10);
     let t = match t.to_u64() {
@@ -91,6 +95,7 @@ pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
 }
 /// `registerTraceClass traceClassName inherited ref`: the `trace.*` option, and the class among
 /// the inherited ones when asked.
+#[lean_obj::lean_export("Lean.registerTraceClass", io, boxed, types(ret = "()"))]
 pub fn register_trace_class(
     trace_class_name: Name,
     inherited: bool,
@@ -124,6 +129,11 @@ pub fn register_trace_class(
 
 /// `builtin_initialize inheritedTraceOptions : IO.Ref (Std.HashSet Name) ← IO.mkRef ∅`: its
 /// `initFn` (`∅` is `emptyWithCapacity 8`, 16 buckets).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_inherited_trace_options() -> Result<Obj, IoError> {
     let empty = lean_containers::hash_map::raw::empty(8);
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)
@@ -143,6 +153,11 @@ fn profiler_option(parts: &[&str]) -> (Name, Name) {
 }
 
 /// `register_builtin_option trace.profiler : Bool`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler() -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&[]);
     crate::data::data::options::register_builtin_bool_option(
@@ -154,6 +169,11 @@ pub fn init_fn_trace_profiler() -> Result<lean_types::lean::data::options::Optio
 }
 
 /// `register_builtin_option trace.profiler.threshold : Nat`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler_threshold()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&["threshold"]);
@@ -166,6 +186,11 @@ pub fn init_fn_trace_profiler_threshold()
 }
 
 /// `register_builtin_option trace.profiler.useHeartbeats : Bool`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler_use_heartbeats()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&["useHeartbeats"]);
@@ -178,6 +203,11 @@ pub fn init_fn_trace_profiler_use_heartbeats()
 }
 
 /// `register_builtin_option trace.profiler.output : String`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler_output()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&["output"]);
@@ -190,6 +220,11 @@ pub fn init_fn_trace_profiler_output()
 }
 
 /// `register_builtin_option trace.profiler.serve : Bool`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler_serve()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&["serve"]);
@@ -202,6 +237,11 @@ pub fn init_fn_trace_profiler_serve()
 }
 
 /// `register_builtin_option trace.profiler.output.pp : Bool`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_profiler_output_pp()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     let (n, r) = profiler_option(&["output", "pp"]);
@@ -215,6 +255,12 @@ pub fn init_fn_trace_profiler_output_pp()
 
 /// `builtin_initialize registerTraceClass `debug`: its `initFn` (`ref := decl_name%`, the
 /// `initFn`'s own hygienic name, multi-threaded as the registration keeps it).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_debug_trace_class() -> Result<Obj, IoError> {
     let mut r = Name::str(Name::anonymous(), LString::new("_private"));
     for p in ["Lean", "Util", "Trace"] {
@@ -363,6 +409,7 @@ fn traces_to_array(t: &Traces) -> Vec<TraceElem> {
 }
 
 /// `Lean.getTraces`: `(·.traces) <$> getTraceState`.
+#[lean_obj::lean_export("Lean.getTraces", erased = [0], red_arg(x1, x2))]
 pub fn get_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> Obj {
     let d = Dict::new(&inst_monad);
     let x = inst_trace.get_trace_state().clone();
@@ -372,6 +419,7 @@ pub fn get_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> Obj {
 }
 
 /// `Lean.modifyTraces f`: `modifyTraceState fun s => { s with traces := f s.traces }`.
+#[lean_obj::lean_export("Lean.modifyTraces", erased = [0], red_arg(x1, x2))]
 pub fn modify_traces(inst_trace: MonadTrace<Obj>, f: Obj) -> Obj {
     let g = traces_fn(vec![f], |c, t| {
         Traces::from_obj(Closure::cast_ref(&c[0]).apply1(t.into_obj()))
@@ -380,12 +428,14 @@ pub fn modify_traces(inst_trace: MonadTrace<Obj>, f: Obj) -> Obj {
 }
 
 /// `Lean.setTraceState s`: `modifyTraceState fun _ => s`.
+#[lean_obj::lean_export("Lean.setTraceState", erased = [0], red_arg(x1, x2))]
 pub fn set_trace_state(inst_trace: MonadTrace<Obj>, s: TraceState) -> Obj {
     let g = Closure::from_fn_with(vec![s.into_obj()], 1, |c, _| c[0].clone()).into_obj();
     modify_trace_state(inst_trace.as_obj(), g)
 }
 
 /// `Lean.resetTraceState`: `modifyTraceState fun _ => {}`.
+#[lean_obj::lean_export("Lean.resetTraceState", erased = [0], red_arg(x1))]
 pub fn reset_trace_state(inst_trace: MonadTrace<Obj>) -> Obj {
     let g = crate::data::data::lsp::closure_fn(1, |_| TraceState::mk(0, empty_traces()).into_obj())
         .into_obj();
@@ -393,6 +443,7 @@ pub fn reset_trace_state(inst_trace: MonadTrace<Obj>) -> Obj {
 }
 
 /// `getResetTraces`: the traces, and an empty trace array in their place (the thread id kept).
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.getResetTraces", erased = [0], red_arg(x1, x2))]
 pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> Obj {
     let d = Dict::new(&inst_monad);
     // `getTraces` (`(·.traces) <$> getTraceState`) fused into the continuation.
@@ -409,6 +460,7 @@ pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> 
 
 /// `Lean.isTracingEnabledFor cls`: `checkTraceOption (← getInheritedTraceOptions)
 /// (← getOptionsUnrestricted) cls`.
+#[lean_obj::lean_export("Lean.isTracingEnabledFor", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn is_tracing_enabled_for(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -444,6 +496,12 @@ pub fn is_tracing_enabled_for(
 
 /// `isTracingEnabledForExport opts cls` (`lean_is_trace_class_enabled`): `checkTraceOption`'s fast
 /// path before reading `inheritedTraceOptions`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.isTracingEnabledForExport",
+    symbol = "lean_is_trace_class_enabled",
+    world,
+    boxed
+)]
 pub fn is_tracing_enabled_for_export(opts: Options, cls: Name) -> bool {
     if !opts.has_trace() {
         return false;
@@ -484,6 +542,7 @@ fn get_ref(inst_ref: &Obj) -> Obj {
 }
 
 /// `Lean.addRawTrace msg`: the message, with its context, at the current reference.
+#[lean_obj::lean_export("Lean.addRawTrace", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn add_raw_trace(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -510,6 +569,7 @@ fn trace_data(cls: Name, collapsed: bool, tag: LString) -> TraceData {
 
 /// `Lean.addTrace cls msg`: the message, with its context, as a trace node of `cls` at the current
 /// reference.
+#[lean_obj::lean_export("Lean.addTrace", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn add_trace(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -539,6 +599,7 @@ pub fn add_trace(
 }
 
 /// `Lean.trace cls msg`: `addTrace cls (msg ())` when `cls` is enabled.
+#[lean_obj::lean_export("Lean.trace", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
 pub fn trace(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -577,6 +638,7 @@ pub fn trace(
 }
 
 /// `Lean.traceM cls mkMsg`: `addTrace cls (← mkMsg)` when `cls` is enabled.
+#[lean_obj::lean_export("Lean.traceM", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
 pub fn trace_m(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -624,6 +686,7 @@ pub fn trace_m(
 
 /// `addTraceNode oldTraces data ref msg`: at `ref` (`Lean.withRef`), the node of `data` over `msg`
 /// and the traces collected since, with its context, after `oldTraces`.
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.addTraceNode", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
 pub fn add_trace_node(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -710,6 +773,7 @@ fn float_of_nat(n: &Nat) -> f64 {
 
 /// `withStartStop opts act`: the action's value and its start and stop times (heartbeats, or
 /// seconds of `IO.monoNanosNow`), as `(a, start, stop)`.
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.withStartStop", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn with_start_stop(
     inst_monad: Monad<Obj>,
     inst_lift: MonadLiftT<Obj, Obj>,
@@ -843,6 +907,7 @@ fn restore_traces(d: &Dict, inst_trace: &Obj, always: &Obj, old_traces: Obj, res
 /// re-raised; without one when the class is disabled and the action stayed below the profiler's
 /// threshold.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback", erased = [0, 1, 6], boxed, red_arg(x2, x3, x4, x5, x7, x8, x9, x10, x11, x12 borrowed, x13, x14, x15, x16), red_arg_boxed)]
 pub fn with_trace_node_post_callback(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -936,6 +1001,7 @@ pub fn with_trace_node_post_callback(
 /// `withTraceNodeBefore.postCallback opts clsEnabled oldTraces ref msg resStartStop`: as
 /// `withTraceNode.postCallback`, with the message made before the action ran.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.withTraceNodeBefore.postCallback", erased = [0, 1, 4], boxed, red_arg(x2, x3, x5, x6, x7, x8, x9, x10, x11, x12 borrowed, x13, x14, x15, x16, x17), red_arg_boxed)]
 pub fn with_trace_node_before_post_callback(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1100,6 +1166,7 @@ fn with_trace_node_head(
 /// `Lean.withTraceNode cls msg k collapsed tag`: `k` logged as a trace node of `cls`, its message
 /// made from its result afterwards (`postCallback`), timed when profiling.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.withTraceNode", erased = [0, 1, 7], boxed, red_arg(x2, x3, x4, x5, x6, x8, x9, x10, x11, x12, x13, x14, x15), red_arg_boxed)]
 pub fn with_trace_node(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1182,6 +1249,7 @@ pub fn with_trace_node(
 /// `Lean.withTraceNode' cls k collapsed tag`: `withTraceNode` of a computation that makes its own
 /// message (`.ok (_, msg)`), or the exception's message.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.withTraceNode'", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12), red_arg_boxed)]
 pub fn with_trace_node_prime(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1232,6 +1300,7 @@ pub fn with_trace_node_prime(
 /// `Lean.withTraceNodeBefore cls msg k collapsed tag`: as `withTraceNode`, with the message made
 /// (in its context, at the current reference) before `k` runs.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.withTraceNodeBefore", erased = [0, 1, 4], boxed, red_arg(x2, x3, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15), red_arg_boxed)]
 pub fn with_trace_node_before(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1344,6 +1413,7 @@ pub fn with_trace_node_before(
 
 /// `Lean.printTraces`: each trace's message, formatted, printed on its own line (`IO.println`,
 /// both lifted into the monad).
+#[lean_obj::lean_export("Lean.printTraces", erased = [0], red_arg(x1, x2, x3))]
 pub fn print_traces(
     inst_monad: Monad<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1426,6 +1496,7 @@ fn hash_map_to_array(m: &Obj) -> Vec<Obj> {
 /// `Lean.addTraceAsMessages`: the collected traces (taken out of the state) logged as information
 /// messages, one per source range (`trace` nodes in a synthetic root, in order of their start
 /// positions); nothing while the profile is exported.
+#[lean_obj::lean_export("Lean.addTraceAsMessages", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn add_trace_as_messages(
     inst_options: MonadOptions<Obj>,
     inst_monad: Monad<Obj>,
@@ -1603,6 +1674,7 @@ pub fn add_trace_as_messages(
 }
 
 /// `instance [MonadLift m n] [MonadTrace m] : MonadTrace n`: each operation lifted.
+#[lean_obj::lean_export("Lean.instMonadTraceOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_trace_of_monad_lift(
     inst_lift: MonadLift<Obj>,
     inst_trace: MonadTrace<Obj>,
@@ -1624,11 +1696,13 @@ pub fn inst_monad_trace_of_monad_lift(
 }
 
 /// `instance : MonadAlwaysExcept ε (EIO ε)`.
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptEIO", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_always_except_eio() -> MonadAlwaysExcept<Obj> {
     MonadAlwaysExcept::from_obj(inst_monad_except_of_eio())
 }
 
 /// `instance [MonadAlwaysExcept ε m] : MonadAlwaysExcept ε (StateT σ m)`.
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptStateT", erased = [0, 2, 3], red_arg(x1, x4))]
 pub fn inst_monad_always_except_state_t(
     inst_monad: Monad<Obj>,
     always: MonadAlwaysExcept<Obj>,
@@ -1641,6 +1715,7 @@ pub fn inst_monad_always_except_state_t(
 }
 
 /// `instance [MonadAlwaysExcept ε m] : MonadAlwaysExcept ε (StateRefT' ω σ m)`.
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptStateRefT'", erased = [0, 1, 2, 3], red_arg(x4))]
 pub fn inst_monad_always_except_state_ref_t_prime(
     always: MonadAlwaysExcept<Obj>,
 ) -> MonadAlwaysExcept<Obj> {
@@ -1652,6 +1727,7 @@ pub fn inst_monad_always_except_state_ref_t_prime(
 }
 
 /// `instance [MonadAlwaysExcept ε m] : MonadAlwaysExcept ε (ReaderT ρ m)`.
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptReaderT", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad_always_except_reader_t(always: MonadAlwaysExcept<Obj>) -> MonadAlwaysExcept<Obj> {
     let always = always.into_obj();
     MonadAlwaysExcept::mk(MonadExceptOf::mk(
@@ -1662,6 +1738,7 @@ pub fn inst_monad_always_except_reader_t(always: MonadAlwaysExcept<Obj>) -> Mona
 
 /// `instance [MonadAlwaysExcept ε m] [STWorld ω m] [BEq α] [Hashable α] : MonadAlwaysExcept ε
 /// (MonadCacheT α β m)`.
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptMonadCacheT", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn inst_monad_always_except_monad_cache_t(
     always: MonadAlwaysExcept<Obj>,
     inst_world: STWorld<Obj>,
@@ -1677,16 +1754,19 @@ pub fn inst_monad_always_except_monad_cache_t(
 }
 
 /// `bombEmoji`.
+#[lean_obj::lean_export("Lean.bombEmoji")]
 pub fn bomb_emoji() -> LString {
     LString::new("💥️")
 }
 
 /// `checkEmoji`.
+#[lean_obj::lean_export("Lean.checkEmoji")]
 pub fn check_emoji() -> LString {
     LString::new("✅️")
 }
 
 /// `crossEmoji`.
+#[lean_obj::lean_export("Lean.crossEmoji")]
 pub fn cross_emoji() -> LString {
     LString::new("❌️")
 }
@@ -1706,6 +1786,7 @@ fn except_ok(res: &Obj) -> Option<Obj> {
 }
 
 /// `instance : ExceptToTraceResult ε Bool`: `.error`, `.ok true` a success, `.ok false` a failure.
+#[lean_obj::lean_export("Lean.instExceptToTraceResultBool", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_except_to_trace_result_bool() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1716,6 +1797,7 @@ pub fn inst_except_to_trace_result_bool() -> ExceptToTraceResult<Obj, Obj> {
 
 /// `instance : ExceptToTraceResult ε (Option α)`: `.error`, `.ok (some _)` a success, `.ok none` a
 /// failure.
+#[lean_obj::lean_export("Lean.instExceptToTraceResultOption", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn inst_except_to_trace_result_option() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1726,6 +1808,7 @@ pub fn inst_except_to_trace_result_option() -> ExceptToTraceResult<Obj, Obj> {
 
 /// `instance : ExceptToTraceResult ε Expr`: `.error`, `.ok e` a failure when `e` has a synthetic
 /// sorry, else a success.
+#[lean_obj::lean_export("Lean.instExceptToTraceResultExpr", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_except_to_trace_result_expr() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1742,6 +1825,7 @@ pub fn inst_except_to_trace_result_expr() -> ExceptToTraceResult<Obj, Obj> {
 }
 
 /// `instance (priority := low) : ExceptToTraceResult ε α`: `.error`, else a success.
+#[lean_obj::lean_export("Lean.instExceptToTraceResult", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn inst_except_to_trace_result() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1750,6 +1834,7 @@ pub fn inst_except_to_trace_result() -> ExceptToTraceResult<Obj, Obj> {
 }
 
 /// `Lean.Except.toTraceResult e`: the instance's `toTraceResult e`.
+#[lean_obj::lean_export("Lean.Except.toTraceResult", erased = [0, 1], boxed, red_arg(x2, x3), red_arg_boxed, ret_repr = u8)]
 pub fn except_to_trace_result(
     inst: ExceptToTraceResult<Obj, Obj>,
     e: lean_types::init::prelude::Except<Obj, Obj>,
@@ -1837,6 +1922,7 @@ fn quote_name(n: Name) -> Syntax {
 /// `expandTraceMacro id s` (private, `trace[id] s`'s expansion): the message (`m! s` for an
 /// interpolated string, else `(s : MessageData)`) and
 /// `do let cls := `id; if (← Lean.isTracingEnabledFor cls) then Lean.addTrace cls msg`.
+#[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.expandTraceMacro", boxed)]
 pub fn expand_trace_macro(
     id: &Syntax,
     s: Syntax,
@@ -1996,7 +2082,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_monadtrace_getinheritedtraceoptions_autoparam "Lean.MonadTrace.getInheritedTraceOptions._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MonadTrace.getInheritedTraceOptions._autoParam")] pub c_l_lean_monadtrace_getinheritedtraceoptions_autoparam "Lean.MonadTrace.getInheritedTraceOptions._autoParam" = {
         let v1219_x_1 = boxed(0);
         let v1218_x_1 = s("get");
         let v1218_x_2 = s("inheritedTraceOptions");
@@ -2067,7 +2153,7 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_registertraceclass_auto_1 "Lean.registerTraceClass._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerTraceClass._auto_1")] pub c_l_lean_registertraceclass_auto_1 "Lean.registerTraceClass._auto_1" = {
         let v1653_x_1 = s("decl_name%");
         let v1654_x_1 = f_l_lean_mkatom(v1653_x_1.clone());
         let v1654_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();

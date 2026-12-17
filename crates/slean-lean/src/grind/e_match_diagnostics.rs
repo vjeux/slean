@@ -447,6 +447,7 @@ pub fn mk_ematch_diag_messages(
 }
 
 /// `mkEMatchDiagMessages`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchDiagMessages", boxed)]
 pub fn entry_mk_ematch_diag_messages(
     m: &mut MetaM<'_>,
     trace: &Obj,
@@ -463,6 +464,9 @@ pub fn entry_mk_ematch_diag_messages(
 
 /// `instInhabitedFloat` boxed: the constant `mkBranchingMessages`' `get!` panic specialization
 /// returns (its `_boxed_const_1`).
+#[lean_obj::lean_export(
+    "panic._at_.Std.DHashMap.Internal.AssocList.get!._at_.Std.DHashMap.Internal.Raw₀.Const.get!._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_0.spec_0.spec_4._boxed_const_1"
+)]
 pub fn branching_messages_panic_default() -> lean_obj::Obj {
     use lean_obj::ffi::IntoBoxed as _;
     0.0f64.into_boxed()

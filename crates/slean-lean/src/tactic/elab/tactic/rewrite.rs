@@ -499,6 +499,7 @@ pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteTarget", boxed)]
     pub fn rewrite_target(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -509,6 +510,7 @@ pub mod exports {
         super::rewrite_target(t, &stx, symm, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteLocalDecl", boxed)]
     pub fn rewrite_local_decl(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -520,6 +522,7 @@ pub mod exports {
         super::rewrite_local_decl(t, &stx, symm, &fvar_id, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.foldRWRulesSeq", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn fold_rw_rules_seq(
         t: &mut TacticM<'_>,
         token: Syntax,
@@ -535,6 +538,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.withRWRulesSeq", boxed)]
     pub fn with_rw_rules_seq(
         t: &mut TacticM<'_>,
         token: Syntax,
@@ -550,6 +554,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabRewrite", boxed)]
     pub fn elab_rewrite(
         t: &mut TacticM<'_>,
         mvar_id: MVarId,
@@ -562,6 +567,7 @@ pub mod exports {
         super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteLocalDeclCore", boxed)]
     pub fn rewrite_local_decl_core(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -573,6 +579,7 @@ pub mod exports {
         super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.finishElabRewrite", boxed)]
     pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
         crate::tactic::init_ports();
         super::finish_elab_rewrite(m, r)
@@ -585,6 +592,7 @@ pub mod exports {
         range = "71:48-78:91",
         selection = "71:52-71:66"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRewriteSeq", boxed)]
     pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rewrite_seq(t, stx)
@@ -600,7 +608,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig" = {
         let v2071_x_1 = boxed(0);
         let v2077_x_1 = s("Config");
         let v2077_x_2 = s("Rewrite");

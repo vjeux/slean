@@ -94,12 +94,14 @@ fn is_auto(env: &LeanEnvironment, decl: &Name) -> bool {
 }
 /// `isAutoDeclOrPrivate_Internal decl`: a name the elaborator generates (hygienic, internal,
 /// reserved, or an auxiliary of a constructor, inductive or lattice-theoretic predicate).
+#[lean_obj::lean_export("Lean.isAutoDeclOrPrivate_Internal", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn is_auto_decl_or_private_internal(m: &mut CoreM<'_>, decl: Name) -> Result<bool, Exception> {
     let env = m.with_state(|s| s.env().clone());
     Ok(is_auto(&env, &decl))
 }
 
 /// `isNamespaceName n`: a string name on string components only.
+#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.isNamespaceName", boxed)]
 pub fn is_namespace_name(n: &Name) -> bool {
     match n.view() {
         NameView::Str { pre, .. } => match pre.view() {
@@ -111,6 +113,7 @@ pub fn is_namespace_name(n: &Name) -> bool {
 }
 /// `registerNamePrefixes env name`: each string prefix of the user-facing name registered as a
 /// namespace, unless the last component starts with `_`.
+#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.registerNamePrefixes")]
 pub fn register_name_prefixes(env: LeanEnvironment, name: Name) -> LeanEnvironment {
     let name = crate::core::private_name::private_to_user_name(name);
     let NameView::Str { str: s, .. } = name.view() else {
@@ -136,6 +139,7 @@ pub fn register_name_prefixes(env: LeanEnvironment, name: Name) -> LeanEnvironme
 
 /// `List.elem s l` at `isAutoDeclOrPrivate_Internal` (its `String` specialization, Init's
 /// `List.elem` with `String.decEq`): whether `l` contains `s`.
+#[lean_obj::lean_export("List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0", boxed)]
 pub fn list_elem_string(s: &lean_obj::Obj, l: &lean_obj::Obj) -> u8 {
     use lean_obj::Value as _;
     use lean_types::ListApi as _;

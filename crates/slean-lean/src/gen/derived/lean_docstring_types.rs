@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_doc_inst_beq_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqMathMode_beq___boxed" / 2;
 }
 /// `Lean.Doc.instBEqMathMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.instBEqMathMode")]
 pub fn lean_doc_inst_beq_math_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_beq_math_mode_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_doc_inst_hashable_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instHashableMathMode_hash___boxed" / 1;
 }
 /// `Lean.Doc.instHashableMathMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.instHashableMathMode")]
 pub fn lean_doc_inst_hashable_math_mode() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_hashable_math_mode_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_doc_inst_ord_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instOrdMathMode_ord___boxed" / 2;
 }
 /// `Lean.Doc.instOrdMathMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.instOrdMathMode")]
 pub fn lean_doc_inst_ord_math_mode() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_ord_math_mode_closure()))
@@ -40,61 +43,73 @@ lean_obj::import! {
     pap fn lean_doc_inst_repr_math_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprMathMode_repr___boxed" / 2;
 }
 /// `Lean.Doc.instReprMathMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.instReprMathMode")]
 pub fn lean_doc_inst_repr_math_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::types::MathMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_repr_math_mode_closure()))
 }
 /// `Lean.Doc.instInhabitedBlock`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_block() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedBlock.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock.default", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_block_default() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedDescItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_desc_item() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedDescItem.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem.default", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_desc_item_default() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedInline`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedInline", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_inline() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedInline.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedInline.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_inline_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedPart`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedPart", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_part() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.Doc.instInhabitedPart.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedPart.default", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_part_default() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.Doc.instInhabitedListItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_list_item() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedListItem.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_doc_inst_inhabited_list_item_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instBEqBlock`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqBlock", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -103,6 +118,7 @@ pub fn lean_doc_inst_beq_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3
     x_5
 }
 /// `Lean.Doc.instBEqBlock.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqBlock.beq", erased = [0, 1], boxed, types(x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x4 = "lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>", x5 = "lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_block_beq<A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(
         x_3: A3, x_4: A4, x_5: A5, x_6: A6) -> bool {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -113,6 +129,11 @@ pub fn lean_doc_inst_beq_block_beq<A3: lean_obj::Value, A4: lean_obj::Value, A5:
     (x_7) != 0
 }
 /// `Lean.Doc.instBEqBlock.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instBEqBlock.beq._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_beq_block_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: A4) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -230,6 +251,7 @@ pub fn lean_doc_inst_beq_block_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Va
         "a constructor the case lists") }
 }
 /// `Lean.Doc.instBEqDescItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqDescItem", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -238,6 +260,7 @@ pub fn lean_doc_inst_beq_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_3
     x_5
 }
 /// `Lean.Doc.instBEqInline`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqInline", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instbeqinline_beq_boxed_2(lean_obj::Obj::boxed(0),
@@ -245,6 +268,7 @@ pub fn lean_doc_inst_beq_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     x_3
 }
 /// `Lean.Doc.instBEqListItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqListItem", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instbeqlistitem_beq_boxed_2(lean_obj::Obj::boxed(0),
@@ -252,6 +276,7 @@ pub fn lean_doc_inst_beq_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Ob
     x_3
 }
 /// `Lean.Doc.instBEqListItem.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqListItem.beq", erased = [0], boxed, types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x2 = "&lean_types::lean::doc_string::types::ListItem<lean_obj::Obj>", x3 = "&lean_types::lean::doc_string::types::ListItem<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_list_item_beq<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_3: &A3,
         x_4: &A4) -> bool {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -261,6 +286,11 @@ pub fn lean_doc_inst_beq_list_item_beq<A2: lean_obj::Value, A3: lean_obj::Value,
     (x_5) != 0
 }
 /// `Lean.Doc.instBEqListItem.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instBEqListItem.beq._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj")
+)]
 pub fn lean_doc_inst_beq_list_item_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1,
         x_2: &A2, x_3: &A3) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -278,6 +308,7 @@ pub fn lean_doc_inst_beq_list_item_beq_red_arg<A1: lean_obj::Value, A2: lean_obj
         x_4.clone()); x_7 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instBEqPart`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqPart", erased = [0, 1, 2], red_arg(x3, x4, x5), types(x3 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x4 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x5 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_4: A4, x_5: A5,
         x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -288,6 +319,7 @@ pub fn lean_doc_inst_beq_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean
     x_7
 }
 /// `Lean.Doc.instBEqPart.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instBEqPart.beq", erased = [0, 1, 2], boxed, types(x3 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x4 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x5 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x6 = "lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>", x7 = "lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>"))]
 pub fn lean_doc_inst_beq_part_beq<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value>(x_4: A4, x_5: A5, x_6: A6, x_7: A7, x_8: A8) -> bool {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -300,6 +332,11 @@ pub fn lean_doc_inst_beq_part_beq<A4: lean_obj::Value, A5: lean_obj::Value, A6: 
     (x_9) != 0
 }
 /// `Lean.Doc.instBEqPart.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instBEqPart.beq._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_beq_part_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value, A5: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: A4, x_5: A5) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -370,6 +407,7 @@ pub fn lean_doc_inst_beq_part_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Val
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instOrdBlock`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdBlock", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x3 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -378,6 +416,7 @@ pub fn lean_doc_inst_ord_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3
     x_5
 }
 /// `Lean.Doc.instOrdBlock.ord`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdBlock.ord", erased = [0, 1], boxed, ret_repr = u8, types(x2 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x3 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x4 = "lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>", x5 = "lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_block_ord<A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(
         x_3: A3, x_4: A4, x_5: A5, x_6: A6) -> u8 {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -388,6 +427,11 @@ pub fn lean_doc_inst_ord_block_ord<A3: lean_obj::Value, A4: lean_obj::Value, A5:
     x_7
 }
 /// `Lean.Doc.instOrdBlock.ord._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instOrdBlock.ord._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_ord_block_ord_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: A4) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -687,6 +731,7 @@ pub fn lean_doc_inst_ord_block_ord_red_arg<A1: lean_obj::Value, A2: lean_obj::Va
         x_81 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instOrdDescItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdDescItem", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x3 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -695,6 +740,7 @@ pub fn lean_doc_inst_ord_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_3
     x_5
 }
 /// `Lean.Doc.instOrdInline`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdInline", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instordinline_ord_boxed_2(lean_obj::Obj::boxed(0),
@@ -702,6 +748,7 @@ pub fn lean_doc_inst_ord_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     x_3
 }
 /// `Lean.Doc.instOrdListItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdListItem", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instordlistitem_ord_boxed_2(lean_obj::Obj::boxed(0),
@@ -709,6 +756,7 @@ pub fn lean_doc_inst_ord_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Ob
     x_3
 }
 /// `Lean.Doc.instOrdListItem.ord`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdListItem.ord", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, ret_repr = u8, types(x1 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x2 = "&lean_types::lean::doc_string::types::ListItem<lean_obj::Obj>", x3 = "&lean_types::lean::doc_string::types::ListItem<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_list_item_ord<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_3: &A3,
         x_4: &A4) -> u8 {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -720,6 +768,7 @@ pub fn lean_doc_inst_ord_list_item_ord<A2: lean_obj::Value, A3: lean_obj::Value,
     x_5
 }
 /// `Lean.Doc.instOrdPart`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdPart", erased = [0, 1, 2], red_arg(x3, x4, x5), types(x3 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x4 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x5 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_4: A4, x_5: A5,
         x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -730,6 +779,7 @@ pub fn lean_doc_inst_ord_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean
     x_7
 }
 /// `Lean.Doc.instOrdPart.ord`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instOrdPart.ord", erased = [0, 1, 2], boxed, ret_repr = u8, types(x3 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x4 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x5 = "lean_types::init::data::ord::basic::Ord<lean_obj::Obj>", x6 = "lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>", x7 = "lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>"))]
 pub fn lean_doc_inst_ord_part_ord<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value>(x_4: A4, x_5: A5, x_6: A6, x_7: A7, x_8: A8) -> u8 {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -780,6 +830,11 @@ pub fn lean_doc_inst_ord_part_ord<A4: lean_obj::Value, A5: lean_obj::Value, A6: 
     x_9
 }
 /// `Lean.Doc.instOrdPart.ord._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instOrdPart.ord._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_ord_part_ord_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value, A5: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: A4, x_5: A5) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -937,6 +992,7 @@ pub fn lean_doc_inst_ord_part_ord_red_arg<A1: lean_obj::Value, A2: lean_obj::Val
         "a constructor the case lists") } } _ => {  x_24 } } } _ => {  x_23 } }
 }
 /// `Lean.Doc.instReprBlock`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprBlock", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x3 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_doc_inst_repr_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -945,6 +1001,7 @@ pub fn lean_doc_inst_repr_block<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A
     x_5
 }
 /// `Lean.Doc.instReprBlock.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprBlock.repr", erased = [0, 1], boxed, types(x2 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x3 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x4 = "lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>", x5 = "&lean_obj::Nat"))]
 pub fn lean_doc_inst_repr_block_repr<A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(
         x_3: A3, x_4: A4, x_5: A5, x_6: &A6) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -955,6 +1012,11 @@ pub fn lean_doc_inst_repr_block_repr<A3: lean_obj::Value, A4: lean_obj::Value, A
     x_7
 }
 /// `Lean.Doc.instReprBlock.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprBlock.repr._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_block_repr_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: &A4) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1131,6 +1193,7 @@ pub fn lean_doc_inst_repr_block_repr_red_arg<A1: lean_obj::Value, A2: lean_obj::
         "a constructor the case lists") }
 }
 /// `Lean.Doc.instReprDescItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprDescItem", erased = [0, 1], red_arg(x2, x3), types(x2 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x3 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_doc_inst_repr_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_3: A3, x_4: A4) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -1139,6 +1202,7 @@ pub fn lean_doc_inst_repr_desc_item<A3: lean_obj::Value, A4: lean_obj::Value>(x_
     x_5
 }
 /// `Lean.Doc.instReprInline`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprInline", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_doc_inst_repr_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instreprinline_repr_boxed_2(lean_obj::Obj::boxed(0),
@@ -1146,6 +1210,7 @@ pub fn lean_doc_inst_repr_inline<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj 
     x_3
 }
 /// `Lean.Doc.instReprListItem`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprListItem", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_doc_inst_repr_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_doc_instreprlistitem_repr_boxed_2(lean_obj::Obj::boxed(
@@ -1153,6 +1218,7 @@ pub fn lean_doc_inst_repr_list_item<A2: lean_obj::Value>(x_2: A2) -> lean_obj::O
     x_3
 }
 /// `Lean.Doc.instReprListItem.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprListItem.repr", erased = [0], boxed, red_arg(x1, x2), types(x1 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x2 = "lean_types::lean::doc_string::types::ListItem<lean_obj::Obj>", x3 = "&lean_obj::Nat"))]
 pub fn lean_doc_inst_repr_list_item_repr<A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_3: A3,
         _x_4: &A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -1176,6 +1242,7 @@ pub fn lean_doc_inst_repr_list_item_repr<A2: lean_obj::Value, A3: lean_obj::Valu
     x_5
 }
 /// `Lean.Doc.instReprPart`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprPart", erased = [0, 1, 2], red_arg(x3, x4, x5), types(x3 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x4 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x5 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_doc_inst_repr_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_4: A4, x_5: A5,
         x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -1186,6 +1253,7 @@ pub fn lean_doc_inst_repr_part<A4: lean_obj::Value, A5: lean_obj::Value, A6: lea
     x_7
 }
 /// `Lean.Doc.instReprPart.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.instReprPart.repr", erased = [0, 1, 2], boxed, types(x3 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x4 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x5 = "lean_types::init::data::repr::Repr<lean_obj::Obj>", x6 = "lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>", x7 = "&lean_obj::Nat"))]
 pub fn lean_doc_inst_repr_part_repr<A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value>(x_4: A4, x_5: A5, x_6: A6, x_7: A7, x_8: &A8) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -1198,6 +1266,11 @@ pub fn lean_doc_inst_repr_part_repr<A4: lean_obj::Value, A5: lean_obj::Value, A6
     x_9
 }
 /// `Lean.Doc.instReprPart.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprPart.repr._redArg",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "&lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_part_repr_red_arg<A1: lean_obj::Value, A2: lean_obj::Value, A3: lean_obj::Value,
         A4: lean_obj::Value, A5: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3, x_4: A4, _x_5: &A5) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

@@ -665,9 +665,11 @@ pub fn get_method_spec_theorems(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.getMethodSpecsInfo", boxed)]
     pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: Name) -> R<MethodSpecsInfo> {
         super::get_method_specs_info(m, &inst_name)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.getParam", boxed, red_arg(x0, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_param(
         m: &mut CoreM<'_>,
         inst_name: Name,
@@ -675,9 +677,11 @@ pub mod exports {
     ) -> CoreResult<MethodSpecsAttrData> {
         super::get_param(m, &inst_name)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmNameFor")]
     pub fn is_spec_thm_name_for(env: Environment, name: Name) -> lean_types::Option<Name> {
         lean_types::Option::from_option(super::is_spec_thm_name_for(&env, &name))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.rewriteThm", boxed)]
     pub fn rewrite_thm(
         m: &mut MetaM<'_>,
         ctx: lean_types::lean::meta::tactic::simp::types::Context,
@@ -687,12 +691,15 @@ pub mod exports {
     ) -> R<()> {
         super::rewrite_thm(m, ctx, simprocs, &eq_thm_name, &dest_thm_name)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs", boxed)]
     pub fn gen_specs(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
         super::gen_specs(m, &inst_name)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.genSpecs.doRealize", boxed)]
     pub fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
         super::gen_specs_do_realize(m, &inst_name)
     }
+    #[lean_obj::lean_export("Lean.getMethodSpecTheorem", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn get_method_spec_theorem(
         m: &mut MetaM<'_>,
         inst_name: Name,
@@ -702,6 +709,7 @@ pub mod exports {
             super::get_method_spec_theorem(m, &inst_name, op.as_str())?,
         ))
     }
+    #[lean_obj::lean_export("Lean.getMethodSpecTheorems", boxed)]
     pub fn get_method_spec_theorems(
         m: &mut MetaM<'_>,
         inst_name: Name,
@@ -713,6 +721,7 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.mkSpecTheoremName", boxed)]
     pub fn mk_spec_theorem_name(
         env: &Environment,
         inst_name: Name,
@@ -721,9 +730,14 @@ pub mod exports {
     ) -> Name {
         super::mk_spec_theorem_name(env, &inst_name, private_specs, &suffix)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MethodSpecs.0.Lean.startsWithFollowedByNumber",
+        boxed
+    )]
     pub fn starts_with_followed_by_number(s: LString, p: &LString) -> bool {
         super::starts_with_followed_by_number(s.as_str(), p.as_str())
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmLikeSuffix", boxed)]
     pub fn is_spec_thm_like_suffix(field_name: Name, s: LString) -> bool {
         super::is_spec_thm_like_suffix(&field_name, s.as_str())
     }

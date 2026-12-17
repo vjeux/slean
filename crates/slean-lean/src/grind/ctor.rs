@@ -304,6 +304,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
 }
 
 /// `propagateCtor a b`: equal constructor applications `a` and `b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateCtor", boxed)]
 pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let ta = infer_type(meta(g), a.clone())?;
     let a_type = crate::meta::meta_basic::exports::whnf_d(meta(g), ta)?;

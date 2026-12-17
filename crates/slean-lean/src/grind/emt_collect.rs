@@ -620,6 +620,7 @@ fn collect_ground_pattern_q(
 }
 
 /// `EMatchTheoremKind.gen k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.gen", boxed)]
 pub fn ematch_theorem_kind_gen(k: &EMatchTheoremKind) -> bool {
     match k.view() {
         EMatchTheoremKindView::EqLhs { r#gen }
@@ -772,6 +773,7 @@ fn collect_singletons(
 }
 
 /// `mkEMatchTheoremUsingSingletonPatterns origin levelParams proof minPrio symPrios showInfo`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheoremUsingSingletonPatterns", boxed)]
 pub fn mk_ematch_theorem_using_singleton_patterns(
     m: &mut MetaM<'_>,
     origin: Origin,
@@ -828,6 +830,7 @@ pub fn mk_ematch_theorem_using_singleton_patterns(
 /// `mkEMatchTheoremWithKind? origin levelParams proof kind symPrios groundPatterns showInfo
 /// minIndexable`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheoremWithKind?", boxed)]
 pub fn mk_ematch_theorem_with_kind_q(
     m: &mut MetaM<'_>,
     origin: Origin,
@@ -977,6 +980,7 @@ fn _unused(_: Prod<Nat, Nat>, _: HeadIndex) {}
 
 /// `getPatternArgKinds f numArgs` (`NormalizePattern`, EMatchTheorem.lean): how each of the first
 /// `numArgs` arguments of `f` takes part in a pattern.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.getPatternArgKinds", boxed)]
 pub fn get_pattern_arg_kinds(
     m: &mut MetaM<'_>,
     f: Expr,
@@ -1036,6 +1040,7 @@ pub fn get_pattern_arg_kinds(
 
 /// `preprocessPattern pat normalizePattern`: a pattern instantiated, reducible definitions
 /// unfolded, normalized (when asked) and eta-reduced, offsets detected and projections folded.
+#[lean_obj::lean_export("Lean.Meta.Grind.preprocessPattern", boxed)]
 pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool) -> Res<Expr> {
     let pat = m.instantiate_mvars(pat);
     let pat = crate::sym::sym_m::entry_unfold_reducible(m, pat)?;

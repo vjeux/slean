@@ -215,6 +215,7 @@ fn cont_info(m: &DoElabM<'_>) -> ContInfo {
 }
 
 /// `CodeLiveness.lub a b`: the least upper bound of two code livenesses.
+#[lean_obj::lean_export("Lean.Elab.Do.CodeLiveness.lub", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
 pub fn code_liveness_lub(a: CodeLiveness, b: CodeLiveness) -> CodeLiveness {
     match (a, b) {
         (CodeLiveness::Alive, _) => CodeLiveness::Alive,
@@ -226,36 +227,43 @@ pub fn code_liveness_lub(a: CodeLiveness, b: CodeLiveness) -> CodeLiveness {
 }
 
 /// `MutVar.getId`: the raw name of a `mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Do.MutVar.getId", boxed)]
 pub fn mut_var_get_id(mut_var: &MutVar) -> Name {
     get_id(mut_var.ident())
 }
 
 /// `MutVar.mkAliasInfo mutVar id`: the reassignment binding `id` aliases `mutVar`'s base.
+#[lean_obj::lean_export("Lean.Elab.Do.MutVar.mkAliasInfo", boxed)]
 pub fn mut_var_mk_alias_info(mut_var: &MutVar, id: FVarId) -> FVarAliasInfo {
     FVarAliasInfo::mk(mut_var_get_id(mut_var), id, mut_var.base_id().clone())
 }
 
 /// `DoOps.toDoOpsRefImpl`: `unsafeCast`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoOps.toDoOpsRefImpl", boxed)]
 pub fn do_ops_to_do_ops_ref_impl(o: &DoOps) -> Obj {
     o.as_obj().clone()
 }
 
 /// `DoOpsRef.toDoOpsImpl`: `unsafeCast`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoOpsRef.toDoOpsImpl", boxed)]
 pub fn do_ops_ref_to_do_ops_impl(r: &Obj) -> DoOps {
     DoOps::from_obj(r.clone())
 }
 
 /// `ContInfo.toContInfoRefImpl`: `unsafeCast`.
+#[lean_obj::lean_export("Lean.Elab.Do.ContInfo.toContInfoRefImpl", boxed)]
 pub fn cont_info_to_cont_info_ref_impl(m: &ContInfo) -> Obj {
     m.as_obj().clone()
 }
 
 /// `ContInfoRef.toContInfoImpl`: `unsafeCast`.
+#[lean_obj::lean_export("Lean.Elab.Do.ContInfoRef.toContInfoImpl", boxed)]
 pub fn cont_info_ref_to_cont_info_impl(m: &Obj) -> ContInfo {
     ContInfo::from_obj(m.clone())
 }
 
 /// `mkMonadApp resultType`: `m resultType`, by the context's `DoOps`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkMonadApp", boxed)]
 pub fn mk_monad_app(m: &mut DoElabM<'_>, result_type: Expr) -> R<Expr> {
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
@@ -266,16 +274,19 @@ pub fn mk_monad_app(m: &mut DoElabM<'_>, result_type: Expr) -> R<Expr> {
 }
 
 /// `mkPUnit`: the cached `PUnit`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkPUnit", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn mk_p_unit(m: &mut DoElabM<'_>) -> R<Expr> {
     Ok(dm::ctx(m).monad_info().cached_p_unit().clone())
 }
 
 /// `mkPUnitUnit`: the cached `PUnit.unit`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkPUnitUnit", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn mk_p_unit_unit(m: &mut DoElabM<'_>) -> R<Expr> {
     Ok(dm::ctx(m).monad_info().cached_p_unit_unit().clone())
 }
 
 /// `mkPureApp α e`: `pure (α:=α) e`, by the context's `DoOps`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkPureApp", boxed)]
 pub fn mk_pure_app(m: &mut DoElabM<'_>, alpha: Expr, e: Expr) -> R<Expr> {
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
@@ -286,6 +297,7 @@ pub fn mk_pure_app(m: &mut DoElabM<'_>, alpha: Expr, e: Expr) -> R<Expr> {
 }
 
 /// `DoElemCont.mkPure resultType`: a duplicable continuation returning its result with `pure`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.mkPure", boxed, red_arg(x0, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn do_elem_cont_mk_pure(m: &mut TermM<'_>, result_type: Expr) -> R<DoElemCont> {
     let r = crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["r"]))?;
     let r2 = r.clone();
@@ -302,6 +314,12 @@ pub fn do_elem_cont_mk_pure(m: &mut TermM<'_>, result_type: Expr) -> R<DoElemCon
 }
 
 /// `ReturnCont.mkPure resultType`: a return continuation that returns with `pure`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.ReturnCont.mkPure",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn return_cont_mk_pure(_m: &mut TermM<'_>, result_type: Expr) -> R<ReturnCont> {
     let k = do_fn(1, |m, args| {
         let x = Expr::from_obj(args[0].clone());
@@ -312,6 +330,7 @@ pub fn return_cont_mk_pure(_m: &mut TermM<'_>, result_type: Expr) -> R<ReturnCon
 }
 
 /// `mkBindApp α β e k`: `bind (α:=α) (β:=β) e k`, by the context's `DoOps`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkBindApp", boxed)]
 pub fn mk_bind_app(m: &mut DoElabM<'_>, alpha: Expr, beta: Expr, e: Expr, k: Expr) -> R<Expr> {
     let ops = ops(m);
     Ok(Expr::from_obj(dm::run(
@@ -327,6 +346,7 @@ pub fn mk_bind_app(m: &mut DoElabM<'_>, alpha: Expr, beta: Expr, e: Expr, k: Exp
 }
 
 /// `declareMutVar x erased k`: `k` with `x` registered as a `mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) -> R<Obj> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -344,6 +364,7 @@ pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) ->
 }
 
 /// `declareMutVars xs erased k`: `k` with `xs` registered as `mut` variables.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, k: Obj) -> R<Obj> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -374,6 +395,7 @@ pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, 
 }
 
 /// `declareMutVar? mutTk? x erased k`: `declareMutVar` when the `mut` token is present.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_var_q(
     m: &mut DoElabM<'_>,
     mut_tk_q: &LOption<Syntax>,
@@ -391,6 +413,7 @@ pub fn declare_mut_var_q(
 }
 
 /// `declareMutVars? mutTk? xs erased k`: `declareMutVars` when the `mut` token is present.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_vars_q(
     m: &mut DoElabM<'_>,
     mut_tk_q: &LOption<Syntax>,
@@ -408,6 +431,7 @@ pub fn declare_mut_vars_q(
 }
 
 /// `findMutVar? n`: the declared `mut` variable of raw name `n`.
+#[lean_obj::lean_export("Lean.Elab.Do.findMutVar?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn find_mut_var_q(m: &mut DoElabM<'_>, n: &Name) -> R<LOption<MutVar>> {
     Ok(LOption::from_option(
         dm::ctx(m).mut_var_defs().get(n).cloned(),
@@ -415,6 +439,7 @@ pub fn find_mut_var_q(m: &mut DoElabM<'_>, n: &Name) -> R<LOption<MutVar>> {
 }
 
 /// `throwUnlessMutVarDeclared x`: an error unless `x` is a declared `mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Do.throwUnlessMutVarDeclared", boxed)]
 pub fn throw_unless_mut_var_declared(m: &mut DoElabM<'_>, x: &TSyntax) -> R<()> {
     if find_mut_var_q(m, &get_id(x))?.get().is_none() {
         let x_msg = of_user_name(m, get_id(x));
@@ -435,6 +460,7 @@ pub fn throw_unless_mut_var_declared(m: &mut DoElabM<'_>, x: &TSyntax) -> R<()> 
 }
 
 /// `throwUnlessMutVarsDeclared xs`.
+#[lean_obj::lean_export("Lean.Elab.Do.throwUnlessMutVarsDeclared", boxed)]
 pub fn throw_unless_mut_vars_declared(m: &mut DoElabM<'_>, xs: &LArray<TSyntax>) -> R<()> {
     for x in xs.iter() {
         throw_unless_mut_var_declared(m, x)?;
@@ -449,6 +475,7 @@ fn mut_var_to_message_data(mv: &MutVar) -> MessageData {
 }
 
 /// `checkMutVarsForShadowingOne x`: an error if declaring `x` would shadow a `mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Do.checkMutVarsForShadowingOne", boxed)]
 pub fn check_mut_vars_for_shadowing_one(m: &mut DoElabM<'_>, x: &TSyntax) -> R<()> {
     if let Some(mut_var) = find_mut_var_q(m, &get_id(x))?.get() {
         let msg = msg(vec![
@@ -462,6 +489,7 @@ pub fn check_mut_vars_for_shadowing_one(m: &mut DoElabM<'_>, x: &TSyntax) -> R<(
 }
 
 /// `checkMutVarsForShadowing xs`.
+#[lean_obj::lean_export("Lean.Elab.Do.checkMutVarsForShadowing", boxed)]
 pub fn check_mut_vars_for_shadowing(m: &mut DoElabM<'_>, xs: &LArray<TSyntax>) -> R<()> {
     for x in xs.iter() {
         check_mut_vars_for_shadowing_one(m, x)?;
@@ -470,6 +498,7 @@ pub fn check_mut_vars_for_shadowing(m: &mut DoElabM<'_>, xs: &LArray<TSyntax>) -
 }
 
 /// `mkFreshResultType userName kind`: a fresh `α` that fits in `m α`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkFreshResultType", boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn mk_fresh_result_type(
     m: &mut DoElabM<'_>,
     user_name: Name,
@@ -490,6 +519,7 @@ pub(crate) fn mk_fresh_result_type_n(m: &mut DoElabM<'_>, user_name: Name) -> R<
 }
 
 /// `withDeadCode deadCode k`.
+#[lean_obj::lean_export("Lean.Elab.Do.withDeadCode", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn with_dead_code(m: &mut DoElabM<'_>, dead_code: CodeLiveness, k: Obj) -> R<Obj> {
     dm::with_do_ctx_map(
         m,
@@ -500,6 +530,7 @@ pub fn with_dead_code(m: &mut DoElabM<'_>, dead_code: CodeLiveness, k: Obj) -> R
 
 /// `getReassignedMutVars rootCtx mutVars childCtxs`: the `mutVars` some child context
 /// reassigned relative to `rootCtx`.
+#[lean_obj::lean_export("Lean.Elab.Do.getReassignedMutVars", boxed)]
 pub fn get_reassigned_mut_vars(
     root_ctx: LocalContext,
     mut_vars: HashSet<Name>,
@@ -525,6 +556,7 @@ pub fn get_reassigned_mut_vars(
 /// `addReachingDefsAsNonDep rootCtx childCtx tunneledVars`: `rootCtx` with the new reaching
 /// definitions in `childCtx` of `tunneledVars`, and what they depend on, as nondependent
 /// declarations.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.addReachingDefsAsNonDep", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn add_reaching_defs_as_non_dep(
     m: &mut lean_types::monad::MetaM<'_>,
     root_ctx: LocalContext,
@@ -582,6 +614,7 @@ pub fn add_reaching_defs_as_non_dep(
 /// `withLCtxKeepingMutVarDefs oldLCtx oldCtx resultName k`: `k` in `oldLCtx` extended with the
 /// new reaching definitions of the old `mut` variables and of `resultName`, with the old `mut`
 /// variables.
+#[lean_obj::lean_export("Lean.Elab.Do.withLCtxKeepingMutVarDefs", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_lctx_keeping_mut_var_defs(
     m: &mut DoElabM<'_>,
     old_lctx: LocalContext,
@@ -626,6 +659,7 @@ pub(crate) fn with_lctx_keeping_mut_var_defs_r<T>(
 }
 
 /// `mkMonadicResultTypeMismatchError contType elementType`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkMonadicResultTypeMismatchError")]
 pub fn mk_monadic_result_type_mismatch_error(cont_type: Expr, element_type: Expr) -> MessageData {
     msg(vec![
         text("Type mismatch. The `do` element has monadic result type"),
@@ -638,6 +672,7 @@ pub fn mk_monadic_result_type_mismatch_error(cont_type: Expr, element_type: Expr
 /// `DoElemCont.ensureHasTypeAt dec ref elementType`: `dec` if its result type is `elementType`;
 /// otherwise an error at `ref` (logged when errors become `sorry`) and a continuation that runs
 /// `dec` on `sorry`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.ensureHasTypeAt", boxed)]
 pub fn do_elem_cont_ensure_has_type_at(
     m: &mut DoElabM<'_>,
     dec: DoElemCont,
@@ -681,6 +716,7 @@ pub fn do_elem_cont_ensure_has_type_at(
 }
 
 /// `DoElemCont.ensureUnitAt dec ref`: `dec` with result type `PUnit`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.ensureUnitAt", boxed)]
 pub fn do_elem_cont_ensure_unit_at(
     m: &mut DoElabM<'_>,
     dec: DoElemCont,
@@ -691,6 +727,7 @@ pub fn do_elem_cont_ensure_unit_at(
 }
 
 /// `DoElemCont.ensureUnit dec`: at the current reference.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.ensureUnit", boxed)]
 pub fn do_elem_cont_ensure_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> R<DoElemCont> {
     let r = dm::get_ref(m);
     do_elem_cont_ensure_unit_at(m, dec, &r)
@@ -704,6 +741,7 @@ fn is_pure_app_q(ops: &DoOps, e: Expr) -> Option<Expr> {
 
 /// `DoElemCont.mkBindUnlessPure dec e`: `e >>= fun x => dec.k`, contracting `e >>= pure` to `e`
 /// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `x := e` zeta-reduced.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.mkBindUnlessPure", boxed)]
 pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e: Expr) -> R<Expr> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
@@ -768,6 +806,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
 
 /// `DoElemCont.continueWithUnit dec`: `let dec.resultName : PUnit := PUnit.unit; dec.k`,
 /// zeta-reduced.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.continueWithUnit", boxed)]
 pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> R<Expr> {
     let dec = do_elem_cont_ensure_unit(m, dec)?;
     let unit = mk_p_unit(m)?;
@@ -787,6 +826,7 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
 
 /// `DoElemCont.elabAsSyntacticallyDeadCode dec`: `dec` elaborated as dead code for its
 /// warnings only.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.elabAsSyntacticallyDeadCode", boxed)]
 pub fn do_elem_cont_elab_as_syntactically_dead_code(m: &mut DoElabM<'_>, dec: DoElemCont) -> R<()> {
     dm::with_new_mctx_depth(m, false, |m| {
         dm::with_do_ctx_map(
@@ -815,6 +855,7 @@ pub fn do_elem_cont_elab_as_syntactically_dead_code(m: &mut DoElabM<'_>, dec: Do
 }
 
 /// `DoElemCont.withDeadCodeFromInfo dec info`: `dec.k` dead iff `info.noFallthrough`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.withDeadCodeFromInfo", boxed)]
 pub fn do_elem_cont_with_dead_code_from_info(dec: DoElemCont, info: &ControlInfo) -> DoElemCont {
     let liveness = if info.no_fallthrough() {
         CodeLiveness::DeadSemantically
@@ -827,6 +868,7 @@ pub fn do_elem_cont_with_dead_code_from_info(dec: DoElemCont, info: &ControlInfo
 }
 
 /// `registerMutVarAlias x`: records that `x`'s current binding aliases its `let mut` binding.
+#[lean_obj::lean_export("Lean.Elab.Do.registerMutVarAlias", boxed)]
 pub fn register_mut_var_alias(m: &mut DoElabM<'_>, x: Name) -> R<()> {
     if let Some(base_mut_var) = find_mut_var_q(m, &x)?.get().cloned() {
         let id = fvar_id_bang(&get_fvar_from_user_name(m, x)?);
@@ -847,6 +889,7 @@ static ERASED: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Erased"]));
 
 /// `withErasedProj x k info`: `x` bound to the `.out` of its carried `Erased` binding while `k`
 /// runs, then substituted away.
+#[lean_obj::lean_export("Lean.Elab.Do.withErasedProj", boxed)]
 pub fn with_erased_proj(m: &mut DoElabM<'_>, x: TSyntax, k: Obj, info: bool) -> R<Expr> {
     with_erased_proj_r(m, x, info, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
 }
@@ -915,6 +958,7 @@ pub(crate) fn with_erased_proj_r(
 
 /// `withErasedProjs mutVars k info`: `withErasedProj` for each erased variable of `mutVars`,
 /// the first outermost (`foldr`).
+#[lean_obj::lean_export("Lean.Elab.Do.withErasedProjs", boxed)]
 pub fn with_erased_projs(
     m: &mut DoElabM<'_>,
     mut_vars: &LArray<MutVar>,
@@ -942,6 +986,7 @@ pub(crate) fn with_erased_projs_r(
 }
 
 /// `mkErasedMkApp e`: `Erased.mk e`.
+#[lean_obj::lean_export("Lean.Elab.Do.mkErasedMkApp", boxed)]
 pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr> {
     let t = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
     let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
@@ -953,6 +998,7 @@ pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr
 }
 
 /// `MutVar.stateType mv`: the type of `mv`'s slot in runtime state.
+#[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateType", boxed)]
 pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
     let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
     let t = decl_type(&d);
@@ -968,6 +1014,7 @@ pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> 
 }
 
 /// `MutVar.stateValue mv`: the current value of `mv` as packed into runtime state.
+#[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateValue", boxed)]
 pub fn mut_var_state_value(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
     let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
     let v = decl_to_expr(&d);
@@ -980,6 +1027,7 @@ pub fn mut_var_state_value(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) ->
 
 /// `bindMutVarsFromTuple vars tupleVar k`: `vars` bound to the fields of the tuple `tupleVar`
 /// while `k` runs.
+#[lean_obj::lean_export("Lean.Elab.Do.bindMutVarsFromTuple", boxed)]
 pub fn bind_mut_vars_from_tuple(
     m: &mut DoElabM<'_>,
     vars: List<Name>,
@@ -1023,6 +1071,10 @@ pub(crate) fn bind_mut_vars_from_tuple_r(
 }
 
 /// `bindMutVarsFromTuple.go vars tupleVar tupleTy letFVars k`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.bindMutVarsFromTuple.go",
+    boxed
+)]
 pub fn bind_mut_vars_from_tuple_go(
     m: &mut DoElabM<'_>,
     vars: List<Name>,
@@ -1117,6 +1169,7 @@ fn bind_mut_vars_from_tuple_go_r(
 }
 
 /// `SavedState.restore s restoreInfo`.
+#[lean_obj::lean_export("Lean.Elab.Do.SavedState.restore", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn saved_state_restore(m: &mut DoElabM<'_>, s: SavedState, restore_info: bool) -> R<()> {
     crate::elab::term::term_elab_m::saved_state_restore(
         dm::term(m),
@@ -1127,6 +1180,7 @@ pub fn saved_state_restore(m: &mut DoElabM<'_>, s: SavedState, restore_info: boo
 }
 
 /// `DoElabM.saveState`.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElabM.saveState", boxed, red_arg(x2 borrowed, x4 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn do_elab_m_save_state(m: &mut DoElabM<'_>) -> R<SavedState> {
     Ok(SavedState::mk(crate::elab::term::term_elab_m::save_state(
         dm::term(m),
@@ -1166,6 +1220,7 @@ pub(crate) fn throw_unsupported_syntax<T>() -> R<T> {
 
 /// `observingPostpone x`: `some` of `x`'s result, or `none` (and the state restored) when `x`
 /// postpones.
+#[lean_obj::lean_export("Lean.Elab.Do.observingPostpone", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn observing_postpone(m: &mut DoElabM<'_>, x: Obj) -> R<LOption<Obj>> {
     Ok(LOption::from_option(observing_postpone_r(m, |m| {
         dm::run(m, &x, vec![])
@@ -1193,6 +1248,7 @@ pub(crate) fn observing_postpone_r<T>(
 
 /// `doElabToSyntaxWithExpectedType hint doElab k ref`: `doElab` registered as a fixed term
 /// elaborator (`Term.elabToSyntax`), `k` given the syntax standing for it.
+#[lean_obj::lean_export("Lean.Elab.Do.doElabToSyntaxWithExpectedType", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn do_elab_to_syntax_with_expected_type(
     m: &mut DoElabM<'_>,
     hint: MessageData,
@@ -1233,6 +1289,7 @@ pub(crate) fn do_elab_to_syntax_with_expected_type_r(
 }
 
 /// `doElabToSyntax hint doElab k ref`.
+#[lean_obj::lean_export("Lean.Elab.Do.doElabToSyntax", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn do_elab_to_syntax(
     m: &mut DoElabM<'_>,
     hint: MessageData,
@@ -1276,6 +1333,7 @@ pub(crate) fn reassigns_contains(info: &ControlInfo, n: &Name) -> bool {
 
 /// `DoElemCont.withDuplicableCont nondupDec callerInfo caller`: `caller` on a duplicable proxy
 /// of `nondupDec`, through a join point when the proxy may be elaborated more than once.
+#[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.withDuplicableCont", boxed)]
 pub fn do_elem_cont_with_duplicable_cont(
     m: &mut DoElabM<'_>,
     nondup_dec: DoElemCont,
@@ -1455,21 +1513,25 @@ pub(crate) fn with_duplicable_cont_r(
 }
 
 /// `getReturnCont`.
+#[lean_obj::lean_export("Lean.Elab.Do.getReturnCont", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_return_cont(m: &mut DoElabM<'_>) -> R<ReturnCont> {
     Ok(cont_info(m).return_cont().clone())
 }
 
 /// `getBreakCont`.
+#[lean_obj::lean_export("Lean.Elab.Do.getBreakCont", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_break_cont(m: &mut DoElabM<'_>) -> R<LOption<Obj>> {
     Ok(cont_info(m).break_cont().clone())
 }
 
 /// `getContinueCont`.
+#[lean_obj::lean_export("Lean.Elab.Do.getContinueCont", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_continue_cont(m: &mut DoElabM<'_>) -> R<LOption<Obj>> {
     Ok(cont_info(m).continue_cont().clone())
 }
 
 /// `withDoBlockResultType doBlockResultType k`.
+#[lean_obj::lean_export("Lean.Elab.Do.withDoBlockResultType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_do_block_result_type(
     m: &mut DoElabM<'_>,
     do_block_result_type: Expr,
@@ -1496,6 +1558,7 @@ pub(crate) fn with_do_block_result_type_r<T>(
 
 /// `withRefinedResultType doBlockResultType k`: the block's and the return continuation's
 /// result type refined.
+#[lean_obj::lean_export("Lean.Elab.Do.withRefinedResultType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_refined_result_type(m: &mut DoElabM<'_>, do_block_result_type: Expr, k: Obj) -> R<Obj> {
     with_refined_result_type_r(m, do_block_result_type, |m| dm::run(m, &k, vec![]))
 }
@@ -1522,6 +1585,7 @@ pub(crate) fn with_refined_result_type_r<T>(
 }
 
 /// `enterLoopBody breakCont continueCont returnCont body`.
+#[lean_obj::lean_export("Lean.Elab.Do.enterLoopBody", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn enter_loop_body(
     m: &mut DoElabM<'_>,
     break_cont: Obj,
@@ -1549,6 +1613,7 @@ pub(crate) fn enter_loop_body_r<T>(
 }
 
 /// `withoutControl k`: `break`, `continue` and `return` are errors in `k`.
+#[lean_obj::lean_export("Lean.Elab.Do.withoutControl", boxed)]
 pub fn without_control(m: &mut DoElabM<'_>, k: Obj) -> R<Expr> {
     without_control_r(m, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
 }
@@ -1575,6 +1640,7 @@ pub(crate) fn without_control_r(
 }
 
 /// `enterFinally resultType k`: a `finally` block's body.
+#[lean_obj::lean_export("Lean.Elab.Do.enterFinally", boxed)]
 pub fn enter_finally(m: &mut DoElabM<'_>, result_type: Expr, k: Obj) -> R<Expr> {
     enter_finally_r(m, result_type, |m| {
         Ok(Expr::from_obj(dm::run(m, &k, vec![])?))
@@ -1615,6 +1681,7 @@ pub(crate) fn mk_monad_info(m: Expr, u: Level, v: Level) -> MonadInfo {
 
 /// `extractMonadInfo ops expectedType?`: the monad of a `do` block's expected type `m α`, and
 /// `α`.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.extractMonadInfo", boxed)]
 pub fn extract_monad_info(
     m: &mut TermM<'_>,
     ops: DoOps,
@@ -1640,6 +1707,10 @@ pub fn extract_monad_info(
 }
 
 /// `extractMonadInfo.extract? ops type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.extractMonadInfo.extract?",
+    boxed
+)]
 pub fn extract_monad_info_extract_q(
     m: &mut TermM<'_>,
     ops: DoOps,
@@ -1673,6 +1744,7 @@ pub fn extract_monad_info_extract_q(
 }
 
 /// `extractMonadInfo.mkUnknownMonadResult`: a fresh monad and result type.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.extractMonadInfo.mkUnknownMonadResult", boxed, red_arg(x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<MonadInfo, Expr>> {
     let meta = m.inner_mut();
     let u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(meta)?;
@@ -1700,6 +1772,7 @@ pub fn extract_monad_info_mk_unknown_monad_result(m: &mut TermM<'_>) -> R<Prod<M
 }
 
 /// `mkContext expectedType? ops`: the `do` elaboration context of a block of that expected type.
+#[lean_obj::lean_export("Lean.Elab.Do.mkContext", boxed)]
 pub fn mk_context(m: &mut TermM<'_>, expected_type_q: LOption<Expr>, ops: DoOps) -> R<Context> {
     let r = extract_monad_info(m, ops.clone(), expected_type_q)?;
     let (mi, result_type) = r.view();
@@ -1766,6 +1839,10 @@ pub(crate) fn num_args(stx: &Syntax) -> u64 {
 }
 
 /// `liftNestedActionDelimiter k`: nested actions are not lifted out of these kinds.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.liftNestedActionDelimiter",
+    boxed
+)]
 pub fn lift_nested_action_delimiter(k: &Name) -> bool {
     [
         &K_DO,
@@ -1781,6 +1858,10 @@ pub fn lift_nested_action_delimiter(k: &Name) -> bool {
 }
 
 /// `letDeclArgHasBinders letDeclArg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.letDeclArgHasBinders",
+    boxed
+)]
 pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
     let k = kind(&let_decl_arg);
     if dm::name_eq(&k, K_LET_PAT_DECL.get()) {
@@ -1796,11 +1877,16 @@ pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
 }
 
 /// `letDeclHasBinders letDecl`.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.letDeclHasBinders", boxed)]
 pub fn let_decl_has_binders(let_decl: &Syntax) -> bool {
     let_decl_arg_has_binders(arg(let_decl, 0))
 }
 
 /// `nestedActionForbiddenBinder stx`: lifting a nested action over `stx` is an error.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.nestedActionForbiddenBinder",
+    boxed
+)]
 pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
     let k = kind(&stx);
     if [&K_FUN, &K_MATCH_ALTS, &K_DO_LET_REC, &K_LETREC]
@@ -1816,6 +1902,10 @@ pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
 }
 
 /// `hasNestedActionsToLift stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.hasNestedActionsToLift",
+    boxed
+)]
 pub fn has_nested_actions_to_lift(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -1838,6 +1928,7 @@ pub fn has_nested_actions_to_lift(stx: &Syntax) -> bool {
 
 /// `expandNestedActions stx`: the nested actions `(← …)` of `stx` lifted out as `let` elements
 /// before it.
+#[lean_obj::lean_export("Lean.Elab.Do.expandNestedActions", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn expand_nested_actions(
     m: &mut DoElabM<'_>,
     _kind: &List<Name>,
@@ -1857,6 +1948,10 @@ pub fn expand_nested_actions(
 }
 
 /// `withTermInfoContext' elaborator stx expectedType x` (private): `x` under a term info node.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.withTermInfoContext'",
+    boxed
+)]
 pub fn with_term_info_context_prime(
     m: &mut DoElabM<'_>,
     elaborator: Name,
@@ -1903,6 +1998,7 @@ type DoElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>;
 
 /// `elabDoElemFns stx cont fns catchExPostpone` (private): the first `do` element elaborator
 /// that supports `stx`.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.elabDoElemFns", boxed)]
 pub fn elab_do_elem_fns(
     m: &mut DoElabM<'_>,
     stx: TSyntax,
@@ -1993,6 +2089,7 @@ pub fn elab_do_elem_fns(
 }
 
 /// `DoElemCont.mkUnit k` (private): a nonduplicable continuation of result type `PUnit`.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoElemCont.mkUnit", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn do_elem_cont_mk_unit(m: &mut DoElabM<'_>, k: Obj) -> R<DoElemCont> {
     let unit = mk_p_unit(m)?;
     let r = mk_fresh_user_name(m, name_of(&["__r"]))?;
@@ -2000,6 +2097,7 @@ pub fn do_elem_cont_mk_unit(m: &mut DoElabM<'_>, k: Obj) -> R<DoElemCont> {
 }
 
 /// `elabDoElem stx cont catchExPostpone`: the `do` element `stx` followed by `cont`.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoElem", boxed)]
 pub fn elab_do_elem(
     m: &mut DoElabM<'_>,
     stx: TSyntax,
@@ -2191,6 +2289,7 @@ fn elab_do_elem_core(
 }
 
 /// `elabDoElems1 doElems cont catchExPostpone`: the elements in sequence, then `cont`.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoElems1", boxed)]
 pub fn elab_do_elems1(
     m: &mut DoElabM<'_>,
     do_elems: LArray<TSyntax>,
@@ -2233,6 +2332,7 @@ pub fn elab_do_elems1(
 
 /// `elabDoSeq doSeq cont catchExPostpone`: the `do` sequence followed by `cont`, postponed as a
 /// whole when it postpones.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoSeq", boxed)]
 pub fn elab_do_seq(
     m: &mut DoElabM<'_>,
     do_seq: TSyntax,
@@ -2270,6 +2370,7 @@ pub fn elab_do_seq(
 }
 
 /// `elabNestedAction`: a nested action outside of a `do` block is an error.
+#[lean_obj::lean_export("Lean.Elab.Do.elabNestedAction", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_nested_action(m: &mut TermM<'_>, stx: Syntax, _ty_q: &LOption<Expr>) -> R<Expr> {
     if !(slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -2293,6 +2394,7 @@ pub(crate) fn term_throw_error_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: Message
 
 /// `elabDoWith ops doSeq expectedType?`: the `do` sequence elaborated with `ops`' `pure` and
 /// `bind`.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoWith", boxed)]
 pub fn elab_do_with(
     m: &mut TermM<'_>,
     ops: DoOps,
@@ -2320,6 +2422,7 @@ pub fn elab_do_with(
 static K_DO_BLOCK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "do"]));
 
 /// `elabDo`: a `do` block with the default `pure` and `bind`.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDo", boxed)]
 pub fn elab_do(m: &mut TermM<'_>, e: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if !(slean_init::core_data::init::prelude::syntax_is_of_kind(e.clone(), K_DO_BLOCK.get())
         && num_args(&e) == 2)
@@ -2522,11 +2625,13 @@ fn expand_nested_actions_aux_r(
 }
 
 /// `ContInfoRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed")]
 pub fn cont_info_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `DoOpsRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed")]
 pub fn do_ops_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -2559,11 +2664,13 @@ fn code_liveness_of(tag: u8) -> lean_types::lean::elab::r#do::basic::CodeLivenes
 }
 
 /// `instToStringCodeLiveness`'s function.
+#[lean_obj::lean_export("Lean.Elab.Do.instToStringCodeLiveness._lam_0", boxed)]
 pub fn inst_to_string_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
     lean_obj::Value::into_obj(code_liveness_str(code_liveness_of(l)))
 }
 
 /// `instToMessageDataCodeLiveness`'s function: `toString l` as text.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataCodeLiveness._lam_0", boxed)]
 pub fn inst_to_message_data_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = code_liveness_str(code_liveness_of(l));
@@ -2585,11 +2692,13 @@ static INST_TO_MESSAGE_DATA_CODE_LIVENESS: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_message_data_code_liveness_pap()));
 
 /// `instToStringCodeLiveness`: its function as a closure.
+#[lean_obj::lean_export("Lean.Elab.Do.instToStringCodeLiveness")]
 pub fn inst_to_string_code_liveness() -> lean_obj::Obj {
     INST_TO_STRING_CODE_LIVENESS.get().clone()
 }
 
 /// `instToMessageDataCodeLiveness`: its function as a closure.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataCodeLiveness")]
 pub fn inst_to_message_data_code_liveness() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CODE_LIVENESS.get().clone()
 }
@@ -2614,6 +2723,11 @@ fn monad_consts(info: &MonadInfo, n: &Name) -> Expr {
 
 /// `DoOps.default.mkPureApp α e` (`_lam_4`): `pure (α:=α) e`, or a fresh metavariable in
 /// syntactically dead code.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.DoOps.default._lam_4",
+    via = "Lean.Elab.Do.DoElabM",
+    boxed
+)]
 pub fn do_ops_default_mk_pure_app(m: &mut DoElabM<'_>, a: Obj, e: Obj) -> R<Obj> {
     let (a, e) = (Expr::from_obj(a), Expr::from_obj(e));
     let info = dm::ctx(m).monad_info().clone();
@@ -2634,6 +2748,11 @@ pub fn do_ops_default_mk_pure_app(m: &mut DoElabM<'_>, a: Obj, e: Obj) -> R<Obj>
 }
 
 /// `DoOps.default.mkBindApp α β e k` (`_lam_3`): `bind (α:=α) (β:=β) e k`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.DoOps.default._lam_3",
+    via = "Lean.Elab.Do.DoElabM",
+    boxed
+)]
 pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k: Obj) -> R<Obj> {
     let (a, b, e, k) = (
         Expr::from_obj(a),
@@ -2661,6 +2780,7 @@ pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k
 }
 
 /// `DoOps.default.isPureApp? e` (`_lam_2`): the value of a `Pure.pure` application.
+#[lean_obj::lean_export("Lean.Elab.Do.DoOps.default._lam_2", boxed)]
 pub fn do_ops_default_is_pure_app_q(e: &Obj) -> Obj {
     let e = Expr::cast_ref(e);
     let r = if crate::data::vocab::expr::is_app_of_arity(e, N_PURE_PURE.get(), Nat::small(4)) {
@@ -2682,6 +2802,11 @@ fn term_meta<'b, 'a>(m: &'b mut TermM<'a>) -> &'b mut lean_types::monad::MetaM<'
 }
 
 /// `DoOps.default.splitMonadApp? type` (`_lam_1`, `TermElabM`): `m` and `α` of a type `m α`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.DoOps.default._lam_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn do_ops_default_split_monad_app_q(m: &mut TermM<'_>, ty: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::expr::ExprView;
     let ty = Expr::from_obj(ty);
@@ -2705,6 +2830,11 @@ pub fn do_ops_default_split_monad_app_q(m: &mut TermM<'_>, ty: Obj) -> Result<Ob
 }
 
 /// `DoOps.default.mkMonadApp α` (`_lam_0`): `m α`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.DoOps.default._lam_0",
+    via = "Lean.Elab.Do.DoElabM",
+    boxed
+)]
 pub fn do_ops_default_mk_monad_app(m: &mut DoElabM<'_>, a: Obj) -> R<Obj> {
     let mm = dm::ctx(m).monad_info().m().clone();
     Ok(Expr::app(mm, Expr::from_obj(a)).into_obj())
@@ -2729,6 +2859,7 @@ static DO_OPS_DEFAULT: LeanLazy<DoOps> = LeanLazy::new(|| {
 });
 
 /// `DoOps.default`: `Pure.pure`/`Bind.bind` and the default monad matching.
+#[lean_obj::lean_export("Lean.Elab.Do.DoOps.default")]
 pub fn do_ops_default() -> DoOps {
     DO_OPS_DEFAULT.get().clone()
 }
@@ -2736,6 +2867,11 @@ pub fn do_ops_default() -> DoOps {
 // ----- `instMonadBacktrackSavedStateDoElabM` (spec 002 FR16) -----
 
 /// `instMonadBacktrackSavedStateDoElabM`'s `restoreState b` (`_lam_0`): `b.restore`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM._lam_0",
+    via = "Lean.Elab.Do.DoElabM",
+    boxed
+)]
 pub fn inst_monad_backtrack_restore(m: &mut DoElabM<'_>, b: Obj) -> R<Obj> {
     saved_state_restore(m, SavedState::from_obj(b), false)?;
     Ok(Obj::boxed(0))
@@ -2757,6 +2893,7 @@ static INST_MONAD_BACKTRACK: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `instMonadBacktrackSavedStateDoElabM`: `DoElabM.saveState` and `SavedState.restore`.
+#[lean_obj::lean_export("Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM")]
 pub fn inst_monad_backtrack_saved_state_do_elab_m() -> Obj {
     INST_MONAD_BACKTRACK.get().clone()
 }
@@ -2772,6 +2909,7 @@ static S_DO_ELEMENT: LeanLazy<lean_obj::LString> =
     LeanLazy::new(|| lean_obj::LString::new("do element"));
 
 /// `mkDoElemElabAttributeUnsafe ref`: the `doElem_elab` elaboration attribute.
+#[lean_obj::lean_export("Lean.Elab.Do.mkDoElemElabAttributeUnsafe", io, boxed)]
 pub fn mk_do_elem_elab_attribute_unsafe(
     r#ref: Name,
 ) -> Result<
@@ -2791,6 +2929,7 @@ pub fn mk_do_elem_elab_attribute_unsafe(
 /// `warnIntrinsicExperimental kw what` (src/Lean/Elab/Do/Basic.lean; runtime's, from elab-do):
 /// unless `experimental.intrinsic` is set, a warning at `kw` that `what` is experimental
 /// (monad-generic; `MonadOptions`' instance is its `getOptions`).
+#[lean_obj::lean_export("Lean.Elab.Do.warnIntrinsicExperimental", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn warn_intrinsic_experimental(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     mlog: lean_types::lean::log::MonadLog<lean_obj::Obj>,
@@ -2937,6 +3076,7 @@ pub(crate) fn kinds_contains(kinds: &Obj, k: &Name) -> bool {
 /// `instance : ToMessageData MutVar`'s `toMessageData mutVar` (`_lam_0`): `.ofLazyM <|
 /// MessageData.withExprHoverM (format mutVar.getId.simpMacroScopes) (.fvar mutVar.baseId)`, over
 /// the `MetaM` `Monad` and `MonadLCtx` dictionaries the compiled instance captures.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataMutVar._lam_0")]
 pub fn inst_to_message_data_mut_var_lam_0(
     inst_monad: Obj,
     inst_lctx: Obj,
@@ -2993,14 +3133,14 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabitedcontinfo "Lean.Elab.Do.instInhabitedContInfo" = { c_l_lean_elab_do_instinhabitedcontinfo_default() } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabitedcontinfo_default "Lean.Elab.Do.instInhabitedContInfo.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo")] pub c_l_lean_elab_do_instinhabitedcontinfo "Lean.Elab.Do.instInhabitedContInfo" = { c_l_lean_elab_do_instinhabitedcontinfo_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedContInfo.default")] pub c_l_lean_elab_do_instinhabitedcontinfo_default "Lean.Elab.Do.instInhabitedContInfo.default" = {
         let v315_x_1 = boxed(0);
         let v315_x_2 = c_l_lean_elab_do_instinhabitedreturncont_default();
         ctor(0, [v315_x_2.clone(), v315_x_1.clone(), v315_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabiteddoelemcont "Lean.Elab.Do.instInhabitedDoElemCont" = { c_l_lean_elab_do_instinhabiteddoelemcont_default() } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabiteddoelemcont_default "Lean.Elab.Do.instInhabitedDoElemCont.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont")] pub c_l_lean_elab_do_instinhabiteddoelemcont "Lean.Elab.Do.instInhabitedDoElemCont" = { c_l_lean_elab_do_instinhabiteddoelemcont_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont.default")] pub c_l_lean_elab_do_instinhabiteddoelemcont_default "Lean.Elab.Do.instInhabitedDoElemCont.default" = {
         let v319_x_1 = 0u8;
         let v319_x_2 = obj(p_l_lean_elab_do_instinhabiteddoelemcont_default_lam_0_boxed_0());
         let v319_x_3 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
@@ -3013,8 +3153,8 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v318_x_1.clone());
         f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabiteddoops "Lean.Elab.Do.instInhabitedDoOps" = { c_l_lean_elab_do_instinhabiteddoops_default() } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabiteddoops_default "Lean.Elab.Do.instInhabitedDoOps.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps")] pub c_l_lean_elab_do_instinhabiteddoops "Lean.Elab.Do.instInhabitedDoOps" = { c_l_lean_elab_do_instinhabiteddoops_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default")] pub c_l_lean_elab_do_instinhabiteddoops_default "Lean.Elab.Do.instInhabitedDoOps.default" = {
         let v324_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
         let v324_x_2 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0());
         let v324_x_3 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0());
@@ -3023,13 +3163,13 @@ pub mod lean_consts {
         ctor(0, [v324_x_5.clone(), v324_x_4.clone(), v324_x_3.clone(), v324_x_2.clone(), v324_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_do_instinhabiteddoops_default_closed_4 "Lean.Elab.Do.instInhabitedDoOps.default._closed_4" = { obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabitedreturncont "Lean.Elab.Do.instInhabitedReturnCont" = { c_l_lean_elab_do_instinhabitedreturncont_default() } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_instinhabitedreturncont_default "Lean.Elab.Do.instInhabitedReturnCont.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont")] pub c_l_lean_elab_do_instinhabitedreturncont "Lean.Elab.Do.instInhabitedReturnCont" = { c_l_lean_elab_do_instinhabitedreturncont_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont.default")] pub c_l_lean_elab_do_instinhabitedreturncont_default "Lean.Elab.Do.instInhabitedReturnCont.default" = {
         let v325_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
         let v325_x_2 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
         ctor(0, [v325_x_2.clone(), v325_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_do_insttomessagedatamutvar "Lean.Elab.Do.instToMessageDataMutVar" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataMutVar")] pub c_l_lean_elab_do_insttomessagedatamutvar "Lean.Elab.Do.instToMessageDataMutVar" = {
         let v327_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v327_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

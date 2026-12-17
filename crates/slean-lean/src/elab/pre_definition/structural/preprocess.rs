@@ -14,6 +14,10 @@ type CoreResult<T> = Result<T, Exception>;
 
 /// `shouldBetaReduce e recFnNames`: a head-beta redex whose function mentions a recursive
 /// function.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Preprocess.0.Lean.Elab.Structural.shouldBetaReduce",
+    boxed
+)]
 pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
     if !crate::data::vocab::expr2::is_head_beta_target(e, false) {
         return false;
@@ -39,6 +43,7 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
 /// `preprocess e recFnNames numFixedParams`: auxiliary definitions over the recursive calls
 /// unfolded, redexes of the recursive functions beta-reduced, and the `RecApp` markers floated
 /// out of applications.
+#[lean_obj::lean_export("Lean.Elab.Structural.preprocess", boxed)]
 pub fn preprocess(
     m: &mut CoreM<'_>,
     e: Expr,

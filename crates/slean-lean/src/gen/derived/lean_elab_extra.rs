@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_instBEqBinOpKind_beq___boxed" / 2;
 }
 /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind")]
 pub fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>>>::mk(
         lean_obj::Value::into_obj(_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_closure()))

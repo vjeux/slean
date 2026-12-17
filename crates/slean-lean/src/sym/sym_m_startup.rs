@@ -5,11 +5,16 @@
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Sym", "SymM"];
     namespace ["Lean", "Meta", "Sym"];
-    init_fn_sym_issues = 2410647589: "sym.issues", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_sym_issues = 2410647589: "sym.issues", false;
 }
 
 /// `private builtin_initialize symExtensionsRef : IO.Ref (Array (SymExtension
 /// SymExtensionState)) ← IO.mkRef #[]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.1317853661._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_extensions_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;

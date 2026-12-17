@@ -442,12 +442,20 @@ pub mod exports {
     use super::*;
 
     /// `nestedFalseElim mvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.nestedFalseElim",
+        boxed
+    )]
     pub fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::nested_false_elim(m, &mvar_id)
     }
 
     /// `isElimEmptyInductiveCandidate fvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate",
+        boxed
+    )]
     pub fn is_elim_empty_inductive_candidate(
         m: &mut MetaM<'_>,
         fvar_id: FVarId,
@@ -457,6 +465,10 @@ pub mod exports {
     }
 
     /// `elimEmptyInductive mvarId fvarId fuel`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive",
+        boxed
+    )]
     pub fn elim_empty_inductive(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -469,6 +481,7 @@ pub mod exports {
 
     /// `ElimEmptyInductive.elim mvarId fvarId` at Lean's `M` (the fuel in its `StateRefT Nat`, written
     /// back whatever the outcome).
+    #[lean_obj::lean_export("Lean.Meta.ElimEmptyInductive.elim", boxed)]
     pub fn elim(
         m: &mut lean_types::monad::ElimEmptyInductiveM<'_>,
         mvar_id: MVarId,
@@ -482,11 +495,19 @@ pub mod exports {
     }
 
     /// `isGenDiseq e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
+        boxed
+    )]
     pub fn is_gen_diseq(e: Expr) -> bool {
         super::is_gen_diseq(&e)
     }
 
     /// `mkGenDiseqMask.go e acc`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go",
+        boxed
+    )]
     pub fn mk_gen_diseq_mask_go(
         e: &Expr,
         acc: lean_obj::LArray<lean_types::Boxed<bool>>,
@@ -501,6 +522,10 @@ pub mod exports {
     }
 
     /// `processGenDiseq mvarId localDecl`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq",
+        boxed
+    )]
     pub fn process_gen_diseq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -511,6 +536,7 @@ pub mod exports {
     }
 
     /// `mkGenDiseqMask e`.
+    #[lean_obj::lean_export("Lean.Meta.mkGenDiseqMask", boxed)]
     pub fn mk_gen_diseq_mask(e: &Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> {
         crate::tactic::init_ports();
         lean_obj::LArray::from_vec(
@@ -521,6 +547,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.contradictionCore", boxed)]
     pub fn contradiction_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -530,6 +557,7 @@ pub mod exports {
         super::contradiction_core(m, &mvar_id, &config)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.contradiction", boxed)]
     pub fn contradiction(m: &mut MetaM<'_>, mvar_id: MVarId, config: Config) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::contradiction(m, &mvar_id, &config)
@@ -538,6 +566,11 @@ pub mod exports {
 
 /// `ElimEmptyInductive.instMonadBacktrackSavedStateM`'s `restoreState s` (`_lam_0`: `s.restore`
 /// at `M := StateRefT Nat MetaM`, its `Nat` reference unused).
+#[lean_obj::lean_export(
+    "Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn restore_state_lam(
     m: &mut lean_types::monad::MetaM<'_>,
     s: lean_obj::Obj,
@@ -557,7 +590,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_savestate_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_saveState___boxed" / 5;
         pap fn p_l_statereft_x27_lift_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem "Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM")] pub c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem "Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM" = {
         let v940_x_1 = obj(p_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem_lam_0_boxed_0());
         let v939_x_1 = obj(p_l_lean_meta_savestate_boxed_0());
         let v940_x_2 = obj(p_l_statereft_x27_lift_boxed_5(boxed(0), boxed(0), boxed(0), boxed(0), v939_x_1.clone()));

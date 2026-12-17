@@ -67,11 +67,13 @@ pub fn log_entry_fmt_ref(e: &LogEntry) -> Format {
 }
 
 /// `Lean.IR.LogEntry.fmt`.
+#[lean_obj::lean_export("Lean.IR.LogEntry.fmt")]
 pub fn log_entry_fmt(e: LogEntry) -> Format {
     log_entry_fmt_ref(&e)
 }
 
 /// `Lean.IR.Log.format`: the entries, each on a new line.
+#[lean_obj::lean_export("Lean.IR.Log.format", boxed)]
 pub fn log_format(log: &LArray<LogEntry>) -> Format {
     log.iter().fold(Format::nil(), |fmt, entry| {
         Format::append(
@@ -82,6 +84,7 @@ pub fn log_format(log: &LArray<LogEntry>) -> Format {
 }
 
 /// `Lean.IR.Log.toString`.
+#[lean_obj::lean_export("Lean.IR.Log.toString", boxed)]
 pub fn log_to_string(log: &LArray<LogEntry>) -> LString {
     pretty(log_format(log))
 }
@@ -91,6 +94,7 @@ crate::static_name! {
 }
 
 /// `Lean.IR.log`: `addTrace `Compiler.IR m!"{entry}"`.
+#[lean_obj::lean_export("Lean.IR.log", boxed, types(ret = "()"))]
 pub fn log(m: &mut CoreM<'_>, entry: LogEntry) -> Res<Obj> {
     let msg = crate::core::rt::message::of_format(log_entry_fmt_ref(&entry));
     crate::core::rt::trace::add_trace(m, COMPILER_IR.get(), msg)?;
@@ -99,6 +103,7 @@ pub fn log(m: &mut CoreM<'_>, entry: LogEntry) -> Res<Obj> {
 
 /// `Lean.IR.isLogEnabledFor` (private): the option `optName` if it is set to a `Bool`, else
 /// `trace.compiler.ir`.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor", boxed)]
 pub fn is_log_enabled_for(opts: &Options, opt_name: &Name) -> bool {
     match crate::core::rt::imports::options_find(opts, opt_name).get() {
         Some(v) => match v.view() {
@@ -118,6 +123,11 @@ pub fn is_log_enabled_for(opts: &Options, opt_name: &Name) -> bool {
 }
 
 /// `Lean.IR.logDeclsAux` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux",
+    boxed,
+    types(ret = "()")
+)]
 pub fn log_decls_aux(
     m: &mut CoreM<'_>,
     opt_name: &Name,
@@ -131,6 +141,7 @@ pub fn log_decls_aux(
 }
 
 /// `Lean.IR.logDecls`: logs `decls` under `trace.compiler.ir.<cls>`.
+#[lean_obj::lean_export("Lean.IR.logDecls", boxed, types(ret = "()"))]
 pub fn log_decls(m: &mut CoreM<'_>, cls: Name, decls: LArray<Decl>) -> Res<Obj> {
     let opt = slean_init::core_data::init::prelude::name_append(
         crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME
@@ -142,11 +153,13 @@ pub fn log_decls(m: &mut CoreM<'_>, cls: Name, decls: LArray<Decl>) -> Res<Obj> 
 }
 
 /// `Lean.IR.declLt` (private): by `Name.quickLt` of the names.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt", boxed)]
 pub fn decl_lt(a: &Decl, b: &Decl) -> bool {
     quick_cmp(decl_name_ref(a), decl_name_ref(b)).is_lt()
 }
 
 /// `Lean.IR.sortDecls` (private): `decls.qsort declLt`.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls")]
 pub fn sort_decls(decls: LArray<Decl>) -> LArray<Decl> {
     let mut v: Vec<Decl> = decls.iter().cloned().collect();
     crate::compiler_ir::qsort(&mut v, &decl_lt);
@@ -161,6 +174,7 @@ pub fn find_at_sorted_q_ref<'a>(decls: &'a LArray<Decl>, decl_name: &Name) -> Op
 }
 
 /// `Lean.IR.findAtSorted?` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?", boxed)]
 pub fn find_at_sorted_q(decls: &LArray<Decl>, decl_name: Name) -> LOption<Decl> {
     LOption::from_option(find_at_sorted_q_ref(decls, &decl_name).cloned())
 }
@@ -237,6 +251,10 @@ fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
 
 /// `Lean.IR.exportIREntries` (private, `@[export lean_ir_export_entries]`): the `.ir` file's
 /// entries: every IR declaration (sorted), every `[init]` declaration and the module's package.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries",
+    symbol = "lean_ir_export_entries"
+)]
 pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>> {
     let dext = decl_map_ext();
     let entries = crate::env::env_extension::simple_get_entries(
@@ -322,12 +340,17 @@ fn read_decl_key(decl_name: &Name) {
 }
 
 /// `Lean.IR.findEnvDecl`.
+#[lean_obj::lean_export("Lean.IR.findEnvDecl")]
 pub fn find_env_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     LOption::from_option(find_env_decl_ref(&env, &decl_name))
 }
 
 /// `Lean.IR.findInterpDecl` (private, `@[export lean_ir_find_env_decl]`): the interpreter's
 /// lookup (the server's extra IR first, then the `meta` closure's).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl",
+    symbol = "lean_ir_find_env_decl"
+)]
 pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     LOption::from_option(
         match crate::env::environment::get_module_idx_for_q(&env, &decl_name).get() {
@@ -352,6 +375,10 @@ pub fn find_interp_decl(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> 
 
 /// `Lean.IR.findInterpDeclBoxed` (private, `@[export lean_ir_find_env_decl_boxed]`):
 /// `findInterpDecl env (declName ++ `_boxed)`, with the module index of the base name.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed",
+    symbol = "lean_ir_find_env_decl_boxed"
+)]
 pub fn find_interp_decl_boxed(env: LeanEnvironment, decl_name: Name) -> LOption<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     LOption::from_option(
@@ -369,6 +396,11 @@ pub fn find_interp_decl_boxed(env: LeanEnvironment, decl_name: Name) -> LOption<
 }
 
 /// `Lean.IR.hasCompileError` (private, `@[export lean_has_compile_error]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError",
+    symbol = "lean_has_compile_error",
+    boxed
+)]
 pub fn has_compile_error(env: LeanEnvironment, const_name: Name) -> bool {
     match crate::env::environment::get_module_idx_for_q(&env, &const_name).get() {
         Some(_) => false,
@@ -377,6 +409,7 @@ pub fn has_compile_error(env: LeanEnvironment, const_name: Name) -> bool {
 }
 
 /// `Lean.IR.findDecl`.
+#[lean_obj::lean_export("Lean.IR.findDecl", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn find_decl(m: &mut CoreM<'_>, n: Name) -> Res<LOption<Decl>> {
     Ok(LOption::from_option(
         m.with_env_ref(|env| find_env_decl_ref(env, &n)),
@@ -384,6 +417,7 @@ pub fn find_decl(m: &mut CoreM<'_>, n: Name) -> Res<LOption<Decl>> {
 }
 
 /// `Lean.IR.containsDecl`.
+#[lean_obj::lean_export("Lean.IR.containsDecl", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn contains_decl(m: &mut CoreM<'_>, n: Name) -> Res<bool> {
     Ok(m.with_env_ref(|env| find_env_decl_ref(env, &n)).is_some())
 }
@@ -398,6 +432,7 @@ fn unknown_declaration<T>(m: &mut CoreM<'_>, n: &Name) -> Res<T> {
 }
 
 /// `Lean.IR.getDecl`.
+#[lean_obj::lean_export("Lean.IR.getDecl", boxed)]
 pub fn get_decl(m: &mut CoreM<'_>, n: Name) -> Res<Decl> {
     match m.with_env_ref(|env| find_env_decl_ref(env, &n)) {
         Some(d) => Ok(d),
@@ -406,11 +441,13 @@ pub fn get_decl(m: &mut CoreM<'_>, n: Name) -> Res<Decl> {
 }
 
 /// `Lean.IR.findLocalDecl`.
+#[lean_obj::lean_export("Lean.IR.findLocalDecl", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn find_local_decl(m: &mut CoreM<'_>, n: &Name) -> Res<LOption<Decl>> {
     Ok(LOption::from_option(decl_map(m.env()).find(n).cloned()))
 }
 
 /// `Lean.IR.getDecls`: the IR declarations, in reverse declaration order.
+#[lean_obj::lean_export("Lean.IR.getDecls")]
 pub fn get_decls(env: LeanEnvironment) -> List<Decl> {
     let entries = crate::env::env_extension::simple_get_entries(
         crate::compiler_ir::unused_inhabited(),
@@ -435,12 +472,14 @@ pub fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
 }
 
 /// `Lean.IR.addDecl`.
+#[lean_obj::lean_export("Lean.IR.addDecl", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn add_decl(m: &mut CoreM<'_>, decl: Decl) -> Res<Obj> {
     m.modify_env(|env| add_decl_to_env(env, decl));
     Ok(Obj::boxed(0))
 }
 
 /// `Lean.IR.addDecls`.
+#[lean_obj::lean_export("Lean.IR.addDecls", boxed, types(ret = "()"))]
 pub fn add_decls(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<Obj> {
     for d in decls.iter() {
         add_decl(m, d.clone())?;
@@ -461,11 +500,13 @@ pub fn find_env_decl_prime_ref(
 }
 
 /// `Lean.IR.findEnvDecl'`.
+#[lean_obj::lean_export("Lean.IR.findEnvDecl'", boxed)]
 pub fn find_env_decl_prime(env: LeanEnvironment, n: Name, decls: &LArray<Decl>) -> LOption<Decl> {
     LOption::from_option(find_env_decl_prime_ref(&env, &n, decls))
 }
 
 /// `Lean.IR.findDecl'`.
+#[lean_obj::lean_export("Lean.IR.findDecl'", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn find_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<LOption<Decl>> {
     Ok(LOption::from_option(m.with_env_ref(|env| {
         find_env_decl_prime_ref(env, &n, decls)
@@ -473,6 +514,7 @@ pub fn find_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<
 }
 
 /// `Lean.IR.containsDecl'`.
+#[lean_obj::lean_export("Lean.IR.containsDecl'", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn contains_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<bool> {
     if decls.iter().any(|d| decl_name_ref(d) == &n) {
         Ok(true)
@@ -482,6 +524,7 @@ pub fn contains_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> 
 }
 
 /// `Lean.IR.getDecl'`.
+#[lean_obj::lean_export("Lean.IR.getDecl'", boxed)]
 pub fn get_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<Decl> {
     match m.with_env_ref(|env| find_env_decl_prime_ref(env, &n, decls)) {
         Some(d) => Ok(d),
@@ -490,6 +533,7 @@ pub fn get_decl_prime(m: &mut CoreM<'_>, n: Name, decls: &LArray<Decl>) -> Res<D
 }
 
 /// `Lean.IR.getSorryDep` (`@[export lean_decl_get_sorry_dep]`).
+#[lean_obj::lean_export("Lean.IR.getSorryDep", symbol = "lean_decl_get_sorry_dep")]
 pub fn get_sorry_dep(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
     match find_env_decl_ref(&env, &decl_name) {
         Some(d) => match d.view() {
@@ -502,6 +546,7 @@ pub fn get_sorry_dep(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
 
 /// `Lean.IR.getIRExtraConstNames` (private, `@[export lean_get_ir_extra_const_names]`): names
 /// compiler extensions may look up a module index for.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames", symbol = "lean_get_ir_extra_const_names", boxed, repr(x1 = u8))]
 pub fn get_ir_extra_const_names(
     env: LeanEnvironment,
     level: OLeanLevel,
@@ -539,6 +584,11 @@ crate::static_name! {
 /// `builtin_initialize declMapExt : SimplePersistentEnvExtension Decl DeclMap ←
 /// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out (`name :=
 /// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::prelude::{Inhabited, InhabitedApi};
     use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
@@ -568,11 +618,18 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
 }
 
 /// `initFn`'s `addImportedFn := fun _ => {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
     PersistentHashMap::<Name, Decl>::empty().into_obj()
 }
 
 /// `initFn`'s `addEntryFn := fun s d => s.insert d.name d` (the replay's add too).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_4._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_4(s: Obj, d: Obj) -> Obj {
     let d = Decl::from_obj(d);
     let s = PersistentHashMap::<Name, Decl>::from_obj(s);
@@ -580,12 +637,19 @@ pub fn init_fn_lam_4(s: Obj, d: Obj) -> Obj {
 }
 
 /// `initFn`'s `toArrayFn := fun es => es.toArray` (the field's default).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_1._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_1(es: Obj) -> Obj {
     let es = List::<Decl>::from_obj(es);
     LArray::from_iter(es.iter().map(|d| d.clone().into_obj())).into_obj()
 }
 
 /// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_2._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(s: &Obj, d: &Obj) -> u8 {
     let s = PersistentHashMap::<Name, Decl>::cast_ref(s);
     u8::from(!s.contains(decl_name_ref(Decl::cast_ref(d))))
@@ -595,6 +659,10 @@ pub fn init_fn_lam_2(s: &Obj, d: &Obj) -> u8 {
 /// every level (`.uniform`); in a module, only `meta` declarations, public ones' boxed forms of
 /// externs, other public declarations as opaque externs (exported ones under their export name),
 /// and public non-function declarations as they are.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_0._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
     use lean_types::lean::compiler::extern_attr::{
         ExternAttrData, ExternAttrDataApi as _, ExternEntry, ExternEntryApi as _,
@@ -674,6 +742,7 @@ fn get_prefix(n: &Name) -> Name {
 }
 
 /// `def tracePrefixOptionName := `trace.compiler.ir` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.IR.tracePrefixOptionName")]
 pub fn trace_prefix_option_name() -> Name {
     static N: lean_obj::LeanLazy<Name> =
         lean_obj::LeanLazy::new(|| crate::core::rt::names::name(&["trace", "compiler", "ir"]));
@@ -681,6 +750,7 @@ pub fn trace_prefix_option_name() -> Name {
 }
 
 /// `instance : ToFormat LogEntry := ⟨LogEntry.fmt⟩` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.IR.LogEntry.instToFormat")]
 pub fn log_entry_inst_to_format() -> Obj {
     static I: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| log_entry_fmt_pap().into_obj());
     I.get().clone()

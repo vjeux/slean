@@ -41,6 +41,7 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
 }
 
 /// `Lean.cacheClosedTermName`: records that the closed term `e` is the constant `n`.
+#[lean_obj::lean_export("Lean.cacheClosedTermName")]
 pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnvironment {
     let x = ext();
     let env = if x.log_writes() {
@@ -72,6 +73,7 @@ fn state_at(env: LeanEnvironment, key: &Obj) -> ClosedTermCache {
 }
 
 /// `Lean.getClosedTermName?`: the constant the closed term `e` was extracted to.
+#[lean_obj::lean_export("Lean.getClosedTermName?", boxed)]
 pub fn get_closed_term_name_q(env: LeanEnvironment, e: &Expr) -> LOption<Name> {
     let s = state_at(env, e.as_obj());
     let map = PersistentHashMap::<Expr, Name>::cast_ref(s.map());
@@ -79,6 +81,7 @@ pub fn get_closed_term_name_q(env: LeanEnvironment, e: &Expr) -> LOption<Name> {
 }
 
 /// `Lean.isClosedTermName`.
+#[lean_obj::lean_export("Lean.isClosedTermName", boxed)]
 pub fn is_closed_term_name(env: LeanEnvironment, n: &Name) -> bool {
     state_at(env, n.as_obj())
         .const_names()
@@ -92,6 +95,11 @@ crate::static_name! {
 /// `builtin_initialize closedTermCacheExt : EnvExtension ClosedTermCache ←
 /// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
 /// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::system::io_error::Error>
 {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -112,11 +120,20 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
 }
 
 /// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_1(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// `initFn`'s `replay?`: the closed terms `newState` added after `oldState`, added to `s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = ClosedTermCache::cast_ref(old_state);
     let new_state = ClosedTermCache::from_obj(new_state);
@@ -157,6 +174,7 @@ lean_obj::import! {
 
 /// `cacheClosedTermName`'s `modifyState` function: `fun s => { s with map := s.map.insert e n,
 /// constNames := s.constNames.insert n, revExprs := e :: s.revExprs }`.
+#[lean_obj::lean_export("Lean.cacheClosedTermName._lam_0")]
 pub fn cache_closed_term_name_lam_0(e: Obj, n: Obj, s: Obj) -> Obj {
     let (e, n) = (Expr::from_obj(e), Name::from_obj(n));
     let s = ClosedTermCache::from_obj(s);

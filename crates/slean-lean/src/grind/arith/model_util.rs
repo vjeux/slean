@@ -178,6 +178,7 @@ pub fn finalize_model(
 // C entry signatures (the target test a Lean `ENode → MetaM Bool`).
 
 /// `pickUnusedValue`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.pickUnusedValue", boxed)]
 pub fn entry_pick_unused_value(
     goal: &Goal,
     a: &Model,
@@ -194,11 +195,13 @@ pub fn entry_pick_unused_value(
 }
 
 /// `assignEqc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.assignEqc", boxed)]
 pub fn entry_assign_eqc(goal: &Goal, e: Expr, v: Rat, a: Model) -> Model {
     assign_eqc(goal, &e, &v, a)
 }
 
 /// `finalizeModel`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.finalizeModel", boxed)]
 pub fn entry_finalize_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -292,6 +295,7 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
 }
 
 /// `isInterpretedTerm`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInterpretedTerm", boxed)]
 pub fn entry_is_interpreted_term(e: Expr) -> bool {
     let e = &e;
     is_interpreted_term(e)
@@ -322,6 +326,7 @@ pub fn trace_model(
 }
 
 /// `traceModel`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.traceModel", boxed)]
 pub fn entry_trace_model(
     m: &mut lean_types::monad::MetaM<'_>,
     trace_class: lean_types::init::prelude::Name,

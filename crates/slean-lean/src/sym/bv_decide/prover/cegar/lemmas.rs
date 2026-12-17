@@ -135,6 +135,7 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
 }
 
 /// `Cegar.processNewHyps`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps", boxed, ret_repr = u8)]
 pub fn entry_process_new_hyps(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     process_new_hyps(d)
 }

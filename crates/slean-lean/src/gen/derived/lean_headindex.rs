@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHeadIndex_beq___boxed" / 2;
 }
 /// `Lean.instBEqHeadIndex`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqHeadIndex")]
 pub fn lean_inst_beq_head_index() -> lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> {
     <lean_types::init::prelude::BEq<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::BEqApi<lean_types::lean::head_index::HeadIndex>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_head_index_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instReprHeadIndex_repr___boxed" / 2;
 }
 /// `Lean.instReprHeadIndex`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprHeadIndex")]
 pub fn lean_inst_repr_head_index() -> lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> {
     <lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> as lean_types::init::data::repr::ReprApi<lean_types::lean::head_index::HeadIndex>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_head_index_closure()))

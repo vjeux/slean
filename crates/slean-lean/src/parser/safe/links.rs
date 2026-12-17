@@ -155,17 +155,20 @@ pub fn ls(s: &str) -> LString {
 
 /// Port entries of `Lean.DocString.Links`, with abi-gen's signatures.
 /// `fallbackManualRoot` (private).
+#[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.fallbackManualRoot")]
 pub fn fallback_manual_root() -> lean_obj::LString {
     lean_obj::LString::new("https://lean-lang.org/doc/reference/latest/")
 }
 
 /// `errorExplanationManualDomain`: the manual domain of error explanations.
+#[lean_obj::lean_export("Lean.errorExplanationManualDomain")]
 pub fn error_explanation_manual_domain() -> lean_obj::LString {
     lean_obj::LString::new("Manual.errorExplanation")
 }
 
 /// `manualDomains`: `domainMap.keys`, in the map's order (`["section", "errorExplanation"]`,
 /// as Lean prints it).
+#[lean_obj::lean_export("Lean.manualDomains")]
 pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
     use lean_types::ListApi as _;
     lean_types::List::from_vec(DOMAINS.iter().map(|(k, _)| LString::new(k)).collect())
@@ -203,6 +206,7 @@ pub mod entries {
     }
 
     /// `rewriteManualLinksCore`.
+    #[lean_obj::lean_export("Lean.rewriteManualLinksCore")]
     pub fn rewrite_manual_links_core(s: LString) -> Obj {
         let (errs, out) = super::rewrite_manual_links_core(s.as_str());
         let errs: Vec<Prod<Range, LString>> = errs
@@ -213,26 +217,34 @@ pub mod entries {
     }
 
     /// `manualLink`.
+    #[lean_obj::lean_export("Lean.manualLink", boxed)]
     pub fn manual_link(kind: &LString, name: &LString) -> Except<LString, LString> {
         except(super::manual_link(kind.as_str(), name.as_str()))
     }
 
     /// `rewriteManualLinks`.
+    #[lean_obj::lean_export("Lean.rewriteManualLinks", world, boxed)]
     pub fn rewrite_manual_links(doc: LString) -> LString {
         LString::new(&super::rewrite_manual_links(doc.as_str()))
     }
 
     /// `rw` (private).
+    #[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.rw")]
     pub fn rw(path: LString) -> Except<LString, LString> {
         except(super::rw(path.as_str()))
     }
 
     /// `rewriteManualLinksCore.urlChar` (private; tactic-meta).
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Links.0.Lean.rewriteManualLinksCore.urlChar",
+        boxed
+    )]
     pub fn url_char(c: char) -> bool {
         super::url_char(c)
     }
 
     /// `validateBuiltinDocString`.
+    #[lean_obj::lean_export("Lean.validateBuiltinDocString", io, boxed, types(ret = "()"))]
     pub fn validate_builtin_doc_string(
         doc: LString,
     ) -> Result<Obj, lean_types::init::system::io_error::Error> {
@@ -245,6 +257,11 @@ pub mod entries {
 /// `builtin_initialize manualRoot : String ← …`: its `initFn`. `LEAN_MANUAL_ROOT` from the
 /// environment, else the root configured for this executable (`getManualRoot ()`, the runtime's
 /// `LEAN_MANUAL_ROOT` constant), else `fallbackManualRoot`; with a trailing `/`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_manual_root() -> Result<LString, lean_types::init::system::io_error::Error> {
     let r = match std::env::var_os("LEAN_MANUAL_ROOT") {
         Some(root) => root.to_string_lossy().into_owned(),
@@ -273,6 +290,10 @@ mod domain_map_imports {
 /// `List.forIn'.loop` at `domainMap`'s `Std.HashMap.ofList` (`Raw₀.Const.insertMany`
 /// specialized, Lean/DocString/Links.lean): each `(key, value)` of the list inserted in order,
 /// keys compared by `String.decEq` and hashed by `String.hash`.
+#[lean_obj::lean_export(
+    "List.forIn'.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertMany._at_._private.Lean.DocString.Links.0.Lean.domainMap.spec_0.spec_1._redArg",
+    boxed
+)]
 pub fn domain_map_insert_many_loop(pairs: &lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::ListApi as _;
@@ -302,7 +323,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_list_forin_x27_loop_at_00std_dhashmap_internal_raw_u2080_const_insertmany_at_00_private_lean_docstring_links_0_lean_domainmap_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg";
     }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_links_0_lean_domainmap "_private.Lean.DocString.Links.0.Lean.domainMap" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.domainMap")] pub c_l_private_lean_docstring_links_0_lean_domainmap "_private.Lean.DocString.Links.0.Lean.domainMap" = {
         let v1919_x_1 = boxed(0);
         let v1919_x_2 = nat(16);
         let v1920_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1919_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v1919_x_1.clone(); n])) };

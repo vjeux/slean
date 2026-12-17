@@ -30,6 +30,10 @@ fn num_parts(id: &Syntax) -> Nat {
 }
 
 /// `handleFoldingRange.isImport stx`: a module header or an `open`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport",
+    boxed
+)]
 pub fn handle_folding_range_is_import(stx: Syntax) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -263,6 +267,7 @@ fn sections_of(l: &List<Section>) -> Vec<Section> {
 }
 
 /// `handleFoldingRange.addRange text kind start? stop?` (`StateT (Array FoldingRange) RequestM`).
+#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRange", io, boxed, red_arg(x0, x1, x2, x3, x4, void), red_arg_boxed, repr(x1 = u8))]
 pub fn handle_folding_range_add_range(
     text: FileMap,
     kind: FoldingRangeKind,
@@ -277,6 +282,7 @@ pub fn handle_folding_range_add_range(
 }
 
 /// `handleFoldingRange.addRangeFromSyntax text kind stx`.
+#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRangeFromSyntax", io, boxed, red_arg(x0, x1, x2 borrowed, x3, void), red_arg_boxed, repr(x1 = u8))]
 pub fn handle_folding_range_add_range_from_syntax(
     text: FileMap,
     kind: FoldingRangeKind,
@@ -290,6 +296,13 @@ pub fn handle_folding_range_add_range_from_syntax(
 }
 
 /// `handleFoldingRange.addCommandRange text stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addCommandRange",
+    io,
+    boxed,
+    red_arg(x0, x1, x2, void),
+    red_arg_boxed
+)]
 pub fn handle_folding_range_add_command_range(
     text: FileMap,
     stx: Syntax,
@@ -302,6 +315,11 @@ pub fn handle_folding_range_add_command_range(
 }
 
 /// `handleFoldingRange.addRanges text sections stxs`: the folding ranges of the commands.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges",
+    io,
+    boxed
+)]
 pub fn handle_folding_range_add_ranges(
     text: FileMap,
     sections: List<Section>,
@@ -317,6 +335,7 @@ pub fn handle_folding_range_add_ranges(
 
 /// `handleFoldingRange.addRanges.popRanges n sections` (then the remaining commands).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges.popRanges", io, boxed, red_arg(x0, x2 borrowed, x3, x4, x5, x6, x7 borrowed, void), red_arg_boxed)]
 pub fn handle_folding_range_add_ranges_pop_ranges(
     text: FileMap,
     _outer_sections: &List<Section>,
@@ -337,6 +356,7 @@ pub fn handle_folding_range_add_ranges_pop_ranges(
 
 /// `Lean.Server.FileWorker.handleFoldingRange _` (RequestM): the folding ranges of the whole
 /// file, once it is elaborated.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleFoldingRange", io, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn handle_folding_range(
     _p: &lean_types::lean::data::lsp::language_features::FoldingRangeParams,
     rc: &RequestContext,
@@ -370,6 +390,13 @@ pub fn handle_folding_range(
 }
 
 /// `Lean.Server.FileWorker.handleDocumentColor _`: no colors (overriding VS Code's own picker).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.handleDocumentColor",
+    io,
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn handle_document_color(
     _p: &lean_types::lean::data::lsp::language_features::DocumentColorParams,
     _rc: &RequestContext,
@@ -383,6 +410,11 @@ use lean_types::lean::server::server_task::ServerTask;
 
 /// `handleWaitForDiagnostics.waitLoop` (RequestM): the document once its version reaches the
 /// requested one (polled every 50 ms).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleWaitForDiagnostics.waitLoop",
+    io,
+    boxed
+)]
 pub fn handle_wait_for_diagnostics_wait_loop(
     p: &WaitForDiagnosticsParams,
     rc: &RequestContext,
@@ -398,6 +430,7 @@ pub fn handle_wait_for_diagnostics_wait_loop(
 
 /// `Lean.Server.FileWorker.handleWaitForDiagnostics p` (RequestM): done once the document has
 /// the version and its diagnostics are all reported.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleWaitForDiagnostics", io, boxed)]
 pub fn handle_wait_for_diagnostics(
     p: WaitForDiagnosticsParams,
     rc: &RequestContext,
@@ -817,6 +850,7 @@ pub mod handlers {
 
     /// `findCompletionCmdDataAtPos doc pos`: the command syntax and info tree at `pos` (whitespace
     /// after a command counts as part of it).
+    #[lean_obj::lean_export("Lean.Server.FileWorker.findCompletionCmdDataAtPos")]
     pub fn find_completion_cmd_data_at_pos(doc: EditableDocument, pos: PosRaw) -> Obj {
         let core = doc.to_editable_document_core();
         crate::elab::language::lean::util::find_cmd_data_at_pos(
@@ -829,6 +863,7 @@ pub mod handlers {
     }
 
     /// `handleCompletion p`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleCompletion", io, boxed)]
     pub fn handle_completion(
         p: CompletionParams,
         rc: &RequestContext,
@@ -874,6 +909,7 @@ pub mod handlers {
     }
 
     /// `handleCompletionItemResolve item`: fills in the item's pretty-printed type.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleCompletionItemResolve", io, boxed)]
     pub fn handle_completion_item_resolve(
         item: CompletionItem,
         rc: &RequestContext,
@@ -925,6 +961,7 @@ pub mod handlers {
     }
 
     /// `handleHover p`: the docstring or the elaboration info under the cursor.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleHover", io, boxed)]
     pub fn handle_hover(p: HoverParams, rc: &RequestContext) -> Result<Obj, RequestError> {
         let doc = rc.doc().clone();
         let text = doc.to_editable_document_core().meta().text().clone();
@@ -1047,6 +1084,7 @@ pub mod handlers {
     }
 
     /// `handleDefinition kind p`: the location links of the info under the cursor.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleDefinition", io, boxed, repr(x0 = u8))]
     pub fn handle_definition(
         kind: lean_types::lean::server::go_to::GoToKind,
         p: TextDocumentPositionParams,
@@ -1089,6 +1127,7 @@ pub mod handlers {
     }
 
     /// `getInteractiveTermGoal p`: the expected type at the cursor as an interactive goal.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.getInteractiveTermGoal", io, boxed)]
     pub fn get_interactive_term_goal(
         p: PlainTermGoalParams,
         rc: &RequestContext,
@@ -1219,6 +1258,7 @@ pub mod handlers {
     }
 
     /// `handlePlainTermGoal p`: `getInteractiveTermGoal` rendered as text.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handlePlainTermGoal", io, boxed)]
     pub fn handle_plain_term_goal(
         p: PlainTermGoalParams,
         rc: &RequestContext,
@@ -1252,6 +1292,7 @@ pub mod handlers {
     }
 
     /// `handleSignatureHelp p`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleSignatureHelp", io, boxed)]
     pub fn handle_signature_help(
         p: SignatureHelpParams,
         rc: &RequestContext,
@@ -1293,6 +1334,7 @@ pub mod handlers {
     }
 
     /// `findGoalsAt? doc hoverPos`: the goals of the innermost tactic snapshots around `hoverPos`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.findGoalsAt?")]
     pub fn find_goals_at_q(doc: EditableDocument, hover_pos: PosRaw) -> Obj {
         use crate::server::server::server_task as st;
         let core = doc.to_editable_document_core();
@@ -1415,6 +1457,7 @@ pub mod handlers {
     }
 
     /// `getInteractiveGoals p`: the interactive goals at the cursor, before or after the tactic.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.getInteractiveGoals", io, boxed)]
     pub fn get_interactive_goals(
         p: PlainGoalParams,
         rc: &RequestContext,
@@ -1513,6 +1556,7 @@ pub mod handlers {
     }
 
     /// `handlePlainGoal p`: the goals at the cursor as text.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handlePlainGoal", io, boxed)]
     pub fn handle_plain_goal(p: PlainGoalParams, rc: &RequestContext) -> Result<Obj, RequestError> {
         let t = ServerTask::<Obj>::from_obj(get_interactive_goals(p, rc)?);
         let f = crate::server::support::closure_fn(1, |args| {
@@ -1558,6 +1602,7 @@ pub mod handlers {
 
     /// `handleDocumentHighlight p`: the references of the identifier under the cursor, or the
     /// `return` under the cursor and its enclosing `do`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleDocumentHighlight", io, boxed)]
     pub fn handle_document_highlight(
         p: DocumentHighlightParams,
         rc: &RequestContext,
@@ -1797,6 +1842,7 @@ pub mod handlers {
     }
 
     /// `handleDocumentSymbol _`: the namespaces, sections and declarations of the document.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleDocumentSymbol", io, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn handle_document_symbol(
         _p: &lean_types::lean::data::lsp::language_features::DocumentSymbolParams,
         rc: &RequestContext,
@@ -2156,6 +2202,10 @@ pub mod handlers {
     }
 
     /// The compiled entry of `findGoalsAt?.getPositions`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.findGoalsAt?.getPositions",
+        boxed
+    )]
     pub fn get_positions(stx: &Syntax) -> LOption<Prod<PosRaw, Prod<PosRaw, PosRaw>>> {
         match find_goals_get_positions(stx) {
             None => LOption::none(),
@@ -2179,6 +2229,7 @@ pub mod handlers {
     }
 
     /// `NamespaceEntry.finish text syms endStx entry`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.NamespaceEntry.finish")]
     pub fn finish(
         text: FileMap,
         syms: LArray<DocumentSymbol>,
@@ -2195,6 +2246,11 @@ pub mod handlers {
     }
 
     /// `handleDocumentSymbol.toDocumentSymbols text stxs syms stack`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols",
+        io,
+        boxed
+    )]
     pub fn to_document_symbols_entry(
         text: FileMap,
         stxs: List<Syntax>,
@@ -2210,6 +2266,11 @@ pub mod handlers {
 
     /// `handleDocumentSymbol.toDocumentSymbols.popStack text stx stxs n syms stack`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols.popStack",
+        io,
+        boxed
+    )]
     pub fn pop_stack_entry(
         text: FileMap,
         stx: Syntax,
@@ -2227,6 +2288,10 @@ pub mod handlers {
     }
 
     /// `handleDocumentHighlight.highlightReturn? text pos doRange? stx`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentHighlight.highlightReturn?",
+        boxed
+    )]
     pub fn highlight_return_q_entry(
         text: FileMap,
         pos: &PosRaw,

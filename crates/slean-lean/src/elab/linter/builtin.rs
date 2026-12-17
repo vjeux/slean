@@ -195,10 +195,16 @@ pub mod entries {
     use super::*;
 
     /// `getLinterSuspiciousUnexpanderPatterns`.
+    #[lean_obj::lean_export("Lean.Linter.getLinterSuspiciousUnexpanderPatterns", boxed)]
     pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
         super::get_linter_suspicious_unexpander_patterns(o)
     }
     /// `suspiciousUnexpanderPatterns._lam_0` (the linter's `run`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.suspiciousUnexpanderPatterns._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, cmd: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(cmd)).map(|()| Obj::boxed(0))
     }

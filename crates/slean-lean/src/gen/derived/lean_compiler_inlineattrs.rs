@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_compiler_inst_beq_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed" / 2;
 }
 /// `Lean.Compiler.instBEqInlineAttributeKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.instBEqInlineAttributeKind")]
 pub fn lean_compiler_inst_beq_inline_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_inst_beq_inline_attribute_kind_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_compiler_inst_hashable_inline_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed" / 1;
 }
 /// `Lean.Compiler.instHashableInlineAttributeKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.instHashableInlineAttributeKind")]
 pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_inst_hashable_inline_attribute_kind_closure()))

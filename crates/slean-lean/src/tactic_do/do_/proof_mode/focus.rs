@@ -161,30 +161,37 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.focusHyp", boxed)]
     pub fn focus_hyp(u: Level, σs: Expr, e: Expr, name: &Name) -> LOption<FocusResult> {
         LOption::from_option(super::focus_hyp(&u, &σs, &e, name))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.focusHyp", boxed)]
     pub fn mgoal_focus_hyp(goal: MGoal, name: &Name) -> LOption<FocusResult> {
         LOption::from_option(super::mgoal_focus_hyp(&goal, name))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.FocusResult.refl")]
     pub fn focus_result_refl(u: Level, σs: Expr, rest_hyps: Expr, focus_hyp: Expr) -> FocusResult {
         super::focus_result_refl(&u, &σs, &rest_hyps, &focus_hyp)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.FocusResult.restGoal", boxed)]
     pub fn focus_result_rest_goal(res: &FocusResult, goal: MGoal) -> MGoal {
         super::focus_result_rest_goal(res, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.FocusResult.recombineGoal")]
     pub fn focus_result_recombine_goal(res: FocusResult, goal: MGoal) -> MGoal {
         super::focus_result_recombine_goal(&res, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.FocusResult.rewriteHyps")]
     pub fn focus_result_rewrite_hyps(res: FocusResult, goal: MGoal, prf: Expr) -> Expr {
         super::focus_result_rewrite_hyps(&res, &goal, prf)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.focusHypWithInfo", boxed)]
     pub fn mgoal_focus_hyp_with_info(
         m: &mut MetaM<'_>,
         goal: MGoal,

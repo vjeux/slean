@@ -22,14 +22,17 @@ fn find_in<'a>(m: &'a Entries, k: &Name) -> Option<&'a DataValue> {
 }
 
 /// `mkBoolDataValueEx b` (`lean_mk_bool_data_value`).
+#[lean_obj::lean_export("Lean.mkBoolDataValueEx", symbol = "lean_mk_bool_data_value", boxed)]
 pub fn mk_bool_data_value_ex(b: bool) -> DataValue {
     DataValue::of_bool(b)
 }
 /// `DataValue.getBoolEx v` (`lean_data_value_bool`).
+#[lean_obj::lean_export("Lean.DataValue.getBoolEx", symbol = "lean_data_value_bool", boxed)]
 pub fn get_bool_ex(v: DataValue) -> bool {
     matches!(v.view(), DataValueView::OfBool { v: true })
 }
 /// `DataValue.sameCtor a b`.
+#[lean_obj::lean_export("Lean.DataValue.sameCtor", boxed)]
 pub fn same_ctor(a: &DataValue, b: &DataValue) -> bool {
     fn tag(v: &DataValue) -> u8 {
         match v.view() {
@@ -45,31 +48,38 @@ pub fn same_ctor(a: &DataValue, b: &DataValue) -> bool {
     tag(a) == tag(b)
 }
 /// `KVMap.empty`.
+#[lean_obj::lean_export("Lean.KVMap.empty")]
 pub fn empty() -> KVMap {
     KVMap::from_obj(Entries::nil().into_obj())
 }
 /// `KVMap.isEmpty m`.
+#[lean_obj::lean_export("Lean.KVMap.isEmpty", boxed)]
 pub fn is_empty(m: &KVMap) -> bool {
     entries(m).is_nil()
 }
 /// `KVMap.size m`.
+#[lean_obj::lean_export("Lean.KVMap.size", boxed)]
 pub fn size(m: &KVMap) -> Nat {
     Nat::from_u64(entries(m).len() as u64)
 }
 /// `KVMap.findCore m k`: the first entry whose key is `k`.
+#[lean_obj::lean_export("Lean.KVMap.findCore", boxed)]
 pub fn find_core(m: &Entries, k: &Name) -> LOption<DataValue> {
     LOption::from_option(find_in(m, k).cloned())
 }
 /// `KVMap.find m k`.
+#[lean_obj::lean_export("Lean.KVMap.find", boxed)]
 pub fn find(m: &KVMap, k: &Name) -> LOption<DataValue> {
     LOption::from_option(find_in(entries(m), k).cloned())
 }
 /// `KVMap.findD m k d₀`.
+#[lean_obj::lean_export("Lean.KVMap.findD", boxed)]
 pub fn find_d(m: &KVMap, k: &Name, d0: &DataValue) -> DataValue {
     find_in(entries(m), k).unwrap_or(d0).clone()
 }
 /// `KVMap.insertCore m k v`: the first entry of `k` keeps its key and gets `v`, else `(k, v)`
 /// is appended.
+#[lean_obj::lean_export("Lean.KVMap.insertCore")]
 pub fn insert_core(m: Entries, k: Name, v: DataValue) -> Entries {
     let mut items: Vec<Prod<Name, DataValue>> = m.iter().cloned().collect();
     match items.iter().position(|p| p.fst().key_eq(&k)) {
@@ -82,15 +92,18 @@ pub fn insert_core(m: Entries, k: Name, v: DataValue) -> Entries {
     List::from_vec(items)
 }
 /// `KVMap.insert m k v`.
+#[lean_obj::lean_export("Lean.KVMap.insert")]
 pub fn insert(m: KVMap, k: Name, v: DataValue) -> KVMap {
     let e = Entries::from_obj(m.into_obj());
     KVMap::from_obj(insert_core(e, k, v).into_obj())
 }
 /// `KVMap.contains m n`.
+#[lean_obj::lean_export("Lean.KVMap.contains", boxed)]
 pub fn contains(m: &KVMap, n: &Name) -> bool {
     find_in(entries(m), n).is_some()
 }
 /// `KVMap.erase m k`: every entry of `k` removed.
+#[lean_obj::lean_export("Lean.KVMap.erase", boxed)]
 pub fn erase(m: KVMap, k: &Name) -> KVMap {
     let items: Vec<Prod<Name, DataValue>> = entries(&m)
         .iter()
@@ -100,6 +113,7 @@ pub fn erase(m: KVMap, k: &Name) -> KVMap {
     KVMap::from_obj(List::from_vec(items).into_obj())
 }
 /// `KVMap.getString m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getString", boxed)]
 pub fn get_string(m: &KVMap, k: &Name, def_val: &LString) -> LString {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfString { v }) => v.clone(),
@@ -107,6 +121,7 @@ pub fn get_string(m: &KVMap, k: &Name, def_val: &LString) -> LString {
     }
 }
 /// `KVMap.getNat m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getNat", boxed)]
 pub fn get_nat(m: &KVMap, k: &Name, def_val: &Nat) -> Nat {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfNat { v }) => v.clone(),
@@ -114,6 +129,7 @@ pub fn get_nat(m: &KVMap, k: &Name, def_val: &Nat) -> Nat {
     }
 }
 /// `KVMap.getInt m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getInt", boxed)]
 pub fn get_int(m: &KVMap, k: &Name, def_val: &Int) -> Int {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfInt { v }) => v.clone(),
@@ -121,6 +137,7 @@ pub fn get_int(m: &KVMap, k: &Name, def_val: &Int) -> Int {
     }
 }
 /// `KVMap.getBool m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getBool", boxed)]
 pub fn get_bool(m: &KVMap, k: &Name, def_val: bool) -> bool {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => v,
@@ -128,6 +145,7 @@ pub fn get_bool(m: &KVMap, k: &Name, def_val: bool) -> bool {
     }
 }
 /// `KVMap.getName m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getName", boxed)]
 pub fn get_name(m: &KVMap, k: &Name, def_val: &Name) -> Name {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfName { v }) => v.clone(),
@@ -135,6 +153,7 @@ pub fn get_name(m: &KVMap, k: &Name, def_val: &Name) -> Name {
     }
 }
 /// `KVMap.getSyntax m k defVal`.
+#[lean_obj::lean_export("Lean.KVMap.getSyntax", boxed)]
 pub fn get_syntax(m: &KVMap, k: &Name, def_val: &Syntax) -> Syntax {
     match find_in(entries(m), k).map(|v| v.view()) {
         Some(DataValueView::OfSyntax { v }) => v.clone(),
@@ -142,30 +161,37 @@ pub fn get_syntax(m: &KVMap, k: &Name, def_val: &Syntax) -> Syntax {
     }
 }
 /// `KVMap.setString m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setString")]
 pub fn set_string(m: KVMap, k: Name, v: LString) -> KVMap {
     insert(m, k, DataValue::of_string(v))
 }
 /// `KVMap.setNat m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setNat")]
 pub fn set_nat(m: KVMap, k: Name, v: Nat) -> KVMap {
     insert(m, k, DataValue::of_nat(v))
 }
 /// `KVMap.setInt m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setInt")]
 pub fn set_int(m: KVMap, k: Name, v: Int) -> KVMap {
     insert(m, k, DataValue::of_int(v))
 }
 /// `KVMap.setBool m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setBool", boxed)]
 pub fn set_bool(m: KVMap, k: Name, v: bool) -> KVMap {
     insert(m, k, DataValue::of_bool(v))
 }
 /// `KVMap.setName m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setName")]
 pub fn set_name(m: KVMap, k: Name, v: Name) -> KVMap {
     insert(m, k, DataValue::of_name(v))
 }
 /// `KVMap.setSyntax m k v`.
+#[lean_obj::lean_export("Lean.KVMap.setSyntax")]
 pub fn set_syntax(m: KVMap, k: Name, v: Syntax) -> KVMap {
     insert(m, k, DataValue::of_syntax(v))
 }
 /// `KVMap.updateString m k f`.
+#[lean_obj::lean_export("Lean.KVMap.updateString")]
 pub fn update_string(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_string(&m, &k, &LString::new(""));
@@ -173,6 +199,7 @@ pub fn update_string(m: KVMap, k: Name, f: Obj) -> KVMap {
     insert(m, k, DataValue::of_string(v))
 }
 /// `KVMap.updateNat m k f`.
+#[lean_obj::lean_export("Lean.KVMap.updateNat")]
 pub fn update_nat(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_nat(&m, &k, &Nat::from_u64(0));
@@ -180,6 +207,7 @@ pub fn update_nat(m: KVMap, k: Name, f: Obj) -> KVMap {
     insert(m, k, DataValue::of_nat(v))
 }
 /// `KVMap.updateInt m k f`.
+#[lean_obj::lean_export("Lean.KVMap.updateInt")]
 pub fn update_int(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_int(&m, &k, &Int::from_i64(0));
@@ -187,6 +215,7 @@ pub fn update_int(m: KVMap, k: Name, f: Obj) -> KVMap {
     insert(m, k, DataValue::of_int(v))
 }
 /// `KVMap.updateBool m k f`.
+#[lean_obj::lean_export("Lean.KVMap.updateBool")]
 pub fn update_bool(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_bool(&m, &k, false);
@@ -194,6 +223,7 @@ pub fn update_bool(m: KVMap, k: Name, f: Obj) -> KVMap {
     insert(m, k, DataValue::of_bool(v))
 }
 /// `KVMap.updateName m k f`.
+#[lean_obj::lean_export("Lean.KVMap.updateName")]
 pub fn update_name(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_name(&m, &k, &Name::anonymous());
@@ -201,6 +231,7 @@ pub fn update_name(m: KVMap, k: Name, f: Obj) -> KVMap {
     insert(m, k, DataValue::of_name(v))
 }
 /// `KVMap.updateSyntax m k f`: the default is `Syntax.missing`.
+#[lean_obj::lean_export("Lean.KVMap.updateSyntax")]
 pub fn update_syntax(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_syntax(&m, &k, &Syntax::from_obj(Obj::boxed(0)));
@@ -214,6 +245,7 @@ fn data_value_eq(a: &DataValue, b: &DataValue) -> bool {
     )
 }
 /// `KVMap.subsetAux m₁ m₂`.
+#[lean_obj::lean_export("Lean.KVMap.subsetAux", boxed)]
 pub fn subset_aux(m1: &Entries, m2: &KVMap) -> bool {
     m1.iter().all(|p| match find_in(entries(m2), p.fst()) {
         Some(v2) => data_value_eq(p.snd(), v2),
@@ -221,14 +253,17 @@ pub fn subset_aux(m1: &Entries, m2: &KVMap) -> bool {
     })
 }
 /// `KVMap.subset m₁ m₂`.
+#[lean_obj::lean_export("Lean.KVMap.subset", boxed)]
 pub fn subset(m1: &KVMap, m2: &KVMap) -> bool {
     subset_aux(entries(m1), m2)
 }
 /// `KVMap.eqv m₁ m₂`.
+#[lean_obj::lean_export("Lean.KVMap.eqv", boxed)]
 pub fn eqv(m1: &KVMap, m2: &KVMap) -> bool {
     subset(m1, m2) && subset(m2, m1)
 }
 /// `KVMap.mergeBy mergeFn l r`: `r`'s entries in order, merged into `l`.
+#[lean_obj::lean_export("Lean.KVMap.mergeBy", boxed)]
 pub fn merge_by(merge_fn: Obj, l: KVMap, r: &KVMap) -> KVMap {
     let merge_fn = Closure::from_obj(merge_fn);
     let mut result = l;
@@ -248,6 +283,7 @@ pub fn merge_by(merge_fn: Obj, l: KVMap, r: &KVMap) -> KVMap {
 }
 
 /// `DataValue.beqExp a b` (`lean_data_value_beq`): the derived `BEq`.
+#[lean_obj::lean_export("Lean.DataValue.beqExp", symbol = "lean_data_value_beq", boxed)]
 pub fn data_value_beq_exp(
     a: lean_types::lean::data::kv_map::DataValue,
     b: lean_types::lean::data::kv_map::DataValue,
@@ -258,6 +294,7 @@ pub fn data_value_beq_exp(
 }
 
 /// `DataValue.str v` (src/Lean/Data/KVMap.lean): the value's `toString` (a string as itself).
+#[lean_obj::lean_export("Lean.DataValue.str")]
 pub fn data_value_str(v: DataValue) -> LString {
     match v.view() {
         DataValueView::OfString { v } => v.clone(),
@@ -286,6 +323,7 @@ fn value_methods(inst: &Obj) -> (Closure, Closure) {
 }
 
 /// `KVMap.get? m k` (src/Lean/Data/KVMap.lean): `m.find k |>.bind Value.ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.get?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn kv_get_q(inst: lean_types::lean::data::kv_map::Value<Obj>, m: &KVMap, k: &Name) -> Obj {
     match find(m, k).get() {
         None => lean_types::Option::<Obj>::none().into_obj(),
@@ -294,6 +332,7 @@ pub fn kv_get_q(inst: lean_types::lean::data::kv_map::Value<Obj>, m: &KVMap, k: 
 }
 
 /// `KVMap.get m k defVal`: `m.get? k |>.getD defVal`.
+#[lean_obj::lean_export("Lean.KVMap.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed), red_arg_boxed)]
 pub fn kv_get(
     inst: lean_types::lean::data::kv_map::Value<Obj>,
     m: &KVMap,
@@ -308,6 +347,7 @@ pub fn kv_get(
 }
 
 /// `KVMap.set m k v`: `m.insert k (Value.toDataValue v)`.
+#[lean_obj::lean_export("Lean.KVMap.set", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn kv_set(
     inst: lean_types::lean::data::kv_map::Value<Obj>,
     m: KVMap,
@@ -319,6 +359,7 @@ pub fn kv_set(
 }
 
 /// `KVMap.update m k f`: `m.set k a` when `f (m.get? k)` is `some a`, `m.erase k` otherwise.
+#[lean_obj::lean_export("Lean.KVMap.update", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn kv_update(
     inst: lean_types::lean::data::kv_map::Value<Obj>,
     m: KVMap,
@@ -335,6 +376,7 @@ pub fn kv_update(
 
 /// `Expr.setOption e optionName val` (src/Lean/Expr.lean): `mkMData (MData.empty.set optionName
 /// val) e`.
+#[lean_obj::lean_export("Lean.Expr.setOption", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn expr_set_option(
     e: lean_types::lean::expr::Expr,
     option_name: Name,
@@ -345,31 +387,38 @@ pub fn expr_set_option(
 }
 
 /// `instCoeStringDataValue`'s `coe` (`.ofString`; the lambda's raw form).
+#[lean_obj::lean_export("Lean.instCoeStringDataValue._lam_0")]
 pub fn coe_string(v: Obj) -> Obj {
     DataValue::of_string(LString::from_obj(v)).into_obj()
 }
 /// `instCoeBoolDataValue`'s `coe` (`.ofBool`).
+#[lean_obj::lean_export("Lean.instCoeBoolDataValue._lam_0", boxed)]
 pub fn coe_bool(v: u8) -> Obj {
     DataValue::of_bool(v != 0).into_obj()
 }
 /// `instCoeNameDataValue`'s `coe` (`.ofName`).
+#[lean_obj::lean_export("Lean.instCoeNameDataValue._lam_0")]
 pub fn coe_name(v: Obj) -> Obj {
     DataValue::of_name(Name::from_obj(v)).into_obj()
 }
 /// `instCoeNatDataValue`'s `coe` (`.ofNat`).
+#[lean_obj::lean_export("Lean.instCoeNatDataValue._lam_0")]
 pub fn coe_nat(v: Obj) -> Obj {
     DataValue::of_nat(Nat::from_obj(v)).into_obj()
 }
 /// `instCoeIntDataValue`'s `coe` (`.ofInt`).
+#[lean_obj::lean_export("Lean.instCoeIntDataValue._lam_0")]
 pub fn coe_int(v: Obj) -> Obj {
     DataValue::of_int(Int::from_obj(v)).into_obj()
 }
 
 /// `instValueDataValue`'s `ofDataValue? := some`.
+#[lean_obj::lean_export("Lean.KVMap.instValueDataValue._lam_0")]
 pub fn value_data_value_of(v: Obj) -> Obj {
     LOption::some(v).into_obj()
 }
 /// `instValueBool`'s `ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.instValueBool._lam_1", boxed)]
 pub fn value_bool_of(v: &Obj) -> Obj {
     match DataValue::cast_ref(v).view() {
         DataValueView::OfBool { v } => LOption::some(lean_types::Boxed::new(v)).into_obj(),
@@ -377,6 +426,7 @@ pub fn value_bool_of(v: &Obj) -> Obj {
     }
 }
 /// `instValueNat`'s `ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.instValueNat._lam_1")]
 pub fn value_nat_of(v: Obj) -> Obj {
     match DataValue::cast_ref(&v).view() {
         DataValueView::OfNat { v } => LOption::some(v.clone()).into_obj(),
@@ -384,6 +434,7 @@ pub fn value_nat_of(v: Obj) -> Obj {
     }
 }
 /// `instValueInt`'s `ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.instValueInt._lam_1")]
 pub fn value_int_of(v: Obj) -> Obj {
     match DataValue::cast_ref(&v).view() {
         DataValueView::OfInt { v } => LOption::some(v.clone()).into_obj(),
@@ -391,6 +442,7 @@ pub fn value_int_of(v: Obj) -> Obj {
     }
 }
 /// `instValueName`'s `ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.instValueName._lam_1")]
 pub fn value_name_of(v: Obj) -> Obj {
     match DataValue::cast_ref(&v).view() {
         DataValueView::OfName { v } => LOption::some(v.clone()).into_obj(),
@@ -398,6 +450,7 @@ pub fn value_name_of(v: Obj) -> Obj {
     }
 }
 /// `instValueString`'s `ofDataValue?`.
+#[lean_obj::lean_export("Lean.KVMap.instValueString._lam_1")]
 pub fn value_string_of(v: Obj) -> Obj {
     match DataValue::cast_ref(&v).view() {
         DataValueView::OfString { v } => LOption::some(v.clone()).into_obj(),
@@ -429,26 +482,32 @@ fn value_inst(to: Closure, of: Closure) -> lean_types::lean::data::kv_map::Value
 }
 
 /// `KVMap.instValueDataValue`.
+#[lean_obj::lean_export("Lean.KVMap.instValueDataValue")]
 pub fn inst_value_data_value() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(id_pap(Obj::boxed(0)), value_data_value_of_pap())
 }
 /// `KVMap.instValueBool`.
+#[lean_obj::lean_export("Lean.KVMap.instValueBool")]
 pub fn inst_value_bool() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_bool_pap(), value_bool_of_pap())
 }
 /// `KVMap.instValueNat`.
+#[lean_obj::lean_export("Lean.KVMap.instValueNat")]
 pub fn inst_value_nat() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_nat_pap(), value_nat_of_pap())
 }
 /// `KVMap.instValueInt`.
+#[lean_obj::lean_export("Lean.KVMap.instValueInt")]
 pub fn inst_value_int() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_int_pap(), value_int_of_pap())
 }
 /// `KVMap.instValueName`.
+#[lean_obj::lean_export("Lean.KVMap.instValueName")]
 pub fn inst_value_name() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_name_pap(), value_name_of_pap())
 }
 /// `KVMap.instValueString`.
+#[lean_obj::lean_export("Lean.KVMap.instValueString")]
 pub fn inst_value_string() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_string_pap(), value_string_of_pap())
 }
@@ -493,6 +552,7 @@ pub mod instance_lambdas {
     }
 
     /// `instToFormatDataValue._lam_0 v`.
+    #[lean_obj::lean_export("Lean.instToFormatDataValue._lam_0")]
     pub fn inst_to_format_data_value(v: Obj) -> Obj {
         format_data_value(&DataValue::from_obj(v)).into_obj()
     }
@@ -514,11 +574,13 @@ pub mod instance_lambdas {
     }
 
     /// `instToFormatProdNameDataValue._lam_0`.
+    #[lean_obj::lean_export("Lean.instToFormatProdNameDataValue._lam_0")]
     pub fn inst_to_format_prod_name_data_value(p: Obj) -> Obj {
         format_name_data_value(&Prod::<Name, DataValue>::from_obj(p)).into_obj()
     }
 
     /// `formatKVMap m` (Format.lean:73): `sbracket (Format.joinSep m.entries ", ")`.
+    #[lean_obj::lean_export("Lean.formatKVMap")]
     pub fn format_kv_map(m: KVMap) -> Format {
         // `KVMap` is a one-field structure, so the map is its entry list.
         let entries = List::<Prod<Name, DataValue>>::from_obj(m.into_obj());
@@ -538,6 +600,7 @@ pub mod instance_lambdas {
 
     /// `KVMap.instToString._lam_0 inst m` (KVMap.lean:75): `toString m.entries`, the list's
     /// `ToString` given its element instance (Init's `List.toString`).
+    #[lean_obj::lean_export("Lean.KVMap.instToString._lam_0")]
     pub fn kv_map_to_string(inst: Obj, m: Obj) -> Obj {
         list_to_string_red_arg(inst, m)
     }
@@ -550,6 +613,7 @@ pub mod instance_lambdas {
 
     /// `KVMap.instValueSyntax._lam_1 v` (KVMap.lean:269): `ofDataValue?`, the syntax of
     /// `.ofSyntax s`, else `none`.
+    #[lean_obj::lean_export("Lean.KVMap.instValueSyntax._lam_1")]
     pub fn of_data_value_syntax(v: Obj) -> Obj {
         match DataValue::cast_ref(&v).view() {
             DataValueView::OfSyntax { v } => lean_types::Option::some(v.clone()).into_obj(),
@@ -558,6 +622,7 @@ pub mod instance_lambdas {
     }
 
     /// `instCoeSyntaxDataValue._lam_0 s` (KVMap.lean:60): `.ofSyntax s`.
+    #[lean_obj::lean_export("Lean.instCoeSyntaxDataValue._lam_0")]
     pub fn coe_syntax_data_value(s: Obj) -> Obj {
         DataValue::of_syntax(Syntax::from_obj(s)).into_obj()
     }
@@ -581,23 +646,23 @@ pub mod lean_consts {
         pap fn p_l_lean_kvmap_instvaluesyntax_lam_1_0() -> lean_obj::closure::Closure = "l_Lean_KVMap_instValueSyntax___lam__1" / 1;
         pap fn p_l_lean_name_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Name_instToString___lam__0" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_instcoebooldatavalue "Lean.instCoeBoolDataValue" = { obj(p_l_lean_instcoebooldatavalue_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instcoeintdatavalue "Lean.instCoeIntDataValue" = { obj(p_l_lean_instcoeintdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instcoenamedatavalue "Lean.instCoeNameDataValue" = { obj(p_l_lean_instcoenamedatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instcoenatdatavalue "Lean.instCoeNatDataValue" = { obj(p_l_lean_instcoenatdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instcoestringdatavalue "Lean.instCoeStringDataValue" = { obj(p_l_lean_instcoestringdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instcoesyntaxdatavalue "Lean.instCoeSyntaxDataValue" = { c_l_lean_instcoesyntaxdatavalue_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeBoolDataValue")] pub c_l_lean_instcoebooldatavalue "Lean.instCoeBoolDataValue" = { obj(p_l_lean_instcoebooldatavalue_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeIntDataValue")] pub c_l_lean_instcoeintdatavalue "Lean.instCoeIntDataValue" = { obj(p_l_lean_instcoeintdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNameDataValue")] pub c_l_lean_instcoenamedatavalue "Lean.instCoeNameDataValue" = { obj(p_l_lean_instcoenamedatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNatDataValue")] pub c_l_lean_instcoenatdatavalue "Lean.instCoeNatDataValue" = { obj(p_l_lean_instcoenatdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeStringDataValue")] pub c_l_lean_instcoestringdatavalue "Lean.instCoeStringDataValue" = { obj(p_l_lean_instcoestringdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxDataValue")] pub c_l_lean_instcoesyntaxdatavalue "Lean.instCoeSyntaxDataValue" = { c_l_lean_instcoesyntaxdatavalue_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instcoesyntaxdatavalue_closed_0 "Lean.instCoeSyntaxDataValue._closed_0" = { obj(p_l_lean_instcoesyntaxdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_insttostringdatavalue "Lean.instToStringDataValue" = { c_l_lean_insttostringdatavalue_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringDataValue")] pub c_l_lean_insttostringdatavalue "Lean.instToStringDataValue" = { c_l_lean_insttostringdatavalue_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_insttostringdatavalue_closed_0 "Lean.instToStringDataValue._closed_0" = { obj(p_l_lean_datavalue_str_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_kvmap_instbeq "Lean.KVMap.instBEq" = { obj(p_l_lean_kvmap_eqv_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_kvmap_insttostring "Lean.KVMap.instToString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.KVMap.instBEq")] pub c_l_lean_kvmap_instbeq "Lean.KVMap.instBEq" = { obj(p_l_lean_kvmap_eqv_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.KVMap.instToString")] pub c_l_lean_kvmap_insttostring "Lean.KVMap.instToString" = {
         let v855_x_1 = c_l_lean_insttostringdatavalue_closed_0();
         let v855_x_2 = obj(p_l_lean_name_insttostring_lam_0_0());
         let v856_x_1 = obj(p_l_insttostringprod_redarg_lam_0_2(v855_x_2.clone(), v855_x_1.clone()));
         obj(p_l_lean_kvmap_insttostring_lam_0_1(v856_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_kvmap_instvaluesyntax "Lean.KVMap.instValueSyntax" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.KVMap.instValueSyntax")] pub c_l_lean_kvmap_instvaluesyntax "Lean.KVMap.instValueSyntax" = {
         let v858_x_1 = obj(p_l_lean_kvmap_instvaluesyntax_lam_1_0());
         let v858_x_2 = c_l_lean_instcoesyntaxdatavalue_closed_0();
         ctor(0, [v858_x_2.clone(), v858_x_1.clone()], 0).finish()

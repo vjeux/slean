@@ -1391,6 +1391,7 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
 }
 
 /// `Lean.Compiler.LCNF.Decl.simp`: simplification steps until one changes nothing.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.simp", boxed)]
 pub fn decl_simp(
     m: &mut CompilerM<'_>,
     decl: Decl,
@@ -1431,6 +1432,10 @@ fn simp_loop(m: &mut CompilerM<'_>, decl: Decl, config: Config) -> Res<Decl> {
 
 /// `Decl.simp.go decl config` (Simp.lean; the config already adjusted for template-like code),
 /// exported.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go",
+    boxed
+)]
 pub fn decl_simp_go(
     m: &mut CompilerM<'_>,
     decl: Decl,

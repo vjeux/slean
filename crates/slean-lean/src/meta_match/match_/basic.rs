@@ -548,90 +548,115 @@ pub fn is_congr_eqn_reserved_name_suffix(s: &str) -> bool {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.toMessageData")]
     pub fn pattern_to_message_data(p: Pattern) -> MessageData {
         super::pattern_to_message_data(&p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.toExpr", boxed)]
     pub fn pattern_to_expr(m: &mut MetaM<'_>, p: Pattern, annotate: bool) -> R<Expr> {
         super::pattern_to_expr(m, &p, annotate)
     }
     /// `Pattern.toExpr.visit annotate p` (private): the recursion of `Pattern.toExpr`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Basic.0.Lean.Meta.Match.Pattern.toExpr.visit",
+        boxed
+    )]
     pub fn pattern_to_expr_visit(m: &mut MetaM<'_>, annotate: bool, p: Pattern) -> R<Expr> {
         super::pattern_to_expr(m, &p, annotate)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.applyFVarSubst")]
     pub fn pattern_apply_fvar_subst(s: FVarSubst, p: Pattern) -> Pattern {
         super::pattern_apply_fvar_subst(&s, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.replaceFVarId")]
     pub fn pattern_replace_fvar_id(id: FVarId, v: Expr, p: Pattern) -> Pattern {
         super::pattern_replace_fvar_id(&id, &v, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.hasExprMVar", boxed)]
     pub fn pattern_has_expr_mvar(p: &Pattern) -> bool {
         super::pattern_has_expr_mvar(p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.instantiatePatternMVars", boxed)]
     pub fn instantiate_pattern_mvars(m: &mut MetaM<'_>, p: Pattern) -> R<Pattern> {
         super::instantiate_pattern_mvars(m, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.instantiateAltLHSMVars", boxed)]
     pub fn instantiate_alt_lhs_mvars(m: &mut MetaM<'_>, lhs: AltLHS) -> R<AltLHS> {
         super::instantiate_alt_lhs_mvars(m, &lhs)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Alt.toMessageData", boxed)]
     pub fn alt_to_message_data(m: &mut MetaM<'_>, alt: Alt) -> R<MessageData> {
         super::alt_to_message_data(m, &alt)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Alt.applyFVarSubst")]
     pub fn alt_apply_fvar_subst(s: FVarSubst, alt: Alt) -> Alt {
         super::alt_apply_fvar_subst(&s, alt)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Alt.replaceFVarId")]
     pub fn alt_replace_fvar_id(id: FVarId, v: Expr, alt: Alt) -> Alt {
         super::alt_replace_fvar_id(&id, &v, alt)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Alt.isLocalDecl", boxed)]
     pub fn alt_is_local_decl(id: &FVarId, alt: &Alt) -> bool {
         super::alt_is_local_decl(id, alt)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Example.replaceFVarId", boxed)]
     pub fn example_replace_fvar_id(id: &FVarId, ex: &Example, e: Example) -> Example {
         super::example_replace_fvar_id(id, ex, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Example.applyFVarSubst", boxed)]
     pub fn example_apply_fvar_subst(s: &FVarSubst, e: Example) -> Example {
         super::example_apply_fvar_subst(s, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Example.varsToUnderscore")]
     pub fn example_vars_to_underscore(e: Example) -> Example {
         super::example_vars_to_underscore(&e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Example.toMessageData")]
     pub fn example_to_message_data(e: Example) -> MessageData {
         super::example_to_message_data(&e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.examplesToMessageData")]
     pub fn examples_to_message_data(cex: List<Example>) -> MessageData {
         super::examples_to_message_data(&cex)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Problem.toMessageData", boxed)]
     pub fn problem_to_message_data(m: &mut MetaM<'_>, p: Problem) -> R<MessageData> {
         super::problem_to_message_data(m, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.counterExampleToMessageData")]
     pub fn counter_example_to_message_data(cex: List<Example>) -> MessageData {
         super::counter_example_to_message_data(&cex)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.counterExamplesToMessageData")]
     pub fn counter_examples_to_message_data(cexs: LArray<List<Example>>) -> MessageData {
         super::counter_examples_to_message_data(&cexs)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.toPattern", boxed)]
     pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> R<Pattern> {
         super::to_pattern(m, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isCongrEqnReservedNameSuffix", boxed)]
     pub fn is_congr_eqn_reserved_name_suffix(s: LString) -> bool {
         super::is_congr_eqn_reserved_name_suffix(s.as_str())
     }
@@ -648,16 +673,19 @@ pub mod consts {
         LeanLazy::new(|| LString::new(&format!("{}1", SUFFIX_BASE_PREFIX.get().as_str())));
 
     /// `congrEqnThmSuffixBase := "congr_eq"`.
+    #[lean_obj::lean_export("Lean.Meta.Match.congrEqnThmSuffixBase")]
     pub fn congr_eqn_thm_suffix_base() -> LString {
         SUFFIX_BASE.get().clone()
     }
 
     /// `congrEqnThmSuffixBasePrefix := congrEqnThmSuffixBase ++ "_"`.
+    #[lean_obj::lean_export("Lean.Meta.Match.congrEqnThmSuffixBasePrefix")]
     pub fn congr_eqn_thm_suffix_base_prefix() -> LString {
         SUFFIX_BASE_PREFIX.get().clone()
     }
 
     /// `congrEqn1ThmSuffix := congrEqnThmSuffixBasePrefix ++ "1"`.
+    #[lean_obj::lean_export("Lean.Meta.Match.congrEqn1ThmSuffix")]
     pub fn congr_eqn1_thm_suffix() -> LString {
         SUFFIX_1.get().clone()
     }
@@ -667,6 +695,7 @@ pub mod consts {
 pub mod goal_entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.withGoalOf", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_goal_of(m: &mut MetaM<'_>, p: Problem, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         let x: lean_obj::closure::Closure = lean_obj::Value::from_obj(x);
         super::with_goal_of(m, &p, |m| {

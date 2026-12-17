@@ -114,6 +114,7 @@ pub mod entries {
         decl = "Lean.Elab.ConfigEval.elabEnsureEvalTermInstance",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:26"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabEnsureEvalTermInstance", boxed)]
     pub fn elab_ensure_eval_term_instance(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_ensure_eval_term_instance(m, &stx)
     }
@@ -123,6 +124,7 @@ pub mod entries {
         decl = "Lean.Elab.ConfigEval.elabEnsureEvalExprInstance",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:33"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabEnsureEvalExprInstance", boxed)]
     pub fn elab_ensure_eval_expr_instance(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_ensure_eval_expr_instance(m, &stx)
     }
@@ -132,6 +134,7 @@ pub mod entries {
         decl = "Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:47"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta", boxed)]
     pub fn elab_derive_eval_expr_using_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_derive_eval_expr_using_meta(m, &stx)
     }
@@ -187,6 +190,7 @@ pub mod macro_entries {
         decl = "Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:40"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance", boxed)]
     pub fn expand_ensure_eval_term_expr_instance(
         stx: Syntax,
         ctx: &Context,
@@ -355,6 +359,7 @@ pub mod def_entries {
     use super::*;
 
     /// `mkEvalConfigItemView` (CommandElabM).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.mkEvalConfigItemView", boxed)]
     pub fn mk_eval_config_item_view(
         _m: &mut CommandM<'_>,
         entries: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -367,6 +372,7 @@ pub mod def_entries {
         decl = "Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:77"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd", boxed)]
     pub fn elab_def_eval_config_item_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_def_eval_config_item_cmd(m, &stx)
     }
@@ -444,6 +450,10 @@ pub mod binder_entries {
     };
 
     /// `getBracketedBinderArgs` (private, MacroM).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.getBracketedBinderArgs",
+        boxed
+    )]
     pub fn get_bracketed_binder_args(
         stx: Syntax,
         ctx: &Context,
@@ -979,6 +989,7 @@ pub mod declare_entries {
         decl = "Lean.Elab.ConfigEval.elabDeclareCoreConfigElab",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:129"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDeclareCoreConfigElab", boxed)]
     pub fn elab_declare_core_config_elab(
         stx: Syntax,
         ctx: &Context,
@@ -992,6 +1003,7 @@ pub mod declare_entries {
         decl = "Lean.Elab.ConfigEval.elabDeclareTermConfigElab",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:144"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDeclareTermConfigElab", boxed)]
     pub fn elab_declare_term_config_elab(
         stx: Syntax,
         ctx: &Context,
@@ -1005,6 +1017,7 @@ pub mod declare_entries {
         decl = "Lean.Elab.ConfigEval.elabDeclareTacticConfig",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:159"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDeclareTacticConfig", boxed)]
     pub fn elab_declare_tactic_config(
         stx: Syntax,
         ctx: &Context,
@@ -1018,6 +1031,7 @@ pub mod declare_entries {
         decl = "Lean.Elab.ConfigEval.elabDeclareCommandConfig",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:174"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.elabDeclareCommandConfig", boxed)]
     pub fn elab_declare_command_config(
         stx: Syntax,
         ctx: &Context,
@@ -1050,6 +1064,10 @@ pub mod missing_docs_entries {
         decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:88"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd",
+        boxed
+    )]
     pub fn check_def_eval_config_item_cmd(
         c: &mut CommandM<'_>,
         stx: &Syntax,
@@ -1064,6 +1082,10 @@ pub mod missing_docs_entries {
         wrap_arity = "6",
         decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:141"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab",
+        boxed
     )]
     pub fn check_declare_core_config_elab(
         c: &mut CommandM<'_>,
@@ -1080,6 +1102,10 @@ pub mod missing_docs_entries {
         decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:156"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab",
+        boxed
+    )]
     pub fn check_declare_term_config_elab(
         c: &mut CommandM<'_>,
         stx: &Syntax,
@@ -1095,6 +1121,10 @@ pub mod missing_docs_entries {
         decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:171"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTacticConfig",
+        boxed
+    )]
     pub fn check_declare_tactic_config(
         c: &mut CommandM<'_>,
         stx: &Syntax,
@@ -1109,6 +1139,10 @@ pub mod missing_docs_entries {
         wrap_arity = "6",
         decl = "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab",
         lean_src = "Lean/Elab/ConfigEval/Builtins.lean:186"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkCommandConfigElab",
+        boxed
     )]
     pub fn check_command_config_elab(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         config_elab_handler(c, stx)

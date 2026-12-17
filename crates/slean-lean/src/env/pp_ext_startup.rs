@@ -4,19 +4,24 @@
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_pp_raw = "pp.raw": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2520900279._hygCtx._hyg.4", io, boxed)] init_fn_pp_raw = "pp.raw": Bool = false,
         "(pretty printer) print raw expression/syntax tree";
-    init_fn_pp_raw_show_info = "pp.raw.showInfo": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2448793243._hygCtx._hyg.4", io, boxed)] init_fn_pp_raw_show_info = "pp.raw.showInfo": Bool = false,
         "(pretty printer) print `SourceInfo` metadata with raw printer";
-    init_fn_pp_raw_max_depth = "pp.raw.maxDepth": Nat = 32,
+    #[lean_obj::lean_export("_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3942376209._hygCtx._hyg.4", io, boxed)] init_fn_pp_raw_max_depth = "pp.raw.maxDepth": Nat = 32,
         "(pretty printer) maximum `Syntax` depth for raw printer";
-    init_fn_pp_raw_on_error = "pp.rawOnError": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4", io, boxed)] init_fn_pp_raw_on_error = "pp.rawOnError": Bool = false,
         "(pretty printer) fallback to 'raw' printer when pretty printer fails";
 }
 
 /// `builtin_initialize ppFnsRef : IO.Ref PPFns ← IO.mkRef { ppExprWithInfos := fun _ e => return
 /// format (toString e), ppConstNameWithInfos := …, ppTerm := …, ppLevel := …, ppGoal := … }`: its
 /// `initFn` (the five raw printers are the compiled `initFn` lambdas).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::lean::util::pp_ext::{PPFns, PPFnsApi as _};
@@ -37,6 +42,11 @@ pub fn init_fn_pp_fns_ref() -> Result<lean_obj::Obj, lean_types::init::system::i
 
 /// `builtin_initialize ppExt : EnvExtension PPFns ← registerEnvExtension ppFnsRef.get` (`name :=
 /// decl_name%`): its `initFn`; the initial state is read from the ref (the compiled `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_pp_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -77,6 +87,11 @@ fn with_empty_infos(f: Format) -> lean_types::lean::util::pp_ext::FormatWithInfo
 }
 
 /// `ppFnsRef`'s `ppExprWithInfos := fun _ e => return format (toString e)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref_lam_0(_ctx: &Obj, e: &Obj) -> Obj {
     let e = <lean_types::lean::expr::Expr as Value>::cast_ref(e);
     let f = Format::text(slean_leanobj::print::dbg_to_string(e));
@@ -84,6 +99,11 @@ pub fn init_fn_pp_fns_ref_lam_0(_ctx: &Obj, e: &Obj) -> Obj {
 }
 
 /// `ppFnsRef`'s `ppConstNameWithInfos := fun _ n => return format n`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_1._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref_lam_1(_ctx: &Obj, n: Obj) -> Obj {
     let s = slean_init::core_data::init::data::to_string::name::name_to_string(
         lean_types::init::prelude::Name::from_obj(n),
@@ -93,6 +113,11 @@ pub fn init_fn_pp_fns_ref_lam_1(_ctx: &Obj, n: Obj) -> Obj {
 }
 
 /// `ppFnsRef`'s `ppTerm := fun ctx stx => return formatRawTerm ctx stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_2._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref_lam_2(ctx: &Obj, stx: Obj) -> Obj {
     let ctx = <lean_types::lean::data::pp_context::PPContext as Value>::cast_ref(ctx);
     let f =
@@ -101,6 +126,11 @@ pub fn init_fn_pp_fns_ref_lam_2(ctx: &Obj, stx: Obj) -> Obj {
 }
 
 /// `ppFnsRef`'s `ppLevel := fun ctx l => return l.format true ctx.mctx.findLevelIndex?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_3._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref_lam_3(ctx: Obj, l: Obj) -> Obj {
     use lean_types::lean::data::pp_context::{PPContext, PPContextApi as _};
     let ctx = PPContext::from_obj(ctx);
@@ -114,12 +144,22 @@ pub fn init_fn_pp_fns_ref_lam_3(ctx: Obj, l: Obj) -> Obj {
 }
 
 /// `ppFnsRef`'s `ppGoal := fun _ mvarId => return formatRawGoal mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_4._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_fns_ref_lam_4(_ctx: &Obj, mvar_id: Obj) -> Obj {
     let f = crate::env::pp_ext::format_raw_goal(lean_types::lean::expr::MVarId::from_obj(mvar_id));
     lean_obj::closure::est_out(Ok(f.into_obj()))
 }
 
 /// `ppExt`'s `ppFnsRef.get`: the ref's value.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_pp_ext_lam_0(r: &Obj) -> Obj {
     let v = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
         .expect("ppFnsRef: an IO.Ref")
@@ -143,8 +183,8 @@ pub mod lean_consts {
         pap fn p_l_lean_instinhabitedppfns_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__3___boxed" / 3;
         pap fn p_l_lean_instinhabitedppfns_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__4___boxed" / 3;
     }
-    lean_obj::lean_const! { pub c_l_lean_instinhabitedppfns "Lean.instInhabitedPPFns" = { c_l_lean_instinhabitedppfns_default() } }
-    lean_obj::lean_const! { pub c_l_lean_instinhabitedppfns_default "Lean.instInhabitedPPFns.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns")] pub c_l_lean_instinhabitedppfns "Lean.instInhabitedPPFns" = { c_l_lean_instinhabitedppfns_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns.default")] pub c_l_lean_instinhabitedppfns_default "Lean.instInhabitedPPFns.default" = {
         let v750_x_1 = obj(p_l_lean_instinhabitedppfns_default_lam_4_boxed_0());
         let v750_x_2 = obj(p_l_lean_instinhabitedppfns_default_lam_3_boxed_0());
         let v750_x_3 = obj(p_l_lean_instinhabitedppfns_default_lam_2_boxed_0());

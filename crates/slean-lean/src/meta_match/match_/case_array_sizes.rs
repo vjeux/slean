@@ -248,10 +248,12 @@ pub fn default_prefixes() -> (&'static Name, &'static Name) {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getArrayArgType", boxed)]
     pub fn get_array_arg_type(m: &mut MetaM<'_>, a: Expr) -> R<Expr> {
         super::get_array_arg_type(m, &a)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.caseArraySizes", boxed)]
     pub fn case_array_sizes(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -282,6 +284,10 @@ pub mod private_entries {
     }
 
     /// `mkArrayGetLit a i n h`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.CaseArraySizes.0.Lean.Meta.mkArrayGetLit",
+        boxed
+    )]
     pub fn mk_array_get_lit(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -292,6 +298,10 @@ pub mod private_entries {
         super::mk_array_get_lit(m, &a, usize_of(&i), usize_of(&n), &h)
     }
     /// `introArrayLit mvarId a n xNamePrefix aSizeEqN`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.CaseArraySizes.0.Lean.Meta.introArrayLit",
+        boxed
+    )]
     pub fn intro_array_lit(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -304,6 +314,10 @@ pub mod private_entries {
     }
     /// `introArrayLit.loop mvarId a n xNamePrefix aSizeEqN α i xs args`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.CaseArraySizes.0.Lean.Meta.introArrayLit.loop",
+        boxed
+    )]
     pub fn intro_array_lit_loop_e(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

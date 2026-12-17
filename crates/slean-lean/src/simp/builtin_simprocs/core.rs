@@ -96,6 +96,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("reduceIte", monad = MetaSimpM, boxed)]
     pub fn reduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_ITE.get(), 5) else {
@@ -130,6 +131,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("reduceDIte", monad = MetaSimpM, boxed)]
     pub fn reduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_DITE.get(), 5) else {
@@ -168,6 +170,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("dreduceIte", monad = MetaSimpM, boxed)]
     pub fn dreduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -195,6 +198,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("dreduceDIte", monad = MetaSimpM, boxed)]
     pub fn dreduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -233,6 +237,7 @@ pub mod exports {
         keys = "c:Eq:3 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("reduceCtorEq", monad = MetaSimpM, boxed)]
     pub fn reduce_ctor_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // `withReducibleAndInstances do let_expr Eq _ lhs rhs ← e | …`: the transparency does not
         // reach `instantiateMVarsIfMVarApp`, so the match runs first.

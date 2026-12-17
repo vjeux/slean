@@ -13,15 +13,18 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_abstract_mvars_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqAbstractMVarsResult`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqAbstractMVarsResult")]
 pub fn lean_meta_inst_beq_abstract_mvars_result() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_abstract_mvars_result_closure()))
 }
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default")]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
     false as u8
 }
 /// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedCanUnfoldPredicateConfig")]
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
     lean_meta_inst_inhabited_can_unfold_predicate_config_default()
 }
@@ -30,6 +33,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_def_eq_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqDefEqCacheKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqDefEqCacheKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqDefEqCacheKey")]
 pub fn lean_meta_inst_beq_def_eq_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::DefEqCacheKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_def_eq_cache_key_closure()))
@@ -39,6 +43,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_info_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInfoCacheKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqInfoCacheKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqInfoCacheKey")]
 pub fn lean_meta_inst_beq_info_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::InfoCacheKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_info_cache_key_closure()))
@@ -48,11 +53,15 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_proj_reduction_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprProjReductionKind_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprProjReductionKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprProjReductionKind")]
 pub fn lean_meta_inst_repr_proj_reduction_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_proj_reduction_kind_closure()))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12"
+)]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_hyg_ctx_hyg_12() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -68,6 +77,7 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_
         lean_obj::LString::new("RealizeConstantResult"))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
+#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult")]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -83,6 +93,7 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_resu
         lean_obj::LString::new("RealizeConstantResult"))
 }
 /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult`.
+#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult")]
 pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -98,6 +109,7 @@ pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result(
         lean_obj::LString::new("RealizeValueResult"))
 }
 /// `Lean.Meta.ProjReductionKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.ProjReductionKind.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -114,10 +126,16 @@ pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Meta.instBEqSynthInstanceCacheKey`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.instBEqSynthInstanceCacheKey")]
 pub fn lean_meta_inst_beq_synth_instance_cache_key() -> lean_obj::Obj {
     K_L_LEAN_META_INSTBEQSYNTHINSTANCECACHEKEY.get().clone()
 }
 /// `Lean.Meta.instBEqSynthInstanceCacheKey.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instBEqSynthInstanceCacheKey.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey", x1 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey")
+)]
 pub fn lean_meta_inst_beq_synth_instance_cache_key_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -179,6 +197,7 @@ pub fn lean_meta_inst_beq_synth_instance_cache_key_beq<A1: lean_obj::Value, A2: 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Meta.instDecidableEqProjReductionKind`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.instDecidableEqProjReductionKind", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::meta::basic::ProjReductionKind", x1 = "lean_types::lean::meta::basic::ProjReductionKind"))]
 pub fn lean_meta_inst_decidable_eq_proj_reduction_kind<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -196,10 +215,16 @@ pub fn lean_meta_inst_decidable_eq_proj_reduction_kind<A1: lean_types::BoxedScal
     (x_7) != 0
 }
 /// `Lean.Meta.instHashableSynthInstanceCacheKey`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.instHashableSynthInstanceCacheKey")]
 pub fn lean_meta_inst_hashable_synth_instance_cache_key() -> lean_obj::Obj {
     K_L_LEAN_META_INSTHASHABLESYNTHINSTANCECACHEKEY.get().clone()
 }
 /// `Lean.Meta.instHashableSynthInstanceCacheKey.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instHashableSynthInstanceCacheKey.hash",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::basic::SynthInstanceCacheKey")
+)]
 pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value>(x_1: &A1) -> u64 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -289,10 +314,18 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value
         "a constructor the case lists") }
 }
 /// `Lean.Meta.instReprCanUnfoldPredicateConfig`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.instReprCanUnfoldPredicateConfig")]
 pub fn lean_meta_inst_repr_can_unfold_predicate_config() -> lean_obj::Obj {
     K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG.get().clone()
 }
 /// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instReprCanUnfoldPredicateConfig.repr",
+    boxed,
+    red_arg(x0),
+    red_arg_boxed,
+    types(x0 = "bool", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value>(x_1: A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -318,10 +351,16 @@ pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr<A1: lean_types::Boxe
     x_3
 }
 /// `Lean.Meta.instReprConfig_2`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.instReprConfig_2")]
 pub fn lean_meta_inst_repr_config_2() -> lean_obj::Obj {
     K_L_LEAN_META_INSTREPRCONFIG__2.get().clone()
 }
 /// `Lean.Meta.instReprConfig_2.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instReprConfig_2.repr",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::basic::Config", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_meta_inst_repr_config_2_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -329,6 +368,11 @@ pub fn lean_meta_inst_repr_config_2_repr<A1: lean_obj::Value, A2: lean_obj::Valu
     x_3
 }
 /// `Lean.Meta.instReprConfig_2.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.instReprConfig_2.repr._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj")
+)]
 pub fn lean_meta_inst_repr_config_2_repr_red_arg<A1: lean_obj::Value>(x_1: &A1) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: u8 = { let c = x_1.ctor().expect("a constructor"); c.u8(8 * (0 - c.num_objs()) + 0) };
@@ -640,6 +684,11 @@ pub fn lean_meta_inst_repr_config_2_repr_red_arg<A1: lean_obj::Value>(x_1: &A1) 
     x_220
 }
 /// `Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_0_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -668,6 +717,11 @@ pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_
         "a constructor the case lists") }
 }
 /// `Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_1._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -697,6 +751,11 @@ pub fn array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "u64")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_0<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> u64 {
@@ -727,6 +786,11 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_in
         x_11 } 1 => {  x_4 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_1",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "u64")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_1<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> u64 {

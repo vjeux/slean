@@ -9,6 +9,7 @@ use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultVie
 use lean_types::prelude::*;
 
 /// `r.markAsDone`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Result.markAsDone")]
 pub fn result_mark_as_done(r: DResult) -> DResult {
     match r.view() {
         ResultView::Rfl { .. } => DResult::rfl(true),
@@ -18,6 +19,7 @@ pub fn result_mark_as_done(r: DResult) -> DResult {
 }
 
 /// `Result.getResultExpr e r`: the simplified term, `e` when unchanged.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Result.getResultExpr", boxed)]
 pub fn result_get_result_expr(e: &Expr, r: &DResult) -> Expr {
     match r.view() {
         ResultView::Rfl { .. } => e.clone(),

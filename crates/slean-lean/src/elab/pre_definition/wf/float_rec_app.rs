@@ -8,6 +8,7 @@ use lean_types::monad::CoreM;
 
 /// `floatRecApp e`: `(f x) i` with `f x` a `RecApp` marker becomes the marker around `f x i`
 /// (`Core.transform` with that `post`, slean-meta's).
+#[lean_obj::lean_export("Lean.Elab.WF.floatRecApp", boxed)]
 pub fn float_rec_app(m: &mut CoreM<'_>, e: Expr) -> Result<Expr, Exception> {
     use crate::meta::transform::Step;
     let mut pre = crate::meta::transform::core_continue;

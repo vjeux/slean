@@ -7,6 +7,7 @@ use lean_obj::{Obj, Value};
 
 /// `setInfoState s : m Unit`: `modifyInfoState fun _ => s` (a `MonadInfoTree m` instance's fields:
 /// `getInfoState`, `modifyInfoState`).
+#[lean_obj::lean_export("Lean.Elab.setInfoState", erased = [0], red_arg(x1, x2))]
 pub fn set_info_state(
     inst: lean_types::lean::elab::info_tree::types::MonadInfoTree<Obj>,
     s: lean_types::lean::elab::info_tree::types::InfoState,
@@ -32,6 +33,7 @@ lean_obj::import! {
 
 /// `instMonadInfoTreeOfMonadLift` (`[MonadLift m n] [MonadInfoTree m] : MonadInfoTree n`):
 /// `getInfoState` lifted (`liftM`), `modifyInfoState f` as `liftM (modifyInfoState f)`.
+#[lean_obj::lean_export("Lean.Elab.instMonadInfoTreeOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_info_tree_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
     inst: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -47,6 +49,7 @@ pub fn inst_monad_info_tree_of_monad_lift(
 }
 
 /// `instMonadInfoTreeOfMonadLift`'s `modifyInfoState f`: `liftM (modifyInfoState f)`.
+#[lean_obj::lean_export("Lean.Elab.instMonadInfoTreeOfMonadLift._redArg._lam_0")]
 pub fn inst_monad_info_tree_of_monad_lift_lam_0(
     modify_info_state: lean_obj::Obj,
     lift: lean_obj::Obj,

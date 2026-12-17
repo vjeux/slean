@@ -916,12 +916,20 @@ pub fn auto_try_hook() -> Linter {
 }
 
 /// `builtin_initialize addLinter autoTryHook`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.2389746878._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_add_linter() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::elab::command::add_linter(auto_try_hook()).map(drop)
 }
 
 /// Entries for the generated exports (`ports.txt`).
 pub mod entries {
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.autoTryHook"
+    )]
     pub fn auto_try_hook() -> lean_types::lean::elab::command::Linter {
         crate::tactic_meta::init_ports();
         super::auto_try_hook()

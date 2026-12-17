@@ -130,6 +130,7 @@ pub mod exports {
             .map_err(Exception::from_obj)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.GeneralizeTelescope.updateTypes", boxed)]
     pub fn update_types(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -157,6 +158,7 @@ pub mod exports {
                 .collect(),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.GeneralizeTelescope.generalizeTelescopeAux", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn generalize_telescope_aux(
         m: &mut MetaM<'_>,
         k: Obj,
@@ -181,6 +183,7 @@ pub mod exports {
             fvars.iter().cloned().collect(),
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.generalizeTelescope", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn generalize_telescope(m: &mut MetaM<'_>, es: LArray<Expr>, k: Obj) -> R<Obj> {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::generalize_telescope(m, &es, &|m, fv| call_k(m, &k, fv))

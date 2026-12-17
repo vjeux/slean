@@ -13,11 +13,16 @@ lean_obj::import! {
     pap fn lean_elab_structural_inst_repr_rec_arg_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed" / 2;
 }
 /// `Lean.Elab.Structural.instReprRecArgInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Structural.instReprRecArgInfo")]
 pub fn lean_elab_structural_inst_repr_rec_arg_info() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_repr_rec_arg_info_closure()))
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0.spec_1.spec_3.spec_5",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_0_spec_1_spec_3_spec_5<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -85,6 +90,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ela
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6.spec_8`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_1.spec_3.spec_6.spec_8",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_rec_arg_info_repr_spec_1_spec_3_spec_6_spec_8<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

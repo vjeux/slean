@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_transform_step_closure() -> lean_obj::closure::Closure = "l_Lean_instReprTransformStep_repr___boxed" / 2;
 }
 /// `Lean.instReprTransformStep`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprTransformStep")]
 pub fn lean_inst_repr_transform_step() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::transform::TransformStep>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_transform_step_closure()))

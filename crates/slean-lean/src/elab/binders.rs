@@ -65,6 +65,7 @@ static LET_OPT_GENERALIZE: LeanLazy<Name> =
 static THIS: LeanLazy<Name> = LeanLazy::new(|| name_of(&["this"]));
 
 /// `expandBinderType ref stx`: the binder's type, or a hole at `ref` when it has none.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderType", boxed)]
 pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> Syntax {
     if slean_init::core_data::init::prelude::syntax_get_num_args(stx) == Nat::from_u64(0) {
         slean_init::core_data::init::meta::defs::mk_hole(r, false)
@@ -76,6 +77,7 @@ pub fn expand_binder_type(r: &Syntax, stx: &Syntax) -> Syntax {
 }
 
 /// `getBinderIds ids`: the binder identifiers (identifiers or `_`).
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.getBinderIds", boxed)]
 pub fn get_binder_ids(m: &mut TermM<'_>, ids: &Syntax) -> TermResult<LArray<Syntax>> {
     let args = slean_init::core_data::init::prelude::syntax_get_args(ids);
     let mut out = Vec::new();
@@ -91,6 +93,7 @@ pub fn get_binder_ids(m: &mut TermM<'_>, ids: &Syntax) -> TermResult<LArray<Synt
 }
 
 /// `addLocalVarInfo stx fvar`: the binder's term info.
+#[lean_obj::lean_export("Lean.Elab.Term.addLocalVarInfo", boxed)]
 pub fn add_local_var_info(m: &mut TermM<'_>, stx: Syntax, fvar: Expr) -> TermResult<()> {
     crate::elab::term::term_elab_m::add_term_info_prime(
         m,
@@ -105,6 +108,10 @@ pub fn add_local_var_info(m: &mut TermM<'_>, stx: Syntax, fvar: Expr) -> TermRes
 }
 
 /// `ensureAtomicBinderName binderView`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.ensureAtomicBinderName",
+    boxed
+)]
 pub fn ensure_atomic_binder_name(m: &mut TermM<'_>, binder_view: &BinderView) -> TermResult<()> {
     let id = binder_view.id();
     let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(
@@ -125,6 +132,7 @@ pub fn ensure_atomic_binder_name(m: &mut TermM<'_>, binder_view: &BinderView) ->
 
 /// `registerFailedToInferBinderTypeInfo type view`: the error infos for an unsolved binder type
 /// and its universe levels.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.registerFailedToInferBinderTypeInfo", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn register_failed_to_infer_binder_type_info(
     m: &mut TermM<'_>,
     r#type: Expr,
@@ -166,6 +174,7 @@ pub fn register_failed_to_infer_binder_type_info(
     range = "285:27-292:50",
     selection = "285:31-285:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabArrow", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_arrow(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -218,6 +227,7 @@ fn forall_over(term: Syntax) -> Closure {
     range = "270:30-276:31",
     selection = "270:34-270:44"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabForall", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_forall(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -251,6 +261,7 @@ pub fn elab_forall(
     range = "298:30-303:38",
     selection = "298:34-298:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDepArrow", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_dep_arrow(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -266,6 +277,7 @@ pub fn elab_dep_arrow(
 }
 
 /// `LetConfig.setFrom config key val`: the option `key` names set to `val`.
+#[lean_obj::lean_export("Lean.Elab.Term.LetConfig.setFrom", boxed)]
 pub fn let_config_set_from(config: LetConfig, key: Syntax, val: bool) -> LetConfig {
     let key = &key;
     if kind_is(key, LET_OPT_NONDEP.get()) {
@@ -284,6 +296,7 @@ pub fn let_config_set_from(config: LetConfig, key: Syntax, val: bool) -> LetConf
 }
 
 /// `mkLetIdDeclView letIdDecl`: the parts of `letId binders* optType := value`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkLetIdDeclView", boxed)]
 pub fn mk_let_id_decl_view(let_id_decl: &Syntax) -> LetIdDeclView {
     let let_id = arg(let_id_decl, 0);
     let first = arg(&let_id, 0);
@@ -319,6 +332,7 @@ static TERM_INST_BINDER: LeanLazy<Name> =
 static INST: LeanLazy<Name> = LeanLazy::new(|| name_of(&["inst"]));
 
 /// `expandBinderIdent stx`: `_` becomes a fresh identifier.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderIdent", boxed)]
 pub fn expand_binder_ident(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Syntax> {
     if kind_is(&stx, TERM_HOLE.get()) {
         crate::elab::binders::mk_fresh_ident_typed(m, &stx, true)
@@ -328,6 +342,7 @@ pub fn expand_binder_ident(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Syntax>
 }
 
 /// `expandOptIdent stx`: the instance binder's name, or a fresh `inst`.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandOptIdent", boxed, red_arg(x0 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
     use lean_types::lean::core_m::StateApi as _;
     if !slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
@@ -357,6 +372,7 @@ pub fn expand_opt_ident(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<Syntax> {
 
 /// `toBinderViews stx`: the binder views of an identifier, `_`, or an explicit, implicit, strict
 /// implicit or instance binder.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.toBinderViews", boxed)]
 pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<BinderView>> {
     use lean_types::lean::expr::BinderInfo;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
@@ -415,6 +431,10 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
 
 /// `checkLocalInstanceParameters type`: each parameter of a local instance's type is an instance
 /// or has forward dependencies.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.checkLocalInstanceParameters",
+    boxed
+)]
 pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermResult<()> {
     use lean_types::lean::expr::{BinderInfo, ExprView};
     let w = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), r#type)?;
@@ -463,6 +483,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
 
 /// `elabBinderViews.loop binderViews k i fvars`: binder `i` on elaborated and added to the local
 /// context, then the rest, then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabBinderViews.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_binder_views_loop(
     m: &mut TermM<'_>,
     binder_views: LArray<BinderView>,
@@ -541,6 +562,7 @@ pub fn elab_binder_views_loop(
 }
 
 /// `elabBinderViews binderViews fvars k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabBinderViews", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn elab_binder_views(
     m: &mut TermM<'_>,
     binder_views: LArray<BinderView>,
@@ -551,6 +573,7 @@ pub fn elab_binder_views(
 }
 
 /// `elabBindersAux.loop binders k i fvars`: binder syntax `i` on, then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabBindersAux.loop", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_binders_aux_loop(
     m: &mut TermM<'_>,
     binders: LArray<Syntax>,
@@ -573,12 +596,14 @@ pub fn elab_binders_aux_loop(
 }
 
 /// `elabBindersAux binders k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabBindersAux", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_binders_aux(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermResult<Obj> {
     elab_binders_aux_loop(m, binders, k, &Nat::from_u64(0), LArray::new())
 }
 
 /// `elabBindersEx binders k`: the binders elaborated into the local context for `k` (with their
 /// syntax), then the postponed universe constraints tried (`universeConstraintsCheckpoint`).
+#[lean_obj::lean_export("Lean.Elab.Term.elabBindersEx", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermResult<Obj> {
     let a = if binders.len() == 0 {
         lean_obj::closure::Closure::cast_ref(&k)
@@ -595,6 +620,7 @@ pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> Te
 }
 
 /// `elabBinders binders k`: as `elabBindersEx`, `k` getting the free variables only.
+#[lean_obj::lean_export("Lean.Elab.Term.elabBinders", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_binders(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermResult<Obj> {
     let k2 = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         use lean_types::ProdApi;
@@ -606,6 +632,7 @@ pub fn elab_binders(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermR
 }
 
 /// `elabBinder binder x`: `elabBinders #[binder]`, `x` getting the one free variable.
+#[lean_obj::lean_export("Lean.Elab.Term.elabBinder", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_binder(m: &mut TermM<'_>, binder: Syntax, x: Obj) -> TermResult<Obj> {
     let k = Closure::from_monadic_fn_local::<TermFamily>(1, move |m, args| {
         let fvars = LArray::<Expr>::cast_ref(&args[0]);
@@ -639,6 +666,7 @@ fn with_lctx<T>(
 
 /// `FunBinders.propagateExpectedType fvar fvarType s`: the expected type moved past the binder
 /// (its domain unified with the binder's type) when it is a function type.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.propagateExpectedType", boxed, red_arg(x0 borrowed, x1, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn fun_binders_propagate_expected_type(
     m: &mut TermM<'_>,
     fvar: &Expr,
@@ -666,6 +694,10 @@ pub fn fun_binders_propagate_expected_type(
 
 /// `FunBinders.elabFunBinderViews binderViews i s`: binder views `i` on elaborated into `s`'s
 /// local context (each step inside the previous one's `withRef`/`withLCtx`, as Lean nests them).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.elabFunBinderViews",
+    boxed
+)]
 pub fn fun_binders_elab_fun_binder_views(
     m: &mut TermM<'_>,
     binder_views: LArray<BinderView>,
@@ -740,6 +772,7 @@ pub fn fun_binders_elab_fun_binder_views(
 }
 
 /// `FunBinders.elabFunBindersAux binders i s`: binder syntax `i` on elaborated into `s`.
+#[lean_obj::lean_export("Lean.Elab.Term.FunBinders.elabFunBindersAux", boxed)]
 pub fn fun_binders_elab_fun_binders_aux(
     m: &mut TermM<'_>,
     binders: &LArray<Syntax>,
@@ -758,6 +791,7 @@ pub fn fun_binders_elab_fun_binders_aux(
 
 /// `elabFunBinders binders expectedType? x`: `x` run on the binders' free variables (in their
 /// local context) and the expected type moved past them.
+#[lean_obj::lean_export("Lean.Elab.Term.elabFunBinders", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn elab_fun_binders(
     m: &mut TermM<'_>,
     binders: &LArray<Syntax>,
@@ -815,6 +849,7 @@ fn fvar_id_of_expr(e: &Expr) -> lean_types::lean::expr::FVarId {
 /// `elabLetDeclAux id binders typeStx valStx body expectedType? config`: `let`/`have` with its
 /// binders, type and value (in the order `config` asks for), then the body in its scope.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetDeclAux", boxed)]
 pub fn elab_let_decl_aux(
     m: &mut TermM<'_>,
     id: Syntax,
@@ -1194,6 +1229,7 @@ fn let_decl_body(
     range = "773:27-774:129",
     selection = "773:31-773:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetDecl", boxed)]
 pub fn elab_let_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1210,6 +1246,7 @@ pub fn elab_let_decl(
     decl = "Lean.Elab.Term.elabHaveDecl",
     lean_src = "Lean/Elab/Binders.lean:942"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabHaveDecl", boxed)]
 pub fn elab_have_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1228,6 +1265,7 @@ pub fn elab_have_decl(
     range = "776:31-777:130",
     selection = "776:35-776:49"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetFunDecl", boxed)]
 pub fn elab_let_fun_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1279,6 +1317,7 @@ fn elab_let_decl_core_with(
     range = "779:35-780:128",
     selection = "779:39-779:57"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetDelayedDecl", boxed)]
 pub fn elab_let_delayed_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1295,6 +1334,7 @@ pub fn elab_let_delayed_decl(
     range = "782:31-783:128",
     selection = "782:35-782:49"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetTmpDecl", boxed)]
 pub fn elab_let_tmp_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1309,6 +1349,7 @@ pub fn elab_let_tmp_decl(
     decl = "Lean.Elab.Term.elabLetIDecl",
     lean_src = "Lean/Elab/Binders.lean:957"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetIDecl", boxed)]
 pub fn elab_let_i_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1323,6 +1364,7 @@ pub fn elab_let_i_decl(
     decl = "Lean.Elab.Term.elabHaveIDecl",
     lean_src = "Lean/Elab/Binders.lean:960"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabHaveIDecl", boxed)]
 pub fn elab_have_i_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1333,6 +1375,7 @@ pub fn elab_have_i_decl(
 
 /// `mkLetConfig letConfig initConfig`: the `let` configuration from its `+opt`, `-opt` and
 /// `(eq := h)` items.
+#[lean_obj::lean_export("Lean.Elab.Term.mkLetConfig", boxed)]
 pub fn mk_let_config(
     m: &mut TermM<'_>,
     let_config: Syntax,
@@ -1399,6 +1442,10 @@ pub fn mk_let_config(
 /// `checkMatchAltPatternCounts matchAlts numDiscrs expectedType` (private in Lean): errors for
 /// match alternatives with more patterns than the expected type has arrows, or with inconsistent
 /// pattern counts.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.checkMatchAltPatternCounts",
+    boxed
+)]
 pub fn check_match_alt_pattern_counts(
     m: &mut lean_types::monad::MetaM<'_>,
     match_alts: &lean_types::init::prelude::Syntax,
@@ -1513,6 +1560,7 @@ pub fn check_match_alt_pattern_counts(
 
 /// `expandWhereDecls whereDecls body`: `body where decls` is `let rec decls,*; body` (just
 /// `body` without declarations).
+#[lean_obj::lean_export("Lean.Elab.Term.expandWhereDecls", boxed)]
 pub fn expand_where_decls(
     where_decls: Syntax,
     body: Syntax,
@@ -1561,6 +1609,7 @@ pub fn expand_where_decls(
 }
 
 /// `expandWhereDeclsOpt whereDeclsOpt body`: `expandWhereDecls` of the optional `where`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandWhereDeclsOpt", boxed)]
 pub fn expand_where_decls_opt(
     where_decls_opt: &Syntax,
     body: Syntax,
@@ -1678,6 +1727,10 @@ fn match_alts_into_match_aux(
 }
 
 /// `expandMatchAltsIntoMatchAux matchAlts isTactic useExplicit n discrs xs` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsIntoMatchAux",
+    boxed
+)]
 pub fn expand_match_alts_into_match_aux(
     match_alts: Syntax,
     is_tactic: bool,
@@ -1705,6 +1758,7 @@ pub fn expand_match_alts_into_match_aux(
 
 /// `expandMatchAltsIntoMatch ref matchAlts useExplicit`: `fun x₁ … xₙ => match @x₁, … with
 /// matchAlts` at `ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMatchAltsIntoMatch", boxed)]
 pub fn expand_match_alts_into_match(
     r#ref: &Syntax,
     match_alts: Syntax,
@@ -1735,6 +1789,7 @@ pub fn expand_match_alts_into_match(
 }
 
 /// `expandMatchAltsIntoMatchTactic ref matchAlts`: `intro x₁; … match @x₁, … with matchAlts`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMatchAltsIntoMatchTactic", boxed)]
 pub fn expand_match_alts_into_match_tactic(
     r#ref: &Syntax,
     match_alts: Syntax,
@@ -1757,6 +1812,7 @@ pub fn expand_match_alts_into_match_tactic(
 
 /// `expandMatchAltsWhereDecls matchAltsWhereDecls expectedType`: `fun x₁ … xₙ => match @x₁, …
 /// with alts` (its `where` declarations as `let rec`), after checking the pattern counts.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMatchAltsWhereDecls", boxed)]
 pub fn expand_match_alts_where_decls(
     m: &mut TermM<'_>,
     match_alts_where_decls: &Syntax,
@@ -1777,6 +1833,10 @@ pub fn expand_match_alts_where_decls(
 }
 
 /// `expandMatchAltsWhereDecls.loop i discrs` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsWhereDecls.loop",
+    boxed
+)]
 pub fn expand_match_alts_where_decls_loop(
     m: &mut TermM<'_>,
     expected_type: Expr,
@@ -1874,6 +1934,7 @@ pub fn expand_match_alts_where_decls_loop(
 }
 
 /// `expandSimpleBinderWithType type binder`: `(binder : type)` for an identifier or `_`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandSimpleBinderWithType", boxed)]
 pub fn expand_simple_binder_with_type(
     ty: TSyntax,
     binder: Syntax,
@@ -1920,6 +1981,7 @@ fn simple_binder_with_type(
     range = "264:41-268:31",
     selection = "264:45-264:57"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandForall", boxed)]
 pub fn expand_forall(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1971,6 +2033,7 @@ pub fn expand_forall(
     range = "609:46-612:31",
     selection = "609:50-609:67"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandExplicitFun", boxed)]
 pub fn expand_explicit_fun(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1996,6 +2059,7 @@ pub fn expand_explicit_fun(
 
 /// `expandLetEqnsDecl letDecl useExplicit`: `let f : t | alts` as a `letIdDecl` whose value is
 /// `expandMatchAltsIntoMatch` of the alternatives.
+#[lean_obj::lean_export("Lean.Elab.Term.expandLetEqnsDecl", boxed)]
 pub fn expand_let_eqns_decl(
     let_decl: &Syntax,
     use_explicit: bool,
@@ -2040,6 +2104,7 @@ pub fn expand_let_eqns_decl(
     range = "596:41-607:31",
     selection = "596:45-596:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandFun", boxed)]
 pub fn expand_fun(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2239,6 +2304,7 @@ fn fun_binders_result(
 
 /// `expandFunBinders binders body`: simple binders for `binders` (patterns as `match`es in the
 /// body), and whether a pattern was found.
+#[lean_obj::lean_export("Lean.Elab.Term.expandFunBinders", boxed)]
 pub fn expand_fun_binders(
     binders: &LArray<Syntax>,
     body: Syntax,
@@ -2256,6 +2322,10 @@ pub fn expand_fun_binders(
 }
 
 /// `expandFunBinders.loop body i newBinders` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandFunBinders.loop",
+    boxed
+)]
 pub fn expand_fun_binders_loop(
     binders: &LArray<Syntax>,
     body: Syntax,
@@ -2278,6 +2348,7 @@ pub fn expand_fun_binders_loop(
 
 /// `getFunBinderIds? stx` (private in Lean): the identifiers and holes of `x y z` (or of a
 /// single `x`) when every element is one, read as binders.
+#[lean_obj::lean_export("_private.Lean.Elab.Binders.0.Lean.Elab.Term.getFunBinderIds?", boxed)]
 pub fn get_fun_binder_ids_q(
     stx: Syntax,
     _ctx: &lean_types::init::prelude::Context,
@@ -2311,6 +2382,10 @@ pub fn get_fun_binder_ids_q(
 
 /// `expandBinderModifier type optBinderModifier` (private in Lean): `optParam type v` for `:=
 /// v`, `autoParam type tac` for `:= by tac` (the tactic declared as syntax), `type` without one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderModifier",
+    boxed
+)]
 pub fn expand_binder_modifier(
     m: &mut TermM<'_>,
     ty: Syntax,
@@ -2357,6 +2432,7 @@ pub fn expand_binder_modifier(
     range = "626:35-639:31",
     selection = "626:39-626:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabFun", boxed)]
 pub fn elab_fun(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2419,6 +2495,7 @@ pub fn elab_fun(
 }
 
 /// `failedToInferBinderTypeErrorName`: `lean.inferBinderTypeFailed`.
+#[lean_obj::lean_export("Lean.Elab.Term.failedToInferBinderTypeErrorName")]
 pub fn failed_to_infer_binder_type_error_name() -> Name {
     crate::elab::quot::name(&["lean", "inferBinderTypeFailed"])
 }
@@ -2433,6 +2510,7 @@ const BINDERS_QUOT_NAMESPACES: &[&[&str]] = &[
 
 /// `elabLetDeclCore stx expectedType? initConfig`: `let`/`have` (identifier, pattern or
 /// equations declaration) elaborated under its configuration.
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetDeclCore", boxed)]
 pub fn elab_let_decl_core(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2580,6 +2658,7 @@ pub fn elab_let_decl_core(
     decl = "Lean.Elab.Term.precheckArrow",
     lean_src = "Lean/Elab/Binders.lean:287"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.precheckArrow", boxed)]
 pub fn precheck_arrow(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
@@ -2600,6 +2679,7 @@ pub fn precheck_arrow(
     decl = "Lean.Elab.Term.precheckFun",
     lean_src = "Lean/Elab/Binders.lean:667"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.precheckFun", boxed)]
 pub fn precheck_fun(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
@@ -2689,6 +2769,7 @@ static QAT_CONSTS: lean_obj::LeanLazy<LArray<Expr>> = lean_obj::LeanLazy::new(||
 
 /// `quoteAutoTactic stx`: the expression of the `Syntax` value `stx` (an auto-param tactic); no
 /// antiquotations, no missing syntax.
+#[lean_obj::lean_export("Lean.Elab.Term.quoteAutoTactic", boxed)]
 pub fn quote_auto_tactic(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: Syntax,
@@ -2753,6 +2834,7 @@ pub fn quote_auto_tactic(
 
 /// `declareTacticSyntax tactic name?`: a meta definition (named `name?`, else a fresh `_auto`
 /// name) whose value is `tactic` as a `Syntax` expression, added and compiled.
+#[lean_obj::lean_export("Lean.Elab.Term.declareTacticSyntax", boxed)]
 pub fn declare_tactic_syntax(
     m: &mut TermM<'_>,
     tactic: Syntax,
@@ -2897,12 +2979,22 @@ pub fn with_let_decl_typed(
 }
 
 /// `mkFreshIdent` specialized at `expandBinderIdent` (`TermElabM`): [`term_mk_fresh_ident`].
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.mkFreshIdent._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderIdent.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn mk_fresh_ident_spec(m: &mut TermM<'_>, r: &Obj, canonical: u8) -> TermResult<Obj> {
     Ok(term_mk_fresh_ident(m, Syntax::cast_ref(r), canonical != 0).into_obj())
 }
 
 /// `mkFreshFVarId` specialized at `FunBinders.elabFunBinderViews` (`TermElabM`): `CoreM`'s name
 /// generator.
+#[lean_obj::lean_export(
+    "Lean.mkFreshFVarId._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.FunBinders.elabFunBinderViews.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn mk_fresh_fvar_id_spec(m: &mut TermM<'_>) -> TermResult<Obj> {
     use crate::meta::basic::MetaOps as _;
     Ok(m.inner_mut().mk_fresh_fvar_id().into_obj())
@@ -2910,6 +3002,11 @@ pub fn mk_fresh_fvar_id_spec(m: &mut TermM<'_>) -> TermResult<Obj> {
 
 /// `withLocalDecl` specialized at `checkLocalInstanceParameters` (`TermElabM`, its `_redArg`):
 /// [`term_with_local_decl`] with `k` a compiled continuation.
+#[lean_obj::lean_export(
+    "Lean.Meta.withLocalDecl._at_._private.Lean.Elab.Binders.0.Lean.Elab.Term.checkLocalInstanceParameters.spec_0._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn with_local_decl_spec(
     m: &mut TermM<'_>,
     name: Obj,
@@ -2934,6 +3031,11 @@ pub fn with_local_decl_spec(
 
 /// `withLetDecl` specialized at `elabLetDeclAux` (`TermElabM`, its `_redArg`):
 /// [`term_with_let_decl`] with `k` a compiled continuation.
+#[lean_obj::lean_export(
+    "Lean.Meta.withLetDecl._at_.Lean.Elab.Term.elabLetDeclAux.spec_4._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn with_let_decl_spec(
     m: &mut TermM<'_>,
     name: Obj,

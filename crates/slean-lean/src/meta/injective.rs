@@ -851,27 +851,33 @@ pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.mkHInjectiveTheoremNameFor")]
     pub fn mk_h_injective_theorem_name_for(ctor_name: Name) -> Name {
         super::mk_h_injective_theorem_name_for(ctor_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkInjectiveTheoremNameFor")]
     pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
         super::mk_injective_theorem_name_for(ctor_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkInjectiveEqTheoremNameFor")]
     pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
         super::mk_injective_eq_theorem_name_for(ctor_name)
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.elimOptParam", boxed)]
     pub fn elim_opt_param(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         ty: Expr,
     ) -> crate::core::rt::core_m::CoreResult<Expr> {
         super::elim_opt_param(m, &ty)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkInjectiveTheorems", boxed)]
     pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_injective_theorems(m, &decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.getCtorAppIndices?", boxed)]
     pub fn get_ctor_app_indices_q(
         m: &mut MetaM<'_>,
         ctor_app: Expr,
@@ -880,6 +886,7 @@ pub mod exports {
             super::get_ctor_app_indices_q(m, &ctor_app)?.map(LArray::from_vec),
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjectiveTheorem?", boxed)]
     pub fn mk_hinjective_theorem_q(
         m: &mut MetaM<'_>,
         thm_name: Name,

@@ -119,15 +119,18 @@ pub fn abstract_(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.new", boxed)]
     pub fn new(m: &mut MetaM<'_>, pre: Expr, ss: LArray<Expr>) -> MetaResult<ExcessArgsFrameInfo> {
         let ss: Vec<Expr> = ss.iter().cloned().collect();
         super::new(m, &pre, &ss)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.frame", boxed)]
     pub fn frame(i: &ExcessArgsFrameInfo) -> Expr {
         super::frame(i)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.instantiate", boxed)]
     pub fn instantiate(
         m: &mut MetaM<'_>,
         i: &ExcessArgsFrameInfo,
@@ -139,6 +142,7 @@ pub mod exports {
         super::instantiate(m, i, &x, &ss, &h)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.abstract", boxed)]
     pub fn abstract_(
         m: &mut MetaM<'_>,
         i: &ExcessArgsFrameInfo,

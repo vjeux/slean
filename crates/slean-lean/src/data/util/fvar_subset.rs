@@ -52,6 +52,7 @@ fn all_fvars_in(
 }
 
 /// `Expr.fvarsSubset a b`.
+#[lean_obj::lean_export("Lean.Expr.fvarsSubset", boxed)]
 pub fn fvars_subset(a: &Expr, b: Expr) -> bool {
     if !a.has_fvar() {
         return true;

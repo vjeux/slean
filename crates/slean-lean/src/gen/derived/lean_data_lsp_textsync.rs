@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Lsp.instFromJsonDidCloseTextDocumentParams.fromJson`.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidCloseTextDocumentParams.fromJson")]
 pub fn lean_lsp_inst_from_json_did_close_text_document_params_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> {
@@ -19,11 +20,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_did_close_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidCloseTextDocumentParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDidCloseTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidCloseTextDocumentParams")]
 pub fn lean_lsp_inst_from_json_did_close_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_close_text_document_params_closure()))
 }
 /// `Lean.Lsp.instToJsonDidCloseTextDocumentParams.toJson`.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidCloseTextDocumentParams.toJson")]
 pub fn lean_lsp_inst_to_json_did_close_text_document_params_to_json(
         x: lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
@@ -33,11 +36,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_did_close_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDidCloseTextDocumentParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonDidCloseTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidCloseTextDocumentParams")]
 pub fn lean_lsp_inst_to_json_did_close_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_did_close_text_document_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonDidOpenTextDocumentParams.fromJson`.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidOpenTextDocumentParams.fromJson")]
 pub fn lean_lsp_inst_from_json_did_open_text_document_params_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> {
@@ -48,11 +53,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_did_open_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidOpenTextDocumentParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDidOpenTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidOpenTextDocumentParams")]
 pub fn lean_lsp_inst_from_json_did_open_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_open_text_document_params_closure()))
 }
 /// `Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson`.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson")]
 pub fn lean_lsp_inst_to_json_did_open_text_document_params_to_json(
         x: lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
@@ -62,6 +69,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_did_open_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDidOpenTextDocumentParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonDidOpenTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidOpenTextDocumentParams")]
 pub fn lean_lsp_inst_to_json_did_open_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_did_open_text_document_params_closure()))
@@ -71,6 +79,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_did_save_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDidSaveTextDocumentParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDidSaveTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidSaveTextDocumentParams")]
 pub fn lean_lsp_inst_from_json_did_save_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_did_save_text_document_params_closure()))
@@ -80,11 +89,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_did_save_text_document_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDidSaveTextDocumentParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonDidSaveTextDocumentParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidSaveTextDocumentParams")]
 pub fn lean_lsp_inst_to_json_did_save_text_document_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_did_save_text_document_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonSaveOptions.fromJson`: its one field's property.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonSaveOptions.fromJson")]
 pub fn lean_lsp_inst_from_json_save_options_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::Boxed<bool>> {
@@ -96,11 +107,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_save_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSaveOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonSaveOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonSaveOptions")]
 pub fn lean_lsp_inst_from_json_save_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_save_options_closure()))
 }
 /// `Lean.Lsp.instToJsonSaveOptions.toJson`: its one field's property.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonSaveOptions.toJson", boxed)]
 pub fn lean_lsp_inst_to_json_save_options_to_json(x: bool) -> lean_types::lean::data::json::basic::Json {
     <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(lean_obj::LString::new("includeText"), ToJson::to_json::<Rt>(&x))])
 }
@@ -109,6 +122,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_save_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSaveOptions_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonSaveOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonSaveOptions")]
 pub fn lean_lsp_inst_to_json_save_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_save_options_closure()))
@@ -118,6 +132,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_text_document_change_registration_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTextDocumentChangeRegistrationOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonTextDocumentChangeRegistrationOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextDocumentChangeRegistrationOptions")]
 pub fn lean_lsp_inst_from_json_text_document_change_registration_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_text_document_change_registration_options_closure()))
@@ -127,6 +142,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_text_document_sync_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTextDocumentSyncOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonTextDocumentSyncOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextDocumentSyncOptions")]
 pub fn lean_lsp_inst_from_json_text_document_sync_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_text_document_sync_options_closure()))
@@ -136,15 +152,21 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_text_document_sync_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonTextDocumentSyncOptions_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonTextDocumentSyncOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonTextDocumentSyncOptions")]
 pub fn lean_lsp_inst_to_json_text_document_sync_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::text_sync::TextDocumentSyncOptions>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_text_document_sync_options_closure()))
 }
 /// `Lean.Lsp.instFromJsonDidChangeTextDocumentParams`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDidChangeTextDocumentParams")]
 pub fn lean_lsp_inst_from_json_did_change_text_document_params() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONDIDCHANGETEXTDOCUMENTPARAMS.get().clone()
 }
 /// `Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson",
+    types(x0 = "lean_types::lean::data::json::basic::Json")
+)]
 pub fn lean_lsp_inst_from_json_did_change_text_document_params_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONDIDOPENTEXTDOCUMENTPARAMS_TOJSON___CLOSED__0.get().clone();
@@ -211,10 +233,15 @@ pub fn lean_lsp_inst_from_json_did_change_text_document_params_from_json<A1: lea
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonDidChangeTextDocumentParams`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDidChangeTextDocumentParams")]
 pub fn lean_lsp_inst_to_json_did_change_text_document_params() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONDIDCHANGETEXTDOCUMENTPARAMS.get().clone()
 }
 /// `Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson",
+    types(x0 = "lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams")
+)]
 pub fn lean_lsp_inst_to_json_did_change_text_document_params_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -269,6 +296,11 @@ pub fn lean_lsp_inst_to_json_did_change_text_document_params_to_json<A1: lean_ob
         x_21) } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson.spec_1.spec_1.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson.spec_1.spec_1.spec_4",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_did_change_text_document_params_from_json_spec_1_spec_1_spec_4<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -320,6 +352,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson.spec_0.spec_0",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_lsp_inst_to_json_did_change_text_document_params_to_json_spec_0_spec_0<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -370,6 +407,10 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonDidOpenTextDocumentParams.toJson.spec_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_json_did_open_text_document_params_to_json_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

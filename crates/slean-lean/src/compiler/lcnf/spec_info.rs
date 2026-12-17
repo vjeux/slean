@@ -81,6 +81,7 @@ fn has_fwd_deps(params: &LArray<Param>, infos: &[Info], j: usize) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.computeSpecEntries`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.computeSpecEntries", boxed)]
 pub fn compute_spec_entries(
     m: &mut CompilerM<'_>,
     decls: LArray<Decl>,
@@ -282,23 +283,32 @@ pub mod entries {
     }
 
     /// `SpecParamInfo.causesSpecialization`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.SpecParamInfo.causesSpecialization", boxed)]
     pub fn causes_specialization(i: &SpecParamInfo) -> bool {
         info_of(i).causes_specialization()
     }
 
     /// `SpecState.addEntry s e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.SpecState.addEntry")]
     pub fn spec_state_add_entry(s: SpecState, e: SpecEntry) -> SpecState {
         let m = SpecMap::from_obj(s.spec_info().clone()).insert(e.decl_name().clone(), e);
         SpecState::mk(m.into_obj())
     }
 
     /// `declLt a b`: `Name.quickLt` on the declaration names.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.declLt",
+        boxed
+    )]
     pub fn decl_lt(a: &SpecEntry, b: &SpecEntry) -> bool {
         lean_containers::name::quick_cmp(a.decl_name(), b.decl_name()) == std::cmp::Ordering::Less
     }
 
     /// `sortEntries entries`: `entries.qsort declLt` (the extension's entries have distinct
     /// names, so every sort agrees with Lean's).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.sortEntries"
+    )]
     pub fn sort_entries(entries: LArray<SpecEntry>) -> LArray<SpecEntry> {
         let mut v: Vec<SpecEntry> = entries.iter().cloned().collect();
         v.sort_by(|a, b| lean_containers::name::quick_cmp(a.decl_name(), b.decl_name()));
@@ -306,6 +316,10 @@ pub mod entries {
     }
 
     /// `findAtSorted? entries declName`: `Array.binSearch` with `declLt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.findAtSorted?",
+        boxed
+    )]
     pub fn find_at_sorted_q(
         entries: &LArray<SpecEntry>,
         decl_name: Name,
@@ -341,6 +355,10 @@ pub mod entries {
     }
 
     /// `isNoSpecType env type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isNoSpecType",
+        boxed
+    )]
     pub fn is_no_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
         head_const_satisfies(ty, |n| {
             crate::compiler_ir::compiler::specialize::has_nospecialize_attribute(
@@ -351,6 +369,10 @@ pub mod entries {
     }
 
     /// `isWeakSpecType env type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.isWeakSpecType",
+        boxed
+    )]
     pub fn is_weak_spec_type(env: LeanEnvironment, ty: &Expr) -> bool {
         head_const_satisfies(ty, |n| {
             crate::compiler_ir::compiler::specialize::has_weak_specialize_attribute(
@@ -362,6 +384,10 @@ pub mod entries {
 
     /// `hasFwdDeps decl paramsInfo j` (`paramsInfo[k]!` past its end: the default `.fixedInst
     /// false`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.hasFwdDeps",
+        boxed
+    )]
     pub fn has_fwd_deps(
         decl: &Decl,
         params_info: &LArray<SpecParamInfo>,
@@ -383,6 +409,7 @@ pub mod entries {
     }
 
     /// `saveSpecEntries._lam_0 _ specArgs?`: `specArgs? == some #[]`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.saveSpecEntries._lam_0", boxed)]
     pub fn save_spec_entries_lam_0(_decl_name: &Obj, spec_args: &Obj) -> u8 {
         let a = lean_types::Option::<LArray<lean_obj::Nat>>::cast_ref(spec_args);
         a.get().is_some_and(|v| v.is_empty()) as u8
@@ -390,6 +417,7 @@ pub mod entries {
 
     /// `saveSpecEntries decls`: the SCC's specialization entries, recorded (and traced) for the
     /// declarations with a parameter that causes specialization.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.saveSpecEntries", boxed)]
     pub fn save_spec_entries(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<()> {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         let n = decls.len();
@@ -441,6 +469,7 @@ pub mod entries {
 
     /// `getSpecEntryCore? env declName`: `findExtEntry? env specExtension declName findAtSorted?
     /// (·.2.specInfo.find?)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntryCore?")]
     pub fn get_spec_entry_core_q(
         env: LeanEnvironment,
         decl_name: Name,
@@ -478,6 +507,7 @@ pub mod entries {
 
     /// `getSpecEntry? declName`: `return getSpecEntryCore? (← getEnv) declName` through the
     /// caller's `Monad` and `MonadEnv`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntry?", erased = [0], red_arg(x1, x2, x3))]
     pub fn get_spec_entry_q(
         mon: lean_types::init::prelude::Monad<Obj>,
         menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -489,6 +519,7 @@ pub mod entries {
     }
 
     /// `isSpecCandidate declName`: `return (getSpecEntryCore? (← getEnv) declName).isSome`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isSpecCandidate", erased = [0], red_arg(x1, x2, x3))]
     pub fn is_spec_candidate(
         mon: lean_types::init::prelude::Monad<Obj>,
         menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -519,12 +550,14 @@ pub mod entries {
     }
 
     /// `getSpecEntry?._lam_0 declName pure env`: `pure (getSpecEntryCore? env declName)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntry?._redArg._lam_0")]
     pub fn get_spec_entry_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
         lean_obj::closure::Closure::from_obj(pure).apply(vec![Obj::boxed(0), r.into_obj()])
     }
 
     /// `isSpecCandidate._lam_0 declName pure env`: `pure (getSpecEntryCore? env declName).isSome`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isSpecCandidate._redArg._lam_0")]
     pub fn is_spec_candidate_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
         let b = Obj::boxed(r.get().is_some() as usize);
@@ -532,11 +565,13 @@ pub mod entries {
     }
 
     /// `instToMessageDataSpecParamInfo` (a closed term: its function).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecParamInfo")]
     pub fn inst_to_message_data_spec_param_info() -> Obj {
         crate::compiler::closed!(Obj, paps::spec_param_info_msg().into_obj())
     }
 
     /// `instToMessageDataSpecParamInfo._lam_0 info` (the export: untyped).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecParamInfo._lam_0", boxed)]
     pub fn spec_param_info_msg_lam(i: &Obj) -> Obj {
         spec_param_info_msg(SpecParamInfo::cast_ref(i)).into_obj()
     }
@@ -555,6 +590,7 @@ pub mod entries {
     }
 
     /// `instToMessageDataSpecEntry` (a closed term: its function over the parameters' instance).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecEntry")]
     pub fn inst_to_message_data_spec_entry() -> Obj {
         crate::compiler::closed!(
             Obj,
@@ -564,6 +600,7 @@ pub mod entries {
 
     /// `instToMessageDataSpecEntry._lam_1 inst e`:
     /// `m!"{declName}, alreadySpecialized? {alreadySpecialized}, info: {paramsInfo}"`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecEntry._lam_1")]
     pub fn spec_entry_msg_lam(inst: Obj, e: Obj) -> Obj {
         spec_entry_msg(inst, SpecEntry::from_obj(e)).into_obj()
     }

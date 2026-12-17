@@ -30,6 +30,7 @@ pub fn profileit_io_unsafe_as<E: lean_obj::Value, T: lean_obj::Value>(
 
 /// `profileitIOUnsafe category opts act decl`: `profileit` of the thunk running `act` (`unsafeEIO`:
 /// its result or error as an `Except`), whose result is returned or thrown.
+#[lean_obj::lean_export("Lean.profileitIOUnsafe", erased = [0, 1], io, boxed, red_arg(x2 borrowed, x3 borrowed, x4, x5, void), red_arg_boxed)]
 pub fn profileit_io_unsafe(
     category: &LString,
     opts: &Options,
@@ -61,12 +62,22 @@ static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
 
 /// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
 /// `false`), which the runtime's timing of `profileit` reads.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Profile.0.Lean.get_profiler",
+    symbol = "lean_get_profiler",
+    boxed
+)]
 pub fn get_profiler(o: Options) -> bool {
     crate::data::data::options::get_bool(&o, N_PROFILER.get(), false)
 }
 
 /// `profiler.threshold.getSecs o` (`@[export lean_get_profiler_threshold]`): the
 /// `profiler.threshold` option (default 100 ms), `Nat.toFloat` of it over 1000.
+#[lean_obj::lean_export(
+    "Lean.profiler.threshold.getSecs",
+    symbol = "lean_get_profiler_threshold",
+    boxed
+)]
 pub fn profiler_threshold_get_secs(o: Options) -> f64 {
     let n = crate::data::data::options::get_nat(&o, N_PROFILER_THRESHOLD.get(), 100);
     // `Nat.toFloat`: exact below 2^53, else the nearest float (a decimal parse rounds to nearest).

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_homo_pred_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqHomoPredTheorem_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqHomoPredTheorem`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqHomoPredTheorem")]
 pub fn lean_meta_grind_inst_beq_homo_pred_theorem() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_homo_pred_theorem_closure()))

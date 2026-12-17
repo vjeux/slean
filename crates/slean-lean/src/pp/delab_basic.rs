@@ -183,34 +183,42 @@ pub mod entries {
     use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
 
     /// `getExprKind`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getExprKind", boxed)]
     pub fn get_expr_kind(m: &mut DelabM<'_>) -> Result<Name, Exception> {
         super::get_expr_kind(m)
     }
     /// `getOptionsAtCurrPos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getOptionsAtCurrPos", boxed)]
     pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception> {
         super::get_options_at_curr_pos(m)
     }
     /// `annotatePos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotatePos")]
     pub fn annotate_pos(pos: Nat, stx: TSyntax) -> TSyntax {
         TSyntax::mk(super::annotate_pos(&pos, stx.raw()))
     }
     /// `annotateCurPos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateCurPos", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn annotate_cur_pos(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
         super::annotate_cur_pos(m, stx)
     }
     /// `OmissionReason.toString`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.OmissionReason.toString", boxed)]
     pub fn omission_reason_to_string(r: &OmissionReason) -> LString {
         LString::new(&super::omission_reason_to_string(r))
     }
     /// `isShallowExpression`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isShallowExpression", boxed)]
     pub fn is_shallow_expression(threshold: &Nat, e: &Expr) -> bool {
         super::is_shallow_expression(threshold, e)
     }
     /// `shouldOmitExpr`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitExpr", boxed)]
     pub fn should_omit_expr(m: &mut DelabM<'_>, e: &Expr) -> Result<bool, Exception> {
         super::should_omit_expr(m, e)
     }
     /// `SubExpr.HoleIterator.next`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next")]
     pub fn hole_iterator_next(it: HoleIterator) -> HoleIterator {
         let (curr, top) = super::hole_iterator_next(it.curr(), it.top());
         HoleIterator::mk(curr, top)
@@ -266,10 +274,12 @@ pub mod entries2 {
     use super::*;
 
     /// `omission`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.omission", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, Exception> {
         super::omission(m, reason)
     }
     /// `addOmissionInfo`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.addOmissionInfo", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn add_omission_info(
         m: &mut DelabM<'_>,
         pos: Nat,
@@ -416,6 +426,7 @@ pub mod entries3 {
     }
 
     /// `addTermInfo`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.addTermInfo", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn add_term_info(
         m: &mut DelabM<'_>,
         pos: Nat,
@@ -427,6 +438,7 @@ pub mod entries3 {
         Ok(Obj::boxed(0))
     }
     /// `addFieldInfo`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.addFieldInfo", boxed, red_arg(x0, x1, x2, x3, x4, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn add_field_info(
         m: &mut DelabM<'_>,
         pos: Nat,
@@ -440,6 +452,7 @@ pub mod entries3 {
     }
     /// `addDelabTermInfo`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.addDelabTermInfo", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x7, x9 borrowed, x10 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn add_delab_term_info(
         m: &mut DelabM<'_>,
         pos: Nat,
@@ -467,10 +480,12 @@ pub mod entries3 {
         Ok(Obj::boxed(0))
     }
     /// `annotateTermInfo`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfo", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
         super::annotate_term_info(m, stx)
     }
     /// `annotateTermInfoUnlessAnnotated`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn annotate_term_info_unless_annotated(
         m: &mut DelabM<'_>,
         stx: TSyntax,
@@ -478,11 +493,16 @@ pub mod entries3 {
         super::annotate_term_info_unless_annotated(m, stx)
     }
     /// `withAnnotateTermInfo`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo", boxed)]
     pub fn with_annotate_term_info(m: &mut DelabM<'_>, d: Obj) -> Result<TSyntax, Exception> {
         let stx = run(m, d)?;
         super::annotate_term_info(m, stx)
     }
     /// `withAnnotateTermInfoUnlessAnnotated`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.withAnnotateTermInfoUnlessAnnotated",
+        boxed
+    )]
     pub fn with_annotate_term_info_unless_annotated(
         m: &mut DelabM<'_>,
         d: Obj,
@@ -775,14 +795,17 @@ pub mod entries4 {
     use super::*;
 
     /// `delab`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delab", boxed)]
     pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
         super::delab(m)
     }
     /// `delabFor`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabFor", boxed)]
     pub fn delab_for(m: &mut DelabM<'_>, k: Name) -> R<TSyntax> {
         super::delab_for(m, &k)
     }
     /// `shouldOmitProof`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitProof", boxed)]
     pub fn should_omit_proof(m: &mut DelabM<'_>, e: Expr) -> R<bool> {
         super::should_omit_proof(m, &e)
     }
@@ -923,6 +946,7 @@ pub mod entries5 {
     use super::*;
 
     /// `getUnusedName`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getUnusedName", boxed)]
     pub fn get_unused_name(
         m: &mut DelabM<'_>,
         suggestion: &Name,
@@ -933,10 +957,12 @@ pub mod entries5 {
         super::get_unused_name(m, suggestion, body, preserve_name, avoid)
     }
     /// `mkAnnotatedIdent`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent", boxed)]
     pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
         super::mk_annotated_ident(m, n, e)
     }
     /// `withOptionAtCurrPos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_option_at_curr_pos(
         m: &mut DelabM<'_>,
         k: Name,
@@ -946,11 +972,13 @@ pub mod entries5 {
         super::with_option_at_curr_pos(m, k, v, |m| run_closure(m, &x))
     }
     /// `getPPOption`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getPPOption", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn get_pp_option(m: &mut DelabM<'_>, opt: Obj) -> R<Obj> {
         let opts = get_options_at_curr_pos(m)?;
         Ok(lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj()))
     }
     /// `whenPPOption`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.whenPPOption", boxed)]
     pub fn when_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
         let opts = get_options_at_curr_pos(m)?;
         let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
@@ -961,6 +989,7 @@ pub mod entries5 {
         }
     }
     /// `whenNotPPOption`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.whenNotPPOption", boxed)]
     pub fn when_not_pp_option(m: &mut DelabM<'_>, opt: Obj, d: Obj) -> R<TSyntax> {
         let opts = get_options_at_curr_pos(m)?;
         let b = lean_obj::closure::Closure::from_obj(opt).apply1(opts.into_obj());
@@ -971,10 +1000,12 @@ pub mod entries5 {
         }
     }
     /// `withIncDepth`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withIncDepth", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_inc_depth(m: &mut DelabM<'_>, act: Obj) -> R<Obj> {
         super::with_inc_depth(m, |m| run_closure(m, &act))
     }
     /// `delabLevel` (`DelabM`).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabLevel", boxed)]
     pub fn delab_level(
         m: &mut DelabM<'_>,
         l: lean_types::lean::level::Level,
@@ -1533,6 +1564,7 @@ pub mod entries7 {
     use super::*;
 
     /// `delabCore` (`delab` a compiled `DelabM α` closure).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.delabCore", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn delab_core(
         m: &mut lean_types::monad::MetaM<'_>,
         e: Expr,
@@ -1544,6 +1576,7 @@ pub mod entries7 {
         Ok(lean_types::Prod::new(r, infos))
     }
     /// `delab` (at `MetaM`).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.delab", boxed)]
     pub fn delab_at_meta(
         m: &mut lean_types::monad::MetaM<'_>,
         e: Expr,
@@ -1558,6 +1591,7 @@ pub mod entries8 {
     use super::*;
 
     /// `Delaborator.orElse` (`d₁` a `DelabM α` closure, `d₂` a `Unit → DelabM α` closure).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn or_else(m: &mut DelabM<'_>, d1: Obj, d2: Obj) -> R<Obj> {
         super::or_else(
             m,
@@ -1570,10 +1604,12 @@ pub mod entries8 {
         )
     }
     /// `Delaborator.failure`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.failure", erased = [0], boxed, red_arg(void), red_arg_boxed)]
     pub fn failure(m: &mut DelabM<'_>) -> R<Obj> {
         super::failure(m)
     }
     /// `withBindingBodyUnusedName` (`d` a `Syntax → DelabM α` closure).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_binding_body_unused_name(
         m: &mut DelabM<'_>,
         d: Obj,
@@ -1587,6 +1623,7 @@ pub mod entries8 {
         })
     }
     /// `withMDataOptions` (`x` a `DelabM α` closure).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withMDataOptions", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_mdata_options(
         m: &mut DelabM<'_>,
         _inst: lean_types::init::prelude::Inhabited<Obj>,
@@ -1595,6 +1632,7 @@ pub mod entries8 {
         super::with_mdata_options(m, |m| run_closure(m, &x))
     }
     /// `withMDatasOptions` (`x` a `DelabM α` closure).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withMDatasOptions", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_mdatas_options(
         m: &mut DelabM<'_>,
         _inst: lean_types::init::prelude::Inhabited<Obj>,
@@ -1607,6 +1645,7 @@ pub mod entries8 {
 /// `Lean.PrettyPrinter.delabLevel l prec : MetaM Syntax.Level`
 /// (src/Lean/PrettyPrinter/Delaborator/Basic.lean): the level (its metavariables instantiated
 /// under `pp.instantiateMVars`) quoted at `prec`, its metavariables shown per `pp.mvars.levels`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.delabLevel", boxed)]
 pub fn pp_delab_level(
     m: &mut lean_types::monad::MetaM<'_>,
     l: lean_types::lean::level::Level,
@@ -1633,6 +1672,11 @@ pub fn pp_delab_level(
 
 /// `addDelabTermInfo._lam_0` (src/Lean/PrettyPrinter/Delaborator/Basic.lean): `fun _ => pure s`,
 /// the documentation closure made of `docString?`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.addDelabTermInfo._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn add_delab_term_info_lam_0(s: Obj, _pp_ctx: &Obj) -> Obj {
     // an `IO` result: `EST.Out`
     lean_obj::closure::est_out(Ok(s))
@@ -1660,7 +1704,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
         pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_prettyprinter_delaborator_attrapp_delab "Lean.PrettyPrinter.Delaborator.attrApp_delab_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.attrApp_delab_")] pub c_l_lean_prettyprinter_delaborator_attrapp_delab "Lean.PrettyPrinter.Delaborator.attrApp_delab_" = {
         let v1621_x_1 = s("ident");
         let v1622_x_1 = f_l_lean_name_mkstr1(v1621_x_1.clone());
         let v1623_x_1 = ctor(0, [v1622_x_1.clone()], 0).finish();
@@ -1678,7 +1722,7 @@ pub mod lean_consts {
         let v1615_x_3 = f_l_lean_name_mkstr4(v1614_x_4.clone(), v1614_x_3.clone(), v1614_x_2.clone(), v1614_x_1.clone());
         ctor(3, [v1615_x_3.clone(), v1615_x_2.clone(), v1615_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_prettyprinter_delaborator_instalternativedelabm "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instAlternativeDelabM")] pub c_l_lean_prettyprinter_delaborator_instalternativedelabm "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM" = {
         let v1634_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v1634_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

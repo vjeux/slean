@@ -119,6 +119,7 @@ fn state_pair(a: impl Value, s: RpcObjectStore) -> Obj {
 }
 
 /// `Lean.Lsp.RpcWireFormat.refFieldName`: `"p"` for `v0`, `"__rpcref"` for `v1` (closed terms).
+#[lean_obj::lean_export("Lean.Lsp.RpcWireFormat.refFieldName", boxed, repr(x0 = u8))]
 pub fn rpc_wire_format_ref_field_name(f: RpcWireFormat) -> LString {
     static P: LeanLazy<LString> = LeanLazy::new(|| LString::new("p"));
     static RPCREF: LeanLazy<LString> = LeanLazy::new(|| LString::new("__rpcref"));
@@ -129,6 +130,7 @@ pub fn rpc_wire_format_ref_field_name(f: RpcWireFormat) -> LString {
 }
 
 /// `Lean.Server.WithRpcRef.mk val` (BaseIO): `val` with a fresh id from `freshWithRpcRefId`.
+#[lean_obj::lean_export("Lean.Server.WithRpcRef.mk", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn with_rpc_ref_mk(val: Obj) -> WithRpcRef<Obj> {
     let r = LeanRef::<Boxed<usize>>::new(
         crate::lean_globals::lean::server::rpc::basic::FRESH_WITH_RPC_REF_ID
@@ -146,6 +148,7 @@ pub fn with_rpc_ref_mk(val: Obj) -> WithRpcRef<Obj> {
 
 /// `Lean.Server.rpcStoreRef obj` (StateM RpcObjectStore): the reference serving `obj`, reusing
 /// the one already serving its id (counting one more release owed) or a fresh one.
+#[lean_obj::lean_export("Lean.Server.rpcStoreRef", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn rpc_store_ref(inst: TypeName<Obj>, obj: &WithRpcRef<Obj>, st: RpcObjectStore) -> Obj {
     match by_id_find(st.refs_by_id(), obj.id()) {
         Some(r) => {
@@ -193,6 +196,7 @@ fn panic_found_in_refs_by_id() -> Boxed<usize> {
 
 /// `Lean.Server.rpcGetRef α r` (ReaderT RpcObjectStore (ExceptT String Id)): the object `r`
 /// serves, checked to be an `α`.
+#[lean_obj::lean_export("Lean.Server.rpcGetRef", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn rpc_get_ref(inst: TypeName<Obj>, r: usize, st: &RpcObjectStore) -> Obj {
     let Some(referenced) = alive_find(st.alive_refs(), r) else {
         let msg = format!("RPC reference '{r}' is not valid");
@@ -226,6 +230,7 @@ fn name_to_string(n: &lean_types::init::prelude::Name) -> String {
 
 /// `Lean.Server.rpcReleaseRef r` (StateM RpcObjectStore Bool): drops one copy of `r`, freeing
 /// its object with the last; `false` when `r` serves nothing.
+#[lean_obj::lean_export("Lean.Server.rpcReleaseRef", boxed)]
 pub fn rpc_release_ref(r: usize, st: RpcObjectStore) -> Obj {
     let Some(referenced) = alive_find(st.alive_refs(), r) else {
         return state_pair(Obj::boxed(0), st);
@@ -245,6 +250,7 @@ pub fn rpc_release_ref(r: usize, st: RpcObjectStore) -> Obj {
 
 /// `Lean.Server.instRpcEncodableOfFromJsonOfToJson`: `rpcEncode a := return toJson a`,
 /// `rpcDecode j := ofExcept (fromJson? j)`.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableOfFromJsonOfToJson", erased = [0], red_arg(x1, x2))]
 pub fn inst_rpc_encodable_of_from_json_of_to_json(
     from_json: FromJson<Obj>,
     to_json: ToJson<Obj>,
@@ -280,6 +286,7 @@ fn decode_with(inst: &Obj, j: Obj, st: Obj) -> Except<LString, Obj> {
 
 /// `Lean.Server.instRpcEncodableOption`: `rpcEncode v := toJson <$> v.mapM rpcEncode`,
 /// `rpcDecode j := do Option.mapM rpcDecode (← fromJson? j)`.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableOption", erased = [0], red_arg(x1))]
 pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
@@ -333,6 +340,7 @@ pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
 
 /// `Lean.Server.instRpcEncodableArray`: `rpcEncode a := toJson <$> a.mapM rpcEncode`,
 /// `rpcDecode b := do Array.mapM rpcDecode (← fromJson? b)`.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableArray", erased = [0], red_arg(x1))]
 pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
@@ -384,6 +392,7 @@ pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
 }
 
 /// `Lean.Server.instRpcEncodableProd`: pairs encode as two-element arrays.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableProd", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_rpc_encodable_prod(
     inst_a: RpcEncodable<Obj>,
     inst_b: RpcEncodable<Obj>,
@@ -454,6 +463,7 @@ pub fn inst_rpc_encodable_prod(
 
 /// `Lean.Server.instRpcEncodableStateMRpcObjectStore`: `rpcEncode fn := fn >>= rpcEncode`,
 /// `rpcDecode j := do let a ← rpcDecode j; return return a`.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableStateMRpcObjectStore", erased = [0], red_arg(x1))]
 pub fn inst_rpc_encodable_state_m_rpc_object_store(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
@@ -487,6 +497,7 @@ pub fn inst_rpc_encodable_state_m_rpc_object_store(inst: RpcEncodable<Obj>) -> R
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcEncode r` (StateM RpcObjectStore Json):
 /// `{"<refFieldName>": p}` for the reference serving `r`.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcEncode", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
     inst: TypeName<Obj>,
     r: &WithRpcRef<Obj>,
@@ -503,6 +514,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcDecode j` (ReaderT RpcObjectStore
 /// (ExceptT String Id)): the object the reference in field `<refFieldName>` serves.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcDecode", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
     inst: TypeName<Obj>,
     j: Json,
@@ -521,6 +533,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Lsp.instToStringRpcRef`: `toString r.p` (the `USize` in decimal).
+#[lean_obj::lean_export("Lean.Lsp.instToStringRpcRef")]
 pub fn inst_to_string_rpc_ref()
 -> lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<usize>> {
     let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, a| {
@@ -554,6 +567,7 @@ fn with_rpc_ref_rpc_decode_closure(inst: Obj) -> lean_obj::closure::Closure {
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName`: `rpcEncode`/`rpcDecode` through the
 /// object store, under the type's name.
+#[lean_obj::lean_export("Lean.Server.instRpcEncodableWithRpcRefOfTypeName", erased = [0], red_arg(x1))]
 pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
     inst: lean_types::init::dynamic::TypeName<lean_obj::Obj>,
 ) -> lean_types::lean::server::rpc::basic::RpcEncodable<
@@ -569,6 +583,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
 /// `rpcStoreRef._redArg._boxed_const_1`: `instInhabitedRpcRef.default` (`⟨USize.ofNatLT 0 _⟩`, a
 /// `USize`) boxed, a closed constant of the module's initializer (spec 016 FR37: the module's
 /// initializer runs in Rust once every computed constant has a port).
+#[lean_obj::lean_export("Lean.Server.rpcStoreRef._redArg._boxed_const_1")]
 pub fn rpc_store_ref_boxed_const_1() -> Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<usize>::new(0))

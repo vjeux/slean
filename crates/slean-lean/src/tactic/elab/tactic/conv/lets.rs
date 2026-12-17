@@ -190,6 +190,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalExtractLets",
         lean_src = "Lean/Elab/Tactic/Conv/Lets.lean:26"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalExtractLets", boxed)]
     pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_extract_lets(t, &stx)
@@ -200,6 +201,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalLiftLets",
         lean_src = "Lean/Elab/Tactic/Conv/Lets.lean:55"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalLiftLets", boxed)]
     pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_lift_lets(t, &stx)
@@ -210,6 +212,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalLetToHave",
         lean_src = "Lean/Elab/Tactic/Conv/Lets.lean:70"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalLetToHave", boxed)]
     pub fn eval_let_to_have(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_let_to_have(t, &stx)

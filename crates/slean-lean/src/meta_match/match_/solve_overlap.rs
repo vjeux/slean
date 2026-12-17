@@ -229,15 +229,24 @@ pub fn match_eqs_cls() -> &'static Name {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.MVarId.contradictionQuick",
+        boxed
+    )]
     pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
         super::contradiction_quick(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.solveOverlap", boxed)]
     pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
         super::solve_overlap(m, &mvar_id)
     }
 
     /// `injectionAnyCandidate? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAnyCandidate?",
+        boxed
+    )]
     pub fn injection_any_candidate_q_e(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -248,6 +257,10 @@ pub mod exports {
         ))
     }
     /// `injectionAny mvarId forbidden`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny",
+        boxed
+    )]
     pub fn injection_any_e(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -263,6 +276,10 @@ pub mod exports {
         })
     }
     /// `solveOverlap.loop mvarId forbidden`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.solveOverlap.loop",
+        boxed
+    )]
     pub fn solve_overlap_loop_e(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

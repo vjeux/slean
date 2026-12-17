@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_inst_repr_fixed_param_perms_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprFixedParamPerms_repr___boxed" / 2;
 }
 /// `Lean.Elab.instReprFixedParamPerms`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.instReprFixedParamPerms")]
 pub fn lean_elab_inst_repr_fixed_param_perms() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms>>::mk(
         lean_obj::Value::into_obj(lean_elab_inst_repr_fixed_param_perms_closure()))

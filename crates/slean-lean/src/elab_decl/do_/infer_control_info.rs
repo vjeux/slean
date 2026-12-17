@@ -29,11 +29,13 @@ fn name_set_empty()
 }
 
 /// `ControlInfo.pure`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.pure")]
 pub fn control_info_pure() -> ControlInfo {
     PURE.get().clone()
 }
 
 /// `ControlInfo.empty`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.empty")]
 pub fn control_info_empty() -> ControlInfo {
     EMPTY.get().clone()
 }
@@ -44,6 +46,7 @@ fn default_info() -> ControlInfo {
 }
 
 /// `ControlInfo.sequence a b`: the info of `a; b`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.sequence")]
 pub fn control_info_sequence(a: ControlInfo, b: ControlInfo) -> ControlInfo {
     ControlInfo::mk(
         a.breaks() || b.breaks(),
@@ -59,6 +62,7 @@ pub fn control_info_sequence(a: ControlInfo, b: ControlInfo) -> ControlInfo {
 }
 
 /// `ControlInfo.alternative a b`: the info of the branches `a | b`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.alternative")]
 pub fn control_info_alternative(a: ControlInfo, b: ControlInfo) -> ControlInfo {
     ControlInfo::mk(
         a.breaks() || b.breaks(),
@@ -74,6 +78,7 @@ pub fn control_info_alternative(a: ControlInfo, b: ControlInfo) -> ControlInfo {
 }
 
 /// `InferControlInfo.ofLetOrReassign reassigned rhs? otherwise? body?`.
+#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassign", boxed)]
 pub fn of_let_or_reassign(
     m: &mut TermM<'_>,
     reassigned: LArray<TSyntax>,
@@ -104,6 +109,7 @@ pub fn of_let_or_reassign(
 }
 
 /// `InferControlInfo.ofSeq stx`.
+#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofSeq", boxed)]
 pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let mut info = default_info();
     for elem in crate::parser::safe::term_preds::entries::get_do_elems(stx).iter() {
@@ -114,6 +120,7 @@ pub fn of_seq(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 }
 
 /// `InferControlInfo.ofOptionSeq stx?`.
+#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofOptionSeq", boxed)]
 pub fn of_option_seq(m: &mut TermM<'_>, stx_q: LOption<TSyntax>) -> R<ControlInfo> {
     match stx_q.get() {
         None => Ok(default_info()),
@@ -122,11 +129,13 @@ pub fn of_option_seq(m: &mut TermM<'_>, stx_q: LOption<TSyntax>) -> R<ControlInf
 }
 
 /// `inferControlInfoSeq doSeq`.
+#[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoSeq", boxed)]
 pub fn infer_control_info_seq(m: &mut TermM<'_>, do_seq: TSyntax) -> R<ControlInfo> {
     of_seq(m, do_seq)
 }
 
 /// `inferControlInfoElem doElem`.
+#[lean_obj::lean_export("Lean.Elab.Do.inferControlInfoElem", boxed)]
 pub fn infer_control_info_elem(m: &mut TermM<'_>, do_elem: TSyntax) -> R<ControlInfo> {
     of_elem(m, do_elem)
 }
@@ -265,6 +274,7 @@ fn match_alt_rhs(alt: &Syntax) -> Option<Syntax> {
 }
 
 /// `InferControlInfo.ofElem stx`: the control information of a `do` element.
+#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofElem", boxed)]
 pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
@@ -658,6 +668,7 @@ fn of_elem_default(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 }
 
 /// `InferControlInfo.ofLetOrReassignArrow reassignment decl`.
+#[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofLetOrReassignArrow", boxed)]
 pub fn of_let_or_reassign_arrow(
     m: &mut TermM<'_>,
     reassignment: bool,
@@ -785,6 +796,7 @@ fn bool_msg(b: bool) -> Md {
 }
 
 /// `instToMessageDataControlInfo`'s fold step for `reassigns.toList` (`_lam_0`): `a :: acc`.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataControlInfo._lam_0")]
 pub fn inst_to_message_data_control_info_lam_0(
     a: lean_obj::Obj,
     _b: lean_obj::Obj,
@@ -796,6 +808,7 @@ pub fn inst_to_message_data_control_info_lam_0(
 
 /// `instToMessageDataControlInfo`'s function (`_lam_1`, given the fold step): the flags, the
 /// regular exits and the reassigned names.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataControlInfo._lam_1")]
 pub fn inst_to_message_data_control_info_lam_1(
     _step: lean_obj::Obj,
     info: lean_obj::Obj,
@@ -845,6 +858,7 @@ static INST_TO_MESSAGE_DATA_CONTROL_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
     });
 
 /// `instToMessageDataControlInfo`: its function as a closure.
+#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataControlInfo")]
 pub fn inst_to_message_data_control_info() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CONTROL_INFO.get().clone()
 }
@@ -867,6 +881,7 @@ static S_CONTROL_INFO_INFERENCE: lean_obj::LeanLazy<lean_obj::LString> =
     lean_obj::LeanLazy::new(|| lean_obj::LString::new("control info inference"));
 
 /// `mkControlInfoElemAttributeUnsafe ref`: the `doElem_control_info` elaboration attribute.
+#[lean_obj::lean_export("Lean.Elab.Do.mkControlInfoElemAttributeUnsafe", io, boxed)]
 pub fn mk_control_info_elem_attribute_unsafe(
     r#ref: lean_types::init::prelude::Name,
 ) -> Result<

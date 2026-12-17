@@ -31,6 +31,7 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
 /// `Lean.Server.FileWorker.OutputMessage.ofLspResponse id r`.
+#[lean_obj::lean_export("Lean.Server.FileWorker.OutputMessage.ofLspResponse")]
 pub fn output_message_of_lsp_response(id: RequestID, r: SerializedLspResponse) -> OutputMessage {
     let msg = r
         .response_q()
@@ -42,6 +43,7 @@ pub fn output_message_of_lsp_response(id: RequestID, r: SerializedLspResponse) -
 }
 
 /// `Lean.Server.FileWorker.OutputMessage.ofMsg msg`.
+#[lean_obj::lean_export("Lean.Server.FileWorker.OutputMessage.ofMsg")]
 pub fn output_message_of_msg(msg: Message) -> OutputMessage {
     let to_json = crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
@@ -58,6 +60,7 @@ fn partial_handlers_ref(ctx: &WorkerContext) -> LeanRef<PartialHandlers> {
 
 /// `Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler ctx method f` (BaseIO): `f` on
 /// the method's handler info (`get!`), its first result returned.
+#[lean_obj::lean_export("Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
 pub fn worker_context_modify_get_partial_handler(
     ctx: &WorkerContext,
     method: LString,
@@ -96,6 +99,11 @@ pub fn worker_context_modify_get_partial_handler(
 }
 
 /// `Lean.Server.FileWorker.WorkerContext.modifyPartialHandler ctx method f` (BaseIO).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.WorkerContext.modifyPartialHandler",
+    world,
+    boxed
+)]
 pub fn worker_context_modify_partial_handler(ctx: &WorkerContext, method: LString, f: Obj) {
     partial_handlers_ref(ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
         None => hs,
@@ -107,6 +115,11 @@ pub fn worker_context_modify_partial_handler(ctx: &WorkerContext, method: LStrin
 }
 
 /// `Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight ctx method f` (BaseIO).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight",
+    world,
+    boxed
+)]
 pub fn worker_context_update_requests_in_flight(ctx: &WorkerContext, method: LString, f: Obj) {
     partial_handlers_ref(ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
         None => hs,
@@ -129,6 +142,7 @@ fn pending_server_requests_ref(ctx: &WorkerContext) -> LeanRef<PendingServerRequ
 
 /// `Lean.Server.FileWorker.WorkerContext.initPendingServerRequest responseType ctx id` (BaseIO):
 /// a task of the client's response to the request `id`, parsed.
+#[lean_obj::lean_export("Lean.Server.FileWorker.WorkerContext.initPendingServerRequest", erased = [0], world, boxed, red_arg(x1, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn worker_context_init_pending_server_request(
     from_json: FromJson<Obj>,
     _inhabited: &lean_types::init::prelude::Inhabited<Obj>,
@@ -176,6 +190,11 @@ pub fn worker_context_init_pending_server_request(
 }
 
 /// `Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse ctx id response` (BaseIO).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse",
+    world,
+    boxed
+)]
 pub fn worker_context_resolve_server_request_response(
     ctx: &WorkerContext,
     id: RequestID,
@@ -208,6 +227,7 @@ fn session_cmp(a: &lean_types::Boxed<u64>, b: &lean_types::Boxed<u64>) -> std::c
 }
 
 /// `Lean.Server.FileWorker.updatePendingRequests map` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.updatePendingRequests", io, boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn update_pending_requests(
     map: Obj,
     _ctx: &WorkerContext,
@@ -223,6 +243,7 @@ pub fn update_pending_requests(
 
 /// `Lean.Server.FileWorker.handleCancelRequest p` (WorkerM): the request's token cancelled and
 /// the request forgotten.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleCancelRequest", io, boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_cancel_request(
     p: lean_types::lean::data::lsp::cancel_params::CancelParams,
     _ctx: &WorkerContext,
@@ -242,6 +263,7 @@ pub fn handle_cancel_request(
 }
 
 /// `Lean.Server.FileWorker.handleRpcKeepAlive p` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleRpcKeepAlive", io, boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_rpc_keep_alive(
     p: &lean_types::lean::data::lsp::extra::RpcKeepAliveParams,
     _ctx: &WorkerContext,
@@ -263,6 +285,7 @@ pub fn handle_rpc_keep_alive(
 }
 
 /// `Lean.Server.FileWorker.handleRpcConnect _` (WorkerM): a new RPC session.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleRpcConnect", io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn handle_rpc_connect(
     _p: &lean_types::lean::data::lsp::extra::RpcConnectParams,
     ctx: &WorkerContext,
@@ -284,6 +307,7 @@ pub fn handle_rpc_connect(
 }
 
 /// `Lean.Server.FileWorker.parseParams paramType params` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.parseParams", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn parse_params(
     inst: FromJson<Obj>,
     params: Json,
@@ -294,6 +318,7 @@ pub fn parse_params(
 }
 
 /// `Lean.Server.FileWorker.queueRequest id r` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.queueRequest", io, boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn queue_request(
     id: RequestID,
     r: PendingRequest,
@@ -309,6 +334,12 @@ pub fn queue_request(
 
 /// `Lean.Server.FileWorker.handleRpcRelease p` (WorkerM): the session's references released
 /// (a malformed one logged).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.handleRpcRelease",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn handle_rpc_release(
     p: &lean_types::lean::data::lsp::extra::RpcReleaseParams,
     ctx: &WorkerContext,
@@ -376,6 +407,7 @@ pub fn handle_rpc_release(
 
 /// `Lean.Server.FileWorker.updateDocument meta` (WorkerM): the new version elaborated and
 /// reported, the old report aborted.
+#[lean_obj::lean_export("Lean.Server.FileWorker.updateDocument", io, boxed, types(ret = "()"))]
 pub fn update_document(
     meta: lean_types::lean::server::utils::DocumentMeta,
     ctx: &WorkerContext,
@@ -432,6 +464,7 @@ fn server_request_emitter(ctx: &WorkerContext) -> Obj {
 
 /// `Lean.Server.FileWorker.handleDidChange p` (WorkerM): the stateful handlers told, then the
 /// document updated and its pending requests cancelled.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleDidChange", io, boxed, types(ret = "()"))]
 pub fn handle_did_change(
     p: lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams,
     ctx: &WorkerContext,
@@ -481,6 +514,7 @@ pub fn handle_did_change(
 
 /// `Lean.Server.FileWorker.handleStaleDependency _` (WorkerM): a sticky diagnostic asking for the
 /// file to be restarted.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleStaleDependency", io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_stale_dependency(
     _p: &lean_types::lean::data::lsp::internal::LeanStaleDependencyParams,
     ctx: &WorkerContext,
@@ -521,6 +555,12 @@ pub fn handle_stale_dependency(
 }
 
 /// `Lean.Server.FileWorker.handleNotification method params` (WorkerM).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.handleNotification",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn handle_notification(
     method: &LString,
     params: Json,
@@ -584,6 +624,7 @@ pub fn handle_notification(
 }
 
 /// `Lean.Server.FileWorker.handleResponse id response` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleResponse", io, boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn handle_response(
     id: RequestID,
     response: Json,
@@ -599,6 +640,7 @@ pub fn handle_response(
 }
 
 /// `Lean.Server.FileWorker.handleResponseError id code message` (WorkerM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleResponseError", io, boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed, repr(x1 = u8), types(ret = "()"))]
 pub fn handle_response_error(
     id: RequestID,
     code: ErrorCode,
@@ -616,6 +658,7 @@ pub fn handle_response_error(
 
 /// `Lean.Server.FileWorker.mainLoop hIn` (WorkerM): handles the watchdog's messages until
 /// `exit`, forgetting finished requests (a failed one is an error) and expired RPC sessions.
+#[lean_obj::lean_export("Lean.Server.FileWorker.mainLoop", io, boxed, types(ret = "()"))]
 pub fn main_loop(
     h_in: lean_types::init::system::io::Stream,
     ctx: &WorkerContext,
@@ -732,6 +775,11 @@ use lean_types::lean::server::utils::DocumentMeta;
 
 /// `Lean.Server.FileWorker.mkIleanInfoNotification method m trees` (BaseIO): the references
 /// and declarations of the info trees.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoNotification",
+    world,
+    boxed
+)]
 pub fn mk_ilean_info_notification(
     method: LString,
     m: DocumentMeta,
@@ -746,6 +794,10 @@ pub fn mk_ilean_info_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification m directImports isSetupFailure`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanHeaderSetupInfoNotification",
+    boxed
+)]
 pub fn mk_ilean_header_setup_info_notification(
     m: &DocumentMeta,
     direct_imports: lean_obj::LArray<ImportInfo>,
@@ -758,6 +810,11 @@ pub fn mk_ilean_header_setup_info_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanInfoUpdateNotification` (BaseIO).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoUpdateNotification",
+    world,
+    boxed
+)]
 pub fn mk_ilean_info_update_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
@@ -766,6 +823,11 @@ pub fn mk_ilean_info_update_notification(
 }
 
 /// `Lean.Server.FileWorker.mkIleanInfoFinalNotification` (BaseIO).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkIleanInfoFinalNotification",
+    world,
+    boxed
+)]
 pub fn mk_ilean_info_final_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
@@ -774,6 +836,9 @@ pub fn mk_ilean_info_final_notification(
 }
 
 /// `Lean.Server.FileWorker.mkImportClosureNotification importClosure`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkImportClosureNotification"
+)]
 pub fn mk_import_closure_notification(
     import_closure: lean_obj::LArray<LString>,
 ) -> Notification<LeanImportClosureParams> {
@@ -824,6 +889,11 @@ fn structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structu
 
 /// `Lean.Server.FileWorker.publishDiagnostics ctx doc` (BaseIO): the document's diagnostics
 /// sent to the client.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.publishDiagnostics",
+    world,
+    boxed
+)]
 pub fn publish_diagnostics(
     ctx: WorkerContext,
     doc: lean_types::lean::server::file_worker::utils::EditableDocumentCore,
@@ -855,6 +925,7 @@ pub fn publish_diagnostics(
 
 /// `Lean.Server.FileWorker.sendServerRequest paramType responseType ctx method param` (BaseIO):
 /// a request to the client under a fresh id, and the task of its response.
+#[lean_obj::lean_export("Lean.Server.FileWorker.sendServerRequest", erased = [0, 2], world, boxed, red_arg(x1, x3, x5, x6, x7, void), red_arg_boxed)]
 pub fn send_server_request(
     to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
     from_json: FromJson<Obj>,
@@ -884,6 +955,7 @@ pub fn send_server_request(
 }
 
 /// `Lean.Server.FileWorker.sendUntypedServerRequest ctx method param` (BaseIO).
+#[lean_obj::lean_export("Lean.Server.FileWorker.sendUntypedServerRequest", world, boxed)]
 pub fn send_untyped_server_request(
     ctx: WorkerContext,
     method: LString,
@@ -909,6 +981,12 @@ pub fn send_untyped_server_request(
 
 /// `emitRequestResponse.emitResponse method ctx m isComplete` (IO): the response sent, the
 /// method's request counted out and its refresh state updated.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.emitRequestResponse.emitResponse",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn emit_request_response_emit_response(
     method: LString,
     ctx: WorkerContext,
@@ -942,6 +1020,7 @@ pub fn emit_request_response_emit_response(
 
 /// `Lean.Server.FileWorker.emitRequestResponse requestTask? cancelTk id method` (WorkerM): the
 /// request's response (or error) written when its task finishes.
+#[lean_obj::lean_export("Lean.Server.FileWorker.emitRequestResponse", io, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn emit_request_response(
     request_task_q: Except<lean_types::lean::server::requests::RequestError, Obj>,
     cancel_tk: lean_types::lean::server::request_cancellation::RequestCancellationToken,
@@ -1338,6 +1417,11 @@ fn report_send_file_progress(
 
 /// `Lean.Server.FileWorker.reportSnapshots ctx doc cancelTk` (BaseIO): a task reporting the
 /// snapshot tree's progress, diagnostics and .ilean data as it is elaborated (debounced).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots",
+    world,
+    boxed
+)]
 pub fn report_snapshots(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1455,6 +1539,11 @@ pub(crate) fn report_snapshots_fast(
 }
 
 /// `reportSnapshots.handleTasks ts` (`StateT ReportSnapshotsState BaseIO`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleTasks",
+    world,
+    boxed
+)]
 pub fn report_snapshots_handle_tasks(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1468,6 +1557,11 @@ pub fn report_snapshots_handle_tasks(
 }
 
 /// `reportSnapshots.handleFinished t` (`StateT ReportSnapshotsState BaseIO`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleFinished",
+    world,
+    boxed
+)]
 pub fn report_snapshots_handle_finished(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1480,6 +1574,11 @@ pub fn report_snapshots_handle_finished(
 }
 
 /// `reportSnapshots.handleNode node` (`StateT ReportSnapshotsState BaseIO`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleNode",
+    world,
+    boxed
+)]
 pub fn report_snapshots_handle_node(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1493,6 +1592,11 @@ pub fn report_snapshots_handle_node(
 
 /// `reportSnapshots.sendFileProgress tasks` (`StateT ReportSnapshotsState BaseIO`): the tasks'
 /// ranges, merged, as a progress notification.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.sendFileProgress",
+    world,
+    boxed
+)]
 pub fn report_snapshots_send_file_progress(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
@@ -1550,6 +1654,7 @@ fn import_completions(
 
 /// `Lean.Server.FileWorker.handleImportCompletionRequest id params` (WorkerM): import
 /// completions in their own task, the available imports cached for 10 s.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleImportCompletionRequest", io, boxed)]
 pub fn handle_import_completion_request(
     id: RequestID,
     params: lean_types::lean::data::lsp::language_features::CompletionParams,
@@ -1614,6 +1719,11 @@ pub fn handle_import_completion_request(
 
 /// `Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases id method params` (WorkerM):
 /// RPC connections and import completions, answered here (`true` when handled).
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases",
+    io,
+    boxed
+)]
 pub fn handle_stateful_pre_request_special_cases(
     id: RequestID,
     method: &LString,
@@ -1686,6 +1796,7 @@ pub fn handle_stateful_pre_request_special_cases(
 
 /// `Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest doc params` (RequestM): the
 /// current diagnostics on the requested lines.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest", io, boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn handle_get_interactive_diagnostics_request(
     doc: lean_types::lean::server::file_worker::utils::EditableDocument,
     params: &lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
@@ -1757,6 +1868,7 @@ fn code_action_json(a: &CodeAction) -> Json {
 /// `Lean.Server.FileWorker.handlePreRequestSpecialCases? st id method params` (RequestM):
 /// interactive diagnostics RPC calls and the unknown-identifier code action resolution,
 /// answered here.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handlePreRequestSpecialCases?", io, boxed)]
 pub fn handle_pre_request_special_cases_q(
     st: WorkerState,
     id: RequestID,
@@ -1904,6 +2016,7 @@ pub fn handle_pre_request_special_cases_q(
 
 /// `Lean.Server.FileWorker.handlePostRequestSpecialCases id method params task` (RequestM):
 /// code actions extended with the unknown-identifier imports.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handlePostRequestSpecialCases", io, boxed)]
 pub fn handle_post_request_special_cases(
     id: RequestID,
     method: &LString,
@@ -2019,6 +2132,7 @@ pub fn handle_post_request_special_cases(
 
 /// `Lean.Server.FileWorker.handleRequest id method params` (WorkerM): the request handled (its
 /// special cases first) in a task whose response is emitted when done.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleRequest", io, boxed, types(ret = "()"))]
 pub fn handle_request(
     id: RequestID,
     method: LString,
@@ -2089,6 +2203,11 @@ pub fn handle_request(
 // Refresh tasks and the worker's entry points.
 
 /// `runRefreshTasks.sleepWithCancellation ms` (BaseIO): naps of 200 ms; `true` when cancelled.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.runRefreshTasks.sleepWithCancellation",
+    world,
+    boxed
+)]
 pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
     if lean_types::externs::init::system::io::check_canceled() {
         return true;
@@ -2128,6 +2247,7 @@ fn nat_to_u32(n: &Nat) -> u32 {
 /// `Lean.Server.FileWorker.runRefreshTasks` (WorkerM): per partial request handler, a task
 /// asking the client to refresh while the handler's results are incomplete (at most 10 times
 /// in a row).
+#[lean_obj::lean_export("Lean.Server.FileWorker.runRefreshTasks", io, boxed)]
 pub fn run_refresh_tasks(
     ctx: &WorkerContext,
     _st: &StRef<Obj, WorkerState>,
@@ -2251,6 +2371,12 @@ pub fn run_refresh_tasks(
 }
 
 /// `initAndRunWorker.writeErrorDiag o doc err` (IO): the error as the document's only diagnostic.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initAndRunWorker.writeErrorDiag",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_and_run_worker_write_error_diag(
     o: lean_types::init::system::io::Stream,
     doc: DocumentMeta,
@@ -2294,6 +2420,12 @@ pub fn init_and_run_worker_write_error_diag(
 
 /// `Lean.Server.FileWorker.initAndRunWorker i o e opts` (IO): the worker for the opened
 /// document, its errors also reported as a diagnostic.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.initAndRunWorker",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_and_run_worker(
     i: lean_types::init::system::io::Stream,
     o: lean_types::init::system::io::Stream,
@@ -2392,6 +2524,7 @@ pub fn init_and_run_worker(
 
 /// `Lean.Server.FileWorker.workerMain opts` (IO): the worker on stdin/stdout, the process exiting
 /// at the end (1 after an error, printed to stderr).
+#[lean_obj::lean_export("Lean.Server.FileWorker.workerMain", io, boxed)]
 pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32, IoError> {
     let i = lean_types::externs::init::system::io::get_stdin();
     let o = lean_types::externs::init::system::io::get_stdout();
@@ -2514,6 +2647,11 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
 
 /// `initializeWorker.mkLspOutputChannel o maxDocVersion` (IO): the output channel, whose reader
 /// writes its messages to `o`, dropping notifications for outdated versions.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.mkLspOutputChannel",
+    io,
+    boxed
+)]
 pub fn initialize_worker_mk_lsp_output_channel(
     o: lean_types::init::system::io::Stream,
     max_doc_version: Obj,
@@ -2548,6 +2686,9 @@ pub fn initialize_worker_mk_lsp_output_channel(
 }
 
 /// `initializeWorker.getImportClosure? snap`: the modules the header imports, once processed.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.getImportClosure?"
+)]
 pub fn initialize_worker_get_import_closure_q(
     snap: lean_types::lean::language::lean::types::HeaderParsedSnapshot,
 ) -> lean_obj::LArray<lean_types::init::prelude::Name> {
@@ -2567,6 +2708,7 @@ pub fn initialize_worker_get_import_closure_q(
 
 /// `Lean.Server.FileWorker.initializeWorker doc o e initParams opts` (IO): the worker's context
 /// and state, its document processed and reported, its import closure sent.
+#[lean_obj::lean_export("Lean.Server.FileWorker.initializeWorker", io, boxed)]
 pub fn initialize_worker(
     doc: DocumentMeta,
     o: lean_types::init::system::io::Stream,
@@ -2794,6 +2936,7 @@ pub mod setup {
 
     /// `setupImports doc cmdlineOpts chanOut stx`: loads the header's imports once per process
     /// (asking the watchdog for a restart otherwise), reporting the setup's progress and errors.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.setupImports", io, boxed)]
     pub fn setup_imports(
         doc: DocumentMeta,
         cmdline_opts: Options,
@@ -2963,7 +3106,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics")] pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
         let v1665_x_1 = s("MemorizedInteractiveDiagnostics");
         let v1665_x_2 = s("FileWorker");
         let v1665_x_3 = s("Server");

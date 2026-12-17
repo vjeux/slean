@@ -73,6 +73,11 @@ fn keyed_attr(
     range = "65:0-91:3",
     selection = "72:26-72:44"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_formatter_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         "builtin_formatter",
@@ -86,6 +91,11 @@ pub fn init_fn_formatter_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError
 }
 
 /// `formatterAttribute`'s `onAdded`, the `Def` default (`_lam_0`): `pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn formatter_on_added_l(
     _m: &mut CoreM<'_>,
     _builtin: u8,
@@ -96,6 +106,11 @@ pub fn formatter_on_added_l(
 }
 
 /// `formatterAttribute`'s `evalKey builtin stx` (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn formatter_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreResult<Obj> {
     eval_syntax_kind_key(m, builtin != 0, Syntax::from_obj(stx), "formatter").map(Value::into_obj)
 }
@@ -113,6 +128,11 @@ pub fn formatter_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreRes
     doc,
     range = "93:0-107:54",
     selection = "103:26-103:54"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.4150507199._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_combinator_formatter_attribute() -> Result<CombinatorAttribute, IoError> {
     crate::pp::parser_compiler::register_combinator_attribute(
@@ -136,6 +156,11 @@ pub fn init_fn_combinator_formatter_attribute() -> Result<CombinatorAttribute, I
     range = "122:0-148:3",
     selection = "129:26-129:48"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         "builtin_parenthesizer",
@@ -150,6 +175,11 @@ pub fn init_fn_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoE
 
 /// `parenthesizerAttribute`'s `onAdded` (and `categoryParenthesizerAttribute`'s), the `Def`
 /// default (`_lam_0`): `pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn parenthesizer_on_added_l(
     _m: &mut CoreM<'_>,
     _builtin: u8,
@@ -160,6 +190,11 @@ pub fn parenthesizer_on_added_l(
 }
 
 /// `parenthesizerAttribute`'s `evalKey builtin stx` (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn parenthesizer_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreResult<Obj> {
     eval_syntax_kind_key(m, builtin != 0, Syntax::from_obj(stx), "parenthesizer")
         .map(Value::into_obj)
@@ -178,6 +213,11 @@ pub fn parenthesizer_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> Cor
     doc,
     range = "152:0-179:3",
     selection = "162:26-162:56"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_category_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     let inh = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE
@@ -198,6 +238,11 @@ pub fn init_fn_category_parenthesizer_attribute() -> Result<KeyedDeclsAttribute<
 /// `categoryParenthesizerAttribute`'s `evalKey _ stx` (`_lam_1`, given the parser extension's
 /// `Inhabited` state): the category must exist; its declaration's module is recorded as a use and
 /// the identifier gets its info.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn category_parenthesizer_eval_key_l(
     m: &mut CoreM<'_>,
     _inh: &Obj,
@@ -237,6 +282,11 @@ pub fn category_parenthesizer_eval_key_l(
     doc,
     range = "181:0-195:58",
     selection = "191:26-191:58"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.3994661577._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_combinator_parenthesizer_attribute() -> Result<CombinatorAttribute, IoError> {
     crate::pp::parser_compiler::register_combinator_attribute(

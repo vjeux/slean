@@ -9,6 +9,9 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoal`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_goal_enc_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_goal::InteractiveGoal,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -18,6 +21,10 @@ pub fn lean_widget_inst_rpc_encodable_interactive_goal_enc_lean_widget_interacti
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoal`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_goal_dec_lean_widget_interactive_goal_3114798910_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -26,6 +33,9 @@ pub fn lean_widget_inst_rpc_encodable_interactive_goal_dec_lean_widget_interacti
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoals`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_goals_enc_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_goal::InteractiveGoals,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -35,6 +45,10 @@ pub fn lean_widget_inst_rpc_encodable_interactive_goals_enc_lean_widget_interact
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableInteractiveGoals.dec._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveGoals`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveGoals.dec._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_goals_dec_lean_widget_interactive_goal_1490754142_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -43,6 +57,9 @@ pub fn lean_widget_inst_rpc_encodable_interactive_goals_dec_lean_widget_interact
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.enc._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveHypothesisBundle`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.enc._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_enc_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -52,6 +69,10 @@ pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_enc_lean_wid
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.dec._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveHypothesisBundle`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle.dec._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_dec_lean_widget_interactive_goal_562241082_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -60,6 +81,9 @@ pub fn lean_widget_inst_rpc_encodable_interactive_hypothesis_bundle_dec_lean_wid
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveTermGoal`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_term_goal_enc_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_goal::InteractiveTermGoal,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -69,6 +93,10 @@ pub fn lean_widget_inst_rpc_encodable_interactive_term_goal_enc_lean_widget_inte
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableInteractiveTermGoal.dec._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.InteractiveTermGoal`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableInteractiveTermGoal.dec._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_interactive_term_goal_dec_lean_widget_interactive_goal_2553565095_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {

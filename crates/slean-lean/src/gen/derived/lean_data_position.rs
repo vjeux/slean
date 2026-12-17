@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_position_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonPosition_fromJson" / 1;
 }
 /// `Lean.instFromJsonPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonPosition")]
 pub fn lean_inst_from_json_position() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::position::Position> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::position::Position> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::position::Position>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_position_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_position_closure() -> lean_obj::closure::Closure = "l_Lean_instReprPosition_repr___boxed" / 2;
 }
 /// `Lean.instReprPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprPosition")]
 pub fn lean_inst_repr_position() -> lean_types::init::data::repr::Repr<lean_types::lean::data::position::Position> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::position::Position> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::position::Position>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_position_closure()))
@@ -31,11 +33,17 @@ lean_obj::import! {
     pap fn lean_inst_to_json_position_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPosition_toJson" / 1;
 }
 /// `Lean.instToJsonPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonPosition")]
 pub fn lean_inst_to_json_position() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::position::Position> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::position::Position> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::position::Position>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_position_closure()))
 }
 /// `Lean.instDecidableEqPosition`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instDecidableEqPosition",
+    boxed,
+    types(x0 = "&lean_types::lean::data::position::Position", x1 = "&lean_types::lean::data::position::Position")
+)]
 pub fn lean_inst_decidable_eq_position<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

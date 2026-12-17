@@ -76,6 +76,7 @@ pub fn goal_apply(s: &mut SymM<'_>, goal: &Goal, rule: &BackwardRule) -> Res<App
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `goal.introN num hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.introN", boxed)]
 pub fn entry_goal_intro_n(
     s: &mut SymM<'_>,
     goal: Goal,
@@ -91,6 +92,7 @@ pub fn entry_goal_intro_n(
 }
 
 /// `goal.intros names hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.intros", boxed)]
 pub fn entry_goal_intros(
     s: &mut SymM<'_>,
     goal: Goal,
@@ -101,6 +103,7 @@ pub fn entry_goal_intros(
 }
 
 /// `goal.apply rule`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.apply", boxed)]
 pub fn entry_goal_apply(s: &mut SymM<'_>, goal: Goal, rule: BackwardRule) -> Res<ApplyResult> {
     goal_apply(s, &goal, &rule)
 }
@@ -259,11 +262,13 @@ pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
 }
 
 /// `goal.mkSymSimpDischarger`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     goal_mk_sym_simp_discharger(g, goal)
 }
 
 /// `Grind.mkSymSimpDischarger goal methods ctx s e` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_sym_simp_discharger(
     m: &mut SimpM<'_>,
     goal: Goal,
@@ -277,6 +282,10 @@ pub fn entry_mk_sym_simp_discharger(
 }
 
 /// `goal.dischargeSymSimp e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp",
+    boxed
+)]
 pub fn entry_goal_discharge_sym_simp(
     g: &mut GrindM<'_>,
     goal: Goal,
@@ -286,11 +295,13 @@ pub fn entry_goal_discharge_sym_simp(
 }
 
 /// `mkGoal mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGoal", boxed)]
 pub fn entry_mk_goal(g: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     mk_goal(g, mvar_id)
 }
 
 /// `goal.simp methods config`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.simp", boxed)]
 pub fn entry_goal_simp(
     s: &mut SymM<'_>,
     goal: Goal,
@@ -301,6 +312,7 @@ pub fn entry_goal_simp(
 }
 
 /// `goal.simpIgnoringNoProgress methods config`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.simpIgnoringNoProgress", boxed)]
 pub fn entry_goal_simp_ignoring_no_progress(
     s: &mut SymM<'_>,
     goal: Goal,
@@ -311,21 +323,25 @@ pub fn entry_goal_simp_ignoring_no_progress(
 }
 
 /// `goal.internalize num`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.internalize", boxed)]
 pub fn entry_goal_internalize(g: &mut GrindM<'_>, goal: Goal, num: Nat) -> Res<Goal> {
     goal_internalize(g, goal, Some(num))
 }
 
 /// `goal.internalizeAll`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.internalizeAll", boxed)]
 pub fn entry_goal_internalize_all(g: &mut GrindM<'_>, goal: Goal) -> Res<Goal> {
     goal_internalize(g, goal, None)
 }
 
 /// `goal.grind`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.grind", boxed)]
 pub fn entry_goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
     goal_grind(g, goal)
 }
 
 /// `goal.assumption`: the goal closed by a hypothesis matching its target.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.assumption", boxed)]
 pub fn entry_goal_assumption(m: &mut MetaM<'_>, goal: Goal) -> Res<bool> {
     crate::meta::meta_tactic::assumption::exports::assumption_core(m, goal.mvar_id().clone())
 }

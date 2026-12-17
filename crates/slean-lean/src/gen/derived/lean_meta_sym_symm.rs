@@ -9,25 +9,34 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`.
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedProofInstInfo.default")]
 pub fn lean_meta_sym_inst_inhabited_proof_inst_info_default() -> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
     <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Sym.instInhabitedProofInstInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedProofInstInfo")]
 pub fn lean_meta_sym_inst_inhabited_proof_inst_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstInfo>>::mk(
         <lean_types::lean::meta::sym::sym_m::ProofInstInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymExtension", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_sym_inst_inhabited_sym_extension() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymExtension.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_sym_inst_inhabited_sym_extension_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();

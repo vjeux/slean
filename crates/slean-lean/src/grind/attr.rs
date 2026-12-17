@@ -222,16 +222,19 @@ pub fn get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> 
 }
 
 /// `getAttrKindCore`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getAttrKindCore", boxed)]
 pub fn entry_get_attr_kind_core(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind> {
     get_attr_kind_core(m, &stx)
 }
 
 /// `getAttrKindFromOpt`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getAttrKindFromOpt", boxed)]
 pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     get_attr_kind_from_opt(m, stx)
 }
 
 /// `throwInvalidUsrModifier` (tactic-meta track).
+#[lean_obj::lean_export("Lean.Meta.Grind.throwInvalidUsrModifier", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_usr_modifier(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw(
         m,
@@ -249,6 +252,7 @@ fn state(
 }
 
 /// `ext.isExtTheorem declName` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isExtTheorem", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_ext_theorem(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -267,6 +271,7 @@ pub fn extension_is_ext_theorem(
 }
 
 /// `ext.isInjectiveTheorem declName` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isInjectiveTheorem", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_injective_theorem(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -283,6 +288,7 @@ pub fn extension_is_injective_theorem(
 }
 
 /// `ext.hasFunCCAttr declName` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.hasFunCCAttr", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_has_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -296,6 +302,7 @@ pub fn extension_has_fun_cc_attr(
 }
 
 /// `isGlobalSplit declName` (tactic-meta track): a builtin split, or a type tagged `[grind cases]`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isGlobalSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(
@@ -319,6 +326,7 @@ fn ext_add(
 }
 
 /// `ext.addCasesAttr declName eager attrKind` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addCasesAttr", boxed, repr(x3 = u8))]
 pub fn extension_add_cases_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -332,6 +340,7 @@ pub fn extension_add_cases_attr(
 }
 
 /// `ext.addExtAttr declName attrKind` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addExtAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_ext_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -344,6 +353,7 @@ pub fn extension_add_ext_attr(
 }
 
 /// `ext.addFunCCAttr declName attrKind` (tactic-meta track).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addFunCCAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -388,6 +398,10 @@ fn modify_ext_state(
 }
 
 /// `ext.eraseExtAttr declName` (tactic-meta track).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseExtAttr",
+    boxed
+)]
 pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name: Name) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(m, &ext);
@@ -398,6 +412,10 @@ pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name
 }
 
 /// `ext.eraseCasesAttr declName` (tactic-meta track).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseCasesAttr",
+    boxed
+)]
 pub fn extension_erase_cases_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -415,6 +433,10 @@ pub fn extension_erase_cases_attr(
 }
 
 /// `ext.eraseFunCCAttr declName` (tactic-meta track).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseFunCCAttr",
+    boxed
+)]
 pub fn extension_erase_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -462,6 +484,10 @@ fn modify_ext_state_meta(
 }
 
 /// `ext.eraseEMatchAttr declName` (tactic-meta track).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseEMatchAttr",
+    boxed
+)]
 pub fn extension_erase_e_match_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -482,6 +508,10 @@ pub fn extension_erase_e_match_attr(
 }
 
 /// `ext.eraseInjectiveAttr declName` (tactic-meta track).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseInjectiveAttr",
+    boxed
+)]
 pub fn extension_erase_injective_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -503,6 +533,7 @@ pub fn extension_erase_injective_attr(
 
 /// `getExtension? attrName` (tactic-meta track): the extension registered for a `grind`-like
 /// attribute, its declaration recorded as a meta use of this module.
+#[lean_obj::lean_export("Lean.Meta.Grind.getExtension?", boxed)]
 pub fn get_extension_q(
     m: &mut CoreM<'_>,
     attr_name: &Name,
@@ -540,6 +571,11 @@ pub fn get_extension_q(
 /// dispatched to the extension (or, for `symbol`, `norm`, `unfold`, `homo` and `homo_pred`, which
 /// only the default `[grind]` attribute takes, to their own stores).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn entry_lam_add(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: lean_obj::Obj,
@@ -809,6 +845,11 @@ fn meta_run_prime<T>(
 /// `mkGrindAttr`'s `erase` body (`_lam_0`, `MetaM`): `declName`'s entry erased from the store
 /// it belongs to (cases types, extensionality theorems, injectivity theorems, function
 /// congruence, or E-matching theorems).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn mk_grind_attr_lam_0(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: lean_obj::Obj,
@@ -833,6 +874,11 @@ pub fn mk_grind_attr_lam_0(
 /// `mkGrindAttr`'s `erase` handler (`_lam_1`, `AttrM`): `MetaM.run'` of the body, after the
 /// `[attr?]` attributes' refusal. `_empty` is the empty set the compiled code passes for the
 /// default meta context's.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_1",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mk_grind_attr_lam_1(
     c: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -862,6 +908,11 @@ pub fn mk_grind_attr_lam_1(
 /// `mkGrindAttr`'s `add` handler (`_lam_3`, `AttrM`): `MetaM.run'` of the declaration's
 /// non-meta use recorded, then the body (`_lam_2`) without exporting.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_3",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mk_grind_attr_lam_3(
     c: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -899,6 +950,11 @@ pub fn mk_grind_attr_lam_3(
 /// `attrName` (`?`, `!` or `!?` appended for `showInfo` and `minIndexable`), its description
 /// built as Lean's string interpolation builds it, applied after compilation.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr",
+    io,
+    boxed
+)]
 pub fn mk_grind_attr(
     attr_name: Name,
     min_indexable: bool,
@@ -983,6 +1039,7 @@ For example, if a theorem `@[{s} =] theorem foo_idempotent : foo (foo x) = foo x
 
 /// `registerAttr attrName ref`: the extension `ref` names, its four attributes (`attr?`, `attr`,
 /// `attr!?`, `attr!`, in Lean's order), and its entry in `extensionMapRef`.
+#[lean_obj::lean_export("Lean.Meta.Grind.registerAttr", io, boxed)]
 pub fn register_attr(
     attr_name: Name,
     r#ref: Name,

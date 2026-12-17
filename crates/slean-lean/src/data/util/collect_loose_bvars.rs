@@ -59,6 +59,7 @@ impl St {
 }
 
 /// `Expr.collectLooseBVars e offset`.
+#[lean_obj::lean_export("Lean.Expr.collectLooseBVars")]
 pub fn collect_loose_bvars(e: Expr, offset: Nat) -> HashSet<Nat> {
     let (e, offset) = (&e, &offset);
     let mut st = St {

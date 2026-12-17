@@ -951,6 +951,7 @@ pub mod exports {
     use super::*;
 
     /// `evalArg tacticName i explicit` (user code that inlines `evalLhs`/`evalRhs` calls it).
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalArg", boxed, red_arg(x0, x1, x2, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn eval_arg(
         t: &mut TacticM<'_>,
         tactic_name: lean_obj::LString,
@@ -973,6 +974,7 @@ pub mod exports {
         range = "95:47-95:88",
         selection = "95:51-95:59"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSkip", boxed, red_arg(void), red_arg_boxed)]
     pub fn eval_skip(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_skip(t, stx)
@@ -982,15 +984,16 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalEnter",
         lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:332"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalEnter", boxed)]
     pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_enter(t, stx)
     }
 
     macro_rules! tactic_exports {
-        ($($b:ident),* $(,)?) => {
+        ($($(#[$b_lean:meta])* $b:ident),* $(,)?) => {
             $(
-                pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+                $(#[$b_lean])* pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     crate::tactic::init_ports();
                     super::$b(t, stx)
                 }
@@ -998,23 +1001,37 @@ pub mod exports {
         };
     }
 
-    tactic_exports!(eval_congr, eval_lhs, eval_rhs, eval_fun, eval_ext);
+    tactic_exports!(
+        #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalCongr", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+        eval_congr,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalLhs", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+        eval_lhs,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalRhs", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+        eval_rhs,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalFun", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+        eval_fun,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalExt", boxed)]
+        eval_ext
+    );
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.Conv.arg",
         decl = "Lean.Elab.Tactic.Conv.elabArg",
         lean_src = "Lean/Elab/Tactic/Conv/Congr.lean:234"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.elabArg", boxed)]
     pub fn elab_arg(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::elab_arg(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.congrFunN", boxed)]
     pub fn congr_fun_n(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::congr_fun_n(m, &g)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.extLetBodyCongr?", boxed)]
     pub fn ext_let_body_congr_q(
         m: &mut MetaM<'_>,
         g: MVarId,

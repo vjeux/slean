@@ -26,6 +26,7 @@ impl crate::grind::mbtc::MbtcCtx for LinearCtx {
 }
 
 /// `mbtc`: model-based theory combination over linarith's models.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mbtc", boxed)]
 pub fn mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     crate::grind::mbtc::mbtc_with(g, &LinearCtx)
 }

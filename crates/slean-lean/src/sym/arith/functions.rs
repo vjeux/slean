@@ -655,6 +655,10 @@ pub mod dict {
     }
 
     /// `checkInst declName inst inst'` (private): the entry for compiled callers.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst",
+        boxed
+    )]
     pub fn entry_check_inst(
         m: &mut lean_types::monad::MetaM<'_>,
         decl_name: Name,
@@ -1122,10 +1126,10 @@ pub mod dict {
     }
 
     macro_rules! entries {
-        ($(fn $name:ident / $red:ident($($p:ident),*) => $kind:ident, $f:ident, $cls:ty;)*) => {
+        ($($(#[$name_lean:meta])* fn $name:ident / $(#[$red_lean:meta])* $red:ident($($p:ident),*) => $kind:ident, $f:ident, $cls:ty;)*) => {
             $(
                 #[doc = concat!("The `", stringify!($name), "` entry.")]
-                pub fn $name(
+                $(#[$name_lean])* pub fn $name(
                     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
                     $($p: lean_types::lean::exception::MonadError<Obj>,)*
                     monad: Monad<Obj>,
@@ -1149,7 +1153,7 @@ pub mod dict {
                 }
 
                 #[doc = concat!("The `", stringify!($name), "._redArg` entry: the same over untyped dictionaries.")]
-                pub fn $red(
+                $(#[$red_lean])* pub fn $red(
                         lift: Obj,
                         $($p: Obj,)*
                         monad: Obj,
@@ -1169,21 +1173,21 @@ pub mod dict {
     }
 
     entries! {
-        fn get_nat_smul_fn / get_nat_smul_fn_red() => Ring, NatSMul, MonadRing<Obj>;
-        fn get_int_smul_fn / get_int_smul_fn_red() => Ring, IntSMul, MonadRing<Obj>;
-        fn get_add_fn / get_add_fn_red(err) => Ring, Add, MonadRing<Obj>;
-        fn get_mul_fn / get_mul_fn_red(err) => Ring, Mul, MonadRing<Obj>;
-        fn get_sub_fn / get_sub_fn_red(err) => Ring, Sub, MonadRing<Obj>;
-        fn get_neg_fn / get_neg_fn_red(err) => Ring, Neg, MonadRing<Obj>;
-        fn get_pow_fn / get_pow_fn_red(err) => Ring, Pow, MonadRing<Obj>;
-        fn get_int_cast_fn / get_int_cast_fn_red() => Ring, IntCast, MonadRing<Obj>;
-        fn get_nat_cast_fn / get_nat_cast_fn_red() => Ring, NatCast, MonadRing<Obj>;
-        fn get_inv_fn / get_inv_fn_red(err) => CommRing, Inv, MonadCommRing<Obj>;
-        fn get_div_fn / get_div_fn_red(err) => CommRing, Div, MonadCommRing<Obj>;
-        fn get_nat_smul_fn_p / get_nat_smul_fn_p_red() => Semiring, NatSMul, MonadSemiring<Obj>;
-        fn get_add_fn_p / get_add_fn_p_red(err) => Semiring, Add, MonadSemiring<Obj>;
-        fn get_mul_fn_p / get_mul_fn_p_red(err) => Semiring, Mul, MonadSemiring<Obj>;
-        fn get_pow_fn_p / get_pow_fn_p_red(err) => Semiring, Pow, MonadSemiring<Obj>;
-        fn get_nat_cast_fn_p / get_nat_cast_fn_p_red() => Semiring, NatCast, MonadSemiring<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn", erased = [0])] fn get_nat_smul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn._redArg")] get_nat_smul_fn_red() => Ring, NatSMul, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntSMulFn", erased = [0])] fn get_int_smul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntSMulFn._redArg")] get_int_smul_fn_red() => Ring, IntSMul, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn", erased = [0])] fn get_add_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn._redArg")] get_add_fn_red(err) => Ring, Add, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn", erased = [0])] fn get_mul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn._redArg")] get_mul_fn_red(err) => Ring, Mul, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getSubFn", erased = [0])] fn get_sub_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getSubFn._redArg")] get_sub_fn_red(err) => Ring, Sub, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNegFn", erased = [0])] fn get_neg_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNegFn._redArg")] get_neg_fn_red(err) => Ring, Neg, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn", erased = [0])] fn get_pow_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn._redArg")] get_pow_fn_red(err) => Ring, Pow, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntCastFn", erased = [0])] fn get_int_cast_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntCastFn._redArg")] get_int_cast_fn_red() => Ring, IntCast, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn", erased = [0])] fn get_nat_cast_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn._redArg")] get_nat_cast_fn_red() => Ring, NatCast, MonadRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn", erased = [0])] fn get_inv_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn._redArg")] get_inv_fn_red(err) => CommRing, Inv, MonadCommRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn", erased = [0])] fn get_div_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn._redArg")] get_div_fn_red(err) => CommRing, Div, MonadCommRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'", erased = [0])] fn get_nat_smul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'._redArg")] get_nat_smul_fn_p_red() => Semiring, NatSMul, MonadSemiring<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'", erased = [0])] fn get_add_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'._redArg")] get_add_fn_p_red(err) => Semiring, Add, MonadSemiring<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'", erased = [0])] fn get_mul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'._redArg")] get_mul_fn_p_red(err) => Semiring, Mul, MonadSemiring<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn'", erased = [0])] fn get_pow_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn'._redArg")] get_pow_fn_p_red(err) => Semiring, Pow, MonadSemiring<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn'", erased = [0])] fn get_nat_cast_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn'._redArg")] get_nat_cast_fn_p_red() => Semiring, NatCast, MonadSemiring<Obj>;
     }
 }

@@ -92,6 +92,9 @@ fn with_key_ops<T>(f: impl FnOnce(&lean_containers::key::Instances<'_>) -> T) ->
 /// holds then leaves its map unique, and the insert updates it in place. Inserting into the map
 /// while the structure still held it copied the whole bucket array per insert, quadratic in an
 /// SCC's declarations (a 1,000-entry list literal makes 3,001 after `extractClosed`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert"
+)]
 pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
     let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
     drop(pm);
@@ -103,6 +106,9 @@ pub fn param_map_insert(pm: ParamMap, k: Key, ps: LArray<Param>) -> ParamMap {
 
 /// `ParamMap.erase pm k` (private, `@[inline]`): `{ pm with map := pm.map.erase k }`, in place as
 /// [`param_map_insert`] is.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase"
+)]
 pub fn param_map_erase(pm: ParamMap, k: Key) -> ParamMap {
     let (map, annotated) = (pm.map().as_obj().clone(), pm.annotated_borrows().clone());
     drop(pm);
@@ -608,6 +614,10 @@ impl Infer {
 }
 
 /// `Lean.Compiler.LCNF.infer`: the parameter map of the SCC `decls`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer",
+    boxed
+)]
 pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
     let pm = mk_init_param_map(m, &decls);
     let mut s = Infer {
@@ -648,6 +658,10 @@ pub fn infer(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<ParamMap> {
 }
 
 /// `Lean.Compiler.LCNF.apply`: the inferred borrow flags applied to the SCC.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply",
+    boxed
+)]
 pub fn apply(m: &mut CompilerM<'_>, decls: LArray<Decl>, map: ParamMap) -> Res<LArray<Decl>> {
     let index: HashMap<RKey, LArray<Param>> = lean_containers::hash_map::raw::fold(
         map.map().as_obj(),
@@ -730,6 +744,12 @@ fn apply_go(
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.inferBorrow (inherited := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.inferBorrow", true)],
@@ -744,6 +764,11 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
 
 /// `inferBorrow`'s `run decls` (`inferBorrow._lam_0`, the closed term's fixed `0` the `forM`
 /// loop's start): `infer`, `apply`, then each declaration's `saveImpure`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.inferBorrow._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res<Obj> {
     let decls = LArray::<Decl>::from_obj(decls);
     let map = infer(m, decls.clone())?;
@@ -760,6 +785,9 @@ pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res
 /// initializer builds it. `getScope` is `ReaderT.bind read _lam_0` over `InferM`'s base monad
 /// `StateRefT'.instMonad instMonadCompilerM` (the closed term inlines `instMonadCompilerM`'s
 /// construction; the global holds the same value), `withScope` the exported `_lam_1`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM"
+)]
 pub fn inst_monad_scope_infer_m() -> Obj {
     use lean_types::lean::compiler::lcnf::monad_scope::{MonadScope, MonadScopeApi as _};
     let e = || Obj::boxed(0);
@@ -779,6 +807,11 @@ pub fn inst_monad_scope_infer_m() -> Obj {
 
 /// `instMonadScopeInferM._lam_0 ctx`: `getScope`'s continuation, `pure ctx.paramSet` (the
 /// `ReaderT`/`StateRefT` arguments after it unused).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_0",
+    world,
+    boxed
+)]
 pub fn inst_monad_scope_infer_m_lam_0(
     ctx: &Obj,
     _r: &Obj,
@@ -795,6 +828,7 @@ pub fn inst_monad_scope_infer_m_lam_0(
 /// `instMonadScopeInferM._lam_1 f mx`: `withScope f mx`, `mx` on the context with `paramSet := f
 /// ctx.paramSet`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_1", erased = [0], world, boxed)]
 pub fn inst_monad_scope_infer_m_lam_1(
     f: Obj,
     mx: Obj,
@@ -844,7 +878,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed" / 7;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_inferborrow "Lean.Compiler.LCNF.inferBorrow" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.inferBorrow")] pub c_l_lean_compiler_lcnf_inferborrow "Lean.Compiler.LCNF.inferBorrow" = {
         let v30_x_1 = nat(0);
         let v32_x_1 = obj(p_l_lean_compiler_lcnf_inferborrow_lam_0_boxed_1(v30_x_1.clone()));
         let v31_x_1 = s("inferBorrow");

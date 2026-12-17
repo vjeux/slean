@@ -608,6 +608,7 @@ pub mod dict {
     }
 
     /// The `denoteNum` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteNum", erased = [0])]
     pub fn denote_num(
         monad: MonadD,
         err: ErrD,
@@ -627,6 +628,7 @@ pub mod dict {
         num(&d, k)
     }
     /// The `denoteNum._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteNum._redArg")]
     pub fn denote_num_red(monad: Obj, err: Obj, lift: Obj, canon: Obj, ring: Obj, k: Obj) -> Obj {
         num(
             &dicts(monad, err, lift, canon, ring, Obj::boxed(0)),
@@ -634,6 +636,7 @@ pub mod dict {
         )
     }
     /// The `denotePower` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denotePower", erased = [0])]
     pub fn denote_power(
         monad: MonadD,
         err: ErrD,
@@ -654,6 +657,7 @@ pub mod dict {
         power(&d, &pw)
     }
     /// The `denotePower._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denotePower._redArg")]
     pub fn denote_power_red(
         monad: Obj,
         err: Obj,
@@ -669,6 +673,7 @@ pub mod dict {
         )
     }
     /// The `denoteMon` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteMon", erased = [0])]
     pub fn denote_mon(
         monad: MonadD,
         err: ErrD,
@@ -689,6 +694,7 @@ pub mod dict {
         mon(&d, &mn)
     }
     /// The `denoteMon._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteMon._redArg")]
     pub fn denote_mon_red(
         monad: Obj,
         err: Obj,
@@ -704,6 +710,7 @@ pub mod dict {
         )
     }
     /// The `denotePoly` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denotePoly", erased = [0])]
     pub fn denote_poly(
         monad: MonadD,
         err: ErrD,
@@ -724,6 +731,7 @@ pub mod dict {
         poly(&d, &p)
     }
     /// The `denotePoly._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denotePoly._redArg")]
     pub fn denote_poly_red(
         monad: Obj,
         err: Obj,
@@ -740,6 +748,9 @@ pub mod dict {
     }
     /// The `denoteRingExprCore.go._redArg getVarExpr e` entry (private; code that does not
     /// specialize `denoteRingExprCore` calls it with the dictionaries).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg"
+    )]
     pub fn denote_ring_expr_core_go_red(
         monad: Obj,
         err: Obj,
@@ -756,6 +767,7 @@ pub mod dict {
         )
     }
     /// The `denoteRingExpr'` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr'", erased = [0])]
     pub fn denote_ring_expr_prime(
         monad: MonadD,
         err: ErrD,
@@ -776,6 +788,7 @@ pub mod dict {
         ring_go(&d, &e, &vars.into_obj())
     }
     /// The `denoteRingExpr'._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr'._redArg")]
     pub fn denote_ring_expr_prime_red(
         monad: Obj,
         err: Obj,

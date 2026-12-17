@@ -268,6 +268,7 @@ pub mod exports {
     use lean_obj::{Obj, Value};
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Meta.unifyEq?", boxed)]
     pub fn unify_eq_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

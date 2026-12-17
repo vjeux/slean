@@ -9,15 +9,18 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedLevel.default`.
+#[lean_obj::lean_export("Lean.instInhabitedLevel.default")]
 pub fn lean_inst_inhabited_level_default() -> lean_types::lean::level::Level {
     <lean_types::lean::level::Level as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedLevel`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedLevel")]
 pub fn lean_inst_inhabited_level() -> lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::Level>>::mk(
         <lean_types::lean::level::Level as Inhabited>::default_value())
 }
 /// `Lean.instReprLevel.repr`.
+#[lean_obj::lean_export("Lean.instReprLevel.repr", boxed)]
 pub fn lean_inst_repr_level_repr(x: lean_types::lean::level::Level,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -27,11 +30,13 @@ lean_obj::import! {
     pap fn lean_inst_repr_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevel_repr___boxed" / 2;
 }
 /// `Lean.instReprLevel`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprLevel")]
 pub fn lean_inst_repr_level() -> lean_types::init::data::repr::Repr<lean_types::lean::level::Level> {
     <lean_types::init::data::repr::Repr<lean_types::lean::level::Level> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::Level>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_level_closure()))
 }
 /// `Lean.instReprLevelMVarId.repr`.
+#[lean_obj::lean_export("Lean.instReprLevelMVarId.repr", boxed, red_arg(x0))]
 pub fn lean_inst_repr_level_mvar_id_repr(x: lean_types::lean::level::LevelMVarId,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     lean_types::derive_hand::level_mvar_id_derived_repr::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -41,11 +46,13 @@ lean_obj::import! {
     pap fn lean_inst_repr_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevelMVarId_repr___boxed" / 2;
 }
 /// `Lean.instReprLevelMVarId`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprLevelMVarId")]
 pub fn lean_inst_repr_level_mvar_id() -> lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_level_mvar_id_closure()))
 }
 /// `Lean.instBEqLevelMVarId.beq`.
+#[lean_obj::lean_export("Lean.instBEqLevelMVarId.beq", boxed)]
 pub fn lean_inst_beq_level_mvar_id_beq(a: &lean_types::lean::level::LevelMVarId,
         b: &lean_types::lean::level::LevelMVarId) -> bool {
     BEq::beq(a, b)
@@ -55,11 +62,13 @@ lean_obj::import! {
     pap fn lean_inst_beq_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLevelMVarId_beq___boxed" / 2;
 }
 /// `Lean.instBEqLevelMVarId`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqLevelMVarId")]
 pub fn lean_inst_beq_level_mvar_id() -> lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::BEqApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_level_mvar_id_closure()))
 }
 /// `Lean.instHashableLevelMVarId.hash`.
+#[lean_obj::lean_export("Lean.instHashableLevelMVarId.hash", boxed)]
 pub fn lean_inst_hashable_level_mvar_id_hash(x: &lean_types::lean::level::LevelMVarId) -> u64 {
     Hashable::hash(x)
 }
@@ -68,58 +77,61 @@ lean_obj::import! {
     pap fn lean_inst_hashable_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableLevelMVarId_hash___boxed" / 1;
 }
 /// `Lean.instHashableLevelMVarId`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableLevelMVarId")]
 pub fn lean_inst_hashable_level_mvar_id() -> lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::HashableApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_level_mvar_id_closure()))
 }
 /// `Lean.instInhabitedLevelMVarId.default`.
+#[lean_obj::lean_export("Lean.instInhabitedLevelMVarId.default")]
 pub fn lean_inst_inhabited_level_mvar_id_default() -> lean_types::lean::level::LevelMVarId {
     <lean_types::lean::level::LevelMVarId as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedLevelMVarId`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedLevelMVarId")]
 pub fn lean_inst_inhabited_level_mvar_id() -> lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::LevelMVarId>>::mk(
         <lean_types::lean::level::LevelMVarId as Inhabited>::default_value())
 }
 lean_types::lean_elim! {
     /// `Lean.Level.max.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_max_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.max.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_max_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.param.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_param_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.param.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_param_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.succ.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_succ_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.succ.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_succ_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.zero.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_zero_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.zero.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_zero_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.mvar.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_mvar_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.mvar.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_mvar_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.imax.elim`: an eliminator (its IR's `case`).
-    pub fn lean_level_imax_elim<A2, A4>(x_2: A2, x_4: A4);
+    #[lean_obj::lean_export("Lean.Level.imax.elim", erased = [0, 2], red_arg(x1, x3), types(x1 = "lean_types::lean::level::Level", x3 = "lean_obj::Obj"))] pub fn lean_level_imax_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }
 lean_types::lean_elim! {
     /// `Lean.Level.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_level_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("Lean.Level.ctorElim", erased = [0, 3], boxed, red_arg(x2, x4), types(x1 = "&lean_obj::Nat", x2 = "lean_types::lean::level::Level", x4 = "lean_obj::Obj"))] pub fn lean_level_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 2 => (0, 1), 3 => (0, 1), _ => (0)
 }

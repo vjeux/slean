@@ -163,10 +163,12 @@ pub mod entries {
         lean_types::Option::from_option(v)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpProj?", boxed, red_arg(x0 borrowed, x3 borrowed, x5 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn simp_proj_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<lean_types::Option<LetValue>> {
         super::simp_proj_q(s, e).map(opt)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpAppApp?", boxed, red_arg(x0 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn simp_app_app_q(
         s: &mut LcnfSimpM<'_>,
         e: &LetValue,
@@ -174,6 +176,7 @@ pub mod entries {
         super::simp_app_app_q(s, e).map(opt)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpCtorDiscr?", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn simp_ctor_discr_q(
         s: &mut LcnfSimpM<'_>,
         e: LetValue,
@@ -181,6 +184,7 @@ pub mod entries {
         super::simp_ctor_discr_q(s, &e).map(opt)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.applyImplementedBy?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn apply_implemented_by_q(
         s: &mut LcnfSimpM<'_>,
         e: LetValue,
@@ -188,6 +192,7 @@ pub mod entries {
         super::apply_implemented_by_q(s, &e).map(opt)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpValue?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn simp_value_q(s: &mut LcnfSimpM<'_>, e: LetValue) -> Res<lean_types::Option<LetValue>> {
         super::simp_value_q(s, &e).map(opt)
     }

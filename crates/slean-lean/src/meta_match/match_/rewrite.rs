@@ -408,10 +408,12 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.rwIfWith", boxed)]
     pub fn rw_if_with(m: &mut MetaM<'_>, hc: Expr, e: Expr) -> R<SimpResult> {
         super::rw_if_with(m, &hc, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.rwMatcher", boxed)]
     pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: lean_obj::Nat, e: Expr) -> R<SimpResult> {
         super::rw_matcher(m, small(&alt_idx), &e)
     }

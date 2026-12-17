@@ -293,6 +293,7 @@ fn has_never_extract(m: &CompilerM<'_>, v: &LetValue) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.Decl.cse`: each code value from a fresh state.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.cse", boxed)]
 pub fn decl_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
@@ -304,6 +305,7 @@ pub fn decl_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, decl: Decl) 
 }
 
 /// `Lean.Compiler.LCNF.Code.cse shouldElimFunDecls code`: `go code |>.run' {}`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.cse", boxed)]
 pub fn code_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
     let mut s = Cse {
         should_elim_fun_decls,
@@ -317,6 +319,7 @@ pub fn code_cse(m: &mut CompilerM<'_>, should_elim_fun_decls: bool, code: Code) 
 }
 
 /// `CSE.hasNeverExtract v`, exported.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.hasNeverExtract", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
 pub fn has_never_extract_entry(m: &mut CompilerM<'_>, v: LetValue) -> Res<bool> {
     Ok(has_never_extract(m, &v))
 }
@@ -368,12 +371,18 @@ pub mod entries {
     }
 
     /// `CSE.getSubst`: the state's substitution.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.getSubst", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_subst(m: &mut CseM<'_>) -> Res<Obj> {
         Ok(m.with_state(|s| s.subst().clone()))
     }
 
     /// `instMonadFVarSubstStateMPure`'s `modifySubst f` (its `_lam_0`, LCNF/CSE.lean):
     /// `modify fun s => { s with subst := f s.subst }`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure._lam_0",
+        via = "Lean.Compiler.LCNF.CSE.M",
+        boxed
+    )]
     pub fn modify_subst_lam(m: &mut CseM<'_>, f: Obj) -> Res<Obj> {
         let f = lean_obj::closure::Closure::from_obj(f);
         m.state().update(|s| {
@@ -384,6 +393,7 @@ pub mod entries {
     }
 
     /// `CSE.addEntry value fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.addEntry", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn add_entry(m: &mut CseM<'_>, value: Expr, fvar_id: FVarId) -> Res<()> {
         with_cse(m, false, |cse, _| {
             cse.add_entry(value, fvar_id);
@@ -392,6 +402,7 @@ pub mod entries {
     }
 
     /// `CSE.withNewScope x`: `x`, then the map as it was before it (also when `x` fails).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.withNewScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_new_scope(m: &mut CseM<'_>, x: Obj) -> Res<Obj> {
         let saved = m.with_state(|s| s.map().clone());
         let r = lean_obj::closure::Closure::cast_ref(&x)
@@ -402,6 +413,7 @@ pub mod entries {
     }
 
     /// `CSE.replaceLet decl fvarId`: `decl` erased, its variable replaced by `fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.replaceLet", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn replace_let(m: &mut CseM<'_>, decl: LetDecl, fvar_id: FVarId) -> Res<()> {
         crate::compiler::lcnf::compiler_m_ports::entries::erase_let_decl(
             m.inner_mut(),
@@ -416,6 +428,7 @@ pub mod entries {
 
     /// `CSE.replaceFun decl fvarId`: `decl` erased (with its body), its variable replaced by
     /// `fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.replaceFun", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn replace_fun(m: &mut CseM<'_>, decl: FunDecl, fvar_id: FVarId) -> Res<()> {
         crate::compiler::lcnf::compiler_m_ports::entries::erase_fun_decl(
             m.inner_mut(),
@@ -430,11 +443,19 @@ pub mod entries {
     }
 
     /// `Code.cse.go code` (its `shouldElimFunDecls` captured).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.Code.cse.go",
+        boxed
+    )]
     pub fn code_cse_go(m: &mut CseM<'_>, should_elim_fun_decls: bool, code: Code) -> Res<Code> {
         with_cse(m, should_elim_fun_decls, |cse, m| cse.go(m, &code))
     }
 
     /// `Code.cse.goFunDecl decl` (its `shouldElimFunDecls` captured).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.CSE.0.Lean.Compiler.LCNF.Code.cse.goFunDecl",
+        boxed
+    )]
     pub fn code_cse_go_fun_decl(
         m: &mut CseM<'_>,
         should_elim_fun_decls: bool,
@@ -472,7 +493,7 @@ pub mod lean_consts {
         pap fn p_l_statereft_x27_get_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_get___boxed" / 5;
         pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse" = {
         let v7_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v7_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
@@ -525,7 +546,7 @@ pub mod lean_consts {
         let x_38 = obj(p_l_statereft_x27_get_boxed_4(boxed(0), boxed(0), boxed(0), v16_x_1.clone()));
         obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_37.clone(), boxed(0), boxed(0), x_38.clone(), x_27.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure" = {
         obj(p_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure_lam_0_boxed_0())
     } }
 }

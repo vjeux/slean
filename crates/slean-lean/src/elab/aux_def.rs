@@ -189,6 +189,7 @@ pub mod entries {
         range = "21:0-33:31",
         selection = "21:4-21:14"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabAuxDef", boxed)]
     pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         super::elab_aux_def(m, stx)
     }
@@ -202,7 +203,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_aux_def "Lean.Elab.Command.aux_def" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.aux_def")] pub c_l_lean_elab_command_aux_def "Lean.Elab.Command.aux_def" = {
         let v221_x_1 = c_l_lean_elab_command_aux_def_closed_38();
         let v219_x_1 = s(":=");
         let v220_x_1 = ctor(5, [v219_x_1.clone()], 0).finish();

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_tactic_do_inst_beq_uses_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Do.instBEqUses`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instBEqUses")]
 pub fn lean_elab_tactic_do_inst_beq_uses() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_do_inst_beq_uses_closure()))
@@ -22,25 +23,26 @@ lean_obj::import! {
     pap fn lean_elab_tactic_do_inst_ord_uses_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Do.instOrdUses`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instOrdUses")]
 pub fn lean_elab_tactic_do_inst_ord_uses() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_do_inst_ord_uses_closure()))
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Do.BVarUses.some.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_bvar_uses_some_elim<A1, A3, A5>(_x_1: &A1, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.some.elim", erased = [1, 3], boxed, red_arg(x2, x4), types(x0 = "&lean_obj::Nat", x2 = "lean_types::lean::elab::tactic::r#do::let_elim::BVarUses", x4 = "lean_obj::Obj"))] pub fn lean_elab_tactic_do_bvar_uses_some_elim<A1, A3, A5>(_x_1: &A1, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Do.BVarUses.none.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_bvar_uses_none_elim<A1, A3, A5>(_x_1: &A1, x_3: A3, x_5: A5);
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.none.elim", erased = [1, 3], boxed, red_arg(x2, x4), types(x0 = "&lean_obj::Nat", x2 = "lean_types::lean::elab::tactic::r#do::let_elim::BVarUses", x4 = "lean_obj::Obj"))] pub fn lean_elab_tactic_do_bvar_uses_none_elim<A1, A3, A5>(_x_1: &A1, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     0 => k, 1 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Do.BVarUses.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_bvar_uses_ctor_elim<A1, A3, A4, A6>(_x_1: &A1, _x_3: &A3, x_4: A4, x_6: A6);
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.ctorElim", erased = [1, 4], boxed, red_arg(x3, x5), types(x0 = "&lean_obj::Nat", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::elab::tactic::r#do::let_elim::BVarUses", x5 = "lean_obj::Obj"))] pub fn lean_elab_tactic_do_bvar_uses_ctor_elim<A1, A3, A4, A6>(_x_1: &A1, _x_3: &A3, x_4: A4, x_6: A6);
     case x_4 owned, k x_6 owned;
     0 => k, 1 => (0), _ => unreachable
 }

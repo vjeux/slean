@@ -8,6 +8,12 @@ use lean_types::init::system::io_error::Error as IoError;
 /// `src/Lean/Server/Rpc/Deriving.lean`'s `initialize registerDerivingHandler ``RpcEncodable
 /// deriveInstance; registerTraceClass `Elab.Deriving.RpcEncodable`: its `initFn` (the handler the
 /// pap of the ported `deriveInstance`'s boxed entry, `ref` the initFn's own name), FR25/FR26.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.initFn._@.Lean.Server.Rpc.Deriving.198155338._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_encodable_deriving() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
@@ -41,6 +47,11 @@ fn cmp_hash(a: &Hash, b: &Hash) -> std::cmp::Ordering {
 /// registerSimplePersistentEnvExtension { addImportedFn := fun xss => xss.foldl (Array.foldl (fun s
 /// n => s.insert n.1 n.2)) ∅, addEntryFn := fun s n => s.insert n.1 n.2, toArrayFn := fun es =>
 /// es.toArray }`: its `initFn`, the callbacks the paps of the exported lambdas (FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.925824488._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_module_registry() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -70,6 +81,9 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
 }
 
 /// `moduleRegistry`'s `addEntryFn := fun s n => s.insert n.1 n.2` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.925824488._hygCtx._hyg.2"
+)]
 pub fn module_registry_lam_0(s: Obj, n: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::ProdApi as _;
@@ -80,6 +94,9 @@ pub fn module_registry_lam_0(s: Obj, n: Obj) -> Obj {
 }
 
 /// `moduleRegistry`'s `toArrayFn := fun es => es.toArray` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_1._@.Lean.Widget.UserWidget.925824488._hygCtx._hyg.2"
+)]
 pub fn module_registry_lam_1(es: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::containers::ListApi as _;
@@ -88,6 +105,10 @@ pub fn module_registry_lam_1(es: Obj) -> Obj {
 
 /// `moduleRegistry`'s `addImportedFn` (`initFn._lam_2`, the fold's start index the closed term's
 /// fixed `0`): every imported entry inserted into `∅`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.925824488._hygCtx._hyg.2",
+    boxed
+)]
 pub fn module_registry_lam_2(start: &Obj, xss: &Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_obj::Value as _;
@@ -110,6 +131,11 @@ pub fn module_registry_lam_2(start: &Obj, xss: &Obj) -> Obj {
 /// `src/Lean/Widget/UserWidget.lean`'s `private builtin_initialize panelWidgetsExt :
 /// PanelWidgetsExt ← registerSimpleScopedEnvExtension { addEntry := fun s (h, n) => s.insert h
 /// (.global n :: s.getD h []), initial := .empty }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -134,6 +160,9 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
 
 /// `panelWidgetsExt`'s `addEntry := fun s (h, n) => s.insert h (.global n :: s.getD h [])`
 /// (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2"
+)]
 pub fn panel_widgets_ext_lam_0(s: Obj, e: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::ProdApi as _;
@@ -156,6 +185,10 @@ pub fn panel_widgets_ext_lam_0(s: Obj, e: Obj) -> Obj {
 
 /// `panelWidgetsExt`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every `.olean`
 /// level.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_1._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    boxed
+)]
 pub fn panel_widgets_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -164,6 +197,10 @@ pub fn panel_widgets_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
 }
 
 /// `panelWidgetsExt`'s `finalizeImport := id` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    boxed
+)]
 pub fn panel_widgets_ext_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
@@ -256,6 +293,12 @@ fn register_rpc(
 
 /// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize Server.registerBuiltinRpcProcedure
 /// ``getWidgetSource _ _ getWidgetSource`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.2369312278._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_get_widget_source() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -271,6 +314,12 @@ pub fn init_fn_rpc_get_widget_source() -> Result<Obj, IoError> {
 
 /// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize Server.registerBuiltinRpcProcedure
 /// ``getWidgets _ _ getWidgets`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.915949662._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_get_widgets() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -284,6 +333,12 @@ pub fn init_fn_rpc_get_widgets() -> Result<Obj, IoError> {
 /// `src/Lean/Server/FileWorker/WidgetRequests.lean`'s `builtin_initialize
 /// registerBuiltinRpcProcedure `Lean.Widget.InteractiveDiagnostics.infoToInteractive (WithRpcRef
 /// InfoWithCtx) InfoPopup makePopup`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.1454953308._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_info_to_interactive() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -302,6 +357,12 @@ pub fn init_fn_rpc_info_to_interactive() -> Result<Obj, IoError> {
 /// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
 /// ``lazyTraceChildrenToInteractive _ _ lazyTraceChildrenToInteractive`: its `initFn` (the result
 /// an `Array InteractiveMessage`, `InteractiveMessage := TaggedText MsgEmbed`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.2425369468._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_lazy_trace_children_to_interactive() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -317,6 +378,12 @@ pub fn init_fn_rpc_lazy_trace_children_to_interactive() -> Result<Obj, IoError> 
 /// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure ``highlightMatches _ _
 /// highlightMatches`: its `initFn` (`HighlightedInteractiveMessage := TaggedText
 /// HighlightedMsgEmbed`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.2782638367._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_highlight_matches() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -332,6 +399,12 @@ pub fn init_fn_rpc_highlight_matches() -> Result<Obj, IoError> {
 /// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
 /// `Lean.Widget.getInteractiveTermGoal Lsp.PlainTermGoalParams (Option InteractiveTermGoal)
 /// FileWorker.getInteractiveTermGoal`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.3220324137._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_get_interactive_term_goal() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -350,6 +423,12 @@ pub fn init_fn_rpc_get_interactive_term_goal() -> Result<Obj, IoError> {
 /// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
 /// `Lean.Widget.getInteractiveGoals Lsp.PlainGoalParams (Option InteractiveGoals)
 /// FileWorker.getInteractiveGoals`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.616148837._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_get_interactive_goals() -> Result<Obj, IoError> {
     use rpc_insts::*;
     register_rpc(
@@ -377,7 +456,7 @@ mod rpc_handlers {
 // src/Lean/Server/FileWorker.lean
 crate::builtin_options! {
     namespace "Lean.Server.FileWorker";
-    init_fn_server_report_delay_ms = "server.reportDelayMs": Nat = 200,
+    #[lean_obj::lean_export("_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4", io, boxed)] init_fn_server_report_delay_ms = "server.reportDelayMs": Nat = 200,
         "(server) time in milliseconds to wait before reporting progress and diagnostics on document edit in order to reduce flickering\n\nThis option can only be set on the command line, not in the lakefile or via `set_option`.";
 }
 
@@ -419,6 +498,11 @@ fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
 /// `src/Lean/Server/Rpc/RequestHandling.lean`'s `builtin_initialize userRpcProcedures :
 /// MapDeclarationExtension Name ← mkMapDeclarationExtension`: its `initFn` (`asyncMode := .async
 /// .mainEnv`, `logWrites := false`, `exportEntriesFn` the default, its `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
@@ -437,6 +521,10 @@ pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
 }
 
 /// `userRpcProcedures`'s `exportEntriesFn`, the default (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2",
+    boxed
+)]
 pub fn user_rpc_procedures_lam_0(env: Obj, s: &Obj) -> Obj {
     map_declaration_export(env, s)
 }
@@ -445,6 +533,12 @@ pub fn user_rpc_procedures_lam_0(env: Obj, s: &Obj) -> Obj {
 /// Lsp.RpcCallParams Json handleRpcCall`: its `initFn`, through the ported
 /// `registerLspRequestHandler` at the `FromJson`/`FileSource` instances of `RpcCallParams` and
 /// `ToJson Json`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.1370296685._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_call_handler() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -471,6 +565,12 @@ mod lsp_insts {
 /// `server_rpc_method, descr := "…", applicationTime := .afterCompilation, add := fun decl _
 /// attrKind => do ensureAttrDeclIsMeta `server_rpc_method decl attrKind; registerRpcProcedure
 /// decl }`: its `initFn` (`ref` its own name, `erase` the default).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_server_rpc_method_attr() -> Result<Obj, IoError> {
     let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
     let r = crate::core::rt::names::hygienic_private_name(
@@ -491,6 +591,11 @@ pub fn init_fn_server_rpc_method_attr() -> Result<Obj, IoError> {
 }
 
 /// `server_rpc_method`'s `add` (`initFn._lam_0`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn server_rpc_method_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -509,6 +614,11 @@ pub fn server_rpc_method_attr_add(
 }
 
 /// `server_rpc_method`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_1._@.Lean.Server.Rpc.RequestHandling.1988373275._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn server_rpc_method_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -528,6 +638,12 @@ lean_obj::import! {
 /// `Lean.Widget.InteractiveDiagnostics.msgToInteractive MsgToInteractive InteractiveMessage fun ⟨m,
 /// i⟩ => RequestM.pureTask do msgToInteractive m.val i (hasWidgets := true)`: its `initFn`, the
 /// handler the pap of its exported `_lam_1`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_msg_to_interactive() -> Result<Obj, IoError> {
     register_rpc(
         &[
@@ -544,6 +660,11 @@ pub fn init_fn_rpc_msg_to_interactive() -> Result<Obj, IoError> {
 
 /// `msgToInteractive`'s handler `fun ⟨m, i⟩ => RequestM.pureTask do msgToInteractive m.val i
 /// (hasWidgets := true)` (`initFn._lam_1`): the body the pap of `_lam_0`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn msg_to_interactive_lam_1(x: Obj, rc: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::server::file_worker::widget_requests::{
@@ -563,6 +684,11 @@ pub fn msg_to_interactive_lam_1(x: Obj, rc: &Obj) -> Obj {
 
 /// `msgToInteractive m.val i (hasWidgets := true)`, its `IO` errors as `RequestError`s
 /// (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_0._@.Lean.Server.FileWorker.WidgetRequests.1264552272._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn msg_to_interactive_lam_0(msg: Obj, has_widgets: u8, indent: Obj, _rc: &Obj) -> Obj {
     use lean_obj::Value as _;
     let r = crate::server::widget::interactive_diagnostic::msg_to_interactive(
@@ -669,6 +795,12 @@ fn register_lsp(
 /// `src/Lean/Server/FileWorker/RequestHandling.lean`'s `builtin_initialize` registering its
 /// fourteen LSP request handlers (RequestHandling.lean:496): its `initFn`, each registration at
 /// the instances the compiled code specializes it at.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.RequestHandling.1490364749._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_request_handling_handlers() -> Result<Obj, IoError> {
     use lsp_rh_insts::*;
     register_lsp(
@@ -846,6 +978,12 @@ fn register_partial_stateful_lsp(
 /// registerPartialStatefulLspRequestHandler "textDocument/inlayHint" "workspace/inlayHint/refresh"
 /// 500 InlayHintParams (Array InlayHint) InlayHintState .init handleInlayHints
 /// handleInlayHintsDidChange` (InlayHints.lean:244): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.InlayHints.453813542._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_inlay_hints_handler() -> Result<Obj, IoError> {
     use lsp_stateful_insts::*;
     register_partial_stateful_lsp(
@@ -868,6 +1006,12 @@ pub fn init_fn_inlay_hints_handler() -> Result<Obj, IoError> {
 /// "workspace/semanticTokens/refresh" 2000 SemanticTokensParams SemanticTokens SemanticTokensState
 /// ⟨⟩ handleSemanticTokensFull handleSemanticTokensDidChange` (SemanticHighlighting.lean:573): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.SemanticHighlighting.3469202329._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_semantic_highlighting_handlers() -> Result<Obj, IoError> {
     use lsp_stateful_insts::*;
     register_lsp(
@@ -907,6 +1051,12 @@ mod stateful_handlers {
 /// `Lean.Widget.getGoToLocation GetGoToLocationParams (Array Lsp.LocationLink) fun ⟨kind, i⟩ =>
 /// RequestM.pureTask do …` (WidgetRequests.lean:127): its `initFn`, the handler the pap of its
 /// exported `_lam_2`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_rpc_get_go_to_location() -> Result<Obj, IoError> {
     use go_to_insts::*;
     register_rpc(
@@ -930,6 +1080,11 @@ mod go_to_insts {
 
 /// `getGoToLocation`'s handler `fun ⟨kind, i⟩ => RequestM.pureTask do …` (`initFn._lam_2`): the
 /// body the pap of `_lam_1` over the kind and `i.val`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_2._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn go_to_location_lam_2(x: Obj, rc: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::server::file_worker::widget_requests::{
@@ -964,6 +1119,11 @@ fn to_location_links(
 /// `getGoToLocation`'s body (`initFn._lam_1`): the info node's links as plain location links, else,
 /// for an application of a constant, the constant's declaration's in `GoToM` (`_lam_0`); `IO`
 /// errors as `RequestError.ofIoError`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_1._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn go_to_location_lam_1(kind: u8, i: Obj, rc: &Obj) -> Obj {
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_obj::Value as _;
@@ -1031,6 +1191,11 @@ pub fn go_to_location_lam_1(kind: u8, i: Obj, rc: &Obj) -> Obj {
 
 /// `getGoToLocation`'s `GoToM` part (`initFn._lam_0`): `locationLinksFromDecl nm`, mapped to
 /// plain location links from index `start`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._lam_0._@.Lean.Server.FileWorker.WidgetRequests.4152489880._hygCtx._hyg.2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn go_to_location_lam_0(
     m: &mut lean_types::monad::MetaM<'_>,
     nm: Obj,
@@ -1060,6 +1225,11 @@ lean_obj::import! {
 /// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize widgetModuleAttrImpl : AttributeImpl ←
 /// let mkAttr … ; let _ ← mkAttr true `builtin_widget_module; mkAttr false `widget_module`
 /// (UserWidget.lean:60): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_widget_module_attr() -> Result<Obj, IoError> {
     let leaf = Obj::boxed(1);
     mk_widget_module_attr(
@@ -1119,6 +1289,11 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
 }
 
 /// `mkAttr` (`initFn._lam_4`): as the `initFn` calls it.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn widget_module_lam_4(leaf: Obj, builtin: u8, name: Obj) -> Obj {
     lean_obj::closure::est_out(
         mk_widget_module_attr(leaf, builtin != 0, name).map_err(lean_obj::Value::into_obj),
@@ -1129,6 +1304,11 @@ pub fn widget_module_lam_4(leaf: Obj, builtin: u8, name: Obj) -> Obj {
 /// (`initFn._lam_3`, over `builtin`, `true`, `"Lean"`, `"Widget"`, the attribute's name and the
 /// empty tree the `{}` context is built with).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn widget_module_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     builtin: u8,
@@ -1157,6 +1337,11 @@ pub fn widget_module_attr_add(
 /// evaluated, the hash-collision warnings, then `declareBuiltin` of `addBuiltinModule` (builtin)
 /// or `moduleRegistry.addEntry`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn widget_module_add_body(
     m: &mut lean_types::monad::MetaM<'_>,
     builtin: u8,
@@ -1268,6 +1453,11 @@ pub fn widget_module_add_body(
 }
 
 /// The attributes' default `erase` (`initFn._lam_0`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn widget_module_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -1292,17 +1482,17 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodablePanelWidgetInstance_dec_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodablePanelWidgetInstance_enc_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_server_instinhabitedrpcprocedure "Lean.Server.instInhabitedRpcProcedure" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
-    lean_obj::lean_const! { pub c_l_lean_server_instinhabitedrpcprocedure_default "Lean.Server.instInhabitedRpcProcedure.default" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure")] pub c_l_lean_server_instinhabitedrpcprocedure "Lean.Server.instInhabitedRpcProcedure" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure.default")] pub c_l_lean_server_instinhabitedrpcprocedure_default "Lean.Server.instInhabitedRpcProcedure.default" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_server_instinhabitedrpcprocedure_default_closed_0 "Lean.Server.instInhabitedRpcProcedure.default._closed_0" = {
         obj(p_l_lean_server_instinhabitedrpcprocedure_default_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablegetwidgetsresponse "Lean.Widget.instRpcEncodableGetWidgetsResponse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableGetWidgetsResponse")] pub c_l_lean_widget_instrpcencodablegetwidgetsresponse "Lean.Widget.instRpcEncodableGetWidgetsResponse" = {
         let v1824_x_1 = obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_dec_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_boxed_0());
         let v1824_x_2 = obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_enc_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_0());
         ctor(0, [v1824_x_2.clone(), v1824_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablepanelwidgetinstance "Lean.Widget.instRpcEncodablePanelWidgetInstance" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodablePanelWidgetInstance")] pub c_l_lean_widget_instrpcencodablepanelwidgetinstance "Lean.Widget.instRpcEncodablePanelWidgetInstance" = {
         let v1854_x_1 = obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0());
         let v1854_x_2 = obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0());
         ctor(0, [v1854_x_2.clone(), v1854_x_1.clone()], 0).finish()

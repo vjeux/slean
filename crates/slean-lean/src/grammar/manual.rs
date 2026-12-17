@@ -40,6 +40,7 @@ fn s(x: &str) -> LString {
 }
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.binderDefaultM := binderDefault`.
+#[lean_obj::lean_export("_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.binderDefaultM")]
 pub fn binder_default_m() -> Parser {
     crate::grammar::term_basic::term_binder_default()
 }
@@ -55,6 +56,7 @@ pub fn binder_default_m() -> Parser {
     range = "804:23-807:56",
     selection = "804:27-804:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.namedPattern")]
 pub fn term_named_pattern() -> Parser {
     let body = crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::check_stack_top(
@@ -95,6 +97,7 @@ pub fn term_named_pattern() -> Parser {
     range = "798:23-801:32",
     selection = "798:27-798:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.explicitUniv")]
 pub fn term_explicit_univ() -> Parser {
     let body = crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::check_stack_top(
@@ -112,12 +115,14 @@ pub fn term_explicit_univ() -> Parser {
 }
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWs := skipUntil Char.isWhitespace`.
+#[lean_obj::lean_export("_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWs")]
 pub fn skip_until_ws() -> Parser {
     skip_until(paps::skip_until_lam_2().into_obj())
 }
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim`: `skipUntil` until
 /// whitespace or one of `()`, `:`, `{}`, `|`.
+#[lean_obj::lean_export("_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim")]
 pub fn skip_until_ws_or_delim() -> Parser {
     skip_until(paps::skip_until_ws_or_delim_lam_0().into_obj())
 }
@@ -125,6 +130,7 @@ pub fn skip_until_ws_or_delim() -> Parser {
 /// `Lean.Parser.Command.declId`: `leading_parser ident >> optional (checkNoWsBefore "no space before
 /// '.{'" >> ".{" >> sepBy1 (recover ident (skipUntil (fun c => c.isWhitespace || c ∈ [',', '}'])))
 /// ", " >> "}")`.
+#[lean_obj::lean_export("Lean.Parser.Command.declId")]
 pub fn command_decl_id() -> Parser {
     let k = name(&["Lean", "Parser", "Command", "declId"]);
     let ident = || {
@@ -174,6 +180,7 @@ fn default_info() -> ParserInfo {
 
 /// `Lean.Parser.Command.commentBody`: `node `Lean.Parser.Command.commentBody { fn := commentBodyFn }`
 /// on >= v4.36; in <= v4.35 (`Lean/Parser/Term.lean`), bare `{ fn := rawFn (finishCommentBlock true 1) true }`.
+#[lean_obj::lean_export("Lean.Parser.Command.commentBody")]
 pub fn command_comment_body() -> Parser {
     crate::parser::safe::entries::node(
         name(&["Lean", "Parser", "Command", "commentBody"]),
@@ -184,6 +191,7 @@ pub fn command_comment_body() -> Parser {
 /// `Lean.Parser.Command.versoCommentBody`: `node `Lean.Parser.Command.versoCommentBody { info, fn :=
 /// versoCommentBodyFn }`, where `info` is `Doc.Parser.documentInfo` collecting
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
+#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBody")]
 pub fn command_verso_comment_body() -> Parser {
     let doc = crate::lean_globals::lean::doc_string::parser::DOCUMENT_INFO
         .get()
@@ -208,12 +216,20 @@ pub mod aux_lams {
     }
 
     /// `skipUntil._lam_2`: `Char.isWhitespace` (its `takeWhileFn`'s predicate).
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil._lam_2",
+        boxed
+    )]
     pub fn skip_until_lam_2(c: u32) -> u8 {
         is_whitespace(c) as u8
     }
 
     /// `skipUntilWsOrDelim._lam_0`: `fun c => c.isWhitespace || c == '(' || c == ')' || c == ':'
     /// || c == '{' || c == '}' || c == '|'`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim._lam_0",
+        boxed
+    )]
     pub fn skip_until_ws_or_delim_lam_0(c: u32) -> u8 {
         (is_whitespace(c)
             || [b'(', b')', b':', b'{', b'}', b'|']
@@ -223,6 +239,7 @@ pub mod aux_lams {
 
     /// `declId._lam_0`: `fun c => c.isWhitespace || c ∈ [',', '}']`, the closure's `true` passed
     /// as `x`.
+    #[lean_obj::lean_export("Lean.Parser.Command.declId._lam_0", boxed)]
     pub fn decl_id_lam_0(x: u8, c: u32) -> u8 {
         if is_whitespace(c) {
             x
@@ -233,6 +250,7 @@ pub mod aux_lams {
 
     /// `versoCommentBody._lam_0`: `(Doc.Parser.documentInfo.collectKinds · |>.insert
     /// Doc.parseFailureKind)`, `collectKinds` captured.
+    #[lean_obj::lean_export("Lean.Parser.Command.versoCommentBody._lam_0")]
     pub fn verso_comment_body_lam_0(
         collect_kinds: lean_obj::Obj,
         x: lean_obj::Obj,
@@ -254,6 +272,7 @@ pub mod aux_lams {
 /// `andthenFn (takeUntilFn pred) (takeWhileFn Char.isWhitespace)` with the default info, as partial
 /// applications of the exported functions (a parser stored in an environment extension is
 /// compacted into .olean snapshots, where a native Rust closure cannot go).
+#[lean_obj::lean_export("_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil")]
 pub fn skip_until(pred: Obj) -> Parser {
     let f = paps::andthen_fn(
         paps::take_until_fn(pred).into_obj(),
@@ -282,7 +301,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_COMMAND_DECLSIG: lean_obj::Obj = "l_Lean_Parser_Command_declSig";
         pub static G_L_LEAN_PARSER_MAXPREC: lean_obj::Obj = "l_Lean_Parser_maxPrec";
     }
-    lean_obj::lean_const! { pub c_l_lean_parser_term_internalsyntax_doskip "Lean.Parser.Term.InternalSyntax.doSkip" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.InternalSyntax.doSkip")] pub c_l_lean_parser_term_internalsyntax_doskip "Lean.Parser.Term.InternalSyntax.doSkip" = {
         let v1493_x_1 = s("skip");
         let v1494_x_1 = ctor(5, [v1493_x_1.clone()], 0).finish();
         let v1494_x_2 = nat(1024);
@@ -294,13 +313,13 @@ pub mod lean_consts {
         let v1494_x_3 = f_l_lean_name_mkstr5(v1491_x_5.clone(), v1491_x_4.clone(), v1491_x_3.clone(), v1491_x_2.clone(), v1491_x_1.clone());
         ctor(3, [v1494_x_3.clone(), v1494_x_2.clone(), v1494_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_term_doublequotedname_formatter_closed_3_boxed_const_1 "Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1")] pub c_l_lean_parser_term_doublequotedname_formatter_closed_3_boxed_const_1 "Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1" = {
         let x_1 = 96u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1" = { let x_1 = 125u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_parser_command_declid_lam_0_closed_1_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1" = { let x_1 = 44u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_parser_command_internalsyntax_end_local_scope "Lean.Parser.Command.InternalSyntax.end_local_scope" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1")] pub c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1" = { let x_1 = 125u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1")] pub c_l_lean_parser_command_declid_lam_0_closed_1_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1" = { let x_1 = 44u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.end_local_scope")] pub c_l_lean_parser_command_internalsyntax_end_local_scope "Lean.Parser.Command.InternalSyntax.end_local_scope" = {
         let v1310_x_1 = s("num");
         let v1311_x_1 = f_l_lean_name_mkstr1(v1310_x_1.clone());
         let v1312_x_1 = ctor(0, [v1311_x_1.clone()], 0).finish();
@@ -319,7 +338,7 @@ pub mod lean_consts {
         ctor(3, [v1304_x_3.clone(), v1304_x_2.clone(), v1304_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1 "Lean.Parser.Command.InternalSyntax.end_local_scope._closed_1" = { s("end_local_scope") } }
-    lean_obj::lean_const! { pub c_l_lean_prettyprinter_delaborator_declsigwithid "Lean.PrettyPrinter.Delaborator.declSigWithId" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.declSigWithId")] pub c_l_lean_prettyprinter_delaborator_declsigwithid "Lean.PrettyPrinter.Delaborator.declSigWithId" = {
         let v1626_x_1 = G_L_LEAN_PARSER_COMMAND_DECLSIG.get().clone();
         let v1625_x_1 = G_L_LEAN_PARSER_MAXPREC.get().clone();
         let v1626_x_2 = f_l_lean_parser_termparser(v1625_x_1.clone());

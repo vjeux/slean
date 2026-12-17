@@ -182,6 +182,7 @@ pub fn solver_extension_mark_term(
 }
 
 /// `SolverExtension.getTerm ext e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.getTerm", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn solver_extension_get_term(ext: &SolverExtension<lean_obj::Obj>, e: &ENode) -> LOption<Expr> {
     let id = ext.id();
     let mut t = e.s_terms();
@@ -223,17 +224,20 @@ pub fn solver_extension_has_term_at_root(
 }
 
 /// `isSameSolverTerms a b`: pointer equality.
+#[lean_obj::lean_export("Lean.Meta.Grind.isSameSolverTerms", boxed)]
 pub fn is_same_solver_terms(a: &SolverTerms, b: &SolverTerms) -> bool {
     a.ptr_eq(b)
 }
 
 /// `SolverExtension.markTerm`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.markTerm", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<lean_obj::Obj>, e: Expr) -> Res<()> {
     // `solver_extension_mark_term` dispatches to v4.37's port (`if_ge_4_37!`).
     solver_extension_mark_term(g, &ext, e)
 }
 
 /// `SolverExtension.hasTermAtRoot`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.hasTermAtRoot", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_has_term_at_root(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
@@ -243,11 +247,16 @@ pub fn entry_has_term_at_root(
 }
 
 /// `pushSolverDiseqOf`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.pushSolverDiseqOf",
+    boxed
+)]
 pub fn entry_push_solver_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
     push_solver_diseq_of(g, &id, &lhs, &rhs)
 }
 
 /// `SolverExtension.getState ext` (`ext.getStateCore (← get)`): the solver's state in the goal.
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.getState", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn solver_extension_get_state(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
@@ -276,6 +285,7 @@ pub fn solver_extension_modify_state(
 }
 
 /// `SolverExtension.modifyStateImpl`'s C entry signature (`f` a Lean function).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.modifyStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_solver_extension_modify_state(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
@@ -289,6 +299,7 @@ pub fn entry_solver_extension_modify_state(
 }
 
 /// `Methods.toMethodsRef m` (`Types.lean`): the same object (`unsafeCast`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Methods.toMethodsRef", boxed)]
 pub fn methods_to_methods_ref(
     m: &lean_types::lean::meta::tactic::grind::types::Methods,
 ) -> lean_obj::Obj {
@@ -297,6 +308,7 @@ pub fn methods_to_methods_ref(
 
 /// `SolverExtension.getStateCoreImpl ext goal` (`IO`): `goal.sstates[ext.id]!` (out of range,
 /// Lean's panic and the default state).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.getStateCoreImpl", erased = [0], io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_solver_extension_get_state_core(
     ext: &SolverExtension<lean_obj::Obj>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,

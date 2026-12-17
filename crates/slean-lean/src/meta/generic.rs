@@ -151,6 +151,7 @@ fn with_local_decl_kind(
 }
 
 /// `withLCtx lctx localInsts x`.
+#[lean_obj::lean_export("Lean.Meta.withLCtx", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
 pub fn with_lctx(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -174,6 +175,7 @@ pub fn with_lctx(
 }
 
 /// `withLCtx' lctx x`: only the local context replaced.
+#[lean_obj::lean_export("Lean.Meta.withLCtx'", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_lctx_prime(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -190,6 +192,7 @@ pub fn with_lctx_prime(
 }
 
 /// `withMCtx mctx x`.
+#[lean_obj::lean_export("Lean.Meta.withMCtx", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_mctx(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -206,6 +209,7 @@ pub fn with_mctx(
 }
 
 /// `withNewMCtxDepth k allowLevelAssignments`.
+#[lean_obj::lean_export("Lean.Meta.withNewMCtxDepth", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5), red_arg_boxed)]
 pub fn with_new_mctx_depth(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -222,6 +226,7 @@ pub fn with_new_mctx_depth(
 }
 
 /// `withLocalInstances decls x`.
+#[lean_obj::lean_export("Lean.Meta.withLocalInstances", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_local_instances(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -244,6 +249,7 @@ pub fn with_local_instances(
 }
 
 /// `Meta.withIncRecDepth x`.
+#[lean_obj::lean_export("Lean.Meta.withIncRecDepth", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_inc_rec_depth(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -255,6 +261,7 @@ pub fn with_inc_rec_depth(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Ob
 }
 
 /// `mvarId.withContext x`.
+#[lean_obj::lean_export("Lean.MVarId.withContext", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn mvar_id_with_context(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -273,6 +280,7 @@ pub fn mvar_id_with_context(
 }
 
 /// `withNewLocalInstance className fvar x`.
+#[lean_obj::lean_export("Lean.Meta.withNewLocalInstance", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
 pub fn with_new_local_instance(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -296,6 +304,7 @@ pub fn with_new_local_instance(
 }
 
 /// `withNewLocalInstances fvars j x`.
+#[lean_obj::lean_export("Lean.Meta.withNewLocalInstances", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
 pub fn with_new_local_instances(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -324,6 +333,7 @@ pub fn with_new_local_instances(
 
 /// `withLocalDecl name bi type k kind`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withLocalDecl", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7, x8), red_arg_boxed, repr(x5 = u8, x8 = u8))]
 pub fn with_local_decl(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -354,6 +364,7 @@ pub fn with_local_decl(
 }
 
 /// `withLocalDeclD name type k` (`withLocalDecl name .default type k`).
+#[lean_obj::lean_export("Lean.Meta.withLocalDeclD", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
 pub fn with_local_decl_d(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -374,6 +385,7 @@ pub fn with_local_decl_d(
 
 /// `withLetDecl name type val k nondep kind`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withLetDecl", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7, x8, x9), red_arg_boxed, repr(x9 = u8))]
 pub fn with_let_decl(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -442,6 +454,7 @@ pub(crate) fn with_config_mod<R>(
 }
 
 /// `withTransparency mode x`.
+#[lean_obj::lean_export("Lean.Meta.withTransparency", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5), red_arg_boxed, repr(x4 = u8))]
 pub fn with_transparency(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -458,6 +471,7 @@ pub fn with_transparency(
 }
 
 /// `withDefault x`.
+#[lean_obj::lean_export("Lean.Meta.withDefault", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_default(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     with_transparency(
         ctl,
@@ -468,6 +482,7 @@ pub fn with_default(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> 
 }
 
 /// `withReducible x`.
+#[lean_obj::lean_export("Lean.Meta.withReducible", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_reducible(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     with_transparency(
         ctl,
@@ -478,6 +493,7 @@ pub fn with_reducible(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -
 }
 
 /// `withReducibleAndInstances x`.
+#[lean_obj::lean_export("Lean.Meta.withReducibleAndInstances", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_reducible_and_instances(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -492,6 +508,7 @@ pub fn with_reducible_and_instances(
 }
 
 /// `withImplicit x`.
+#[lean_obj::lean_export("Lean.Meta.withImplicit", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_implicit(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     with_transparency(
         ctl,
@@ -502,6 +519,7 @@ pub fn with_implicit(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) ->
 }
 
 /// `withAtLeastTransparency mode x`.
+#[lean_obj::lean_export("Lean.Meta.withAtLeastTransparency", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5), red_arg_boxed, repr(x4 = u8))]
 pub fn with_at_least_transparency(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -518,6 +536,7 @@ pub fn with_at_least_transparency(
 }
 
 /// `withConfig f x` (`f` a Lean `Config → Config`).
+#[lean_obj::lean_export("Lean.Meta.withConfig", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_config(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -536,6 +555,7 @@ pub fn with_config(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: O
 }
 
 /// `withConfigWithKey c x`: `c`'s configuration, its key recomputed.
+#[lean_obj::lean_export("Lean.Meta.withConfigWithKey", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_config_with_key(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -556,6 +576,7 @@ pub fn with_config_with_key(
 }
 
 /// `withoutProofIrrelevance x`.
+#[lean_obj::lean_export("Lean.Meta.withoutProofIrrelevance", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn without_proof_irrelevance(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -570,6 +591,7 @@ pub fn without_proof_irrelevance(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>
 }
 
 /// `withAssignableSyntheticOpaque x`.
+#[lean_obj::lean_export("Lean.Meta.withAssignableSyntheticOpaque", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_assignable_synthetic_opaque(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -588,6 +610,7 @@ pub fn with_assignable_synthetic_opaque(
 }
 
 /// `approxDefEq x`: `foApprox`, `ctxApprox` and `quasiPatternApprox` on.
+#[lean_obj::lean_export("Lean.Meta.approxDefEq", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -610,6 +633,7 @@ pub fn approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) ->
 }
 
 /// `fullApproxDefEq x`: `approxDefEq`'s approximations and `constApprox`.
+#[lean_obj::lean_export("Lean.Meta.fullApproxDefEq", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn full_approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -633,6 +657,7 @@ pub fn full_approx_def_eq(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Ob
 }
 
 /// `withTrackingZetaDelta x`.
+#[lean_obj::lean_export("Lean.Meta.withTrackingZetaDelta", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_tracking_zeta_delta(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -663,6 +688,7 @@ fn keeping_cache(
 }
 
 /// `withFreshCache x`: an empty cache, the old one put back.
+#[lean_obj::lean_export("Lean.Meta.withFreshCache", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_fresh_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -674,6 +700,7 @@ pub fn with_fresh_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj)
 }
 
 /// `savingCache x`: the cache put back.
+#[lean_obj::lean_export("Lean.Meta.savingCache", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn saving_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -685,6 +712,7 @@ pub fn saving_cache(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> 
 }
 
 /// `withCanUnfoldPred p x`.
+#[lean_obj::lean_export("Lean.Meta.withCanUnfoldPred", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_can_unfold_pred(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -709,6 +737,7 @@ pub fn with_can_unfold_pred(
 }
 
 /// `withCanUnfoldAtMatcherPred x`.
+#[lean_obj::lean_export("Lean.Meta.withCanUnfoldAtMatcherPred", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_can_unfold_at_matcher_pred(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -738,6 +767,7 @@ pub fn with_can_unfold_at_matcher_pred(
 }
 
 /// `withIncSynthPending x`.
+#[lean_obj::lean_export("Lean.Meta.withIncSynthPending", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_inc_synth_pending(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -759,6 +789,7 @@ pub fn with_inc_synth_pending(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x
 }
 
 /// `withInTypeClassResolution x`.
+#[lean_obj::lean_export("Lean.Meta.withInTypeClassResolution", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn with_in_type_class_resolution(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -777,6 +808,7 @@ pub fn with_in_type_class_resolution(
 }
 
 /// `mapMetaM f x` with `f` a Lean `∀ {α}, MetaM α → MetaM α`.
+#[lean_obj::lean_export("Lean.Meta.mapMetaM", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn map_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
     let g = Closure::from_fn_with(vec![f, x], 1, |caps, args| {
         let rib = Closure::from_obj(args.into_iter().next().expect("runInBase"));
@@ -806,16 +838,19 @@ fn map_n_meta_m(
 }
 
 /// `map1MetaM f k`.
+#[lean_obj::lean_export("Lean.Meta.map1MetaM", erased = [0, 1, 5], red_arg(x2, x3, x4, x6))]
 pub fn map1_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
     map_n_meta_m(&ctl, &monad, f, k, 1)
 }
 
 /// `map2MetaM f k`.
+#[lean_obj::lean_export("Lean.Meta.map2MetaM", erased = [0, 1, 2, 6], red_arg(x3, x4, x5, x7))]
 pub fn map2_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
     map_n_meta_m(&ctl, &monad, f, k, 2)
 }
 
 /// `map3MetaM f k`.
+#[lean_obj::lean_export("Lean.Meta.map3MetaM", erased = [0, 1, 2, 3, 7], red_arg(x4, x5, x6, x8))]
 pub fn map3_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, k: Obj) -> Obj {
     map_n_meta_m(&ctl, &monad, f, k, 3)
 }
@@ -848,6 +883,7 @@ fn control_at_action(
 }
 
 /// `mapError x f`: `mapErrorImp (runInBase x) f`.
+#[lean_obj::lean_export("Lean.Meta.mapError", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn map_error(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj, f: Obj) -> Obj {
     control_at_action(&ctl, &monad, vec![x], vec![f], |m, xs, caps| {
         crate::meta::scoped::map_error_imp(m, xs[0].clone(), caps[0].clone())
@@ -855,6 +891,7 @@ pub fn map_error(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj, f: Obj
 }
 
 /// `prependError msg x`: `mapError x fun e => m!"{msg}{indentD e}"`.
+#[lean_obj::lean_export("Lean.Meta.prependError", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn prepend_error(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -920,6 +957,7 @@ fn orelse_merge_errors_imp(
 }
 
 /// `orelseMergeErrors x y mergeRef mergeMsg`.
+#[lean_obj::lean_export("Lean.Meta.orelseMergeErrors", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
 pub fn orelse_merge_errors(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -939,6 +977,7 @@ pub fn orelse_merge_errors(
 
 /// `liftMetaM x`: `liftM x` through the `MonadLiftT MetaM m` dictionary (a one-field class,
 /// unboxed to its `monadLift`).
+#[lean_obj::lean_export("Lean.Meta.liftMetaM", erased = [0, 1], red_arg(x2, x3))]
 pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
     Closure::from_obj(lift.into_obj()).apply(vec![Obj::boxed(0), x])
 }
@@ -992,6 +1031,7 @@ fn max_fvars_of(o: &lean_types::Option<Nat>) -> Option<usize> {
 }
 
 /// `forallTelescope type k cleanupAnnotations`.
+#[lean_obj::lean_export("Lean.Meta.forallTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6), red_arg_boxed)]
 pub fn forall_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1011,6 +1051,7 @@ pub fn forall_telescope(
 }
 
 /// `forallTelescopeReducing type k cleanupAnnotations whnfType`.
+#[lean_obj::lean_export("Lean.Meta.forallTelescopeReducing", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7), red_arg_boxed)]
 pub fn forall_telescope_reducing(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1032,6 +1073,7 @@ pub fn forall_telescope_reducing(
 
 /// `forallBoundedTelescope type maxFVars? k cleanupAnnotations whnfType`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.forallBoundedTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn forall_bounded_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1096,6 +1138,7 @@ fn lambda_telescope_with(
 }
 
 /// `lambdaTelescope e k cleanupAnnotations`.
+#[lean_obj::lean_export("Lean.Meta.lambdaTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6), red_arg_boxed)]
 pub fn lambda_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1107,6 +1150,7 @@ pub fn lambda_telescope(
 }
 
 /// `lambdaBoundedTelescope e maxFVars k cleanupAnnotations`.
+#[lean_obj::lean_export("Lean.Meta.lambdaBoundedTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7), red_arg_boxed)]
 pub fn lambda_bounded_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1120,6 +1164,7 @@ pub fn lambda_bounded_telescope(
 }
 
 /// `lambdaLetTelescope e k cleanupAnnotations preserveNondepLet`.
+#[lean_obj::lean_export("Lean.Meta.lambdaLetTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7), red_arg_boxed)]
 pub fn lambda_let_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1144,6 +1189,7 @@ pub fn lambda_let_telescope(
 
 /// `letTelescope e k cleanupAnnotations preserveNondepLet nondepLetOnly`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.letTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn let_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1169,6 +1215,7 @@ pub fn let_telescope(
 
 /// `letBoundedTelescope e maxFVars? k cleanupAnnotations preserveNondepLet nondepLetOnly`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.letBoundedTelescope", erased = [0, 3], boxed, red_arg(x1, x2, x4, x5, x6, x7, x8, x9), red_arg_boxed)]
 pub fn let_bounded_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1263,6 +1310,7 @@ fn replace_fvars_cap(m: &mut MetaM<'_>, caps: &[Obj], b: Expr) -> MetaResult<Exp
 /// `mapLetDecl name type val k nondep kind usedLetOnly`: `withLetDecl` whose continuation
 /// abstracts the new variable out of `k x` with `mkLetFVars`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.mapLetDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10), red_arg_boxed, repr(x9 = u8))]
 pub fn map_let_decl(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1297,6 +1345,7 @@ pub fn map_let_decl(
 /// `mapLetDeclZeta name type rhs k nondep kind`: `withLetDecl` whose continuation replaces the
 /// new variable by `rhs` in `k x`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.mapLetDeclZeta", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9), red_arg_boxed, repr(x9 = u8))]
 pub fn map_let_decl_zeta(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1363,6 +1412,7 @@ fn rebuild_telescope_k(
 
 /// `mapLetTelescope e k cleanupAnnotations preserveNondepLet nondepLetOnly usedLetOnly`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.mapLetTelescope", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9), red_arg_boxed)]
 pub fn map_let_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1388,6 +1438,7 @@ pub fn map_let_telescope(
 
 /// `mapLambdaLetTelescope e k cleanupAnnotations preserveNondepLet usedLetOnly`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.mapLambdaLetTelescope", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn map_lambda_let_telescope(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1450,6 +1501,7 @@ fn map1_meta_m_obj(
 }
 
 /// `withAuxDecl shortDeclName type declName k`.
+#[lean_obj::lean_export("Lean.Meta.withAuxDecl", erased = [0, 3], red_arg(x1, x2, x4, x5, x6, x7))]
 pub fn with_aux_decl(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1480,6 +1532,7 @@ pub fn with_aux_decl(
 }
 
 /// `withExistingLocalDecls decls x`.
+#[lean_obj::lean_export("Lean.Meta.withExistingLocalDecls", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_existing_local_decls(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1506,6 +1559,7 @@ type BinderInfos = lean_obj::LArray<
 >;
 
 /// `withNewBinderInfos bs k`.
+#[lean_obj::lean_export("Lean.Meta.withNewBinderInfos", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_new_binder_infos(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1528,6 +1582,7 @@ pub fn with_new_binder_infos(
 }
 
 /// `withImplicitBinderInfos bs k`: `withNewBinderInfos` with each `bs[i].fvarId!` implicit.
+#[lean_obj::lean_export("Lean.Meta.withImplicitBinderInfos", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_implicit_binder_infos(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1547,6 +1602,7 @@ pub fn with_implicit_binder_infos(
 }
 
 /// `withPrimedNames xs k`.
+#[lean_obj::lean_export("Lean.Meta.withPrimedNames", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_primed_names(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1587,6 +1643,7 @@ type FVarIdSet =
 
 /// `withTrackingZetaDeltaSet s x`: with an empty `s`, tracking off; otherwise a fresh cache,
 /// `zetaDeltaSet := s` and tracking on; `zetaDeltaFVarIds` reset either way.
+#[lean_obj::lean_export("Lean.Meta.withTrackingZetaDeltaSet", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_tracking_zeta_delta_set(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1623,6 +1680,7 @@ pub fn with_tracking_zeta_delta_set(
 
 /// `withZetaDeltaSet s x`: `x` alone when `s` is empty, otherwise a fresh cache and
 /// `zetaDeltaSet := s`.
+#[lean_obj::lean_export("Lean.Meta.withZetaDeltaSet", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn with_zeta_delta_set(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1650,6 +1708,7 @@ pub fn with_zeta_delta_set(
 }
 
 /// `withoutModifyingMCtx x`: the metavariable context and the cache put back whatever happens.
+#[lean_obj::lean_export("Lean.Meta.withoutModifyingMCtx", erased = [0, 3], red_arg(x1, x2, x4))]
 pub fn without_modifying_mctx(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x: Obj) -> Obj {
     map_meta_m(
         &ctl,
@@ -1669,6 +1728,7 @@ pub fn without_modifying_mctx(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, x
 
 /// `withReplaceFVarId fvarId e x` (at `MetaM`): `fvarId` replaced by `e` in the local context
 /// and dropped from the local instances.
+#[lean_obj::lean_export("Lean.Meta.withReplaceFVarId", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_replace_fvar_id(
     m: &mut MetaM<'_>,
     fvar_id: lean_types::lean::expr::FVarId,
@@ -1693,6 +1753,7 @@ pub fn with_replace_fvar_id(
 }
 
 /// `isDefEqNoConstantApprox t s`: `isDefEq t s` under `approxDefEq`.
+#[lean_obj::lean_export("Lean.Meta.isDefEqNoConstantApprox", boxed)]
 pub fn is_def_eq_no_constant_approx(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     use lean_types::lean::meta::basic::ConfigApi as _;
     with_config_mod(
@@ -1709,6 +1770,7 @@ pub fn is_def_eq_no_constant_approx(m: &mut MetaM<'_>, t: Expr, s: Expr) -> Meta
 /// `withErasedFVars fvarIds k`: `withLCtx` on the context without `fvarIds` (read with the
 /// `MonadLCtx` dictionary) and the local instances without them (`getLocalInstances`, lifted).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withErasedFVars", erased = [0, 3], red_arg(x1, x2, x4, x5, x6, x7))]
 pub fn with_erased_fvars(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1852,6 +1914,7 @@ fn with_local_decls_loop(
 
 /// `withLocalDecls declInfos k kind`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withLocalDecls", erased = [0, 3], boxed, red_arg(x1, x2, x5, x6, x7), red_arg_boxed, repr(x7 = u8))]
 pub fn with_local_decls(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1865,6 +1928,7 @@ pub fn with_local_decls(
 
 /// `withLocalDeclsD declInfos k kind`: `withLocalDecls` with default binders.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withLocalDeclsD", erased = [0, 3], boxed, red_arg(x1, x2, x5, x6, x7), red_arg_boxed, repr(x7 = u8))]
 pub fn with_local_decls_d(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1894,6 +1958,7 @@ pub fn with_local_decls_d(
 
 /// `withLocalDeclsDND declInfos k kind`: `withLocalDeclsD` with constant types (`pure`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.withLocalDeclsDND", erased = [0, 3], boxed, red_arg(x1, x2, x5, x6, x7), red_arg_boxed, repr(x7 = u8))]
 pub fn with_local_decls_dnd(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -1956,6 +2021,7 @@ fn freshen_user_names_since_idx(
 
 /// `mvarId.freshenLCtxUserNamesSinceIdx idx`, through the `Monad`, `MonadMCtx` and `MonadLiftT
 /// MetaM` dictionaries.
+#[lean_obj::lean_export("Lean.MVarId.freshenLCtxUserNamesSinceIdx", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn freshen_lctx_user_names_since_idx(
     monad: Monad<Obj>,
     mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
@@ -2044,6 +2110,7 @@ pub fn freshen_lctx_user_names_since_idx(
 /// `withInstancesTypeCheckNote e x`: `x` with the lazy note appended to its error messages
 /// (`Meta.mapError`). The note is empty when `e` type-checks at `.implicit` transparency;
 /// otherwise it gives the type-check error.
+#[lean_obj::lean_export("Lean.Meta.withInstancesTypeCheckNote", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn with_instances_type_check_note(
     ctl: MonadControlT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -2106,6 +2173,7 @@ fn default_instances_state(
 
 /// `getDefaultInstancesPriorities`: `return (defaultInstanceExtension.getState (← getEnv))
 /// .priorities` through the `Monad` and `MonadEnv` dictionaries.
+#[lean_obj::lean_export("Lean.Meta.getDefaultInstancesPriorities", erased = [0], red_arg(x1, x2))]
 pub fn get_default_instances_priorities(
     monad: Monad<Obj>,
     env_inst: lean_types::lean::environment::MonadEnv<Obj>,
@@ -2124,6 +2192,7 @@ pub fn get_default_instances_priorities(
 
 /// `getDefaultInstances className`: the class's default instances (none when absent); while
 /// exporting, only those whose instance is in the environment.
+#[lean_obj::lean_export("Lean.Meta.getDefaultInstances", erased = [0], red_arg(x1, x2, x3))]
 pub fn get_default_instances(
     monad: Monad<Obj>,
     env_inst: lean_types::lean::environment::MonadEnv<Obj>,
@@ -2169,6 +2238,7 @@ pub fn get_default_instances(
 
 /// `Instances.erase d declName`: Lean's error unless `declName` is an instance, then
 /// `d.eraseCore declName`.
+#[lean_obj::lean_export("Lean.Meta.Instances.erase", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn instances_erase(
     monad: Monad<Obj>,
     err: lean_types::lean::exception::MonadError<Obj>,
@@ -2197,6 +2267,7 @@ pub fn instances_erase(
 
 /// `Meta.forEachSorryM e fn`: Lean's `forEachExpr'` (ForEachExpr is not swapped) visiting `e`,
 /// with `fn` on each sorry (`getSorry?`) and no descent below it.
+#[lean_obj::lean_export("Lean.Meta.forEachSorryM", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn for_each_sorry_m(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2222,6 +2293,7 @@ pub fn for_each_sorry_m(
 }
 
 /// `decl.forEachSorryM fn`: `decl.forExprM (Meta.forEachSorryM · fn)`.
+#[lean_obj::lean_export("Lean.Declaration.forEachSorryM", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn declaration_for_each_sorry_m(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2311,6 +2383,7 @@ pub fn declaration_for_expr_m(
 
 /// `forEachExpr e f` (Meta/ForEachExpr.lean:76): `forEachExpr' e fun e => do f e; return true`,
 /// generic over the monad's dictionaries.
+#[lean_obj::lean_export("Lean.Meta.forEachExpr", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn for_each_expr(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2346,6 +2419,7 @@ pub(crate) fn meta_action(
 /// `postprocessType`, then `mkAuxTheorem (cache := cache && !proof.hasSorry) type proof
 /// (zetaDelta := true)` (lifted).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.abstractProof", erased = [0], boxed, red_arg(x1, x2, x3, x5, x6, x7, x8), red_arg_boxed)]
 pub fn abstract_proof(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -2539,6 +2613,7 @@ crate::static_name! {
 /// the value instantiated and applied to `params` (each checked by defeq when the levels were
 /// not given; `none` at a non-lambda), then `go?` over the field lambdas.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.instantiateStructDefaultValueFn?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x6, x7, x8, x9))]
 pub fn instantiate_struct_default_value_fn_q(
     monad: Monad<Obj>,
     env_inst: lean_types::lean::environment::MonadEnv<Obj>,
@@ -2641,6 +2716,7 @@ type DChild = lean_types::Prod<DKey, DTrie>;
 /// `Trie.foldM initialKeys f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
 /// chain's child under its key, or a node's values in order (`Array.foldlM`, `f s keys v`) and
 /// then its children's, each under its key.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn trie_fold_m(
     monad: Monad<Obj>,
     keys: lean_obj::LArray<DKey>,
@@ -2756,6 +2832,7 @@ fn fold_m_children(
 
 /// `Trie.foldValuesM f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
 /// chain's child, or a node's values in order (`Array.foldlM`) and then its children's.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldValuesM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj {
     fold_values_trie(&monad, &f, init, t)
 }
@@ -2873,6 +2950,7 @@ fn trie_is_empty_node(t: &DTrie) -> bool {
 /// `Trie.mapArraysM t f` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a chain's
 /// values are `f #[]` and its child is mapped (dropped when it becomes an empty node); a node's
 /// values are `f vs` and its children are mapped in order (`filterMapM`), empty ones dropped.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mapArraysM", erased = [0, 2, 3], red_arg(x1, x4, x5))]
 pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
     map_arrays_trie(&monad, &f, t)
 }
@@ -3010,6 +3088,7 @@ type FeRef = lean_types::init::system::st::Ref<Obj, FeCache>;
 
 /// `forEachExpr' input fn` (Lean.Meta.ForEachExpr), through the caller's dictionaries: a fresh
 /// expression cache, then `visit input`.
+#[lean_obj::lean_export("Lean.Meta.forEachExpr'", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn for_each_expr_prime(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -3298,6 +3377,7 @@ fn vs_coord(ctx: &VsCtx, i: usize) -> Option<Nat> {
 /// `viewSubexpr visit p root` (Lean.Meta.ExprLens), through the caller's dictionaries:
 /// `viewAux visit #[] p.toArray.toList root`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.viewSubexpr", erased = [0, 5], boxed, red_arg(x1, x2, x3, x4, x6, x7 borrowed, x8), red_arg_boxed)]
 pub fn view_subexpr(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -3322,6 +3402,7 @@ pub fn view_subexpr(
 /// [`view_subexpr`]'s walk from the given coordinates and free variables (inlined user code, such
 /// as `viewSubexpr`'s, calls it by name).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux", erased = [0, 5], red_arg(x1, x2, x3, x4, x6, x7, x8, x9))]
 pub fn view_aux(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -3528,14 +3609,16 @@ pub mod lean_consts {
         fn f_l_private_lean_meta_basic_0_lean_meta_config_tokey(a0: &lean_obj::Obj) -> u64 = "l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey";
     }
     /// `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`
+    #[lean_obj::lean_export("Lean.Meta.CanUnfoldPredicateConfig.atMatcher")]
     pub fn c_l_lean_meta_canunfoldpredicateconfig_atmatcher() -> u8 {
         1u8
     }
     /// `Lean.Meta.CanUnfoldPredicateConfig.default`
+    #[lean_obj::lean_export("Lean.Meta.CanUnfoldPredicateConfig.default")]
     pub fn c_l_lean_meta_canunfoldpredicateconfig_default() -> u8 {
         0u8
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24")] pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
         let v987_x_1 = s("FunInfo");
         let v987_x_2 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
         let v987_x_3 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
@@ -3551,16 +3634,16 @@ pub mod lean_consts {
         let x_5 = 0u8;
         ctor(0, [], 20).u8(0, x_5).u8(1, x_5).u8(2, x_5).u8(3, x_5).u8(4, x_5).u8(5, x_4).u8(6, x_4).u8(7, x_5).u8(8, x_4).u8(9, x_3).u8(10, x_2).u8(11, x_4).u8(12, x_4).u8(13, x_4).u8(14, x_1).u8(15, x_4).u8(16, x_4).u8(17, x_4).u8(18, x_4).u8(19, x_5).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey")] pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey._private_1")] pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1 "Lean.Meta.instInhabitedConfigWithKey._private_1._closed_1" = {
         let v988_x_1 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
         let x_1 = f_l_private_lean_meta_basic_0_lean_meta_config_tokey(&v988_x_1);
         let x_2 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
         ctor(0, [x_2.clone()], 8).u64(0, x_1).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_insttypenamefuninfo "Lean.Meta.instTypeNameFunInfo" = { c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24() } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instTypeNameFunInfo")] pub c_l_lean_meta_insttypenamefuninfo "Lean.Meta.instTypeNameFunInfo" = { c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13")] pub c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13" = {
         let v2118_x_1 = s("RealizeValueResult");
         let v2116_x_1 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
         let v2115_x_1 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();

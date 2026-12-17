@@ -43,6 +43,7 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool, seen: &mut PtrMap<Expr, ()>
 
 /// `recArgHasLooseBVarsAt recFnName recArgPos e`: whether `e` contains an application
 /// `recFnName .. t ..` whose recursive argument `t` (at `recArgPos`) has loose bound variables.
+#[lean_obj::lean_export("Lean.Elab.Structural.recArgHasLooseBVarsAt", boxed)]
 pub fn rec_arg_has_loose_bvars_at(rec_fn_name: Name, rec_arg_pos: Nat, e: &Expr) -> bool {
     let p = |e: &Expr| {
         if !crate::data::vocab::expr::is_app_of(e, &rec_fn_name) {
@@ -58,6 +59,7 @@ pub fn rec_arg_has_loose_bvars_at(rec_fn_name: Name, rec_arg_pos: Nat, e: &Expr)
 }
 
 /// `Positions.numIndices positions`: the number of indices in all groups.
+#[lean_obj::lean_export("Lean.Elab.Structural.Positions.numIndices", boxed)]
 pub fn positions_num_indices(positions: &LArray<LArray<Nat>>) -> Nat {
     positions.iter().fold(Nat::from_u64(0), |s, poss| {
         s.add(&Nat::from_u64(poss.len() as u64))
@@ -85,6 +87,7 @@ fn panic_at<T: lean_obj::Value>(
 /// `Positions.groupAndSort f xs ys`: for each `y` of `ys`, the indices of the `xs` whose `f` is
 /// `y` (decided by the `DecidableEq` instance), with the original's sanity check that this is a
 /// grouped permutation of all indices (a panic and `#[]` otherwise).
+#[lean_obj::lean_export("Lean.Elab.Structural.Positions.groupAndSort", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn positions_group_and_sort(
     inst_inhabited: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
     inst_dec_eq: lean_obj::Obj,
@@ -138,6 +141,7 @@ pub fn positions_group_and_sort(
 /// `Positions.mapMwith f positions ys xs`: `f y` on the `xs` at `y`'s positions, for each `y` of
 /// `ys` (`zipWithM` in the given monad), with the original's sanity checks (a panic and
 /// `pure #[]` otherwise).
+#[lean_obj::lean_export("Lean.Elab.Structural.Positions.mapMwith", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7, x8, x9))]
 pub fn positions_map_m_with(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_inhabited: lean_types::init::prelude::Inhabited<lean_obj::Obj>,

@@ -1301,26 +1301,31 @@ pub fn unsat_proof_to_expr_proof_core(m: &mut LinearProofM<'_>, h: &UnsatProof) 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `IneqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.toExprProof", boxed)]
 pub fn entry_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: IneqCnstr) -> Res<Expr> {
     ineq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `DiseqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.toExprProof", boxed)]
 pub fn entry_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: DiseqCnstr) -> Res<Expr> {
     diseq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `EqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.EqCnstr.toExprProof", boxed)]
 pub fn entry_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: EqCnstr) -> Res<Expr> {
     eq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `UnsatProof.toExprProofCore`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProofCore", boxed)]
 pub fn entry_unsat_proof_to_expr_proof_core(m: &mut LinearProofM<'_>, h: UnsatProof) -> Res<Expr> {
     unsat_proof_to_expr_proof_core(m, &h)
 }
 
 /// `RingIneqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.RingIneqCnstr.toExprProof", boxed)]
 pub fn entry_ring_ineq_cnstr_to_expr_proof(
     m: &mut LinearProofM<'_>,
     c: RingIneqCnstr,
@@ -1329,11 +1334,13 @@ pub fn entry_ring_ineq_cnstr_to_expr_proof(
 }
 
 /// `RingEqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.RingEqCnstr.toExprProof", boxed)]
 pub fn entry_ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: RingEqCnstr) -> Res<Expr> {
     ring_eq_cnstr_to_expr_proof(m, &c)
 }
 
 /// `RingDiseqCnstr.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.RingDiseqCnstr.toExprProof", boxed)]
 pub fn entry_ring_diseq_cnstr_to_expr_proof(
     m: &mut LinearProofM<'_>,
     c: RingDiseqCnstr,
@@ -1636,6 +1643,7 @@ pub fn unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Res<Expr
 }
 
 /// `setInconsistent h`: the conflict recorded while case splits are active, else the goal closed.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.setInconsistent", boxed)]
 pub fn set_inconsistent(m: &mut LinearM<'_>, h: UnsatProof) -> Res<()> {
     if lm::get_struct(m)?.case_splits() {
         lm::modify_struct_with(m, move |s| s.with_conflict_q(LOption::some(h)));
@@ -1647,6 +1655,7 @@ pub fn set_inconsistent(m: &mut LinearM<'_>, h: UnsatProof) -> Res<()> {
 }
 
 /// `propagateImpEq c`: `x - y = 0` turned into the equality `a = b` of the variables' terms.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.propagateImpEq", boxed)]
 pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
     use lean_types::init::grind::ordered::linarith::PolyView;
     let p = c.p().clone();
@@ -1824,6 +1833,7 @@ pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::exp
 }
 
 /// `UnsatProof.toExprProof`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProof", boxed)]
 pub fn entry_unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Res<Expr> {
     unsat_proof_to_expr_proof(m, h)
 }
@@ -1842,17 +1852,20 @@ pub fn to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Re
 }
 
 /// `toContextExpr`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.toContextExpr", boxed)]
 pub fn entry_to_context_expr(m: &mut LinearM<'_>, vars: lean_obj::LArray<Expr>) -> Res<Expr> {
     let vars = &vars;
     to_context_expr(m, vars)
 }
 
 /// `mkVarDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkVarDecl", boxed)]
 pub fn entry_mk_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
     mk_var_decl(m, &x)
 }
 
 /// `mkPolyDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkPolyDecl", boxed)]
 pub fn entry_mk_poly_decl(
     m: &mut LinearProofM<'_>,
     p: lean_types::init::grind::ordered::linarith::Poly,
@@ -1861,11 +1874,13 @@ pub fn entry_mk_poly_decl(
 }
 
 /// `mkExprDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkExprDecl", boxed)]
 pub fn entry_mk_expr_decl(m: &mut LinearProofM<'_>, e: LinExpr) -> Res<Expr> {
     mk_expr_decl(m, &e)
 }
 
 /// `mkRingPolyDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkRingPolyDecl", boxed)]
 pub fn entry_mk_ring_poly_decl(
     m: &mut LinearProofM<'_>,
     p: lean_types::init::grind::ring::comm_solver::Poly,
@@ -1874,6 +1889,7 @@ pub fn entry_mk_ring_poly_decl(
 }
 
 /// `mkRingExprDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkRingExprDecl", boxed)]
 pub fn entry_mk_ring_expr_decl(
     m: &mut LinearProofM<'_>,
     e: lean_types::init::grind::ring::comm_solver::Expr,
@@ -1882,6 +1898,7 @@ pub fn entry_mk_ring_expr_decl(
 }
 
 /// `mkRingVarDecl`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkRingVarDecl", boxed)]
 pub fn entry_mk_ring_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
     mk_ring_var_decl(m, &x)
 }
@@ -1901,6 +1918,7 @@ type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
 
 /// `IneqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables
 /// read, the state threaded).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.collectDecVars", boxed)]
 pub fn entry_ineq_collect_dec_vars(
     c: IneqCnstr,
     _dec_vars: &DecVarSet,
@@ -1912,6 +1930,7 @@ pub fn entry_ineq_collect_dec_vars(
 }
 
 /// `DiseqCnstr.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.collectDecVars", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
 pub fn entry_diseq_collect_dec_vars(
     c: &DiseqCnstr,
     _dec_vars: &DecVarSet,
@@ -1923,6 +1942,7 @@ pub fn entry_diseq_collect_dec_vars(
 }
 
 /// `EqCnstr.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.EqCnstr.collectDecVars", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
 pub fn entry_eq_collect_dec_vars(
     c: &EqCnstr,
     _dec_vars: &DecVarSet,
@@ -1934,6 +1954,7 @@ pub fn entry_eq_collect_dec_vars(
 }
 
 /// `UnsatProof.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.UnsatProof.collectDecVars", boxed)]
 pub fn entry_unsat_proof_collect_dec_vars(
     h: UnsatProof,
     _dec_vars: &DecVarSet,
@@ -1948,11 +1969,13 @@ pub fn entry_unsat_proof_collect_dec_vars(
 }
 
 /// `getContext` (private abbrev)'s C entry signature: the variable context.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getContext", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_get_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
     Ok(ctx(m))
 }
 
 /// `getRingContext` (private abbrev)'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getRingContext", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_get_ring_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
     Ok(ring_ctx(m))
 }
@@ -1961,6 +1984,7 @@ pub fn entry_get_ring_context(m: &mut LinearProofM<'_>) -> Res<Expr> {
 /// with `toExpr` applied as a closure (the key's `Hashable`/`BEq` instances are not used: the map
 /// is read in its own order).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.mkLetOfMap", erased = [0], boxed, red_arg(x3, x4 borrowed, x5, x6, x7), red_arg_boxed)]
 pub fn entry_mk_let_of_map(
     _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
     _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,

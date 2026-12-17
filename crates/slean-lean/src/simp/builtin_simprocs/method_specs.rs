@@ -97,6 +97,7 @@ pub fn reduce_ord(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs.0.reduceMethod", monad = MetaSimpM, boxed)]
     pub fn reduce_method(m: &mut SimpM<'_>, op_name: LString, e: Expr) -> R<Step> {
         super::reduce_method(m, op_name.as_str(), &e)
     }
@@ -106,6 +107,7 @@ pub mod exports {
         keys = "c:BEq.beq:4 * * * *",
         sets = ""
     )]
+    #[lean_obj::lean_export("reduceBEq", monad = MetaSimpM, boxed)]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         super::reduce_beq(m, &e)
     }
@@ -115,6 +117,7 @@ pub mod exports {
         keys = "c:Ord.compare:4 * * * *",
         sets = ""
     )]
+    #[lean_obj::lean_export("reduceOrd", monad = MetaSimpM, boxed)]
     pub fn reduce_ord(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         super::reduce_ord(m, &e)
     }

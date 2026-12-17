@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_client_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonClientInfo_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonClientInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonClientInfo")]
 pub fn lean_lsp_inst_from_json_client_info() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::ClientInfo> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::ClientInfo> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::init_shutdown::ClientInfo>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_client_info_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_client_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonClientInfo_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonClientInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonClientInfo")]
 pub fn lean_lsp_inst_to_json_client_info() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::ClientInfo> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::ClientInfo> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::init_shutdown::ClientInfo>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_client_info_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_initialize_result_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInitializeResult_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonInitializeResult`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonInitializeResult")]
 pub fn lean_lsp_inst_from_json_initialize_result() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::InitializeResult> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::InitializeResult> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::init_shutdown::InitializeResult>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_initialize_result_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_initialize_result_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInitializeResult_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonInitializeResult`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializeResult")]
 pub fn lean_lsp_inst_to_json_initialize_result() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::InitializeResult> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::InitializeResult> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::init_shutdown::InitializeResult>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_initialize_result_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_server_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonServerInfo_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonServerInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonServerInfo")]
 pub fn lean_lsp_inst_from_json_server_info() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::ServerInfo> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::init_shutdown::ServerInfo> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::init_shutdown::ServerInfo>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_server_info_closure()))
@@ -58,15 +63,21 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_server_info_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonServerInfo_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonServerInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonServerInfo")]
 pub fn lean_lsp_inst_to_json_server_info() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::ServerInfo> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::init_shutdown::ServerInfo> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::init_shutdown::ServerInfo>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_server_info_closure()))
 }
 /// `Lean.Lsp.instFromJsonInitializationOptions`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonInitializationOptions")]
 pub fn lean_lsp_inst_from_json_initialization_options() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONINITIALIZATIONOPTIONS.get().clone()
 }
 /// `Lean.Lsp.instFromJsonInitializationOptions.fromJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInitializationOptions.fromJson",
+    types(x0 = "lean_types::lean::data::json::basic::Json")
+)]
 pub fn lean_lsp_inst_from_json_initialization_options_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONINITIALIZATIONOPTIONS_TOJSON___CLOSED__0.get().clone();
@@ -151,10 +162,15 @@ pub fn lean_lsp_inst_from_json_initialization_options_from_json<A1: lean_obj::Va
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instFromJsonLogConfig`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonLogConfig")]
 pub fn lean_lsp_inst_from_json_log_config() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG.get().clone()
 }
 /// `Lean.Lsp.instFromJsonLogConfig.fromJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonLogConfig.fromJson",
+    types(x0 = "lean_types::lean::data::json::basic::Json")
+)]
 pub fn lean_lsp_inst_from_json_log_config_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG_FROMJSON___CLOSED__0.get().clone();
@@ -240,10 +256,15 @@ pub fn lean_lsp_inst_from_json_log_config_from_json<A1: lean_obj::Value>(x_1: A1
         "a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonInitializationOptions`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializationOptions")]
 pub fn lean_lsp_inst_to_json_initialization_options() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONINITIALIZATIONOPTIONS.get().clone()
 }
 /// `Lean.Lsp.instToJsonInitializationOptions.toJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInitializationOptions.toJson",
+    types(x0 = "lean_types::lean::data::lsp::init_shutdown::InitializationOptions")
+)]
 pub fn lean_lsp_inst_to_json_initialization_options_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -308,10 +329,15 @@ pub fn lean_lsp_inst_to_json_initialization_options_to_json<A1: lean_obj::Value>
         x_17) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonInitializeParams`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializeParams")]
 pub fn lean_lsp_inst_to_json_initialize_params() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONINITIALIZEPARAMS.get().clone()
 }
 /// `Lean.Lsp.instToJsonInitializeParams.toJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInitializeParams.toJson",
+    types(x0 = "lean_types::lean::data::lsp::init_shutdown::InitializeParams")
+)]
 pub fn lean_lsp_inst_to_json_initialize_params_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -429,10 +455,15 @@ pub fn lean_lsp_inst_to_json_initialize_params_to_json<A1: lean_obj::Value>(x_1:
         jp_1(x_40.clone()) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonLogConfig`, from its IR.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonLogConfig")]
 pub fn lean_lsp_inst_to_json_log_config() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONLOGCONFIG.get().clone()
 }
 /// `Lean.Lsp.instToJsonLogConfig.toJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonLogConfig.toJson",
+    types(x0 = "lean_types::lean::data::lsp::init_shutdown::LogConfig")
+)]
 pub fn lean_lsp_inst_to_json_log_config_to_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -551,6 +582,10 @@ pub fn lean_lsp_inst_to_json_log_config_to_json<A1: lean_obj::Value>(x_1: A1) ->
     x_17
 }
 /// `Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonInitializeParams.toJson.spec_3.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonInitializeParams.toJson.spec_3.spec_3",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_initialize_params_to_json_spec_3_spec_3<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -576,6 +611,10 @@ pub fn lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_initialize_p
     x_5
 }
 /// `Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -657,6 +696,10 @@ pub fn lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_j
         x_22 } } } }
 }
 /// `Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_json_opt_at_lean_lsp_inst_to_json_log_config_to_json_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -683,6 +726,11 @@ pub fn std_dhash_map_internal_assoc_list_foldl_m_at_lean_json_opt_at_lean_lsp_in
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_3",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_json_opt_at_lean_lsp_inst_to_json_log_config_to_json_spec_1_spec_3<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> lean_obj::Obj {
@@ -733,6 +781,11 @@ pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_json_op
         x_10 } 1 => {  x_4 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonLogConfig.toJson.spec_1.spec_1",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_json_opt_at_lean_lsp_inst_to_json_log_config_to_json_spec_1_spec_1<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -768,6 +821,10 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_json_opt_a
         x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonClientInfo.toJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonClientInfo.toJson.spec_1",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_json_client_info_to_json_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -820,6 +877,10 @@ pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_js
         "a constructor the case lists") }
 }
 /// `Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_raw_insert_if_new_at_std_dhash_map_internal_raw_const_insert_many_if_new_unit_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_4_spec_5_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -931,6 +992,11 @@ pub fn std_dhash_map_internal_raw_insert_if_new_at_std_dhash_map_internal_raw_co
         "a constructor the case lists") } } 1 => {  x_1 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_6",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_for_in_unsafe_loop_at_std_dhash_map_internal_raw_const_insert_many_if_new_unit_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_4_spec_6<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> lean_obj::Obj {
@@ -979,6 +1045,11 @@ pub fn _private_init_data_array_basic_0_array_for_in_unsafe_loop_at_std_dhash_ma
         x_11 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonInitializeParams.toJson.spec_3.spec_3.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonInitializeParams.toJson.spec_3.spec_3.spec_4",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_initialize_params_to_json_spec_3_spec_3_spec_4<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -1014,6 +1085,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_3",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_3<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -1068,6 +1144,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_option_fro
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DHashMap.Internal.AssocList.contains._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_6._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.contains._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_6._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_contains_at_std_dhash_map_internal_raw_insert_if_new_at_std_dhash_map_internal_raw_const_insert_many_if_new_unit_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_4_spec_5_spec_6_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -1117,6 +1198,10 @@ pub fn std_dhash_map_internal_assoc_list_contains_at_std_dhash_map_internal_raw_
         "a constructor the case lists") }
 }
 /// `_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_7.spec_8._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_7.spec_8._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn _private_std_data_dhash_map_internal_defs_0_std_dhash_map_internal_raw_expand_go_at_std_dhash_map_internal_raw_expand_at_std_dhash_map_internal_raw_insert_if_new_at_std_dhash_map_internal_raw_const_insert_many_if_new_unit_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_4_spec_5_spec_7_spec_8_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1189,6 +1274,10 @@ pub fn _private_std_data_dhash_map_internal_defs_0_std_dhash_map_internal_raw_ex
         x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DHashMap.Internal.AssocList.foldlM._at_._private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_7.spec_8.spec_10._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.foldlM._at_._private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insertIfNew._at_.Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonLogConfig.fromJson.spec_1.spec_2.spec_4.spec_5.spec_7.spec_8.spec_10._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_foldl_m_at_private_std_data_dhash_map_internal_defs_0_std_dhash_map_internal_raw_expand_go_at_std_dhash_map_internal_raw_expand_at_std_dhash_map_internal_raw_insert_if_new_at_std_dhash_map_internal_raw_const_insert_many_if_new_unit_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_log_config_from_json_spec_1_spec_2_spec_4_spec_5_spec_7_spec_8_spec_10_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

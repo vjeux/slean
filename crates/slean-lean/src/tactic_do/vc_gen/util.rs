@@ -492,6 +492,7 @@ pub fn simp_goal_telescope(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.processHypotheses", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn process_hypotheses(
         v: &mut VCGenM<'_>,
         goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -500,6 +501,7 @@ pub mod exports {
         super::process_hypotheses(v, goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.simpGoalTelescope", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn simp_goal_telescope(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -509,6 +511,7 @@ pub mod exports {
     }
     use lean_types::{Option as LOption, Prod};
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.synthInstanceOpt?", boxed)]
     pub fn synth_instance_opt_q(
         m: &mut MetaM<'_>,
         cls: Name,
@@ -521,6 +524,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", boxed)]
     pub fn replace_target_def_eq_fast(
         m: &mut MetaM<'_>,
         goal: MVarId,
@@ -529,6 +533,7 @@ pub mod exports {
         super::replace_target_def_eq_fast(m, &goal, &target_new)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.shareCommon", boxed)]
     pub fn backward_rule_share_common(
         s: &mut SymM<'_>,
         rule: BackwardRule,
@@ -536,6 +541,10 @@ pub mod exports {
         super::backward_rule_share_common(s, &rule)
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.VCGen.Lean.Meta.Sym.BackwardRule.applyChecked",
+        boxed
+    )]
     pub fn backward_rule_apply_checked(
         v: &mut VCGenM<'_>,
         rule: BackwardRule,
@@ -546,27 +555,33 @@ pub mod exports {
         super::backward_rule_apply_checked(v, &rule, &goal, rule_desc_q.get().cloned())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.isProgramName", boxed)]
     pub fn is_program_name(n: &Name) -> bool {
         super::is_program_name(n)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.numBindersToIntro", boxed)]
     pub fn num_binders_to_intro(e: &Expr) -> Nat {
         Nat::small(super::num_binders_to_intro(e))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienicN", boxed)]
     pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: MVarId, n: Nat) -> MetaResult<MVarId> {
         super::intros_hygienic_n(v, &goal, n.to_small().unwrap_or(usize::MAX))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienic", boxed)]
     pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         super::intros_hygienic(v, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsExcessArgs", boxed)]
     pub fn intros_excess_args(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::intros_excess_args(v, &goal)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.cleanupVC", boxed)]
     pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::cleanup_vc(v, &goal)?))

@@ -63,6 +63,7 @@ pub mod exports {
         range = "14:50-21:52",
         selection = "14:54-14:65"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalRewrite", boxed)]
     pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rewrite(t, stx)

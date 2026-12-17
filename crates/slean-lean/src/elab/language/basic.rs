@@ -44,6 +44,7 @@ fn default_priority() -> Nat {
 }
 
 /// `Snapshot.Diagnostics.empty := { msgLog := .empty, interactiveDiagsRef? := none }`
+#[lean_obj::lean_export("Lean.Language.Snapshot.Diagnostics.empty")]
 pub fn diagnostics_empty() -> Diagnostics {
     Diagnostics::mk(
         crate::lean_globals::lean::message::EMPTY.get().clone(),
@@ -53,6 +54,7 @@ pub fn diagnostics_empty() -> Diagnostics {
 
 /// `SnapshotTask.ReportingRange.ofOptionInheriting`: `some range` as `.some range`, `none` as
 /// `.inherit`.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.ReportingRange.ofOptionInheriting")]
 pub fn of_option_inheriting(range: LOption<Range>) -> ReportingRange {
     match range.get() {
         Some(r) => ReportingRange::some(r.clone()),
@@ -62,6 +64,7 @@ pub fn of_option_inheriting(range: LOption<Range>) -> ReportingRange {
 
 /// `SnapshotTask.defaultReportingRange stx? := .ofOptionInheriting <| stx?.bind
 /// (·.getRange? (canonicalOnly := true))`
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.defaultReportingRange", boxed)]
 pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
     match stx.get() {
         Some(stx) => of_option_inheriting(crate::data::vocab::syntax::get_range_q(stx, true)),
@@ -70,6 +73,7 @@ pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
 }
 
 /// `SnapshotTask.ofIO stx? cancelTk? reportingRange act`: `act` as a task.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.ofIO", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn of_io(
     stx: LOption<Syntax>,
     cancel_tk: LOption<CancelToken>,
@@ -82,12 +86,14 @@ pub fn of_io(
 }
 
 /// `SnapshotTask.finished stx? a`: a finished task, reported nowhere.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.finished", erased = [0], red_arg(x1, x2))]
 pub fn finished(stx: LOption<Syntax>, a: Obj) -> SnapshotTask<Obj> {
     SnapshotTask::mk(stx, ReportingRange::skip(), LOption::none(), LTask::pure(a))
 }
 
 /// `SnapshotTask.bindIO t act stx? reportingRange cancelTk? sync`: `act` on `t`'s result, as a
 /// task.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.bindIO", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, x6, x7, void), red_arg_boxed)]
 pub fn bind_io(
     t: SnapshotTask<Obj>,
     act: Obj,
@@ -106,6 +112,7 @@ pub fn bind_io(
 }
 
 /// `SnapshotTask.get t := t.task.get`
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.get", erased = [0], red_arg(x1))]
 pub fn get(t: SnapshotTask<Obj>) -> Obj {
     t.task().get().clone()
 }
@@ -114,6 +121,7 @@ pub fn get(t: SnapshotTask<Obj>) -> Obj {
 const TASK_FINISHED: u8 = 2;
 
 /// `SnapshotTask.get? t`: the result if the task has finished.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.get?", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn get_q(t: SnapshotTask<Obj>) -> LOption<Obj> {
     let task = t.task();
     if lean_types::externs::init::system::io::get_task_state(task) == TASK_FINISHED {
@@ -124,6 +132,7 @@ pub fn get_q(t: SnapshotTask<Obj>) -> LOption<Obj> {
 }
 
 /// `SnapshotTreeTransform.isIdentity trans := trans.addTrailing.isEmpty`
+#[lean_obj::lean_export("Lean.Language.SnapshotTreeTransform.isIdentity", boxed)]
 pub fn is_identity(trans: &SnapshotTreeTransform) -> bool {
     let t = trans.add_trailing();
     t.stop_pos()
@@ -133,22 +142,26 @@ pub fn is_identity(trans: &SnapshotTreeTransform) -> bool {
 }
 
 /// `SnapshotTreeTransform.transformSyntax trans stx := stx.addTrailing trans.addTrailing`
+#[lean_obj::lean_export("Lean.Language.SnapshotTreeTransform.transformSyntax")]
 pub fn transform_syntax(trans: SnapshotTreeTransform, stx: Syntax) -> Syntax {
     crate::data::vocab::syntax::add_trailing(stx, trans.add_trailing().clone())
 }
 
 /// `SnapshotTreeTransform.transformInfoTree trans t := t.addTrailing trans.addTrailing`
+#[lean_obj::lean_export("Lean.Language.SnapshotTreeTransform.transformInfoTree")]
 pub fn transform_info_tree(trans: SnapshotTreeTransform, t: InfoTree) -> InfoTree {
     crate::elab::info_tree::basic::add_trailing_entry(trans.add_trailing().clone(), t)
 }
 
 /// `SnapshotTreeTransform.transformInfoTree? trans t := t.addTrailing? trans.addTrailing`
+#[lean_obj::lean_export("Lean.Language.SnapshotTreeTransform.transformInfoTree?")]
 pub fn transform_info_tree_q(trans: SnapshotTreeTransform, t: InfoTree) -> LOption<InfoTree> {
     crate::elab::info_tree::basic::add_trailing_q(trans.add_trailing().clone(), t)
 }
 
 /// `SnapshotTreeTransform.compose outer inner`: `inner` first, then `outer`; the trailing
 /// whitespace joins when `inner`'s ends where `outer`'s starts.
+#[lean_obj::lean_export("Lean.Language.SnapshotTreeTransform.compose", boxed)]
 pub fn compose(
     outer: SnapshotTreeTransform,
     inner: &SnapshotTreeTransform,
@@ -167,6 +180,7 @@ pub fn compose(
 
 /// `Snapshot.transform s` (in `ToSnapshotTreeM`, a reader of the transformation): the info tree
 /// transformed, unless the transformation is the identity or leaves it unchanged.
+#[lean_obj::lean_export("Lean.Language.Snapshot.transform", boxed)]
 pub fn snapshot_transform(s: Snapshot, trans: &SnapshotTreeTransform) -> Obj {
     snapshot_transform_core(s, trans).into_obj()
 }
@@ -186,6 +200,7 @@ fn snapshot_transform_core(s: Snapshot, trans: &SnapshotTreeTransform) -> Snapsh
 }
 
 /// `TransformedSnap.compose outer s := { s with transform := outer.compose s.transform }`
+#[lean_obj::lean_export("Lean.Language.TransformedSnap.compose", erased = [0], red_arg(x1, x2))]
 pub fn transformed_snap_compose(
     outer: SnapshotTreeTransform,
     s: TransformedSnap<Obj>,
@@ -209,6 +224,7 @@ pub fn default_transform() -> SnapshotTreeTransform {
 }
 
 /// `toSnapshotTree a := toSnapshotTreeM a |>.run default`, through the instance's function.
+#[lean_obj::lean_export("Lean.Language.toSnapshotTree", erased = [0], red_arg(x1, x2))]
 pub fn to_snapshot_tree(inst: ToSnapshotTree<Obj>, a: Obj) -> SnapshotTree {
     SnapshotTree::from_obj(
         Closure::cast_ref(inst.as_obj()).apply2(a, DEFAULT_TRANSFORM.get().clone().into_obj()),
@@ -216,6 +232,7 @@ pub fn to_snapshot_tree(inst: ToSnapshotTree<Obj>, a: Obj) -> SnapshotTree {
 }
 
 /// `SnapshotTree.getAll s`: every snapshot of the tree in preorder, waiting on the children.
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.getAll")]
 pub fn get_all(s: SnapshotTree) -> LArray<Snapshot> {
     fn go(s: &SnapshotTree, acc: LArray<Snapshot>) -> LArray<Snapshot> {
         let mut acc = acc.push(s.element().clone());
@@ -247,6 +264,11 @@ fn print(s: LString) -> Result<Obj, IoError> {
 
 /// `IO.println s` specialized in `reportMessages` (`IO.println._at_…reportMessages.spec_3`, which
 /// compiled code calls): `s` and a newline through the standard output's `putStr`.
+#[lean_obj::lean_export(
+    "IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3",
+    world,
+    boxed
+)]
 pub fn report_messages_println(s: Obj) -> Obj {
     let s = LString::from_obj(s).push('\n');
     let stdout = lean_types::externs::init::system::io::get_stdout();
@@ -258,6 +280,11 @@ pub fn report_messages_println(s: Obj) -> Obj {
 /// log's unreported messages (as JSON lines when `json`), with their kinds' severity overrides,
 /// and returns the new error count; at more than `maxErrors` errors, the message says so and the
 /// process exits.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Basic.0.Lean.Language.reportMessages",
+    io,
+    boxed
+)]
 pub fn report_messages(
     msg_log: MessageLog,
     opts: &Options,
@@ -317,6 +344,7 @@ pub fn report_messages(
 
 /// `SnapshotTree.runAndReport s opts json severityOverrides`: reports every snapshot's messages in
 /// preorder, waiting on the children; whether any error was reported.
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.runAndReport", io, boxed)]
 pub fn run_and_report(
     s: SnapshotTree,
     opts: &Options,
@@ -343,6 +371,7 @@ pub fn run_and_report(
 
 /// `Snapshot.Diagnostics.ofMessageLog msgLog`: with a fresh cell for the server's interactive
 /// diagnostics.
+#[lean_obj::lean_export("Lean.Language.Snapshot.Diagnostics.ofMessageLog", world, boxed)]
 pub fn of_message_log(msg_log: MessageLog) -> Diagnostics {
     let r =
         slean_init::system::init::system::io::mk_ref(::lean_obj::retype(LOption::<Obj>::none()));
@@ -350,6 +379,7 @@ pub fn of_message_log(msg_log: MessageLog) -> Diagnostics {
 }
 
 /// `diagnosticsOfHeaderError msg`: one error spanning the whole file.
+#[lean_obj::lean_export("Lean.Language.diagnosticsOfHeaderError", world, boxed)]
 pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Diagnostics {
     let input_ctx: &InputContext = ctx.to_input_context();
     let file_map = input_ctx.file_map();
@@ -384,6 +414,7 @@ static WITH_HEADER_EXCEPTIONS_DESC: LeanLazy<LString> = LeanLazy::new(|| {
 
 /// `withHeaderExceptions ex act`: `act`, or `ex` of a snapshot with its exception as a header
 /// error.
+#[lean_obj::lean_export("Lean.Language.withHeaderExceptions", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj {
     let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
     // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
@@ -409,6 +440,7 @@ pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &ProcessingContext) -> Obj
 
 /// `Language.mkIncrementalProcessor process`: a processor that passes each call the previous
 /// call's snapshot.
+#[lean_obj::lean_export("Lean.Language.mkIncrementalProcessor", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn mk_incremental_processor(process: Obj) -> Obj {
     let old_ref =
         slean_init::system::init::system::io::mk_ref(::lean_obj::retype(LOption::<Obj>::none()));
@@ -426,6 +458,7 @@ lean_obj::import! {
 
 /// `SnapshotTask.transformWith t f`: `t`'s snapshot as a tree through `f`, under the current
 /// transformation `trans`, mapped synchronously.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.transformWith", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn transform_with(t: SnapshotTask<Obj>, f: Obj, trans: &SnapshotTreeTransform) -> Obj {
     let g = transform_with_lam_0_pap(f, trans.clone().into_obj()).into_obj();
     let (stx, range) = (t.stx_q().clone(), t.reporting_range().clone());
@@ -433,6 +466,7 @@ pub fn transform_with(t: SnapshotTask<Obj>, f: Obj, trans: &SnapshotTreeTransfor
 }
 
 /// `SnapshotTask.transform t := t.transformWith toSnapshotTreeM`, the instance's function.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.transform", erased = [0], boxed)]
 pub fn task_transform(
     inst: ToSnapshotTree<Obj>,
     t: SnapshotTask<Obj>,
@@ -443,6 +477,7 @@ pub fn task_transform(
 
 /// `SnapshotTree.transform t`: the transformation applied to the node and, as each child's
 /// snapshot arrives, to the child.
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.transform", boxed)]
 pub fn tree_transform(t: SnapshotTree, trans: &SnapshotTreeTransform) -> Obj {
     if is_identity(trans) {
         return t.into_obj();
@@ -462,6 +497,11 @@ pub fn tree_transform(t: SnapshotTree, trans: &SnapshotTreeTransform) -> Obj {
 
 /// `SnapshotTree.waitAll.go ts` (private in Lean): a task that waits on the tasks `ts` and, as
 /// each finishes, its children.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go",
+    world,
+    boxed
+)]
 pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
     match ts.view() {
         ListView::Nil => LTask::pure(Obj::boxed(0)),
@@ -478,11 +518,13 @@ pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
 }
 
 /// `SnapshotTree.waitAll s`: a task that waits on every snapshot of the tree.
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.waitAll", world, boxed)]
 pub fn wait_all(s: SnapshotTree) -> LTask<Obj> {
     wait_all_go(List::from_vec(s.children().iter().cloned().collect()))
 }
 
 /// `SnapshotTask.transform._redArg` (its arguments as the compiled `_redArg` passes them).
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.transform._redArg", boxed)]
 pub fn task_transform_red_arg(inst: Obj, t: Obj, trans: &Obj) -> Obj {
     task_transform(
         Value::from_obj(inst),
@@ -500,6 +542,7 @@ mod task_map_imports {
 
 /// `SnapshotTask.map t f stx? reportingRange sync`: the task's value mapped by `f` (`Task.map`, at
 /// the default priority), with the given syntax and reporting range and `t`'s cancellation token.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.map", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6), red_arg_boxed)]
 pub fn snapshot_task_map(
     t: lean_types::lean::language::basic::SnapshotTask<Obj>,
     f: Obj,
@@ -519,6 +562,7 @@ pub fn snapshot_task_map(
 
 /// `DynamicSnapshot.ofTyped val`: `val` as a `Dynamic` (paired with its `TypeName`) with its
 /// snapshot tree.
+#[lean_obj::lean_export("Lean.Language.DynamicSnapshot.ofTyped", erased = [0], red_arg(x1, x2, x3))]
 pub fn dynamic_snapshot_of_typed(
     inst_type_name: lean_types::init::dynamic::TypeName<Obj>,
     inst_to_tree: lean_types::lean::language::basic::ToSnapshotTree<Obj>,
@@ -533,6 +577,7 @@ pub fn dynamic_snapshot_of_typed(
 
 /// The `toSnapshotTreeM` of `instToSnapshotTreeSnapshotLeaf` (its `_lam_0`): the leaf's snapshot
 /// transformed, without children.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeSnapshotLeaf._lam_0", boxed)]
 pub fn inst_to_snapshot_tree_snapshot_leaf_fn(s: Obj, trans: &Obj) -> Obj {
     use lean_types::lean::language::basic::{
         SnapshotLeaf, SnapshotLeafApi as _, SnapshotTree, SnapshotTreeApi as _,
@@ -547,6 +592,7 @@ pub fn inst_to_snapshot_tree_snapshot_leaf_fn(s: Obj, trans: &Obj) -> Obj {
 
 /// The `toSnapshotTreeM` of `instToSnapshotTreeDynamicSnapshot` (its `_lam_0`): the snapshot's own
 /// tree function applied to the transformation.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeDynamicSnapshot._lam_0", boxed)]
 pub fn inst_to_snapshot_tree_dynamic_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
     use lean_types::lean::language::basic::{DynamicSnapshot, DynamicSnapshotApi as _};
     let d = DynamicSnapshot::from_obj(s);
@@ -555,6 +601,7 @@ pub fn inst_to_snapshot_tree_dynamic_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
 
 /// The `monadLift` of `instMonadLiftProcessingMProcessingTIO` (its `_lam_0`): the `BaseIO` action
 /// run under the context, its value as `IO`'s result.
+#[lean_obj::lean_export("Lean.Language.instMonadLiftProcessingMProcessingTIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_processing_m_fn(act: Obj, ctx: Obj) -> Obj {
     let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
     lean_obj::closure::est_out(Ok(v))
@@ -570,21 +617,25 @@ mod snapshot_tree_paps {
 }
 
 /// `instToSnapshotTreeSnapshotLeaf`.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeSnapshotLeaf")]
 pub fn inst_to_snapshot_tree_snapshot_leaf() -> Obj {
     snapshot_tree_paps::leaf().into_obj()
 }
 
 /// `instToSnapshotTreeDynamicSnapshot`.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeDynamicSnapshot")]
 pub fn inst_to_snapshot_tree_dynamic_snapshot() -> Obj {
     snapshot_tree_paps::dynamic().into_obj()
 }
 
 /// `instToSnapshotTreeSnapshotTree`: `SnapshotTree.transform`.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeSnapshotTree")]
 pub fn inst_to_snapshot_tree_snapshot_tree() -> Obj {
     snapshot_tree_paps::tree().into_obj()
 }
 
 /// `instMonadLiftProcessingMProcessingTIO`.
+#[lean_obj::lean_export("Lean.Language.instMonadLiftProcessingMProcessingTIO")]
 pub fn inst_monad_lift_processing_m_processing_t_io() -> Obj {
     snapshot_tree_paps::monad_lift().into_obj()
 }
@@ -684,6 +735,10 @@ pub fn inst_to_snapshot_tree_transformed_snap(inst: Obj) -> Obj {
 
 /// `instToSnapshotTreeTransformedSnap._lam_0 inst s r`: `s.raw`'s tree under `r` composed with
 /// `s`'s transform.
+#[lean_obj::lean_export(
+    "Lean.Language.instToSnapshotTreeTransformedSnap._redArg._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_transformed_snap_lam_0(inst: Obj, s: Obj, r: &Obj) -> Obj {
     use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
     let s = TransformedSnap::<Obj>::from_obj(s);
@@ -697,6 +752,7 @@ pub fn inst_to_snapshot_tree_option(inst: Obj) -> Obj {
 }
 
 /// `instToSnapshotTreeOption._lam_0 inst a? r`: `a`'s tree, or the default one.
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeOption._redArg._lam_0", boxed)]
 pub fn inst_to_snapshot_tree_option_lam_0(inst: Obj, a: Obj, r: &Obj) -> Obj {
     match LOption::<Obj>::from_obj(a).get() {
         Some(a) => Closure::cast_ref(&inst).apply2(a.clone(), r.clone()),
@@ -782,49 +838,58 @@ pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Ob
 // ----- The leftovers' entries
 
 /// `instInhabitedSnapshot`.
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshot")]
 pub fn entry_inst_inhabited_snapshot() -> Snapshot {
     inst_inhabited_snapshot()
 }
 
 /// `instInhabitedSnapshotLeaf`.
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotLeaf")]
 pub fn entry_inst_inhabited_snapshot_leaf() -> Snapshot {
     inst_inhabited_snapshot_leaf()
 }
 
 /// `instInhabitedDynamicSnapshot`.
+#[lean_obj::lean_export("Lean.Language.instInhabitedDynamicSnapshot")]
 pub fn entry_inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot
 {
     inst_inhabited_dynamic_snapshot()
 }
 
 /// `instInhabitedTransformedSnap` (`α` erased).
+#[lean_obj::lean_export("Lean.Language.instInhabitedTransformedSnap._redArg")]
 pub fn entry_inst_inhabited_transformed_snap(inst: Obj) -> Obj {
     inst_inhabited_transformed_snap(inst)
 }
 
 /// `instToSnapshotTreeTransformedSnap` (`α` erased).
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeTransformedSnap", erased = [0], red_arg(x1))]
 pub fn entry_inst_to_snapshot_tree_transformed_snap(inst: ToSnapshotTree<Obj>) -> Obj {
     inst_to_snapshot_tree_transformed_snap(inst.into_obj())
 }
 
 /// `instToSnapshotTreeOption` (`α` erased).
+#[lean_obj::lean_export("Lean.Language.instToSnapshotTreeOption", erased = [0], red_arg(x1))]
 pub fn entry_inst_to_snapshot_tree_option(inst: ToSnapshotTree<Obj>) -> Obj {
     inst_to_snapshot_tree_option(inst.into_obj())
 }
 
 /// `SnapshotTask.cancelRec` (`α` erased).
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.cancelRec._redArg", world, boxed)]
 pub fn entry_cancel_rec(inst: Obj, t: Obj) -> Obj {
     cancel_rec(inst, SnapshotTask::<Obj>::from_obj(t));
     Obj::boxed(0)
 }
 
 /// `SnapshotTask.cancelRec` (`α` erased; the `_redArg` with the instance and task typed).
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.cancelRec", erased = [0], world, boxed)]
 pub fn entry_cancel_rec_full(inst: ToSnapshotTree<Obj>, t: SnapshotTask<Obj>) -> Obj {
     cancel_rec(inst.into_obj(), t);
     Obj::boxed(0)
 }
 
 /// `DynamicSnapshot.toTyped?` (`α` erased).
+#[lean_obj::lean_export("Lean.Language.DynamicSnapshot.toTyped?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn entry_to_typed_q(
     inst: &lean_types::init::dynamic::TypeName<Obj>,
     snap: &lean_types::lean::language::basic::DynamicSnapshot,
@@ -833,11 +898,13 @@ pub fn entry_to_typed_q(
 }
 
 /// `SnapshotTree.forM` (`m` erased).
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.forM._redArg")]
 pub fn entry_snapshot_tree_for_m(inst: Obj, s: Obj, f: Obj) -> Obj {
     snapshot_tree_for_m(inst, SnapshotTree::from_obj(s), f)
 }
 
 /// `SnapshotTree.foldM` (`m` and `α` erased).
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.foldM._redArg")]
 pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
     snapshot_tree_fold_m(inst, SnapshotTree::from_obj(s), f, init)
 }
@@ -845,6 +912,7 @@ pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
 // ----- The compiled lambdas the ports close over, as entries (their paps reach Rust)
 
 /// `SnapshotTask.bindIO._redArg._lam_0 act a`: the task of `act a` (a `BaseIO` action).
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.bindIO._redArg._lam_0", world, boxed)]
 pub fn bind_io_lam_0(act: Obj, a: Obj) -> Obj {
     let t = SnapshotTask::<Obj>::from_obj(Closure::cast_ref(&act).apply2(a, Obj::boxed(0)));
     t.task().clone().into_obj()
@@ -852,6 +920,7 @@ pub fn bind_io_lam_0(act: Obj, a: Obj) -> Obj {
 
 /// `mkIncrementalProcessor._redArg._lam_0 oldRef process ictx`: `process` on the previous
 /// snapshot, the result remembered for the next call.
+#[lean_obj::lean_export("Lean.Language.mkIncrementalProcessor._redArg._lam_0", world, boxed)]
 pub fn mk_incremental_processor_lam_0(old_ref: &Obj, process: Obj, ictx: Obj) -> Obj {
     let r = lean_obj::monad::LeanRef::<Obj>::new(old_ref.clone())
         .expect("the processor's state is a reference");
@@ -862,11 +931,16 @@ pub fn mk_incremental_processor_lam_0(old_ref: &Obj, process: Obj, ictx: Obj) ->
 }
 
 /// `SnapshotTask.transformWith._redArg._lam_0 f trans a`: `f a` run under `trans`.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.transformWith._redArg._lam_0", boxed)]
 pub fn transform_with_lam_0(f: Obj, trans: &Obj, a: Obj) -> Obj {
     Closure::cast_ref(&f).apply2(a, trans.clone())
 }
 
 /// `SnapshotTree.transform`'s `(·.transform trans)` for a child (its `mapMUnsafe` lambda).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Language.SnapshotTree.transform.spec_0._lam_0",
+    boxed
+)]
 pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
     tree_transform(
         SnapshotTree::from_obj(t),
@@ -875,6 +949,11 @@ pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
 }
 
 /// `SnapshotTree.waitAll.go._lam_0 ts t`: `go (t.children.toList ++ ts)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Basic.0.Lean.Language.SnapshotTree.waitAll.go._lam_0",
+    world,
+    boxed
+)]
 pub fn wait_all_go_lam_0(ts: Obj, t: Obj) -> Obj {
     let t = SnapshotTree::from_obj(t);
     let mut v: Vec<SnapshotTask<SnapshotTree>> = t.children().iter().cloned().collect();
@@ -888,6 +967,7 @@ pub fn wait_all_go_lam_0(ts: Obj, t: Obj) -> Obj {
 
 /// `SnapshotTask.cancelRec._redArg._lam_0 inst _ t`: `cancelRec t` (a step of the children's
 /// `forM`).
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.cancelRec._redArg._lam_0", world, boxed)]
 pub fn cancel_rec_lam_0(inst: Obj, _acc: Obj, t: Obj) -> Obj {
     cancel_rec(inst, SnapshotTask::<Obj>::from_obj(t));
     Obj::boxed(0)
@@ -895,6 +975,7 @@ pub fn cancel_rec_lam_0(inst: Obj, _acc: Obj, t: Obj) -> Obj {
 
 /// `SnapshotTask.cancelRec._redArg._lam_1 inst _ _ snap`: each child of `snap`'s tree
 /// cancelled recursively, in order.
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.cancelRec._redArg._lam_1", world, boxed)]
 pub fn cancel_rec_lam_1(inst: Obj, _monad: Obj, _rec: Obj, snap: Obj) -> Obj {
     let tree = to_snapshot_tree(ToSnapshotTree::from_obj(inst), snap);
     let tree_inst = inst_to_snapshot_tree_snapshot_tree();
@@ -948,7 +1029,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8 "Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8")] pub c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8 "Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8" = {
         let v861_x_1 = s("SnapshotLeaf");
         let v861_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
         let v861_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
@@ -957,20 +1038,20 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30 "Lean.Language.instImpl._closed_0._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30" = {
         s("Language")
     } }
-    lean_obj::lean_const! { pub c_l_lean_language_instinhabitedsnapshottreetransform "Lean.Language.instInhabitedSnapshotTreeTransform" = { c_l_lean_language_instinhabitedsnapshottreetransform_default() } }
-    lean_obj::lean_const! { pub c_l_lean_language_instinhabitedsnapshottreetransform_default "Lean.Language.instInhabitedSnapshotTreeTransform.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform")] pub c_l_lean_language_instinhabitedsnapshottreetransform "Lean.Language.instInhabitedSnapshotTreeTransform" = { c_l_lean_language_instinhabitedsnapshottreetransform_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform.default")] pub c_l_lean_language_instinhabitedsnapshottreetransform_default "Lean.Language.instInhabitedSnapshotTreeTransform.default" = {
         let v865_x_1 = nat(0);
         let v865_x_2 = s("");
         ctor(0, [v865_x_2.clone(), v865_x_1.clone(), v865_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_language_insttypenamesnapshotleaf "Lean.Language.instTypeNameSnapshotLeaf" = { c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8() } }
-    lean_obj::lean_const! { pub c_l_lean_language_insttypenamesnapshottree "Lean.Language.instTypeNameSnapshotTree" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotLeaf")] pub c_l_lean_language_insttypenamesnapshotleaf "Lean.Language.instTypeNameSnapshotLeaf" = { c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotTree")] pub c_l_lean_language_insttypenamesnapshottree "Lean.Language.instTypeNameSnapshotTree" = {
         let v863_x_1 = s("SnapshotTree");
         let v863_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
         let v863_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
         f_l_lean_name_mkstr3(v863_x_3.clone(), v863_x_2.clone(), v863_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_language_snapshot_desc_autoparam "Lean.Language.Snapshot.desc._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.Snapshot.desc._autoParam")] pub c_l_lean_language_snapshot_desc_autoparam "Lean.Language.Snapshot.desc._autoParam" = {
         let v884_x_1 = boxed(0);
         let v882_x_1 = c_l_lean_language_snapshot_desc_autoparam_closed_27();
         let v884_x_2 = f_l_lean_name_mkstr1(v882_x_1.clone());

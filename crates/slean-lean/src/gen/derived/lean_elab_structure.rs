@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_command_structure_inst_repr_struct_field_default_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed" / 2;
 }
 /// `Lean.Elab.Command.Structure.instReprStructFieldDefault`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.instReprStructFieldDefault")]
 pub fn lean_elab_command_structure_inst_repr_struct_field_default() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldDefault> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldDefault> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::structure::StructFieldDefault>>::mk(
         lean_obj::Value::into_obj(lean_elab_command_structure_inst_repr_struct_field_default_closure()))
@@ -22,11 +23,17 @@ lean_obj::import! {
     pap fn lean_elab_command_structure_inst_repr_struct_field_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_Structure_instReprStructFieldKind_repr___boxed" / 2;
 }
 /// `Lean.Elab.Command.Structure.instReprStructFieldKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.instReprStructFieldKind")]
 pub fn lean_elab_command_structure_inst_repr_struct_field_kind() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldKind> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldKind> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::structure::StructFieldKind>>::mk(
         lean_obj::Value::into_obj(lean_elab_command_structure_inst_repr_struct_field_kind_closure()))
 }
 /// `Lean.Elab.Command.Structure.instDecidableEqStructFieldKind`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.Structure.instDecidableEqStructFieldKind",
+    boxed,
+    types(x0 = "&lean_types::lean::elab::structure::StructFieldKind", x1 = "&lean_types::lean::elab::structure::StructFieldKind")
+)]
 pub fn lean_elab_command_structure_inst_decidable_eq_struct_field_kind<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

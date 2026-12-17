@@ -39,6 +39,10 @@ fn private(name: &str) -> String {
 }
 
 /// `checkVars` (private): `varMap` and `vars` agree.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkVars",
+    boxed
+)]
 pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
     let s =
         crate::grind::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?)
@@ -89,6 +93,10 @@ pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkPoly p` (private): `p` is sorted, its coefficients and monomials normalized, and not a
 /// constant.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkPoly",
+    boxed
+)]
 pub fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
     let d = private("checkPoly");
     assert_at(m, is_sorted(p), &d, 26, 2, "p.isSorted\n  ")?;
@@ -112,6 +120,10 @@ pub fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
 }
 
 /// `checkBasis` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkBasis",
+    boxed
+)]
 pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
     let basis = get_comm_ring_state(m)?.basis().clone();
     for c in basis.iter() {
@@ -121,6 +133,10 @@ pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
 }
 
 /// `checkQueue` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkQueue",
+    boxed
+)]
 pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
     let queue = get_comm_ring_state(m)?.queue().clone();
     let cs = queue.foldl(Vec::new(), |mut v, c| {
@@ -134,6 +150,10 @@ pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
 }
 
 /// `checkDiseqs` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs",
+    boxed
+)]
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
     let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
     for i in 0..PersistentArrayExt::size(&diseqs) {
@@ -145,6 +165,10 @@ pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
 }
 
 /// `checkRingInvs` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkRingInvs",
+    boxed
+)]
 pub fn check_ring_invs(m: &mut RingM<'_>) -> Res<()> {
     check_vars(m)?;
     check_basis(m)?;
@@ -153,6 +177,7 @@ pub fn check_ring_invs(m: &mut RingM<'_>) -> Res<()> {
 }
 
 /// `checkInvariants`: every ring's invariants, when `grind.debug` is set.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     if crate::grind::types_misc::is_debug_enabled(grind(g))? {
         let n = get_prime(g)?.rings().len();

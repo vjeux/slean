@@ -112,11 +112,19 @@ pub fn code_coalesce_rc(m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
 }
 
 /// `Lean.Compiler.LCNF.Code.coalesceRC` (owned code).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC",
+    boxed
+)]
 pub fn code_coalesce_rc_entry(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
     code_coalesce_rc(m, &code)
 }
 
 /// `Lean.Compiler.LCNF.Decl.coalesceRC`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC",
+    boxed
+)]
 pub fn decl_coalesce_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(code_coalesce_rc(m, code)?),
@@ -129,6 +137,7 @@ pub fn decl_coalesce_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 fn _unused(_: Obj) {}
 
 /// `def coalesceRC : Pass := .mkPerDeclaration `coalesceRc .impure Decl.coalesceRC` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.coalesceRC")]
 pub fn coalesce_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
@@ -147,6 +156,12 @@ lean_obj::import! {
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.coalesceRc (inherited := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CoalesceRC.3124848603._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.coalesceRc", true)],

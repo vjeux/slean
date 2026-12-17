@@ -29,6 +29,7 @@ type Res<T> = Result<T, Exception>;
 
 /// `preprocessExpr e`: `e`'s metavariables instantiated, then `shareCommon` (which keeps the
 /// configuration's invariants).
+#[lean_obj::lean_export("Lean.Meta.Sym.preprocessExpr", boxed)]
 pub fn preprocess_expr(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !s.ctx().config().enforce_unfold_reducible() {
         return panic_default(
@@ -114,6 +115,7 @@ pub fn preprocess_lctx(s: &mut SymM<'_>, lctx: &LocalContext) -> Res<LocalContex
 
 /// `preprocessMVar mvarId`: a new synthetic opaque goal, assigned to `mvarId`, whose local
 /// context and type are preprocessed.
+#[lean_obj::lean_export("Lean.Meta.Sym.preprocessMVar", boxed)]
 pub fn preprocess_mvar(s: &mut SymM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
     let lctx = preprocess_lctx(s, decl.lctx())?;
@@ -208,6 +210,10 @@ pub fn mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &str) ->
 }
 
 /// `levelsAlreadyNormalized e` (private): no constant's or sort's level needs normalizing.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.levelsAlreadyNormalized",
+    boxed
+)]
 pub fn levels_already_normalized(e: &Expr) -> bool {
     let mut seen = slean_leanobj::fx::FxHashSet::default();
     let mut todo = vec![e.clone()];
@@ -263,16 +269,19 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `e.checkMaxShared msg`.
+#[lean_obj::lean_export("Lean.Expr.checkMaxShared", boxed)]
 pub fn entry_expr_check_max_shared(s: &mut SymM<'_>, e: Expr, msg: LString) -> Res<()> {
     expr_check_max_shared(s, &e, msg.as_str())
 }
 
 /// `mvarId.checkMaxShared msg`.
+#[lean_obj::lean_export("Lean.MVarId.checkMaxShared", boxed)]
 pub fn entry_mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: LString) -> Res<()> {
     mvar_id_check_max_shared(s, mvar_id, msg.as_str())
 }
 
 /// `preprocessLCtx lctx`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Util.0.Lean.Meta.Sym.preprocessLCtx", boxed)]
 pub fn entry_preprocess_lctx(s: &mut SymM<'_>, lctx: LocalContext) -> Res<LocalContext> {
     preprocess_lctx(s, &lctx)
 }
@@ -315,6 +324,7 @@ pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Ex
 }
 
 /// `normalizeLevels e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.normalizeLevels", boxed)]
 pub fn entry_normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     normalize_levels(c, e)
 }

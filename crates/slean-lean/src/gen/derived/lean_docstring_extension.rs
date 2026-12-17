@@ -9,19 +9,27 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedVersoModuleDocs.default`.
+#[lean_obj::lean_export("Lean.instInhabitedVersoModuleDocs.default")]
 pub fn lean_inst_inhabited_verso_module_docs_default() -> lean_types::lean::doc_string::extension::VersoModuleDocs {
     <lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedVersoModuleDocs`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedVersoModuleDocs")]
 pub fn lean_inst_inhabited_verso_module_docs() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoModuleDocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::VersoModuleDocs>>::mk(
         <lean_types::lean::doc_string::extension::VersoModuleDocs as Inhabited>::default_value())
 }
 /// `Lean.VersoModuleDocs.instReprSnippet`, from its IR.
+#[lean_obj::lean_export("Lean.VersoModuleDocs.instReprSnippet")]
 pub fn lean_verso_module_docs_inst_repr_snippet() -> lean_obj::Obj {
     K_L_LEAN_VERSOMODULEDOCS_INSTREPRSNIPPET.get().clone()
 }
 /// `Lean.VersoModuleDocs.instReprSnippet.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.VersoModuleDocs.instReprSnippet.repr",
+    boxed,
+    types(x0 = "lean_types::lean::doc_string::extension::Snippet", x1 = "&lean_obj::Nat")
+)]
 pub fn lean_verso_module_docs_inst_repr_snippet_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -29,6 +37,10 @@ pub fn lean_verso_module_docs_inst_repr_snippet_repr<A1: lean_obj::Value, A2: le
     x_3
 }
 /// `Lean.VersoModuleDocs.instReprSnippet.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.VersoModuleDocs.instReprSnippet.repr._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_verso_module_docs_inst_repr_snippet_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -78,6 +90,10 @@ pub fn lean_verso_module_docs_inst_repr_snippet_repr_red_arg<A1: lean_obj::Value
     x_41
 }
 /// `Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -105,6 +121,10 @@ pub fn array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0<A1: le
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -142,6 +162,10 @@ pub fn array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1<A1: le
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_4_spec_13<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -178,6 +202,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs
         "a constructor the case lists") }
 }
 /// `Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -229,6 +257,10 @@ pub fn prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_
         x_23) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -250,6 +282,11 @@ pub fn std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_sni
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -481,6 +518,10 @@ pub fn lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_ins
         "a constructor the case lists") }
 }
 /// `Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -558,6 +599,10 @@ pub fn lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_rep
     x_63
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13.spec_23`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_4.spec_13.spec_23",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_4_spec_13_spec_23<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -594,6 +639,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ver
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1_spec_7<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -617,6 +666,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_11.spec_20`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_11.spec_20",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_11_spec_20<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -652,6 +705,10 @@ pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_array_repr_at_lean_vers
         "a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -679,6 +736,10 @@ pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_m
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -706,6 +767,10 @@ pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_m
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_5",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_5<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -733,6 +798,10 @@ pub fn array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_m
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -760,6 +829,10 @@ pub fn array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_rep
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7.spec_15`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_1.spec_7.spec_15",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_1_spec_7_spec_15<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -783,6 +856,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_ver
         "a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -828,6 +905,10 @@ pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_arr
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8_spec_14<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -865,6 +946,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_blo
         "a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -886,6 +971,10 @@ pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_arr
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -903,6 +992,10 @@ pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_arr
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -920,6 +1013,10 @@ pub fn std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instReprDescItem.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_10._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprDescItem.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_10._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_desc_item_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_10_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -963,6 +1060,11 @@ pub fn lean_doc_inst_repr_desc_item_repr_at_array_repr_at_lean_doc_inst_repr_blo
         x_33) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_4<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1241,6 +1343,10 @@ pub fn lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_inst_repr_block_
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14.spec_22`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_3.spec_8.spec_14.spec_22",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_3_spec_8_spec_14_spec_22<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1278,6 +1384,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5_spec_10<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1301,6 +1411,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_blo
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11_spec_18<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1323,6 +1437,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_blo
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31_spec_34<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1345,6 +1463,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_par
         "a constructor the case lists") }
 }
 /// `Array.repr._at_.Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4.spec_8`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lean.Doc.instReprInline.repr._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_4.spec_8",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_4_spec_8<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1372,6 +1494,10 @@ pub fn array_repr_at_lean_doc_inst_repr_inline_repr_at_array_repr_at_lean_doc_in
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10.spec_18`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_2.spec_5.spec_10.spec_18",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_2_spec_5_spec_10_spec_18<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1395,6 +1521,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18.spec_26`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprBlock.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_0.spec_0.spec_4.spec_11.spec_18.spec_26",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_block_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_0_spec_0_spec_4_spec_11_spec_18_spec_26<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1417,6 +1547,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34.spec_35`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Doc.instReprPart.repr._at_.Prod.reprTuple._at_.Prod.repr._at_.Array.repr._at_.Lean.VersoModuleDocs.instReprSnippet.repr.spec_1.spec_3.spec_10.spec_18.spec_25.spec_31.spec_34.spec_35",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_doc_inst_repr_part_repr_at_prod_repr_tuple_at_prod_repr_at_array_repr_at_lean_verso_module_docs_inst_repr_snippet_repr_spec_1_spec_3_spec_10_spec_18_spec_25_spec_31_spec_34_spec_35<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

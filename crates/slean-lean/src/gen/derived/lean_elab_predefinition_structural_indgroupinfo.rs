@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_structural_inst_beq_ind_group_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instBEqIndGroupInfo_beq___boxed" / 2;
 }
 /// `Lean.Elab.Structural.instBEqIndGroupInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Structural.instBEqIndGroupInfo")]
 pub fn lean_elab_structural_inst_beq_ind_group_info() -> lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_beq_ind_group_info_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_elab_structural_inst_repr_ind_group_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprIndGroupInfo_repr___boxed" / 2;
 }
 /// `Lean.Elab.Structural.instReprIndGroupInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Structural.instReprIndGroupInfo")]
 pub fn lean_elab_structural_inst_repr_ind_group_info() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_repr_ind_group_info_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_elab_structural_inst_repr_ind_group_inst_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed" / 2;
 }
 /// `Lean.Elab.Structural.instReprIndGroupInst`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Structural.instReprIndGroupInst")]
 pub fn lean_elab_structural_inst_repr_ind_group_inst() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_repr_ind_group_inst_closure()))

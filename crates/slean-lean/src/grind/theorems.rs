@@ -40,6 +40,7 @@ fn erased(s: &Theorems<Obj>) -> &OSet {
 }
 
 /// `Origin.key o`: the name identifying the origin.
+#[lean_obj::lean_export("Lean.Meta.Grind.Origin.key", boxed)]
 pub fn key(o: &Origin) -> Name {
     match o.view() {
         OriginView::Decl { decl_name } => decl_name.clone(),
@@ -50,6 +51,7 @@ pub fn key(o: &Origin) -> Name {
 }
 
 /// `Origin.pp o`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Origin.pp")]
 pub fn pp(o: Origin) -> MessageData {
     match o.view() {
         OriginView::Decl { decl_name } => {
@@ -66,6 +68,7 @@ pub fn pp(o: Origin) -> MessageData {
 }
 
 /// `Theorems.mkEmpty α`: `{}`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.mkEmpty", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn mk_empty() -> Theorems<Obj> {
     Theorems::mk(
         SMap::empty().into_obj(),
@@ -104,6 +107,7 @@ fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theor
 }
 
 /// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.insert", erased = [0], red_arg(x1, x2, x3))]
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
     let syms =
         List::<HeadIndex>::from_obj(Closure::cast_ref(inst.get_symbols()).apply1(thm.clone()));
@@ -146,11 +150,13 @@ fn unreachable_insert() -> Theorems<Obj> {
 }
 
 /// `Theorems.contains s origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.contains", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn contains(s: &Theorems<Obj>, origin: &Origin) -> bool {
     origins(s).contains(origin)
 }
 
 /// `Theorems.erase s origin`: marked erased and removed from the origins.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.erase", erased = [0], red_arg(x1, x2))]
 pub fn erase(s: Theorems<Obj>, origin: Origin) -> Theorems<Obj> {
     let s = modify_field(s, ERASED, |m| {
         OSet::from_obj(m).insert(origin.clone()).into_obj()
@@ -159,11 +165,13 @@ pub fn erase(s: Theorems<Obj>, origin: Origin) -> Theorems<Obj> {
 }
 
 /// `Theorems.isErased s origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.isErased", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn is_erased(s: &Theorems<Obj>, origin: &Origin) -> bool {
     erased(s).contains(origin)
 }
 
 /// `Theorems.retrieve? s sym`: the theorems under `sym`, removed from `s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.retrieve?", erased = [0], red_arg(x1, x2))]
 pub fn retrieve_q(s: Theorems<Obj>, sym: Name) -> LOption<Prod<List<Obj>, Theorems<Obj>>> {
     match retrieve(s, &sym) {
         Some((thms, s)) => LOption::some(Prod::new(thms, s)),
@@ -196,11 +204,13 @@ pub fn array_retrieve_finds(s: &Obj, sym: &Name) -> bool {
 }
 
 /// `Theorems.find s origin`: the theorems of `origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.find", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find(s: &Theorems<Obj>, origin: &Origin) -> List<Obj> {
     omap(s).find(origin).cloned().unwrap_or_else(List::nil)
 }
 
 /// `Theorems.getOrigins s`: `s.origins.toList` (the fold's order, reversed).
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.getOrigins", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn get_origins(s: &Theorems<Obj>) -> List<Origin> {
     origins(s).fold(List::nil(), |l, o| List::cons(o.clone(), l))
 }
@@ -215,6 +225,7 @@ fn append(l1: &List<Obj>, l2: List<Obj>) -> List<Obj> {
 }
 
 /// `TheoremsArray.retrieve? s sym`: the theorems under `sym` in every element, removed.
+#[lean_obj::lean_export("Lean.Meta.Grind.TheoremsArray.retrieve?", erased = [0], red_arg(x1, x2))]
 pub fn array_retrieve_q(s: Obj, sym: Name) -> LOption<Prod<List<Obj>, Obj>> {
     let mut arr = LArray::<Theorems<Obj>>::from_obj(s);
     let mut result = List::nil();
@@ -235,6 +246,7 @@ pub fn array_retrieve_q(s: Obj, sym: Name) -> LOption<Prod<List<Obj>, Obj>> {
 }
 
 /// `TheoremsArray.insert s thm`: into the first element (a new one when `s` is empty).
+#[lean_obj::lean_export("Lean.Meta.Grind.TheoremsArray.insert", erased = [0], red_arg(x1, x2, x3))]
 pub fn array_insert(inst: TheoremLike<Obj>, s: Obj, thm: Obj) -> Obj {
     let mut arr = LArray::<Theorems<Obj>>::from_obj(s);
     if arr.len() == 0 {
@@ -249,6 +261,7 @@ pub fn array_insert(inst: TheoremLike<Obj>, s: Obj, thm: Obj) -> Obj {
 }
 
 /// `TheoremsArray.isErased s origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.TheoremsArray.isErased", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn array_is_erased(s: &Obj, origin: &Origin) -> bool {
     LArray::<Theorems<Obj>>::cast_ref(s)
         .iter()
@@ -256,6 +269,7 @@ pub fn array_is_erased(s: &Obj, origin: &Origin) -> bool {
 }
 
 /// `TheoremsArray.find s origin`: the theorems of `origin` in every element, in order.
+#[lean_obj::lean_export("Lean.Meta.Grind.TheoremsArray.find", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn array_find(s: &Obj, origin: &Origin) -> List<Obj> {
     LArray::<Theorems<Obj>>::cast_ref(s)
         .iter()
@@ -267,6 +281,7 @@ pub fn array_find(s: &Obj, origin: &Origin) -> List<Obj> {
 
 /// `getProofForDecl declName` (`Theorems.lean`): the constant at its universe parameters, a
 /// definition (not originally a theorem) required to have a propositional type.
+#[lean_obj::lean_export("Lean.Meta.Grind.getProofForDecl", boxed)]
 pub fn get_proof_for_decl(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -300,12 +315,14 @@ pub fn get_proof_for_decl(
 
 /// `instEmptyCollectionTheorems` (`Theorems.lean`): `⟨Theorems.mkEmpty α⟩`, a one-field class
 /// (the value itself; `α` erased).
+#[lean_obj::lean_export("Lean.Meta.Grind.instEmptyCollectionTheorems", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
     mk_empty()
 }
 
 /// `Theorems.eraseDecl s declName` (`Theorems.lean`): `s` without `declName`'s theorem, or
 /// without its equation theorems when it is a definition; an error when it was not there.
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.eraseDecl", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn erase_decl(
     m: &mut lean_types::monad::MetaM<'_>,
     s: Theorems<Obj>,
@@ -352,6 +369,7 @@ pub fn erase_decl(
 /// `getProofWithFreshMVarLevels thm` (`Theorems.lean`, over the `TheoremLike` dictionary): `thm`'s
 /// proof with fresh universe metavariables for its universe parameters (a constant proof's own
 /// parameters when the theorem lists none).
+#[lean_obj::lean_export("Lean.Meta.Grind.getProofWithFreshMVarLevels", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_proof_with_fresh_mvar_levels(
     m: &mut lean_types::monad::MetaM<'_>,
     inst: TheoremLike<Obj>,
@@ -398,17 +416,20 @@ lean_obj::import! {
 }
 
 /// `instBEqOrigin`'s `beq a b := a.key == b.key`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqOrigin._lam_0", boxed)]
 pub fn inst_beq_origin_lam(a: &Obj, b: &Obj) -> u8 {
     use lean_types::derive::BEq;
     key(Origin::cast_ref(a)).beq(&key(Origin::cast_ref(b))) as u8
 }
 
 /// `instHashableOrigin`'s `hash a := hash a.key`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableOrigin._lam_0", boxed)]
 pub fn inst_hashable_origin_lam(a: &Obj) -> u64 {
     lean_types::derive::Hashable::hash(&key(Origin::cast_ref(a)))
 }
 
 /// `instBEqOrigin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqOrigin")]
 pub fn inst_beq_origin() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_beq_closure()));
@@ -416,6 +437,7 @@ pub fn inst_beq_origin() -> Obj {
 }
 
 /// `instHashableOrigin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableOrigin")]
 pub fn inst_hashable_origin() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_hash_closure()));

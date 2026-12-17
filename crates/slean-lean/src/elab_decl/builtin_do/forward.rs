@@ -19,6 +19,7 @@ use lean_types::{Option as LOption, OptionApi};
     decl = "Lean.Elab.Do.elabDoForward",
     lean_src = "Lean/Elab/BuiltinDo/Forward.lean:21"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoForward", boxed, red_arg(x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_do_forward(m: &mut TermM<'_>, _stx: &Syntax, _ty: &LOption<Expr>) -> R<Expr> {
     crate::elab_decl::do_::basic::term_throw_error(
         m,
@@ -29,6 +30,7 @@ pub fn elab_do_forward(m: &mut TermM<'_>, _stx: &Syntax, _ty: &LOption<Expr>) ->
 }
 
 /// `forwardHint headApp reason`.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.Forward.0.Lean.Elab.Do.forwardHint")]
 pub fn forward_hint(head_app: TSyntax, reason: MessageData) -> MessageData {
     dm::msg(vec![
         text("`"),
@@ -42,6 +44,7 @@ pub fn forward_hint(head_app: TSyntax, reason: MessageData) -> MessageData {
 }
 
 /// `tryElabForwardApp? e dec`: `none` unless `e` applies a wrapper to a `do←` body.
+#[lean_obj::lean_export("Lean.Elab.Do.tryElabForwardApp?", boxed)]
 pub fn try_elab_forward_app_q(
     m: &mut DoElabM<'_>,
     e: TSyntax,
@@ -178,6 +181,10 @@ static K_HOLE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 /// `validateForwarder headApp forwarded probeExpr`: `headApp ?forwarded` has the shape `do←`
 /// needs (its result type `m α` for an unassigned `α`, matching the forwarded slot's, and `α`
 /// nowhere else).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Forward.0.Lean.Elab.Do.validateForwarder",
+    boxed
+)]
 pub fn validate_forwarder(
     m: &mut MetaM<'_>,
     head_app: TSyntax,

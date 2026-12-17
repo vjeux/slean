@@ -214,10 +214,12 @@ pub mod entries {
     use super::*;
 
     /// `compatibleTypesQuick`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.compatibleTypesQuick", boxed)]
     pub fn compatible_types_quick(a: Expr, b: Expr) -> bool {
         super::compatible_types_quick(&a, &b)
     }
     /// `InferType.Pure.compatibleTypesFull a b` (the handle's reader is the local context).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.compatibleTypesFull", owned_slots = [0], boxed)]
     pub fn compatible_types_full(
         r: &mut lean_types::monad::LcnfInferTypeM<'_>,
         a: Expr,
@@ -227,6 +229,10 @@ pub mod entries {
         super::compatible_types_full(r.inner_mut(), &l, &a, &b)
     }
     /// `compatibleTypesFull.etaExpand? e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.CompatibleTypes.0.Lean.Compiler.LCNF.InferType.Pure.compatibleTypesFull.etaExpand?",
+        boxed
+    )]
     pub fn eta_expand_q(
         r: &mut lean_types::monad::LcnfInferTypeM<'_>,
         e: Expr,
@@ -239,6 +245,7 @@ pub mod entries {
         )?))
     }
     /// `InferType.Pure.compatibleTypes a b`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.compatibleTypes", boxed)]
     pub fn compatible_types(
         r: &mut lean_types::monad::LcnfInferTypeM<'_>,
         a: Expr,

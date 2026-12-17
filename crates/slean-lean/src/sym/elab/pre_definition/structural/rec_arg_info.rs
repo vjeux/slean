@@ -73,11 +73,13 @@ pub fn ind_name_bang(info: &RecArgInfo) -> Name {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `RecArgInfo.indicesAndRecArgPos info`.
+#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos")]
 pub fn entry_indices_and_rec_arg_pos(info: RecArgInfo) -> LArray<Nat> {
     indices_and_rec_arg_pos(&info)
 }
 
 /// `RecArgInfo.pickIndicesMajor info xs`.
+#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.pickIndicesMajor")]
 pub fn entry_pick_indices_major(
     info: RecArgInfo,
     xs: LArray<Expr>,
@@ -88,6 +90,7 @@ pub fn entry_pick_indices_major(
 }
 
 /// `RecArgInfo.indName! info`.
+#[lean_obj::lean_export("Lean.Elab.Structural.RecArgInfo.indName!", boxed)]
 pub fn entry_ind_name_bang(info: &RecArgInfo) -> Name {
     ind_name_bang(info)
 }

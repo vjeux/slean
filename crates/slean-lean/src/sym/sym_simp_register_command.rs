@@ -104,6 +104,10 @@ fn quote_name(n: &Name) -> Syntax {
 ///   $[$doc]? syntax (name := $idParser:ident) $(quote str):str : attr) ``, where `str` is
 /// `id.getId.toString`, `idParser` is `mkIdentFrom id (`Parser.Attr ++ id.getId)` and `descr`
 /// quotes the doc string, or `s!"Sym.simp set for {str}"`, without leading spaces.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp._aux_Lean_Meta_Sym_Simp_RegisterCommand___macroRules_Lean_Meta_Sym_Simp__root__Lean_Parser_Command_registerSymSimpAttr_1",
+    boxed
+)]
 pub fn register_sym_simp_attr_macro(
     stx: Syntax,
     ctx: &Context,
@@ -250,7 +254,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
     }
-    lean_obj::lean_const! { pub c_l_lean_parser_command_registersymsimpattr "Lean.Parser.Command.registerSymSimpAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerSymSimpAttr")] pub c_l_lean_parser_command_registersymsimpattr "Lean.Parser.Command.registerSymSimpAttr" = {
         let v1399_x_1 = s("ident");
         let v1401_x_1 = f_l_lean_name_mkstr1(v1399_x_1.clone());
         let v1402_x_1 = ctor(0, [v1401_x_1.clone()], 0).finish();

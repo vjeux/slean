@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_reducibility_status_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqReducibilityStatus_beq___boxed" / 2;
 }
 /// `Lean.instBEqReducibilityStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqReducibilityStatus")]
 pub fn lean_inst_beq_reducibility_status() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_reducibility_status_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_reducibility_status_closure() -> lean_obj::closure::Closure = "l_Lean_instReprReducibilityStatus_repr___boxed" / 2;
 }
 /// `Lean.instReprReducibilityStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprReducibilityStatus")]
 pub fn lean_inst_repr_reducibility_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::reducibility_attrs::ReducibilityStatus>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_reducibility_status_closure()))

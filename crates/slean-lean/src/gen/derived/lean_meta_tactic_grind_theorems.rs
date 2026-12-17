@@ -13,16 +13,19 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprOrigin_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprOrigin`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprOrigin")]
 pub fn lean_meta_grind_inst_repr_origin() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_origin_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedTheorems`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedTheorems", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_grind_inst_inhabited_theorems() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedTheorems.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedTheorems.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_grind_inst_inhabited_theorems_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDTHEOREMS_DEFAULT___CLOSED__0.get().clone();
     x_2

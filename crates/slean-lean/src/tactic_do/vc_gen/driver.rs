@@ -401,6 +401,7 @@ pub fn elab_invariant(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabInvariant", boxed)]
     pub fn elab_invariant(
         s: &mut lean_types::monad::SymM<'_>,
         invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
@@ -414,6 +415,7 @@ pub mod exports {
         super::elab_invariant(s, invariant_alts, n, &mv)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.run", boxed)]
     pub fn run(
         g: &mut lean_types::monad::GrindM<'_>,
         goal: Goal,
@@ -426,16 +428,22 @@ pub mod exports {
         super::run(g, &goal, &ctx, &scope, step_limit_q.get(), &frame_db)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.emitVC", boxed)]
     pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::emit_vc(v, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.work", boxed)]
     pub fn work(v: &mut VCGenM<'_>, scope: Scope, goal: Goal) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::work(v, &scope, &goal)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.handleInvariantSubgoals",
+        boxed
+    )]
     pub fn handle_invariant_subgoals(
         v: &mut VCGenM<'_>,
         subgoals: &lean_types::List<MVarId>,

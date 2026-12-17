@@ -88,6 +88,7 @@ pub fn insert<T: Value + Clone>(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.KExprMap.find?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn find_q(
         m: &mut MetaM<'_>,
         map: &KExprMap<lean_obj::Obj>,
@@ -95,6 +96,7 @@ pub mod exports {
     ) -> MetaResult<lean_types::Option<lean_obj::Obj>> {
         Ok(lean_types::Option::from_option(super::find_q(m, map, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.KExprMap.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn insert(
         m: &mut MetaM<'_>,
         map: KExprMap<lean_obj::Obj>,

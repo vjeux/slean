@@ -38,6 +38,7 @@ pub fn simp_goal_result_to_option(c: &mut CoreM<'_>, r: &SimpGoalResult) -> Res<
 }
 
 /// `r.ignoreNoProgress mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.SimpGoalResult.ignoreNoProgress", boxed)]
 pub fn simp_goal_result_ignore_no_progress(r: &SimpGoalResult, mvar_id: MVarId) -> SimpGoalResult {
     match r.view() {
         SimpGoalResultView::NoProgress => SimpGoalResult::goal(mvar_id),
@@ -100,6 +101,7 @@ pub fn result_to_simp_goal_result(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `r.toOption`.
+#[lean_obj::lean_export("Lean.Meta.Sym.SimpGoalResult.toOption", boxed)]
 pub fn entry_simp_goal_result_to_option(
     c: &mut CoreM<'_>,
     r: SimpGoalResult,
@@ -108,6 +110,7 @@ pub fn entry_simp_goal_result_to_option(
 }
 
 /// `result.toSimpGoalResult mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.toSimpGoalResult", boxed)]
 pub fn entry_result_to_simp_goal_result(
     s: &mut SymM<'_>,
     result: SResult,
@@ -163,6 +166,7 @@ pub fn simp_goal_ignoring_no_progress(
 }
 
 /// `simpGoal mvarId methods config`.
+#[lean_obj::lean_export("Lean.Meta.Sym.simpGoal", boxed)]
 pub fn entry_simp_goal(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -173,6 +177,7 @@ pub fn entry_simp_goal(
 }
 
 /// `simpGoalIgnoringNoProgress mvarId methods config`.
+#[lean_obj::lean_export("Lean.Meta.Sym.simpGoalIgnoringNoProgress", boxed)]
 pub fn entry_simp_goal_ignoring_no_progress(
     s: &mut SymM<'_>,
     mvar_id: MVarId,

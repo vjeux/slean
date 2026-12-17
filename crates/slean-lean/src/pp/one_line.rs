@@ -32,6 +32,7 @@ pub mod lam_entries {
     /// `instMonadPrettyFormatM._lam_0`: the step of `s.find '\n'`'s loop from byte `pos` (to
     /// `stop`): `dflt` at the end, `some pos` at a newline, else the recursion `rec` at the next
     /// character.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_0", erased = [5], boxed)]
     pub fn find_newline_step(stop: &Obj, s: &Obj, x3: Obj, pos: Obj, dflt: &Obj, rec: Obj) -> Obj {
         let stop = Nat::cast_ref(stop);
         let pos = Nat::from_obj(pos);
@@ -53,6 +54,7 @@ pub mod lam_entries {
     /// `pushOutput s` (`_lam_1`): at a newline, the line's text up to it (trailing whitespace
     /// trimmed) and the continuation, then `throw ()`; otherwise `s` appended and the column moved
     /// by its length.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_1")]
     pub fn push_output(s: Obj, st: Obj) -> Obj {
         let s = LString::from_obj(s);
         let st = OneLineState::from_obj(st);
@@ -77,6 +79,7 @@ pub mod lam_entries {
     }
 
     /// `pushNewline _` (`_lam_2`): the continuation appended, then `throw ()`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_2", boxed)]
     pub fn push_newline(_indent: &Obj, st: Obj) -> Obj {
         let st = OneLineState::from_obj(st);
         let line = Format::append(st.line().clone(), continuation_text());
@@ -84,12 +87,14 @@ pub mod lam_entries {
     }
 
     /// `currColumn`'s continuation (`_lam_3`): the read state's column.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_3", boxed)]
     pub fn curr_column_k(read: &Obj, st: Obj) -> Obj {
         let read = OneLineState::cast_ref(read);
         ok(read.column().clone().into_obj(), OneLineState::from_obj(st))
     }
 
     /// `startTag tag` (`_lam_4`): a new line, the current one pushed with the tag.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_4")]
     pub fn start_tag(tag: Obj, st: Obj) -> Obj {
         let st = OneLineState::from_obj(st);
         let pushed = List::cons(
@@ -100,6 +105,7 @@ pub mod lam_entries {
     }
 
     /// `endTags`'s fold step (`_lam_5`): `line'.append (acc.tag t)`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_5")]
     pub fn end_tags_step(acc: Obj, entry: Obj) -> Obj {
         let entry = Prod::<Nat, Format>::from_obj(entry);
         let tagged = Format::tag(entry.fst().clone(), Format::from_obj(acc));
@@ -108,6 +114,7 @@ pub mod lam_entries {
 
     /// `endTags num` (`_lam_6`): the `num` innermost tags closed over the line (`f` the fold step),
     /// and dropped.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._lam_6")]
     pub fn end_tags(f: Obj, num: Obj, st: Obj) -> Obj {
         let st = OneLineState::from_obj(st);
         let num = Nat::from_obj(num).to_small().unwrap_or(usize::MAX);
@@ -171,6 +178,7 @@ static INSTANCE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 
 /// `OneLine.instMonadPrettyFormatM`: `pushOutput`, `pushNewline`, `currColumn` (`get` bound to
 /// the column), `startTag`, `endTags`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM")]
 pub fn inst_monad_pretty_format_m() -> Obj {
     INSTANCE.get().clone()
 }

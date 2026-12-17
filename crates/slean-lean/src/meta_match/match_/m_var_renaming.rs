@@ -83,22 +83,27 @@ pub fn apply(s: &MVarRenaming, e: &Expr) -> Expr {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.isEmpty", boxed)]
     pub fn is_empty(s: &MVarRenaming) -> bool {
         super::is_empty(s)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.find?", boxed)]
     pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> lean_types::Option<MVarId> {
         lean_types::Option::from_option(super::find_q(s, mvar_id))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.find!", boxed)]
     pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
         super::find_bang(s, mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.insert")]
     pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {
         super::insert(s, mvar_id, mvar_id2)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.apply", boxed)]
     pub fn apply(s: MVarRenaming, e: &Expr) -> Expr {
         super::apply(&s, e)
     }

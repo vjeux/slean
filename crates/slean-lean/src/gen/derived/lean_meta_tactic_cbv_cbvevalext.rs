@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instBEqCbvEvalEntry_beq___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instBEqCbvEvalEntry")]
 pub fn lean_meta_tactic_cbv_inst_beq_cbv_eval_entry() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_beq_cbv_eval_entry_closure()))

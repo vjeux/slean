@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Lsp.instFromJsonMessageActionItem.fromJson`.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonMessageActionItem.fromJson")]
 pub fn lean_lsp_inst_from_json_message_action_item_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::lean::data::lsp::window::MessageActionItem> {
@@ -19,11 +20,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_message_action_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMessageActionItem_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonMessageActionItem`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonMessageActionItem")]
 pub fn lean_lsp_inst_from_json_message_action_item() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::MessageActionItem> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::MessageActionItem> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::MessageActionItem>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_message_action_item_closure()))
 }
 /// `Lean.Lsp.instToJsonMessageActionItem.toJson`.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonMessageActionItem.toJson")]
 pub fn lean_lsp_inst_to_json_message_action_item_to_json(
         x: lean_types::lean::data::lsp::window::MessageActionItem) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
@@ -33,6 +36,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_message_action_item_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonMessageActionItem_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonMessageActionItem`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonMessageActionItem")]
 pub fn lean_lsp_inst_to_json_message_action_item() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::MessageActionItem> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::MessageActionItem> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::MessageActionItem>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_message_action_item_closure()))
@@ -42,6 +46,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_show_message_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonShowMessageParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonShowMessageParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonShowMessageParams")]
 pub fn lean_lsp_inst_from_json_show_message_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::ShowMessageParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_show_message_params_closure()))
@@ -51,6 +56,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_show_message_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonShowMessageParams_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonShowMessageParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonShowMessageParams")]
 pub fn lean_lsp_inst_to_json_show_message_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::ShowMessageParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_message_params_closure()))
@@ -60,6 +66,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_show_message_request_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonShowMessageRequestParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonShowMessageRequestParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonShowMessageRequestParams")]
 pub fn lean_lsp_inst_from_json_show_message_request_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::window::ShowMessageRequestParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_show_message_request_params_closure()))
@@ -69,6 +76,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_show_message_request_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonShowMessageRequestParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonShowMessageRequestParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonShowMessageRequestParams")]
 pub fn lean_lsp_inst_to_json_show_message_request_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::window::ShowMessageRequestParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::window::ShowMessageRequestParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_message_request_params_closure()))

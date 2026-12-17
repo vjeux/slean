@@ -13,11 +13,13 @@ lean_obj::import! {
     pap fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed" / 2;
 }
 /// `Lean.Elab.WF.GuessLex.instReprGuessLexRel`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instReprGuessLexRel")]
 pub fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>>>::mk(
         lean_obj::Value::into_obj(lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure()))
 }
 /// `Lean.Elab.WF.GuessLex.GuessLexRel.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.GuessLexRel.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_elab_wf_guess_lex_guess_lex_rel_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -34,6 +36,7 @@ pub fn lean_elab_wf_guess_lex_guess_lex_rel_of_nat<A1: lean_obj::Value>(x_1: &A1
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel", x1 = "lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel"))]
 pub fn lean_elab_wf_guess_lex_inst_decidable_eq_guess_lex_rel<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(
         x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

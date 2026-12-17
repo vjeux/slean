@@ -26,27 +26,33 @@ lean_obj::import! {
 }
 
 /// `getSymbols thm := thm.symbols`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0", boxed)]
 pub fn ematch_get_symbols(thm: &lean_obj::Obj) -> List<HeadIndex> {
     EMatchTheorem::cast_ref(thm).symbols().clone()
 }
 /// `setSymbols thm symbols := { thm with symbols }`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1")]
 pub fn ematch_set_symbols(thm: lean_obj::Obj, symbols: lean_obj::Obj) -> EMatchTheorem {
     EMatchTheorem::from_obj(thm).with_symbols(List::from_obj(symbols))
 }
 /// `getOrigin thm := thm.origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_2", boxed)]
 pub fn ematch_get_origin(thm: &lean_obj::Obj) -> Origin {
     EMatchTheorem::cast_ref(thm).origin().clone()
 }
 /// `getProof thm := thm.proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_3", boxed)]
 pub fn ematch_get_proof(thm: &lean_obj::Obj) -> Expr {
     EMatchTheorem::cast_ref(thm).proof().clone()
 }
 /// `getLevelParams thm := thm.levelParams`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_4", boxed)]
 pub fn ematch_get_level_params(thm: &lean_obj::Obj) -> LArray<Name> {
     EMatchTheorem::cast_ref(thm).level_params().clone()
 }
 
 /// `instTheoremLikeEMatchTheorem`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem")]
 pub fn inst_theorem_like_ematch_theorem() -> TheoremLike<EMatchTheorem> {
     static V: LeanLazy<TheoremLike<EMatchTheorem>> = LeanLazy::new(|| {
         TheoremLike::mk(
@@ -61,27 +67,33 @@ pub fn inst_theorem_like_ematch_theorem() -> TheoremLike<EMatchTheorem> {
 }
 
 /// `getSymbols thm := thm.symbols`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_0", boxed)]
 pub fn inj_get_symbols(thm: &lean_obj::Obj) -> List<HeadIndex> {
     InjectiveTheorem::cast_ref(thm).symbols().clone()
 }
 /// `setSymbols thm symbols := { thm with symbols }`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_1")]
 pub fn inj_set_symbols(thm: lean_obj::Obj, symbols: lean_obj::Obj) -> InjectiveTheorem {
     InjectiveTheorem::from_obj(thm).with_symbols(List::from_obj(symbols))
 }
 /// `getOrigin thm := thm.origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_2", boxed)]
 pub fn inj_get_origin(thm: &lean_obj::Obj) -> Origin {
     InjectiveTheorem::cast_ref(thm).origin().clone()
 }
 /// `getProof thm := thm.proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_3", boxed)]
 pub fn inj_get_proof(thm: &lean_obj::Obj) -> Expr {
     InjectiveTheorem::cast_ref(thm).proof().clone()
 }
 /// `getLevelParams thm := thm.levelParams`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem._lam_4", boxed)]
 pub fn inj_get_level_params(thm: &lean_obj::Obj) -> LArray<Name> {
     InjectiveTheorem::cast_ref(thm).level_params().clone()
 }
 
 /// `instTheoremLikeInjectiveTheorem`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem")]
 pub fn inst_theorem_like_injective_theorem() -> TheoremLike<InjectiveTheorem> {
     static V: LeanLazy<TheoremLike<InjectiveTheorem>> = LeanLazy::new(|| {
         TheoremLike::mk(
@@ -104,7 +116,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_mkextension_auto_1 "Lean.Meta.Grind.mkExtension._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._auto_1")] pub c_l_lean_meta_grind_mkextension_auto_1 "Lean.Meta.Grind.mkExtension._auto_1" = {
         let v962_x_1 = s("decl_name%");
         let v963_x_1 = f_l_lean_mkatom(v962_x_1.clone());
         let v963_x_2 = c_l_lean_meta_grind_mkextension_auto_1_closed_5();

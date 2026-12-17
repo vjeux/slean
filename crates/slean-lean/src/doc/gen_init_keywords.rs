@@ -20,6 +20,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.Keywords.2987720204._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.Keywords.2987720204._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_2987720204_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::doc::elab::doc_string::builtin::postponed::add_builtin_handler(
         name(&[P::S("Lean"), P::S("Doc"), P::S("PostponedKind")]),

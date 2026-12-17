@@ -9,6 +9,11 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal", x1 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_decidable_eq_literal<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -18,6 +23,11 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_de
     (x_3) != 0
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral.decEq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral.decEq",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal", x1 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_decidable_eq_literal_dec_eq<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -34,10 +44,19 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_de
         "a constructor the case lists") }) != 0
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral`, from its IR.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral"
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal() -> lean_obj::Obj {
     K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL.get().clone()
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr",
+    boxed,
+    red_arg(x0),
+    types(x0 = "lean_types::lean::meta::tactic::simp::builtin_simprocs::bit_vec::Literal", x1 = "&lean_obj::Nat")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal_repr<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

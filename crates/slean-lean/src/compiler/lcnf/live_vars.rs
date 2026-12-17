@@ -126,6 +126,7 @@ pub mod entries {
     use super::*;
 
     /// `Code.isFVarLiveIn`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isFVarLiveIn", boxed)]
     pub fn code_is_fvar_live_in(
         m: &mut CompilerM<'_>,
         c: Code,

@@ -13,15 +13,18 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_repr_spec_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instReprSpecParamInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instReprSpecParamInfo")]
 pub fn lean_compiler_lcnf_inst_repr_spec_param_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::spec_info::SpecParamInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_spec_param_info_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecState.default`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSpecState.default")]
 pub fn lean_compiler_lcnf_inst_inhabited_spec_state_default() -> lean_types::lean::compiler::lcnf::spec_info::SpecState {
     <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSpecState`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSpecState")]
 pub fn lean_compiler_lcnf_inst_inhabited_spec_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::spec_info::SpecState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::spec_info::SpecState>>::mk(
         <lean_types::lean::compiler::lcnf::spec_info::SpecState as Inhabited>::default_value())

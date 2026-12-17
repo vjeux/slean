@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedArgsPacker.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedArgsPacker.default")]
 pub fn lean_meta_inst_inhabited_args_packer_default() -> lean_types::lean::meta::args_packer::basic::ArgsPacker {
     <lean_types::lean::meta::args_packer::basic::ArgsPacker as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedArgsPacker`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedArgsPacker")]
 pub fn lean_meta_inst_inhabited_args_packer() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::args_packer::basic::ArgsPacker> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::args_packer::basic::ArgsPacker> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::args_packer::basic::ArgsPacker>>::mk(
         <lean_types::lean::meta::args_packer::basic::ArgsPacker as Inhabited>::default_value())

@@ -1977,6 +1977,7 @@ pub mod entries {
     use super::*;
 
     /// `foldConstants`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants", boxed)]
     pub fn fold_constants(
         m: &mut CompilerM<'_>,
         decl: LetDecl,
@@ -2013,6 +2014,7 @@ fn name_to_string(n: &Name) -> Option<String> {
 }
 
 /// `getFolders`, as exported.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getFolders", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_folders_entry(m: &mut lean_types::monad::CoreM<'_>) -> Result<Obj, Exception> {
     get_folders(m)
 }
@@ -2031,6 +2033,11 @@ pub mod uint_lam_entries {
 
     /// `getLit fvarId := do let some (.lit litVal) ← findLetValue? (pu := .pure) fvarId | return none;
     /// return matchLit litVal`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_0",
+        via = "Lean.Compiler.LCNF.CompilerM",
+        boxed
+    )]
     pub fn get_lit(m: &mut CompilerM<'_>, match_lit: Obj, fvar_id: &Obj) -> Res<Obj> {
         use lean_types::lean::compiler::lcnf::basic::LetValueView;
         let fvar_id = FVarId::from_obj(fvar_id.clone());
@@ -2046,6 +2053,11 @@ pub mod uint_lam_entries {
     }
 
     /// `mkLit x := return .lit <| litValueCtor x`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance._redArg._lam_1",
+        via = "Lean.Compiler.LCNF.Simp.ConstantFold.FolderM",
+        boxed
+    )]
     pub fn mk_lit(
         _m: &mut lean_types::monad::LcnfFolderM<'_>,
         lit_value_ctor: Obj,
@@ -2060,6 +2072,7 @@ pub mod uint_lam_entries {
 /// `getLit` reads a literal let value through `matchLit`, `mkLit` builds one with
 /// `litValueCtor`; both native closures of their lambdas (Lean's), as the UInt `Literal`
 /// instances built at startup keep them.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance", erased = [0], red_arg(x1, x2))]
 pub fn mk_uint_instance(match_lit: Obj, lit_value_ctor: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::compiler::lcnf::simp::constant_fold::{Literal, LiteralApi as _};
@@ -2071,6 +2084,7 @@ pub fn mk_uint_instance(match_lit: Obj, lit_value_ctor: Obj) -> Obj {
 }
 
 /// `applyFolders`, as exported.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.applyFolders", boxed)]
 pub fn apply_folders_entry(
     m: &mut CompilerM<'_>,
     decl: LetDecl,
@@ -2110,6 +2124,7 @@ fn with_folder<R>(
 }
 
 /// `mkAuxLetDecl e prefixName`: the declaration recorded in the state, its variable returned.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl", boxed)]
 pub fn mk_aux_let_decl_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     e: LetValue,
@@ -2131,6 +2146,7 @@ pub fn mk_aux_let_decl_entry(
 }
 
 /// `mkAuxLit x prefixName` (`[Literal α]`): `mkLit x` through the instance, then `mkAuxLetDecl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn mk_aux_lit_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     inst: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<Obj>,
@@ -2146,16 +2162,24 @@ pub fn mk_aux_lit_entry(
 }
 
 /// `getNatLit fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_nat_lit_entry(m: &mut CompilerM<'_>, fvar_id: &FVarId) -> Res<lean_types::Option<Nat>> {
     Ok(lean_types::Option::from_option(get_nat_lit(m, fvar_id)?))
 }
 
 /// `mkNatLit n`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn mk_nat_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, n: Nat) -> Res<LetValue> {
     Ok(LetValue::lit(LitValue::nat(n)))
 }
 
 /// `getStringLit fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_string_lit_entry(
     m: &mut CompilerM<'_>,
     fvar_id: &FVarId,
@@ -2169,6 +2193,12 @@ pub fn get_string_lit_entry(
 }
 
 /// `mkStringLit s`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn mk_string_lit_entry(
     _fm: &mut lean_types::monad::LcnfFolderM<'_>,
     s: LString,
@@ -2177,6 +2207,7 @@ pub fn mk_string_lit_entry(
 }
 
 /// `getBoolLit fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_bool_lit_entry(
     m: &mut CompilerM<'_>,
     fvar_id: &FVarId,
@@ -2190,6 +2221,12 @@ pub fn get_bool_lit_entry(
 }
 
 /// `mkBoolLit b`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkBoolLit",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn mk_bool_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, b: bool) -> Res<LetValue> {
     Ok(LetValue::r#const(
         name(&["Bool", if b { "true" } else { "false" }]),
@@ -2199,6 +2236,7 @@ pub fn mk_bool_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, b: bool) 
 }
 
 /// `getCharLit fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_char_lit_entry(
     m: &mut CompilerM<'_>,
     fvar_id: &FVarId,
@@ -2212,11 +2250,13 @@ pub fn get_char_lit_entry(
 }
 
 /// `mkCharLit c`: `Char.ofNat` of a natural literal before the mono phase, else the `UInt32`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit", boxed)]
 pub fn mk_char_lit_entry(fm: &mut lean_types::monad::LcnfFolderM<'_>, c: char) -> Res<LetValue> {
     with_folder(fm, |f| f.mk_lit(Lit::Char(c as u32)))
 }
 
 /// `getUSizeLit fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_usize_lit_entry(
     m: &mut CompilerM<'_>,
     fvar_id: &FVarId,
@@ -2227,11 +2267,18 @@ pub fn get_usize_lit_entry(
 }
 
 /// `mkUSizeLit x`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkUSizeLit",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn mk_usize_lit_entry(_m: &mut CompilerM<'_>, x: u64) -> Res<LetValue> {
     Ok(mk_usize_lit(x))
 }
 
 /// `getPseudoListLiteral fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn get_pseudo_list_literal_entry(
     m: &mut CompilerM<'_>,
     fvar_id: FVarId,
@@ -2250,6 +2297,7 @@ pub fn get_pseudo_list_literal_entry(
 
 /// `getPseudoListLiteral.go fvarId fvarIds`: the chain from `fvarId`, after the elements
 /// `fvarIds` (in reverse) already read.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn get_pseudo_list_literal_go_entry(
     m: &mut CompilerM<'_>,
     fvar_id: FVarId,
@@ -2271,6 +2319,7 @@ pub fn get_pseudo_list_literal_go_entry(
 }
 
 /// `mkPseudoArrayLiteral elements typ typLevel`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral", boxed)]
 pub fn mk_pseudo_array_literal_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     elements: &LArray<FVarId>,
@@ -2282,6 +2331,7 @@ pub fn mk_pseudo_array_literal_entry(
 }
 
 /// `foldArrayLiteral args`: `List.toArray` of a list literal as `Array.push`es.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldArrayLiteral", boxed)]
 pub fn fold_array_literal_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     args: &LArray<Arg>,
@@ -2302,6 +2352,7 @@ pub fn fold_array_literal_entry(
 
 /// `Folder.first folders args`: the first folder's result that is not `none`, the state restored
 /// after each that is.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.first", boxed)]
 pub fn folder_first_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     folders: &LArray<Obj>,
@@ -2436,6 +2487,7 @@ fn decision_value(fm: &mut FolderH<'_>, b: bool) -> FOpt {
 }
 
 /// `Folder.mkUnary folder args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnary", erased = [0, 1], monad = LcnfFolderM, boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_unary(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
@@ -2454,6 +2506,7 @@ pub fn folder_mk_unary(
 }
 
 /// `Folder.mkBinary folder args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinary", erased = [0, 1, 2], monad = LcnfFolderM, boxed, red_arg(x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_binary(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
@@ -2476,6 +2529,7 @@ pub fn folder_mk_binary(
 }
 
 /// `Folder.mkBinaryDecisionProcedure folder args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryDecisionProcedure", erased = [0, 1, 4], monad = LcnfFolderM, boxed, red_arg(x2, x3, x5, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_binary_decision_procedure(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
@@ -2497,6 +2551,7 @@ pub fn folder_mk_binary_decision_procedure(
 }
 
 /// `Folder.mkBinaryUSizeDecisionProcedure f64 f32 args`: both interpretations must agree.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSizeDecisionProcedure", erased = [0, 1], monad = LcnfFolderM, boxed, red_arg(x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_binary_usize_decision_procedure(
     fm: &mut FolderH<'_>,
     f64: Obj,
@@ -2521,6 +2576,7 @@ pub fn folder_mk_binary_usize_decision_procedure(
 }
 
 /// `Folder.mkBinaryUSize f64 f32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkBinaryUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_binary_usize(
     fm: &mut FolderH<'_>,
     f64: Obj,
@@ -2552,6 +2608,7 @@ pub fn folder_mk_binary_usize(
 }
 
 /// `Folder.mkUnaryUSize f64 f32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_unary_usize(fm: &mut FolderH<'_>, f64: Obj, f32: Obj, args: &LArray<Arg>) -> FOpt {
     let Some(v) = one_fvar(args) else {
         return fnone();
@@ -2568,6 +2625,7 @@ pub fn folder_mk_unary_usize(fm: &mut FolderH<'_>, f64: Obj, f32: Obj, args: &LA
 }
 
 /// `Folder.mkUnaryToUSize f64 f32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_unary_to_usize(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
@@ -2590,6 +2648,7 @@ pub fn folder_mk_unary_to_usize(
 }
 
 /// `Folder.mkUnaryOfUSize f64 f32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn folder_mk_unary_of_usize(
     fm: &mut FolderH<'_>,
     inst_b: LiteralD,
@@ -2613,6 +2672,7 @@ pub fn folder_mk_unary_of_usize(
 }
 
 /// `Folder.leftNeutralUSize n64 n32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_left_neutral_usize(
     fm: &mut FolderH<'_>,
     n64: u64,
@@ -2632,6 +2692,7 @@ pub fn folder_left_neutral_usize(
 }
 
 /// `Folder.rightNeutralUSize n64 n32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutralUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_right_neutral_usize(
     fm: &mut FolderH<'_>,
     n64: u64,
@@ -2651,6 +2712,7 @@ pub fn folder_right_neutral_usize(
 }
 
 /// `Folder.leftAnnihilatorUSize a64 a32 zero64 zero32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilatorUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_left_annihilator_usize(
     fm: &mut FolderH<'_>,
     a64: u64,
@@ -2675,6 +2737,7 @@ pub fn folder_left_annihilator_usize(
 }
 
 /// `Folder.rightAnnihilatorUSize a64 a32 zero64 zero32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilatorUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_right_annihilator_usize(
     fm: &mut FolderH<'_>,
     a64: u64,
@@ -2699,6 +2762,7 @@ pub fn folder_right_annihilator_usize(
 }
 
 /// `Folder.leftNeutral neutral op args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral", erased = [0, 5], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_left_neutral(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2720,6 +2784,7 @@ pub fn folder_left_neutral(
 }
 
 /// `Folder.rightNeutral neutral op args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral", erased = [0, 5], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_right_neutral(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2742,6 +2807,7 @@ pub fn folder_right_neutral(
 
 /// `Folder.leftAnnihilator annihilator zero op args`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator", erased = [0, 1, 2, 9], monad = LcnfFolderM, boxed, red_arg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
 pub fn folder_left_annihilator(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
@@ -2768,6 +2834,7 @@ pub fn folder_left_annihilator(
 
 /// `Folder.rightAnnihilator annihilator zero op args`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator", erased = [0, 1, 2, 9], monad = LcnfFolderM, boxed, red_arg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
 pub fn folder_right_annihilator(
     fm: &mut FolderH<'_>,
     inst_b: LiteralD,
@@ -2793,6 +2860,7 @@ pub fn folder_right_annihilator(
 }
 
 /// `Folder.sameArg zero op args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg", erased = [0, 1, 5], monad = LcnfFolderM, boxed, red_arg(x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_same_arg(
     fm: &mut FolderH<'_>,
     inst_c: LiteralD,
@@ -2810,6 +2878,7 @@ pub fn folder_same_arg(
 }
 
 /// `Folder.sameArgUSize zero64 zero32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArgUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_same_arg_usize(
     _fm: &mut FolderH<'_>,
     zero64: u64,
@@ -2827,6 +2896,7 @@ pub fn folder_same_arg_usize(
 }
 
 /// `Folder.idempotent op args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent", erased = [0, 2], monad = LcnfFolderM, boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
 pub fn folder_idempotent(_fm: &mut FolderH<'_>, _op: &Obj, args: &LArray<Arg>) -> FOpt {
     let Some((f1, f2)) = two_fvars(args) else {
         return fnone();
@@ -2880,6 +2950,7 @@ fn folder_shift(
 }
 
 /// `Folder.divShift shiftRight pow2 log2 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_div_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2893,6 +2964,7 @@ pub fn folder_div_shift(
 }
 
 /// `Folder.mulRhsShift shiftLeft pow2 log2 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mul_rhs_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2906,6 +2978,7 @@ pub fn folder_mul_rhs_shift(
 }
 
 /// `Folder.mulLhsShift shiftLeft pow2 log2 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mul_lhs_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -2919,6 +2992,10 @@ pub fn folder_mul_lhs_shift(
 }
 
 /// `getUSizePow2Exponent? x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getUSizePow2Exponent?",
+    boxed
+)]
 pub fn get_usize_pow2_exponent_q_entry(x: u64) -> lean_types::Option<lean_types::Boxed<u64>> {
     lean_types::Option::from_option(usize_pow2_exponent(x).map(lean_types::Boxed::new))
 }
@@ -2958,16 +3035,19 @@ fn folder_shift_usize(
 }
 
 /// `Folder.divShiftUSize args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_div_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     folder_shift_usize(fm, &["USize", "shiftRight"], args, false)
 }
 
 /// `Folder.mulRhsShiftUSize args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_mul_rhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     folder_shift_usize(fm, &["USize", "shiftLeft"], args, false)
 }
 
 /// `Folder.mulLhsShiftUSize args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulLhsShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_mul_lhs_shift_usize(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     folder_shift_usize(fm, &["USize", "shiftLeft"], args, true)
 }
@@ -2994,6 +3074,7 @@ fn first2(
 }
 
 /// `Folder.leftRightNeutral neutral op args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral", erased = [0, 5, 6], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn folder_left_right_neutral(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -3011,6 +3092,7 @@ pub fn folder_left_right_neutral(
 }
 
 /// `Folder.leftRightNeutralUSize n64 n32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutralUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_left_right_neutral_usize(
     fm: &mut FolderH<'_>,
     n64: u64,
@@ -3026,6 +3108,7 @@ pub fn folder_left_right_neutral_usize(
 
 /// `Folder.leftRightAnnihilator annihilator zero op args`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator", erased = [0, 6, 7], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn folder_left_right_annihilator(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -3052,6 +3135,7 @@ pub fn folder_left_right_annihilator(
 }
 
 /// `Folder.leftRightAnnihilatorUSize a64 a32 zero64 zero32 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilatorUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_left_right_annihilator_usize(
     fm: &mut FolderH<'_>,
     a64: u64,
@@ -3068,6 +3152,7 @@ pub fn folder_left_right_annihilator_usize(
 }
 
 /// `Folder.mulShift shiftLeft pow2 log2 args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShift", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn folder_mul_shift(
     fm: &mut FolderH<'_>,
     inst: LiteralD,
@@ -3092,6 +3177,7 @@ pub fn folder_mul_shift(
 }
 
 /// `Folder.mulShiftUSize args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulShiftUSize", monad = LcnfFolderM, boxed)]
 pub fn folder_mul_shift_usize(fm: &mut FolderH<'_>, args: LArray<Arg>) -> FOpt {
     first2(
         fm,
@@ -3112,11 +3198,13 @@ fn run_builtin(fm: &mut FolderH<'_>, f: &F, args: &LArray<Arg>) -> FOpt {
 }
 
 /// `foldNatPow args`: `a ^ b` for literals with `b < natPowThreshold`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldNatPow", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn fold_nat_pow_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::NatPow, args)
 }
 
 /// `Folder.ofNat f args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat", monad = LcnfFolderM, boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
     let Some(v) = one_fvar(args) else {
         return fnone();
@@ -3129,6 +3217,7 @@ pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
 }
 
 /// `Folder.ofNatLT f args` (the bound's proof carries nothing).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT", monad = LcnfFolderM, boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
     let v = match arg_list(args).as_slice() {
         [a, _] => fvar_arg(a),
@@ -3143,26 +3232,31 @@ pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOp
 }
 
 /// `Folder.charOfNat args` (from the mono phase on).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn folder_char_of_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::CharOfNat, args)
 }
 
 /// `Folder.toNat args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn folder_to_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::ToNat, args)
 }
 
 /// `Folder.getObjTagNat args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_get_obj_tag_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::GetObjTagNat, args)
 }
 
 /// `Folder.natCtorIdx args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn folder_nat_ctor_idx(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::NatCtorIdx, args)
 }
 
 /// `foldTaskGet args`: `Task.get (Task.pure v)` is `v`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn fold_task_get_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::TaskGet, args)
 }
@@ -3170,12 +3264,17 @@ pub fn fold_task_get_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
 // ----- `natPowThreshold`, `getFolder` and `registerFolder`
 
 /// `natPowThreshold`: `foldNatPow` evaluates `a ^ b` only for `b` below it.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.natPowThreshold")]
 pub fn nat_pow_threshold_entry() -> Nat {
     Nat::small(256)
 }
 
 /// `getFolder declName` (`CoreM`): the folder `declName` defines (`getFolderCore`, its
 /// `evalConstCheck`), or its error thrown (`ofExcept`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolder",
+    boxed
+)]
 pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Res<Obj> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::init::prelude::{Except, ExceptView};
@@ -3195,6 +3294,7 @@ pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -
 
 /// `registerFolder declName folderDeclName` (`CoreM`): `folderDeclName`'s folder added to
 /// `folderExt` for `declName`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.registerFolder", boxed)]
 pub fn register_folder_entry(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -3226,6 +3326,10 @@ pub fn register_folder_entry(
 
 /// `getFolderCoreUnsafe env opts declName`: `declName`'s value as a `Folder`
 /// (`env.evalConstCheck Folder opts ``Folder declName`), or the error.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolderCoreUnsafe",
+    boxed
+)]
 pub fn get_folder_core_unsafe_entry(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -3316,39 +3420,48 @@ fn literal_instance(i: usize) -> Obj {
 }
 
 /// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat")]
 pub fn inst_literal_nat() -> Obj {
     literal_instance(0)
 }
 /// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString")]
 pub fn inst_literal_string() -> Obj {
     literal_instance(1)
 }
 /// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool")]
 pub fn inst_literal_bool() -> Obj {
     literal_instance(2)
 }
 /// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar")]
 pub fn inst_literal_char() -> Obj {
     literal_instance(3)
 }
 /// `instLiteralUInt8`: `mkUIntInstance (fun | .uint8 x => some x | _ => none) .uint8`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8")]
 pub fn inst_literal_uint8() -> Obj {
     literal_instance(4)
 }
 /// `instLiteralUInt16`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16")]
 pub fn inst_literal_uint16() -> Obj {
     literal_instance(5)
 }
 /// `instLiteralUInt32`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32")]
 pub fn inst_literal_uint32() -> Obj {
     literal_instance(6)
 }
 /// `instLiteralUInt64`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64")]
 pub fn inst_literal_uint64() -> Obj {
     literal_instance(7)
 }
 
 /// `instLiteralUInt8._lam_0 v`: `some x` for `.uint8 x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8._lam_0", boxed)]
 pub fn inst_literal_uint8_lam_0(v: &Obj) -> Obj {
     use lean_obj::Value as _;
     let r = match LitValue::cast_ref(v).view() {
@@ -3358,10 +3471,12 @@ pub fn inst_literal_uint8_lam_0(v: &Obj) -> Obj {
     r.into_obj()
 }
 /// `instLiteralUInt8._lam_1 x`: `.uint8 x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8._lam_1", boxed)]
 pub fn inst_literal_uint8_lam_1(x: u8) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint8(x))
 }
 /// `instLiteralUInt16._lam_0 v`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16._lam_0", boxed)]
 pub fn inst_literal_uint16_lam_0(v: &Obj) -> Obj {
     use lean_obj::Value as _;
     let r = match LitValue::cast_ref(v).view() {
@@ -3371,10 +3486,12 @@ pub fn inst_literal_uint16_lam_0(v: &Obj) -> Obj {
     r.into_obj()
 }
 /// `instLiteralUInt16._lam_1 x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16._lam_1", boxed)]
 pub fn inst_literal_uint16_lam_1(x: u16) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint16(x))
 }
 /// `instLiteralUInt32._lam_0 v`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._lam_0", boxed)]
 pub fn inst_literal_uint32_lam_0(v: &Obj) -> Obj {
     use lean_obj::Value as _;
     let r = match LitValue::cast_ref(v).view() {
@@ -3384,10 +3501,12 @@ pub fn inst_literal_uint32_lam_0(v: &Obj) -> Obj {
     r.into_obj()
 }
 /// `instLiteralUInt32._lam_1 x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._lam_1", boxed)]
 pub fn inst_literal_uint32_lam_1(x: u32) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint32(x))
 }
 /// `instLiteralUInt64._lam_0 v`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._lam_0", boxed)]
 pub fn inst_literal_uint64_lam_0(v: &Obj) -> Obj {
     use lean_obj::Value as _;
     let r = match LitValue::cast_ref(v).view() {
@@ -3397,6 +3516,7 @@ pub fn inst_literal_uint64_lam_0(v: &Obj) -> Obj {
     r.into_obj()
 }
 /// `instLiteralUInt64._lam_1 x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._lam_1", boxed)]
 pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint64(x))
 }
@@ -3405,15 +3525,15 @@ pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
         let x_1 = 4294967295u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
         let x_1 = 0u32;
         boxed(x_1 as usize)
     } }

@@ -13,11 +13,17 @@ lean_obj::import! {
     pap fn lean_inst_hashable_json_number_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableJsonNumber_hash___boxed" / 1;
 }
 /// `Lean.instHashableJsonNumber`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableJsonNumber")]
 pub fn lean_inst_hashable_json_number() -> lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::json::basic::JsonNumber> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json::basic::JsonNumber>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_json_number_closure()))
 }
 /// `Lean.instDecidableEqJsonNumber`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instDecidableEqJsonNumber",
+    boxed,
+    types(x0 = "&lean_types::lean::data::json::basic::JsonNumber", x1 = "&lean_types::lean::data::json::basic::JsonNumber")
+)]
 pub fn lean_inst_decidable_eq_json_number<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);

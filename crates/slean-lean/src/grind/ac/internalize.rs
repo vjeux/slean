@@ -47,6 +47,7 @@ fn is_parent_same_op_app(parent: &LOption<Expr>, op: &Expr) -> bool {
 }
 
 /// `isParentSameOpApp`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Internalize.0.Lean.Meta.Grind.AC.isParentSameOpApp", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_is_parent_same_op_app(
     _g: &mut GoalM<'_>,
     parent: LOption<Expr>,
@@ -56,6 +57,7 @@ pub fn entry_is_parent_same_op_app(
 }
 
 /// `reify e`: `e` as a tree of the current operator over its variables.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.reify", boxed)]
 pub fn reify(m: &mut ACM<'_>, e: Expr) -> Res<AcExpr> {
     if let Some((a, b)) = is_op_q(m, &e)? {
         let ra = reify(m, a)?;
@@ -85,6 +87,7 @@ fn denote(s: &Struct, e: &AcExpr) -> Res<Expr> {
 }
 
 /// `internalize e parent?`: the AC solver's internalization hook.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     if !config(g).ac() {
         return Ok(());

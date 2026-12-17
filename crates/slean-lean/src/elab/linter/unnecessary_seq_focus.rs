@@ -316,6 +316,11 @@ pub mod entries {
     use super::*;
 
     /// `addBuiltinMultigoalKind` (IO).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKind",
+        io,
+        boxed
+    )]
     pub fn add_builtin_multigoal_kind(
         k: Name,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -323,6 +328,11 @@ pub mod entries {
         Ok(())
     }
     /// `addBuiltinMultigoalKinds` (IO).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKinds",
+        io,
+        boxed
+    )]
     pub fn add_builtin_multigoal_kinds(
         ks: &LArray<Name>,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -330,14 +340,21 @@ pub mod entries {
         Ok(())
     }
     /// `isMultigoalKind` (BaseIO).
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isMultigoalKind", world, boxed)]
     pub fn is_multigoal_kind(k: &Name) -> bool {
         super::is_multigoal_kind(k)
     }
     /// `isSeqFocus`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isSeqFocus", boxed)]
     pub fn is_seq_focus(k: &Name) -> bool {
         super::is_seq_focus(k)
     }
     /// `unnecessarySeqFocusLinter._lam_1` (the linter body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter._lam_1",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_1(m: &mut CommandM<'_>, stx: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(stx)).map(|()| Obj::boxed(0))
     }

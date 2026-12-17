@@ -20,6 +20,7 @@ pub fn any_loaded() -> bool {
 
 /// `loadDynlib path`: `Dynlib.load path`, the handle then marked persistent (Lean never unloads a
 /// library).
+#[lean_obj::lean_export("Lean.loadDynlib", symbol = "lean_load_dynlib", io, boxed)]
 pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
     FOREIGN.store(true, std::sync::atomic::Ordering::Relaxed);
     let dynlib = lean_types::externs::lean::load_dynlib::load(&path)?;
@@ -69,6 +70,7 @@ fn is_own_library(path: &FilePath) -> bool {
 /// (spec 035 FR10): loaded under the name given (which reveals the package it stands for, the
 /// `Dynlib.load` of slean-frontend), its initializer not run: the package's modules are
 /// initialized as they are imported.
+#[lean_obj::lean_export("Lean.loadPlugin", symbol = "lean_load_plugin", io, boxed)]
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
     let given = path.clone();
     let path = lean_types::externs::init::system::io::real_path(path)?;
@@ -105,5 +107,5 @@ pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Resu
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_loaddynlib_0_lean_dynlibimpl "_private.Lean.LoadDynlib.0.Lean.DynlibImpl" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.LoadDynlib.0.Lean.DynlibImpl")] pub c_l_private_lean_loaddynlib_0_lean_dynlibimpl "_private.Lean.LoadDynlib.0.Lean.DynlibImpl" = { boxed(0) } }
 }

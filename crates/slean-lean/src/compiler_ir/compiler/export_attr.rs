@@ -35,6 +35,7 @@ pub fn is_valid_cpp_name(n: &Name) -> bool {
 }
 
 /// `Lean.getExportNameFor?`: `exportAttr.getParam? env n`.
+#[lean_obj::lean_export("Lean.getExportNameFor?", symbol = "lean_get_export_name_for")]
 pub fn get_export_name_for_q(env: LeanEnvironment, n: Name) -> LOption<Name> {
     let attr = ParametricAttribute::<Obj>::cast_ref(
         crate::lean_globals::lean::compiler::export_attr::EXPORT_ATTR
@@ -47,6 +48,7 @@ pub fn get_export_name_for_q(env: LeanEnvironment, n: Name) -> LOption<Name> {
 }
 
 /// `Lean.isExport`: `@[export]` definitions and `main`.
+#[lean_obj::lean_export("Lean.isExport", boxed)]
 pub fn is_export(env: LeanEnvironment, n: Name) -> bool {
     get_export_name_for_q(env, n.clone()).get().is_some() || is_main(&n)
 }
@@ -105,6 +107,11 @@ crate::static_name! {
     range = "24:0-63:3",
     selection = "54:19-54:29"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExportAttr.0.Lean.initFn._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
     use lean_types::lean::attributes::{
         AttributeImplCoreApi as _, ParametricAttributeImplApi as _,
@@ -127,6 +134,11 @@ pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
 }
 
 /// `initFn`'s `getParam`: the attribute's identifier, a valid C++ name.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: Obj) -> Result<Obj, Exception> {
     let export_name =
         crate::env::attributes::get_id(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
@@ -142,12 +154,21 @@ pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: Obj) -> Result<Obj, Ex
 }
 
 /// `initFn`'s `afterSet := fun _ _ _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_1(_m: &mut CoreM<'_>, _decl: &Obj, _param: &Obj) -> Result<Obj, Exception> {
     Ok(Obj::boxed(0))
 }
 
 /// `initFn`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`, its
 /// `skipRealize` argument passed in.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
     crate::env::environment::contains(
         LeanEnvironment::from_obj(env),

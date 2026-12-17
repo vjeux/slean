@@ -45,10 +45,12 @@ fn csize16(c: char) -> u64 {
 }
 
 /// `Char.utf16Size c`.
+#[lean_obj::lean_export("Lean.Char.utf16Size", boxed)]
 pub fn utf16_size(c: char) -> u32 {
     if (c as u32) <= 0xFFFF { 1 } else { 2 }
 }
 /// `String.utf16Length s`.
+#[lean_obj::lean_export("Lean.String.utf16Length")]
 pub fn utf16_length(s: LString) -> Nat {
     nat(s.as_str().chars().map(csize16).sum())
 }
@@ -77,10 +79,12 @@ fn cp_to_utf16_from(s: &str, n: usize, off: usize) -> u64 {
 }
 /// `String.codepointPosToUtf16PosFrom s n off`: the UTF-16 length of the `n` code points from
 /// byte `off`.
+#[lean_obj::lean_export("Lean.String.codepointPosToUtf16PosFrom", boxed)]
 pub fn codepoint_pos_to_utf16_pos_from(s: &LString, n: Nat, off: PosRaw) -> Nat {
     nat(cp_to_utf16_from(s.as_str(), to_usize(&n), raw(&off)))
 }
 /// `String.codepointPosToUtf16Pos s pos`.
+#[lean_obj::lean_export("Lean.String.codepointPosToUtf16Pos", boxed)]
 pub fn codepoint_pos_to_utf16_pos(s: &LString, p: Nat) -> Nat {
     nat(cp_to_utf16_from(s.as_str(), to_usize(&p), 0))
 }
@@ -95,6 +99,7 @@ fn utf16_to_cp_from(s: &str, utf16: u64, off: usize) -> u64 {
 }
 /// `String.utf16PosToCodepointPosFrom s utf16pos off`: the code points from byte `off` covering
 /// `utf16pos` UTF-16 units.
+#[lean_obj::lean_export("Lean.String.utf16PosToCodepointPosFrom", boxed)]
 pub fn utf16_pos_to_codepoint_pos_from(s: &LString, utf16: Nat, off: PosRaw) -> Nat {
     nat(utf16_to_cp_from(
         s.as_str(),
@@ -103,6 +108,7 @@ pub fn utf16_pos_to_codepoint_pos_from(s: &LString, utf16: Nat, off: PosRaw) -> 
     ))
 }
 /// `String.utf16PosToCodepointPos s pos`.
+#[lean_obj::lean_export("Lean.String.utf16PosToCodepointPos", boxed)]
 pub fn utf16_pos_to_codepoint_pos(s: &LString, p: Nat) -> Nat {
     nat(utf16_to_cp_from(
         s.as_str(),
@@ -114,6 +120,7 @@ fn cp_to_utf8_from(s: &str, off: usize, n: usize) -> usize {
     (0..n).fold(off, |p, _| next(s, p))
 }
 /// `String.codepointPosToUtf8PosFrom s utf8pos n`: `n` code points past byte `utf8pos`.
+#[lean_obj::lean_export("Lean.String.codepointPosToUtf8PosFrom", boxed)]
 pub fn codepoint_pos_to_utf8_pos_from(s: &LString, off: PosRaw, n: Nat) -> PosRaw {
     pos(cp_to_utf8_from(s.as_str(), raw(&off), to_usize(&n)))
 }
@@ -134,6 +141,7 @@ fn lsp_to_utf8(text: &FileMap, p: &LspPosition) -> usize {
     cp_to_utf8_from(s, start, chr as usize)
 }
 /// `FileMap.lspPosToUtf8Pos text pos`.
+#[lean_obj::lean_export("Lean.FileMap.lspPosToUtf8Pos", boxed)]
 pub fn lsp_pos_to_utf8_pos(text: &FileMap, p: LspPosition) -> PosRaw {
     pos(lsp_to_utf8(text, &p))
 }
@@ -144,6 +152,7 @@ fn lean_to_lsp(text: &FileMap, p: &Position) -> LspPosition {
     LspPosition::mk(line, nat(chr))
 }
 /// `FileMap.leanPosToLspPos text ⟨line, col⟩`: 0-based line, UTF-16 column.
+#[lean_obj::lean_export("Lean.FileMap.leanPosToLspPos")]
 pub fn lean_pos_to_lsp_pos(text: FileMap, p: Position) -> LspPosition {
     lean_to_lsp(&text, &p)
 }
@@ -151,14 +160,17 @@ fn utf8_to_lsp(text: &FileMap, p: &PosRaw) -> LspPosition {
     lean_to_lsp(text, &to_position(text.clone(), p))
 }
 /// `FileMap.utf8PosToLspPos text pos`.
+#[lean_obj::lean_export("Lean.FileMap.utf8PosToLspPos", boxed)]
 pub fn utf8_pos_to_lsp_pos(text: FileMap, p: &PosRaw) -> LspPosition {
     utf8_to_lsp(&text, p)
 }
 /// `FileMap.utf8RangeToLspRange text range`.
+#[lean_obj::lean_export("Lean.FileMap.utf8RangeToLspRange")]
 pub fn utf8_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> LspRange {
     LspRange::mk(utf8_to_lsp(&text, r.start()), utf8_to_lsp(&text, r.stop()))
 }
 /// `FileMap.lspRangeToUtf8Range text range`.
+#[lean_obj::lean_export("Lean.FileMap.lspRangeToUtf8Range", boxed)]
 pub fn lsp_range_to_utf8_range(text: &FileMap, r: LspRange) -> SyntaxRange {
     SyntaxRange::mk(
         pos(lsp_to_utf8(text, r.start())),
@@ -166,18 +178,21 @@ pub fn lsp_range_to_utf8_range(text: &FileMap, r: LspRange) -> SyntaxRange {
     )
 }
 /// `DeclarationRange.ofFilePositions text pos endPos`: with the positions' UTF-16 columns.
+#[lean_obj::lean_export("Lean.DeclarationRange.ofFilePositions")]
 pub fn of_file_positions(text: FileMap, p: Position, end_pos: Position) -> DeclarationRange {
     let c = lean_to_lsp(&text, &p).character().clone();
     let ec = lean_to_lsp(&text, &end_pos).character().clone();
     DeclarationRange::mk(p, c, end_pos, ec)
 }
 /// `DeclarationRange.ofStringPositions text pos endPos`.
+#[lean_obj::lean_export("Lean.DeclarationRange.ofStringPositions", boxed)]
 pub fn of_string_positions(text: FileMap, p: &PosRaw, end_pos: &PosRaw) -> DeclarationRange {
     let a = to_position(text.clone(), p);
     let b = to_position(text.clone(), end_pos);
     of_file_positions(text, a, b)
 }
 /// `DeclarationRange.toLspRange r`: 0-based lines, the stored UTF-16 columns.
+#[lean_obj::lean_export("Lean.DeclarationRange.toLspRange")]
 pub fn to_lsp_range(r: DeclarationRange) -> LspRange {
     let one = nat(1);
     LspRange::mk(
@@ -186,6 +201,7 @@ pub fn to_lsp_range(r: DeclarationRange) -> LspRange {
     )
 }
 /// `FileMap.lspRangeOfStx? text stx canonicalOnly`: the syntax's range in LSP coordinates.
+#[lean_obj::lean_export("Lean.FileMap.lspRangeOfStx?", boxed)]
 pub fn lsp_range_of_stx_q(
     text: FileMap,
     stx: &lean_types::init::prelude::Syntax,
@@ -199,12 +215,17 @@ pub fn lsp_range_of_stx_q(
 }
 
 /// `Lean.String.csize16 c` (private): `c`'s UTF-16 length.
+#[lean_obj::lean_export("_private.Lean.Data.Lsp.Utf16.0.Lean.String.csize16", boxed)]
 pub fn csize16_nat(c: char) -> Nat {
     nat(csize16(c))
 }
 
 /// `Lean.String.codepointPosToUtf16PosFromAux s cp utf8pos utf16pos` (private): `utf16pos` plus the
 /// UTF-16 length of the `cp` code points from byte `utf8pos`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Utf16.0.Lean.String.codepointPosToUtf16PosFromAux",
+    boxed
+)]
 pub fn codepoint_pos_to_utf16_pos_from_aux(
     s: &LString,
     cp: Nat,
@@ -223,6 +244,10 @@ pub fn codepoint_pos_to_utf16_pos_from_aux(
 
 /// `Lean.String.utf16PosToCodepointPosFromAux s utf16pos utf8pos cp` (private): `cp` plus the code
 /// points from byte `utf8pos` covering `utf16pos` UTF-16 units.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Utf16.0.Lean.String.utf16PosToCodepointPosFromAux",
+    boxed
+)]
 pub fn utf16_pos_to_codepoint_pos_from_aux(
     s: &LString,
     utf16pos: Nat,
@@ -242,6 +267,7 @@ pub fn utf16_pos_to_codepoint_pos_from_aux(
 }
 
 /// `Lean.FileMap.lineStartPos text line` (private).
+#[lean_obj::lean_export("_private.Lean.Data.Lsp.Utf16.0.Lean.FileMap.lineStartPos", boxed)]
 pub fn line_start_pos_port(text: &FileMap, line: &Nat) -> PosRaw {
     pos(line_start_pos(text, to_usize(line)))
 }

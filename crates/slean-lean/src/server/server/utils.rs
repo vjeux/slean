@@ -39,12 +39,14 @@ fn run_io(f: &Obj, mut args: Vec<Obj>) -> Result<Obj, Obj> {
 }
 
 /// `Lean.IO.throwServerError err`: `throw (userError err)`.
+#[lean_obj::lean_export("Lean.IO.throwServerError", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn throw_server_error(err: LString) -> Result<Obj, IoError> {
     Err(IoError::user_error(err))
 }
 
 /// `Lean.IO.FS.Stream.chainRight a b flushEagerly`: writes go to `a`; reads from `a` are also
 /// written to `b` (`a | tee b`).
+#[lean_obj::lean_export("Lean.IO.FS.Stream.chainRight", boxed)]
 pub fn chain_right(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     let (sa, sb) = (Shared::new(a.clone()), Shared::new(b));
     let flush = {
@@ -87,6 +89,7 @@ pub fn chain_right(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
 
 /// `Lean.IO.FS.Stream.chainLeft a b flushEagerly`: writes go to `a`, then `b` (`tee a | b`);
 /// everything else is `b`'s.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.chainLeft", boxed)]
 pub fn chain_left(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     let (sa, sb) = (Shared::new(a), Shared::new(b.clone()));
     let flush = {
@@ -127,6 +130,7 @@ pub fn chain_left(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
 }
 
 /// `Lean.IO.FS.Stream.withPrefix a pre`: every write to `a` prefixed with `pre`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.withPrefix")]
 pub fn with_prefix(a: Stream, pre: LString) -> Stream {
     let sa = Shared::new(a.clone());
     let pre = Shared::new(pre);
@@ -154,6 +158,7 @@ pub fn with_prefix(a: Stream, pre: LString) -> Stream {
 
 /// `Lean.Server.DocumentMeta.mkInputContext doc`: the document's text, with the path of its URI
 /// (or the URI itself) as the file name.
+#[lean_obj::lean_export("Lean.Server.DocumentMeta.mkInputContext")]
 pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
     let file_name = match crate::core::rt::compat::file_uri_to_path_q(doc.uri()).get() {
         Some(p) => FilePathApi::to_string(p).clone(),
@@ -167,6 +172,7 @@ pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
 
 /// `Lean.Server.replaceLspRange text r newText`: `text` with the range `r` (LSP UTF-16
 /// positions) replaced by `newText` (line endings normalized).
+#[lean_obj::lean_export("Lean.Server.replaceLspRange", boxed)]
 pub fn replace_lsp_range(text: &FileMap, r: Range, new_text: &LString) -> FileMap {
     let start = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.start().clone());
     let end = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.end().clone());
@@ -190,6 +196,7 @@ pub fn replace_lsp_range(text: &FileMap, r: Range, new_text: &LString) -> FileMa
 }
 
 /// `Lean.Server.applyDocumentChange oldText change`.
+#[lean_obj::lean_export("Lean.Server.applyDocumentChange", boxed)]
 pub fn apply_document_change(
     old_text: &FileMap,
     change: TextDocumentContentChangeEvent,
@@ -208,6 +215,7 @@ pub fn apply_document_change(
 }
 
 /// `Lean.Server.foldDocumentChanges changes oldText`.
+#[lean_obj::lean_export("Lean.Server.foldDocumentChanges", boxed)]
 pub fn fold_document_changes(
     changes: &LArray<TextDocumentContentChangeEvent>,
     old_text: FileMap,
@@ -218,6 +226,7 @@ pub fn fold_document_changes(
 }
 
 /// `Lean.Server.mkPublishDiagnosticsNotification m diagnostics isIncremental`.
+#[lean_obj::lean_export("Lean.Server.mkPublishDiagnosticsNotification")]
 pub fn mk_publish_diagnostics_notification(
     m: DocumentMeta,
     diagnostics: LArray<DiagnosticWith<LString>>,
@@ -235,6 +244,7 @@ pub fn mk_publish_diagnostics_notification(
 }
 
 /// `Lean.Server.mkFileProgressNotification m processing`.
+#[lean_obj::lean_export("Lean.Server.mkFileProgressNotification", boxed)]
 pub fn mk_file_progress_notification(
     m: &DocumentMeta,
     processing: LArray<LeanFileProgressProcessingInfo>,
@@ -249,6 +259,7 @@ pub fn mk_file_progress_notification(
 }
 
 /// `Lean.Server.mkFileProgressAtPosNotification m pos kind`: processing from `pos` to the end.
+#[lean_obj::lean_export("Lean.Server.mkFileProgressAtPosNotification", boxed, repr(x2 = u8))]
 pub fn mk_file_progress_at_pos_notification(
     m: DocumentMeta,
     pos: &PosRaw,
@@ -265,6 +276,7 @@ pub fn mk_file_progress_at_pos_notification(
 }
 
 /// `Lean.Server.mkFileProgressDoneNotification m`: no processing left.
+#[lean_obj::lean_export("Lean.Server.mkFileProgressDoneNotification", boxed)]
 pub fn mk_file_progress_done_notification(
     m: &DocumentMeta,
 ) -> Notification<LeanFileProgressParams> {
@@ -272,6 +284,7 @@ pub fn mk_file_progress_done_notification(
 }
 
 /// `Lean.Server.mkApplyWorkspaceEditRequest params`.
+#[lean_obj::lean_export("Lean.Server.mkApplyWorkspaceEditRequest")]
 pub fn mk_apply_workspace_edit_request(
     params: ApplyWorkspaceEditParams,
 ) -> Request<ApplyWorkspaceEditParams> {
@@ -282,12 +295,14 @@ pub fn mk_apply_workspace_edit_request(
 }
 
 /// `Lean.Server.externalUriToName uri`: `` `external:<uri> `` as a one-component name.
+#[lean_obj::lean_export("_private.Lean.Server.Utils.0.Lean.Server.externalUriToName", boxed)]
 pub fn external_uri_to_name(uri: &LString) -> Name {
     let s = format!("external:{}", uri.as_str());
     Name::str(Name::anonymous(), LString::new(&s))
 }
 
 /// `Lean.Server.externalNameToUri? name`: the URI of a name made by `externalUriToName`.
+#[lean_obj::lean_export("_private.Lean.Server.Utils.0.Lean.Server.externalNameToUri?")]
 pub fn external_name_to_uri_q(name: Name) -> LOption<LString> {
     let NameView::Str { pre, str: s, .. } = name.view() else {
         return LOption::none();
@@ -303,6 +318,7 @@ pub fn external_name_to_uri_q(name: Name) -> LOption<LString> {
 
 /// `Lean.Server.documentUriFromModule? modName`: the URI of the module's source in the source
 /// search path, symlinks resolved; `none` when the file is gone.
+#[lean_obj::lean_export("Lean.Server.documentUriFromModule?", io, boxed)]
 pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, IoError> {
     if let Some(uri) = external_name_to_uri_q(mod_name.clone()).get() {
         return Ok(LOption::some(uri.clone()));
@@ -325,6 +341,7 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
 
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search
 /// path, or `` `external:<uri> ``.
+#[lean_obj::lean_export("Lean.Server.moduleFromDocumentUri", io, boxed)]
 pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
     let Some(path) = crate::core::rt::compat::file_uri_to_path_q(&uri)
         .get()
@@ -346,6 +363,7 @@ pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
 }
 
 /// `Lean.Syntax.Range.toLspRange text r`.
+#[lean_obj::lean_export("Lean.Syntax.Range.toLspRange")]
 pub fn syntax_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> Range {
     Range::mk(
         crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), r.start()),

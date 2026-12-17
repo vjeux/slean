@@ -1477,6 +1477,7 @@ pub mod exports {
     /// (`instInhabitedSimpM._redArg._lam_0`, over the methods, context and state references and
     /// MetaM's four): `throw default`, the exception `.error .missing default`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0", world, boxed)]
     pub fn inst_inhabited_simp_m_lam(
         _methods: &Obj,
         _ctx: &Obj,
@@ -1503,15 +1504,18 @@ pub mod exports {
     }
 
     /// `instInhabitedSimpM._redArg`: the instance's `default`, the lambda above.
+    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM._redArg", world, boxed)]
     pub fn inst_inhabited_simp_m_red_arg() -> Obj {
         inst_inhabited_simp_m_pap().into_obj()
     }
 
     /// `instance : Inhabited (SimpM α)` (the structure is its one field, unboxed).
+    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM", erased = [0])]
     pub fn inst_inhabited_simp_m() -> lean_types::init::prelude::Inhabited<Obj> {
         lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_simp_m_red_arg())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkCongrSimp?", monad = MetaSimpM, boxed)]
     pub fn mk_congr_simp_q_e(
         m: &mut SimpM<'_>,
         f: Expr,
@@ -1521,6 +1525,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimpM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn simp_m_run(
         m: &mut MetaM<'_>,
         ctx: Context,
@@ -1532,35 +1537,41 @@ pub mod exports {
         let (r, s) = super::simp_m_run(m, ctx, s, methods, k)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Methods.toMethodsRefImpl", boxed)]
     pub fn methods_to_methods_ref_impl(
         methods: &lean_types::lean::meta::tactic::simp::types::Methods,
     ) -> lean_obj::Obj {
         methods.clone().into_obj()
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.MethodsRef.toMethodsImpl", boxed)]
     pub fn methods_ref_to_methods_impl(
         r: &lean_obj::Obj,
     ) -> lean_types::lean::meta::tactic::simp::types::Methods {
         lean_types::lean::meta::tactic::simp::types::Methods::from_obj(r.clone())
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.updateArith", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn update_arith(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         c: lean_types::init::meta_types::SimpConfig,
     ) -> R<lean_types::init::meta_types::SimpConfig> {
         Ok(super::update_arith(m, c))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkIndexConfig", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn mk_index_config(
         m: &mut MetaM<'_>,
         c: &lean_types::init::meta_types::SimpConfig,
     ) -> R<lean_types::lean::meta::basic::ConfigWithKey> {
         Ok(super::mk_index_config(m, c))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkMetaConfig", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn mk_meta_config(
         m: &mut MetaM<'_>,
         c: &lean_types::init::meta_types::SimpConfig,
     ) -> R<lean_types::lean::meta::basic::ConfigWithKey> {
         Ok(super::mk_meta_config(m, c))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkContext", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn mk_context(
         m: &mut MetaM<'_>,
         config: lean_types::init::meta_types::SimpConfig,
@@ -1576,6 +1587,7 @@ pub mod exports {
             user_config,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setConfig", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn context_set_config(
         m: &mut MetaM<'_>,
         context: lean_types::lean::meta::tactic::simp::types::Context,
@@ -1584,28 +1596,35 @@ pub mod exports {
         Ok(super::context_set_config(m, context, config))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.recordTriedSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn record_tried_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
         super::record_tried_simp_theorem_ported(m, thm_id)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.recordCongrTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn record_congr_theorem_e(m: &mut SimpM<'_>, decl_name: Name) -> R<()> {
         super::record_congr_theorem_ported(m, decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.recordTheoremWithBadKeys", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn record_theorem_with_bad_keys_e(
         m: &mut SimpM<'_>,
         thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
     ) -> R<()> {
         super::record_theorem_with_bad_keys_ported(m, thm)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.UsedSimps.contains", boxed)]
     pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
         super::used_simps_contains(s, thm_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.pre", monad = MetaSimpM, boxed)]
     pub fn pre(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
         super::pre(m, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.post", monad = MetaSimpM, boxed)]
     pub fn post(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
         super::post(m, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setZetaDeltaSet")]
     pub fn context_set_zeta_delta_set(
         c: Context,
         zeta_delta_set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
@@ -1613,16 +1632,20 @@ pub mod exports {
     ) -> Context {
         super::context_set_zeta_delta_set(c, zeta_delta_set, init_used_zeta_delta)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setLctxInitIndices", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn context_set_lctx_init_indices(m: &mut MetaM<'_>, c: Context) -> MetaResult<Context> {
         Ok(super::context_set_lctx_init_indices(m, c))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.UsedSimps.toArray", boxed)]
     pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
         super::used_simps_to_array(s)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.UsedSimps.insert")]
     pub fn used_simps_insert_e(s: UsedSimps, thm_id: Origin) -> UsedSimps {
         super::used_simps_insert_ported(s, thm_id)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.recordSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn record_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
         super::record_simp_theorem_ported(m, thm_id)
     }
@@ -1633,83 +1656,122 @@ pub mod exports {
     use lean_types::lean::meta::tactic::simp::types::Context;
     use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqSymm", boxed)]
     pub fn result_mk_eq_symm_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult) -> Res {
         super::result_mk_eq_symm(m, e, r)
     }
+    #[lean_obj::lean_export("Lean.TransformStep.toStep")]
     pub fn transform_step_to_step_e(s: TransformStep) -> Step {
         super::transform_step_to_step(&s)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkCast", boxed)]
     pub fn result_mk_cast_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
         super::result_mk_cast(m, &r, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqMPR", boxed)]
     pub fn result_mk_eq_mpr_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
         super::result_mk_eq_mpr(m, &r, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqMP", boxed)]
     pub fn result_mk_eq_mp_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
         super::result_mk_eq_mp(m, &r, e)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.removeUnnecessaryCasts.isDummyEqRec",
+        boxed
+    )]
     pub fn is_dummy_eq_rec_e(e: &Expr) -> bool {
         super::is_dummy_eq_rec(e)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.removeUnnecessaryCasts.elimDummyEqRec"
+    )]
     pub fn elim_dummy_eq_rec_e(e: Expr) -> Expr {
         super::elim_dummy_eq_rec(&e)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrFun'",
+        boxed
+    )]
     pub fn mk_congr_fun_prime_e(m: &mut MetaM<'_>, e: Expr, r: SimpResult, a: Expr) -> Res {
         super::mk_congr_fun_prime(m, &e, &r, a)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrPrefix",
+        boxed
+    )]
     pub fn mk_congr_prefix_e(m: &mut MetaM<'_>, decl_name: Name, e: Expr) -> R<Expr> {
         super::mk_congr_prefix(m, &decl_name, &e)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongrArg'",
+        boxed
+    )]
     pub fn mk_congr_arg_prime_e(m: &mut MetaM<'_>, e: Expr, f: Expr, r: SimpResult) -> Res {
         super::mk_congr_arg_prime(m, &e, f, &r)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.mkCongr'",
+        boxed
+    )]
     pub fn mk_congr_prime_e(m: &mut MetaM<'_>, e: Expr, r1: SimpResult, r2: SimpResult) -> Res {
         super::mk_congr_prime(m, &e, &r1, &r2)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getContext", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_context(m: &mut SimpM<'_>) -> R<Context> {
         Ok(m.simp_ctx().clone())
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getConfig", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_config(m: &mut SimpM<'_>) -> R<SimpConfig> {
         Ok(m.simp_ctx().config().clone())
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getSimpTheorems", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simp_theorems(
         m: &mut SimpM<'_>,
     ) -> R<LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>> {
         Ok(m.simp_ctx().simp_theorems().clone())
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getSimpCongrTheorems", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simp_congr_theorems(
         m: &mut SimpM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> {
         Ok(m.simp_ctx().congr_theorems().clone())
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.inDSimp", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn in_dsimp(m: &mut SimpM<'_>) -> R<bool> {
         Ok(m.simp_ctx().in_d_simp())
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setSimpTheorems")]
     pub fn context_set_simp_theorems(
         c: Context,
         simp_theorems: LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
     ) -> Context {
         c.with_simp_theorems(simp_theorems)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setAutoUnfold")]
     pub fn context_set_auto_unfold(c: Context) -> Context {
         let cfg = c.config().clone().with_auto_unfold(true);
         c.with_config(cfg)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setFailIfUnchanged", boxed)]
     pub fn context_set_fail_if_unchanged(c: Context, flag: bool) -> Context {
         let cfg = c.config().clone().with_fail_if_unchanged(flag);
         c.with_config(cfg)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.setMemoize", boxed)]
     pub fn context_set_memoize(c: Context, flag: bool) -> Context {
         let cfg = c.config().clone().with_memoize(flag);
         c.with_config(cfg)
     }
     /// `ctx.simpTheorems.isDeclToUnfold declName`: any of the sets.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.isDeclToUnfold", boxed)]
     pub fn context_is_decl_to_unfold(ctx: &Context, decl_name: &Name) -> bool {
         ctx.simp_theorems()
             .iter()
             .any(|d| crate::simp::simp_theorems::is_decl_to_unfold(d, decl_name))
     }
     /// `DStep.addExtraArgs s extraArgs`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.DStep.addExtraArgs", boxed)]
     pub fn dstep_add_extra_args(s: TransformStep, extra_args: &LArray<Expr>) -> TransformStep {
         let app = |e: &Expr| {
             extra_args
@@ -1729,13 +1791,16 @@ pub mod exports {
     use super::*;
     type Res = R<SimpResult>;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.congrArgs", monad = MetaSimpM, boxed)]
     pub fn congr_args(m: &mut SimpM<'_>, r: SimpResult, args: &LArray<Expr>) -> Res {
         let args: Vec<Expr> = args.iter().cloned().collect();
         super::congr_args(m, r, &args)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpAppUsingCongr", monad = MetaSimpM, boxed)]
     pub fn simp_app_using_congr(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_app_using_congr(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.tryAutoCongrTheorem?", monad = MetaSimpM, boxed)]
     pub fn try_auto_congr_theorem_q(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1744,6 +1809,7 @@ pub mod exports {
             super::try_auto_congr_theorem_q(m, &e)?,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkEqTransOptProofResult", boxed)]
     pub fn mk_eq_trans_opt_proof_result(
         m: &mut MetaM<'_>,
         h: lean_types::Option<Expr>,
@@ -1752,30 +1818,39 @@ pub mod exports {
     ) -> Res {
         super::mk_eq_trans_opt_proof_result(m, h.get().cloned(), cache, r)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkEqTransResultStep", boxed)]
     pub fn mk_eq_trans_result_step(m: &mut MetaM<'_>, r: SimpResult, s: Step) -> R<Step> {
         super::mk_eq_trans_result_step(m, &r, s)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqTrans", boxed)]
     pub fn result_mk_eq_trans(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
         super::result_mk_eq_trans(m, &r1, r2)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.getProof", boxed)]
     pub fn result_get_proof(m: &mut MetaM<'_>, r: SimpResult) -> R<Expr> {
         super::result_get_proof(m, &r)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.getProof'", boxed)]
     pub fn result_get_proof_prime(m: &mut MetaM<'_>, source: Expr, r: SimpResult) -> R<Expr> {
         super::result_get_proof_prime(m, &source, &r)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkCongrFun", boxed)]
     pub fn mk_congr_fun(m: &mut MetaM<'_>, r: SimpResult, a: Expr) -> Res {
         super::mk_congr_fun(m, &r, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkCongrArg", boxed)]
     pub fn mk_congr_arg(m: &mut MetaM<'_>, f: Expr, r: SimpResult) -> Res {
         super::mk_congr_arg(m, f, &r)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkCongr", boxed)]
     pub fn mk_congr(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
         super::mk_congr(m, &r1, &r2)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkImpCongr", boxed)]
     pub fn mk_imp_congr(m: &mut MetaM<'_>, src: Expr, r1: SimpResult, r2: SimpResult) -> Res {
         super::mk_imp_congr(m, &src, &r1, &r2)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.addExtraArgs", boxed)]
     pub fn result_add_extra_args(
         m: &mut MetaM<'_>,
         r: SimpResult,
@@ -1784,18 +1859,22 @@ pub mod exports {
         let v: Vec<Expr> = extra_args.iter().cloned().collect();
         super::result_add_extra_args(m, &r, &v)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Step.addExtraArgs", boxed)]
     pub fn step_add_extra_args(m: &mut MetaM<'_>, s: Step, extra_args: &LArray<Expr>) -> R<Step> {
         let v: Vec<Expr> = extra_args.iter().cloned().collect();
         super::step_add_extra_args(m, &s, &v)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.addLambdas", boxed)]
     pub fn result_add_lambdas(m: &mut MetaM<'_>, r: SimpResult, xs: &LArray<Expr>) -> Res {
         let v: Vec<Expr> = xs.iter().cloned().collect();
         super::result_add_lambdas(m, &r, &v)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Result.addForalls", boxed)]
     pub fn result_add_foralls(m: &mut MetaM<'_>, r: SimpResult, xs: &LArray<Expr>) -> Res {
         let v: Vec<Expr> = xs.iter().cloned().collect();
         super::result_add_foralls(m, &r, &v)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.removeUnnecessaryCasts", boxed)]
     pub fn remove_unnecessary_casts(_m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         Ok(super::remove_unnecessary_casts(&e))
     }
@@ -1812,8 +1891,8 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed" / 9;
         pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed" / 9;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_simp_instinhabitedmethods "Lean.Meta.Simp.instInhabitedMethods" = { c_l_lean_meta_simp_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { pub c_l_lean_meta_simp_instinhabitedmethods_default "Lean.Meta.Simp.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods")] pub c_l_lean_meta_simp_instinhabitedmethods "Lean.Meta.Simp.instInhabitedMethods" = { c_l_lean_meta_simp_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default")] pub c_l_lean_meta_simp_instinhabitedmethods_default "Lean.Meta.Simp.instInhabitedMethods.default" = {
         let v1065_x_1 = 1u8;
         let v1065_x_2 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_4_boxed_0());
         let v1065_x_3 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_3_boxed_0());
@@ -1822,5 +1901,5 @@ pub mod lean_consts {
         let v1065_x_6 = obj(p_l_lean_meta_simp_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v1065_x_6.clone(), v1065_x_5.clone(), v1065_x_4.clone(), v1065_x_3.clone(), v1065_x_2.clone()], 1).u8(0, v1065_x_1).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed")] pub c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed" = { boxed(0) } }
 }

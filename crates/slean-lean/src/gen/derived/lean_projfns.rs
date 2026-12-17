@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_aux_parent_projection_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprAuxParentProjectionInfo_repr___boxed" / 2;
 }
 /// `Lean.instReprAuxParentProjectionInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprAuxParentProjectionInfo")]
 pub fn lean_inst_repr_aux_parent_projection_info() -> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::AuxParentProjectionInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::AuxParentProjectionInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::proj_fns::AuxParentProjectionInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_aux_parent_projection_info_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_projection_function_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprProjectionFunctionInfo_repr___boxed" / 2;
 }
 /// `Lean.instReprProjectionFunctionInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprProjectionFunctionInfo")]
 pub fn lean_inst_repr_projection_function_info() -> lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::ProjectionFunctionInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::proj_fns::ProjectionFunctionInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::proj_fns::ProjectionFunctionInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_projection_function_info_closure()))

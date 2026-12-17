@@ -21,6 +21,7 @@ macro_rules! parser_fns {
 
 parser_fns! {
 /// `Lean.Parser.Term.doLoopDecreasing`
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopDecreasing")]
 pub fn term_do_loop_decreasing() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLoopDecreasing"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -43,6 +44,7 @@ pub fn term_do_loop_decreasing() -> Parser {
     range = "238:23-239:52",
     selection = "238:27-238:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.termFor")]
 pub fn term_term_for() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "termFor"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("termFor"),
@@ -59,6 +61,7 @@ pub fn term_term_for() -> Parser {
 }
 
 /// `Lean.Parser.Term.optMetaFalse`
+#[lean_obj::lean_export("Lean.Parser.Term.optMetaFalse")]
 pub fn term_opt_meta_false() -> Parser {
     crate::grammar::extra::optional(crate::parser::safe::entries::atomic(crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::symbol(LString::new("(")), crate::parser::safe::entries::andthen(
@@ -76,6 +79,7 @@ pub fn term_opt_meta_false() -> Parser {
     range = "220:25-223:49",
     selection = "220:29-220:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doExpr")]
 pub fn term_do_expr() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doExpr"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doExpr"),
@@ -99,6 +103,7 @@ pub fn term_do_expr() -> Parser {
     range = "196:25-197:63",
     selection = "196:29-196:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doDbgTrace")]
 pub fn term_do_dbg_trace() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doDbgTrace"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doDbgTrace"),
@@ -119,6 +124,7 @@ pub fn term_do_dbg_trace() -> Parser {
     range = "179:25-179:69",
     selection = "179:29-179:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doContinue")]
 pub fn term_do_continue() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doContinue"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doContinue"),
@@ -136,6 +142,7 @@ pub fn term_do_continue() -> Parser {
     range = "177:25-177:66",
     selection = "177:29-177:36"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doBreak")]
 pub fn term_do_break() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doBreak"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doBreak"),
@@ -157,6 +164,7 @@ pub fn term_do_break() -> Parser {
     range = "153:25-154:51",
     selection = "153:29-153:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doFor")]
 pub fn term_do_for() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doFor"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doFor"), name(
@@ -180,6 +188,7 @@ pub fn term_do_for() -> Parser {
     range = "63:25-65:30",
     selection = "63:29-63:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetExpr")]
 pub fn term_do_let_expr() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetExpr"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doLetExpr"),
@@ -205,6 +214,7 @@ pub fn term_do_let_expr() -> Parser {
     range = "136:25-141:54",
     selection = "136:29-136:33"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doIf")]
 pub fn term_do_if() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIf"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIf"), name(
@@ -241,6 +251,7 @@ pub fn term_do_if() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doErased")]
 pub fn term_do_erased() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doErased"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doErased"),
@@ -252,6 +263,7 @@ pub fn term_do_erased() -> Parser {
 }
 
 /// `Lean.Parser.Term.doCatchMatch`
+#[lean_obj::lean_export("Lean.Parser.Term.doCatchMatch")]
 pub fn term_do_catch_match() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doCatchMatch"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -272,6 +284,7 @@ pub fn term_do_catch_match() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeq")]
 pub fn term_do_seq() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doSeq"), name(
         &["Lean", "Parser", "Term", "doSeq"]), true, true), crate::parser::safe::entries::orelse(
@@ -287,6 +300,7 @@ pub fn term_do_seq() -> Parser {
     range = "142:25-143:63",
     selection = "142:29-142:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doUnless")]
 pub fn term_do_unless() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doUnless"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doUnless"),
@@ -308,6 +322,7 @@ pub fn term_do_unless() -> Parser {
     range = "246:23-247:76",
     selection = "246:27-246:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.termReturn")]
 pub fn term_term_return() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "termReturn"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("termReturn"),
@@ -328,6 +343,7 @@ pub fn term_term_return() -> Parser {
     range = "91:25-92:25",
     selection = "91:29-91:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doHave")]
 pub fn term_do_have() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doHave"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doHave"),
@@ -346,6 +362,7 @@ pub fn term_do_have() -> Parser {
     range = "67:25-69:30",
     selection = "67:29-67:42"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetMetaExpr")]
 pub fn term_do_let_meta_expr() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetMetaExpr"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -371,6 +388,7 @@ pub fn term_do_let_meta_expr() -> Parser {
     range = "164:25-165:75",
     selection = "164:29-164:40"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExpr")]
 pub fn term_do_match_expr() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doMatchExpr"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doMatchExpr"),
@@ -384,6 +402,7 @@ pub fn term_do_match_expr() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIdDecl`
+#[lean_obj::lean_export("Lean.Parser.Term.doIdDecl")]
 pub fn term_do_id_decl() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIdDecl"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIdDecl"),
@@ -397,6 +416,7 @@ pub fn term_do_id_decl() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIfCond`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfCond")]
 pub fn term_do_if_cond() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIfCond"), name(
         &["Lean", "Parser", "Term", "doIfCond"]), false, true), crate::parser::safe::entries::orelse(
@@ -405,6 +425,7 @@ pub fn term_do_if_cond() -> Parser {
 }
 
 /// `Lean.Parser.Term.doSeqBracketed`
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqBracketed")]
 pub fn term_do_seq_bracketed() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doSeqBracketed"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -418,6 +439,7 @@ pub fn term_do_seq_bracketed() -> Parser {
 }
 
 /// `Lean.Parser.Term.doSeqItem`
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqItem")]
 pub fn term_do_seq_item() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doSeqItem"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doSeqItem"),
@@ -437,6 +459,7 @@ pub fn term_do_seq_item() -> Parser {
     range = "201:25-202:26",
     selection = "201:29-201:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssert")]
 pub fn term_do_assert() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doAssert"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doAssert"),
@@ -447,17 +470,20 @@ pub fn term_do_assert() -> Parser {
 }
 
 /// `Lean.Parser.doElemParser`
+#[lean_obj::lean_export("Lean.Parser.doElemParser")]
 pub fn do_elem_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["doElem"]), rbp.clone())
 }
 
 /// `Lean.Parser.Term.doMatchExprAlts`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExprAlts")]
 pub fn term_do_match_expr_alts() -> Parser {
     crate::grammar::extra::pp_dedent_entry(&crate::grammar::term::term_match_expr_alts(
         crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))
 }
 
 /// `Lean.Parser.Term.letIdDeclNoBinders`
+#[lean_obj::lean_export("Lean.Parser.Term.letIdDeclNoBinders")]
 pub fn term_let_id_decl_no_binders() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "letIdDeclNoBinders"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -472,6 +498,7 @@ pub fn term_let_id_decl_no_binders() -> Parser {
 }
 
 /// `Lean.Parser.Term.doMatchAlts`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchAlts")]
 pub fn term_do_match_alts() -> Parser {
     crate::grammar::extra::pp_dedent_entry(&crate::grammar::term::term_match_alts(
         crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))
@@ -483,6 +510,7 @@ pub fn term_do_match_alts() -> Parser {
     decl = "Lean.Parser.Term.doWhile",
     lean_src = "Lean/Parser/Do.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doWhile")]
 pub fn term_do_while() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doWhile"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doWhile"),
@@ -499,6 +527,7 @@ pub fn term_do_while() -> Parser {
 }
 
 /// `Lean.Parser.Term.doPatDecl`
+#[lean_obj::lean_export("Lean.Parser.Term.doPatDecl")]
 pub fn term_do_pat_decl() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doPatDecl"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doPatDecl"),
@@ -518,6 +547,7 @@ pub fn term_do_pat_decl() -> Parser {
 }
 
 /// `Lean.Parser.Term.elseIf`
+#[lean_obj::lean_export("Lean.Parser.Term.elseIf")]
 pub fn term_else_if() -> Parser {
     crate::parser::safe::entries::atomic(crate::grammar::extra::group(crate::parser::safe::entries::with_position(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("else ")),
@@ -531,6 +561,7 @@ pub fn term_else_if() -> Parser {
     decl = "Lean.Parser.Term.doRepeatUntil",
     lean_src = "Lean/Parser/Do.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeatUntil")]
 pub fn term_do_repeat_until() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doRepeatUntil"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -548,6 +579,7 @@ pub fn term_do_repeat_until() -> Parser {
 }
 
 /// `Lean.Parser.Term.dependentParam`
+#[lean_obj::lean_export("Lean.Parser.Term.dependentParam")]
 pub fn term_dependent_param() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "dependentParam"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -584,6 +616,7 @@ pub fn term_dependent_param() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doForward")]
 pub fn term_do_forward() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doForward"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doForward"),
@@ -603,6 +636,7 @@ pub fn term_do_forward() -> Parser {
     range = "59:25-61:30",
     selection = "59:29-59:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetElse")]
 pub fn term_do_let_else() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetElse"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doLetElse"),
@@ -623,6 +657,7 @@ pub fn term_do_let_else() -> Parser {
 }
 
 /// `Lean.Parser.Term.doLoopInvariant`
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopInvariant")]
 pub fn term_do_loop_invariant() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLoopInvariant"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -643,6 +678,7 @@ pub fn term_do_loop_invariant() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doErasedArrow")]
 pub fn term_do_erased_arrow() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doErasedArrow"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -663,6 +699,7 @@ pub fn term_do_erased_arrow() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssertion")]
 pub fn term_do_assertion() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doAssertion"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doAssertion"),
@@ -684,6 +721,7 @@ pub fn term_do_assertion() -> Parser {
     range = "236:23-237:63",
     selection = "236:27-236:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.termUnless")]
 pub fn term_term_unless() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "termUnless"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("termUnless"),
@@ -711,6 +749,7 @@ pub fn term_term_unless() -> Parser {
     range = "190:25-191:76",
     selection = "190:29-190:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doReturn")]
 pub fn term_do_return() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doReturn"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doReturn"),
@@ -731,6 +770,7 @@ pub fn term_do_return() -> Parser {
     range = "71:25-72:59",
     selection = "71:29-71:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetRec")]
 pub fn term_do_let_rec() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetRec"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doLetRec"),
@@ -747,6 +787,7 @@ pub fn term_do_let_rec() -> Parser {
     decl = "Lean.Parser.Term.nestedAction",
     lean_src = "Lean/Parser/Do.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.nestedAction")]
 pub fn term_nested_action() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "nestedAction"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -764,6 +805,7 @@ pub fn term_nested_action() -> Parser {
     range = "227:23-228:36",
     selection = "227:27-227:31"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.do")]
 pub fn term_do() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "do"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("do"), name(
@@ -775,6 +817,7 @@ pub fn term_do() -> Parser {
 }
 
 /// `Lean.Parser.Term.doForDecl`
+#[lean_obj::lean_export("Lean.Parser.Term.doForDecl")]
 pub fn term_do_for_decl() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doForDecl"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doForDecl"),
@@ -789,6 +832,7 @@ pub fn term_do_for_decl() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIfLet`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLet")]
 pub fn term_do_if_let() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIfLet"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIfLet"),
@@ -808,6 +852,7 @@ pub fn term_do_if_let() -> Parser {
     range = "173:25-174:74",
     selection = "173:29-173:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doTry")]
 pub fn term_do_try() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doTry"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doTry"), name(
@@ -822,6 +867,7 @@ pub fn term_do_try() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIfProp`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfProp")]
 pub fn term_do_if_prop() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIfProp"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIfProp"),
@@ -833,6 +879,7 @@ pub fn term_do_if_prop() -> Parser {
 }
 
 /// `Lean.Parser.Term.doCatch`
+#[lean_obj::lean_export("Lean.Parser.Term.doCatch")]
 pub fn term_do_catch() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doCatch"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doCatch"),
@@ -856,6 +903,7 @@ pub fn term_do_catch() -> Parser {
     range = "89:25-90:61",
     selection = "89:29-89:44"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassignArrow")]
 pub fn term_do_reassign_arrow() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doReassignArrow"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -868,17 +916,20 @@ pub fn term_do_reassign_arrow() -> Parser {
 }
 
 /// `Lean.Parser.Term.termBeforeDo`
+#[lean_obj::lean_export("Lean.Parser.Term.termBeforeDo")]
 pub fn term_term_before_do() -> Parser {
     crate::parser::safe::entries::with_forbidden(LString::new("do"), crate::parser::safe::entries::term_parser(Nat::small(
         0)))
 }
 
 /// `Lean.Parser.Term.leftArrow`
+#[lean_obj::lean_export("Lean.Parser.Term.leftArrow")]
 pub fn term_left_arrow() -> Parser {
     crate::parser::safe::entries::unicode_symbol(LString::new("← "), LString::new("<- "), false)
 }
 
 /// `Lean.Parser.Term.notFollowedByRedefinedTermToken`
+#[lean_obj::lean_export("Lean.Parser.Term.notFollowedByRedefinedTermToken")]
 pub fn term_not_followed_by_redefined_term_token() -> Parser {
     crate::parser::safe::entries::not_followed_by(crate::parser::safe::entries::orelse(
         crate::parser::safe::entries::symbol(LString::new("set_option")), crate::parser::safe::entries::orelse(
@@ -908,6 +959,7 @@ pub fn term_not_followed_by_redefined_term_token() -> Parser {
     range = "79:25-80:70",
     selection = "79:29-79:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetArrow")]
 pub fn term_do_let_arrow() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLetArrow"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doLetArrow"),
@@ -927,6 +979,7 @@ pub fn term_do_let_arrow() -> Parser {
     decl = "Lean.Parser.Term.doRepeat",
     lean_src = "Lean/Parser/Do.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeat")]
 pub fn term_do_repeat() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doRepeat"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doRepeat"),
@@ -947,6 +1000,7 @@ pub fn term_do_repeat() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doDebugAssert")]
 pub fn term_do_debug_assert() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doDebugAssert"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -958,6 +1012,7 @@ pub fn term_do_debug_assert() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIfLetBind`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetBind")]
 pub fn term_do_if_let_bind() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIfLetBind"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIfLetBind"),
@@ -975,6 +1030,7 @@ pub fn term_do_if_let_bind() -> Parser {
     range = "224:25-225:16",
     selection = "224:29-224:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doNested")]
 pub fn term_do_nested() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doNested"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doNested"),
@@ -992,6 +1048,7 @@ pub fn term_do_nested() -> Parser {
     range = "57:25-58:38",
     selection = "57:29-57:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doLet")]
 pub fn term_do_let() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doLet"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doLet"), name(
@@ -1035,6 +1092,7 @@ pub fn term_do_let() -> Parser {
     lean_src = "Lean/Parser/Do.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doIdbg")]
 pub fn term_do_idbg() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIdbg"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIdbg"),
@@ -1053,6 +1111,7 @@ pub fn term_do_idbg() -> Parser {
     range = "157:25-159:50",
     selection = "157:29-157:36"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatch")]
 pub fn term_do_match() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doMatch"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doMatch"),
@@ -1071,6 +1130,7 @@ pub fn term_do_match() -> Parser {
 }
 
 /// `Lean.Parser.Term.doSeqIndent`
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqIndent")]
 pub fn term_do_seq_indent() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doSeqIndent"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doSeqIndent"),
@@ -1087,6 +1147,7 @@ pub fn term_do_seq_indent() -> Parser {
     range = "240:23-241:74",
     selection = "240:27-240:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.termTry")]
 pub fn term_term_try() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "termTry"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("termTry"),
@@ -1101,6 +1162,7 @@ pub fn term_term_try() -> Parser {
 }
 
 /// `Lean.Parser.Term.doIfLetPure`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetPure")]
 pub fn term_do_if_let_pure() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doIfLetPure"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doIfLetPure"),
@@ -1111,6 +1173,7 @@ pub fn term_do_if_let_pure() -> Parser {
 }
 
 /// `Lean.Parser.Term.doFinally`
+#[lean_obj::lean_export("Lean.Parser.Term.doFinally")]
 pub fn term_do_finally() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doFinally"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doFinally"),
@@ -1129,6 +1192,7 @@ pub fn term_do_finally() -> Parser {
     range = "87:25-88:72",
     selection = "87:29-87:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassign")]
 pub fn term_do_reassign() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doReassign"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doReassign"),

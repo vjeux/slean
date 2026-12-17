@@ -739,6 +739,7 @@ impl Internalize<'_, '_> {
     }
 }
 /// `Lean.Compiler.LCNF.Code.internalize`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.internalize", boxed, repr(x0 = u8))]
 pub fn code_internalize(
     m: &mut CompilerM<'_>,
     pu: Purity,
@@ -756,6 +757,7 @@ pub fn code_internalize(
 }
 
 /// `Lean.Compiler.LCNF.Decl.internalize`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.internalize", boxed, repr(x0 = u8))]
 pub fn decl_internalize(
     m: &mut CompilerM<'_>,
     pu: Purity,
@@ -775,6 +777,7 @@ pub fn decl_internalize(
 /// `Lean.Compiler.LCNF.normalizeFVarIds decl` (`CoreM`): `decl` internalized (`CompilerM.run`, from
 /// an empty state in the base phase) under a fresh name generator (`{}`: `_uniq` from 1); the
 /// caller's generator is restored afterwards, as Lean's `try … finally` does.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.normalizeFVarIds", boxed, repr(x0 = u8))]
 pub fn normalize_fvar_ids(
     m: &mut lean_types::monad::CoreM<'_>,
     pu: Purity,
@@ -856,6 +859,7 @@ fn with_internalize_m<R>(
 }
 
 /// `Lean.Compiler.LCNF.Internalize.internalizeParam`'s C entry (`InternalizeM`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Internalize.internalizeParam", boxed, repr(x0 = u8))]
 pub fn entry_internalize_param(
     m: &mut lean_types::monad::InternalizeM<'_>,
     pu: Purity,
@@ -865,6 +869,7 @@ pub fn entry_internalize_param(
 }
 
 /// `Lean.Compiler.LCNF.Internalize.internalizeCode`'s C entry (`InternalizeM`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Internalize.internalizeCode", boxed, repr(x0 = u8))]
 pub fn entry_internalize_code(
     m: &mut lean_types::monad::InternalizeM<'_>,
     pu: Purity,
@@ -874,6 +879,7 @@ pub fn entry_internalize_code(
 }
 
 /// `Lean.Compiler.LCNF.Internalize.internalizeCodeDecl`'s C entry (`InternalizeM`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Internalize.internalizeCodeDecl", boxed, repr(x0 = u8))]
 pub fn entry_internalize_code_decl(
     m: &mut lean_types::monad::InternalizeM<'_>,
     pu: Purity,

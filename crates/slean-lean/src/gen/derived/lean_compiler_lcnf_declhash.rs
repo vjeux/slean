@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instHashableDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_hashable_decl<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -17,6 +18,7 @@ pub fn lean_compiler_lcnf_inst_hashable_decl<A1: lean_types::BoxedScalar>(x_1: A
     x_3
 }
 /// `Lean.Compiler.LCNF.instHashableDecl.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableDecl.hash", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "&lean_types::lean::compiler::lcnf::basic::Decl"))]
 pub fn lean_compiler_lcnf_inst_hashable_decl_hash<A1: lean_types::BoxedScalar, A2: lean_obj::Value>(x_1: A1,
         x_2: &A2) -> u64 {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -43,6 +45,7 @@ pub fn lean_compiler_lcnf_inst_hashable_decl_hash<A1: lean_types::BoxedScalar, A
         x_23) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Compiler.LCNF.instHashableDeclValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableDeclValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_hashable_decl_value<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -51,6 +54,7 @@ pub fn lean_compiler_lcnf_inst_hashable_decl_value<A1: lean_types::BoxedScalar>(
     x_3
 }
 /// `Lean.Compiler.LCNF.instHashableDeclValue.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableDeclValue.hash", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "&lean_types::lean::compiler::lcnf::basic::DeclValue"))]
 pub fn lean_compiler_lcnf_inst_hashable_decl_value_hash<A1: lean_types::BoxedScalar, A2: lean_obj::Value>(x_1: A1,
         x_2: &A2) -> u64 {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -64,6 +68,7 @@ pub fn lean_compiler_lcnf_inst_hashable_decl_value_hash<A1: lean_types::BoxedSca
         x_8, x_9); x_10 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Compiler.LCNF.instHashableSignature`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableSignature", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_hashable_signature<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -72,12 +77,18 @@ pub fn lean_compiler_lcnf_inst_hashable_signature<A1: lean_types::BoxedScalar>(x
     x_3
 }
 /// `Lean.Compiler.LCNF.instHashableSignature.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableSignature.hash", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "&lean_types::lean::compiler::lcnf::basic::Signature"))]
 pub fn lean_compiler_lcnf_inst_hashable_signature_hash<A1, A2: lean_obj::Value>(_x_1: A1, x_2: &A2) -> u64 {
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
     let x_3: u64 = call_l_lean_compiler_lcnf_insthashablesignature_hash_redarg(x_2);
     x_3
 }
 /// `Lean.Compiler.LCNF.instHashableSignature.hash._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instHashableSignature.hash._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj")
+)]
 pub fn lean_compiler_lcnf_inst_hashable_signature_hash_red_arg<A1: lean_obj::Value>(x_1: &A1) -> u64 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -171,6 +182,11 @@ pub fn lean_compiler_lcnf_inst_hashable_signature_hash_red_arg<A1: lean_obj::Val
         2 - c.num_objs()) + 0) }; jp_2(x_29) } }
 }
 /// `List.foldl._at_.Lean.Compiler.LCNF.instHashableSignature.hash.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Lean.Compiler.LCNF.instHashableSignature.hash.spec_0",
+    boxed,
+    types(x0 = "u64", x1 = "&lean_obj::Obj")
+)]
 pub fn list_foldl_at_lean_compiler_lcnf_inst_hashable_signature_hash_spec_0<A1: lean_types::BoxedScalar,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> u64 {
     let x_1: u64 = lean_types::BoxedScalar::to_bits(x_1) as u64;
@@ -207,6 +223,11 @@ pub fn list_foldl_at_lean_compiler_lcnf_inst_hashable_signature_hash_spec_0<A1: 
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Compiler.LCNF.hashParams.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Compiler.LCNF.hashParams.spec_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "u64")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_compiler_lcnf_hash_params_spec_0<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_types::BoxedScalar>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> u64 {

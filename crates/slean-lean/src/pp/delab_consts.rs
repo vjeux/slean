@@ -27,15 +27,18 @@ lean_obj::import! {
 }
 
 /// `instMonadReaderOfSubExprDelabM`: `read := Context.subExpr <$> read`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM")]
 pub fn inst_monad_reader_of_sub_expr() -> Obj {
     reader_of_sub_expr_lam().into_obj()
 }
 /// `instMonadWithReaderOfSubExprDelabM`: `withReader f x := fun ctx => x { ctx with subExpr := f
 /// ctx.subExpr }`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM")]
 pub fn inst_monad_with_reader_of_sub_expr() -> Obj {
     with_reader_of_sub_expr_lam().into_obj()
 }
 /// `instMonadStateOfHoleIteratorDelabM`: `get`, `set` and `modifyGet` on the state's `holeIter`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM")]
 pub fn inst_monad_state_of_hole_iterator() -> Obj {
     use lean_types::init::prelude::{MonadStateOf, MonadStateOfApi};
     MonadStateOf::<Obj>::mk(
@@ -62,6 +65,7 @@ static INHABITED_DELAB: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// `instInhabitedDelabM`: `default := throw default` (`.error .missing default`).
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instInhabitedDelabM", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_delab_m() -> Obj {
     INHABITED_DELAB.get().clone()
 }
@@ -71,15 +75,26 @@ pub mod lam_entries {
     use super::*;
 
     /// `instInhabitedDelabM`'s `default`: `throw ex`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0",
+        via = "Lean.PrettyPrinter.Delaborator.DelabM",
+        boxed
+    )]
     pub fn inhabited_throw(_m: &mut DelabM<'_>, ex: Obj) -> R<Obj> {
         Err(Exception::from_obj(ex))
     }
 
     /// `read := Context.subExpr <$> read`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM._lam_0",
+        via = "Lean.PrettyPrinter.Delaborator.DelabM",
+        boxed
+    )]
     pub fn read_sub_expr(m: &mut DelabM<'_>) -> R<Obj> {
         Ok(m.ctx().sub_expr().clone().into_obj())
     }
     /// `withReader f x := fun ctx => x { ctx with subExpr := f ctx.subExpr }`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM._lam_0", erased = [0], via = "Lean.PrettyPrinter.Delaborator.DelabM", owned_slots = [0], boxed)]
     pub fn with_reader_sub_expr(m: &mut DelabM<'_>, f: Obj, x: Obj) -> R<Obj> {
         let ctx = m.ctx().clone();
         let sub = Closure::from_obj(f).apply1(ctx.sub_expr().clone().into_obj());
@@ -91,10 +106,20 @@ pub mod lam_entries {
         })
     }
     /// `get := State.holeIter <$> get`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_0",
+        via = "Lean.PrettyPrinter.Delaborator.DelabM",
+        boxed
+    )]
     pub fn hole_iter_get(m: &mut DelabM<'_>) -> R<Obj> {
         Ok(m.with_state(|s| s.hole_iter().clone().into_obj()))
     }
     /// `set iter := modify fun s => { s with holeIter := iter }`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_1",
+        via = "Lean.PrettyPrinter.Delaborator.DelabM",
+        boxed
+    )]
     pub fn hole_iter_set(m: &mut DelabM<'_>, iter: Obj) -> R<Obj> {
         let iter =
             lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator::from_obj(iter);
@@ -103,6 +128,7 @@ pub mod lam_entries {
     }
     /// `modifyGet f := modifyGet fun s => let (ret, holeIter') := f s.holeIter; (ret, { s with
     /// holeIter := holeIter' })`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_2", erased = [0], via = "Lean.PrettyPrinter.Delaborator.DelabM", boxed)]
     pub fn hole_iter_modify_get(m: &mut DelabM<'_>, f: Obj) -> R<Obj> {
         use lean_types::{Prod, ProdApi as _};
         let h = m.with_state(|s| s.hole_iter().clone());
@@ -139,6 +165,7 @@ fn monad_state(get: Closure, set: Closure, modify_get: Closure) -> Obj {
 }
 
 /// `Formatter.instMonadTraverserFormatterM`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM")]
 pub fn inst_monad_traverser_formatter() -> Obj {
     monad_state(
         fmt_trav_get_lam(),
@@ -147,6 +174,7 @@ pub fn inst_monad_traverser_formatter() -> Obj {
     )
 }
 /// `Parenthesizer.instMonadTraverserParenthesizerM`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM")]
 pub fn inst_monad_traverser_parenthesizer() -> Obj {
     monad_state(
         par_trav_get_lam(),
@@ -165,11 +193,21 @@ pub mod trav_entries {
     use lean_types::{Prod, ProdApi as _};
 
     /// `get := State.stxTrav <$> get` (formatter).
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._lam_0",
+        via = "Lean.PrettyPrinter.FormatterM",
+        boxed
+    )]
     pub fn fmt_get(m: &mut FormatterM<'_>) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
         Ok(m.with_state(|s| s.stx_trav().clone().into_obj()))
     }
     /// `set t := modify fun st => { st with stxTrav := t }` (formatter).
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._lam_1",
+        via = "Lean.PrettyPrinter.FormatterM",
+        boxed
+    )]
     pub fn fmt_set(m: &mut FormatterM<'_>, t: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
         m.state()
@@ -178,6 +216,7 @@ pub mod trav_entries {
     }
     /// `modifyGet f := modifyGet fun st => let (a, t) := f st.stxTrav; (a, { st with stxTrav := t })`
     /// (formatter).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._lam_2", erased = [0], via = "Lean.PrettyPrinter.FormatterM", boxed)]
     pub fn fmt_modify_get(m: &mut FormatterM<'_>, f: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
         let t = m.with_state(|s| s.stx_trav().clone());
@@ -187,11 +226,21 @@ pub mod trav_entries {
         Ok(r.fst().clone())
     }
     /// `get` (parenthesizer).
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_0",
+        via = "Lean.PrettyPrinter.ParenthesizerM",
+        boxed
+    )]
     pub fn par_get(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
         Ok(m.with_state(|s| s.stx_trav().clone().into_obj()))
     }
     /// `set t` (parenthesizer).
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_1",
+        via = "Lean.PrettyPrinter.ParenthesizerM",
+        boxed
+    )]
     pub fn par_set(m: &mut ParenthesizerM<'_>, t: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
         m.state()
@@ -199,6 +248,7 @@ pub mod trav_entries {
         Ok(Obj::boxed(0))
     }
     /// `modifyGet f` (parenthesizer).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2", erased = [0], via = "Lean.PrettyPrinter.ParenthesizerM", boxed)]
     pub fn par_modify_get(m: &mut ParenthesizerM<'_>, f: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
         let t = m.with_state(|s| s.stx_trav().clone());
@@ -212,6 +262,7 @@ pub mod trav_entries {
 /// `OptionsPerPos.insertAt optionsPerPos pos name value`
 /// (src/Lean/PrettyPrinter/Delaborator/SubExpr.lean): the options at `pos` (or `{}`) with
 /// `name := value` (`Options.set` at `DataValue` is `Options.insert`).
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt")]
 pub fn options_per_pos_insert_at(
     options_per_pos: lean_types::lean_std::data::tree_map::basic::TreeMap<
         lean_obj::Nat,
@@ -240,6 +291,7 @@ pub fn options_per_pos_insert_at(
 /// `Std.TreeMap.mergeWith (fun _ => Options.mergeBy (fun _ _ dv => dv))`: each of `opts2`'s
 /// positions, in order, inserted into `opts1`, the options at a position of both merged with
 /// `opts2`'s values winning.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.OptionsPerPos.merge")]
 pub fn options_per_pos_merge(
     opts1: lean_types::lean_std::data::tree_map::basic::TreeMap<
         lean_obj::Nat,
@@ -271,6 +323,7 @@ pub fn options_per_pos_merge(
 }
 
 /// `HoleIterator.toPos iter`: its current position.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos", boxed)]
 pub fn hole_iterator_to_pos(
     iter: &lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator,
 ) -> lean_obj::Nat {
@@ -300,6 +353,7 @@ fn read_sub_expr_field(
 
 /// `SubExpr.getExpr : m Expr` (src/Lean/PrettyPrinter/Delaborator/SubExpr.lean): `return (←
 /// readThe SubExpr).expr`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.getExpr", erased = [0], red_arg(x1, x2))]
 pub fn sub_expr_get_expr(
     inst: lean_types::init::prelude::Monad<Obj>,
     read: lean_types::init::prelude::MonadReaderOf<Obj>,
@@ -308,6 +362,7 @@ pub fn sub_expr_get_expr(
 }
 
 /// `SubExpr.getPos : m Pos`: `return (← readThe SubExpr).pos`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.getPos", erased = [0], red_arg(x1, x2))]
 pub fn sub_expr_get_pos(
     inst: lean_types::init::prelude::Monad<Obj>,
     read: lean_types::init::prelude::MonadReaderOf<Obj>,

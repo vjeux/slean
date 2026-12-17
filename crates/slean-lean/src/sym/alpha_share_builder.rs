@@ -56,6 +56,7 @@ impl ShareCommon for SymM<'_> {
 }
 
 /// `Sym.share1 e` (protected): `e`'s representative in the hash-consing table, added when new.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.Sym.share1", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn sym_share1(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if let Some(prev) = s.with_state(|st| find(Set::cast_ref(st.share().set()), &e)) {
         return Ok(prev);
@@ -66,6 +67,7 @@ pub fn sym_share1(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 
 /// `Sym.assertShared e` (protected): `e` is its own representative. A violation panics, and
 /// the result is then `SymM`'s `default`, an error.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.Sym.assertShared", boxed)]
 pub fn sym_assert_shared(s: &mut SymM<'_>, e: &Expr) -> Res<()> {
     let ok = s.with_state(|st| {
         find(Set::cast_ref(st.share().set()), e).is_some_and(|prev| is_same_expr(&prev, e))
@@ -80,6 +82,7 @@ pub fn sym_assert_shared(s: &mut SymM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `Builder.share1 e` (protected), on its `AlphaShareBuilderM` result.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.Builder.share1", boxed, red_arg(x0, x3))]
 pub fn builder_share1(
     e: Expr,
     _debug: bool,
@@ -94,6 +97,7 @@ pub fn builder_share1(
 
 /// `Builder.assertShared e` (protected), on its `AlphaShareBuilderM` result: a violation
 /// panics, and the result is then `EStateM`'s `default`, an error with the empty cache.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.Builder.assertShared", boxed)]
 pub fn builder_assert_shared(
     e: &Expr,
     _debug: bool,
@@ -516,6 +520,7 @@ pub fn lift_builder<T>(
 
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy")]
 pub fn dummy() -> Expr {
     crate::data::vocab::expr::mk_const(
         slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new("__dummy__")),
@@ -533,6 +538,7 @@ lean_obj::import! {
 }
 
 /// `instMonadShareCommonSymM`: `⟨Sym.share1, Sym.assertShared, isDebugEnabled⟩`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonSymM")]
 pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
     lean_obj::Obj::new_ctor(
         0,
@@ -548,6 +554,7 @@ pub fn inst_monad_share_common_sym_m() -> lean_obj::Obj {
 
 /// `instMonadShareCommonAlphaShareBuilderM`: `⟨Builder.share1, Builder.assertShared, read⟩`, the
 /// debug flag read from the `ReaderT Bool` layer (over `AlphaShareCommonM`'s monad, as compiled).
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM")]
 pub fn inst_monad_share_common_alpha_share_builder_m() -> lean_obj::Obj {
     let m = slean_init::core_data::init::prelude::reader_t_inst_monad(
         slean_init::core_data::init::prelude::e_state_m_inst_monad(),
@@ -582,6 +589,7 @@ lean_obj::import! {
 
 /// `instMonadShareCommonOfMonadLift` (`[MonadLift m n] [MonadShareCommon m] : MonadShareCommon n`,
 /// its erased monads dropped): each operation of `share` lifted by `lift`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg")]
 pub fn inst_monad_share_common_of_monad_lift_red_arg(
     lift: lean_obj::Obj,
     share: lean_obj::Obj,
@@ -604,6 +612,7 @@ pub fn inst_monad_share_common_of_monad_lift_red_arg(
 }
 
 /// `instMonadShareCommonOfMonadLift m n lift share` (the monads erased).
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift", erased = [0, 1])]
 pub fn inst_monad_share_common_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
     share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<lean_obj::Obj>,
@@ -622,6 +631,7 @@ fn lifted_op(op: lean_obj::Obj, lift: lean_obj::Obj, e: lean_obj::Obj) -> lean_o
 }
 
 /// `instMonadShareCommonOfMonadLift._redArg._lam_0 share1 lift e`: `liftM (share1 e)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0")]
 pub fn inst_monad_share_common_of_monad_lift_lam_0(
     share1: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -631,6 +641,7 @@ pub fn inst_monad_share_common_of_monad_lift_lam_0(
 }
 
 /// `instMonadShareCommonOfMonadLift._redArg._lam_1 assertShared lift e`: `liftM (assertShared e)`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_1")]
 pub fn inst_monad_share_common_of_monad_lift_lam_1(
     assert_shared: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -709,11 +720,13 @@ pub mod generic {
     type Monad = lean_types::init::prelude::Monad<O>;
 
     /// `mkBVarS._redArg share idx`: `share1 (.bvar idx)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkBVarS._redArg")]
     pub fn mk_bvar_s_red_arg(share: O, idx: O) -> O {
         let (share1, _, _) = share_ops(&share);
         call1(&share1, Expr::bvar(Nat::from_obj(idx)).into_obj())
     }
     /// `mkBVarS m share idx`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkBVarS", erased = [0])]
     pub fn mk_bvar_s(
         share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
         idx: Nat,
@@ -721,11 +734,13 @@ pub mod generic {
         mk_bvar_s_red_arg(share.into_obj(), idx.into_obj())
     }
     /// `mkFVarS._redArg share fvarId`: `share1 (.fvar fvarId)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkFVarS._redArg")]
     pub fn mk_fvar_s_red_arg(share: O, fvar_id: O) -> O {
         let (share1, _, _) = share_ops(&share);
         call1(&share1, Expr::fvar(FVarId::from_obj(fvar_id)).into_obj())
     }
     /// `mkFVarS m share fvarId`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkFVarS", erased = [0])]
     pub fn mk_fvar_s(
         share: lean_types::lean::meta::sym::alpha_share_builder::MonadShareCommon<O>,
         fvar_id: FVarId,
@@ -734,6 +749,7 @@ pub mod generic {
     }
 
     /// `mkMDataS._redArg._lam_0 d e share1 _`: `share1 (.mdata d e)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_0")]
     pub fn mk_mdata_s_lam_0(d: O, e: O, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -741,10 +757,12 @@ pub mod generic {
         )
     }
     /// `mkMDataS._redArg._lam_1 k r`: `k r` (the continuation after the checks).
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_1")]
     pub fn mk_mdata_s_lam_1(k: O, r: O) -> O {
         call1(&k, r)
     }
     /// `mkMDataS._redArg._lam_2 k assertShared e bind k1 debug`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS._redArg._lam_2", boxed)]
     pub fn mk_mdata_s_lam_2(k: O, assert_shared: O, e: O, to_bind: O, k1: O, debug: u8) -> O {
         if debug == 0 {
             call1(&k, O::boxed(0))
@@ -753,6 +771,7 @@ pub mod generic {
         }
     }
     /// `mkMDataS._redArg share monad d e`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS._redArg")]
     pub fn mk_mdata_s_red_arg(share: O, monad: O, d: O, e: O) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -762,6 +781,7 @@ pub mod generic {
         bind(&tb, is_debug, kd)
     }
     /// `mkMDataS m share monad d e`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkMDataS", erased = [0])]
     pub fn mk_mdata_s(
         share: Share,
         monad: Monad,
@@ -777,6 +797,7 @@ pub mod generic {
     }
 
     /// `mkProjS._redArg._lam_0 structName idx struct share1 _`: `share1 (.proj ..)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkProjS._redArg._lam_0")]
     pub fn mk_proj_s_lam_0(struct_name: O, idx: O, s: O, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -789,6 +810,7 @@ pub mod generic {
         )
     }
     /// `mkProjS._redArg._lam_2 k assertShared struct bind k1 debug`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkProjS._redArg._lam_2", boxed)]
     pub fn mk_proj_s_lam_2(k: O, assert_shared: O, s: O, to_bind: O, k1: O, debug: u8) -> O {
         if debug == 0 {
             call1(&k, O::boxed(0))
@@ -797,6 +819,7 @@ pub mod generic {
         }
     }
     /// `mkProjS._redArg share monad structName idx struct`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkProjS._redArg")]
     pub fn mk_proj_s_red_arg(share: O, monad: O, struct_name: O, idx: O, s: O) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -806,6 +829,7 @@ pub mod generic {
         bind(&tb, is_debug, kd)
     }
     /// `mkProjS m share monad structName idx struct`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkProjS", erased = [0])]
     pub fn mk_proj_s(share: Share, monad: Monad, struct_name: Name, idx: Nat, s: Expr) -> O {
         mk_proj_s_red_arg(
             share.into_obj(),
@@ -817,6 +841,7 @@ pub mod generic {
     }
 
     /// `mkAppS._redArg._lam_0 f a share1 _`: `share1 (.app f a)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkAppS._redArg._lam_0")]
     pub fn mk_app_s_lam_0(f: O, a: O, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -824,10 +849,12 @@ pub mod generic {
         )
     }
     /// `mkAppS._redArg._lam_2 assertShared a bind k1 _`: `assertShared a >>= k1`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkAppS._redArg._lam_2")]
     pub fn mk_app_s_lam_2(assert_shared: O, a: O, to_bind: O, k1: O, _r: O) -> O {
         bind(&to_bind, call1(&assert_shared, a), k1)
     }
     /// `mkAppS._redArg._lam_1 k assertShared a bind k1 f debug`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkAppS._redArg._lam_1", boxed)]
     pub fn mk_app_s_lam_1(k: O, assert_shared: O, a: O, to_bind: O, k1: O, f: O, debug: u8) -> O {
         if debug == 0 {
             return call1(&k, O::boxed(0));
@@ -836,6 +863,7 @@ pub mod generic {
         bind(&to_bind, call1(&assert_shared, f), next)
     }
     /// `mkAppS._redArg share monad f a`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkAppS._redArg")]
     pub fn mk_app_s_red_arg(share: O, monad: O, f: O, a: O) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -845,6 +873,7 @@ pub mod generic {
         bind(&tb, is_debug, kd)
     }
     /// `mkAppS m share monad f a`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkAppS", erased = [0])]
     pub fn mk_app_s(share: Share, monad: Monad, f: Expr, a: Expr) -> O {
         mk_app_s_red_arg(
             share.into_obj(),
@@ -855,6 +884,7 @@ pub mod generic {
     }
 
     /// `mkLambdaS._redArg._lam_0 x t b bi share1 _`: `share1 (.lam x t b bi)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_0", boxed)]
     pub fn mk_lambda_s_lam_0(x: O, t: O, b: O, bi: u8, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -868,10 +898,12 @@ pub mod generic {
         )
     }
     /// `mkLambdaS._redArg._lam_2 assertShared b bind k1 _`: `assertShared b >>= k1`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_2")]
     pub fn mk_lambda_s_lam_2(assert_shared: O, b: O, to_bind: O, k1: O, _r: O) -> O {
         bind(&to_bind, call1(&assert_shared, b), k1)
     }
     /// `mkLambdaS._redArg._lam_1 k assertShared b bind k1 t debug` (also `mkForallS`'s).
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLambdaS._redArg._lam_1", boxed)]
     pub fn mk_lambda_s_lam_1(
         k: O,
         assert_shared: O,
@@ -888,6 +920,7 @@ pub mod generic {
         bind(&to_bind, call1(&assert_shared, t), next)
     }
     /// `mkLambdaS._redArg share monad x bi t b`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLambdaS._redArg", boxed)]
     pub fn mk_lambda_s_red_arg(share: O, monad: O, x: O, bi: u8, t: O, b: O) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -897,6 +930,7 @@ pub mod generic {
         bind(&tb, is_debug, kd)
     }
     /// `mkLambdaS m share monad x bi t b`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLambdaS", erased = [0], boxed, repr(x4 = u8))]
     pub fn mk_lambda_s(share: Share, monad: Monad, x: Name, bi: BinderInfo, t: Expr, b: Expr) -> O {
         mk_lambda_s_red_arg(
             share.into_obj(),
@@ -909,6 +943,7 @@ pub mod generic {
     }
 
     /// `mkForallS._redArg._lam_0 x t b bi share1 _`: `share1 (.forallE x t b bi)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkForallS._redArg._lam_0", boxed)]
     pub fn mk_forall_s_lam_0(x: O, t: O, b: O, bi: u8, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -922,6 +957,7 @@ pub mod generic {
         )
     }
     /// `mkForallS._redArg share monad x bi t b`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkForallS._redArg", boxed)]
     pub fn mk_forall_s_red_arg(share: O, monad: O, x: O, bi: u8, t: O, b: O) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -931,6 +967,7 @@ pub mod generic {
         bind(&tb, is_debug, kd)
     }
     /// `mkForallS m share monad x bi t b`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkForallS", erased = [0], boxed, repr(x4 = u8))]
     pub fn mk_forall_s(share: Share, monad: Monad, x: Name, bi: BinderInfo, t: Expr, b: Expr) -> O {
         mk_forall_s_red_arg(
             share.into_obj(),
@@ -943,6 +980,7 @@ pub mod generic {
     }
 
     /// `mkLetS._redArg._lam_0 x t v b nondep share1 _`: `share1 (.letE x t v b nondep)`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLetS._redArg._lam_0", boxed)]
     pub fn mk_let_s_lam_0(x: O, t: O, v: O, b: O, nondep: u8, share1: O, _r: O) -> O {
         call1(
             &share1,
@@ -957,11 +995,13 @@ pub mod generic {
         )
     }
     /// `mkLetS._redArg._lam_3 assertShared v bind k1 _`: `assertShared v >>= k1`.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLetS._redArg._lam_3")]
     pub fn mk_let_s_lam_3(assert_shared: O, v: O, to_bind: O, k1: O, _r: O) -> O {
         bind(&to_bind, call1(&assert_shared, v), k1)
     }
     /// `mkLetS._redArg._lam_1 k assertShared b bind k1 v t debug`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLetS._redArg._lam_1", boxed)]
     pub fn mk_let_s_lam_1(
         k: O,
         assert_shared: O,
@@ -981,6 +1021,7 @@ pub mod generic {
     }
     /// `mkLetS._redArg share monad x t v b nondep`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLetS._redArg", boxed)]
     pub fn mk_let_s_red_arg(share: O, monad: O, x: O, t: O, v: O, b: O, nondep: u8) -> O {
         let tb = to_bind(&monad);
         let (share1, assert_shared, is_debug) = share_ops(&share);
@@ -999,6 +1040,7 @@ pub mod generic {
     }
     /// `mkLetS m share monad x t v b nondep`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Internal.mkLetS", erased = [0], boxed)]
     pub fn mk_let_s(
         share: Share,
         monad: Monad,

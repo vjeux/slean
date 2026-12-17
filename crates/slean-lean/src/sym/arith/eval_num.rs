@@ -320,6 +320,7 @@ pub fn is_offset_q(s: &mut SymM<'_>, e: &Expr) -> Res<Option<(Expr, Nat)>> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `checkExp k` (`OptionT SymM Unit`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.checkExp", boxed)]
 pub fn entry_check_exp(s: &mut SymM<'_>, k: Nat) -> Res<LOption<lean_obj::Obj>> {
     Ok(LOption::from_option(
         check_exp(s, &k)?.map(|_| lean_obj::Obj::boxed(0)),
@@ -327,16 +328,19 @@ pub fn entry_check_exp(s: &mut SymM<'_>, k: Nat) -> Res<LOption<lean_obj::Obj>> 
 }
 
 /// `evalNat? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.evalNat?", boxed)]
 pub fn entry_eval_nat_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Nat>> {
     eval_nat_q(s, &e).map(LOption::from_option)
 }
 
 /// `evalInt? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.evalInt?", boxed)]
 pub fn entry_eval_int_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Int>> {
     eval_int_q(s, &e).map(LOption::from_option)
 }
 
 /// `isOffset? e` (`OptionT SymM (Expr × Nat)`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.isOffset?", boxed)]
 pub fn entry_is_offset_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<lean_types::Prod<Expr, Nat>>> {
     Ok(LOption::from_option(
         is_offset_q(s, &e)?.map(|(t, k)| lean_types::Prod::new(t, k)),
@@ -344,16 +348,28 @@ pub fn entry_is_offset_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<lean_types::P
 }
 
 /// `evalNatCore e` (private, `OptionT SymM Nat`): its compiled symbol is a lean-calls slot.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalNatCore",
+    boxed
+)]
 pub fn entry_eval_nat_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Nat>> {
     eval_nat_core(s, &e).map(LOption::from_option)
 }
 
 /// `evalIntCore e` (private, `OptionT SymM Int`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalIntCore",
+    boxed
+)]
 pub fn entry_eval_int_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Int>> {
     eval_int_core(s, &e).map(LOption::from_option)
 }
 
 /// `getOffset e` (private): `e` and its offset, `(e, 0)` when it is not an offset.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.getOffset",
+    boxed
+)]
 pub fn entry_get_offset(s: &mut SymM<'_>, e: Expr) -> Res<lean_types::Prod<Expr, Nat>> {
     let (t, k) = get_offset(s, &e)?;
     Ok(lean_types::Prod::new(t, k))

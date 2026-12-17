@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Grind.instInhabitedCasesTypes.default`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedCasesTypes.default")]
 pub fn lean_meta_grind_inst_inhabited_cases_types_default() -> lean_types::lean::meta::tactic::grind::extension::CasesTypes {
     <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedCasesTypes`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedCasesTypes")]
 pub fn lean_meta_grind_inst_inhabited_cases_types() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CasesTypes> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CasesTypes> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::CasesTypes>>::mk(
         <lean_types::lean::meta::tactic::grind::extension::CasesTypes as Inhabited>::default_value())
@@ -22,6 +24,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_cnstr_rhs_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCnstrRHS_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqCnstrRHS`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCnstrRHS")]
 pub fn lean_meta_grind_inst_beq_cnstr_rhs() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_cnstr_rhs_closure()))
@@ -31,6 +34,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_cnstr_rhs_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprCnstrRHS`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprCnstrRHS")]
 pub fn lean_meta_grind_inst_repr_cnstr_rhs() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_cnstr_rhs_closure()))
@@ -40,6 +44,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_ematch_theorem_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqEMatchTheoremConstraint`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqEMatchTheoremConstraint")]
 pub fn lean_meta_grind_inst_beq_ematch_theorem_constraint() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_ematch_theorem_constraint_closure()))
@@ -49,6 +54,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_ematch_theorem_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprEMatchTheoremConstraint`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprEMatchTheoremConstraint")]
 pub fn lean_meta_grind_inst_repr_ematch_theorem_constraint() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_ematch_theorem_constraint_closure()))
@@ -58,6 +64,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqEMatchTheoremKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqEMatchTheoremKind")]
 pub fn lean_meta_grind_inst_beq_ematch_theorem_kind() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_ematch_theorem_kind_closure()))
@@ -67,6 +74,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_hashable_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.instHashableEMatchTheoremKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableEMatchTheoremKind")]
 pub fn lean_meta_grind_inst_hashable_ematch_theorem_kind() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_ematch_theorem_kind_closure()))
@@ -76,15 +84,18 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprEMatchTheoremKind_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprEMatchTheoremKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprEMatchTheoremKind")]
 pub fn lean_meta_grind_inst_repr_ematch_theorem_kind() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_ematch_theorem_kind_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedSymbolPriorities.default`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSymbolPriorities.default")]
 pub fn lean_meta_grind_inst_inhabited_symbol_priorities_default() -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities {
     <lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedSymbolPriorities`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSymbolPriorities")]
 pub fn lean_meta_grind_inst_inhabited_symbol_priorities() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities>>::mk(
         <lean_types::lean::meta::tactic::grind::extension::SymbolPriorities as Inhabited>::default_value())

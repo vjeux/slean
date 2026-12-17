@@ -141,6 +141,7 @@ pub fn acyclic(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr) -> MetaResult<bool
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.acyclic", boxed)]
     pub fn acyclic(m: &mut MetaM<'_>, mvar_id: MVarId, h: Expr) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::acyclic(m, &mvar_id, &h)

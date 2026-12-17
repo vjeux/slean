@@ -37,6 +37,7 @@ type InteractiveMessage = TaggedText<MsgEmbed>;
 
 /// `Lean.Widget.InteractiveDiagnostic.toDiagnostic diag`: the diagnostic with its message
 /// printed.
+#[lean_obj::lean_export("Lean.Widget.InteractiveDiagnostic.toDiagnostic")]
 pub fn interactive_diagnostic_to_diagnostic(
     diag: DiagnosticWith<InteractiveMessage>,
 ) -> DiagnosticWith<LString> {
@@ -47,6 +48,9 @@ pub fn interactive_diagnostic_to_diagnostic(
 
 /// `Lean.Widget.InteractiveDiagnostic.toDiagnostic.prettyTt tt`: the message's text, embeds
 /// printed.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.InteractiveDiagnostic.toDiagnostic.prettyTt"
+)]
 pub fn interactive_diagnostic_to_diagnostic_pretty_tt(tt: InteractiveMessage) -> LString {
     static TRACE: LeanLazy<LString> = LeanLazy::new(|| LString::new("(trace)"));
     fn rw(tt: &InteractiveMessage) -> TaggedText<Obj> {
@@ -79,6 +83,10 @@ pub fn interactive_diagnostic_to_diagnostic_pretty_tt(tt: InteractiveMessage) ->
 }
 
 /// `Lean.Widget.mkPPContext nCtx ctx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.mkPPContext",
+    boxed
+)]
 pub fn mk_pp_context(
     n_ctx: &NamingContext,
     ctx: &MessageDataContext,
@@ -115,6 +123,11 @@ fn text(s: &str) -> Format {
 
 /// `Lean.Widget.msgToInteractiveAux msgData` (IO): the message's format, its outermost tags
 /// referring to the embeds collected along.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux",
+    io,
+    boxed
+)]
 pub fn msg_to_interactive_aux(msg_data: MessageData) -> Result<Obj, IoError> {
     let mut st = Embeds(Vec::new());
     let n_ctx = NamingContext::mk(Name::anonymous(), List::nil());
@@ -125,6 +138,10 @@ pub fn msg_to_interactive_aux(msg_data: MessageData) -> Result<Obj, IoError> {
 /// `Lean.Widget.msgToInteractiveAux.mkContextInfo nCtx ctx`: the context of a code embed (its
 /// name generator prefixed `_diag` so ids made by `ppExprWithInfos` do not collide with
 /// `ctx.mctx`'s).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.mkContextInfo",
+    boxed
+)]
 pub fn msg_to_interactive_aux_mk_context_info(
     n_ctx: &NamingContext,
     ctx: &MessageDataContext,
@@ -372,6 +389,7 @@ fn tt_default() -> InteractiveMessage {
 
 /// `Lean.Widget.msgToInteractive msgData hasWidgets indent` (IO): the message as interactive
 /// text; without widget support, plain text.
+#[lean_obj::lean_export("Lean.Widget.msgToInteractive", io, boxed)]
 pub fn msg_to_interactive(
     msg_data: MessageData,
     has_widgets: bool,
@@ -403,6 +421,11 @@ fn strip_rewrite(tt: &TaggedText<Prod<Nat, Nat>>) -> InteractiveMessage {
 
 /// `Lean.Widget.msgToInteractive.fmtToTT embeds fmt indent` (IO): `fmt` pretty-printed from
 /// `indent`, each tag replaced by its embed.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractive.fmtToTT",
+    io,
+    boxed
+)]
 pub fn msg_to_interactive_fmt_to_tt(
     embeds: LArray<EmbedFmt>,
     fmt: Format,
@@ -549,6 +572,7 @@ fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
 
 /// `Lean.Widget.msgToInteractiveDiagnostic text m hasWidgets` (BaseIO): the message as an LSP
 /// diagnostic with an interactive message.
+#[lean_obj::lean_export("Lean.Widget.msgToInteractiveDiagnostic", world, boxed)]
 pub fn msg_to_interactive_diagnostic(
     text: FileMap,
     m: BaseMessage<MessageData>,
@@ -671,6 +695,11 @@ fn _unused(_: Obj) -> Result<Obj, Obj> {
 
 /// `Lean.Widget.msgToInteractiveAux.go nCtx ctx? msg` in `MsgFmtM` (the embeds so far given and
 /// returned).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.go",
+    io,
+    boxed
+)]
 pub fn msg_to_interactive_aux_go_export(
     n_ctx: NamingContext,
     ctx_q: LOption<MessageDataContext>,
@@ -683,6 +712,11 @@ pub fn msg_to_interactive_aux_go_export(
 }
 
 /// `Lean.Widget.msgToInteractiveAux.pushEmbed e` in `MsgFmtM`: the embed's index.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.pushEmbed",
+    io,
+    boxed
+)]
 pub fn msg_to_interactive_aux_push_embed(
     e: EmbedFmt,
     st: LArray<EmbedFmt>,
@@ -692,6 +726,11 @@ pub fn msg_to_interactive_aux_push_embed(
 }
 
 /// `Lean.Widget.msgToInteractiveAux.withIgnoreTags fmt` in `MsgFmtM`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.withIgnoreTags",
+    io,
+    boxed
+)]
 pub fn msg_to_interactive_aux_with_ignore_tags(
     fmt: Format,
     st: LArray<EmbedFmt>,
@@ -707,6 +746,8 @@ pub fn msg_to_interactive_aux_with_ignore_tags(
 
 /// `instTypeNameInteractiveMessage` (and its `unsafe_1`): `unsafe (TypeName.mk _
 /// ``InteractiveMessage)`, at run time the type's name.
+#[lean_obj::lean_export("Lean.Widget.instTypeNameInteractiveMessage.unsafe_1")]
+#[lean_obj::lean_export("Lean.Widget.instTypeNameInteractiveMessage")]
 pub fn inst_type_name_interactive_message() -> Obj {
     ["Lean", "Widget", "InteractiveMessage"]
         .iter()

@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedFVarSubst.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedFVarSubst.default")]
 pub fn lean_meta_inst_inhabited_fvar_subst_default() -> lean_types::lean::meta::tactic::f_var_subst::FVarSubst {
     <lean_types::lean::meta::tactic::f_var_subst::FVarSubst as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedFVarSubst`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedFVarSubst")]
 pub fn lean_meta_inst_inhabited_fvar_subst() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::f_var_subst::FVarSubst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::f_var_subst::FVarSubst>>::mk(
         <lean_types::lean::meta::tactic::f_var_subst::FVarSubst as Inhabited>::default_value())

@@ -152,10 +152,12 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/Classical.lean:32",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalClassical", boxed)]
     pub fn eval_classical(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_classical(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.classical", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn classical(
         monad: lean_types::init::prelude::Monad<Obj>,
         menv: lean_types::lean::environment::MonadEnv<Obj>,

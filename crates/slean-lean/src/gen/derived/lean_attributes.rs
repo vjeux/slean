@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_attribute_application_time_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeApplicationTime_beq___boxed" / 2;
 }
 /// `Lean.instBEqAttributeApplicationTime`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqAttributeApplicationTime")]
 pub fn lean_inst_beq_attribute_application_time() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_attribute_application_time_closure()))
@@ -22,11 +23,13 @@ lean_obj::import! {
     pap fn lean_inst_beq_attribute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAttributeKind_beq___boxed" / 2;
 }
 /// `Lean.instBEqAttributeKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqAttributeKind")]
 pub fn lean_inst_beq_attribute_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_attribute_kind_closure()))
 }
 /// `Lean.instInhabitedAttributeImpl.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_1", world, boxed)]
 pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, x_3: &lean_obj::Obj,
         x_4: &lean_obj::Obj) -> lean_obj::Obj {
     let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
@@ -60,6 +63,7 @@ pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2
     x_12
 }
 /// `Lean.instInhabitedAttributeImpl.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default._lam_0", world, boxed)]
 pub fn lean_inst_inhabited_attribute_impl_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: u8,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj) -> lean_obj::Obj {
     let x_7: lean_obj::Obj = K_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT___LAM__0___CLOSED__0.get().clone();
@@ -67,16 +71,19 @@ pub fn lean_inst_inhabited_attribute_impl_default_lam_0(_x_1: &lean_obj::Obj, _x
     x_8
 }
 /// `Lean.instInhabitedEnumAttributes`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_enum_attributes() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENUMATTRIBUTES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedEnumAttributes.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_enum_attributes_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENUMATTRIBUTES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedEnumAttributes.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default._redArg._lam_0", world, boxed)]
 pub fn lean_inst_inhabited_enum_attributes_default_red_arg_lam_0(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1.get().clone();
@@ -84,33 +91,43 @@ pub fn lean_inst_inhabited_enum_attributes_default_red_arg_lam_0(_x_1: &lean_obj
     x_5
 }
 /// `Lean.instInhabitedEnumAttributes.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default._redArg._lam_1", boxed)]
 pub fn lean_inst_inhabited_enum_attributes_default_red_arg_lam_1(x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
 }
 /// `Lean.instInhabitedEnumAttributes.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default._redArg._lam_2", boxed)]
 pub fn lean_inst_inhabited_enum_attributes_default_red_arg_lam_2(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
     x_3
 }
 /// `Lean.instInhabitedParametricAttribute`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_parametric_attribute() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedParametricAttribute.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_parametric_attribute_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedParametricAttribute.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default._redArg._lam_2", boxed)]
 pub fn lean_inst_inhabited_parametric_attribute_default_red_arg_lam_2(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
     x_3
 }
 /// `Lean.instInhabitedParametricAttribute.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instInhabitedParametricAttribute.default._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn lean_inst_inhabited_parametric_attribute_default_red_arg_lam_0(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1.get().clone();
@@ -118,32 +135,38 @@ pub fn lean_inst_inhabited_parametric_attribute_default_red_arg_lam_0(_x_1: &lea
     x_5
 }
 /// `Lean.instInhabitedParametricAttribute.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default._redArg._lam_1", boxed)]
 pub fn lean_inst_inhabited_parametric_attribute_default_red_arg_lam_1(x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
 }
 /// `Lean.instInhabitedParametricAttribute.default._redArg._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default._redArg._lam_3", boxed)]
 pub fn lean_inst_inhabited_parametric_attribute_default_red_arg_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instInhabitedTagAttribute.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default._lam_0", world, boxed)]
 pub fn lean_inst_inhabited_tag_attribute_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
 /// `Lean.instInhabitedTagAttribute.default._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default._lam_3", boxed)]
 pub fn lean_inst_inhabited_tag_attribute_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instInhabitedTagAttribute.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default._lam_2", boxed)]
 pub fn lean_inst_inhabited_tag_attribute_default_lam_2(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__1.get().clone();
     x_3
 }
 /// `Lean.instInhabitedTagAttribute.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default._lam_1", boxed)]
 pub fn lean_inst_inhabited_tag_attribute_default_lam_1(x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
 }

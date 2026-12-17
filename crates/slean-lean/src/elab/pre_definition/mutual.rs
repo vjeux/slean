@@ -32,6 +32,7 @@ static REDUCIBILITY_ATTRS: LeanLazy<LArray<Name>> = LeanLazy::new(|| {
 
 /// `cleanPreDef preDef cacheProofs`: the `RecApp` syntax markers removed and nested proofs
 /// abstracted, for the equation infos.
+#[lean_obj::lean_export("Lean.Elab.Mutual.cleanPreDef", boxed)]
 pub fn clean_pre_def(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
@@ -44,6 +45,7 @@ pub fn clean_pre_def(
 /// `addPreDefAttributes preDefs`: the final attributes (irreducible unless the user chose a
 /// reducibility; the equation-affecting options; realizations; the post-compilation attributes),
 /// once the equation infos exist.
+#[lean_obj::lean_export("Lean.Elab.Mutual.addPreDefAttributes", boxed)]
 pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>) -> Result<()> {
     for pre_def in pre_defs.iter() {
         if pre_def.kind() == DefKind::Theorem {
@@ -99,6 +101,7 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
 /// (packed) non-recursive definition, then (unless it is the clique's only function itself) each
 /// function's non-recursive definition in terms of it, with `allowUnsafeReducibility` set. The
 /// unary definition loses its `implemented_by` attributes (issue #2899).
+#[lean_obj::lean_export("Lean.Elab.Mutual.addPreDefsFromUnary", boxed)]
 pub fn add_pre_defs_from_unary(
     m: &mut TermM<'_>,
     doc_ctx: crate::elab::pre_definition::basic::DocCtx,

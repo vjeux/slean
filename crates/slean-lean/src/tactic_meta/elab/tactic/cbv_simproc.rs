@@ -252,14 +252,17 @@ pub mod exports {
         decl = "Lean.Elab.Command.elabCbvSimprocPatternBuiltin",
         lean_src = "Lean/Elab/Tactic/CbvSimproc.lean:62"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabCbvSimprocPatternBuiltin", boxed)]
     pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_cbv_simproc_pattern_builtin(m, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.elabCbvSimprocPattern", boxed)]
     pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
         super::elab_cbv_simproc_pattern(m, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.mkSimprocPatternFromExpr", boxed)]
     pub fn mk_simproc_pattern_from_expr(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -267,6 +270,7 @@ pub mod exports {
         super::mk_simproc_pattern_from_expr(m, e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.elabCbvSimprocKeys", boxed)]
     pub fn elab_cbv_simproc_keys(
         m: &mut MetaM<'_>,
         stx: Syntax,
@@ -274,6 +278,7 @@ pub mod exports {
         super::elab_cbv_simproc_keys(m, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.checkCbvSimprocType", boxed)]
     pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
         super::check_cbv_simproc_type(c, &decl_name)
     }
@@ -283,6 +288,7 @@ pub mod exports {
         decl = "Lean.Elab.Command.elabCbvSimprocPattern",
         lean_src = "Lean/Elab/Tactic/CbvSimproc.lean:20"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabCbvSimprocPattern", boxed)]
     pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_cbv_simproc_pattern(m, &stx)
     }

@@ -42,6 +42,10 @@ name! {
 }
 
 /// `isInstOf fn? inst` (private): `fn?`'s instance argument is `inst`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.isInstOf",
+    boxed
+)]
 pub fn is_inst_of(f: &LOption<Expr>, inst: &Expr) -> bool {
     match f.get() {
         Some(f) => match f.view() {
@@ -64,6 +68,7 @@ fn trace_cnstr(m: &mut LinearM<'_>, cls: &Name, c: &IneqCnstr) -> Res<()> {
 /// `IneqCnstr.assert c`: a constant constraint is trivial or a conflict; otherwise it bounds its
 /// leading variable (below when its coefficient is negative), resetting the assignment from that
 /// variable when it is violated.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.assert", boxed)]
 pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
     trace_cnstr(m, CLS_ASSERT.get(), &c)?;
     let PolyView::Add { k: a, v: x, .. } = c.p().view() else {
@@ -152,6 +157,10 @@ fn assert_ring_cnstr(
 }
 
 /// `propagateCommRingIneq e lhs rhs strict eqTrue`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateCommRingIneq",
+    boxed
+)]
 pub fn propagate_comm_ring_ineq(
     m: &mut LinearM<'_>,
     e: Expr,
@@ -183,6 +192,10 @@ pub fn propagate_comm_ring_ineq(
 }
 
 /// `propagateIntModuleIneq e lhs rhs strict eqTrue`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateIntModuleIneq",
+    boxed
+)]
 pub fn propagate_int_module_ineq(
     m: &mut LinearM<'_>,
     e: Expr,
@@ -223,6 +236,10 @@ pub fn propagate_int_module_ineq(
 
 /// `propagateNatModuleIneq e lhs rhs strict eqTrue`: through the `Nat` module's int-module
 /// envelope.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr.0.Lean.Meta.Grind.Arith.Linear.propagateNatModuleIneq",
+    boxed
+)]
 pub fn propagate_nat_module_ineq(
     m: &mut OfNatModuleM<'_>,
     e: Expr,
@@ -284,6 +301,7 @@ fn app_args(e: &Expr) -> Vec<Expr> {
 
 /// `propagateIneq e eqTrue`: a decided `α`-inequality asserted in `α`'s structure (ordered
 /// commutative ring or int module) or `Nat` module.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.propagateIneq", boxed)]
 pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     if !config(g).linarith() {
         return Ok(());

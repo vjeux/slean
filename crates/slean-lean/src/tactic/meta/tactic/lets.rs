@@ -794,6 +794,7 @@ pub fn extract_lets_imp_with<T>(
 
 /// `extractLetsImp es givenNames k config` for compiled callers: `k` is the Lean continuation
 /// (`Array FVarId → Array Expr → List Name → MetaM α`).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Lets.0.Lean.Meta.extractLetsImp", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn extract_lets_imp(
     m: &mut MetaM<'_>,
     es: LArray<Expr>,
@@ -822,6 +823,7 @@ pub fn extract_lets_imp(
 }
 
 /// `liftLets e config`: lifts the `let` and `have` expressions of `e` as far out as possible.
+#[lean_obj::lean_export("Lean.Meta.liftLets", boxed)]
 pub fn lift_lets(m: &mut MetaM<'_>, e: Expr, config: LiftLetsConfig) -> MetaResult<Expr> {
     crate::tactic::init_ports();
     lift_lets_cfg(m, e, Config::of(config.to_extract_lets_config()))
@@ -875,6 +877,7 @@ fn mvar_type(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Expr> {
 
 /// `mvarId.extractLets givenNames config`: extracts the `let`s and `have`s of the target; the
 /// extracted declarations' free variables, the remaining names and the new goal.
+#[lean_obj::lean_export("Lean.MVarId.extractLets", boxed)]
 pub fn mvar_extract_lets(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -919,6 +922,7 @@ pub type Reverted<R> = (R, Vec<Option<FVarId>>, MVarId);
 
 /// `mvarId.extractLetsLocalDecl fvarId givenNames config`: like `extractLets`, on the type (and
 /// value) of a local declaration, reverted first so that the result can refer to later ones.
+#[lean_obj::lean_export("Lean.MVarId.extractLetsLocalDecl", boxed)]
 pub fn mvar_extract_lets_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1016,6 +1020,7 @@ pub fn mvar_extract_lets_local_decl(
 
 /// `mvarId.liftLets config`: lifts the `let`s and `have`s of the target as far out as possible
 /// (top-level ones are not added to the local context); fails if nothing is lifted.
+#[lean_obj::lean_export("Lean.MVarId.liftLets", boxed)]
 pub fn mvar_lift_lets(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1036,6 +1041,7 @@ pub fn mvar_lift_lets(
 
 /// `mvarId.liftLetsLocalDecl fvarId config`: like `liftLets`, on the type (and value) of a local
 /// declaration (reverted first, which matters only with `merge` and `useContext`).
+#[lean_obj::lean_export("Lean.MVarId.liftLetsLocalDecl", boxed)]
 pub fn mvar_lift_lets_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1098,6 +1104,7 @@ pub fn mvar_lift_lets_local_decl(
 }
 
 /// `mvarId.letToHave failIfUnchanged`: `let`s to `have`s in the target (`Meta.letToHave`).
+#[lean_obj::lean_export("Lean.MVarId.letToHave", boxed)]
 pub fn mvar_let_to_have(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1117,6 +1124,7 @@ pub fn mvar_let_to_have(
 
 /// `mvarId.letToHaveLocalDecl fvarId failIfUnchanged`: `let`s to `have`s in the type of a local
 /// declaration.
+#[lean_obj::lean_export("Lean.MVarId.letToHaveLocalDecl", boxed)]
 pub fn mvar_let_to_have_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,

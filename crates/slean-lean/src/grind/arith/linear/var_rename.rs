@@ -10,6 +10,7 @@ use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
 use lean_types::prelude::*;
 
 /// `Poly.renameVars p f`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.renameVars", boxed)]
 pub fn poly_rename_vars(p: Poly, f: &VarRename) -> Poly {
     match p.view() {
         PolyView::Nil => p,
@@ -20,6 +21,7 @@ pub fn poly_rename_vars(p: Poly, f: &VarRename) -> Poly {
 }
 
 /// `Expr.renameVars e f`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.renameVars", boxed)]
 pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     let r = |a: &Expr| expr_rename_vars(a.clone(), f);
     match e.view() {
@@ -34,6 +36,7 @@ pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
 }
 
 /// `Poly.collectVars p s`: the monomials' variables, in order.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.collectVars")]
 pub fn poly_collect_vars(p: Poly, mut s: FoundVars) -> FoundVars {
     let mut p = &p;
     while let PolyView::Add { v, p: rest, .. } = p.view() {
@@ -44,6 +47,7 @@ pub fn poly_collect_vars(p: Poly, mut s: FoundVars) -> FoundVars {
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.collectVars")]
 pub fn expr_collect_vars(e: Expr, s: FoundVars) -> FoundVars {
     collect(&e, s)
 }

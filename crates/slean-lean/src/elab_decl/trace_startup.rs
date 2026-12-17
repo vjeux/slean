@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/Coinductive.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.Coinductive.793488904._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_coinductive_793488904() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.coinductive", false)],
@@ -21,6 +27,12 @@ pub fn init_fn_trace_coinductive_793488904() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/MutualInductive.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_mutual_inductive_3220189436() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.inductive", false)],
@@ -34,6 +46,12 @@ pub fn init_fn_trace_mutual_inductive_3220189436() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Structure.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -75,6 +93,11 @@ pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
     range = "41:0-66:102",
     selection = "63:19-63:36"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_computed_field_attr() -> Result<Obj, IoError> {
     crate::elab::trace_startup::register_tag_attribute(
         "computed_field",
@@ -86,6 +109,11 @@ pub fn init_fn_computed_field_attr() -> Result<Obj, IoError> {
 
 /// `computedFieldAttr`'s `validate` (`initFn._lam_0`): ``unless (← getOptions).getBool
 /// `elaboratingComputedFields do throwError "…"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._lam_0._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_computed_field_attr_lam_0(
     m: &mut lean_types::monad::CoreM<'_>,
     _decl: &Obj,

@@ -289,12 +289,17 @@ pub mod exports {
     use super::*;
 
     /// `blameDecideReductionFailure expr` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.blameDecideReductionFailure", owned_slots = [2], boxed)]
     pub fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::blame_decide_reduction_failure(m, expr)
     }
 
     /// `evalDecideCore.diagnose tacticName expectedType s r` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.evalDecideCore.diagnose",
+        boxed
+    )]
     pub fn diagnose(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -307,12 +312,14 @@ pub mod exports {
     }
 
     /// `evalDecideCore.doKernel tacticName expectedType` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.evalDecideCore.doKernel", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn do_kernel(t: &mut TacticM<'_>, tactic_name: Name, expected: Expr) -> TacticResult<Expr> {
         crate::tactic::init_ports();
         super::do_kernel(t, &tactic_name, &expected)
     }
 
     /// `elabDecideConfig`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabDecideConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_decide_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -330,6 +337,7 @@ pub mod exports {
         range = "373:44-397:74",
         selection = "373:48-373:58"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalDecide", boxed)]
     pub fn eval_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_decide(t, stx)
@@ -342,11 +350,13 @@ pub mod exports {
         range = "410:50-417:160",
         selection = "410:54-410:70"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalNativeDecide", boxed)]
     pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_native_decide(t, stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalDecideCore", boxed)]
     pub fn eval_decide_core(
         t: &mut TacticM<'_>,
         tactic_name: Name,
@@ -356,6 +366,7 @@ pub mod exports {
         super::eval_decide_core(t, &tactic_name, cfg)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabNativeDecideCore", boxed)]
     pub fn elab_native_decide_core(
         t: &mut TacticM<'_>,
         tactic_name: Name,
@@ -710,7 +721,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Decide_0__Lean_Elab_Tactic_instEvalExprDecideConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig "_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig")] pub c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig "_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig" = {
         let v1945_x_1 = boxed(0);
         let v1952_x_1 = s("DecideConfig");
         let v1952_x_2 = s("Tactic");

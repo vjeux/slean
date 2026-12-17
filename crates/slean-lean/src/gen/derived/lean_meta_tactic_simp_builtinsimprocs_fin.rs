@@ -9,6 +9,11 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value", x1 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_eq_value<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -17,6 +22,11 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_
     (x_3) != 0
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue.decEq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue.decEq",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value", x1 = "&lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_eq_value_dec_eq<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -33,10 +43,17 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_
         "a constructor the case lists") }) != 0
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue`, from its IR.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue")]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value() -> lean_obj::Obj {
     K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE.get().clone()
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr",
+    boxed,
+    red_arg(x0),
+    types(x0 = "lean_types::lean::meta::tactic::simp::builtin_simprocs::fin::Value", x1 = "&lean_obj::Nat")
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value_repr<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

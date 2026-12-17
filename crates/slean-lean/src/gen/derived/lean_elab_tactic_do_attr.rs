@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof")]
 pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_proof() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem")]
 pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof")]
 pub fn lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof() -> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_closure()))

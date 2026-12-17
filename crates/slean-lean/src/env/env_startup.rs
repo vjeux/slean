@@ -9,6 +9,11 @@ use lean_types::init::system::io_error::Error as IoError;
 
 /// src/Lean/AddDecl.lean's `builtin_initialize registerTraceClass `addDecl`: its `initFn`
 /// (`ref := decl_name%`, the initFn's own name).
+#[lean_obj::lean_export(
+    "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_trace_add_decl() -> Result<(), IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[("addDecl", false)],
@@ -23,12 +28,22 @@ lean_obj::import! {
 }
 
 /// `pure none`, `deprecatedModuleExt`'s initial state (`_lam_0`, given `none`): an `IO` action.
+#[lean_obj::lean_export(
+    "_private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn deprecated_module_ext_mk_initial_l(s: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
 /// src/Lean/DeprecatedModule.lean's `builtin_initialize deprecatedModuleExt : ModuleEnvExtension
 /// <| Option DeprecatedModuleEntry ← registerModuleEnvExtension <| pure none`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_deprecated_module_ext() -> Result<Obj, IoError> {
     let none = Obj::boxed(0);
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(none.clone());
@@ -45,6 +60,11 @@ pub fn init_fn_deprecated_module_ext() -> Result<Obj, IoError> {
 
 /// src/Lean/Exception.lean's `builtin_initialize interruptExceptionId : InternalExceptionId ←
 /// registerInternalExceptionId `interrupt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_interrupt_exception_id()
 -> Result<lean_types::lean::internal_exception_id::InternalExceptionId, IoError> {
     let n = lean_obj::Shared::new(crate::core::rt::names::name(&["interrupt"])).into_inner();

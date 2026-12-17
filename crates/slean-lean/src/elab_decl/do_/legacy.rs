@@ -74,6 +74,7 @@ fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
 }
 
 /// `getDoSeqElems doSeq` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeqElems")]
 pub fn get_do_seq_elems(do_seq: Syntax) -> List<Syntax> {
     let k = kind(&do_seq);
     let items = if name_is(&k, &K_DO_SEQ_BRACKETED) {
@@ -92,11 +93,13 @@ pub fn get_do_seq_elems(do_seq: Syntax) -> List<Syntax> {
 }
 
 /// `getDoSeq doStx` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeq", boxed)]
 pub fn get_do_seq(do_stx: &Syntax) -> Syntax {
     arg(do_stx, 1)
 }
 
 /// `elabNestedAction`: a nested action outside of a `do` block is an error.
+#[lean_obj::lean_export("Lean.Elab.Term.elabNestedAction", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_nested_action(m: &mut TermM<'_>, stx: &Syntax, _ty: &LOption<Expr>) -> R<Expr> {
     term_throw_error_at(
         m,
@@ -106,6 +109,10 @@ pub fn elab_nested_action(m: &mut TermM<'_>, stx: &Syntax, _ty: &LOption<Expr>) 
 }
 
 /// `nestedActionDelimiter k` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.nestedActionDelimiter",
+    boxed
+)]
 pub fn nested_action_delimiter(k: &Name) -> bool {
     [
         &K_DO,
@@ -121,6 +128,10 @@ pub fn nested_action_delimiter(k: &Name) -> bool {
 }
 
 /// `letDeclArgHasBinders letDeclArg` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.letDeclArgHasBinders",
+    boxed
+)]
 pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
     let k = kind(&let_decl_arg);
     if name_is(&k, &K_LET_PAT_DECL) {
@@ -135,11 +146,19 @@ pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
 }
 
 /// `letDeclHasBinders letDecl` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.letDeclHasBinders",
+    boxed
+)]
 pub fn let_decl_has_binders(let_decl: &Syntax) -> bool {
     let_decl_arg_has_binders(arg(let_decl, 0))
 }
 
 /// `nestedActionForbiddenBinder stx` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.nestedActionForbiddenBinder",
+    boxed
+)]
 pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
     let k = kind(&stx);
     if name_is(&k, &K_FUN)
@@ -160,6 +179,7 @@ pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
 }
 
 /// `hasNestedAction stx` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.hasNestedAction", boxed)]
 pub fn has_nested_action(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -179,6 +199,10 @@ pub fn has_nested_action(stx: &Syntax) -> bool {
 }
 
 /// `mkUnknownMonadResult` (private): a fresh monad and result type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.mkUnknownMonadResult",
+    boxed
+)]
 pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
     let u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let v = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
@@ -206,6 +230,7 @@ pub fn mk_unknown_monad_result(m: &mut MetaM<'_>) -> R<ExtractMonadResult> {
 }
 
 /// `extractBind expectedType?` (private): the monad of a `do` block's expected type.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.extractBind", boxed)]
 pub fn extract_bind(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> R<ExtractMonadResult> {
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return mk_unknown_monad_result(m.inner_mut());
@@ -276,6 +301,10 @@ fn extract_step_q(
 }
 
 /// `extractBind.extract? extractStep? type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.extractBind.extract?",
+    boxed
+)]
 pub fn extract_bind_extract_q(
     m: &mut MetaM<'_>,
     extract_step_q: lean_obj::Obj,
@@ -306,6 +335,7 @@ pub fn extract_bind_extract_q(
 }
 
 /// `AltExpr.vars alt`: the variables an `match_expr` alternative binds.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.AltExpr.vars", erased = [0], red_arg(x1))]
 pub fn alt_expr_vars(alt: AltExpr<lean_obj::Obj>) -> LArray<Syntax> {
     let mut vars = Vec::new();
     if let Some(var) = alt.var_q().get() {
@@ -321,6 +351,7 @@ pub fn alt_expr_vars(alt: AltExpr<lean_obj::Obj>) -> LArray<Syntax> {
 }
 
 /// `Code.getRef? c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.Code.getRef?", boxed)]
 pub fn code_get_ref_q(c: &Code) -> LOption<Syntax> {
     match c.view() {
         CodeView::Decl { do_elem, .. } | CodeView::Reassign { do_elem, .. } => {
@@ -340,11 +371,13 @@ pub fn code_get_ref_q(c: &Code) -> LOption<Syntax> {
 }
 
 /// `varSetToArray s` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.varSetToArray")]
 pub fn var_set_to_array(s: VarSet) -> LArray<Syntax> {
     s.foldl(LArray::new(), |xs, _, x| xs.push(x.clone()))
 }
 
 /// `varsToMessageData vars` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.varsToMessageData")]
 pub fn vars_to_message_data(vars: LArray<Syntax>) -> MessageData {
     let msgs: Vec<MessageData> = vars
         .iter()
@@ -360,6 +393,7 @@ pub fn vars_to_message_data(vars: LArray<Syntax>) -> MessageData {
 }
 
 /// `hasExitPointPred c p`: some exit point of `c` satisfies `p`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasExitPointPred", boxed)]
 pub fn has_exit_point_pred(c: Code, p: lean_obj::Obj) -> bool {
     has_exit_point_pred_r(&c, &|c| {
         lean_types::Boxed::<bool>::from_obj(Closure::cast_ref(&p).apply1(c.clone().into_obj()))
@@ -368,6 +402,10 @@ pub fn has_exit_point_pred(c: Code, p: lean_obj::Obj) -> bool {
 }
 
 /// `hasExitPointPred.loop p c`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.hasExitPointPred.loop",
+    boxed
+)]
 pub fn has_exit_point_pred_loop(p: lean_obj::Obj, c: Code) -> bool {
     has_exit_point_pred(c, p)
 }
@@ -398,21 +436,25 @@ fn has_exit_point_pred_r(c: &Code, p: &dyn Fn(&Code) -> bool) -> bool {
 }
 
 /// `hasExitPoint c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasExitPoint", boxed)]
 pub fn has_exit_point(c: Code) -> bool {
     has_exit_point_pred_r(&c, &|_| true)
 }
 
 /// `hasReturn c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasReturn", boxed)]
 pub fn has_return(c: Code) -> bool {
     has_exit_point_pred_r(&c, &|c| matches!(c.view(), CodeView::Return { .. }))
 }
 
 /// `hasTerminalAction c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasTerminalAction", boxed)]
 pub fn has_terminal_action(c: Code) -> bool {
     has_exit_point_pred_r(&c, &|c| matches!(c.view(), CodeView::Action { .. }))
 }
 
 /// `hasBreakContinue c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasBreakContinue", boxed)]
 pub fn has_break_continue(c: Code) -> bool {
     has_exit_point_pred_r(&c, &|c| {
         matches!(c.view(), CodeView::Break { .. } | CodeView::Continue { .. })
@@ -420,6 +462,7 @@ pub fn has_break_continue(c: Code) -> bool {
 }
 
 /// `hasBreakContinueReturn c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.hasBreakContinueReturn", boxed)]
 pub fn has_break_continue_return(c: Code) -> bool {
     has_exit_point_pred_r(&c, &|c| {
         matches!(
@@ -430,6 +473,7 @@ pub fn has_break_continue_return(c: Code) -> bool {
 }
 
 /// `attachJP jpDecl k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.attachJP", boxed)]
 pub fn attach_jp(jp_decl: &JPDecl, k: Code) -> Code {
     Code::joinpoint(
         jp_decl.name().clone(),
@@ -440,6 +484,7 @@ pub fn attach_jp(jp_decl: &JPDecl, k: Code) -> Code {
 }
 
 /// `attachJPs jpDecls k`: `jpDecls.foldr attachJP k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.attachJPs", boxed)]
 pub fn attach_j_ps(jp_decls: &LArray<JPDecl>, k: Code) -> Code {
     let decls: Vec<JPDecl> = jp_decls.iter().cloned().collect();
     decls.iter().rev().fold(k, |k, d| attach_jp(d, k))
@@ -450,6 +495,7 @@ fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
 }
 
 /// `insertVars rs xs`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.insertVars", boxed)]
 pub fn insert_vars(rs: VarSet, xs: &LArray<Syntax>) -> VarSet {
     xs.iter().fold(rs, |rs, x| {
         rs.insert(name_cmp, crate::elab_decl::do_::basic::get_id(x), x.clone())
@@ -457,6 +503,7 @@ pub fn insert_vars(rs: VarSet, xs: &LArray<Syntax>) -> VarSet {
 }
 
 /// `eraseVars rs xs`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.eraseVars", boxed)]
 pub fn erase_vars(rs: VarSet, xs: &LArray<Syntax>) -> VarSet {
     xs.iter().fold(rs, |rs, x| {
         rs.erase(name_cmp, &crate::elab_decl::do_::basic::get_id(x))
@@ -464,6 +511,7 @@ pub fn erase_vars(rs: VarSet, xs: &LArray<Syntax>) -> VarSet {
 }
 
 /// `eraseOptVar rs x?`: despite its name, `x?` inserted.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.eraseOptVar")]
 pub fn erase_opt_var(rs: VarSet, x_q: LOption<Syntax>) -> VarSet {
     match x_q.get() {
         None => rs,
@@ -472,47 +520,56 @@ pub fn erase_opt_var(rs: VarSet, x_q: LOption<Syntax>) -> VarSet {
 }
 
 /// `union s₁ s₂` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.union")]
 pub fn union(s1: VarSet, s2: VarSet) -> VarSet {
     s1.foldl(s2, |acc, k, v| acc.insert(name_cmp, k.clone(), v.clone()))
 }
 
 /// `mkVarDeclCore xs stx c`: `let xs := …` before `c`, which no longer updates `xs`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkVarDeclCore")]
 pub fn mk_var_decl_core(xs: LArray<Syntax>, stx: Syntax, c: CodeBlock) -> CodeBlock {
     let uvars = erase_vars(c.uvars().clone(), &xs);
     CodeBlock::mk(Code::decl(xs, stx, c.code().clone()), uvars)
 }
 
 /// `mkSeq action c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkSeq", boxed)]
 pub fn mk_seq(action: Syntax, c: &CodeBlock) -> CodeBlock {
     c.clone().with_code(Code::seq(action, c.code().clone()))
 }
 
 /// `mkTerminalAction action`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkTerminalAction")]
 pub fn mk_terminal_action(action: Syntax) -> CodeBlock {
     CodeBlock::mk(Code::action(action), VarSet::empty())
 }
 
 /// `mkReturn ref val`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkReturn")]
 pub fn mk_return(r: Syntax, val: Syntax) -> CodeBlock {
     CodeBlock::mk(Code::r#return(r, val), VarSet::empty())
 }
 
 /// `mkBreak ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkBreak")]
 pub fn mk_break(r: Syntax) -> CodeBlock {
     CodeBlock::mk(Code::r#break(r), VarSet::empty())
 }
 
 /// `mkContinue ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkContinue")]
 pub fn mk_continue(r: Syntax) -> CodeBlock {
     CodeBlock::mk(Code::r#continue(r), VarSet::empty())
 }
 
 /// `getDoIdDeclVar doIdDecl`: `ident >> optType >> leftArrow >> termParser`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoIdDeclVar", boxed)]
 pub fn get_do_id_decl_var(do_id_decl: &Syntax) -> Syntax {
     arg(do_id_decl, 0)
 }
 
 /// `mkDoSeq doElems`: a `doSeqIndent` of the elements.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkDoSeq")]
 pub fn mk_do_seq(do_elems: LArray<Syntax>) -> Syntax {
     let items: Vec<Syntax> = do_elems
         .iter()
@@ -534,6 +591,7 @@ pub fn mk_do_seq(do_elems: LArray<Syntax>) -> Syntax {
 }
 
 /// `mkDoIfView doIf` (private): assumes `expandDoIf?` is not applicable.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkDoIfView")]
 pub fn mk_do_if_view(do_if: Syntax) -> DoIfView {
     DoIfView::mk(
         do_if.clone(),
@@ -545,6 +603,7 @@ pub fn mk_do_if_view(do_if: Syntax) -> DoIfView {
 }
 
 /// `isDoExpr? doElem`: the action of a `doExpr`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.isDoExpr?")]
 pub fn is_do_expr_q(do_elem: Syntax) -> LOption<Syntax> {
     if name_is(&kind(&do_elem), &K_DO_EXPR) {
         LOption::some(arg(&do_elem, 0))
@@ -554,6 +613,7 @@ pub fn is_do_expr_q(do_elem: Syntax) -> LOption<Syntax> {
 }
 
 /// `isMutableLet doElem`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.isMutableLet", boxed)]
 pub fn is_mutable_let(do_elem: Syntax) -> bool {
     let k = kind(&do_elem);
     (name_is(&k, &K_DO_LET_ARROW) || name_is(&k, &K_DO_LET) || name_is(&k, &K_DO_LET_ELSE))
@@ -561,6 +621,7 @@ pub fn is_mutable_let(do_elem: Syntax) -> bool {
 }
 
 /// `ToCodeBlock.getTryCatchUpdatedVars tryCode catches finallyCode?`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.getTryCatchUpdatedVars", boxed)]
 pub fn get_try_catch_updated_vars(
     try_code: CodeBlock,
     catches: &LArray<lean_types::lean::elab::r#do::legacy::Catch>,
@@ -578,6 +639,7 @@ pub fn get_try_catch_updated_vars(
 }
 
 /// `ToCodeBlock.tryCatchPred tryCode catches finallyCode? p`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.tryCatchPred", boxed)]
 pub fn try_catch_pred(
     try_code: CodeBlock,
     catches: &LArray<lean_types::lean::elab::r#do::legacy::Catch>,
@@ -598,11 +660,13 @@ pub fn try_catch_pred(
 }
 
 /// `ToTerm.Kind.isRegular k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.Kind.isRegular", boxed, repr(x0 = u8))]
 pub fn to_term_kind_is_regular(k: lean_types::lean::elab::r#do::legacy::Kind) -> bool {
     matches!(k, lean_types::lean::elab::r#do::legacy::Kind::Regular)
 }
 
 /// `ToTerm.mkJmp ref j args`: `j args`, the jump to a join point.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkJmp", boxed)]
 pub fn to_term_mk_jmp(r: &Syntax, j: Name, args: LArray<Syntax>) -> Syntax {
     let f = slean_init::core_data::init::meta::defs::mk_ident_from(r, j, false);
     Syntax::from_obj(
@@ -672,6 +736,7 @@ fn tcb_lift_macro(
 }
 
 /// `ToCodeBlock.withNewMutableVars newVars mutable x`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.withNewMutableVars", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_new_mutable_vars(
     m: &mut ToCodeBlockM<'_>,
     new_vars: &LArray<Syntax>,
@@ -689,6 +754,7 @@ pub fn with_new_mutable_vars(
 }
 
 /// `ToCodeBlock.checkReassignable xs`: every `x` is a `let mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.checkReassignable", boxed)]
 pub fn check_reassignable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>) -> R<()> {
     let mutable_vars = tcb_ctx(m).mutable_vars().clone();
     for x in xs.iter() {
@@ -714,6 +780,7 @@ pub fn check_reassignable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>) -> R<()
 }
 
 /// `ToCodeBlock.checkNotShadowingMutable xs`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.checkNotShadowingMutable", boxed)]
 pub fn check_not_shadowing_mutable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>) -> R<()> {
     let mutable_vars = tcb_ctx(m).mutable_vars().clone();
     for x in xs.iter() {
@@ -733,12 +800,14 @@ pub fn check_not_shadowing_mutable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>
 }
 
 /// `ToCodeBlock.withFor x`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.withFor", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_for(m: &mut ToCodeBlockM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
     let ctx = tcb_ctx(m).clone().with_inside_for(true);
     tcb_with_ctx(m, ctx, |m| tcb_run(m, &x))
 }
 
 /// `ToCodeBlock.ensureInsideFor`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.ensureInsideFor", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn ensure_inside_for(m: &mut ToCodeBlockM<'_>) -> R<()> {
     if !tcb_ctx(m).inside_for() {
         return tcb_throw_error(m, text("invalid `do` element, it must be inside `for`"));
@@ -747,6 +816,7 @@ pub fn ensure_inside_for(m: &mut ToCodeBlockM<'_>) -> R<()> {
 }
 
 /// `ToCodeBlock.ensureEOS doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.ensureEOS", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn ensure_eos(m: &mut ToCodeBlockM<'_>, do_elems: &List<Syntax>) -> R<()> {
     if !do_elems.is_nil() {
         return tcb_throw_error(m, text("must be last element in a `do` sequence"));
@@ -763,6 +833,7 @@ static K_DO_REASSIGN_ARROW: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doReassignArrow"]));
 
 /// `ToCodeBlock.checkLetArrowRHS doElem`: a declaration is no value.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.checkLetArrowRHS", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn check_let_arrow_rhs(m: &mut ToCodeBlockM<'_>, do_elem: Syntax) -> R<()> {
     let k = kind(&do_elem);
     if [
@@ -787,6 +858,7 @@ pub fn check_let_arrow_rhs(m: &mut ToCodeBlockM<'_>, do_elem: Syntax) -> R<()> {
 }
 
 /// `ToCodeBlock.concatWith c doElems`: `c`, then the rest of the block.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.concatWith", boxed)]
 pub fn concat_with(m: &mut ToCodeBlockM<'_>, c: CodeBlock, do_elems: List<Syntax>) -> R<CodeBlock> {
     let Some(next_do_elem) = do_elems.iter().next().cloned() else {
         return Ok(c);
@@ -797,6 +869,7 @@ pub fn concat_with(m: &mut ToCodeBlockM<'_>, c: CodeBlock, do_elems: List<Syntax
 }
 
 /// `ToCodeBlock.doIfToCode doIf doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doIfToCode", boxed)]
 pub fn do_if_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_if: Syntax,
@@ -823,6 +896,7 @@ pub fn do_if_to_code(
 }
 
 /// `ToCodeBlock.doUnlessToCode doUnless doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doUnlessToCode", boxed)]
 pub fn do_unless_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_unless: &Syntax,
@@ -841,6 +915,7 @@ pub fn do_unless_to_code(
 }
 
 /// `ToCodeBlock.doMatchToCode doMatch doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doMatchToCode", boxed)]
 pub fn do_match_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_match: Syntax,
@@ -886,6 +961,7 @@ pub fn do_match_to_code(
 }
 
 /// `ToCodeBlock.run doStx m returnType`: the code block of a `do` term.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.run", boxed)]
 pub fn to_code_block_run(
     m: &mut TermM<'_>,
     do_stx: Syntax,
@@ -900,6 +976,7 @@ pub fn to_code_block_run(
 static ELAB_DO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "do"]));
 
 /// `elabDo`: the legacy `do` elaborator.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.elabDo", boxed)]
 pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let bind_info = extract_bind(m, expected_type_q)?;
@@ -948,6 +1025,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
 // ---- `Code` rewriting that builds no syntax, and the variable getters. ----
 
 /// `extendUpdatedVarsAux c ws`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.extendUpdatedVarsAux", boxed)]
 pub fn extend_updated_vars_aux(m: &mut TermM<'_>, c: Code, ws: &VarSet) -> R<Code> {
     extend_updated_vars_aux_update(m, ws, c)
 }
@@ -958,6 +1036,10 @@ fn ws_has(ws: &VarSet, x: &Syntax) -> bool {
 
 /// `extendUpdatedVarsAux.update ws c`: `c` with its exit points pulled where a declaration
 /// shadows a variable of `ws`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.extendUpdatedVarsAux.update",
+    boxed
+)]
 pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -> R<Code> {
     use lean_types::lean::elab::r#do::legacy::{Alt, AltApi};
     match c.view() {
@@ -1081,6 +1163,7 @@ pub fn extend_updated_vars_aux_update(m: &mut TermM<'_>, ws: &VarSet, c: Code) -
 }
 
 /// `extendUpdatedVars c ws`: `c` updating `ws` (a superset of `c.uvars`).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.extendUpdatedVars", boxed)]
 pub fn extend_updated_vars(m: &mut TermM<'_>, c: CodeBlock, ws: VarSet) -> R<CodeBlock> {
     let uvars = c.uvars().clone();
     let shadowed = ws.foldl(false, |acc, x, _| acc || !uvars.contains(name_cmp, x));
@@ -1095,6 +1178,7 @@ pub fn extend_updated_vars(m: &mut TermM<'_>, c: CodeBlock, ws: VarSet) -> R<Cod
 }
 
 /// `homogenize c₁ c₂`: both code blocks updating the union of their updated variables.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.homogenize", boxed)]
 pub fn homogenize(
     m: &mut TermM<'_>,
     c1: CodeBlock,
@@ -1107,6 +1191,7 @@ pub fn homogenize(
 }
 
 /// `mkReassignCore xs stx c`: the reassignment `xs := …` before `c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkReassignCore", boxed)]
 pub fn mk_reassign_core(
     m: &mut TermM<'_>,
     xs: LArray<Syntax>,
@@ -1125,6 +1210,7 @@ pub fn mk_reassign_core(
 }
 
 /// `mkIte ref optIdent cond thenBranch elseBranch`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkIte", boxed)]
 pub fn mk_ite(
     m: &mut TermM<'_>,
     r: Syntax,
@@ -1150,6 +1236,7 @@ pub fn mk_ite(
 }
 
 /// `mkMatch ref genParam discrs optMotive alts`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkMatch", boxed)]
 pub fn mk_match(
     m: &mut TermM<'_>,
     r: Syntax,
@@ -1180,6 +1267,7 @@ pub fn mk_match(
 }
 
 /// `mkMatchExpr ref meta discr alts elseBranch`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkMatchExpr", boxed)]
 pub fn mk_match_expr(
     m: &mut TermM<'_>,
     r: Syntax,
@@ -1236,6 +1324,7 @@ fn term_or_else<T>(
 }
 
 /// `getPatternVarsEx pattern` (legacy): term pattern variables first, then syntax-match ones.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getPatternVarsEx", boxed)]
 pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: Syntax) -> R<LArray<Syntax>> {
     let p2 = pattern.clone();
     term_or_else(
@@ -1246,6 +1335,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: Syntax) -> R<LArray<Synta
 }
 
 /// `getPatternsVarsEx patterns` (legacy).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getPatternsVarsEx", boxed)]
 pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArray<Syntax>> {
     term_or_else(
         m,
@@ -1255,11 +1345,13 @@ pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<L
 }
 
 /// `getLetPatDeclVars letPatDecl` (legacy).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getLetPatDeclVars", boxed)]
 pub fn get_let_pat_decl_vars(m: &mut TermM<'_>, let_pat_decl: &Syntax) -> R<LArray<Syntax>> {
     get_pattern_vars_ex(m, arg(let_pat_decl, 0))
 }
 
 /// `getLetDeclVars letDecl` (legacy).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getLetDeclVars", boxed)]
 pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: &Syntax) -> R<LArray<Syntax>> {
     let a = arg(let_decl, 0);
     let k = kind(&a);
@@ -1275,16 +1367,19 @@ pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: &Syntax) -> R<LArray<Synta
 }
 
 /// `getDoLetVars doLet`: `"let " >> optional "mut " >> letConfig >> letDecl`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoLetVars", boxed)]
 pub fn get_do_let_vars(m: &mut TermM<'_>, do_let: &Syntax) -> R<LArray<Syntax>> {
     get_let_decl_vars(m, &arg(do_let, 3))
 }
 
 /// `getDoHaveVars doHave`: `"have" >> letConfig >> letDecl`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoHaveVars", boxed)]
 pub fn get_do_have_vars(m: &mut TermM<'_>, do_have: &Syntax) -> R<LArray<Syntax>> {
     get_let_decl_vars(m, &arg(do_have, 2))
 }
 
 /// `getDoLetRecVars doLetRec`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoLetRecVars", boxed)]
 pub fn get_do_let_rec_vars(m: &mut TermM<'_>, do_let_rec: &Syntax) -> R<LArray<Syntax>> {
     // letRecDecls is an array of `(group (optional attributes >> letDecl))`
     let let_rec_decls =
@@ -1298,6 +1393,7 @@ pub fn get_do_let_rec_vars(m: &mut TermM<'_>, do_let_rec: &Syntax) -> R<LArray<S
 }
 
 /// `getDoPatDeclVars doPatDecl`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoPatDeclVars", boxed)]
 pub fn get_do_pat_decl_vars(m: &mut TermM<'_>, do_pat_decl: &Syntax) -> R<LArray<Syntax>> {
     get_pattern_vars_ex(m, arg(do_pat_decl, 0))
 }
@@ -1308,6 +1404,7 @@ static K_DO_PAT_DECL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doPatDecl"]));
 
 /// `getDoLetArrowVars doLetArrow`: `"let " >> optional "mut " >> letConfig >> (doIdDecl <|> doPatDecl)`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoLetArrowVars", boxed)]
 pub fn get_do_let_arrow_vars(m: &mut TermM<'_>, do_let_arrow: &Syntax) -> R<LArray<Syntax>> {
     let decl = arg(do_let_arrow, 3);
     let k = kind(&decl);
@@ -1321,6 +1418,7 @@ pub fn get_do_let_arrow_vars(m: &mut TermM<'_>, do_let_arrow: &Syntax) -> R<LArr
 }
 
 /// `getDoReassignVars doReassign`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getDoReassignVars", boxed)]
 pub fn get_do_reassign_vars(m: &mut TermM<'_>, do_reassign: &Syntax) -> R<LArray<Syntax>> {
     let a = arg(do_reassign, 0);
     let k = kind(&a);
@@ -1384,6 +1482,7 @@ fn tcb_with_fresh_macro_scope<T>(
 }
 
 /// `ToCodeBlock.mkForInBody _ forInBody`: the `forIn` body term and the variables it updates.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.mkForInBody", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn mk_for_in_body(
     m: &mut ToCodeBlockM<'_>,
     _x: &Syntax,
@@ -1421,6 +1520,7 @@ pub fn mk_for_in_body(
 }
 
 /// `ToCodeBlock.doReturnToCode doReturn doElems`: `return e?` (the last element).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doReturnToCode", boxed)]
 pub fn do_return_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_return: &Syntax,
@@ -1442,6 +1542,7 @@ pub fn do_return_to_code(
 }
 
 /// `ToCodeBlock.doMatchExprToCode doMatchExpr doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doMatchExprToCode", boxed)]
 pub fn do_match_expr_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_match_expr: Syntax,
@@ -1513,6 +1614,7 @@ static K_DO_SKIP: LeanLazy<Name> =
 /// `ToCodeBlock.doSeqToCode doElems`: the code block of a `do` sequence. A `repeat` or `skip`
 /// head element is rewritten by quotation, so such a sequence goes to the compiled original
 /// before any effect (a macro that expands to one reaches it through the recursive call).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doSeqToCode", owned_slots = [5], boxed)]
 pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<CodeBlock> {
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
     // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
@@ -1750,6 +1852,7 @@ fn mres_ok<T: Value>(v: T, st: MSt) -> MRes<T> {
 }
 
 /// `mkUnit` (private): ``((⟨⟩ : PUnit))``.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkUnit", boxed)]
 pub fn mk_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let q = crate::elab_decl::quote::Q::of_macro(ctx);
     let unit = q.node(
@@ -1768,6 +1871,7 @@ pub fn mk_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
 }
 
 /// `mkPureUnit` (private): ``(pure PUnit.unit)``.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkPureUnit", boxed)]
 pub fn mk_pure_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let q = crate::elab_decl::quote::Q::of_macro(ctx);
     let pure = q.ident(
@@ -1787,6 +1891,7 @@ pub fn mk_pure_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
 }
 
 /// `mkPureUnitAction`: the code block `pure PUnit.unit`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkPureUnitAction", boxed)]
 pub fn mk_pure_unit_action(ctx: &MCtx, st: MSt) -> MRes<CodeBlock> {
     use lean_types::init::prelude::{ResultApi, ResultView};
     match mk_pure_unit(ctx, st).view() {
@@ -1796,6 +1901,7 @@ pub fn mk_pure_unit_action(ctx: &MCtx, st: MSt) -> MRes<CodeBlock> {
 }
 
 /// `mkUnless cond c`: `if cond then pure PUnit.unit else c`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkUnless", boxed)]
 pub fn mk_unless(cond: Syntax, c: &CodeBlock, ctx: &MCtx, st: MSt) -> MRes<CodeBlock> {
     use lean_types::init::prelude::{ContextApi as _, ResultApi, ResultView};
     let (then_branch, st) = match mk_pure_unit_action(ctx, st).view() {
@@ -1822,6 +1928,7 @@ pub fn mk_unless(cond: Syntax, c: &CodeBlock, ctx: &MCtx, st: MSt) -> MRes<CodeB
 }
 
 /// `mkTuple elems` (private): `MProd.mk e₁ (MProd.mk e₂ …)`, the unit for no elements.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkTuple", boxed)]
 pub fn mk_tuple(elems: &LArray<Syntax>, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     match elems.len() {
         0 => mk_unit(ctx, st),
@@ -1850,6 +1957,7 @@ pub fn mk_tuple(elems: &LArray<Syntax>, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
 }
 
 /// `ToTerm.mkIte optIdent cond thenBranch elseBranch`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkIte", boxed)]
 pub fn to_term_mk_ite(
     opt_ident: &Syntax,
     cond: Syntax,
@@ -1974,11 +2082,13 @@ fn mbind<A: Value, B: Value>(r: MRes<A>, f: impl FnOnce(A, MSt) -> MRes<B>) -> M
 }
 
 /// `ToTerm.mkUVarTuple`: the tuple of the updated variables.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkUVarTuple", boxed)]
 pub fn mk_u_var_tuple(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     mk_tuple(c.uvars(), ctx, st)
 }
 
 /// `ToTerm.returnToTerm val`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.returnToTerm", boxed)]
 pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let (kind, no_uvars) = (c.kind(), c.uvars().len() == 0);
     mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
@@ -2020,6 +2130,7 @@ pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MR
 }
 
 /// `ToTerm.continueToTerm`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.continueToTerm", boxed)]
 pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let kind = c.kind();
     mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
@@ -2057,6 +2168,7 @@ pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> 
 }
 
 /// `ToTerm.breakToTerm`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.breakToTerm", boxed)]
 pub fn break_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let kind = c.kind();
     mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
@@ -2114,6 +2226,7 @@ fn q_unit_binder(q: &crate::elab_decl::quote::Q) -> Syntax {
 }
 
 /// `ToTerm.actionTerminalToTerm action`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.actionTerminalToTerm", boxed)]
 pub fn action_terminal_to_term(
     action: Syntax,
     c: &ToTermContext,
@@ -2178,6 +2291,7 @@ pub fn action_terminal_to_term(
 }
 
 /// `ToTerm.seqToTerm action k`: `action; k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.seqToTerm", boxed)]
 pub fn seq_to_term(
     action: Syntax,
     k: Syntax,
@@ -2298,6 +2412,7 @@ fn mk_atom_from(src: &Syntax, val: &str) -> Syntax {
 }
 
 /// `ToTerm.declToTerm decl k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.declToTerm", boxed)]
 pub fn decl_to_term(
     decl: Syntax,
     k: Syntax,
@@ -2395,6 +2510,7 @@ fn mk_str_lit(s: &str) -> Syntax {
 }
 
 /// `ToTerm.reassignToTerm reassign k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.reassignToTerm", boxed)]
 pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MRes<Syntax> {
     let st = st.clone();
     let r = reassign.clone();
@@ -2490,6 +2606,7 @@ pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MR
 }
 
 /// `ToTerm.mkJoinPoint j ps body k`: `let_delayed j (ps : τs) : m _ := body; k`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkJoinPoint", boxed)]
 pub fn mk_join_point(
     j: Name,
     ps: LArray<lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
@@ -2561,6 +2678,7 @@ pub fn mk_join_point(
 }
 
 /// `ToTerm.toTerm c`: the term of a code block.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.toTerm", boxed)]
 pub fn to_term(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let r = to_term_go(code.clone(), c, ctx, st);
     mbind(r, |term, st| match code_get_ref_q(&code).get() {
@@ -2840,6 +2958,7 @@ fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax
 }
 
 /// `ToTerm.run code m returnType uvars kind`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.run", boxed, repr(x4 = u8))]
 pub fn to_term_run(
     code: Code,
     m: Syntax,
@@ -2854,6 +2973,7 @@ pub fn to_term_run(
 }
 
 /// `ToTerm.mkNestedKind a r bc`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkNestedKind", boxed, ret_repr = u8)]
 pub fn mk_nested_kind(a: bool, r: bool, bc: bool) -> TKind {
     match (a, r, bc) {
         (true, false, false) | (false, true, false) => TKind::Regular,
@@ -2867,6 +2987,7 @@ pub fn mk_nested_kind(a: bool, r: bool, bc: bool) -> TKind {
 }
 
 /// `ToTerm.mkNestedTerm code m returnType uvars a r bc`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.mkNestedTerm", boxed)]
 pub fn mk_nested_term(
     code: Code,
     m: Syntax,
@@ -3059,6 +3180,7 @@ impl NestedQ<'_> {
 
 /// `ToTerm.matchNestedTermResult term uvars a r bc`: the `do` elements that match on a nested
 /// term's result.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.matchNestedTermResult", boxed)]
 pub fn match_nested_term_result(
     term: Syntax,
     uvars: &LArray<Syntax>,
@@ -3239,6 +3361,7 @@ fn merr<A: Value, B: Value>(r: MRes<A>) -> MRes<B> {
 
 /// `convertTerminalActionIntoJmp code jp xs`: `action e` exit points become
 /// `let y ← e; jmp jp (xs y)`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.convertTerminalActionIntoJmp", boxed)]
 pub fn convert_terminal_action_into_jmp(
     code: Code,
     jp: Name,
@@ -3366,6 +3489,7 @@ fn convert_terminal_action_into_jmp_loop(
 }
 
 /// `mkFreshJP ps body`: a join point named `__do_jp` (fresh), with parameter `y` when `ps` is empty.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.mkFreshJP", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn mk_fresh_jp(
     m: &mut TermM<'_>,
     ps: LArray<lean_types::Prod<Syntax, lean_types::Boxed<bool>>>,
@@ -3618,6 +3742,7 @@ fn pull_exit_points_aux(m: &mut TermM<'_>, jps: &mut Vec<JPDecl>, rs: VarSet, c:
 }
 
 /// `pullExitPoints c`: the exit points of `c` moved into join points (see Lean's docstring).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.pullExitPoints", boxed)]
 pub fn pull_exit_points(m: &mut TermM<'_>, c: Code) -> R<Code> {
     if has_exit_point(c.clone()) {
         let mut jps = Vec::new();
@@ -3636,6 +3761,7 @@ lkinds! {
 }
 
 /// `concat terminal kRef y? k`: `terminal`, then `k` with the value `terminal` produced.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.concat", boxed)]
 pub fn concat(
     m: &mut TermM<'_>,
     terminal: CodeBlock,
@@ -3829,6 +3955,7 @@ fn with_elems(mut first: Vec<Syntax>, rest: &List<Syntax>) -> List<Syntax> {
 }
 
 /// `ToCodeBlock.doLetArrowToCode doLetArrow doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doLetArrowToCode", boxed)]
 pub fn do_let_arrow_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_let_arrow: Syntax,
@@ -3938,6 +4065,7 @@ pub fn do_let_arrow_to_code(
 }
 
 /// `ToCodeBlock.doLetElseToCode doLetElse doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doLetElseToCode", boxed)]
 pub fn do_let_else_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_let_else: Syntax,
@@ -3964,6 +4092,7 @@ pub fn do_let_else_to_code(
 }
 
 /// `ToCodeBlock.doReassignArrowToCode doReassignArrow doElems` (`doIdDecl <|> doPatDecl`).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doReassignArrowToCode", boxed)]
 pub fn do_reassign_arrow_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_reassign_arrow: &Syntax,
@@ -4090,6 +4219,10 @@ fn q_proj(q: &crate::elab_decl::quote::Q, x: Syntax, i: &str) -> Syntax {
 
 /// `destructTuple uvars x body` (private): `body` with the updated variables bound to the
 /// components of the tuple `x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.destructTuple",
+    boxed
+)]
 pub fn destruct_tuple(
     uvars: LArray<Syntax>,
     x: Syntax,
@@ -4259,6 +4392,7 @@ fn tcb_annotate(m: &mut ToCodeBlockM<'_>, r: &Syntax, term: Syntax) -> Syntax {
 }
 
 /// `ToCodeBlock.doForToCode doFor doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doForToCode", boxed)]
 pub fn do_for_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_for: Syntax,
@@ -4653,6 +4787,7 @@ fn try_catch_pred_rs(
 }
 
 /// `ToCodeBlock.doTryToCode doTry doElems`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doTryToCode", boxed)]
 pub fn do_try_to_code(
     m: &mut ToCodeBlockM<'_>,
     do_try: Syntax,
@@ -4986,6 +5121,7 @@ fn expand_nested_action_aux(
 
 /// `ToCodeBlock.expandNestedAction doElem`: the `(← …)` actions of `doElem` lifted to
 /// `let` elements before it.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.expandNestedAction", boxed)]
 pub fn expand_nested_action(
     m: &mut ToCodeBlockM<'_>,
     do_elem: Syntax,
@@ -5027,6 +5163,7 @@ fn lmatches_null(s: &Syntax, n: usize) -> bool {
 
 /// `expandDoIf? stx` (private): an `if` with `else if`s or `if let`s as nested `if`s and
 /// `match`es.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoIf?", boxed)]
 pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>> {
     let stx = &stx;
     use crate::elab_decl::builtin_do::r#if::{match_else, seq_of_elem};
@@ -5126,6 +5263,10 @@ pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>>
 
 /// `expandDoLetExpr? stx doElems` (private): a `let_expr` element as a `match_expr` whose
 /// alternative continues with `doElems`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoLetExpr?",
+    boxed
+)]
 pub fn expand_do_let_expr_q(
     stx: Syntax,
     do_elems: List<Syntax>,
@@ -5186,6 +5327,7 @@ fn legacy_assert_panic(decl: &str, line: u64, msg: &str) -> LArray<Syntax> {
 }
 
 /// `getLetIdVars letId`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getLetIdVars")]
 pub fn get_let_id_vars(let_id: Syntax) -> LArray<Syntax> {
     if !is_kind(&let_id, &QK_LET_ID) {
         return legacy_assert_panic(
@@ -5212,6 +5354,7 @@ pub fn get_let_id_vars(let_id: Syntax) -> LArray<Syntax> {
 }
 
 /// `getLetIdDeclVars letIdDecl`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getLetIdDeclVars")]
 pub fn get_let_id_decl_vars(let_id_decl: Syntax) -> LArray<Syntax> {
     if !(is_kind(&let_id_decl, &QK_LET_ID_DECL)
         || is_kind(&let_id_decl, &QK_LET_ID_DECL_NO_BINDERS))
@@ -5226,6 +5369,7 @@ pub fn get_let_id_decl_vars(let_id_decl: Syntax) -> LArray<Syntax> {
 }
 
 /// `getLetEqnsDeclVars letEqnsDecl`.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.getLetEqnsDeclVars")]
 pub fn get_let_eqns_decl_vars(let_eqns_decl: Syntax) -> LArray<Syntax> {
     if !is_kind(&let_eqns_decl, &QK_LET_EQNS_DECL) {
         return legacy_assert_panic(
@@ -5240,6 +5384,7 @@ pub fn get_let_eqns_decl_vars(let_eqns_decl: Syntax) -> LArray<Syntax> {
 // ---- `CodeBlock.toMessageData`. ----
 
 /// `CodeBlock.toMessageData codeBlock`: the code block for traces.
+#[lean_obj::lean_export("Lean.Elab.Term.Do.CodeBlock.toMessageData")]
 pub fn code_block_to_message_data(code_block: CodeBlock) -> MessageData {
     let us_list: Vec<MessageData> = var_set_to_array(code_block.uvars().clone())
         .iter()
@@ -5373,6 +5518,7 @@ fn code_block_to_message_data_loop(us: &MessageData, c: Code) -> MessageData {
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lean.Elab.Term.Do.ToTerm.instInhabitedKind`
+    #[lean_obj::lean_export("Lean.Elab.Term.Do.ToTerm.instInhabitedKind")]
     pub fn c_l_lean_elab_term_do_toterm_instinhabitedkind() -> u8 {
         0u8
     }

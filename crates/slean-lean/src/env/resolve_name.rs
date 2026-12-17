@@ -37,6 +37,7 @@ static PREDICATES_DEFAULT: LeanLazy<Obj> =
     LeanLazy::new(|| LArray::<Obj>::from_vec(Vec::new()).into_obj());
 
 /// `isReservedName env name`: one of the registered predicates holds.
+#[lean_obj::lean_export("Lean.isReservedName", symbol = "lean_is_reserved_name", boxed)]
 pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
     reserved(&env, &n)
 }
@@ -126,6 +127,7 @@ thread_local! {
 }
 
 /// `addAliasEntry s e`: `e.2` joins the aliases of `e.1` unless already there.
+#[lean_obj::lean_export("Lean.addAliasEntry")]
 pub fn add_alias_entry(s: AliasState, e: Prod<Name, Name>) -> AliasState {
     let (a, target) = (e.fst(), e.snd());
     match s.find(a) {
@@ -149,6 +151,7 @@ fn alias_state(env: &LeanEnvironment) -> AliasState {
     AliasState::from_obj(simple_state_ref(inst, ext, env, &mode, &Name::anonymous()))
 }
 /// `getAliasState env`.
+#[lean_obj::lean_export("Lean.getAliasState")]
 pub fn get_alias_state(env: LeanEnvironment) -> AliasState {
     alias_state(&env)
 }
@@ -171,6 +174,7 @@ fn aliases(env: &LeanEnvironment, a: &Name, skip_protected: bool) -> Vec<Name> {
     }
 }
 /// `getAliases env a skipProtected`.
+#[lean_obj::lean_export("Lean.getAliases", boxed)]
 pub fn get_aliases(env: LeanEnvironment, a: &Name, skip_protected: bool) -> List<Name> {
     List::from_vec(aliases(&env, a, skip_protected))
 }
@@ -309,6 +313,7 @@ fn erase_dups(v: Vec<Name>) -> Vec<Name> {
 }
 /// `ResolveName.resolveGlobalName env opts ns openDecls id`, through this thread's memo of the
 /// scope's answers (see [`GlobalNameMemo`]).
+#[lean_obj::lean_export("Lean.ResolveName.resolveGlobalName", boxed)]
 pub fn resolve_global_name(
     env: LeanEnvironment,
     opts: &Options,
@@ -601,6 +606,7 @@ fn using_scope(env: &LeanEnvironment, n: &Name, ns: &Name) -> Option<Name> {
     }
 }
 /// `ResolveName.resolveNamespaceUsingScope? env n ns`.
+#[lean_obj::lean_export("Lean.ResolveName.resolveNamespaceUsingScope?")]
 pub fn resolve_namespace_using_scope_q(env: LeanEnvironment, n: Name, ns: Name) -> LOption<Name> {
     LOption::from_option(using_scope(&env, &n, &ns))
 }
@@ -617,6 +623,7 @@ fn using_open_decls(env: &LeanEnvironment, n: &Name, decls: &List<OpenDecl>) -> 
         .collect()
 }
 /// `ResolveName.resolveNamespaceUsingOpenDecls env n openDecls`.
+#[lean_obj::lean_export("Lean.ResolveName.resolveNamespaceUsingOpenDecls")]
 pub fn resolve_namespace_using_open_decls(
     env: LeanEnvironment,
     n: Name,
@@ -625,6 +632,7 @@ pub fn resolve_namespace_using_open_decls(
     List::from_vec(using_open_decls(&env, &n, &decls))
 }
 /// `ResolveName.resolveNamespace env ns openDecls id`.
+#[lean_obj::lean_export("Lean.ResolveName.resolveNamespace")]
 pub fn resolve_namespace(
     env: LeanEnvironment,
     ns: Name,
@@ -638,6 +646,7 @@ pub fn resolve_namespace(
 
 /// `getRevAliases env e`: the aliases whose targets contain `e`, folded over the alias state as
 /// `SMap.fold` does (the stage-1 hash map, then the stage-2 persistent map), each consed in front.
+#[lean_obj::lean_export("Lean.getRevAliases")]
 pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     let e = &e;
     use lean_containers::{HashMapExt, PersistentHashMapExt};
@@ -664,6 +673,7 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
 /// resolution reads: this registration goes through v4.37's own function with a filter every
 /// component passes, so `p` alone decides as before. A port of a v4.37 registration passes its
 /// filter to `register_reserved_name_predicate_with`.
+#[lean_obj::lean_export("Lean.registerReservedNamePredicate", io, boxed, types(ret = "()"))]
 pub fn register_reserved_name_predicate(
     p: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
@@ -688,6 +698,7 @@ pub fn register_reserved_name_predicate(
 
 /// `addAlias env a e`: `aliasExtension.addEntry env (a, e)` (its async mode, no declaration, no
 /// write log).
+#[lean_obj::lean_export("Lean.addAlias")]
 pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
     let _ = ();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
@@ -710,10 +721,18 @@ pub mod exports {
     use lean_types::lean::local_context::LocalDecl;
 
     /// `containsDeclOrReserved env declName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.ResolveName.0.Lean.ResolveName.containsDeclOrReserved",
+        boxed
+    )]
     pub fn contains_decl_or_reserved_e(env: LeanEnvironment, n: Name) -> bool {
         contains_decl_or_reserved(&env, &n)
     }
     /// `resolvePrivateName env opts declName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.ResolveName.0.Lean.ResolveName.resolvePrivateName",
+        boxed
+    )]
     pub fn resolve_private_name_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -722,6 +741,10 @@ pub mod exports {
         lean_types::Option::from_option(resolve_private_name(&env, opts, &n))
     }
     /// `resolveQualifiedName env opts ns id`.
+    #[lean_obj::lean_export(
+        "_private.Lean.ResolveName.0.Lean.ResolveName.resolveQualifiedName",
+        boxed
+    )]
     pub fn resolve_qualified_name_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -731,6 +754,10 @@ pub mod exports {
         List::from_vec(resolve_qualified_name(&env, opts, &ns, &id))
     }
     /// `resolveUsingNamespace env opts id ns`.
+    #[lean_obj::lean_export(
+        "_private.Lean.ResolveName.0.Lean.ResolveName.resolveUsingNamespace",
+        boxed
+    )]
     pub fn resolve_using_namespace_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -740,6 +767,7 @@ pub mod exports {
         List::from_vec(resolve_using_namespace(&env, opts, &id, &ns))
     }
     /// `resolveExact env opts id`.
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.resolveExact", boxed)]
     pub fn resolve_exact_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -748,6 +776,7 @@ pub mod exports {
         lean_types::Option::from_option(resolve_exact(&env, opts, &id))
     }
     /// `resolveOpenDecls env opts id openDecls resolvedIds`.
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.resolveOpenDecls", boxed)]
     pub fn resolve_open_decls_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -759,6 +788,10 @@ pub mod exports {
         List::from_vec(resolve_open_decls(&env, opts, &id, &decls, resolved))
     }
     /// `resolveGlobalName.loop env opts ns openDecls extractionResult id projs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.ResolveName.0.Lean.ResolveName.resolveGlobalName.loop",
+        boxed
+    )]
     pub fn resolve_global_name_loop_e(
         env: LeanEnvironment,
         opts: &Options,
@@ -773,6 +806,7 @@ pub mod exports {
     }
     /// `resolveLocalName`'s `matchAuxRecDecl?.go ns`: `localDecl` when `ns` or one of its prefixes
     /// qualifies the given name to the full declaration name.
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.resolveLocalName.go", boxed)]
     pub fn resolve_local_name_go(
         local_decl: LocalDecl,
         given: MacroScopesView,
@@ -827,6 +861,7 @@ pub mod reserved {
     }
 
     /// `throwReservedNameNotAvailable declName reservedName`.
+    #[lean_obj::lean_export("Lean.throwReservedNameNotAvailable", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn throw_reserved_name_not_available(
         inst_monad: Monad<Obj>,
         inst_error: MonadError<Obj>,
@@ -838,6 +873,7 @@ pub mod reserved {
     }
 
     /// `ensureReservedNameAvailable declName suffix`: throws when `declName ++ suffix` exists.
+    #[lean_obj::lean_export("Lean.ensureReservedNameAvailable", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn ensure_reserved_name_available(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -863,6 +899,7 @@ pub mod reserved {
     }
 
     /// `ensureReservedNameAvailable`'s continuation over the environment.
+    #[lean_obj::lean_export("Lean.ensureReservedNameAvailable._redArg._lam_0")]
     pub fn ensure_lam_0(
         reserved: Obj,
         pure: Obj,
@@ -940,6 +977,7 @@ pub mod namespaces {
     }
 
     /// `resolveNamespaceCore id allowEmpty`.
+    #[lean_obj::lean_export("Lean.resolveNamespaceCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed)]
     pub fn resolve_namespace_core(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -963,6 +1001,7 @@ pub mod namespaces {
 
     /// `resolveNamespace stx`: the identifier's preresolved namespaces, else
     /// `resolveNamespaceCore` at the identifier.
+    #[lean_obj::lean_export("Lean.resolveNamespace", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn resolve_namespace_m(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -1003,6 +1042,7 @@ pub mod namespaces {
         LeanLazy::new(|| text_msg("expected identifier".to_string()));
 
     /// `resolveUniqueNamespace stx`: the one namespace `stx` resolves to.
+    #[lean_obj::lean_export("Lean.resolveUniqueNamespace", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn resolve_unique_namespace(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -1034,12 +1074,14 @@ pub mod namespaces {
         use super::*;
 
         /// `fun _ => pure x`.
+        #[lean_obj::lean_export("Lean.resolveNamespaceCore._redArg._lam_0")]
         pub fn core_lam_0(p: Obj, x: Obj, _unit: Obj) -> Obj {
             pure(&p, x)
         }
         /// `resolveNamespaceCore`'s last step: the namespaces, or "unknown namespace" when there
         /// are none and `allowEmpty` is false.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveNamespaceCore._redArg._lam_1", boxed)]
         pub fn core_lam_1(
             env: Obj,
             ns: Obj,
@@ -1072,6 +1114,7 @@ pub mod namespaces {
         }
         /// `resolveNamespaceCore`: `getOpenDecls >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveNamespaceCore._redArg._lam_2", boxed)]
         pub fn core_lam_2(
             env: Obj,
             id: Obj,
@@ -1097,6 +1140,7 @@ pub mod namespaces {
         }
         /// `resolveNamespaceCore`: `getCurrNamespace >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveNamespaceCore._redArg._lam_3", boxed)]
         pub fn core_lam_3(
             inst_res: Obj,
             id: Obj,
@@ -1122,6 +1166,7 @@ pub mod namespaces {
             bind(&b, inst_res.get_curr_namespace().clone(), k)
         }
         /// `fun | .namespace ns => some ns | _ => none`.
+        #[lean_obj::lean_export("Lean.resolveNamespace._redArg._lam_0")]
         pub fn ns_lam_0(p: Obj) -> Obj {
             use lean_types::init::prelude::Preresolved;
             match Preresolved::cast_ref(&p).view() {
@@ -1130,6 +1175,7 @@ pub mod namespaces {
             }
         }
         /// `withRef (replaceRef stx ref) r`.
+        #[lean_obj::lean_export("Lean.resolveNamespace._redArg._lam_1", boxed)]
         pub fn ns_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
             let r2 = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(stx),
@@ -1138,6 +1184,7 @@ pub mod namespaces {
             Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
         }
         /// `resolveUniqueNamespace`'s check: one namespace, else "ambiguous namespace".
+        #[lean_obj::lean_export("Lean.resolveUniqueNamespace._redArg._lam_0", boxed)]
         pub fn unique_lam_0(
             stx: &Obj,
             _to_str: Obj,
@@ -1223,6 +1270,7 @@ pub mod global {
     }
 
     /// `checkPrivateInPublic id`: warns about a private declaration accessed publicly.
+    #[lean_obj::lean_export("Lean.checkPrivateInPublic", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
     pub fn check_private_in_public(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -1251,6 +1299,7 @@ pub mod global {
     /// environment, options, namespace and open declarations, warning about a private result
     /// while exporting.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.resolveGlobalName", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
     pub fn resolve_global_name_m(
         inst_monad: Monad<Obj>,
         inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
@@ -1293,6 +1342,7 @@ pub mod global {
 
         /// `checkPrivateInPublic`'s test and warning.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.checkPrivateInPublic._redArg._lam_0", boxed)]
         pub fn check_lam_0(
             env: &Obj,
             p: Obj,
@@ -1323,6 +1373,7 @@ pub mod global {
         }
         /// `checkPrivateInPublic`: `backward.privateInPublic.warn.getM >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.checkPrivateInPublic._redArg._lam_1")]
         pub fn check_lam_1(
             p: Obj,
             id: Obj,
@@ -1352,16 +1403,19 @@ pub mod global {
             bind(&b, w, k)
         }
         /// `fun p => isPrivateName p.1`.
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_0", boxed)]
         pub fn rgn_lam_0(p: &Obj) -> u8 {
             let p = Prod::<Name, Obj>::cast_ref(p);
             crate::core::private_name::is_private_name(p.fst()) as u8
         }
         /// `fun _ => pure res`.
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_1")]
         pub fn rgn_lam_1(p: Obj, res: Obj, _unit: Obj) -> Obj {
             pure(&p, res)
         }
         /// `resolveGlobalName`'s check of a private result while exporting.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_2", boxed)]
         pub fn rgn_lam_2(
             enable_log: u8,
             p: Obj,
@@ -1401,6 +1455,7 @@ pub mod global {
         }
         /// `resolveGlobalName`: the pure resolution, then `getEnv >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_3", boxed)]
         pub fn rgn_lam_3(
             env: Obj,
             opts: &Obj,
@@ -1444,6 +1499,7 @@ pub mod global {
         }
         /// `resolveGlobalName`: `getOpenDecls >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_4", boxed)]
         pub fn rgn_lam_4(
             env: Obj,
             opts: Obj,
@@ -1481,6 +1537,7 @@ pub mod global {
         }
         /// `resolveGlobalName`: `getCurrNamespace >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_5", boxed)]
         pub fn rgn_lam_5(
             inst_res: Obj,
             env: Obj,
@@ -1518,6 +1575,7 @@ pub mod global {
         }
         /// `resolveGlobalName`: `getOptions >>= …`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_6", boxed)]
         pub fn rgn_lam_6(
             inst_opts: Obj,
             inst_res: Obj,
@@ -1604,6 +1662,7 @@ pub mod consts {
     }
 
     /// `filterFieldList n cs`: the candidates without fields, else "unknown constant".
+    #[lean_obj::lean_export("Lean.filterFieldList", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn filter_field_list(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -1638,6 +1697,7 @@ pub mod consts {
     }
 
     /// `ensureNoOverload n cs`: the one candidate, else "Ambiguous identifier".
+    #[lean_obj::lean_export("Lean.ensureNoOverload", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn ensure_no_overload(
         inst_monad: Monad<Obj>,
         inst_error: MonadError<Obj>,
@@ -1673,6 +1733,7 @@ pub mod consts {
     }
 
     /// `ensureNonAmbiguous id cs`: the one candidate, else "ambiguous identifier" at `id`.
+    #[lean_obj::lean_export("Lean.ensureNonAmbiguous", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn ensure_non_ambiguous(
         inst_monad: Monad<Obj>,
         inst_error: MonadError<Obj>,
@@ -1735,6 +1796,7 @@ pub mod consts {
 
     /// `resolveGlobalConstCore n` (private): `resolveGlobalName n >>= filterFieldList n`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.resolveGlobalConstCore", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_global_const_core(
         inst_monad: Monad<Obj>,
         inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
@@ -1760,6 +1822,7 @@ pub mod consts {
 
     /// `resolveGlobalConstNoOverloadCore n`: `resolveGlobalConstCore n >>= ensureNoOverload n`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.resolveGlobalConstNoOverloadCore", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_global_const_no_overload_core(
         inst_monad: Monad<Obj>,
         inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
@@ -1787,6 +1850,7 @@ pub mod consts {
         use super::*;
 
         /// `fun (_, fs) => fs.isEmpty`.
+        #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_0", boxed)]
         pub fn ffl_lam_0(p: &Obj) -> u8 {
             Prod::<Name, List<LString>>::cast_ref(p)
                 .snd()
@@ -1795,20 +1859,24 @@ pub mod consts {
                 .is_none() as u8
         }
         /// `(·.1)`.
+        #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_1", boxed)]
         pub fn ffl_lam_1(p: &Obj) -> Obj {
             Prod::<Name, Obj>::cast_ref(p).fst().clone().into_obj()
         }
         /// `fun _ => pure (cs.map (·.1))`.
+        #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_2")]
         pub fn ffl_lam_2(_fst: Obj, cs: Obj, p: Obj, _unit: Obj) -> Obj {
             let cs = List::<Prod<Name, Obj>>::from_obj(cs);
             let v: Vec<Name> = cs.iter().map(|c| c.fst().clone()).collect();
             pure(&p, List::from_vec(v).into_obj())
         }
         /// `fun x => k x`.
+        #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_3")]
         pub fn ffl_lam_3(k: Obj, x: Obj) -> Obj {
             Closure::cast_ref(&k).apply1(x)
         }
         /// `fun ref => throwUnknownConstantAt ref n >>= k`.
+        #[lean_obj::lean_export("Lean.filterFieldList._redArg._lam_4")]
         pub fn ffl_lam_4(
             inst_monad: Obj,
             inst_env: Obj,
@@ -1828,6 +1896,9 @@ pub mod consts {
             Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), t, k)
         }
         /// `resolveGlobalConstCore`'s `filterFieldList n`.
+        #[lean_obj::lean_export(
+            "_private.Lean.ResolveName.0.Lean.resolveGlobalConstCore._redArg._lam_0"
+        )]
         pub fn rgcc_lam_0(inst_monad: Obj, inst_env: Obj, inst_error: Obj, n: Obj, cs: Obj) -> Obj {
             filter_field_list(
                 Value::from_obj(inst_monad),
@@ -1838,6 +1909,7 @@ pub mod consts {
             )
         }
         /// `resolveGlobalConstNoOverloadCore`'s `ensureNoOverload n`.
+        #[lean_obj::lean_export("Lean.resolveGlobalConstNoOverloadCore._redArg._lam_0")]
         pub fn no_overload_lam_0(inst_monad: Obj, inst_error: Obj, n: Obj, cs: Obj) -> Obj {
             ensure_no_overload(
                 Value::from_obj(inst_monad),
@@ -1881,6 +1953,7 @@ pub mod const_stx {
 
     /// `preprocessSyntaxAndResolve stx k`: the identifier's preresolved declarations, else `k`
     /// at the identifier.
+    #[lean_obj::lean_export("Lean.preprocessSyntaxAndResolve", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn preprocess_syntax_and_resolve(
         inst_monad: Monad<Obj>,
         inst_error: MonadError<Obj>,
@@ -1924,6 +1997,7 @@ pub mod const_stx {
 
     /// `resolveGlobalConst stx`: `preprocessSyntaxAndResolve stx resolveGlobalConstCore`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.resolveGlobalConst", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_global_const(
         inst_monad: Monad<Obj>,
         inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
@@ -1949,6 +2023,7 @@ pub mod const_stx {
 
     /// `resolveGlobalConstNoOverload stx`: `resolveGlobalConst stx >>= ensureNonAmbiguous stx`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.resolveGlobalConstNoOverload", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_global_const_no_overload(
         inst_monad: Monad<Obj>,
         inst_res: lean_types::lean::resolve_name::MonadResolveName<Obj>,
@@ -1976,6 +2051,7 @@ pub mod const_stx {
         use super::*;
 
         /// `fun | .decl n [] => some n | _ => none`.
+        #[lean_obj::lean_export("Lean.preprocessSyntaxAndResolve._redArg._lam_0", boxed)]
         pub fn pre_lam_0(p: &Obj) -> Obj {
             use lean_types::init::prelude::Preresolved;
             match Preresolved::cast_ref(p).view() {
@@ -1986,6 +2062,7 @@ pub mod const_stx {
             }
         }
         /// `withRef (replaceRef stx ref) r`.
+        #[lean_obj::lean_export("Lean.preprocessSyntaxAndResolve._redArg._lam_1", boxed)]
         pub fn pre_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
             let r2 = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(stx),
@@ -1994,6 +2071,7 @@ pub mod const_stx {
             Closure::cast_ref(&with_ref).apply3(Obj::boxed(0), r2.into_obj(), r)
         }
         /// `resolveGlobalConstNoOverload`'s `ensureNonAmbiguous stx`.
+        #[lean_obj::lean_export("Lean.resolveGlobalConstNoOverload._redArg._lam_0")]
         pub fn rgcno_lam_0(inst_monad: Obj, inst_error: Obj, stx: Obj, cs: Obj) -> Obj {
             super::super::consts::ensure_non_ambiguous(
                 Value::from_obj(inst_monad),
@@ -2028,6 +2106,7 @@ pub mod inaccessible {
 
     /// `isInaccessiblePrivateName n`: `false` for a public name; else, under the environment,
     /// `ResolveName.backward.privateInPublic` and `checkPrivateInPublic`.
+    #[lean_obj::lean_export("Lean.isInaccessiblePrivateName", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
     pub fn is_inaccessible_private_name(
         inst_log: MonadLog<Obj>,
         inst_amc: AddMessageContext<Obj>,
@@ -2060,6 +2139,7 @@ pub mod inaccessible {
 
     /// `instMonadResolveNameOfMonadLift`: both fields lifted (the instance object updated in
     /// place when unshared).
+    #[lean_obj::lean_export("Lean.instMonadResolveNameOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
     pub fn inst_monad_resolve_name_of_monad_lift(
         lift: MonadLift<Obj>,
         inst: MonadResolveName<Obj>,
@@ -2083,6 +2163,7 @@ pub mod inaccessible {
 
         /// The module check: `!isModule || !modules[modIdx]?.any (·.importAll)`, or `false` for a
         /// declaration of this module.
+        #[lean_obj::lean_export("Lean.isInaccessiblePrivateName._redArg._lam_0", boxed)]
         pub fn iipn_lam_0(env: &Obj, n: &Obj, pure: Obj, f: u8, t: u8, _u: Obj) -> Obj {
             let env = LeanEnvironment::cast_ref(env);
             match crate::env::environment::get_module_idx_for_q(env, Name::cast_ref(n)).get() {
@@ -2105,6 +2186,7 @@ pub mod inaccessible {
         /// After `privateInPublic.getM`: `true` when exporting without it, else
         /// `checkPrivateInPublic n` then the module check.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.isInaccessiblePrivateName._redArg._lam_1", boxed)]
         pub fn iipn_lam_1(
             env: Obj,
             n: Obj,
@@ -2141,6 +2223,7 @@ pub mod inaccessible {
         }
         /// After `getEnv`: `ResolveName.backward.privateInPublic.getM`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.isInaccessiblePrivateName._redArg._lam_2", boxed)]
         pub fn iipn_lam_2(
             n: Obj,
             pure: Obj,
@@ -2241,6 +2324,7 @@ pub mod local_name {
 
     /// `resolveLocalName n`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.resolveLocalName", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_local_name(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2271,6 +2355,7 @@ pub mod local_name {
 
     /// `resolveLocalName.loop n projs globalDeclFound`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.resolveLocalName.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11), red_arg_boxed)]
     pub fn resolve_local_name_loop(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2344,6 +2429,7 @@ pub mod local_name {
         use super::*;
 
         /// `matchLocalDecl?`: the declaration when its user name is the given one.
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_0", boxed)]
         pub fn rln_lam_0(d: Obj, given: &Obj) -> Obj {
             let decl = LocalDecl::from_obj(d);
             if ld::user_name(&decl) == *Name::cast_ref(given) {
@@ -2355,6 +2441,7 @@ pub mod local_name {
         /// `findLocalDecl?`'s first-pass match (`matchAuxRecDecl?` for auxiliary declarations with
         /// a full name).
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_1", boxed)]
         pub fn rln_lam_1(
             c1: Obj,
             given_name: Obj,
@@ -2417,6 +2504,7 @@ pub mod local_name {
             }
         }
         /// `findLocalDecl?`'s second pass: auxiliary declarations matched exactly.
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_2", boxed)]
         pub fn rln_lam_2(none_: &Obj, c1: Obj, given_name: Obj, ld_opt: Obj) -> Obj {
             let Some(d) = lean_types::Option::<LocalDecl>::cast_ref(&ld_opt)
                 .get()
@@ -2431,6 +2519,7 @@ pub mod local_name {
             }
         }
         /// `findLocalDecl? givenNameView skipAuxDecl`.
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_3", boxed)]
         pub fn rln_lam_3(
             lctx: Obj,
             c1: Obj,
@@ -2474,6 +2563,7 @@ pub mod local_name {
         }
         /// After `getCurrNamespace`: `loop view.name [] false`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_4")]
         pub fn rln_lam_4(
             n: Obj,
             lctx: Obj,
@@ -2508,6 +2598,7 @@ pub mod local_name {
         }
         /// After the second `getLCtx`: `getCurrNamespace`, with its `auxDeclToFullName`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_5")]
         pub fn rln_lam_5(
             mrn: Obj,
             n: Obj,
@@ -2531,6 +2622,7 @@ pub mod local_name {
         }
         /// After the first `getLCtx`: the second one.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_6")]
         pub fn rln_lam_6(
             mrn: Obj,
             n: Obj,
@@ -2561,6 +2653,10 @@ pub mod local_name {
             bind(&bind_, get_lctx, k.into_obj())
         }
         /// After `resolveGlobalName`: whether it found a field-less global.
+        #[lean_obj::lean_export(
+            "_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_0",
+            boxed
+        )]
         pub fn rln_loop_lam_0(filter: Obj, k: Obj, t: u8, gdf: u8, r: Obj) -> Obj {
             let found = list_filter(filter, r, List::<Obj>::nil().into_obj());
             let found = List::<Obj>::cast_ref(&found).iter().next().is_some();
@@ -2569,6 +2665,10 @@ pub mod local_name {
         }
         /// `loop pre (s :: projs) globalDeclFoundNext`.
         #[allow(clippy::too_many_arguments)]
+        #[lean_obj::lean_export(
+            "_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_1",
+            boxed
+        )]
         pub fn rln_loop_lam_1(
             s: Obj,
             projs: Obj,
@@ -2907,6 +3007,7 @@ pub mod unresolve {
 
     /// `unresolveNameGlobal? n₀ fullNames allowHorizAliases filter`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.unresolveNameGlobal?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10), red_arg_boxed)]
     pub fn unresolve_name_global_q(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2926,6 +3027,7 @@ pub mod unresolve {
     }
     /// `unresolveNameGlobal?.tryResolve n₀ filter view? n`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.tryResolve", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10))]
     pub fn try_resolve(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2945,6 +3047,7 @@ pub mod unresolve {
     }
     /// `unresolveNameGlobal?.unresolveNameCore n₀ filter view? n`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.unresolveNameCore", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10))]
     pub fn unresolve_name_core(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2973,6 +3076,7 @@ pub mod unresolve {
     }
     /// `unresolveNameGlobal n₀ fullNames allowHorizAliases filter`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.unresolveNameGlobal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10), red_arg_boxed)]
     pub fn unresolve_name_global(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -3012,6 +3116,7 @@ pub mod unresolve {
     }
     /// `unresolveNameGlobalAvoidingLocals? n₀ fullNames`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.unresolveNameGlobalAvoidingLocals?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9), red_arg_boxed)]
     pub fn unresolve_name_global_avoiding_locals_q(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -3031,6 +3136,7 @@ pub mod unresolve {
     }
     /// `unresolveNameGlobalAvoidingLocals n₀ fullNames`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.unresolveNameGlobalAvoidingLocals", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9), red_arg_boxed)]
     pub fn unresolve_name_global_avoiding_locals(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -3066,6 +3172,11 @@ lean_obj::import! {
 /// mkStateFromImportedEntries addAliasEntry {} es |>.switch }`: its `initFn`, the descriptor's
 /// defaults spelled out (`name := decl_name%`, `toArrayFn := fun es => es.toArray`, no
 /// `exportEntriesFnEx?` or `replay?`, `asyncMode := .mainOnly`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.1437735408._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -3091,12 +3202,19 @@ pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_err
 }
 
 /// `aliasExtension`'s `toArrayFn := fun es => es.toArray` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.1437735408._hygCtx._hyg.2"
+)]
 pub fn alias_extension_lam_0(es: Obj) -> Obj {
     LArray::<Obj>::from_iter(List::<Obj>::from_obj(es).iter().cloned()).into_obj()
 }
 
 /// `aliasExtension`'s `addImportedFn := fun es => mkStateFromImportedEntries addAliasEntry {} es
 /// |>.switch` (`_lam_1`): every module's entries added to the empty map, then stage 2.
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._lam_1._@.Lean.ResolveName.1437735408._hygCtx._hyg.2",
+    boxed
+)]
 pub fn alias_extension_lam_1(es: &Obj) -> Obj {
     let es = LArray::<LArray<Prod<Name, Name>>>::cast_ref(es);
     let s = es.iter().fold(AliasState::empty(), |s, mod_entries| {

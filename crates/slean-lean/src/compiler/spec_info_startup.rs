@@ -40,6 +40,11 @@ fn empty_spec_state() -> Obj {
 /// `builtin_initialize specExtension : SimplePersistentEnvExtension SpecEntry SpecState ←
 /// registerSimplePersistentEnvExtension {…}`: its `initFn` (`name := decl_name%`, `asyncMode :=
 /// .sync`, no `exportEntriesFnEx?`, the replay over `SimplePersistentEnvExtension.replayOfFilter`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::env_extension::{
@@ -71,6 +76,9 @@ pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
 }
 
 /// `toArrayFn s := sortEntries s.toArray` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_0(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     let es = LArray::from_iter(lean_types::List::<SpecEntry>::from_obj(es).iter().cloned());
@@ -78,12 +86,20 @@ pub fn init_fn_lam_0(es: Obj) -> Obj {
 }
 
 /// The replay's filter `(!·.specInfo.contains ·.declName)` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_1(s: &Obj, e: &Obj) -> u8 {
     let m = SpecMap::cast_ref(SpecState::cast_ref(s).spec_info());
     u8::from(!m.contains(SpecEntry::cast_ref(e).decl_name()))
 }
 
 /// `addImportedFn _ := {}` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(_imported: &Obj) -> Obj {
     empty_spec_state()
 }

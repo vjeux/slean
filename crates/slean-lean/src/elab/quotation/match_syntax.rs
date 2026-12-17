@@ -1424,9 +1424,14 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.match_syntax.expand", boxed)]
     pub fn match_syntax_expand(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
         super::match_syntax_expand(m, &stx)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch",
+        boxed
+    )]
     pub fn compile_stx_match(
         m: &mut TermM<'_>,
         discrs: List<TSyntax>,
@@ -1436,6 +1441,10 @@ pub mod entries {
         let alts: Vec<Alt> = alts.iter().cloned().collect();
         super::compile_stx_match(m, &discrs, &alts)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.deduplicate",
+        boxed
+    )]
     pub fn deduplicate(
         m: &mut TermM<'_>,
         floated: LArray<Syntax>,

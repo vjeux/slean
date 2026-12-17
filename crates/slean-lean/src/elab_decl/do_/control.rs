@@ -80,6 +80,7 @@ fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
 }
 
 /// `ControlStack.unStM m stMα`: the `α` with `m.stM α` defeq to `stMα`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.unStM", boxed)]
 pub fn control_stack_un_st_m(m: &mut DoElabM<'_>, s: ControlStack, st_m_alpha: Expr) -> R<Expr> {
     let alpha = mk_fresh_result_type_n(m, name_of(&["α"]))?;
     let st_m_alpha_p = stack_st_m(m, &s, alpha.clone())?;
@@ -99,6 +100,7 @@ pub fn control_stack_un_st_m(m: &mut DoElabM<'_>, s: ControlStack, st_m_alpha: E
 }
 
 /// `ControlStack.base mi`: the base monad itself.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.base")]
 pub fn control_stack_base(mi: MonadInfo) -> ControlStack {
     let description = Closure::from_fn(1, |_| text("base").into_obj());
     let mm = mi.m().clone();
@@ -116,6 +118,7 @@ pub fn control_stack_base(mi: MonadInfo) -> ControlStack {
 }
 
 /// `ControlStack.stateT baseMonadInfo muts σ base`: the reassigned `muts` as a state tuple.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.stateT")]
 pub fn control_stack_state_t(
     base_monad_info: MonadInfo,
     muts: LArray<MutVar>,
@@ -223,11 +226,18 @@ pub fn control_stack_state_t(
 }
 
 /// `ControlStack.stateT.mutVarNames muts`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.ControlStack.stateT.mutVarNames"
+)]
 pub fn control_stack_state_t_mut_var_names(muts: LArray<MutVar>) -> LArray<Name> {
     larray(muts.iter().map(mut_var_get_id).collect())
 }
 
 /// `ControlStack.stateT.getσ baseMonadInfo muts`: the state tuple's type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.ControlStack.stateT.getσ",
+    boxed
+)]
 pub fn control_stack_state_t_get_sigma(
     m: &mut DoElabM<'_>,
     base_monad_info: MonadInfo,
@@ -244,6 +254,10 @@ pub fn control_stack_state_t_get_sigma(
 
 /// `ControlStack.stateT.stM baseMonadInfo muts α`: `α × σ` (`σ` as the variables' types are now,
 /// as dependent matches may have refined them).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.ControlStack.stateT.stM",
+    boxed
+)]
 pub fn control_stack_state_t_st_m(
     m: &mut DoElabM<'_>,
     base_monad_info: MonadInfo,
@@ -261,6 +275,7 @@ pub fn control_stack_state_t_st_m(
 
 /// `ControlStack.optionT baseMonadInfo optionTWrapper casesOnWrapper getCont base`: a
 /// `break` or `continue` layer.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.optionT")]
 pub fn control_stack_option_t(
     base_monad_info: MonadInfo,
     option_t_wrapper: Name,
@@ -356,12 +371,17 @@ pub fn control_stack_option_t(
 }
 
 /// `ControlStack.optionT.stM baseMonadInfo α`: `Option α`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.ControlStack.optionT.stM",
+    boxed
+)]
 pub fn control_stack_option_t_st_m(base_monad_info: &MonadInfo, alpha: Expr) -> Expr {
     crate::data::vocab::expr::mk_app(c(&["Option"], vec![base_monad_info.u().clone()]), alpha)
 }
 
 /// `ControlStack.exceptT baseMonadInfo exceptTWrapper casesOnWrapper getCont ε base`: an early
 /// return layer.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.exceptT")]
 pub fn control_stack_except_t(
     base_monad_info: MonadInfo,
     except_t_wrapper: Name,
@@ -476,6 +496,10 @@ pub fn control_stack_except_t(
 
 /// `ControlStack.exceptT.stM baseMonadInfo getCont α`: `Except ρ α`, `ρ` the early return's
 /// current result type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.ControlStack.exceptT.stM",
+    boxed
+)]
 pub fn control_stack_except_t_st_m(
     m: &mut DoElabM<'_>,
     base_monad_info: &MonadInfo,
@@ -492,6 +516,7 @@ pub fn control_stack_except_t_st_m(
 }
 
 /// `ControlStack.earlyReturnT baseMonadInfo ρ m`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.earlyReturnT")]
 pub fn control_stack_early_return_t(
     base_monad_info: MonadInfo,
     rho: Expr,
@@ -509,6 +534,7 @@ pub fn control_stack_early_return_t(
 }
 
 /// `ControlStack.breakT baseMonadInfo m`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.breakT")]
 pub fn control_stack_break_t(base_monad_info: MonadInfo, m: ControlStack) -> ControlStack {
     let get_cont = do_fn(0, |m, _| match get_break_cont(m)?.get() {
         Some(k) => Ok(k.clone()),
@@ -524,6 +550,7 @@ pub fn control_stack_break_t(base_monad_info: MonadInfo, m: ControlStack) -> Con
 }
 
 /// `ControlStack.continueT baseMonadInfo m`.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.continueT")]
 pub fn control_stack_continue_t(base_monad_info: MonadInfo, m: ControlStack) -> ControlStack {
     let get_cont = do_fn(0, |m, _| match get_continue_cont(m)?.get() {
         Some(k) => Ok(k.clone()),
@@ -539,12 +566,14 @@ pub fn control_stack_continue_t(base_monad_info: MonadInfo, m: ControlStack) -> 
 }
 
 /// `mkInstMonad mi` (private): an instance metavariable of `Monad mi.m`.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.mkInstMonad", boxed)]
 pub fn mk_inst_monad(m: &mut TermM<'_>, mi: MonadInfo) -> R<Expr> {
     let ty = crate::data::vocab::expr::mk_app(c(&["Monad"], uv(&mi)), mi.m().clone());
     crate::elab::term::term_elab_m::mk_inst_mvar(m, ty, LOption::none())
 }
 
 /// `synthUsingDefEq msg expected actual` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Control.0.Lean.Elab.Do.synthUsingDefEq", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn synth_using_def_eq(
     m: &mut DoElabM<'_>,
     msg_: lean_obj::LString,
@@ -576,6 +605,7 @@ fn lifted_monad_info(m: &mut DoElabM<'_>, base: &ControlStack) -> R<MonadInfo> {
 }
 
 /// `ControlStack.mkBreak base hasContinue`: the `break` jump into the lifted stack.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.mkBreak", boxed)]
 pub fn control_stack_mk_break(
     m: &mut DoElabM<'_>,
     base: ControlStack,
@@ -610,6 +640,7 @@ pub fn control_stack_mk_break(
 }
 
 /// `ControlStack.mkContinue base`: the `continue` jump into the lifted stack.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.mkContinue", boxed)]
 pub fn control_stack_mk_continue(m: &mut DoElabM<'_>, base: ControlStack) -> R<Expr> {
     let mi = lifted_monad_info(m, &base)?;
     let inst = mk_inst_monad(dm::term(m), mi.clone())?;
@@ -637,6 +668,7 @@ pub fn control_stack_mk_continue(m: &mut DoElabM<'_>, base: ControlStack) -> R<E
 }
 
 /// `ControlStack.mkReturn base r`: the early return of `r` into the lifted stack.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.mkReturn", boxed)]
 pub fn control_stack_mk_return(m: &mut DoElabM<'_>, base: ControlStack, r: Expr) -> R<Expr> {
     let mi = lifted_monad_info(m, &base)?;
     let inst_monad = mk_inst_monad(dm::term(m), mi.clone())?;
@@ -669,6 +701,7 @@ pub fn control_stack_mk_return(m: &mut DoElabM<'_>, base: ControlStack, r: Expr)
 }
 
 /// `ControlStack.mkPure base resultName`: `pure resultName` into the lifted stack.
+#[lean_obj::lean_export("Lean.Elab.Do.ControlStack.mkPure", boxed)]
 pub fn control_stack_mk_pure(
     m: &mut DoElabM<'_>,
     base: ControlStack,
@@ -702,6 +735,7 @@ pub fn control_stack_mk_pure(
 
 /// `EffectForwarder.ofCont info dec`: the transformer stack for a body whose effects `info`
 /// summarizes.
+#[lean_obj::lean_export("Lean.Elab.Do.EffectForwarder.ofCont", boxed)]
 pub fn effect_forwarder_of_cont(
     m: &mut DoElabM<'_>,
     info: &ControlInfo,
@@ -763,6 +797,7 @@ pub fn effect_forwarder_of_cont(
 
 /// `EffectForwarder.lift l elabElem`: `elabElem` in the lifted stack, its jumps funnelled into
 /// it.
+#[lean_obj::lean_export("Lean.Elab.Do.EffectForwarder.lift", boxed)]
 pub fn effect_forwarder_lift(m: &mut DoElabM<'_>, l: EffectForwarder, elab_elem: Obj) -> R<Expr> {
     effect_forwarder_lift_r(m, l, |m, cont| {
         Ok(Expr::from_obj(dm::run(
@@ -844,6 +879,7 @@ pub(crate) fn effect_forwarder_lift_r(
 
 /// `EffectForwarder.restoreCont l`: a continuation that unpacks the lifted body's result and
 /// resumes `l.origCont`.
+#[lean_obj::lean_export("Lean.Elab.Do.EffectForwarder.restoreCont", boxed)]
 pub fn effect_forwarder_restore_cont(m: &mut DoElabM<'_>, l: EffectForwarder) -> R<DoElemCont> {
     stack_restore_cont(m, l.lifted_stack(), l.orig_cont().clone())
 }

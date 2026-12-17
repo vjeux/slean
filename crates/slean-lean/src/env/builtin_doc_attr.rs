@@ -69,6 +69,7 @@ fn suffixed(decl_name: &Name, s: &str) -> Name {
 /// `declareBuiltinDocStringAndRanges declName`: declares `declName ++ `docString` (adding its
 /// docstring, leading spaces removed) and `declName ++ `declRange` (adding its ranges) as builtins,
 /// for whichever of the two the environment has.
+#[lean_obj::lean_export("Lean.declareBuiltinDocStringAndRanges", boxed)]
 pub fn declare_builtin_doc_string_and_ranges(
     m: &mut CoreM<'_>,
     decl_name: Name,
@@ -129,6 +130,11 @@ pub fn declare_builtin_doc_string_and_ranges(
 
 /// The attribute's `add decl stx _ := do Attribute.Builtin.ensureNoArgs stx;
 /// declareBuiltinDocStringAndRanges decl` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_0._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn add(m: &mut CoreM<'_>, decl: Obj, stx: Obj, _kind: u8) -> Result<Obj, Exception> {
     crate::env::attributes::ensure_no_args(m, Syntax::from_obj(stx))?;
     declare_builtin_doc_string_and_ranges(m, Name::from_obj(decl))?;
@@ -137,6 +143,11 @@ pub fn add(m: &mut CoreM<'_>, decl: Obj, stx: Obj, _kind: u8) -> Result<Obj, Exc
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let msg = MessageData::compose(
@@ -155,6 +166,11 @@ pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception
 
 /// `builtin_initialize registerBuiltinAttribute { name := `builtin_doc, descr := …, add := …,
 /// applicationTime := .afterCompilation }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> IoResult<()> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
@@ -177,6 +193,11 @@ pub fn init_fn() -> IoResult<()> {
 
 /// `@[builtin_doc] builtin_initialize …`: the attribute's own docstring as a builtin
 /// (`initFn._regBuiltin…docString_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocAttr.0.Lean.initFn.docString_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string() -> IoResult<()> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         init_fn_name(),

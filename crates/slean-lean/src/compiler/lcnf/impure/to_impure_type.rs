@@ -48,6 +48,10 @@ fn ty(n: &Name) -> Expr {
 }
 
 /// `Lean.Compiler.LCNF.impureTypeForEnum`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum",
+    boxed
+)]
 pub fn impure_type_for_enum(num_ctors: &Nat) -> Expr {
     if *num_ctors == Nat::small(1) {
         ty(TAGGED_N.get())
@@ -242,11 +246,16 @@ fn is_erased(e: &Expr) -> bool {
 }
 
 /// [`compute_impure_type`]'s export entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
+    boxed
+)]
 pub fn compute_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
     compute_impure_type(m, name)
 }
 
 /// `Lean.Compiler.LCNF.setImpureType`: computes and records the IR type of the inductive `name`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setImpureType", boxed, types(ret = "()"))]
 pub fn set_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Obj> {
     if builtin_impure_type_q(&name).is_some() {
         return Ok(Obj::boxed(0));
@@ -289,6 +298,10 @@ pub fn name_to_impure_type(m: &mut CoreM<'_>, name: &Name) -> Res<Expr> {
 }
 
 /// `Lean.Compiler.LCNF.isAnyProducingType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType",
+    boxed
+)]
 pub fn is_any_producing_type(t: &Expr) -> bool {
     let mut t = t;
     loop {
@@ -374,11 +387,13 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
 }
 
 /// `Lean.Compiler.LCNF.toImpureType` (owned type).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toImpureType", boxed)]
 pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
     to_impure_type(m, &t)
 }
 
 /// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CtorFieldInfo.spillDepth", boxed)]
 pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
     let _ = f;
 
@@ -389,6 +404,7 @@ pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
 }
 
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.spillLinkIdx")]
 pub fn spill_link_idx() -> Nat {
     crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
         .get()
@@ -396,6 +412,7 @@ pub fn spill_link_idx() -> Nat {
 }
 
 /// `Lean.Compiler.LCNF.numSpillObjs`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.numSpillObjs", boxed)]
 pub fn num_spill_objs(num_objs: &Nat) -> Nat {
     let _ = num_objs;
 
@@ -433,21 +450,28 @@ pub fn get_ctor_layout(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
 }
 
 /// `Lean.Compiler.LCNF.builtinImpureType?` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType?",
+    boxed
+)]
 pub fn builtin_impure_type_q_entry(name: &Name) -> lean_types::Option<Expr> {
     lean_types::Option::from_option(builtin_impure_type_q(name))
 }
 
 /// `Lean.Compiler.LCNF.nameToImpureType` (owned name).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.nameToImpureType", boxed)]
 pub fn name_to_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
     name_to_impure_type(m, &name)
 }
 
 /// `Lean.Compiler.LCNF.spillCtorInfo` (owned name).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.spillCtorInfo")]
 pub fn spill_ctor_info_entry(ctor_name: Name, size: Nat) -> CtorInfo {
     spill_ctor_info(&ctor_name, size)
 }
 
 /// `Lean.Compiler.LCNF.getCtorLayout` (owned name).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getCtorLayout", boxed)]
 pub fn get_ctor_layout_entry(m: &mut CoreM<'_>, ctor_name: Name) -> Res<CtorLayout> {
     get_ctor_layout(m, &ctor_name)
 }
@@ -508,12 +532,22 @@ fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_
 
 /// `builtin_initialize impureTypeExt : MapDeclarationExtension Expr ← mkMapDeclarationExtension
 /// (asyncMode := .sync)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_impure_type_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_map_ext("impureTypeExt", export_809789689(Obj::boxed(0)).into_obj())
 }
 
 /// `builtin_initialize impureTrivialStructureInfoExt : MapDeclarationExtension (Option
 /// TrivialStructureInfo) ← mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_impure_trivial_structure_info_ext()
 -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_map_ext(
@@ -524,6 +558,11 @@ pub fn init_fn_impure_trivial_structure_info_ext()
 
 /// `builtin_initialize ctorLayoutExt : MapDeclarationExtension CtorLayout ←
 /// mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ctor_layout_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_map_ext("ctorLayoutExt", export_1917064764(Obj::boxed(0)).into_obj())
 }
@@ -535,22 +574,35 @@ lean_obj::import! {
 }
 
 /// `impureTypeExt`'s `initFn`'s default `exportEntriesFn` (`map_decl_ext_default_export`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2",
+    boxed
+)]
 pub fn impure_type_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     map_decl_ext_default_export(capacity, env, s)
 }
 
 /// `impureTrivialStructureInfoExt`'s `initFn`'s default `exportEntriesFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2",
+    boxed
+)]
 pub fn impure_trivial_structure_info_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     map_decl_ext_default_export(capacity, env, s)
 }
 
 /// `ctorLayoutExt`'s `initFn`'s default `exportEntriesFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ctor_layout_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     map_decl_ext_default_export(capacity, env, s)
 }
 
 /// `hasTrivialImpureStructure? declName`: `Irrelevant.hasTrivialStructure?` over
 /// `impureTrivialStructureInfoExt`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.hasTrivialImpureStructure?", boxed)]
 pub fn has_trivial_impure_structure_q(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -617,6 +669,10 @@ fn run_meta<T>(
 /// `impureIrrelevantType type` (private): a proposition, a type former type, or `Void`'s carrier
 /// (`isVoidType`), tried in that order (`<||>`). `void` is erased only from the impure phase on, so
 /// the notion is wider than ToMono's.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType",
+    boxed
+)]
 pub fn impure_irrelevant_type(m: &mut lean_types::monad::MetaM<'_>, ty: Expr) -> Res<bool> {
     Ok(crate::meta::infer_type::exports::is_prop(m, ty.clone())?
         || crate::meta::infer_type::exports::is_type_former_type(m, ty.clone())?
@@ -651,6 +707,7 @@ fn is_void_type(t: &Expr) -> bool {
 /// `setHasTrivialImpureStructure? declName`: `Irrelevant.setHasTrivialStructure?` over
 /// `impureTrivialStructureInfoExt` with `impureIrrelevantType` (its boxed form's closure, as the
 /// compiled code passes it).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setHasTrivialImpureStructure?", boxed)]
 pub fn set_has_trivial_impure_structure_q(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     lean_obj::import! {
         pap fn impure_irrelevant() -> lean_obj::closure::Closure =
@@ -673,6 +730,7 @@ fn is_ty(e: &Expr, n: &Name) -> bool {
 
 /// `setCtorLayout ctorName`: computes, checks and records constructor `ctorName`'s layout, unless
 /// the environment has it already.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setCtorLayout", boxed)]
 pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
     if map_find(ctor_layout_ext(), m.env(), ctor_name.clone()).is_some() {
         return Ok(());
@@ -857,6 +915,7 @@ fn fill_cache_layout(
 /// `compileInductives typeNames`: computes and records every cross-module compiler cache of the
 /// inductive types among `typeNames` and their constructors, phase by phase across the (possibly
 /// mutual) block, each phase reading only caches an earlier one filled.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.compileInductives", boxed)]
 pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<()> {
     use lean_types::lean::declaration::{ConstantValApi as _, InductiveValApi as _};
     let names: Vec<Name> = type_names

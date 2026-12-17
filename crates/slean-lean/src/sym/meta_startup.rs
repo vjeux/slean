@@ -9,12 +9,17 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "BVDecide", "Attr"];
     namespace ["Lean", "Meta", "Tactic", "BVDecide"];
-    init_fn_meta_tactic_bv_uf = 1024257597: "Meta.Tactic.bv.uf", false;
-    init_fn_meta_tactic_bv = 3575118154: "Meta.Tactic.bv", false;
-    init_fn_meta_tactic_sat = 921759773: "Meta.Tactic.sat", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1024257597._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv_uf = 1024257597: "Meta.Tactic.bv.uf", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3575118154._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv = 3575118154: "Meta.Tactic.bv", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_sat = 921759773: "Meta.Tactic.sat", false;
 }
 
 /// `builtin_initialize … ← registerSimpAttr `int_toBitVec_meta` (Lean.Meta.Tactic.BVDecide.Attr): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.2280756816._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::simp::attr::exports::register_simp_attr(
@@ -48,6 +53,10 @@ const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 /// Normalize.Enums' predicate (`_lam_0`): a realized name of a supported suffix, a match
 /// condition only for a matcher.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2",
+    boxed
+)]
 pub fn bv_enums_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     bv_enums_reserved_name_predicate_ref(
         &lean_types::lean::environment::LeanEnvironment::from_obj(env),
@@ -124,6 +133,12 @@ fn is_enum_type_core(
 // spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
 
 /// Normalize.Enums' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_bv_enums_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let p = bv_enums_predicate_pap();
@@ -137,6 +152,12 @@ pub fn init_fn_bv_enums_reserved_name_predicate()
 
 /// Normalize.Enums' action: a matcher's `eq_cond_enumToBitVec` lemma, or an enum type's
 /// `enumToBitVec`, `eq_iff_enumToBitVec_eq` or `enumToBitVec_le`, realized.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.253798575._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_bv_enums_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use crate::sym::bv_decide::normalize::enums as en;
@@ -189,6 +210,11 @@ fn register_sym_simp_attr(
 }
 
 /// BVDecide.Attr's `bvNormalizeExt ← Sym.Simp.registerSymSimpAttr `bv_normalize …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1523930783._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_bv_normalize_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     register_sym_simp_attr(
@@ -200,6 +226,11 @@ pub fn init_fn_bv_normalize_ext() -> Result<lean_obj::Obj, lean_types::init::sys
 
 /// BVDecide.Attr's `symIntToBitVecExt ← Sym.Simp.registerSymSimpAttr `int_toBitVec_sym …`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.980589113._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_int_to_bit_vec_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_sym_simp_attr(
@@ -212,6 +243,11 @@ pub fn init_fn_sym_int_to_bit_vec_ext()
 /// BVDecide.Attr's `int_toBitVec` attribute's `add` (`_lam_0`): the declaration added by the
 /// `int_toBitVec_meta` attribute and then by `int_toBitVec_sym` (`getAttributeImpl` and
 /// `IO.ofExcept`; their `add` called at `AttrM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn int_to_bit_vec_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_obj::Obj,
@@ -255,6 +291,11 @@ pub fn int_to_bit_vec_attr_add(
 
 /// BVDecide.Attr's `int_toBitVec` attribute's `erase` (`_lam_1`; the attribute's name captured):
 /// the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_1._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn int_to_bit_vec_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -265,6 +306,12 @@ pub fn int_to_bit_vec_attr_erase(
 
 /// BVDecide.Attr's `builtin_initialize registerBuiltinAttribute { name := `int_toBitVec, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.846454893._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_int_to_bit_vec_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -311,7 +358,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_6_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._closed_6._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = {
         s("Lean")
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig" = {
         let v2140_x_1 = boxed(0);
         let v2144_x_1 = s("BVDecideConfig");
         let v2144_x_2 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_10_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
@@ -324,13 +371,13 @@ pub mod lean_consts {
         let v2142_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig_evalexpr_boxed_0());
         ctor(0, [v2142_x_2.clone(), v2142_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode" = {
         let v2146_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
         let v2147_x_1 = ctor(1, [v2146_x_1.clone()], 0).finish();
         let v2147_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode_evalexpr_boxed_0());
         ctor(0, [v2147_x_2.clone(), v2147_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode" = {
         let v2149_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
         let v2149_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_boxed_0());
         ctor(0, [v2149_x_2.clone(), v2149_x_1.clone()], 0).finish()

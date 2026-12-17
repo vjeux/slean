@@ -264,6 +264,7 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.pureTrivial", boxed)]
     pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::m_goal_pure_trivial(m, &goal)?))
@@ -274,6 +275,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMPure",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Pure.lean:43"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMPure", boxed)]
     pub fn elab_m_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_pure(t, &stx)
@@ -284,21 +286,28 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMPureIntro",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Pure.lean:72"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMPureIntro", boxed)]
     pub fn elab_m_pure_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_pure_intro(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ProofMode.Pure.0.Lean.Elab.Tactic.Do.ProofMode.extractPureProp",
+        boxed
+    )]
     pub fn extract_pure_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::extract_pure_prop(m, &e)?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.applyRflAndAndIntro", boxed)]
     pub fn mvar_apply_rfl_and_and_intro(m: &mut MetaM<'_>, mvar: MVarId) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::mvar_apply_rfl_and_and_intro(m, &mvar)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.pureRflAndAndIntro", boxed)]
     pub fn mgoal_pure_rfl_and_and_intro(
         m: &mut MetaM<'_>,
         goal: MGoal,

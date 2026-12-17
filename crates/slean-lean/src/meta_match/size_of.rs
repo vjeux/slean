@@ -1233,10 +1233,12 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.mkSizeOfFn", boxed)]
     pub fn mk_size_of_fn(m: &mut MetaM<'_>, rec_name: Name, decl_name: Name) -> R<()> {
         super::mk_size_of_fn(m, &rec_name, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkSizeOfFns", boxed)]
     pub fn mk_size_of_fns(
         m: &mut MetaM<'_>,
         type_name: Name,
@@ -1250,14 +1252,17 @@ pub mod exports {
         Ok(pair(LArray::from_vec(fns), name_map(&rec_map)))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaName")]
     pub fn mk_size_of_spec_lemma_name(ctor_name: Name) -> Name {
         super::mk_size_of_spec_lemma_name(&ctor_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaInstance", boxed)]
     pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: Expr) -> R<Expr> {
         super::mk_size_of_spec_lemma_instance(m, &ctor_app)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkSizeOfInstances", boxed)]
     pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: Name) -> R<()> {
         super::mk_size_of_instances(m, &type_name)
     }
@@ -1269,16 +1274,19 @@ pub mod spec_nested_entries {
     use super::*;
     use lean_types::monad::SizeOfSpecNestedM;
 
+    #[lean_obj::lean_export("Lean.Meta.SizeOfSpecNested.main", boxed)]
     pub fn main(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::spec_nested_main(m.inner_mut(), &cx, &lhs, &rhs)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SizeOfSpecNested.throwFailed", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_failed(m: &mut SizeOfSpecNestedM<'_>) -> R<lean_obj::Obj> {
         let cx = Ctx::from_lean(m.ctx());
         super::throw_failed(m.inner_mut(), &cx)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SizeOfSpecNested.throwUnexpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_unexpected(
         m: &mut SizeOfSpecNestedM<'_>,
         msg: lean_types::lean::message::MessageData,
@@ -1302,11 +1310,13 @@ pub mod private_entries {
         n.to_u64().map_or(usize::MAX, |n| n as usize)
     }
     /// `mkLocalInstances params k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_local_instances_e(m: &mut MetaM<'_>, params: LArray<Expr>, k: Obj) -> R<Obj> {
         let params: Vec<Expr> = params.iter().cloned().collect();
         super::mk_local_instances(m, &params, move |m, insts| call_k(m, &k, insts))
     }
     /// `mkLocalInstances.loop params k i insts`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkLocalInstances.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn mk_local_instances_loop_e(
         m: &mut MetaM<'_>,
         params: LArray<Expr>,
@@ -1325,11 +1335,13 @@ pub mod private_entries {
         )
     }
     /// `mkSizeOfMotives motiveFVars k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_size_of_motives_e(m: &mut MetaM<'_>, motive_fvars: &LArray<Expr>, k: Obj) -> R<Obj> {
         let mf: Vec<Expr> = motive_fvars.iter().cloned().collect();
         super::mk_size_of_motives(m, &mf, move |m, xs| call_k(m, &k, xs))
     }
     /// `mkSizeOfMotives.loop motiveFVars k i motives`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMotives.loop", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn mk_size_of_motives_loop_e(
         m: &mut MetaM<'_>,
         motive_fvars: &LArray<Expr>,
@@ -1342,6 +1354,7 @@ pub mod private_entries {
         super::mk_size_of_motives_loop(m, &mf, nat_usize(&i), acc, move |m, xs| call_k(m, &k, xs))
     }
     /// `mkSizeOfMinors motiveFVars minorFVars minorFVars' k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn mk_size_of_minors_e(
         m: &mut MetaM<'_>,
         motive_fvars: LArray<Expr>,
@@ -1356,6 +1369,7 @@ pub mod private_entries {
     }
     /// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfMinors.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn mk_size_of_minors_loop_e(
         m: &mut MetaM<'_>,
         motive_fvars: LArray<Expr>,
@@ -1395,6 +1409,7 @@ pub mod private_entries {
     }
 
     /// `isInductiveHypothesis? motiveFVars fvar`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.isInductiveHypothesis?", boxed)]
     pub fn is_inductive_hypothesis_q(
         m: &mut MetaM<'_>,
         motive_fvars: LArray<Expr>,
@@ -1406,6 +1421,7 @@ pub mod private_entries {
         )?))
     }
     /// `isInductiveHypothesis motiveFVars fvar`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.isInductiveHypothesis", boxed)]
     pub fn is_inductive_hypothesis(
         m: &mut MetaM<'_>,
         motive_fvars: LArray<Expr>,
@@ -1415,6 +1431,7 @@ pub mod private_entries {
         super::is_inductive_hypothesis(m, &v, &fvar)
     }
     /// `isRecField? motiveFVars minorFVars fvar`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.isRecField?", boxed)]
     pub fn is_rec_field_q(
         m: &mut MetaM<'_>,
         motive_fvars: LArray<Expr>,
@@ -1428,18 +1445,22 @@ pub mod private_entries {
         ))
     }
     /// `ignoreFieldType type`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreFieldType", boxed)]
     pub fn ignore_field_type(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
         super::ignore_field_type(m, &ty)
     }
     /// `ignoreField x`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreField", boxed)]
     pub fn ignore_field(m: &mut MetaM<'_>, x: Expr) -> R<bool> {
         super::ignore_field(m, &x)
     }
     /// `mkSizeOfRecFieldFormIH ih`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfRecFieldFormIH", boxed)]
     pub fn mk_size_of_rec_field_form_ih(m: &mut MetaM<'_>, ih: Expr) -> R<Expr> {
         super::mk_size_of_rec_field_form_ih(m, ih)
     }
     /// `mkSizeOfSpecTheorem indInfo sizeOfFns recMap ctorName`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfSpecTheorem", boxed)]
     pub fn mk_size_of_spec_theorem(
         m: &mut MetaM<'_>,
         ind_info: lean_types::lean::declaration::InductiveVal,
@@ -1451,6 +1472,7 @@ pub mod private_entries {
         super::mk_size_of_spec_theorem(m, &ind_info, &fns, &pairs_of(&rec_map), &ctor_name)
     }
     /// `mkSizeOfSpecTheorems indTypeNames sizeOfFns recMap`.
+    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfSpecTheorems", boxed)]
     pub fn mk_size_of_spec_theorems(
         m: &mut MetaM<'_>,
         ind_type_names: &LArray<Name>,
@@ -1463,21 +1485,37 @@ pub mod private_entries {
     }
 
     /// `SizeOfSpecNested.recToSizeOf e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.recToSizeOf",
+        boxed
+    )]
     pub fn rec_to_size_of(m: &mut SizeOfSpecNestedM<'_>, e: Expr) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::rec_to_size_of(m.inner_mut(), &cx, &e)
     }
     /// `SizeOfSpecNested.main.loop lhs rhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.main.loop",
+        boxed
+    )]
     pub fn main_loop(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::spec_nested_loop(m.inner_mut(), &cx, &lhs, &rhs)
     }
     /// `SizeOfSpecNested.main.step lhs rhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.main.step",
+        boxed
+    )]
     pub fn main_step(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::spec_nested_step(m.inner_mut(), &cx, &lhs, &rhs)
     }
     /// `SizeOfSpecNested.mkMinorProof ys lhs rhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkMinorProof",
+        boxed
+    )]
     pub fn mk_minor_proof(
         m: &mut SizeOfSpecNestedM<'_>,
         ys: &LArray<Expr>,
@@ -1489,6 +1527,10 @@ pub mod private_entries {
         super::mk_minor_proof(m.inner_mut(), &cx, &ys, &lhs, &rhs)
     }
     /// `SizeOfSpecNested.mkMinorProofStep ys lhs rhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkMinorProofStep",
+        boxed
+    )]
     pub fn mk_minor_proof_step(
         m: &mut SizeOfSpecNestedM<'_>,
         ys: &LArray<Expr>,
@@ -1500,11 +1542,19 @@ pub mod private_entries {
         super::mk_minor_proof_step(m.inner_mut(), &cx, &ys, &lhs, &rhs)
     }
     /// `SizeOfSpecNested.mkSizeOfAuxLemma lhs rhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkSizeOfAuxLemma",
+        boxed
+    )]
     pub fn mk_size_of_aux_lemma(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
         let cx = Ctx::from_lean(m.ctx());
         super::mk_size_of_aux_lemma(m.inner_mut(), &cx, &lhs, &rhs)
     }
     /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof info lhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkSizeOfAuxLemmaProof",
+        boxed
+    )]
     pub fn mk_size_of_aux_lemma_proof(
         m: &mut SizeOfSpecNestedM<'_>,
         info: lean_types::lean::declaration::InductiveVal,
@@ -1515,6 +1565,10 @@ pub mod private_entries {
     }
     /// `SizeOfSpecNested.mkSizeOfAuxLemmaProof.mkSizeOf sizeOfBaseArgs sizeOfLevels ys`
     /// (`sizeOfBaseArgs` a subarray).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SizeOf.0.Lean.Meta.SizeOfSpecNested.mkSizeOfAuxLemmaProof.mkSizeOf",
+        boxed
+    )]
     pub fn mk_size_of_aux_lemma_proof_mk_size_of_e(
         m: &mut SizeOfSpecNestedM<'_>,
         size_of_base_args: lean_obj::Obj,

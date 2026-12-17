@@ -33,6 +33,10 @@ fn throw<T>(m: &mut CommandM<'_>, s: &str) -> CommandResult<T> {
 /// inheriting the innermost one's flags and attributes, with the namespace registered (and its
 /// scoped entries activated when it is new).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.addScope",
+    boxed
+)]
 pub fn add_scope(
     m: &mut CommandM<'_>,
     is_new_namespace: bool,
@@ -74,6 +78,10 @@ pub fn add_scope(
 
 /// `addScopes.go`: one scope per component of `header`, outermost first.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.addScopes.go",
+    boxed
+)]
 pub fn add_scopes_go(
     m: &mut CommandM<'_>,
     is_new_namespace: bool,
@@ -118,6 +126,10 @@ pub fn add_scopes_go(
 }
 
 /// `addScopes header isNewNamespace isNoncomputable isPublic isMeta attrs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.addScopes",
+    boxed
+)]
 pub fn add_scopes(
     m: &mut CommandM<'_>,
     header: Name,
@@ -139,11 +151,19 @@ pub fn add_scopes(
 }
 
 /// `addNamespace header`: the scopes of `namespace header`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.addNamespace",
+    boxed
+)]
 pub fn add_namespace(m: &mut CommandM<'_>, header: Name) -> CommandResult<()> {
     add_scopes(m, header, true, false, false, false, List::nil())
 }
 
 /// `popScopes numScopes`: `popScope`, `numScopes` times.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.popScopes",
+    boxed
+)]
 pub fn pop_scopes(m: &mut CommandM<'_>, num_scopes: &Nat) -> CommandResult<()> {
     // A count past `u64` never finishes in Lean either.
     let n = num_scopes.to_u64().unwrap_or(u64::MAX);
@@ -154,6 +174,7 @@ pub fn pop_scopes(m: &mut CommandM<'_>, num_scopes: &Nat) -> CommandResult<()> {
 }
 
 /// `withNamespace ns elabFn`: `elabFn` inside `namespace ns`.
+#[lean_obj::lean_export("Lean.Elab.Command.withNamespace", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn with_namespace(m: &mut CommandM<'_>, ns: Name, elab_fn: Obj) -> CommandResult<Obj> {
     add_namespace(m, ns.clone())?;
     let a = run(m, &elab_fn)?;
@@ -171,6 +192,9 @@ pub fn with_namespace(m: &mut CommandM<'_>, ns: Name, elab_fn: Obj) -> CommandRe
 }
 
 /// `innermostScopeName? scopes`: the innermost scope's name (none for an anonymous section).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.innermostScopeName?"
+)]
 pub fn innermost_scope_name_q(scopes: List<Scope>) -> LOption<Name> {
     match scopes.iter().next() {
         Some(s) if s.header().as_str().is_empty() => LOption::none(),
@@ -181,6 +205,7 @@ pub fn innermost_scope_name_q(scopes: List<Scope>) -> LOption<Name> {
 
 /// `checkEndHeader name scopes`: none when `end name` closes the innermost scopes, otherwise the
 /// name it should have used.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.checkEndHeader")]
 pub fn check_end_header(name: Name, scopes: List<Scope>) -> LOption<Name> {
     let ss: Vec<Scope> = scopes.iter().cloned().collect();
     check_end_header_aux(&name, &ss)
@@ -205,6 +230,10 @@ fn check_end_header_aux(name: &Name, scopes: &[Scope]) -> LOption<Name> {
 }
 
 /// `nameOfScopes ss n`: the names of the innermost `n` scopes, up to an anonymous one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.nameOfScopes",
+    boxed
+)]
 pub fn name_of_scopes(ss: List<Scope>, n: &Nat) -> Name {
     let v: Vec<Scope> = ss.iter().cloned().collect();
     let k = n
@@ -231,11 +260,18 @@ fn name_of_scopes_aux(ss: &[Scope], n: usize) -> Name {
 }
 
 /// `findSuffixWithPrefix base seg`: the first suffix of `base` that begins with `seg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.findSuffixWithPrefix"
+)]
 pub fn find_suffix_with_prefix(base: Name, seg: Name) -> LOption<Name> {
     find_suffix_match(&base, &seg, true).map_or_else(LOption::none, LOption::some)
 }
 
 /// `findSuffixWithPrefix.findSuffixMatch base seg allowOffset`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.findSuffixWithPrefix.findSuffixMatch",
+    boxed
+)]
 pub fn find_suffix_with_prefix_find_suffix_match(
     base: Name,
     seg: Name,
@@ -309,6 +345,7 @@ fn find_suffix_match(base: &Name, seg: &Name, allow_offset: bool) -> Option<Name
     range = "70:36-73:45",
     selection = "70:40-70:53"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabNamespace", boxed)]
 pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), NAMESPACE.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -325,6 +362,7 @@ pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     range = "122:35-123:28",
     selection = "122:39-122:51"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabUniverse", boxed)]
 pub fn elab_universe(m: &mut CommandM<'_>, n: &Syntax) -> CommandResult<()> {
     for id in slean_init::core_data::init::prelude::syntax_get_args(&arg(n, 1)).iter() {
         crate::elab::command::add_univ_level(m, id)?;
@@ -344,6 +382,7 @@ static COMMAND_END: LeanLazy<Name> =
     range = "87:30-108:99",
     selection = "87:34-87:41"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabEnd", boxed)]
 pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let n = |i: u64| Nat::from_u64(i);
@@ -466,6 +505,7 @@ pub(crate) fn with_ref_cmd<R>(
     range = "144:31-148:31",
     selection = "144:35-144:43"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabOpen", boxed)]
 pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -485,6 +525,7 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     range = "464:37-467:57",
     selection = "464:41-464:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabSetOption", boxed)]
 pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let (a1, a3) = (
         slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
@@ -524,6 +565,7 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
     decl = "Lean.Elab.Command.elabUnlockLimits",
     lean_src = "Lean/Elab/BuiltinCommand.lean:524"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabUnlockLimits", boxed, red_arg(x2 borrowed, void), red_arg_boxed)]
 pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let opts = crate::elab::command::get_scope(m)?.opts().clone();
     let zero = || Nat::from_u64(0);
@@ -559,6 +601,7 @@ pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<
 }
 
 /// `hasNoErrorMessages`: no error in the message log.
+#[lean_obj::lean_export("Lean.Elab.Command.hasNoErrorMessages", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
     Ok(!m.with_state(|s| crate::data::vocab::message::has_errors(s.messages())))
 }
@@ -569,6 +612,7 @@ pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
     decl = "Lean.Elab.Command.elabEndLocalScope",
     lean_src = "Lean/Elab/BuiltinCommand.lean:120"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabEndLocalScope", boxed)]
 pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let depth = slean_init::core_data::init::meta::defs::syntax_to_nat(
         &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
@@ -585,6 +629,7 @@ pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult
     range = "494:43-495:8",
     selection = "494:47-494:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabEoi", boxed, red_arg(void), red_arg_boxed)]
 pub fn elab_eoi(_m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     Ok(())
 }
@@ -597,6 +642,7 @@ pub fn elab_eoi(_m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     range = "488:44-489:45",
     selection = "488:48-488:56"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabExit", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
         "using 'exit' to interrupt Lean",
@@ -607,6 +653,10 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
 
 /// `elabChoiceAux choiceStx i`: the first alternative from `i` on whose elaborator accepts it
 /// (recorded as the choice node's resolution).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabChoiceAux",
+    boxed
+)]
 pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
     if !(i < slean_init::core_data::init::prelude::syntax_get_num_args(&choice_stx)) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -649,11 +699,16 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
     range = "119:31-120:29",
     selection = "119:35-119:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabChoice", boxed)]
 pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_choice_aux(m, stx, Nat::from_u64(0))
 }
 
 /// `throwNoScope`: the error for `end` with no open scope.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwNoScope",
+    boxed
+)]
 pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let text =
@@ -669,6 +724,10 @@ pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
 }
 
 /// `containsId ids id`: whether the identifier `id` is among `ids` (a hole never is).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.containsId",
+    boxed
+)]
 pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
     let raw = |t: &TSyntax| Syntax::from_obj(lean_obj::Value::as_obj(t).clone());
     let id = raw(id);
@@ -689,6 +748,7 @@ pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
     range = "125:36-128:67",
     selection = "125:40-125:52"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabInitQuot", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::declaration::{Declaration, DeclarationApi};
     let k = crate::elab::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(
@@ -710,6 +770,7 @@ pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> 
     decl = "Lean.Elab.Command.elabInclude",
     lean_src = "Lean/Elab/BuiltinCommand.lean:554"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabInclude", boxed)]
 pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -780,6 +841,7 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     decl = "Lean.Elab.Command.elabWithExporting",
     lean_src = "Lean/Elab/BuiltinCommand.lean:726"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabWithExporting", boxed)]
 pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -811,6 +873,7 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
     range = "130:33-142:99",
     selection = "130:37-130:47"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabExport", boxed)]
 pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use crate::elab::info_tree::main::InfoTreeM;
     use lean_types::lean::elab::info_tree::types::InfoStateApi;
@@ -866,6 +929,7 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     range = "263:50-263:118",
     selection = "263:54-263:63"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabCheck", boxed)]
 pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_check_core(m, true, stx)?;
     Ok(())
@@ -879,6 +943,7 @@ pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     range = "454:32-462:11",
     selection = "454:36-454:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabSynth", boxed)]
 pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let term = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_arg(
         stx,
@@ -944,6 +1009,7 @@ pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
 
 /// `elabCheckCore ignoreStuckTC`: `#check e`: a constant's signature, or the type of the elaborated
 /// term (the environment left unchanged).
+#[lean_obj::lean_export("Lean.Elab.Command.elabCheckCore", boxed)]
 pub fn elab_check_core(
     m: &mut CommandM<'_>,
     ignore_stuck_tc: bool,
@@ -1126,6 +1192,7 @@ fn throw_error_at<T>(
     range = "18:34-24:73",
     selection = "18:38-18:51"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabModuleDoc", boxed)]
 pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
 
@@ -1282,6 +1349,7 @@ fn throw_unsupported<T>() -> CommandResult<T> {
     range = "75:34-79:54",
     selection = "75:38-75:49"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabSection", boxed)]
 pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxApi as _;
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), SECTION.get()) {
@@ -1468,6 +1536,10 @@ fn throw_msg<T>(
 }
 
 /// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwMissingName",
+    boxed
+)]
 pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()> {
     let stx = end_quote(m, Some(&name))?;
     let hint_msg = compose(
@@ -1548,6 +1620,10 @@ fn lift_core_r<T: lean_obj::Value + 'static>(
 
 /// `mkSingleScopeReplacementHint? scopes`: with one active scope, the hint replacing the name
 /// after `end` by that scope's name.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.mkSingleScopeReplacementHint?",
+    boxed
+)]
 pub fn mk_single_scope_replacement_hint_q(
     m: &mut lean_types::monad::CoreM<'_>,
     scopes: List<Scope>,
@@ -1576,6 +1652,10 @@ pub fn mk_single_scope_replacement_hint_q(
 }
 
 /// `throwTooManyScopeComponents header scopes`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwTooManyScopeComponents",
+    boxed
+)]
 pub fn throw_too_many_scope_components(
     m: &mut CommandM<'_>,
     header: Name,
@@ -1611,6 +1691,10 @@ pub fn throw_too_many_scope_components(
 }
 
 /// `throwScopeNameMismatch header scopes endSize`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwScopeNameMismatch",
+    boxed
+)]
 pub fn throw_scope_name_mismatch(
     m: &mut CommandM<'_>,
     header: Name,
@@ -1686,6 +1770,10 @@ pub fn throw_scope_name_mismatch(
 }
 
 /// `throwUnnecessaryScopeName header`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwUnnecessaryScopeName",
+    boxed
+)]
 pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> CommandResult<()> {
     let hint_msg = compose(
         compose(
@@ -1718,6 +1806,7 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
     decl = "Lean.Elab.Command.elabDocsToVerso",
     lean_src = "Lean/Elab/BuiltinCommand.lean:291"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabDocsToVerso", boxed)]
 pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let xs = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     for x in xs.iter() {
@@ -1746,6 +1835,7 @@ static IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
 
 /// `failIfSucceeds x`: `x` must fail (its errors become infos, an exception is logged), else
 /// "unexpected success".
+#[lean_obj::lean_export("Lean.Elab.Command.failIfSucceeds", boxed)]
 pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
     // `resetMessages`
@@ -1808,6 +1898,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     decl = "Lean.Elab.Command.elabVersion",
     lean_src = "Lean/Elab/BuiltinCommand.lean:612"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabVersion", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let mut target = slean_init::lean_globals::init::system::platform::TARGET
         .get()
@@ -1858,6 +1949,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     range = "491:46-492:85",
     selection = "491:50-491:60"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabImport", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_import(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     throw(
         m,
@@ -1879,6 +1971,7 @@ static DOC_COMMENT: LeanLazy<Name> =
     range = "475:52-486:31",
     selection = "475:56-475:70"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabAddDeclDoc", boxed)]
 pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
         return throw_unsupported();
@@ -1934,6 +2027,7 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     decl = "Lean.Elab.Command.elabDeprecatedSyntax",
     lean_src = "Lean/Elab/BuiltinCommand.lean:777"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedSyntax", boxed)]
 pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol,
     // held on v4.37, so v4.37 runs its compiled original.
@@ -2018,6 +2112,7 @@ pub(crate) fn io_error_exception(
     decl = "Lean.Elab.Command.elabDumpAsyncEnvState",
     lean_src = "Lean/Elab/BuiltinCommand.lean:732"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabDumpAsyncEnvState", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
     let s = crate::env::environment::dbg_format_async_state(env);
@@ -2073,6 +2168,7 @@ fn deprecated_module_line(
     lean_src = "Lean/Elab/BuiltinCommand.lean:754",
     doc
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabShowDeprecatedModules", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::deprecated_module::DeprecatedModuleEntryApi as _;
     use lean_types::lean::environment::{
@@ -2148,6 +2244,7 @@ fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     lean_src = "Lean/Elab/BuiltinCommand.lean:739",
     doc
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedModule", boxed)]
 pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     // version-diff 4.35..4.36 (V4_36): the since hint arrived in v4.36:
     // `crate::core::rt::compat::mk_since_hint` is empty before.
@@ -2227,6 +2324,7 @@ static CHECK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Com
     range = "305:40-308:31",
     selection = "305:44-305:60"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabCheckFailure", boxed)]
 pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::Value as _;
     use lean_types::init::prelude::SyntaxApi as _;
@@ -2266,6 +2364,7 @@ static IN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Co
     range = "469:42-473:47",
     selection = "469:46-469:57"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.expandInCmd", boxed)]
 pub fn expand_in_cmd(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2316,6 +2415,7 @@ pub fn expand_in_cmd(
 
 /// `typelessBinder? stx`: the identifiers and binder annotation of a binder without type
 /// (`(x y)`, `{x}`, `⦃x⦄`, `[x]`).
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.typelessBinder?")]
 pub fn typeless_binder_q(
     stx: Syntax,
 ) -> LOption<
@@ -2439,6 +2539,7 @@ static VARIABLE: LeanLazy<Name> =
     range = "229:35-240:31",
     selection = "229:39-229:51"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabVariable", boxed)]
 pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
@@ -2691,6 +2792,10 @@ fn binder_parts(
 /// `replaceBinderAnnotation binder`: a `variable` binder without a type that only changes the
 /// annotation of earlier variables updates them in the scope (the binder's other identifiers
 /// returned as new binders); any other binder is returned as is.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.replaceBinderAnnotation",
+    boxed
+)]
 pub fn replace_binder_annotation(
     m: &mut CommandM<'_>,
     binder: TSyntax,
@@ -2898,6 +3003,7 @@ fn run_term_elab_m_vars(
     decl = "Lean.Elab.Command.elabOmit",
     lean_src = "Lean/Elab/BuiltinCommand.lean:569"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabOmit", boxed)]
 pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
@@ -3181,6 +3287,7 @@ fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
     decl = "Lean.Elab.Command.elabWhere",
     lean_src = "Lean/Elab/BuiltinCommand.lean:632"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabWhere", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::TSyntaxApi as _;
     let scope = get_scope(m)?;
@@ -3528,6 +3635,7 @@ static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfold
     range = "265:39-280:22",
     selection = "265:43-265:53"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabReduce", boxed)]
 pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from v4.36:
     // core_m_ops::context_set_options through `lean_types::compat`.
@@ -3706,6 +3814,7 @@ pub fn elab_reduce_config(
 }
 
 /// `elabReduceConfig`.
+#[lean_obj::lean_export("Lean.Elab.Command.elabReduceConfig", boxed)]
 pub fn entry_elab_reduce_config(
     m: &mut CommandM<'_>,
     cfg: Syntax,
@@ -3724,7 +3833,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig")] pub c_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig" = {
         let v1925_x_1 = boxed(0);
         let v1930_x_1 = s("ReduceConfig");
         let v1930_x_2 = s("Command");

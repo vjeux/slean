@@ -240,6 +240,10 @@ pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr)
 // ----- entries (the compiled signatures' argument forms)
 
 /// `mkValue expr pattern us args`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue",
+    boxed
+)]
 pub fn entry_mk_value(
     expr: Expr,
     pattern: Pattern,
@@ -250,16 +254,25 @@ pub fn entry_mk_value(
 }
 
 /// `Theorem.rewrite thm e d`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorem.rewrite", boxed)]
 pub fn entry_theorem_rewrite(d: &mut SimpM<'_>, thm: Theorem, e: Expr, dis: Obj) -> Res<SResult> {
     theorem_rewrite(d, &thm, &e, &dis)
 }
 
 /// `Theorem.rewrite.checkPerm perm e result`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm",
+    boxed
+)]
 pub fn entry_check_perm(m: &mut MetaM<'_>, perm: bool, e: Expr, result: Expr) -> Res<bool> {
     check_perm(m, perm, &e, &result)
 }
 
 /// `rewriteUsing candidates e d anyCD`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing",
+    boxed
+)]
 pub fn entry_rewrite_using(
     d: &mut SimpM<'_>,
     candidates: &LArray<lean_types::Prod<Theorem, Nat>>,
@@ -272,6 +285,7 @@ pub fn entry_rewrite_using(
 }
 
 /// `Theorems.rewrite thms d e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.rewrite", boxed)]
 pub fn entry_theorems_rewrite(
     d: &mut SimpM<'_>,
     thms: &Theorems,

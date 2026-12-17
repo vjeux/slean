@@ -580,18 +580,22 @@ pub mod entries {
     type Ctl = MonadControlT<Obj, Obj>;
 
     /// `descend child childIdx x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.descend", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn descend(wr: Wr, child: Expr, child_idx: Nat, x: Obj) -> Obj {
         descend_o(wr.into_obj(), child, child_idx, x)
     }
     /// `withAppFn x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withAppFn", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn with_app_fn(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_app_fn_o(monad.into_obj(), reader.into_obj(), wr.into_obj(), x)
     }
     /// `withAppArg x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withAppArg", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn with_app_arg(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_app_arg_o(monad.into_obj(), reader.into_obj(), wr.into_obj(), x)
     }
     /// `withType x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withType", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn with_type(monad: M, reader: Rd, wr: Wr, lift: MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
         with_type_o(
             monad.into_obj(),
@@ -602,10 +606,12 @@ pub mod entries {
         )
     }
     /// `withAppFnArgs xf xa`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withAppFnArgs", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn with_app_fn_args(monad: M, reader: Rd, wr: Wr, xf: Obj, xa: Obj) -> Obj {
         with_app_fn_args_o(monad.into_obj(), reader.into_obj(), wr.into_obj(), xf, xa)
     }
     /// `withBoundedAppFnArgs maxArgs xf xa`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFnArgs", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
     pub fn with_bounded_app_fn_args(
         monad: M,
         reader: Rd,
@@ -624,6 +630,7 @@ pub mod entries {
         )
     }
     /// `withBoundedAppFn maxArgs xf`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withBoundedAppFn", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn with_bounded_app_fn(monad: M, reader: Rd, wr: Wr, max_args: Nat, xf: Obj) -> Obj {
         with_bounded_app_fn_o(
             monad.into_obj(),
@@ -634,10 +641,12 @@ pub mod entries {
         )
     }
     /// `withBindingDomain x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withBindingDomain", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn with_binding_domain(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_binding_domain_o(monad.into_obj(), reader.into_obj(), wr.into_obj(), x)
     }
     /// `withBindingBody' n v x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody'", erased = [0, 1, 6], red_arg(x2, x3, x4, x5, x7, x8, x9))]
     pub fn with_binding_body_prime(
         monad: M,
         reader: Rd,
@@ -658,6 +667,7 @@ pub mod entries {
         )
     }
     /// `withBindingBody n x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withBindingBody", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
     pub fn with_binding_body(monad: M, reader: Rd, wr: Wr, control: Ctl, n: Name, x: Obj) -> Obj {
         with_binding_body_o(
             monad.into_obj(),
@@ -669,6 +679,7 @@ pub mod entries {
         )
     }
     /// `withProj x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withProj", erased = [0, 2], red_arg(x1, x3, x4, x5, x6))]
     pub fn with_proj(inhabited: Inhabited<Obj>, monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_proj_o(
             inhabited.into_obj(),
@@ -679,6 +690,7 @@ pub mod entries {
         )
     }
     /// `withMDataExpr x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr", erased = [0, 2], red_arg(x1, x3, x4, x5, x6))]
     pub fn with_m_data_expr(
         inhabited: Inhabited<Obj>,
         monad: M,
@@ -695,6 +707,7 @@ pub mod entries {
         )
     }
     /// `withLetVarType x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withLetVarType", erased = [0, 2], red_arg(x1, x3, x4, x5, x6))]
     pub fn with_let_var_type(
         inhabited: Inhabited<Obj>,
         monad: M,
@@ -711,6 +724,7 @@ pub mod entries {
         )
     }
     /// `withLetValue x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withLetValue", erased = [0, 2], red_arg(x1, x3, x4, x5, x6))]
     pub fn with_let_value(inhabited: Inhabited<Obj>, monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_let_value_o(
             inhabited.into_obj(),
@@ -721,6 +735,7 @@ pub mod entries {
         )
     }
     /// `withLetBody x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withLetBody", erased = [0, 2], red_arg(x1, x3, x4, x5, x6, x7))]
     pub fn with_let_body(
         inhabited: Inhabited<Obj>,
         monad: M,
@@ -739,10 +754,12 @@ pub mod entries {
         )
     }
     /// `withNaryFn x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withNaryFn", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn with_nary_fn(monad: M, reader: Rd, wr: Wr, x: Obj) -> Obj {
         with_nary_fn_o(monad.into_obj(), reader.into_obj(), wr.into_obj(), x)
     }
     /// `withNaryArg argIdx x`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.withNaryArg", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn with_nary_arg(monad: M, reader: Rd, wr: Wr, arg_idx: Nat, x: Obj) -> Obj {
         with_nary_arg_o(
             monad.into_obj(),
@@ -753,6 +770,7 @@ pub mod entries {
         )
     }
     /// `nextExtraPos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos", erased = [0], red_arg(x1, x2))]
     pub fn next_extra_pos(monad: M, state: MonadStateOf<Obj>) -> Obj {
         next_extra_pos_o(monad.into_obj(), state.into_obj())
     }

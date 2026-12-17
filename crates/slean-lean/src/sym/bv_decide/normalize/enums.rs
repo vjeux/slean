@@ -1373,21 +1373,36 @@ fn get_const_info_induct(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `getBitVecSize domainSize`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getBitVecSize",
+    boxed
+)]
 pub fn entry_get_bit_vec_size(domain_size: &Nat) -> Nat {
     get_bit_vec_size(domain_size)
 }
 
 /// `mkRealizedName env declName suffix`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName",
+    boxed
+)]
 pub fn entry_mk_realized_name(env: &LeanEnvironment, decl_name: Name, suffix: LString) -> Name {
     mk_realized_name(env, &decl_name, suffix.as_str())
 }
 
 /// `isRealizedName?.isSupportedSuffix s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix",
+    boxed
+)]
 pub fn entry_is_supported_suffix(s: &LString) -> bool {
     is_supported_suffix(s.as_str())
 }
 
 /// `isRealizedName? env name`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?"
+)]
 pub fn entry_is_realized_name_q(
     env: LeanEnvironment,
     name: Name,
@@ -1399,6 +1414,7 @@ pub fn entry_is_realized_name_q(
 }
 
 /// `enumToBitVecType? env fn`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType?")]
 pub fn entry_enum_to_bit_vec_type_q(env: LeanEnvironment, f: Name) -> lean_types::Option<Name> {
     match enum_to_bit_vec_type_q(&env, &f) {
         Some(n) => lean_types::Option::some(n),
@@ -1407,11 +1423,16 @@ pub fn entry_enum_to_bit_vec_type_q(env: LeanEnvironment, f: Name) -> lean_types
 }
 
 /// `enumToBitVecCtor e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor",
+    boxed
+)]
 pub fn entry_enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     enum_to_bit_vec_ctor(d, &e)
 }
 
 /// `enumEqToBitVecEq index e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_enum_eq_to_bit_vec_eq(
     d: &mut SimpM<'_>,
     index: &HashMap<Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>,
@@ -1421,41 +1442,69 @@ pub fn entry_enum_eq_to_bit_vec_eq(
 }
 
 /// `enumToBitVecSuffix`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix"
+)]
 pub fn entry_enum_to_bit_vec_suffix() -> LString {
     LString::new(ENUM_TO_BIT_VEC_SUFFIX)
 }
 
 /// `eqIffEnumToBitVecEqSuffix`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.eqIffEnumToBitVecEqSuffix"
+)]
 pub fn entry_eq_iff_enum_to_bit_vec_eq_suffix() -> LString {
     LString::new(EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX)
 }
 
 /// `enumToBitVecLeSuffix`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecLeSuffix"
+)]
 pub fn entry_enum_to_bit_vec_le_suffix() -> LString {
     LString::new(ENUM_TO_BIT_VEC_LE_SUFFIX)
 }
 
 /// `matchEqCondSuffix`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.matchEqCondSuffix"
+)]
 pub fn entry_match_eq_cond_suffix() -> LString {
     LString::new(MATCH_EQ_COND_SUFFIX)
 }
 
 /// `getEnumToBitVecFor declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecFor",
+    boxed
+)]
 pub fn entry_get_enum_to_bit_vec_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Name> {
     get_enum_to_bit_vec_for(m, &decl_name)
 }
 
 /// `getEqIffEnumToBitVecEqFor declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEqIffEnumToBitVecEqFor",
+    boxed
+)]
 pub fn entry_get_eq_iff_enum_to_bit_vec_eq_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Name> {
     get_eq_iff_enum_to_bit_vec_eq_for(m, &decl_name)
 }
 
 /// `getEnumToBitVecLeFor declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getEnumToBitVecLeFor",
+    boxed
+)]
 pub fn entry_get_enum_to_bit_vec_le_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Name> {
     get_enum_to_bit_vec_le_for(m, &decl_name)
 }
 
 /// `getMatchEqCondForAux declName kind`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux",
+    boxed
+)]
 pub fn entry_get_match_eq_cond_for_aux(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -1465,6 +1514,10 @@ pub fn entry_get_match_eq_cond_for_aux(
 }
 
 /// `getMatchEqCondForAux.handleSimpleEnum declName thmName inductiveInfo ctors`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleSimpleEnum",
+    boxed
+)]
 pub fn entry_handle_simple_enum(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -1477,6 +1530,10 @@ pub fn entry_handle_simple_enum(
 }
 
 /// `getMatchEqCondForAux.handleEnumWithDefault declName thmName inductiveInfo ctors`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondForAux.handleEnumWithDefault",
+    boxed
+)]
 pub fn entry_handle_enum_with_default(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -1489,11 +1546,20 @@ pub fn entry_handle_enum_with_default(
 }
 
 /// `getMatchEqCondFor declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondFor",
+    boxed
+)]
 pub fn entry_get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Name> {
     get_match_eq_cond_for(m, &decl_name)
 }
 
 /// `enumsPass._lam_5`: `enumsPass.run'`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_5",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_enums_run(m: &mut PreM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(enums_run(m)? as usize))
 }
@@ -1506,7 +1572,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5___boxed" / 12;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumsPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
         let v1159_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0());
         let v1158_x_1 = s("enums");
         let v1159_x_2 = f_l_lean_name_mkstr1(v1158_x_1.clone());

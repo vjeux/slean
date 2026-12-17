@@ -1002,22 +1002,41 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtorArg",
+        boxed
+    )]
     pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: Name, p: Expr) -> R<Expr> {
         super::mk_no_confusion_ctor_arg(m, &ctor_name, &p)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionTypeName"
+    )]
     pub fn mk_no_confusion_type_name(ind_name: Name) -> Name {
         super::mk_no_confusion_type_name(&ind_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.canUseLinear",
+        boxed
+    )]
     pub fn can_use_linear(m: &mut MetaM<'_>, ind_name: Name) -> R<bool> {
         super::can_use_linear(m, &ind_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionType",
+        boxed
+    )]
     pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_no_confusion_type(m, &ind_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkEqNDRecTelescope",
+        boxed
+    )]
     pub fn mk_eq_nd_rec_telescope(
         m: &mut MetaM<'_>,
         motive: Expr,
@@ -1028,22 +1047,39 @@ pub mod exports {
         super::mk_eq_nd_rec_telescope(m, &motive, &e, &vec_of_array(&xs), &vec_of_array(&ys))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCoreImp",
+        boxed
+    )]
     pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_no_confusion_core_imp(m, &ind_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtors",
+        boxed
+    )]
     pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_no_confusion_ctors(m, &decl_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCore",
+        boxed
+    )]
     pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_no_confusion_core(m, &decl_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum",
+        boxed
+    )]
     pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
         super::mk_no_confusion_enum(m, &enum_name)
     }
 
+    #[lean_obj::lean_export("Lean.mkNoConfusion", boxed)]
     pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_no_confusion(m, &decl_name)
     }
@@ -1068,6 +1104,7 @@ pub mod private_entries {
     }
 
     /// `mkIfNatEq P e1 e2 then else`, its branches compiled `Expr → MetaM Expr`s.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkIfNatEq", boxed)]
     pub fn mk_if_nat_eq_e(
         m: &mut MetaM<'_>,
         p: Expr,
@@ -1086,6 +1123,7 @@ pub mod private_entries {
         )
     }
     /// `withEqTelescope xs ys k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.withEqTelescope", erased = [0], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_eq_telescope_e(
         m: &mut MetaM<'_>,
         _inh: &lean_types::init::prelude::Inhabited<Obj>,
@@ -1098,6 +1136,7 @@ pub mod private_entries {
         })
     }
     /// `withEqTelescope.go xs k xs' ys' eqs`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.withEqTelescope.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_eq_telescope_go_e(
         m: &mut MetaM<'_>,
         xs: LArray<Expr>,
@@ -1117,6 +1156,7 @@ pub mod private_entries {
         )
     }
     /// `withNeededEqTelescope xs ys k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.withNeededEqTelescope", erased = [0], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_needed_eq_telescope_e(
         m: &mut MetaM<'_>,
         _inh: &lean_types::init::prelude::Inhabited<Obj>,
@@ -1129,6 +1169,7 @@ pub mod private_entries {
         })
     }
     /// `withNeededEqTelescope.go xs k xs' ys' vs eqs`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.withNeededEqTelescope.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_needed_eq_telescope_go_e(
         m: &mut MetaM<'_>,
         xs: LArray<Expr>,
@@ -1150,10 +1191,18 @@ pub mod private_entries {
         )
     }
     /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusionType",
+        boxed
+    )]
     pub fn mk_no_confusion_enum_type_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
         super::mk_no_confusion_enum_type(m, &enum_name)
     }
     /// `mkNoConfusionEnum.mkNoConfusion enumName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusion",
+        boxed
+    )]
     pub fn mk_no_confusion_enum_no_confusion_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
         super::mk_no_confusion_enum_no_confusion(m, &enum_name)
     }

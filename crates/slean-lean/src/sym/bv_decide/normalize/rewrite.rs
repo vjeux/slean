@@ -292,6 +292,11 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `rewriteRulesPass._lam_5`: the pass body.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_5",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_rewrite_rules_run(
     m: &mut PreProcessM<'_>,
     _ext: &Obj,
@@ -316,6 +321,7 @@ lean_obj::import! {
 
 /// `rewriteRulesPass`: the pass named `rewriteRules`, its `run'` the exported body (a closure over
 /// native code, as the compiled constant holds it).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass")]
 pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass {
     use lean_types::init::prelude::NameApi;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Pass, PassApi};
@@ -334,6 +340,11 @@ pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normal
 
 /// `rewriteRulesPass._lam_0 _`: the header of the simproc statistics trace,
 /// `m!"rewriteRules simproc statistics:"`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn rewrite_rules_stats_header(_m: &mut PreProcessM<'_>, _unit: &Obj) -> Result<Obj, Obj> {
     Ok(crate::data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
@@ -345,6 +356,11 @@ pub fn rewrite_rules_stats_header(_m: &mut PreProcessM<'_>, _unit: &Obj) -> Resu
 
 /// `rewriteRulesPass._lam_1 e`: the simp methods' `pre`, `simpControl e` with `done` cleared so
 /// that the arms are still rewritten.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn rewrite_rules_pre(m: &mut lean_types::monad::SimpM<'_>, e: Obj) -> Result<Obj, Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi, ResultView};
     let res =

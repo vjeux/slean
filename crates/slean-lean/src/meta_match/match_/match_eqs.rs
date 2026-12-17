@@ -934,6 +934,7 @@ pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.mkAppDiscrEqs", boxed)]
     pub fn mk_app_discr_eqs(
         m: &mut MetaM<'_>,
         alt: Expr,
@@ -943,6 +944,7 @@ pub mod exports {
         super::mk_app_discr_eqs(m, &alt, &vec_of_array(&heqs), small(&num_discr_eqs))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.proveCondEqThm", boxed)]
     pub fn prove_cond_eq_thm(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -953,6 +955,7 @@ pub mod exports {
         super::prove_cond_eq_thm(m, &match_decl_name, &ty, &heq_pos, small(&heq_num))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go", owned_slots = [0], boxed)]
     pub fn get_equations_for_impl_go(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -962,14 +965,17 @@ pub mod exports {
         super::get_equations_for_impl_go(m, &match_decl_name, &base_name, &splitter_name)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.genMatchCongrEqnsImpl.go", owned_slots = [0], boxed)]
     pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: Name) -> R<()> {
         super::gen_match_congr_eqns_impl_go(m, &match_decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.getEquationsForImpl", symbol = "lean_get_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<MatchEqns> {
         super::get_equations_for_impl(m, &match_decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.genMatchCongrEqnsImpl", symbol = "lean_get_congr_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<LArray<Name>> {
         Ok(LArray::from_vec(super::gen_match_congr_eqns_impl(
             m,
@@ -996,6 +1002,10 @@ pub mod private_entries {
             .map_err(Value::from_obj)
     }
     /// `mkAppDiscrEqs.go alt heqs numDiscrEqs e ty i`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.mkAppDiscrEqs.go",
+        boxed
+    )]
     pub fn mk_app_discr_eqs_go_e(
         m: &mut MetaM<'_>,
         alt: Expr,
@@ -1016,6 +1026,7 @@ pub mod private_entries {
         )
     }
     /// `withNewAlts numDiscrEqs discrs patterns alts k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.withNewAlts", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_alts_e(
         m: &mut MetaM<'_>,
         num_discr_eqs: &lean_obj::Nat,
@@ -1034,6 +1045,7 @@ pub mod private_entries {
         )
     }
     /// `withNewAlts.go discrs patterns alts k i altsNew`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.withNewAlts.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_new_alts_go_e(
         m: &mut MetaM<'_>,
         discrs: LArray<Expr>,
@@ -1055,14 +1067,26 @@ pub mod private_entries {
     }
 
     /// `substSomeVar mvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.substSomeVar",
+        boxed
+    )]
     pub fn subst_some_var(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::subst_some_var(m, &mvar_id)?))
     }
     /// `unfoldElimOffset mvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.unfoldElimOffset",
+        boxed
+    )]
     pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<MVarId> {
         super::unfold_elim_offset(m, &mvar_id)
     }
     /// `proveCondEqThm.go matchDeclName mvarId depth`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.proveCondEqThm.go",
+        boxed
+    )]
     pub fn prove_cond_eq_thm_go(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -1074,6 +1098,7 @@ pub mod private_entries {
     }
     /// `isMatchEqName? env n`: the matcher of an equation (or splitter) name, through its private
     /// prefix.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchEqName?")]
     pub fn is_match_eq_name_q(
         env: lean_types::lean::environment::LeanEnvironment,
         n: Name,
@@ -1097,6 +1122,9 @@ pub mod private_entries {
         lean_types::Option::some(p)
     }
     /// `isMatchCongrEqName? env n`: the matcher of a congruence equation name.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchCongrEqName?"
+    )]
     pub fn is_match_congr_eq_name_q(
         env: lean_types::lean::environment::LeanEnvironment,
         n: Name,

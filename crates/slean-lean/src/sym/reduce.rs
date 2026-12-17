@@ -141,6 +141,7 @@ pub fn reduce_proj_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 
 /// `reduceMatcherApp? e`: a `match` or recursor application on constructors, iota-reduced
 /// (with the kernel projections that struct-eta exposes folded).
+#[lean_obj::lean_export("Lean.Meta.Sym.reduceMatcherApp?", boxed)]
 pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(s.inner_mut(), e)?
         .get()
@@ -155,6 +156,7 @@ pub fn reduce_matcher_app_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `reduceZetaDelta? e unfold`, `unfold` a Lean closure `FVarId → Bool`.
+#[lean_obj::lean_export("Lean.Meta.Sym.reduceZetaDelta?", boxed)]
 pub fn entry_reduce_zeta_delta_q(
     s: &mut SymM<'_>,
     e: Expr,
@@ -167,16 +169,19 @@ pub fn entry_reduce_zeta_delta_q(
 }
 
 /// `reduceBeta? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.reduceBeta?", boxed)]
 pub fn entry_reduce_beta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
     reduce_beta_q(s, &e)
 }
 
 /// `reduceZeta? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.reduceZeta?", boxed)]
 pub fn entry_reduce_zeta_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
     reduce_zeta_q(s, &e)
 }
 
 /// `reduceProjApp? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.reduceProjApp?", boxed)]
 pub fn entry_reduce_proj_app_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Expr>> {
     reduce_proj_app_q(s, &e)
 }

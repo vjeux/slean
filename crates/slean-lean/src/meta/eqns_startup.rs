@@ -8,6 +8,11 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Option as LeanOption;
 
 /// `register_builtin_option backward.eqns.nonrecursive : Bool` (deprecated since 2026-03-30).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1128896756._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_backward_eqns_nonrecursive() -> Result<LeanOption<Obj>, IoError> {
     crate::data::data::options::register_builtin_bool_option_deprecated(
         crate::data::data::options::name("backward.eqns.nonrecursive"),
@@ -21,6 +26,11 @@ pub fn init_fn_backward_eqns_nonrecursive() -> Result<LeanOption<Obj>, IoError> 
 
 /// `register_builtin_option backward.eqns.deepRecursiveSplit : Bool` (deprecated since
 /// 2026-03-30).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.1234379183._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_backward_eqns_deep_recursive_split() -> Result<LeanOption<Obj>, IoError> {
     crate::data::data::options::register_builtin_bool_option_deprecated(
         crate::data::data::options::name("backward.eqns.deepRecursiveSplit"),
@@ -34,6 +44,11 @@ pub fn init_fn_backward_eqns_deep_recursive_split() -> Result<LeanOption<Obj>, I
 
 /// `private builtin_initialize getEqnsFnsRef : IO.Ref (List GetEqnsFn) ← IO.mkRef []`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3508565914._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_get_eqns_fns_ref() -> Result<Obj, IoError> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(0))
         .as_obj()
@@ -42,6 +57,11 @@ pub fn init_fn_get_eqns_fns_ref() -> Result<Obj, IoError> {
 
 /// `private builtin_initialize getUnfoldEqnFnsRef : IO.Ref (List GetUnfoldEqnFn) ← IO.mkRef []`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.408789758._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_get_unfold_eqn_fns_ref() -> Result<Obj, IoError> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(0))
         .as_obj()
@@ -51,6 +71,10 @@ pub fn init_fn_get_unfold_eqn_fns_ref() -> Result<Obj, IoError> {
 /// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as `eqnOptionsExt`'s `initFn`
 /// inlines it (its `_lam_0`): the entries of declarations the environment has (`skipRealize :=
 /// false`), the exported level only those it has when exporting.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
@@ -92,6 +116,11 @@ pub fn init_fn_eqn_options_ext_lam_0(env: Obj, s: &Obj) -> Obj {
 
 /// `builtin_initialize eqnOptionsExt : MapDeclarationExtension (Array (Name × DataValue)) ←
 /// mkMapDeclarationExtension (asyncMode := .local)` (`name := decl_name%`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.177189230._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_eqn_options_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -106,12 +135,22 @@ pub fn init_fn_eqn_options_ext() -> Result<Obj, IoError> {
 }
 
 /// `eqnsExt`'s `pure {}`, the default state passed in (an `IO` action's result).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_eqns_ext_lam_0(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// `builtin_initialize eqnsExt : EnvExtension EqnsExtState ← registerEnvExtension (pure {})
 /// (asyncMode := .local) (logWrites := true)` (`name := decl_name%`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.222358314._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_eqns_ext() -> Result<Obj, IoError> {
     use lean_containers::PersistentHashMapExt as _;
     use lean_obj::Value as _;

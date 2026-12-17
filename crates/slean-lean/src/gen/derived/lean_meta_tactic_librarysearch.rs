@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_library_search_inst_hashable_decl_mod_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LibrarySearch_instHashableDeclMod_hash___boxed" / 1;
 }
 /// `Lean.Meta.LibrarySearch.instHashableDeclMod`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.LibrarySearch.instHashableDeclMod")]
 pub fn lean_meta_library_search_inst_hashable_decl_mod() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>>>::mk(
         lean_obj::Value::into_obj(lean_meta_library_search_inst_hashable_decl_mod_closure()))
@@ -22,11 +23,13 @@ lean_obj::import! {
     pap fn lean_meta_library_search_inst_ord_decl_mod_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LibrarySearch_instOrdDeclMod_ord___boxed" / 2;
 }
 /// `Lean.Meta.LibrarySearch.instOrdDeclMod`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.LibrarySearch.instOrdDeclMod")]
 pub fn lean_meta_library_search_inst_ord_decl_mod() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>>>::mk(
         lean_obj::Value::into_obj(lean_meta_library_search_inst_ord_decl_mod_closure()))
 }
 /// `Lean.Meta.LibrarySearch.DeclMod.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LibrarySearch.DeclMod.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_library_search_decl_mod_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -40,6 +43,7 @@ pub fn lean_meta_library_search_decl_mod_of_nat<A1: lean_obj::Value>(x_1: &A1) -
         "a constructor the case lists") }
 }
 /// `Lean.Meta.LibrarySearch.instDecidableEqDeclMod`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LibrarySearch.instDecidableEqDeclMod", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::meta::tactic::library_search::DeclMod", x1 = "lean_types::lean::meta::tactic::library_search::DeclMod"))]
 pub fn lean_meta_library_search_inst_decidable_eq_decl_mod<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(
         x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

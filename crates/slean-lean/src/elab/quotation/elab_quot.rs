@@ -33,6 +33,10 @@ pub fn elab_quot(
 }
 
 /// `elabQuot` of `Term.quot` (`` `(…) ``).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot_term(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -42,6 +46,10 @@ pub fn elab_quot_term(
 }
 
 /// `elabQuot` of `Tactic.quot` (`` `(tactic| …) ``).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3453465178._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot_tactic(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -51,6 +59,10 @@ pub fn elab_quot_tactic(
 }
 
 /// `elabQuot` of `Tactic.quotSeq`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.2128791227._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot_tactic_seq(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -60,6 +72,10 @@ pub fn elab_quot_tactic_seq(
 }
 
 /// `elabQuot` of `Term.dynamicQuot` (`` `(cat| …) ``).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.1964439861._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot_dynamic(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -69,6 +85,10 @@ pub fn elab_quot_dynamic(
 }
 
 /// `elabQuot` of `Command.quot` (`` `(command| …) ``).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.360195806._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot_command(
     m: &mut TermM<'_>,
     stx: Syntax,

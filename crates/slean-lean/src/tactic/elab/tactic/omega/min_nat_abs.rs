@@ -46,16 +46,19 @@ pub fn max_nat_abs<'a>(xs: impl IntoIterator<Item = &'a Int>) -> Nat {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.List.nonzeroMinimum")]
     pub fn nonzero_minimum(xs: List<Nat>) -> Nat {
         crate::tactic::init_ports();
         super::nonzero_minimum(xs.iter())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.List.minNatAbs")]
     pub fn min_nat_abs(xs: List<Int>) -> Nat {
         crate::tactic::init_ports();
         super::min_nat_abs(xs.iter())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.List.maxNatAbs")]
     pub fn max_nat_abs(xs: List<Int>) -> Nat {
         crate::tactic::init_ports();
         super::max_nat_abs(xs.iter())

@@ -16,18 +16,33 @@ fn mk_empty_array_ref() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize lintersRef : IO.Ref (Array Linter) ← IO.mkRef #[]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.574477298._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_linters_ref() -> Result<Obj, IoError> {
     mk_empty_array_ref()
 }
 
 /// `builtin_initialize moduleLintersRef : IO.Ref (Array ModuleLinter) ← IO.mkRef #[]`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2701237918._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_module_linters_ref() -> Result<Obj, IoError> {
     mk_empty_array_ref()
 }
 
 /// `builtin_initialize statefulLintersRef : IO.Ref (Array StatefulLinterEntry) ← IO.mkRef #[]`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2404603129._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_stateful_linters_ref() -> Result<Obj, IoError> {
     mk_empty_array_ref()
 }
@@ -52,22 +67,46 @@ fn register_trace_classes(ctx: u64, classes: &[&[&str]]) -> Result<Obj, IoError>
 }
 
 /// `builtin_initialize registerTraceClass `Elab.lint`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1365833295._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_elab_lint() -> Result<Obj, IoError> {
     register_trace_classes(1365833295, &[&["Elab", "lint"]])
 }
 
 /// `builtin_initialize registerTraceClass `Elab.command`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.254742214._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_elab_command() -> Result<Obj, IoError> {
     register_trace_classes(254742214, &[&["Elab", "command"]])
 }
 
 /// `builtin_initialize registerTraceClass `Elab.input`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1249141586._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_elab_input() -> Result<Obj, IoError> {
     register_trace_classes(1249141586, &[&["Elab", "input"]])
 }
 
 /// `builtin_initialize registerTraceClass `Elab.info; registerTraceClass `Elab.snapshotTree`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1499345300._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
     register_trace_classes(1499345300, &[&["Elab", "info"], &["Elab", "snapshotTree"]])
 }
@@ -86,6 +125,11 @@ pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
     doc,
     range = "664:0-676:127",
     selection = "675:26-675:46"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.3618451543._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_command_elab_attribute() -> Result<Obj, IoError> {
     use crate::core::rt::names::name;

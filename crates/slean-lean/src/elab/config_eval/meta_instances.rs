@@ -14,7 +14,7 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_configeval_instevaltermoccurrences_evalterm_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalTermOccurrences_evalTerm___boxed" / 8;
         pap fn p_l_lean_elab_configeval_instevaltermtransparencymode_evalterm_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___boxed" / 8;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_configeval_instevaltermapplynewgoals "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalTermApplyNewGoals")] pub c_l_lean_elab_configeval_instevaltermapplynewgoals "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals" = {
         let v296_x_1 = boxed(0);
         let v299_x_1 = s("ApplyNewGoals");
         let v299_x_2 = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
@@ -26,7 +26,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_0 "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1 "Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_1" = { s("Meta") } }
-    lean_obj::lean_const! { pub c_l_lean_elab_configeval_instevaltermetastructmode "Lean.Elab.ConfigEval.instEvalTermEtaStructMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalTermEtaStructMode")] pub c_l_lean_elab_configeval_instevaltermetastructmode "Lean.Elab.ConfigEval.instEvalTermEtaStructMode" = {
         let v301_x_1 = boxed(0);
         let v304_x_1 = s("EtaStructMode");
         let v304_x_2 = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
@@ -36,7 +36,7 @@ pub mod lean_consts {
         let v302_x_2 = obj(p_l_lean_elab_configeval_instevaltermetastructmode_evalterm_boxed_0());
         ctor(0, [v302_x_2.clone(), v302_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_configeval_instevaltermoccurrences "Lean.Elab.ConfigEval.instEvalTermOccurrences" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalTermOccurrences")] pub c_l_lean_elab_configeval_instevaltermoccurrences "Lean.Elab.ConfigEval.instEvalTermOccurrences" = {
         let v306_x_1 = boxed(0);
         let v309_x_1 = s("Occurrences");
         let v309_x_2 = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();
@@ -46,7 +46,7 @@ pub mod lean_consts {
         let v307_x_2 = obj(p_l_lean_elab_configeval_instevaltermoccurrences_evalterm_boxed_0());
         ctor(0, [v307_x_2.clone(), v307_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_configeval_instevaltermtransparencymode "Lean.Elab.ConfigEval.instEvalTermTransparencyMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalTermTransparencyMode")] pub c_l_lean_elab_configeval_instevaltermtransparencymode "Lean.Elab.ConfigEval.instEvalTermTransparencyMode" = {
         let v311_x_1 = boxed(0);
         let v314_x_1 = s("TransparencyMode");
         let v314_x_2 = c_l_lean_elab_configeval_instevaltermapplynewgoals_evalterm_closed_1();

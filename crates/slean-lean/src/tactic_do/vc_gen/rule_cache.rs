@@ -177,6 +177,7 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleFromSpecCached", boxed)]
     pub fn mk_backward_rule_from_spec_cached(
         v: &mut VCGenM<'_>,
         spec_thm: VCGenSpecAttrSpecTheorem,
@@ -188,6 +189,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleForSplitCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_backward_rule_for_split_cached(
         v: &mut VCGenM<'_>,
         split_info: SplitInfo,
@@ -197,6 +199,7 @@ pub mod exports {
         super::mk_backward_rule_for_split_cached(v, &split_info, &info)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkLatticeOpRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_lattice_op_rule_cached(
         v: &mut VCGenM<'_>,
         rhs: Expr,
@@ -206,6 +209,7 @@ pub mod exports {
         super::mk_lattice_op_rule_cached(v, &rhs, &op)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkFrameBackwardRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_frame_backward_rule_cached(
         v: &mut VCGenM<'_>,
         fp: FrameProc,

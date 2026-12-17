@@ -35,6 +35,7 @@ pub fn jp_idx(j: &JoinPointId) -> &Nat {
 }
 
 /// `Lean.IR.Index.lt`.
+#[lean_obj::lean_export("Lean.IR.Index.lt", boxed)]
 pub fn index_lt(a: &Nat, b: &Nat) -> bool {
     a < b
 }
@@ -74,6 +75,7 @@ fn ir_types_beq(a: &LArray<IRType>, b: &LArray<IRType>) -> bool {
 }
 
 /// `Lean.IR.IRType.isScalar`.
+#[lean_obj::lean_export("Lean.IR.IRType.isScalar", boxed)]
 pub fn ir_type_is_scalar(t: &IRType) -> bool {
     matches!(
         t.view(),
@@ -88,6 +90,7 @@ pub fn ir_type_is_scalar(t: &IRType) -> bool {
 }
 
 /// `Lean.IR.IRType.isObj`.
+#[lean_obj::lean_export("Lean.IR.IRType.isObj", boxed)]
 pub fn ir_type_is_obj(t: &IRType) -> bool {
     matches!(
         t.view(),
@@ -96,26 +99,31 @@ pub fn ir_type_is_obj(t: &IRType) -> bool {
 }
 
 /// `Lean.IR.IRType.isPossibleRef`.
+#[lean_obj::lean_export("Lean.IR.IRType.isPossibleRef", boxed)]
 pub fn ir_type_is_possible_ref(t: &IRType) -> bool {
     matches!(t.view(), IRTypeView::Object | IRTypeView::Tobject)
 }
 
 /// `Lean.IR.IRType.isDefiniteRef`.
+#[lean_obj::lean_export("Lean.IR.IRType.isDefiniteRef", boxed)]
 pub fn ir_type_is_definite_ref(t: &IRType) -> bool {
     matches!(t.view(), IRTypeView::Object)
 }
 
 /// `Lean.IR.IRType.isErased`.
+#[lean_obj::lean_export("Lean.IR.IRType.isErased", boxed)]
 pub fn ir_type_is_erased(t: &IRType) -> bool {
     matches!(t.view(), IRTypeView::Erased)
 }
 
 /// `Lean.IR.IRType.isVoid`.
+#[lean_obj::lean_export("Lean.IR.IRType.isVoid", boxed)]
 pub fn ir_type_is_void(t: &IRType) -> bool {
     matches!(t.view(), IRTypeView::Void)
 }
 
 /// `Lean.IR.IRType.boxed`: the type of the boxed form of a value of type `t`.
+#[lean_obj::lean_export("Lean.IR.IRType.boxed", boxed)]
 pub fn ir_type_boxed(t: &IRType) -> IRType {
     match t.view() {
         IRTypeView::Object | IRTypeView::Float | IRTypeView::Float32 => IRType::object(),
@@ -132,6 +140,7 @@ pub fn var_id_beq(a: &VarId, b: &VarId) -> bool {
 }
 
 /// `Lean.IR.Arg.beq`.
+#[lean_obj::lean_export("Lean.IR.Arg.beq", boxed)]
 pub fn arg_beq(a: &Arg, b: &Arg) -> bool {
     match (a.view(), b.view()) {
         (ArgView::Var { id: x }, ArgView::Var { id: y }) => var_id_beq(x, y),
@@ -160,17 +169,20 @@ pub fn ctor_info_beq(a: &CtorInfo, b: &CtorInfo) -> bool {
 }
 
 /// `Lean.IR.CtorInfo.isRef`: the constructor has fields (a heap object).
+#[lean_obj::lean_export("Lean.IR.CtorInfo.isRef", boxed)]
 pub fn ctor_info_is_ref(info: &CtorInfo) -> bool {
     let v: CtorInfoView<'_> = info.view();
     !v.size.is_zero() || !v.usize.is_zero() || !v.ssize.is_zero()
 }
 
 /// `Lean.IR.CtorInfo.isScalar`.
+#[lean_obj::lean_export("Lean.IR.CtorInfo.isScalar", boxed)]
 pub fn ctor_info_is_scalar(info: &CtorInfo) -> bool {
     !ctor_info_is_ref(info)
 }
 
 /// `Lean.IR.CtorInfo.type`.
+#[lean_obj::lean_export("Lean.IR.CtorInfo.type", boxed)]
 pub fn ctor_info_type(info: &CtorInfo) -> IRType {
     if ctor_info_is_ref(info) {
         IRType::object()
@@ -180,6 +192,7 @@ pub fn ctor_info_type(info: &CtorInfo) -> IRType {
 }
 
 /// `Lean.IR.FnBody.isTerminal`.
+#[lean_obj::lean_export("Lean.IR.FnBody.isTerminal", boxed)]
 pub fn fn_body_is_terminal(b: &FnBody) -> bool {
     matches!(
         b.view(),
@@ -207,11 +220,13 @@ pub fn fn_body_body_ref(b: &FnBody) -> &FnBody {
 }
 
 /// `Lean.IR.FnBody.body`.
+#[lean_obj::lean_export("Lean.IR.FnBody.body", boxed)]
 pub fn fn_body_body(b: &FnBody) -> FnBody {
     fn_body_body_ref(b).clone()
 }
 
 /// `Lean.IR.FnBody.setBody`: the instruction `b` continued by `k` (a terminal stays as is).
+#[lean_obj::lean_export("Lean.IR.FnBody.setBody")]
 pub fn fn_body_set_body(b: FnBody, k: FnBody) -> FnBody {
     match b.view() {
         FnBodyView::Vdecl { x, ty, e, .. } => FnBody::vdecl(x.clone(), ty.clone(), e.clone(), k),
@@ -254,11 +269,13 @@ pub fn fn_body_set_body(b: FnBody, k: FnBody) -> FnBody {
 }
 
 /// `Lean.IR.FnBody.resetBody`: the instruction alone (continued by `FnBody.nil`).
+#[lean_obj::lean_export("Lean.IR.FnBody.resetBody")]
 pub fn fn_body_reset_body(b: FnBody) -> FnBody {
     fn_body_set_body(b, FnBody::unreachable())
 }
 
 /// `Lean.IR.FnBody.split`: `(c, b')` with `b == c <;> b'` and `c.body == FnBody.nil`.
+#[lean_obj::lean_export("Lean.IR.FnBody.split")]
 pub fn fn_body_split(b: FnBody) -> Prod<FnBody, FnBody> {
     let b2 = fn_body_body(&b);
     let c = fn_body_reset_body(b);
@@ -274,11 +291,13 @@ pub fn alt_body_ref(a: &Alt) -> &FnBody {
 }
 
 /// `Lean.IR.Alt.body`.
+#[lean_obj::lean_export("Lean.IR.Alt.body", boxed)]
 pub fn alt_body(a: &Alt) -> FnBody {
     alt_body_ref(a).clone()
 }
 
 /// `Lean.IR.Alt.setBody`.
+#[lean_obj::lean_export("Lean.IR.Alt.setBody")]
 pub fn alt_set_body(a: Alt, b: FnBody) -> Alt {
     match a.view() {
         AltView::Ctor { info, .. } => Alt::ctor(info.clone(), b),
@@ -297,22 +316,26 @@ pub fn alt_modify_body_with(a: &Alt, f: impl FnOnce(&FnBody) -> FnBody) -> Alt {
 }
 
 /// `Lean.IR.Alt.modifyBody`.
+#[lean_obj::lean_export("Lean.IR.Alt.modifyBody")]
 pub fn alt_modify_body(f: Obj, a: Alt) -> Alt {
     let f = Closure::cast_ref(&f);
     alt_modify_body_with(&a, |b| FnBody::from_obj(f.apply1(b.clone().into_obj())))
 }
 
 /// `Lean.IR.Alt.isDefault`.
+#[lean_obj::lean_export("Lean.IR.Alt.isDefault", boxed)]
 pub fn alt_is_default(a: &Alt) -> bool {
     matches!(a.view(), AltView::Default { .. })
 }
 
 /// `Lean.IR.push`: `b` alone, pushed on `bs`.
+#[lean_obj::lean_export("Lean.IR.push")]
 pub fn push(bs: LArray<FnBody>, b: FnBody) -> LArray<FnBody> {
     bs.push(fn_body_reset_body(b))
 }
 
 /// `Lean.IR.flattenAux`: the instructions of `b` (each alone) pushed on `r`, and its terminal.
+#[lean_obj::lean_export("Lean.IR.flattenAux")]
 pub fn flatten_aux(b: FnBody, r: LArray<FnBody>) -> Prod<LArray<FnBody>, FnBody> {
     let (r, t) = flatten_aux_rs(b, r);
     Prod::new(r, t)
@@ -330,6 +353,7 @@ fn flatten_aux_rs(mut b: FnBody, mut r: LArray<FnBody>) -> (LArray<FnBody>, FnBo
 }
 
 /// `Lean.IR.FnBody.flatten`.
+#[lean_obj::lean_export("Lean.IR.FnBody.flatten")]
 pub fn fn_body_flatten(b: FnBody) -> Prod<LArray<FnBody>, FnBody> {
     flatten_aux(b, LArray::new())
 }
@@ -340,6 +364,7 @@ pub fn fn_body_flatten_rs(b: FnBody) -> (LArray<FnBody>, FnBody) {
 }
 
 /// `Lean.IR.reshapeAux`: the instructions `a[0:i]` (each alone) continued by `b`.
+#[lean_obj::lean_export("Lean.IR.reshapeAux")]
 pub fn reshape_aux(a: LArray<FnBody>, i: Nat, b: FnBody) -> FnBody {
     let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
     reshape_aux_rs(a, i, b)
@@ -370,6 +395,7 @@ fn reshape_aux_rs(mut a: LArray<FnBody>, mut i: usize, mut b: FnBody) -> FnBody 
 }
 
 /// `Lean.IR.reshape`: the instructions `bs` (each alone) continued by `term`.
+#[lean_obj::lean_export("Lean.IR.reshape")]
 pub fn reshape(bs: LArray<FnBody>, term: FnBody) -> FnBody {
     let n = bs.len();
     reshape_aux_rs(bs, n, term)
@@ -390,6 +416,7 @@ pub fn modify_jps_with(bs: LArray<FnBody>, f: impl Fn(&FnBody) -> FnBody) -> LAr
 }
 
 /// `Lean.IR.modifyJPs`.
+#[lean_obj::lean_export("Lean.IR.modifyJPs")]
 pub fn modify_jps(bs: LArray<FnBody>, f: Obj) -> LArray<FnBody> {
     let f = Closure::cast_ref(&f);
     modify_jps_with(bs, |v| FnBody::from_obj(f.apply1(v.clone().into_obj())))
@@ -404,6 +431,7 @@ pub fn decl_name_ref(d: &Decl) -> &Name {
 }
 
 /// `Lean.IR.Decl.name`.
+#[lean_obj::lean_export("Lean.IR.Decl.name", boxed)]
 pub fn decl_name(d: &Decl) -> Name {
     decl_name_ref(d).clone()
 }
@@ -417,6 +445,7 @@ pub fn decl_params_ref(d: &Decl) -> &LArray<Param> {
 }
 
 /// `Lean.IR.Decl.params`.
+#[lean_obj::lean_export("Lean.IR.Decl.params", boxed)]
 pub fn decl_params(d: &Decl) -> LArray<Param> {
     decl_params_ref(d).clone()
 }
@@ -430,16 +459,19 @@ pub fn decl_result_type_ref(d: &Decl) -> &IRType {
 }
 
 /// `Lean.IR.Decl.resultType`.
+#[lean_obj::lean_export("Lean.IR.Decl.resultType", boxed)]
 pub fn decl_result_type(d: &Decl) -> IRType {
     decl_result_type_ref(d).clone()
 }
 
 /// `Lean.IR.Decl.isExtern`.
+#[lean_obj::lean_export("Lean.IR.Decl.isExtern", boxed)]
 pub fn decl_is_extern(d: &Decl) -> bool {
     matches!(d.view(), DeclView::Extern { .. })
 }
 
 /// `Lean.IR.Decl.getInfo`.
+#[lean_obj::lean_export("Lean.IR.Decl.getInfo", boxed)]
 pub fn decl_get_info(d: &Decl) -> DeclInfo {
     match d.view() {
         DeclView::Fdecl { info, .. } => info.clone(),
@@ -448,6 +480,7 @@ pub fn decl_get_info(d: &Decl) -> DeclInfo {
 }
 
 /// `Lean.IR.Decl.updateBody!`.
+#[lean_obj::lean_export("Lean.IR.Decl.updateBody!")]
 pub fn decl_update_body_bang(d: Decl, b_new: FnBody) -> Decl {
     match d.view() {
         DeclView::Fdecl {
@@ -469,6 +502,7 @@ pub fn decl_update_body_bang(d: Decl, b_new: FnBody) -> Decl {
 }
 
 /// `Lean.IR.mkDummyExternDecl`: the stub of an `implemented_by`/`init` declaration.
+#[lean_obj::lean_export("Lean.IR.mkDummyExternDecl")]
 pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
     Decl::fdecl(
         f,
@@ -480,6 +514,7 @@ pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
 }
 
 /// `Lean.IR.mkIndexSet`.
+#[lean_obj::lean_export("Lean.IR.mkIndexSet")]
 pub fn mk_index_set(idx: Nat) -> TreeSet<Nat> {
     TreeSet::<Nat>::empty().insert(index_cmp, idx)
 }
@@ -492,6 +527,7 @@ type VarCheckArg<'a> = &'a VarId;
 type JpEntry = Prod<LArray<Param>, FnBody>;
 
 /// `Lean.IR.LocalContext.addLocal`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.addLocal")]
 pub fn local_context_add_local(ctx: LocalContext, x: VarId, t: IRType, v: Expr) -> LocalContext {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -505,6 +541,7 @@ pub fn local_context_add_local(ctx: LocalContext, x: VarId, t: IRType, v: Expr) 
 }
 
 /// `Lean.IR.LocalContext.addJP`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.addJP")]
 pub fn local_context_add_jp(
     ctx: LocalContext,
     j: JoinPointId,
@@ -532,16 +569,23 @@ pub fn local_context_add_param(ctx: LocalContext, p: &Param) -> LocalContext {
 }
 
 /// `Lean.IR.LocalContext.addParam` (owned parameter).
+#[lean_obj::lean_export("Lean.IR.LocalContext.addParam")]
 pub fn local_context_add_param_entry(ctx: LocalContext, p: Param) -> LocalContext {
     local_context_add_param(ctx, &p)
 }
 
 /// `Lean.IR.LocalContext.addParams`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.addParams", boxed)]
 pub fn local_context_add_params(ctx: LocalContext, ps: &LArray<Param>) -> LocalContext {
     ps.iter().fold(ctx, local_context_add_param)
 }
 
 /// `Lean.IR.LocalContext.isJP`.
+#[lean_obj::lean_export(
+    "Lean.IR.LocalContext.isJP",
+    boxed,
+    types(x1 = "&lean_types::lean::compiler::ir::basic::JoinPointId")
+)]
 pub fn local_context_is_jp(ctx: &LocalContext, j: JpCheckArg<'_>) -> bool {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -550,6 +594,7 @@ pub fn local_context_is_jp(ctx: &LocalContext, j: JpCheckArg<'_>) -> bool {
 }
 
 /// `Lean.IR.LocalContext.getJPBody`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.getJPBody", boxed)]
 pub fn local_context_get_jp_body(ctx: &LocalContext, j: &JoinPointId) -> LOption<FnBody> {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -562,6 +607,7 @@ pub fn local_context_get_jp_body(ctx: &LocalContext, j: &JoinPointId) -> LOption
 }
 
 /// `Lean.IR.LocalContext.getJPParams`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.getJPParams", boxed)]
 pub fn local_context_get_jp_params(ctx: &LocalContext, j: &JoinPointId) -> LOption<LArray<Param>> {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -581,6 +627,11 @@ fn var_entry<'a>(ctx: &'a LocalContext, x: &Nat) -> Option<&'a LocalContextEntry
 }
 
 /// `Lean.IR.LocalContext.isParam`.
+#[lean_obj::lean_export(
+    "Lean.IR.LocalContext.isParam",
+    boxed,
+    types(x1 = "&lean_types::lean::compiler::ir::basic::VarId")
+)]
 pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
     let idx: &Nat = var_idx(x);
     matches!(
@@ -590,6 +641,11 @@ pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
 }
 
 /// `Lean.IR.LocalContext.isLocalVar`.
+#[lean_obj::lean_export(
+    "Lean.IR.LocalContext.isLocalVar",
+    boxed,
+    types(x1 = "&lean_types::lean::compiler::ir::basic::VarId")
+)]
 pub fn local_context_is_local_var(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
     let idx: &Nat = var_idx(x);
     matches!(
@@ -599,6 +655,7 @@ pub fn local_context_is_local_var(ctx: &LocalContext, x: VarCheckArg<'_>) -> boo
 }
 
 /// `Lean.IR.LocalContext.eraseJoinPointDecl`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.eraseJoinPointDecl", boxed)]
 pub fn local_context_erase_join_point_decl(ctx: LocalContext, j: &JoinPointId) -> LocalContext {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -617,11 +674,13 @@ pub fn local_context_get_type_ref<'a>(ctx: &'a LocalContext, x: &VarId) -> Optio
 }
 
 /// `Lean.IR.LocalContext.getType`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.getType", boxed)]
 pub fn local_context_get_type(ctx: &LocalContext, x: &VarId) -> LOption<IRType> {
     LOption::from_option(local_context_get_type_ref(ctx, x).cloned())
 }
 
 /// `Lean.IR.LocalContext.getValue`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.getValue", boxed)]
 pub fn local_context_get_value(ctx: &LocalContext, x: &VarId) -> LOption<Expr> {
     LOption::from_option(match var_entry(ctx, var_idx(x)).map(|e| e.view()) {
         Some(LocalContextEntryView::LocalVar { a1, .. }) => Some(a1.clone()),
@@ -633,6 +692,7 @@ pub fn local_context_get_value(ctx: &LocalContext, x: &VarId) -> LOption<Expr> {
 pub type IndexRenaming = TreeMap<Nat, Nat>;
 
 /// `Lean.IR.VarId.alphaEqv`.
+#[lean_obj::lean_export("Lean.IR.VarId.alphaEqv", boxed)]
 pub fn var_id_alpha_eqv(rho: &IndexRenaming, v1: &VarId, v2: &VarId) -> bool {
     match rho.get(index_cmp, var_idx(v1)) {
         Some(v) => v == var_idx(v2),
@@ -641,6 +701,7 @@ pub fn var_id_alpha_eqv(rho: &IndexRenaming, v1: &VarId, v2: &VarId) -> bool {
 }
 
 /// `Lean.IR.Arg.alphaEqv`.
+#[lean_obj::lean_export("Lean.IR.Arg.alphaEqv", boxed)]
 pub fn arg_alpha_eqv(rho: &IndexRenaming, a1: &Arg, a2: &Arg) -> bool {
     match (a1.view(), a2.view()) {
         (ArgView::Var { id: v1 }, ArgView::Var { id: v2 }) => var_id_alpha_eqv(rho, v1, v2),
@@ -650,6 +711,7 @@ pub fn arg_alpha_eqv(rho: &IndexRenaming, a1: &Arg, a2: &Arg) -> bool {
 }
 
 /// `Lean.IR.args.alphaEqv`.
+#[lean_obj::lean_export("Lean.IR.args.alphaEqv", boxed)]
 pub fn args_alpha_eqv(rho: &IndexRenaming, args1: &LArray<Arg>, args2: &LArray<Arg>) -> bool {
     args1.len() == args2.len()
         && args1
@@ -659,6 +721,7 @@ pub fn args_alpha_eqv(rho: &IndexRenaming, args1: &LArray<Arg>, args2: &LArray<A
 }
 
 /// `Lean.IR.Expr.alphaEqv`.
+#[lean_obj::lean_export("Lean.IR.Expr.alphaEqv", boxed)]
 pub fn expr_alpha_eqv(rho: &IndexRenaming, e1: &Expr, e2: &Expr) -> bool {
     use ExprView as E;
     match (e1.view(), e2.view()) {
@@ -725,6 +788,7 @@ pub fn expr_alpha_eqv(rho: &IndexRenaming, e1: &Expr, e2: &Expr) -> bool {
 }
 
 /// `Lean.IR.addVarRename`.
+#[lean_obj::lean_export("Lean.IR.addVarRename")]
 pub fn add_var_rename(rho: IndexRenaming, x1: Nat, x2: Nat) -> IndexRenaming {
     if x1 == x2 {
         rho
@@ -748,6 +812,7 @@ pub fn add_param_rename(rho: IndexRenaming, p1: &Param, p2: &Param) -> Option<In
 }
 
 /// `Lean.IR.addParamRename` (owned parameters, Lean's `Option`).
+#[lean_obj::lean_export("Lean.IR.addParamRename")]
 pub fn add_param_rename_entry(rho: IndexRenaming, p1: Param, p2: Param) -> LOption<IndexRenaming> {
     LOption::from_option(add_param_rename(rho, &p1, &p2))
 }
@@ -769,6 +834,7 @@ pub fn add_params_rename(
 }
 
 /// `Lean.IR.addParamsRename` (Lean's `Option`).
+#[lean_obj::lean_export("Lean.IR.addParamsRename", boxed)]
 pub fn add_params_rename_entry(
     rho: IndexRenaming,
     ps1: &LArray<Param>,
@@ -993,11 +1059,13 @@ pub fn fn_body_alpha_eqv_ref(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> b
 }
 
 /// `Lean.IR.FnBody.alphaEqv`.
+#[lean_obj::lean_export("Lean.IR.FnBody.alphaEqv", boxed)]
 pub fn fn_body_alpha_eqv(rho: IndexRenaming, b1: FnBody, b2: FnBody) -> bool {
     fn_body_alpha_eqv_ref(&rho, &b1, &b2)
 }
 
 /// `Lean.IR.FnBody.beq`: alpha equivalence from the empty renaming.
+#[lean_obj::lean_export("Lean.IR.FnBody.beq", boxed)]
 pub fn fn_body_beq(b1: FnBody, b2: FnBody) -> bool {
     fn_body_alpha_eqv_ref(&IndexRenaming::empty(), &b1, &b2)
 }
@@ -1029,6 +1097,7 @@ static CTOR_BOOL_TRUE: lean_obj::LeanLazy<CtorInfo> = lean_obj::LeanLazy::new(||
 });
 
 /// `Lean.IR.mkIf`: `case x of Bool.false → e; Bool.true → t`.
+#[lean_obj::lean_export("Lean.IR.mkIf")]
 pub fn mk_if(x: VarId, t: FnBody, e: FnBody) -> FnBody {
     FnBody::case(
         BOOL.get().clone(),
@@ -1054,6 +1123,7 @@ pub fn get_unbox_op_name_str(t: &IRType) -> &'static str {
 }
 
 /// `Lean.IR.getUnboxOpName`.
+#[lean_obj::lean_export("Lean.IR.getUnboxOpName", boxed)]
 pub fn get_unbox_op_name(t: &IRType) -> LString {
     LString::new(get_unbox_op_name_str(t))
 }
@@ -1066,11 +1136,13 @@ fn _types(_: ExternAttrData, _: Name) {}
 // compiled original.
 
 /// `instance : ToString VarId := ⟨fun a => "x_" ++ toString a.idx⟩`: its function.
+#[lean_obj::lean_export("Lean.IR.instToStringVarId._lam_0")]
 pub fn inst_to_string_var_id_lam_0(idx: Obj) -> Obj {
     LString::new(&format!("x_{}", Nat::from_obj(idx))).into_obj()
 }
 
 /// `instance : ToString JoinPointId := ⟨fun a => "block_" ++ toString a.idx⟩`: its function.
+#[lean_obj::lean_export("Lean.IR.instToStringJoinPointId._lam_0")]
 pub fn inst_to_string_join_point_id_lam_0(idx: Obj) -> Obj {
     LString::new(&format!("block_{}", Nat::from_obj(idx))).into_obj()
 }
@@ -1097,22 +1169,23 @@ macro_rules! instance_globals {
 
 instance_globals! {
     /// `instToStringVarId`: its function as a closure.
-    inst_to_string_var_id = INST_TO_STRING_VAR_ID(inst_to_string_var_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instToStringVarId")] inst_to_string_var_id = INST_TO_STRING_VAR_ID(inst_to_string_var_id_pap);
     /// `instToStringJoinPointId`: its function as a closure.
-    inst_to_string_join_point_id = INST_TO_STRING_JOIN_POINT_ID(inst_to_string_join_point_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instToStringJoinPointId")] inst_to_string_join_point_id = INST_TO_STRING_JOIN_POINT_ID(inst_to_string_join_point_id_pap);
     /// `instance : AlphaEqv VarId := ⟨VarId.alphaEqv⟩`.
-    inst_alpha_eqv_var_id = INST_ALPHA_EQV_VAR_ID(inst_alpha_eqv_var_id_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvVarId")] inst_alpha_eqv_var_id = INST_ALPHA_EQV_VAR_ID(inst_alpha_eqv_var_id_pap);
     /// `instance : AlphaEqv Arg := ⟨Arg.alphaEqv⟩`.
-    inst_alpha_eqv_arg = INST_ALPHA_EQV_ARG(inst_alpha_eqv_arg_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArg")] inst_alpha_eqv_arg = INST_ALPHA_EQV_ARG(inst_alpha_eqv_arg_pap);
     /// `instance : AlphaEqv (Array Arg) := ⟨args.alphaEqv⟩`.
-    inst_alpha_eqv_array_arg = INST_ALPHA_EQV_ARRAY_ARG(inst_alpha_eqv_array_arg_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvArrayArg")] inst_alpha_eqv_array_arg = INST_ALPHA_EQV_ARRAY_ARG(inst_alpha_eqv_array_arg_pap);
     /// `instance : AlphaEqv Expr := ⟨Expr.alphaEqv⟩`.
-    inst_alpha_eqv_expr = INST_ALPHA_EQV_EXPR(inst_alpha_eqv_expr_pap);
+    #[lean_obj::lean_export("Lean.IR.instAlphaEqvExpr")] inst_alpha_eqv_expr = INST_ALPHA_EQV_EXPR(inst_alpha_eqv_expr_pap);
     /// `instance : BEq FnBody := ⟨FnBody.beq⟩`.
-    inst_beq_fn_body = INST_BEQ_FN_BODY(inst_beq_fn_body_pap);
+    #[lean_obj::lean_export("Lean.IR.instBEqFnBody")] inst_beq_fn_body = INST_BEQ_FN_BODY(inst_beq_fn_body_pap);
 }
 
 /// `abbrev FnBody.nil := FnBody.unreachable`.
+#[lean_obj::lean_export("Lean.IR.FnBody.nil")]
 pub fn fn_body_nil() -> FnBody {
     use lean_types::lean::compiler::ir::basic::FnBodyApi as _;
     FnBody::unreachable()

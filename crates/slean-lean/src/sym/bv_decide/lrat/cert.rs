@@ -160,6 +160,7 @@ pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Re
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `LratCert.load lratPath trimProofs`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.load", boxed)]
 pub fn entry_load(
     m: &mut CoreM<'_>,
     lrat_path: &FilePath,
@@ -169,6 +170,7 @@ pub fn entry_load(
 }
 
 /// `LratCert.ofFile lratPath trimProofs`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.ofFile", boxed)]
 pub fn entry_of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
     of_file(m, lrat_path, trim_proofs)
 }
@@ -347,6 +349,9 @@ mod to_expr {
 
 /// `instToExprIntAction._lam_0 instNat instInt instProd action`: `toExpr action` (the instances
 /// the compiled lambda captures are those the Rust builds inline).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0"
+)]
 pub fn entry_inst_to_expr_int_action_lam_0(
     _inst_nat: lean_obj::Obj,
     _inst_int: lean_obj::Obj,
@@ -361,6 +366,9 @@ lean_obj::import! {
 }
 
 /// `instToExprIntAction`: `⟨toExpr, toTypeExpr⟩`, its `toExpr` a closure of the exported lambda.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction"
+)]
 pub fn inst_to_expr_int_action() -> lean_obj::Obj {
     let unit = || lean_obj::Obj::boxed(0);
     let f = inst_to_expr_lam_pap(unit(), unit(), unit());
@@ -542,6 +550,7 @@ pub fn run_external(
 
 /// `runExternal cnf solver lratPath trimProofs timeout binaryProofs solverMode`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.runExternal", boxed, repr(x6 = u8))]
 pub fn entry_run_external(
     m: &mut CoreM<'_>,
     cnf: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>,

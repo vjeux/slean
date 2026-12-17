@@ -407,6 +407,11 @@ pub fn with_position_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PResul
 }
 
 /// `pushNone.parenthesizer`, `hygieneInfoNoAntiquot.parenthesizer`: `goLeft`.
+#[lean_obj::lean_export(
+    "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1",
+    via = "Lean.PrettyPrinter.ParenthesizerM",
+    boxed
+)]
 pub fn go_left_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<Obj> {
     go_left(m);
     unit()
@@ -927,10 +932,16 @@ pub mod entries2 {
     use super::*;
 
     /// `throwBacktrack`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.throwBacktrack", erased = [0], boxed, red_arg(void), red_arg_boxed)]
     pub fn throw_backtrack(_m: &mut ParenthesizerM<'_>) -> PResult<Obj> {
         super::throw_backtrack()
     }
     /// `maybeParenthesize`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.maybeParenthesize",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn maybe_parenthesize(
         m: &mut ParenthesizerM<'_>,
         cat: Name,
@@ -950,6 +961,11 @@ pub mod entries2 {
         )
     }
     /// `parenthesizeCategoryCore`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.parenthesizeCategoryCore",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn parenthesize_category_core(
         m: &mut ParenthesizerM<'_>,
         cat: Name,
@@ -958,6 +974,11 @@ pub mod entries2 {
         super::parenthesize_category_core(m, &cat, &prec)
     }
     /// `categoryParser.parenthesizer`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.categoryParser.parenthesizer",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn category_parser_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         cat: Name,
@@ -966,14 +987,29 @@ pub mod entries2 {
         super::category_parser_parenthesizer(m, &cat, &prec)
     }
     /// `term.parenthesizer`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.term.parenthesizer",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
         super::term_parenthesizer(m, &prec)
     }
     /// `tactic.parenthesizer`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn tactic_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
         super::tactic_parenthesizer(m, &prec)
     }
     /// `level.parenthesizer`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.level.parenthesizer",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn level_parenthesizer(m: &mut ParenthesizerM<'_>, prec: Nat) -> PResult<Obj> {
         super::level_parenthesizer(m, &prec)
     }
@@ -1057,10 +1093,12 @@ pub mod entries3 {
     use super::*;
 
     /// `checkKind`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.checkKind", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn check_kind(m: &mut ParenthesizerM<'_>, k: Name) -> PResult<Obj> {
         super::check_kind(m, &k)
     }
     /// `symbolNoAntiquot.parenthesizer`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.symbolNoAntiquot.parenthesizer", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn symbol_no_antiquot_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         sym: LString,
@@ -1068,6 +1106,7 @@ pub mod entries3 {
         super::symbol_no_antiquot_parenthesizer(m, sym)
     }
     /// `nonReservedSymbolNoAntiquot.parenthesizer`: `symbolNoAntiquot.parenthesizer`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.nonReservedSymbolNoAntiquot.parenthesizer", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn non_reserved_symbol_no_antiquot_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         sym: LString,
@@ -1075,6 +1114,7 @@ pub mod entries3 {
         super::symbol_no_antiquot_parenthesizer(m, sym)
     }
     /// `unicodeSymbolNoAntiquot.parenthesizer`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.unicodeSymbolNoAntiquot.parenthesizer", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn unicode_symbol_no_antiquot_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         sym: LString,
@@ -1157,6 +1197,7 @@ pub mod entries4 {
     use super::*;
 
     /// `parenthesize`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesize", boxed)]
     pub fn parenthesize(
         m: &mut lean_types::monad::CoreM<'_>,
         parenthesizer: Obj,
@@ -1189,6 +1230,7 @@ pub mod entries5 {
     use super::*;
 
     /// `parenthesizeCategory`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeCategory", boxed)]
     pub fn parenthesize_category(
         m: &mut lean_types::monad::CoreM<'_>,
         cat: Name,
@@ -1197,10 +1239,12 @@ pub mod entries5 {
         super::parenthesize_category(m, cat, stx)
     }
     /// `parenthesizeTerm`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeTerm", boxed)]
     pub fn parenthesize_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> PResult<Syntax> {
         super::parenthesize_category(m, name_of(&["term"]), stx)
     }
     /// `parenthesizeTactic`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeTactic", boxed)]
     pub fn parenthesize_tactic(
         m: &mut lean_types::monad::CoreM<'_>,
         stx: Syntax,
@@ -1208,6 +1252,7 @@ pub mod entries5 {
         super::parenthesize_category(m, name_of(&["tactic"]), stx)
     }
     /// `parenthesizeCommand`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeCommand", boxed)]
     pub fn parenthesize_command(
         m: &mut lean_types::monad::CoreM<'_>,
         stx: Syntax,
@@ -1235,6 +1280,7 @@ pub mod entries6 {
     use super::*;
 
     /// `Parenthesizer.registerAlias`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.registerAlias", io, boxed)]
     pub fn register_alias(
         alias_name: Name,
         v: lean_types::lean::parser::extension::AliasValue<Obj>,
@@ -1249,6 +1295,7 @@ pub mod entries_or_else {
     use super::*;
 
     /// `ParenthesizerM.orElse p₁ p₂`: `p₂ ()` from `p₁`'s initial state when `p₁` backtracks.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.ParenthesizerM.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn parenthesizer_m_or_else(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PResult<Obj> {
         or_else(
             m,
@@ -1271,11 +1318,13 @@ pub mod entries_or_else {
 
     /// `instOrElseParenthesizerM`: `⟨ParenthesizerM.orElse⟩` (one closure for every result type,
     /// built once, spec 002 FR16).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseParenthesizerM", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_or_else_parenthesizer_m() -> Obj {
         INST_OR_ELSE.get().clone()
     }
 
     /// `liftCoreM x`: the `CoreM` action run on the parenthesizer's core context and state.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.liftCoreM", erased = [0], boxed, red_arg(x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn lift_core_m(m: &mut ParenthesizerM<'_>, x: Obj) -> PResult<Obj> {
         Closure::cast_ref(&x)
             .call(m.inner_mut().inner_mut(), Vec::new())
@@ -1293,6 +1342,7 @@ pub mod entries_quotation {
 
     /// `withFreshMacroScope := fun x => x` (`instMonadQuotationParenthesizerM._lam_0`): `x` run on
     /// the parenthesizer's context, state ref and core context and state (an `EST.Out` back).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadQuotationParenthesizerM._lam_0", erased = [0], world, boxed)]
     pub fn with_fresh_macro_scope(
         x: Obj,
         ctx: &Obj,
@@ -1362,6 +1412,7 @@ pub mod entries_quotation {
     });
 
     /// `instMonadQuotationParenthesizerM`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instMonadQuotationParenthesizerM")]
     pub fn inst_monad_quotation_parenthesizer_m() -> Obj {
         INSTANCE.get().clone()
     }

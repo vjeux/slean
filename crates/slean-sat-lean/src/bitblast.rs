@@ -338,6 +338,7 @@ type CertArg<'a> = LString;
 /// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
 /// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyBVExpr", boxed)]
 pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
     let cert_ref: &LString = &cert;
     verify_flat(&bv, cert_ref)

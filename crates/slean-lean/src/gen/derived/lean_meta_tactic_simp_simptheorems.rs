@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprOrigin_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprOrigin`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprOrigin")]
 pub fn lean_meta_inst_repr_origin() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::simp::simp_theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_origin_closure()))

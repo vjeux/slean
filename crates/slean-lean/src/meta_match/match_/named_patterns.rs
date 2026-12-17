@@ -55,18 +55,22 @@ pub fn named_pattern_name() -> &'static Name {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.mkNamedPattern", boxed)]
     pub fn mk_named_pattern(m: &mut MetaM<'_>, x: Expr, h: Expr, p: Expr) -> R<Expr> {
         super::mk_named_pattern(m, x, h, p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isNamedPattern", boxed)]
     pub fn is_named_pattern(e: &Expr) -> bool {
         super::is_named_pattern(e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isNamedPattern?", boxed)]
     pub fn is_named_pattern_q(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_named_pattern_q(e))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.unfoldNamedPattern", boxed)]
     pub fn unfold_named_pattern(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::unfold_named_pattern(m, &e)
     }

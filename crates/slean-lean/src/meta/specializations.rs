@@ -28,6 +28,16 @@ fn eio_error(e: Obj) -> Obj {
 
 /// `addMessageContextFull msg` in `MetaM` (Lean/Meta/Basic.lean): the message with the
 /// environment, metavariable context, local context and options.
+#[lean_obj::lean_export(
+    "Lean.addMessageContextFull._at_.Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0.spec_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.MVarId.applyN.spec_1.spec_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn add_message_context_full(m: &mut MetaM<'_>, msg: Obj) -> MetaResult<Obj> {
     Ok(m.add_message_context(MessageData::from_obj(msg))?
         .into_obj())
@@ -35,18 +45,43 @@ pub fn add_message_context_full(m: &mut MetaM<'_>, msg: Obj) -> MetaResult<Obj> 
 
 /// `throwError msg` in `MetaM` (Lean/Exception.lean): the message given its full context, at the
 /// current reference.
+#[lean_obj::lean_export(
+    "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_3.spec_6._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_0.spec_0._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn throw_error(m: &mut MetaM<'_>, msg: Obj) -> MetaResult<Obj> {
     crate::meta::synth_instance::throw_error(m, MessageData::from_obj(msg))
 }
 
 /// `getConstInfo constName` in `MetaM` (Lean/MonadEnv.lean): the constant, else the
 /// unknown-constant error.
+#[lean_obj::lean_export(
+    "Lean.getConstInfo._at_.Lean.Meta.mkSimpEntryOfDeclToUnfold.spec_2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn get_const_info(m: &mut MetaM<'_>, n: Obj) -> MetaResult<Obj> {
     Ok(crate::core::rt::monad_env::get_const_info(m, Name::from_obj(n))?.into_obj())
 }
 
 /// `forallTelescopeReducing type k whnfType cleanupAnnotations` in `MetaM` (Lean/Meta/Basic.lean):
 /// `k` (a `MetaM` closure) on the telescope's free variables and body.
+#[lean_obj::lean_export(
+    "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn forall_telescope_reducing(
     m: &mut MetaM<'_>,
     ty: Obj,
@@ -71,6 +106,11 @@ pub fn forall_telescope_reducing(
 
 /// `withNewMCtxDepth k allowLevelAssignments` in `MetaM` (Lean/Meta/Basic.lean): `k` (a `MetaM`
 /// action) one metavariable depth deeper.
+#[lean_obj::lean_export(
+    "Lean.Meta.withNewMCtxDepth._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_2._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn with_new_mctx_depth(
     m: &mut MetaM<'_>,
     k: Obj,
@@ -86,6 +126,11 @@ pub fn with_new_mctx_depth(
 /// `addTraceNode oldTraces data ref msg` in `MetaM` (private in Lean/Util/Trace.lean): the traces
 /// since `oldTraces` become the children of a `trace` node of `msg`, given the message context,
 /// and the node, at `ref`, follows `oldTraces`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.addTraceNode._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_4._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn add_trace_node(m: &mut MetaM<'_>, old: Obj, data: Obj, r: Obj, msg: Obj) -> MetaResult<Obj> {
     crate::core::rt::trace::add_trace_node(
         m,
@@ -100,6 +145,11 @@ pub fn add_trace_node(m: &mut MetaM<'_>, old: Obj, data: Obj, r: Obj, msg: Obj) 
 /// `instantiateMVars e` at `MetaM`'s metavariable context, as specializations that kept only the
 /// `Meta.State` reference take it (Lean/MetavarContext.lean: `e` itself without metavariables,
 /// else `instantiateMVarsCore` and the context it leaves).
+#[lean_obj::lean_export(
+    "Lean.instantiateMVars._at_.Lean.Meta.Simp.dischargeEqnThmHypothesis?.spec_1._redArg",
+    world,
+    boxed
+)]
 pub fn instantiate_mvars_by_state_ref(e: Obj, state: &Obj) -> Obj {
     #[allow(unused_imports)]
     use crate::core::rt::views::*;
@@ -118,6 +168,11 @@ pub fn instantiate_mvars_by_state_ref(e: Obj, state: &Obj) -> Obj {
 /// `mvarId.assign val` at `MetaM`'s metavariable context, as specializations that kept only the
 /// `Meta.State` reference take it (Lean/MetavarContext.lean: the assignment added to
 /// `eAssignment`).
+#[lean_obj::lean_export(
+    "Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1._redArg",
+    world,
+    boxed
+)]
 pub fn mvar_id_assign_by_state_ref(mvar_id: Obj, val: Obj, state: &Obj) -> Obj {
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_types::lean::meta::basic::{State, StateApi as _};
@@ -136,6 +191,11 @@ pub fn mvar_id_assign_by_state_ref(mvar_id: Obj, val: Obj, state: &Obj) -> Obj {
 
 /// `getResetTraces` as specializations that kept only the `Core.State` reference take it
 /// (private in Lean/Util/Trace.lean): the traces so far, the state's emptied.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg",
+    world,
+    boxed
+)]
 pub fn get_reset_traces_by_state_ref(state: &Obj) -> Obj {
     use lean_types::lean::core_m::{State, StateApi as _};
     use lean_types::lean::util::trace::TraceStateApi as _;
@@ -149,6 +209,11 @@ pub fn get_reset_traces_by_state_ref(state: &Obj) -> Obj {
 
 /// `MonadExcept.ofExcept x` in an `EIO Exception` monad (Init/Prelude.lean: `pure a` for
 /// `.ok a`, `throw e` for `.error e`; `Except.error` is constructor 0).
+#[lean_obj::lean_export(
+    "MonadExcept.ofExcept._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_5._redArg",
+    world,
+    boxed
+)]
 pub fn monad_except_of_except(x: Obj) -> Obj {
     let c = x.ctor().expect("an Except");
     let v = c.field(0).clone();

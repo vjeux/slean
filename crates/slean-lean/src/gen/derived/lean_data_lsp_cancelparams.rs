@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Lsp.instBEqCancelParams.beq`.
+#[lean_obj::lean_export("Lean.Lsp.instBEqCancelParams.beq", boxed)]
 pub fn lean_lsp_inst_beq_cancel_params_beq(a: &lean_types::lean::data::lsp::cancel_params::CancelParams,
         b: &lean_types::lean::data::lsp::cancel_params::CancelParams) -> bool {
     BEq::beq(a, b)
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqCancelParams_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqCancelParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqCancelParams")]
 pub fn lean_lsp_inst_beq_cancel_params() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::cancel_params::CancelParams> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_cancel_params_closure()))
 }
 /// `Lean.Lsp.instFromJsonCancelParams.fromJson`.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonCancelParams.fromJson")]
 pub fn lean_lsp_inst_from_json_cancel_params_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::lean::data::lsp::cancel_params::CancelParams> {
@@ -33,20 +36,24 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCancelParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonCancelParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonCancelParams")]
 pub fn lean_lsp_inst_from_json_cancel_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::cancel_params::CancelParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_cancel_params_closure()))
 }
 /// `Lean.Lsp.instInhabitedCancelParams.default`.
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedCancelParams.default")]
 pub fn lean_lsp_inst_inhabited_cancel_params_default() -> lean_types::lean::data::lsp::cancel_params::CancelParams {
     <lean_types::lean::data::lsp::cancel_params::CancelParams as Inhabited>::default_value()
 }
 /// `Lean.Lsp.instInhabitedCancelParams`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedCancelParams")]
 pub fn lean_lsp_inst_inhabited_cancel_params() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::cancel_params::CancelParams> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(
         <lean_types::lean::data::lsp::cancel_params::CancelParams as Inhabited>::default_value())
 }
 /// `Lean.Lsp.instToJsonCancelParams.toJson`.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonCancelParams.toJson")]
 pub fn lean_lsp_inst_to_json_cancel_params_to_json(
         x: lean_types::lean::data::lsp::cancel_params::CancelParams) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
@@ -56,6 +63,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCancelParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonCancelParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonCancelParams")]
 pub fn lean_lsp_inst_to_json_cancel_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::cancel_params::CancelParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_cancel_params_closure()))

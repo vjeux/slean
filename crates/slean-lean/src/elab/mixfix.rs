@@ -230,6 +230,7 @@ pub mod entries {
     use super::*;
 
     /// `expandMixfix` (a `Macro`).
+    #[lean_obj::lean_export("Lean.Elab.Command.expandMixfix", boxed)]
     pub fn expand_mixfix(
         stx: Syntax,
         ctx: &Context,

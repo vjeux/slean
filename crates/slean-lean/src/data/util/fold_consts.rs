@@ -177,6 +177,7 @@ pub fn constants(e: &Expr) -> Vec<Name> {
 }
 
 /// `Expr.foldConsts e init f`: `f c acc` for each constant `c`, in order.
+#[lean_obj::lean_export("Lean.Expr.FoldConstsImpl.foldUnsafe", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_consts(e: Expr, init: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     constants(&e)
@@ -184,10 +185,12 @@ pub fn fold_consts(e: Expr, init: Obj, f: Obj) -> Obj {
         .fold(init, |acc, c| f.apply2(c.into_obj(), acc))
 }
 /// `Expr.getUsedConstants e`.
+#[lean_obj::lean_export("Lean.Expr.getUsedConstants")]
 pub fn get_used_constants(e: Expr) -> LArray<Name> {
     LArray::from_vec(constants(&e))
 }
 /// `Expr.getUsedConstantsAsSet e`.
+#[lean_obj::lean_export("Lean.Expr.getUsedConstantsAsSet")]
 pub fn get_used_constants_as_set(e: Expr) -> TreeSet<Name> {
     constants(&e)
         .into_iter()
@@ -197,6 +200,7 @@ pub fn get_used_constants_as_set(e: Expr) -> TreeSet<Name> {
 /// `FoldConstsImpl.fold f e acc : FoldM α` (`StateM State`, src/Lean/Util/FoldConsts.lean): `f`
 /// applied to each constant of `e` not yet in `visitedConsts`, each subterm visited once by
 /// address (`visited`), depth first; the state threaded through and returned.
+#[lean_obj::lean_export("Lean.Expr.FoldConstsImpl.fold", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn fold_impl(
     f: Obj,
     e: Expr,
@@ -282,6 +286,7 @@ pub fn fold_impl(
 /// `ConstantInfo.getUsedConstantsAsSet c` (src/Lean/Util/FoldConsts.lean): the constants of the
 /// type, appended with those of the value (opaque values too), else an inductive's constructors,
 /// a constructor's own name or a recursor's `all`.
+#[lean_obj::lean_export("Lean.ConstantInfo.getUsedConstantsAsSet")]
 pub fn constant_info_get_used_constants_as_set(
     c: lean_types::lean::declaration::ConstantInfo,
 ) -> TreeSet<Name> {

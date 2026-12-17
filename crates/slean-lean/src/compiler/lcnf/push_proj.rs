@@ -108,6 +108,10 @@ fn push_projs(m: &mut CompilerM<'_>, c: Cases, decls: Vec<CodeDecl>) -> Res<Code
 }
 
 /// `Lean.Compiler.LCNF.Cases.pushProjs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs",
+    boxed
+)]
 pub fn cases_push_projs(m: &mut CompilerM<'_>, c: Cases, decls: LArray<CodeDecl>) -> Res<Code> {
     push_projs(m, c, decls.iter().cloned().collect())
 }
@@ -212,11 +216,19 @@ fn push_proj_go(m: &mut CompilerM<'_>, mut c: Code, mut decls: Vec<CodeDecl>) ->
 }
 
 /// `Lean.Compiler.LCNF.Code.pushProj`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj",
+    boxed
+)]
 pub fn code_push_proj(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
     push_proj_go(m, code, Vec::new())
 }
 
 /// `Lean.Compiler.LCNF.Decl.pushProj`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Decl.pushProj",
+    boxed
+)]
 pub fn decl_push_proj(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     // `DeclValue.mapCodeM`: a new `.code`, an extern value itself.
     let value = match decl.value().view() {
@@ -239,6 +251,10 @@ pub fn decl_push_proj(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `Cases.pushProjs.go`'s C entry signature (Lean's `go` runs in `CompilerM` but calls none of
 /// it).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Cases.pushProjs.go",
+    boxed
+)]
 pub fn entry_cases_push_projs_go(
     _m: &mut CompilerM<'_>,
     decls: LArray<CodeDecl>,
@@ -258,6 +274,10 @@ pub fn entry_cases_push_projs_go(
 }
 
 /// `Code.pushProj.go`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PushProj.0.Lean.Compiler.LCNF.Code.pushProj.go",
+    boxed
+)]
 pub fn entry_code_push_proj_go(
     m: &mut CompilerM<'_>,
     c: Code,
@@ -271,6 +291,7 @@ lean_obj::import! {
 }
 
 /// `pushProj occurrence`: the per-declaration pass of the impure phase running `Decl.pushProj`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.pushProj")]
 pub fn push_proj(
     occurrence: lean_obj::Nat,
 ) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {

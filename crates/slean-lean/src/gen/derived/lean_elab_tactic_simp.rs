@@ -13,12 +13,17 @@ lean_obj::import! {
     pap fn lean_elab_tactic_inst_beq_simp_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instBEqSimpKind_beq___boxed" / 2;
 }
 /// `Lean.Elab.Tactic.instBEqSimpKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Tactic.instBEqSimpKind")]
 pub fn lean_elab_tactic_inst_beq_simp_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::tactic::simp::SimpKind>>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_inst_beq_simp_kind_closure()))
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.DSimp.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -31,6 +36,10 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -43,6 +52,10 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_e
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.ConfigCtx` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_ctx_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -54,6 +67,12 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_c
     ).map(lean_obj::Value::from_obj)
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore._redArg._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_elab_dsimp_config_core_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,
@@ -72,6 +91,12 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_elab_dsimp_config_core_
     x_11
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux._redArg._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_elab_simp_config_aux_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value>(x_1: A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,
@@ -90,6 +115,12 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_elab_simp_config_aux_re
     x_11
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,
@@ -695,6 +726,12 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_e
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_ctx_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {
@@ -769,6 +806,12 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_c
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {
@@ -1103,6 +1146,10 @@ pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_0.spec_0.spec_2.spec_7`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_0.spec_0.spec_2.spec_7",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_lean_elab_add_macro_stack_at_lean_throw_error_at_lean_throw_error_at_at_private_lean_elab_tactic_simp_0_lean_elab_tactic_elab_simp_config_aux_eval_config_item_spec_0_spec_0_spec_2_spec_7<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

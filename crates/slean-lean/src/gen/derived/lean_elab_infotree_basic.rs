@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Elab.LinterInfoGroup`.
+#[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7")]
 pub fn lean_elab_inst_impl_lean_elab_info_tree_basic_357578575_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

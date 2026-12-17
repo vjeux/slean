@@ -11,11 +11,13 @@ use lean_types::prelude::*;
 use slean_init::core_data::init::prelude::syntax_is_missing as is_missing;
 
 /// `WhereFinallyView.none := { ref := .missing, tactic := ⟨.missing⟩ }`
+#[lean_obj::lean_export("Lean.Elab.WhereFinallyView.none")]
 pub fn none() -> WhereFinallyView {
     WhereFinallyView::mk(Syntax::missing(), TSyntax::mk(Syntax::missing()))
 }
 
 /// `WhereFinallyView.isNone o := o.ref.isMissing && o.tactic.raw.isMissing`
+#[lean_obj::lean_export("Lean.Elab.WhereFinallyView.isNone", boxed)]
 pub fn is_none(o: &WhereFinallyView) -> bool {
     slean_init::core_data::init::prelude::syntax_is_missing(o.r#ref())
         && slean_init::core_data::init::prelude::syntax_is_missing(o.tactic().raw())
@@ -41,6 +43,7 @@ fn pure_view(to_pure: &Obj, where_finally: &Syntax) -> Obj {
 /// `mkWhereFinallyView stx` at any monad (`[Monad m] [MonadError m]`): the view of the `finally`
 /// section of a `whereDecls` (missing when there is none), failing on named sub-sections; the
 /// binds compiled Lean runs (`throwErrorAt stx msg >>= fun _ => pure view` then).
+#[lean_obj::lean_export("Lean.Elab.mkWhereFinallyView", erased = [0], red_arg(x1, x2, x3))]
 pub fn mk_where_finally_view(
     monad: lean_types::init::prelude::Monad<Obj>,
     error: MonadError<Obj>,

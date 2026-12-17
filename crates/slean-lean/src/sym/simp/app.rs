@@ -981,6 +981,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkCongr e f a fr ar h`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkCongr", erased = [5], boxed, red_arg(x0, x1, x2, x3, x4, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_congr(
     s: &mut SymM<'_>,
     e: Expr,
@@ -993,6 +994,7 @@ pub fn entry_mk_congr(
 }
 
 /// `mkCongrArg e f a ar h`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkCongrArg", erased = [4], boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_congr_arg(
     s: &mut SymM<'_>,
     e: Expr,
@@ -1005,6 +1007,7 @@ pub fn entry_mk_congr_arg(
 
 /// `mkCongrFun e f a f' hf h done contextDependent`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun", erased = [5], boxed, red_arg(x0, x1, x2, x3, x4, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_congr_fun(
     s: &mut SymM<'_>,
     e: Expr,
@@ -1019,16 +1022,25 @@ pub fn entry_mk_congr_fun(
 }
 
 /// `whnfToForall type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.whnfToForall",
+    boxed
+)]
 pub fn entry_whnf_to_forall(s: &mut SymM<'_>, ty: Expr) -> Res<Expr> {
     whnf_to_forall(s, &ty)
 }
 
 /// `getFnType e n`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.getFnType",
+    boxed
+)]
 pub fn entry_get_fn_type(s: &mut SymM<'_>, e: Expr, n: &Nat) -> Res<Expr> {
     get_fn_type(s, &e, nat_usize(n))
 }
 
 /// `simpFixedPrefix e prefixSize suffixSize`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpFixedPrefix", boxed)]
 pub fn entry_simp_fixed_prefix(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -1039,6 +1051,7 @@ pub fn entry_simp_fixed_prefix(
 }
 
 /// `simpInterlaced e rewritable`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpInterlaced", boxed)]
 pub fn entry_simp_interlaced(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -1048,16 +1061,22 @@ pub fn entry_simp_interlaced(
 }
 
 /// `simpUsingCongrThm e thm`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm",
+    boxed
+)]
 pub fn entry_simp_using_congr_thm(d: &mut SimpM<'_>, e: Expr, thm: CongrTheorem) -> Res<SResult> {
     simp_using_congr_thm(d, &e, &thm)
 }
 
 /// `simpAppArgs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpAppArgs", boxed)]
 pub fn entry_simp_app_args(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_app_args(d, &e)
 }
 
 /// `simpAppArgRange e start stop`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpAppArgRange", boxed)]
 pub fn entry_simp_app_arg_range(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -1075,6 +1094,7 @@ fn arg_count(n: &lean_obj::Nat) -> usize {
 }
 
 /// `simpOverApplied e numArgs simpFn` for a compiled `simpFn`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpOverApplied", boxed)]
 pub fn entry_simp_over_applied(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -1088,6 +1108,7 @@ pub fn entry_simp_over_applied(
 }
 
 /// `propagateOverApplied e numArgs simpFn` for a compiled `simpFn`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.propagateOverApplied", boxed)]
 pub fn entry_propagate_over_applied(
     d: &mut SimpM<'_>,
     e: Expr,

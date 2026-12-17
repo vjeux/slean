@@ -27,6 +27,7 @@ type Res<T> = Result<T, Exception>;
 type Overrides = PersistentHashMap<Expr, Expr>;
 
 /// `getBuiltinInstance? type`: core's instance for `type` (`HAdd Int Int Int`, ...).
+#[lean_obj::lean_export("Lean.Meta.Sym.getBuiltinInstance?", boxed)]
 pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
     // spec 036 FR4: v4.37 adds parametric numeral and decidability instances: its compiled
     // original there.
@@ -57,6 +58,7 @@ fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
 /// `synthInstanceMeta? type`, under `profileitM Exception "sym typeclass inference"` (decl
 /// `type.getAppFn.constName?.getD .anonymous`) when the profiler is on.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Sym.synthInstanceMeta?", boxed)]
 pub fn synth_instance_meta_q(m: &mut MetaM<'_>, ty: Expr) -> Res<LOption<Expr>> {
     // spec 036 FR4: v4.37's `synthInstanceMeta?` (builtin algebraic instances of `Int`/`Nat`/
     // `Prop`, `IsCharP`/`PowIdentity` queries) is held there: its compiled original.
@@ -77,6 +79,7 @@ pub fn synth_instance_meta_q(m: &mut MetaM<'_>, ty: Expr) -> Res<LOption<Expr>> 
 }
 
 /// `registerInstance type inst`: `inst` is the instance `synthInstance?` returns for `type`.
+#[lean_obj::lean_export("Lean.Meta.Sym.registerInstance", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn register_instance(s: &mut SymM<'_>, ty: Expr, inst: Expr) -> Res<()> {
     s.state().update(|st| {
         let m = Overrides::from_obj(st.instance_overrides().clone()).insert(ty, inst);
@@ -86,6 +89,7 @@ pub fn register_instance(s: &mut SymM<'_>, ty: Expr, inst: Expr) -> Res<()> {
 }
 
 /// `synthInstance? type`: the registered instance, else [`synth_instance_meta_q`].
+#[lean_obj::lean_export("Lean.Meta.Sym.synthInstance?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn synth_instance_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Expr>> {
     if let Some(inst) = s.with_state(|st| {
         Overrides::cast_ref(st.instance_overrides())
@@ -98,6 +102,7 @@ pub fn synth_instance_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Expr>> {
 }
 
 /// `synthInstance type`: an error when there is no instance.
+#[lean_obj::lean_export("Lean.Meta.Sym.synthInstance", boxed)]
 pub fn synth_instance(s: &mut SymM<'_>, ty: Expr) -> Res<Expr> {
     match synth_instance_q(s, ty.clone())?.get() {
         Some(inst) => Ok(inst.clone()),
@@ -115,6 +120,7 @@ pub fn synth_instance(s: &mut SymM<'_>, ty: Expr) -> Res<Expr> {
 
 /// `synthInstanceAndAssign x type`: `isDefEq x val` for the instance `val` of `type`, `false`
 /// when there is none.
+#[lean_obj::lean_export("Lean.Meta.Sym.synthInstanceAndAssign", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn synth_instance_and_assign(s: &mut SymM<'_>, x: Expr, ty: Expr) -> Res<bool> {
     let Some(val) = synth_instance_q(s, ty)?.get().cloned() else {
         return Ok(false);
@@ -124,6 +130,7 @@ pub fn synth_instance_and_assign(s: &mut SymM<'_>, x: Expr, ty: Expr) -> Res<boo
 
 /// `builtinInsts` (private): core's instances of `Nat` and `Int` arithmetic and order, keyed by
 /// their class applications (`Std.HashMap.ofList`, inserted in order).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts")]
 pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr> {
     use lean_types::lean::level::{Level, LevelApi};
     let nat = || crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();

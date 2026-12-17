@@ -35,36 +35,66 @@ fn empty_name_map() -> Obj {
 
 /// `builtin_initialize builtinDocRoles : IO.Ref (NameMap (Array (Name × DocRoleExpander))) ←
 /// IO.mkRef {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3866164309._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_doc_roles() -> Result<Obj, IoError> {
     mk_ref(empty_name_map())
 }
 
 /// `builtin_initialize builtinDocCodeBlocks : IO.Ref (NameMap (Array (Name ×
 /// DocCodeBlockExpander))) ← IO.mkRef {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.288960067._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_doc_code_blocks() -> Result<Obj, IoError> {
     mk_ref(empty_name_map())
 }
 
 /// `builtin_initialize builtinDocDirectives : IO.Ref (NameMap (Array (Name ×
 /// DocDirectiveExpander))) ← IO.mkRef {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.966400761._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_doc_directives() -> Result<Obj, IoError> {
     mk_ref(empty_name_map())
 }
 
 /// `builtin_initialize builtinDocCommands : IO.Ref (NameMap (Array (Name × DocCommandExpander)))
 /// ← IO.mkRef {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1692624857._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_doc_commands() -> Result<Obj, IoError> {
     mk_ref(empty_name_map())
 }
 
 /// `builtin_initialize builtinCodeSuggestions : IO.Ref (Array (Name × CodeSuggester)) ← IO.mkRef
 /// #[]`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3328340222._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_code_suggestions() -> Result<Obj, IoError> {
     mk_ref(LArray::<Obj>::new().into_obj())
 }
 
 /// `builtin_initialize builtinCodeBlockSuggestions : IO.Ref (Array (Name × CodeBlockSuggester)) ←
 /// IO.mkRef #[]`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4070225551._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_code_block_suggestions() -> Result<Obj, IoError> {
     mk_ref(LArray::<Obj>::new().into_obj())
 }
@@ -109,6 +139,11 @@ fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Re
 /// `builtin_initialize codeSuggestionExt : SimpleScopedEnvExtension Name NameSet ←
 /// registerSimpleScopedEnvExtension { addEntry := fun xs suggester => xs.insert suggester, initial
 /// := {} }`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_suggestion_ext() -> Result<Obj, IoError> {
     let initial = crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
@@ -123,6 +158,11 @@ pub fn init_fn_code_suggestion_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize codeBlockSuggestionExt`: as `codeSuggestionExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4042854543._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_block_suggestion_ext() -> Result<Obj, IoError> {
     let initial = crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
@@ -139,6 +179,11 @@ pub fn init_fn_code_block_suggestion_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize docRoleExt : SimpleScopedEnvExtension (Name × Name) (NameMap (Array Name))
 /// ← registerSimpleScopedEnvExtension { addEntry := fun xs (roleName, expander) => xs.alter
 /// roleName fun v? => v?.getD #[] |>.push expander, initial := {} }`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_role_ext() -> Result<Obj, IoError> {
     register(
         "docRoleExt",
@@ -149,6 +194,11 @@ pub fn init_fn_doc_role_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize docCodeBlockExt`: as `docRoleExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4181173906._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_code_block_ext() -> Result<Obj, IoError> {
     register(
         "docCodeBlockExt",
@@ -159,6 +209,11 @@ pub fn init_fn_doc_code_block_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize docDirectiveExt`: as `docRoleExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1381276721._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_directive_ext() -> Result<Obj, IoError> {
     register(
         "docDirectiveExt",
@@ -169,6 +224,11 @@ pub fn init_fn_doc_directive_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize docCommandExt`: as `docRoleExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3145482433._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_command_ext() -> Result<Obj, IoError> {
     register(
         "docCommandExt",
@@ -193,12 +253,20 @@ pub mod init_lams {
 
     /// `initFn._lam_0` (`codeSuggestionExt`'s, shared by `codeBlockSuggestionExt`): the default
     /// `exportEntry?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+        boxed
+    )]
     pub fn export_entry_set_lam_0(_level: &Obj, e: Obj) -> Obj {
         export_all(e)
     }
 
     /// `initFn._lam_1` (`codeSuggestionExt`'s, shared by all six): the default `finalizeImport`,
     /// `id`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+        boxed
+    )]
     pub fn finalize_import_lam_1(s: &Obj) -> Obj {
         s.clone()
     }
@@ -206,6 +274,9 @@ pub mod init_lams {
     /// `initFn._lam_0` (`docRoleExt`'s, shared by the code block, directive and command
     /// extensions): `fun xs (roleName, expander) => xs.alter roleName fun v? => v?.getD #[] |>.push
     /// expander`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2"
+    )]
     pub fn add_entry_map_lam_0(xs: Obj, p: Obj) -> Obj {
         use crate::data::data::name_map::basic::{name_map_find_q, name_map_insert};
         let c = p.ctor().expect("a pair");
@@ -220,6 +291,10 @@ pub mod init_lams {
 
     /// `initFn._lam_1` (`docRoleExt`'s, shared by the code block, directive and command
     /// extensions): the default `exportEntry?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2",
+        boxed
+    )]
     pub fn export_entry_map_lam_1(_level: &Obj, e: Obj) -> Obj {
         export_all(e)
     }

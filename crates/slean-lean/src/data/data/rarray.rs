@@ -26,6 +26,7 @@ fn go_nat(f: &Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
     }
 }
 /// `RArray.ofFn f h` (`0 < n`).
+#[lean_obj::lean_export("Lean.RArray.ofFn", erased = [0, 3], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
     let f = Closure::from_obj(f);
     match n.to_u64().and_then(|n| usize::try_from(n).ok()) {
@@ -34,6 +35,7 @@ pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
     }
 }
 /// `RArray.ofArray xs h` (`0 < xs.size`): `ofFn (xs[·]) h`.
+#[lean_obj::lean_export("Lean.RArray.ofArray", erased = [0, 2], red_arg(x1))]
 pub fn of_array(xs: LArray<Obj>) -> RArray<Obj> {
     go(&|i| xs.get(i).cloned().expect("in bounds"), 0, xs.len())
 }
@@ -50,6 +52,7 @@ fn rarray_name(s: &str) -> lean_types::init::prelude::Name {
 
 /// `RArray.toExpr ty f a`: `RArray.leaf`/`RArray.branch` at `ty`'s decremented universe, with
 /// `f` applied to the leaves.
+#[lean_obj::lean_export("Lean.RArray.toExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn to_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: lean_types::lean::expr::Expr,
@@ -108,6 +111,7 @@ pub mod exports {
     use super::*;
 
     /// `RArray.ofFn.go f lb ub`: a leaf when `lb + 1 = ub`, else split at the midpoint.
+    #[lean_obj::lean_export("_private.Lean.Data.RArray.0.Lean.RArray.ofFn.go", erased = [0, 5, 6], boxed, red_arg(x2, x3, x4 borrowed), red_arg_boxed)]
     pub fn of_fn_go(_n: &Nat, f: Obj, lb: Nat, ub: &Nat) -> RArray<Obj> {
         let f = Closure::from_obj(f);
         let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
@@ -119,6 +123,7 @@ pub mod exports {
     }
 
     /// `RArray.toExpr.go ty f leaf branch a` (`MetaM`, pure).
+    #[lean_obj::lean_export("_private.Lean.Data.RArray.0.Lean.RArray.toExpr.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, void), red_arg_boxed)]
     pub fn to_expr_go(
         _m: &mut lean_types::monad::MetaM<'_>,
         ty: lean_types::lean::expr::Expr,

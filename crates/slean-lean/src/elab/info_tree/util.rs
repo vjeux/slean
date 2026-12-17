@@ -88,6 +88,7 @@ fn concat<T: Value>(rs: Vec<Option<List<T>>>) -> Vec<T> {
 
 /// `InfoTree.collectNodesBottomUp p i`: `p ctx info children results` bottom-up, `results` the
 /// concatenation of the children's.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.collectNodesBottomUp", erased = [0], red_arg(x1, x2))]
 pub fn collect_nodes_bottom_up(p: Obj, i: InfoTree) -> List<Obj> {
     let p = Closure::cast_ref(&p);
     let r = visit(
@@ -107,6 +108,7 @@ pub fn collect_nodes_bottom_up(p: Obj, i: InfoTree) -> List<Obj> {
 }
 
 /// `InfoTree.deepestNodes p infoTree`: for each branch, the deepest node where `p` gives a value.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.deepestNodes", erased = [0], red_arg(x1, x2))]
 pub fn deepest_nodes(p: Obj, info_tree: InfoTree) -> List<Obj> {
     let p = Closure::cast_ref(&p);
     deepest_nodes_with(&info_tree, &mut |ctx, info, cs| {
@@ -169,11 +171,13 @@ fn fold_info_with<A>(
 }
 
 /// `InfoTree.foldInfo f init t`.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.foldInfo", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_info(f: Obj, init: Obj, t: InfoTree) -> Obj {
     fold_info_go(f, LOption::none(), init, t)
 }
 
 /// `InfoTree.foldInfo.go f ctx? a t` (private in Lean).
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfo.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn fold_info_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
     let f = Closure::cast_ref(&f);
     fold_info_with(
@@ -185,11 +189,13 @@ pub fn fold_info_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> O
 }
 
 /// `InfoTree.foldInfoTree init f t`: as `foldInfo`, `f` given the whole node.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.foldInfoTree", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_info_tree(init: Obj, f: Obj, t: InfoTree) -> Obj {
     fold_info_tree_go(f, LOption::none(), init, t)
 }
 
 /// `InfoTree.foldInfoTree.go f ctx? a t` (private in Lean).
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoTree.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn fold_info_tree_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
     let f = Closure::cast_ref(&f);
     fold_info_with(
@@ -201,16 +207,19 @@ pub fn fold_info_tree_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree)
 }
 
 /// `Info.isTerm`.
+#[lean_obj::lean_export("Lean.Elab.Info.isTerm", boxed)]
 pub fn is_term(i: &Info) -> bool {
     matches!(i.view(), InfoView::OfTermInfo { .. })
 }
 
 /// `Info.isCompletion`.
+#[lean_obj::lean_export("Lean.Elab.Info.isCompletion", boxed)]
 pub fn is_completion(i: &Info) -> bool {
     matches!(i.view(), InfoView::OfCompletionInfo { .. })
 }
 
 /// `InfoTree.getCompletionInfos infoTree`: the completion infos with their contexts, in order.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.getCompletionInfos")]
 pub fn get_completion_infos(info_tree: InfoTree) -> LArray<Prod<ContextInfo, CompletionInfo>> {
     fold_info_with(
         &mut |ctx, _, info, result: LArray<Prod<ContextInfo, CompletionInfo>>| match info.view() {
@@ -226,6 +235,7 @@ pub fn get_completion_infos(info_tree: InfoTree) -> LArray<Prod<ContextInfo, Com
 // ----- Positions -----
 
 /// `Info.lctx`.
+#[lean_obj::lean_export("Lean.Elab.Info.lctx", boxed)]
 pub fn lctx(i: &Info) -> LocalContext {
     match i.view() {
         InfoView::OfTermInfo { i } => i.lctx().clone(),
@@ -238,21 +248,25 @@ pub fn lctx(i: &Info) -> LocalContext {
 }
 
 /// `Info.pos? i := i.stx.getPos? (canonicalOnly := true)`.
+#[lean_obj::lean_export("Lean.Elab.Info.pos?", boxed)]
 pub fn pos_q(i: &Info) -> LOption<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_pos_q(&info_stx(i), true)
 }
 
 /// `Info.tailPos? i := i.stx.getTailPos? (canonicalOnly := true)`.
+#[lean_obj::lean_export("Lean.Elab.Info.tailPos?", boxed)]
 pub fn tail_pos_q(i: &Info) -> LOption<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&info_stx(i), true)
 }
 
 /// `Info.range? i := i.stx.getRange? (canonicalOnly := true)`.
+#[lean_obj::lean_export("Lean.Elab.Info.range?", boxed)]
 pub fn range_q(i: &Info) -> LOption<Range> {
     crate::data::vocab::syntax::get_range_q(&info_stx(i), true)
 }
 
 /// `Info.contains i pos includeStop`.
+#[lean_obj::lean_export("Lean.Elab.Info.contains", boxed)]
 pub fn contains(i: &Info, pos: &PosRaw, include_stop: bool) -> bool {
     range_q(i)
         .get()
@@ -269,6 +283,7 @@ fn unoffset_by(p: &PosRaw, q: &PosRaw) -> PosRaw {
 }
 
 /// `Info.size? i`: the byte length of the node's range.
+#[lean_obj::lean_export("Lean.Elab.Info.size?", boxed)]
 pub fn size_q(i: &Info) -> LOption<PosRaw> {
     let Some(pos) = pos_q(i).get().cloned() else {
         return LOption::none();
@@ -280,6 +295,7 @@ pub fn size_q(i: &Info) -> LOption<PosRaw> {
 }
 
 /// `Info.isSmaller i₁ i₂`: infos without a position are infinitely big.
+#[lean_obj::lean_export("Lean.Elab.Info.isSmaller", boxed)]
 pub fn is_smaller(i1: &Info, i2: &Info) -> bool {
     match (size_q(i1).get(), size_q(i2).get()) {
         (Some(s1), Some(s2)) => byte_idx(s1) < byte_idx(s2),
@@ -289,6 +305,7 @@ pub fn is_smaller(i1: &Info, i2: &Info) -> bool {
 }
 
 /// `Info.occursInside? i hoverPos`: the offset of `hoverPos` in the node's range.
+#[lean_obj::lean_export("Lean.Elab.Info.occursInside?", boxed)]
 pub fn occurs_inside_q(i: &Info, hover_pos: &PosRaw) -> LOption<PosRaw> {
     let Some(head_pos) = pos_q(i).get().cloned() else {
         return LOption::none();
@@ -304,6 +321,7 @@ pub fn occurs_inside_q(i: &Info, hover_pos: &PosRaw) -> LOption<PosRaw> {
 }
 
 /// `Info.occursInOrOnBoundary i hoverPos`.
+#[lean_obj::lean_export("Lean.Elab.Info.occursInOrOnBoundary", boxed)]
 pub fn occurs_in_or_on_boundary(i: &Info, hover_pos: &PosRaw) -> bool {
     let Some(head_pos) = pos_q(i).get().cloned() else {
         return false;
@@ -316,6 +334,7 @@ pub fn occurs_in_or_on_boundary(i: &Info, hover_pos: &PosRaw) -> bool {
 
 /// `InfoTree.smallestInfo? p t`: of the deepest nodes satisfying `p`, the first one with the
 /// smallest range (`Array.getMax?` keeps the first of equal ones).
+#[lean_obj::lean_export("Lean.Elab.InfoTree.smallestInfo?")]
 pub fn smallest_info_q(p: Obj, t: InfoTree) -> LOption<Prod<ContextInfo, Info>> {
     let p = Closure::cast_ref(&p);
     let ts = deepest_nodes_with(&t, &mut |ctx, i, _| {
@@ -485,6 +504,7 @@ fn hover_node(
 
 /// `InfoTree.termGoalAt? t hoverPos`: the hoverable info at `hoverPos` (stop included), where in
 /// `f a b` the identifier `f` gives the goal of the whole application.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.termGoalAt?")]
 pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
     let filter = |info: &Info, results: Vec<Hover>| {
         let stx = info_stx(info);
@@ -513,6 +533,10 @@ pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
 
 /// `InfoTree.goalsAt?.isByBlock stx` (private in Lean): a `by` token, or a node of two arguments
 /// whose first is one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.goalsAt?.isByBlock",
+    boxed
+)]
 pub fn is_by_block(stx: Syntax) -> bool {
     slean_init::core_data::init::meta::defs::syntax_is_token(LString::new("by"), stx.clone())
         || (slean_init::core_data::init::prelude::syntax_get_num_args(&stx) == Nat::small(2)
@@ -525,6 +549,10 @@ pub fn is_by_block(stx: Syntax) -> bool {
 /// `InfoTree.goalsAt?.hasNestedTactic hoverPos pos tailPos t` (private in Lean): a tactic node
 /// below `t` (through macro expansions, not into `by` blocks) ending after `hoverPos`, other than
 /// the tactic at `pos`/`tailPos` itself.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.goalsAt?.hasNestedTactic",
+    boxed
+)]
 pub fn has_nested_tactic(
     hover_pos: &PosRaw,
     pos: &PosRaw,
@@ -563,6 +591,7 @@ pub fn has_nested_tactic(
 /// `InfoTree.goalsAt? text t hoverPos`: the tactic infos whose range (with trailing whitespace)
 /// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
 /// results are indented relative to, keeping those of the highest priority.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.goalsAt?")]
 pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
     let hover_col = crate::data::data::position::to_position(text.clone(), &hover_pos)
         .column()
@@ -655,6 +684,7 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
 // ----- MetaM -----
 
 /// `Info.type? i`: the type of a term, field or delaborated term.
+#[lean_obj::lean_export("Lean.Elab.Info.type?", boxed)]
 pub fn type_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<Expr>, Exception> {
     let e = match i.view() {
         InfoView::OfTermInfo { i } => i.expr().clone(),
@@ -748,6 +778,7 @@ pub fn find_module_of(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Name>, Ex
 
 /// `Info.docString? i`: the docstring of the constant, field, option, error name, documentation
 /// syntax or elaborator the node is about.
+#[lean_obj::lean_export("Lean.Elab.Info.docString?", boxed)]
 pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exception> {
     match i.view() {
         InfoView::OfTermInfo { i: ti } => {
@@ -832,6 +863,10 @@ fn lean_block(f: Format) -> Format {
 }
 
 /// `Info.fmtHover?.fmtModule? decl` (private in Lean): `*import M*` for the module declaring `decl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtModule?",
+    boxed
+)]
 pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Exception> {
     let module = find_module_of(m, decl)?;
     Ok(LOption::from_option(module.get().map(|module| {
@@ -844,6 +879,10 @@ pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Ex
 }
 
 /// `Info.fmtHover?.isAtomicFormat f` (private in Lean): a text under groups, nests and tags.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.isAtomicFormat",
+    boxed
+)]
 pub fn is_atomic_format(f: &Format) -> bool {
     match f.view() {
         FormatView::Text { .. } => true,
@@ -857,6 +896,10 @@ pub fn is_atomic_format(f: &Format) -> bool {
 /// `Info.fmtHover?.fmtTermAndModule? i` (private in Lean): a term's signature or `e : type` (the
 /// term shown when displayable, a user-named variable or atomic), with the module of a constant;
 /// a field's `name : type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtTermAndModule?",
+    boxed
+)]
 pub fn fmt_term_and_module_q(
     m: &mut MetaM<'_>,
     i: Info,
@@ -977,6 +1020,7 @@ fn fmt_hover_body(m: &mut MetaM<'_>, i: Info) -> Result<LOption<FormatWithInfos>
 
 /// `Info.fmtHover? ci i`: the hover popup of a node, run in `ci`'s context at the node's local
 /// context.
+#[lean_obj::lean_export("Lean.Elab.Info.fmtHover?", io, boxed)]
 pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>, IoError> {
     let node_lctx = lctx(&i);
     let x = Closure::from_monadic_fn_with::<MetaFamily>(vec![i.into_obj()], 0, |m, caps, _| {
@@ -993,6 +1037,7 @@ pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>,
 
 /// The `compare` of `instOrdHoverableInfoPrio` as Lean applies it (its `_lam_0`, the
 /// arguments untyped).
+#[lean_obj::lean_export("Lean.Elab.instOrdHoverableInfoPrio._lam_0", boxed)]
 pub fn inst_ord_hoverable_info_prio_lam_0(i1: &Obj, i2: &Obj) -> u8 {
     inst_ord_hoverable_info_prio_compare(
         HoverableInfoPrio::cast_ref(i1),
@@ -1008,17 +1053,20 @@ mod ord_paps {
 
 /// `instOrdHoverableInfoPrio : Ord HoverableInfoPrio` (a one-method class: the instance is its
 /// `compare`).
+#[lean_obj::lean_export("Lean.Elab.instOrdHoverableInfoPrio")]
 pub fn inst_ord_hoverable_info_prio() -> Obj {
     ord_paps::compare().into_obj()
 }
 
 /// `instLEHoverableInfoPrio := leOfOrd`: a `Prop`-valued class, erased.
+#[lean_obj::lean_export("Lean.Elab.instLEHoverableInfoPrio")]
 pub fn inst_le_hoverable_info_prio() -> Obj {
     Obj::boxed(0)
 }
 
 /// The `max` of `instMaxHoverableInfoPrio := maxOfLe` (its `_lam_0`): `y` unless `x` compares
 /// greater.
+#[lean_obj::lean_export("Lean.Elab.instMaxHoverableInfoPrio._lam_0", boxed)]
 pub fn inst_max_hoverable_info_prio_lam_0(x: &Obj, y: &Obj) -> Obj {
     let gt = 2u8;
     if inst_ord_hoverable_info_prio_compare(
@@ -1039,6 +1087,7 @@ mod max_paps {
 }
 
 /// `instMaxHoverableInfoPrio : Max HoverableInfoPrio`.
+#[lean_obj::lean_export("Lean.Elab.instMaxHoverableInfoPrio")]
 pub fn inst_max_hoverable_info_prio() -> Obj {
     max_paps::max().into_obj()
 }
@@ -1091,6 +1140,7 @@ fn pure_some(to_pure: Obj) -> Obj {
 }
 
 /// `InfoTree.visitM.go preNode postNode ctx? t` at any monad.
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn visit_m_go(
     inst: lean_types::init::prelude::Monad<Obj>,
     pre: Obj,
@@ -1205,6 +1255,7 @@ pub fn visit_m_go(
 }
 
 /// `InfoTree.visitM preNode postNode ctx? t` at any monad.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.visitM", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn visit_m(
     inst: lean_types::init::prelude::Monad<Obj>,
     pre: Obj,
@@ -1217,6 +1268,7 @@ pub fn visit_m(
 
 /// `InfoTree.visitM' preNode postNode ctx? t`: `visitM` with `postNode` ignoring the children's
 /// results, its result discarded (`Functor.mapConst ()`).
+#[lean_obj::lean_export("Lean.Elab.InfoTree.visitM'", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn visit_m_prime(
     inst: lean_types::init::prelude::Monad<Obj>,
     pre: Obj,
@@ -1245,6 +1297,7 @@ fn pre_true(to_pure: Obj) -> Obj {
 
 /// `InfoTree.collectNodesBottomUpM p t` at any monad: `(·.getD []) <$> visitM` with `postNode`
 /// passing `p` the concatenation of the children's lists.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.collectNodesBottomUpM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn collect_nodes_bottom_up_m(
     inst: lean_types::init::prelude::Monad<Obj>,
     p: Obj,
@@ -1284,6 +1337,7 @@ pub fn collect_nodes_bottom_up_m(
 
 /// `InfoTree.deepestNodesM p t` at any monad: `p` at the nodes none of whose descendants gave a
 /// result.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.deepestNodesM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn deepest_nodes_m(inst: lean_types::init::prelude::Monad<Obj>, p: Obj, t: InfoTree) -> Obj {
     let d = Dict::new(&inst);
     // `fun r? => pure (r?.toList)`.
@@ -1314,6 +1368,7 @@ pub fn deepest_nodes_m(inst: lean_types::init::prelude::Monad<Obj>, p: Obj, t: I
 }
 
 /// `InfoTree.foldInfoM.go f ctx? a t` at any monad.
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn fold_info_m_go(
     inst: lean_types::init::prelude::Monad<Obj>,
     f: Obj,
@@ -1384,6 +1439,7 @@ pub fn fold_info_m_go(
 }
 
 /// `InfoTree.foldInfoM f init t` at any monad.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.foldInfoM", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn fold_info_m(
     inst: lean_types::init::prelude::Monad<Obj>,
     f: Obj,
@@ -1394,6 +1450,7 @@ pub fn fold_info_m(
 }
 
 /// `InfoTree.collectTermInfoM t f` at any monad: the term infos for which `f` gives a value.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.collectTermInfoM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn collect_term_info_m(
     inst: lean_types::init::prelude::Monad<Obj>,
     t: InfoTree,
@@ -1426,6 +1483,7 @@ pub fn collect_term_info_m(
 }
 
 /// `InfoTree.hoverableInfoAtM? t hoverPos includeStop filter` at any monad.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.hoverableInfoAtM?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn hoverable_info_at_m_q(
     inst: lean_types::init::prelude::Monad<Obj>,
     t: InfoTree,

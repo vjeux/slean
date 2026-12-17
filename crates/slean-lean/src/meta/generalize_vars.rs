@@ -167,6 +167,7 @@ pub mod exports {
         a.iter().cloned().collect()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkGeneralizationForbiddenSet", boxed)]
     pub fn mk_generalization_forbidden_set(
         m: &mut MetaM<'_>,
         targets: &LArray<Expr>,
@@ -174,6 +175,7 @@ pub mod exports {
     ) -> R<FVarIdSet> {
         super::mk_generalization_forbidden_set(m, &v(&targets), forbidden)
     }
+    #[lean_obj::lean_export("Lean.Meta.getFVarSetToGeneralize", boxed)]
     pub fn get_fvar_set_to_generalize(
         m: &mut MetaM<'_>,
         targets: &LArray<Expr>,
@@ -182,6 +184,7 @@ pub mod exports {
     ) -> R<FVarIdSet> {
         super::get_fvar_set_to_generalize(m, &v(&targets), &forbidden, ignore_let_decls)
     }
+    #[lean_obj::lean_export("Lean.Meta.getFVarsToGeneralize", boxed)]
     pub fn get_fvars_to_generalize(
         m: &mut MetaM<'_>,
         targets: &LArray<Expr>,

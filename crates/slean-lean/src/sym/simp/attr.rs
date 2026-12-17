@@ -68,6 +68,7 @@ pub fn add_sym_simp_decl(
 }
 
 /// `getSymSimpTheorems`: the default set's theorems (`symSimpExtension.getTheorems`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSymSimpTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_sym_simp_theorems(m: &mut crate::core::rt::core_m::CoreM<'_>) -> Res<Theorems> {
     let ext = crate::lean_globals::lean::meta::sym::simp::attr::SYM_SIMP_EXTENSION
         .get()
@@ -76,6 +77,7 @@ pub fn get_sym_simp_theorems(m: &mut crate::core::rt::core_m::CoreM<'_>) -> Res<
 }
 
 /// `addSymSimpTheorem ext declName attrKind`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.addSymSimpTheorem", boxed, repr(x2 = u8))]
 pub fn entry_add_sym_simp_theorem(
     m: &mut MetaM<'_>,
     ext: Obj,
@@ -86,6 +88,7 @@ pub fn entry_add_sym_simp_theorem(
 }
 
 /// `addSymSimpDecl ext declName attrKind validate`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.addSymSimpDecl", boxed, repr(x2 = u8))]
 pub fn entry_add_sym_simp_decl(
     m: &mut MetaM<'_>,
     ext: Obj,
@@ -131,6 +134,11 @@ fn run_meta<T>(
 }
 
 /// `mkSymSimpAttr._lam_0 declName`: erasing is not supported.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_0",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn entry_mk_sym_simp_attr_lam_0(
     core: &mut crate::core::rt::core_m::CoreM<'_>,
     _decl_name: &Obj,
@@ -145,11 +153,21 @@ pub fn entry_mk_sym_simp_attr_lam_0(
 }
 
 /// `mkSymSimpAttr._lam_1 _`: `pure ()`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn entry_mk_sym_simp_attr_lam_1(_m: &mut MetaM<'_>, _decl_name: &Obj) -> Res<Obj> {
     Ok(Obj::boxed(0))
 }
 
 /// `mkSymSimpAttr._lam_2 declName _ attrKind`: `discard <| (addSymSimpDecl ext declName attrKind).run {} {}`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn entry_mk_sym_simp_attr_lam_2(
     core: &mut crate::core::rt::core_m::CoreM<'_>,
     _x: Obj,
@@ -190,6 +208,7 @@ pub fn mk_sym_simp_attr(
 }
 
 /// `mkSymSimpAttr attrName attrDescr ext ref`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpAttr", io, boxed, types(ret = "()"))]
 pub fn entry_mk_sym_simp_attr(
     attr_name: Name,
     attr_descr: lean_obj::LString,
@@ -224,6 +243,7 @@ pub fn register_sym_simp_attr(
 }
 
 /// `registerSymSimpAttr attrName attrDescr ref`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.registerSymSimpAttr", io, boxed)]
 pub fn entry_register_sym_simp_attr(
     attr_name: Name,
     attr_descr: lean_obj::LString,

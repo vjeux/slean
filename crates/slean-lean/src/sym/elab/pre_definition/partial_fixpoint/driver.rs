@@ -452,6 +452,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
 /// (`fix` of a CCPO, or the least/greatest fixpoint of a complete lattice), its monotonicity
 /// proved by the hints or `solveMono`, then the non-recursive definitions, the equations info
 /// and the attributes.
+#[lean_obj::lean_export("Lean.Elab.partialFixpoint", boxed)]
 pub fn partial_fixpoint(
     m: &mut TermM<'_>,
     doc_ctx: Prod<

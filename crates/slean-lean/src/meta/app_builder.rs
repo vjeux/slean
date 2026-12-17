@@ -1647,28 +1647,35 @@ fn mk_and_intro_n_go(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<(Expr, Expr)>
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.mkProjection", boxed)]
     pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: Name) -> MetaResult<Expr> {
         super::mk_projection(m, s, &field_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkNoConfusion", boxed)]
     pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
         super::mk_no_confusion(m, target, h)
     }
 
     // The helpers' own entries (the module's sweep).
 
+    #[lean_obj::lean_export("Lean.Meta.mkExpectedTypeHintCore")]
     pub fn mk_expected_type_hint_core_e(e: Expr, expected_type: Expr, u: Level) -> Expr {
         super::mk_expected_type_hint_core(e, expected_type, u)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkExpectedPropHint")]
     pub fn mk_expected_prop_hint_e(proof: Expr, expected_prop: Expr) -> Expr {
         super::mk_expected_prop_hint(proof, expected_prop)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.infer", boxed)]
     pub fn infer_e(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
         super::infer(m, &h)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.hasTypeMsg")]
     pub fn has_type_msg_e(e: Expr, ty: Expr) -> MessageData {
         super::has_type_msg(&e, &ty)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.throwAppBuilderException", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_app_builder_exception_obj(
         m: &mut MetaM<'_>,
         op: Name,
@@ -1676,6 +1683,7 @@ pub mod exports {
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_app_builder_exception(m, &op, msg)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTransCore")]
     pub fn mk_eq_trans_core_e(
         u: Level,
         alpha: Expr,
@@ -1687,12 +1695,15 @@ pub mod exports {
     ) -> Expr {
         super::mk_eq_trans_core(u, alpha, a, b, c, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTransCoreProp")]
     pub fn mk_eq_trans_core_prop_e(a: Expr, b: Expr, c: Expr, h1: Expr, h2: Expr) -> Expr {
         super::mk_eq_trans_core_prop(a, b, c, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.isRefl?", boxed)]
     pub fn is_refl_q_e(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_refl_q(e))
     }
+    #[lean_obj::lean_export("Lean.Meta.congrArg?", boxed)]
     pub fn congr_arg_q_e(
         _m: &mut MetaM<'_>,
         e: Expr,
@@ -1701,6 +1712,7 @@ pub mod exports {
             |(a, b, c)| lean_types::Prod::new(a, lean_types::Prod::new(b, c)),
         )))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkAppMFinal", boxed)]
     pub fn mk_app_m_final_e(
         m: &mut MetaM<'_>,
         method_name: Name,
@@ -1712,6 +1724,7 @@ pub mod exports {
         let ids: Vec<MVarId> = inst_mvars.iter().cloned().collect();
         super::mk_app_m_final(m, &method_name, f, &args, &ids)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkAppMArgs", boxed)]
     pub fn mk_app_m_args_e(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -1721,6 +1734,7 @@ pub mod exports {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         super::mk_app_m_args(m, f, f_type, &xs)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.AppBuilder.0.Lean.Meta.mkFun", boxed)]
     pub fn mk_fun_e(
         m: &mut MetaM<'_>,
         const_name: Name,
@@ -1728,12 +1742,15 @@ pub mod exports {
         let (f, t) = super::mk_fun(m, &const_name)?;
         Ok(lean_types::Prod::new(f, t))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOfEqFalseCore")]
     pub fn mk_of_eq_false_core_e(p: Expr, h: Expr) -> Expr {
         super::mk_of_eq_false_core(p, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOfEqTrueCore")]
     pub fn mk_of_eq_true_core_e(p: Expr, h: Expr) -> Expr {
         super::mk_of_eq_true_core(p, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTrueCore")]
     pub fn mk_eq_true_core_e(p: Expr, h: Expr) -> Expr {
         super::mk_eq_true_core(p, h)
     }
@@ -1747,39 +1764,51 @@ pub mod exports {
         xs.iter().map(|x| x.get().cloned()).collect()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkId", boxed)]
     pub fn mk_id(m: &mut MetaM<'_>, e: Expr) -> R {
         super::mk_id(m, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkExpectedTypeHint", boxed)]
     pub fn mk_expected_type_hint(m: &mut MetaM<'_>, e: Expr, t: Expr) -> R {
         super::mk_expected_type_hint(m, e, t)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEq", boxed)]
     pub fn mk_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_eq(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHEq", boxed)]
     pub fn mk_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_heq(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqHEq", boxed)]
     pub fn mk_eq_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_eq_heq(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqRefl", boxed)]
     pub fn mk_eq_refl(m: &mut MetaM<'_>, a: Expr) -> R {
         super::mk_eq_refl(m, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHEqRefl", boxed)]
     pub fn mk_heq_refl(m: &mut MetaM<'_>, a: Expr) -> R {
         super::mk_heq_refl(m, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAbsurd", boxed)]
     pub fn mk_absurd(m: &mut MetaM<'_>, e: Expr, hp: Expr, hnp: Expr) -> R {
         super::mk_absurd(m, e, hp, hnp)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkFalseElim", boxed)]
     pub fn mk_false_elim(m: &mut MetaM<'_>, e: Expr, h: Expr) -> R {
         super::mk_false_elim(m, e, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqSymm", boxed)]
     pub fn mk_eq_symm(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_eq_symm(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTrans", boxed)]
     pub fn mk_eq_trans(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_eq_trans(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTrans?", boxed)]
     pub fn mk_eq_trans_q(
         m: &mut MetaM<'_>,
         h1: lean_types::Option<Expr>,
@@ -1791,36 +1820,47 @@ pub mod exports {
             h2.get().cloned(),
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHEqSymm", boxed)]
     pub fn mk_heq_symm(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_heq_symm(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHEqTrans", boxed)]
     pub fn mk_heq_trans(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_heq_trans(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqOfHEq", boxed)]
     pub fn mk_eq_of_heq(m: &mut MetaM<'_>, h: Expr, check: bool) -> R {
         super::mk_eq_of_heq(m, h, check)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHEqOfEq", boxed)]
     pub fn mk_heq_of_eq(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_heq_of_eq(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkCongrArg", boxed)]
     pub fn mk_congr_arg(m: &mut MetaM<'_>, f: Expr, h: Expr) -> R {
         super::mk_congr_arg(m, f, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkCongrFun", boxed)]
     pub fn mk_congr_fun(m: &mut MetaM<'_>, h: Expr, a: Expr) -> R {
         super::mk_congr_fun(m, h, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkCongr", boxed)]
     pub fn mk_congr(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_congr(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAppM", boxed)]
     pub fn mk_app_m(m: &mut MetaM<'_>, c: Name, xs: LArray<Expr>) -> R {
         super::mk_app_m(m, &c, &v(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAppM'", boxed)]
     pub fn mk_app_m_prime(m: &mut MetaM<'_>, f: Expr, xs: LArray<Expr>) -> R {
         super::mk_app_m_prime(m, f, &v(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAppOptM", boxed)]
     pub fn mk_app_opt_m(m: &mut MetaM<'_>, c: Name, xs: LArray<lean_types::Option<Expr>>) -> R {
         super::mk_app_opt_m(m, &c, &vo(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAppOptM'", boxed)]
     pub fn mk_app_opt_m_prime(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -1828,120 +1868,159 @@ pub mod exports {
     ) -> R {
         super::mk_app_opt_m_prime(m, f, &vo(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqNDRec", boxed)]
     pub fn mk_eq_nd_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> R {
         super::mk_eq_nd_rec(m, motive, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqRec", boxed)]
     pub fn mk_eq_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> R {
         super::mk_eq_rec(m, motive, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqMPCore", boxed)]
     pub fn mk_eq_mp_core(m: &mut MetaM<'_>, a: Expr, b: Expr, h: Expr, x: Expr) -> R {
         super::mk_eq_mp_core(m, a, b, h, x)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqMP", boxed)]
     pub fn mk_eq_mp(m: &mut MetaM<'_>, p: Expr, pr: Expr) -> R {
         super::mk_eq_mp(m, p, pr)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqMPR", boxed)]
     pub fn mk_eq_mpr(m: &mut MetaM<'_>, p: Expr, pr: Expr) -> R {
         super::mk_eq_mpr(m, p, pr)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPure", boxed)]
     pub fn mk_pure(m: &mut MetaM<'_>, mo: Expr, e: Expr) -> R {
         super::mk_pure(m, mo, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkListLit", boxed)]
     pub fn mk_list_lit(m: &mut MetaM<'_>, t: Expr, xs: List<Expr>) -> R {
         super::mk_list_lit(m, t, &xs.iter().cloned().collect::<Vec<_>>())
     }
+    #[lean_obj::lean_export("Lean.Meta.mkArrayLit", boxed)]
     pub fn mk_array_lit(m: &mut MetaM<'_>, t: Expr, xs: List<Expr>) -> R {
         super::mk_array_lit(m, t, &xs.iter().cloned().collect::<Vec<_>>())
     }
+    #[lean_obj::lean_export("Lean.Meta.mkNone", boxed)]
     pub fn mk_none(m: &mut MetaM<'_>, t: Expr) -> R {
         super::mk_none(m, t)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkSome", boxed)]
     pub fn mk_some(m: &mut MetaM<'_>, t: Expr, x: Expr) -> R {
         super::mk_some(m, t, x)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDecide", boxed)]
     pub fn mk_decide(m: &mut MetaM<'_>, p: Expr) -> R {
         super::mk_decide(m, p)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDecideProof", boxed)]
     pub fn mk_decide_proof(m: &mut MetaM<'_>, p: Expr) -> R {
         super::mk_decide_proof(m, p)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLt", boxed)]
     pub fn mk_lt(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_lt(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLe", boxed)]
     pub fn mk_le(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_le(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDefault", boxed)]
     pub fn mk_default(m: &mut MetaM<'_>, a: Expr) -> R {
         super::mk_default(m, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOfNonempty", boxed)]
     pub fn mk_of_nonempty(m: &mut MetaM<'_>, a: Expr) -> R {
         super::mk_of_nonempty(m, a)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkFunExt", boxed)]
     pub fn mk_fun_ext(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_fun_ext(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPropExt", boxed)]
     pub fn mk_prop_ext(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_prop_ext(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLetCongr", boxed)]
     pub fn mk_let_congr(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_let_congr(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLetValCongr", boxed)]
     pub fn mk_let_val_congr(m: &mut MetaM<'_>, b: Expr, h: Expr) -> R {
         super::mk_let_val_congr(m, b, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLetBodyCongr", boxed)]
     pub fn mk_let_body_congr(m: &mut MetaM<'_>, a: Expr, h: Expr) -> R {
         super::mk_let_body_congr(m, a, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOfEqFalse", boxed)]
     pub fn mk_of_eq_false(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_of_eq_false(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOfEqTrue", boxed)]
     pub fn mk_of_eq_true(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_of_eq_true(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqTrue", boxed)]
     pub fn mk_eq_true(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_eq_true(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqFalse", boxed)]
     pub fn mk_eq_false(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_eq_false(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkEqFalse'", boxed)]
     pub fn mk_eq_false_prime(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_eq_false_prime(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkImpCongr", boxed)]
     pub fn mk_imp_congr(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_imp_congr(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkImpCongrCtx", boxed)]
     pub fn mk_imp_congr_ctx(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_imp_congr_ctx(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkImpDepCongrCtx", boxed)]
     pub fn mk_imp_dep_congr_ctx(m: &mut MetaM<'_>, h1: Expr, h2: Expr) -> R {
         super::mk_imp_dep_congr_ctx(m, h1, h2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkForallCongr", boxed)]
     pub fn mk_forall_congr(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_forall_congr(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.isMonad?", boxed)]
     pub fn is_monad_q(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::is_monad_q(m, mo)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkNumeral", boxed)]
     pub fn mk_numeral(m: &mut MetaM<'_>, t: Expr, n: Nat) -> R {
         super::mk_numeral(m, t, n)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAdd", boxed)]
     pub fn mk_add(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_add(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkSub", boxed)]
     pub fn mk_sub(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_sub(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkMul", boxed)]
     pub fn mk_mul(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_mul(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLE", boxed)]
     pub fn mk_le_rel(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_le_rel(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLT", boxed)]
     pub fn mk_lt_rel(m: &mut MetaM<'_>, a: Expr, b: Expr) -> R {
         super::mk_lt_rel(m, a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkIffOfEq", boxed)]
     pub fn mk_iff_of_eq(m: &mut MetaM<'_>, h: Expr) -> R {
         super::mk_iff_of_eq(m, h)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkAndIntroN", boxed)]
     pub fn mk_and_intro_n(m: &mut MetaM<'_>, hs: List<Expr>) -> R {
         super::mk_and_intro_n(m, &hs.iter().cloned().collect::<Vec<_>>())
     }

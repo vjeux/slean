@@ -19,6 +19,7 @@ fn module_entries(ext: &Obj, env: &LeanEnvironment, idx: &Nat) -> LArray<Obj> {
     )
 }
 /// `getIndirectModUses env modIdx`.
+#[lean_obj::lean_export("Lean.getIndirectModUses", boxed)]
 pub fn get_indirect_mod_uses(
     env: &LeanEnvironment,
     mod_idx: &Nat,
@@ -33,6 +34,7 @@ pub fn get_indirect_mod_uses(
     )
 }
 /// `getExtraModUses env modIdx`.
+#[lean_obj::lean_export("Lean.getExtraModUses", boxed)]
 pub fn get_extra_mod_uses(
     env: &LeanEnvironment,
     mod_idx: &Nat,
@@ -47,6 +49,7 @@ pub fn get_extra_mod_uses(
     )
 }
 /// `isExtraRevModUse env modIdx`: the module recorded a reverse use of itself.
+#[lean_obj::lean_export("Lean.isExtraRevModUse", boxed)]
 pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
     !module_entries(
         crate::lean_globals::lean::extra_mod_uses::IS_EXTRA_REV_MOD_USE_EXT.get(),
@@ -433,6 +436,7 @@ fn insts(
 /// `recordIndirectModUse kind declName` (Lean/ExtraModUses.lean), in any monad with the
 /// module's instances: unless the current module recorded it already (`getEntries` in
 /// `.mainOnly` mode), the use is traced and added to `indirectModUseExt`.
+#[lean_obj::lean_export("Lean.recordIndirectModUse", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
 pub fn record_indirect_mod_use(
     inst_monad: Monad<Obj>,
     inst_env: MonadEnv<Obj>,
@@ -598,6 +602,7 @@ fn record_each_m(c: &[Obj], modules: LArray<Name>, i: usize, decl: Name) -> Obj 
 /// `recordExtraModUseFromDecl declName isMeta` (Lean/ExtraModUses.lean), in any monad with the
 /// module's instances: the module the declaration is imported from (a regular use when the
 /// declaration is itself `meta`), then every module recorded as an indirect use of it.
+#[lean_obj::lean_export("Lean.recordExtraModUseFromDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn record_extra_mod_use_from_decl_m(
     inst_monad: Monad<Obj>,
     inst_env: MonadEnv<Obj>,
@@ -699,6 +704,7 @@ pub fn record_extra_mod_use_from_decl_m(
 
 /// `copyExtraModUses src dest` (Lean/ExtraModUses.lean): each `extraModUses` entry `src` recorded
 /// (`.local`), in order, added to `dest` unless `dest`'s state has it already.
+#[lean_obj::lean_export("Lean.copyExtraModUses")]
 pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanEnvironment {
     let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()

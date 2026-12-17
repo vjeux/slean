@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Server.instInhabitedRpcProcedure.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure.default._lam_0", world, boxed)]
 pub fn lean_server_inst_inhabited_rpc_procedure_default_lam_0(_x_1: u64, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT.get().clone();

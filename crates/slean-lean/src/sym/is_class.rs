@@ -11,6 +11,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 
 /// `isClass? env type`: the class at the head of `type`, under binders, `let`s and annotations.
+#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
 pub fn is_class(env: LeanEnvironment, ty: &Expr) -> LOption<Name> {
     let mut e = ty;
     loop {

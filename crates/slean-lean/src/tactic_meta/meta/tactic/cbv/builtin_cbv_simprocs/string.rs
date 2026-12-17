@@ -144,6 +144,7 @@ pub mod exports {
         keys = "c:HAppend.hAppend:6 c:String:0 c:String:0 c:String:0 * * *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringAppend", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_string_append(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_string_append(d, e)
@@ -155,6 +156,7 @@ pub mod exports {
         keys = "c:String.push:2 * *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringPush", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_string_push(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_string_push(d, e)
@@ -166,6 +168,7 @@ pub mod exports {
         keys = "c:String.singleton:1 *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringSingleton", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_string_singleton(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_string_singleton(d, e)
@@ -176,6 +179,10 @@ pub mod exports {
         lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:39",
         keys = "c:String.ofList:1 *",
         phase = "eval"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringOfList",
+        boxed
     )]
     pub fn simp_string_of_list(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
@@ -188,6 +195,7 @@ pub mod exports {
         keys = "c:String.toList:1 *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringToList", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_string_to_list(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_string_to_list(d, e)

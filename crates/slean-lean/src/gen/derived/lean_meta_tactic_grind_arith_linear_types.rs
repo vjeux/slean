@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash", boxed)]
 pub fn lean_meta_grind_arith_linear_inst_hashable_expr_lean_hash(
         x: &lean_types::init::grind::ordered::linarith::Expr) -> u64 {
     Hashable::hash(x)
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean")]
 pub fn lean_meta_grind_arith_linear_inst_hashable_expr_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure()))
 }
 /// `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash", boxed)]
 pub fn lean_meta_grind_arith_linear_inst_hashable_poly_lean_hash(
         x: &lean_types::init::grind::ordered::linarith::Poly) -> u64 {
     Hashable::hash(x)
@@ -32,6 +35,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean")]
 pub fn lean_meta_grind_arith_linear_inst_hashable_poly_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Poly>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure()))

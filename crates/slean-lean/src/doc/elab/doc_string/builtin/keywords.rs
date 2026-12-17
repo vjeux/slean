@@ -245,11 +245,19 @@ pub fn contains_atom_prime_attempt_r(
 }
 
 /// `canEpsilon e`: the descriptor's value may parse no input (conservatively false).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon",
+    boxed
+)]
 pub fn can_epsilon(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
     can_epsilon_attempt(m, e, true)
 }
 
 /// `canEpsilon.attempt p tryWhnf`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon.attempt",
+    boxed
+)]
 pub fn can_epsilon_attempt(m: &mut MetaM<'_>, p: Expr, try_whnf: bool) -> R<bool> {
     let (f, a) = app_fn_args(&p);
     if is(&f, &PD_NODE, &a, 3) {
@@ -443,6 +451,10 @@ fn is_atoms_go(st: &mut Vec<LString>, stxs: Vec<Syntax>) -> bool {
 }
 
 /// `parserDescrCanEps p`: the descriptor may parse no input.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrCanEps",
+    boxed
+)]
 pub fn parser_descr_can_eps(p: &ParserDescr) -> bool {
     use lean_types::init::prelude::ParserDescrView as V;
     match p.view() {
@@ -1066,6 +1078,7 @@ pub fn kw_impl_make_hint_r(
     decl = "Lean.Doc.kw",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:424"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw", boxed)]
 pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: Obj) -> R<ds::Inl> {
     let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
     let cat = cat.clone();
@@ -1081,6 +1094,7 @@ pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: O
     decl = "Lean.Doc.kw?",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:430"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw?", boxed)]
 pub fn kw_q(
     m: &mut lean_types::monad::DocM<'_>,
     cat: &TSyntax,
@@ -1261,18 +1275,34 @@ pub fn only_code(m: &mut lean_types::monad::DocM<'_>, xs: Obj) -> R<TSyntax> {
 // The port entries, with abi-gen's signatures.
 
 /// `containsAtom`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom",
+    boxed
+)]
 pub fn contains_atom(m: &mut MetaM<'_>, e: Expr, atom: LString) -> R<bool> {
     contains_atom_r(m, e, &atom)
 }
 /// `containsAtom.attempt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom.attempt",
+    boxed
+)]
 pub fn contains_atom_attempt(m: &mut MetaM<'_>, atom: LString, p: Expr, try_whnf: bool) -> R<bool> {
     contains_atom_attempt_r(m, &atom, p, try_whnf)
 }
 /// `containsAtom'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom'",
+    boxed
+)]
 pub fn contains_atom_prime(m: &mut MetaM<'_>, e: Expr, atom: LString) -> R<LOption<Expr>> {
     contains_atom_prime_r(m, e, &atom).map(LOption::from_option)
 }
 /// `containsAtom'.attempt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom'.attempt",
+    boxed
+)]
 pub fn contains_atom_prime_attempt(
     m: &mut MetaM<'_>,
     atom: LString,
@@ -1282,10 +1312,18 @@ pub fn contains_atom_prime_attempt(
     contains_atom_prime_attempt_r(m, &atom, p, try_whnf).map(LOption::from_option)
 }
 /// `startsWithAtom?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom?",
+    boxed
+)]
 pub fn starts_with_atom_q(m: &mut MetaM<'_>, e: Expr, atom: LString) -> R<LOption<Expr>> {
     starts_with_atom_q_r(m, e, &atom).map(LOption::from_option)
 }
 /// `startsWithAtom?.attempt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom?.attempt",
+    boxed
+)]
 pub fn starts_with_atom_q_attempt(
     m: &mut MetaM<'_>,
     atom: LString,
@@ -1295,14 +1333,26 @@ pub fn starts_with_atom_q_attempt(
     starts_with_atom_q_attempt_r(m, &atom, p, try_whnf).map(LOption::from_option)
 }
 /// `startsWithAtoms?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtoms?",
+    boxed
+)]
 pub fn starts_with_atoms_q(m: &mut MetaM<'_>, e: Expr, atoms: List<LString>) -> R<LOption<Expr>> {
     starts_with_atoms_q_r(m, e, &list_strings(&atoms)).map(LOption::from_option)
 }
 /// `exprContainsAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.exprContainsAtoms",
+    boxed
+)]
 pub fn expr_contains_atoms(m: &mut MetaM<'_>, e: Expr, atoms: List<LString>) -> R<bool> {
     expr_contains_atoms_r(m, e, &list_strings(&atoms))
 }
 /// `withAtom`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtom",
+    boxed
+)]
 pub fn with_atom(
     m: &mut lean_types::monad::DocM<'_>,
     cat: &Name,
@@ -1311,10 +1361,15 @@ pub fn with_atom(
     with_atom_r(m, cat, &atom)
 }
 /// `isAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.isAtoms",
+    boxed
+)]
 pub fn is_atoms(atoms: List<LString>, stx: Syntax) -> bool {
     is_atoms_r(&list_strings(&atoms), &stx)
 }
 /// `parserHasAtomPrefix`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserHasAtomPrefix", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn parser_has_atom_prefix(
     t: &mut TermM<'_>,
     atoms: List<LString>,
@@ -1323,6 +1378,12 @@ pub fn parser_has_atom_prefix(
     parser_has_atom_prefix_r(t, &atoms, &p)
 }
 /// `parserDescrHasAtom`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtom",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn parser_descr_has_atom(
     t: &mut TermM<'_>,
     atom: LString,
@@ -1331,6 +1392,12 @@ pub fn parser_descr_has_atom(
     parser_descr_has_atom_r(t, &atom, &p)
 }
 /// `parserDescrStartsWithAtom`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtom",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn parser_descr_starts_with_atom(
     t: &mut TermM<'_>,
     atom: LString,
@@ -1339,6 +1406,12 @@ pub fn parser_descr_starts_with_atom(
     parser_descr_starts_with_atom_r(t, &atom, &p)
 }
 /// `parserDescrStartsWithAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtoms",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn parser_descr_starts_with_atoms(
     t: &mut TermM<'_>,
     atoms: List<LString>,
@@ -1347,18 +1420,36 @@ pub fn parser_descr_starts_with_atoms(
     parser_descr_starts_with_atoms_r(t, &atoms, &p)
 }
 /// `parserDescrHasAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtoms",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn parser_descr_has_atoms(t: &mut TermM<'_>, atoms: List<LString>, p: ParserDescr) -> R<bool> {
     parser_descr_has_atoms_r(t, &atoms, &p)
 }
 /// `kindHasAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kindHasAtoms",
+    boxed
+)]
 pub fn kind_has_atoms(t: &mut TermM<'_>, k: Name, atoms: List<LString>) -> R<bool> {
     kind_has_atoms_r(t, k, &atoms)
 }
 /// `withAtoms`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtoms",
+    boxed
+)]
 pub fn with_atoms(t: &mut TermM<'_>, cat: &Name, atoms: List<LString>) -> R<LArray<Name>> {
     with_atoms_r(t, cat, &atoms)
 }
 /// `kwImpl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl",
+    boxed
+)]
 pub fn kw_impl(
     t: &mut TermM<'_>,
     cat: &TSyntax,
@@ -1378,6 +1469,10 @@ fn pairs(candidates: &LArray<Prod<Name, Name>>) -> Vec<(Name, Name)> {
         .collect()
 }
 /// `kwImpl.categorySuggestions`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.categorySuggestions",
+    boxed
+)]
 pub fn kw_impl_category_suggestions(
     c: &Name,
     candidates: &LArray<Prod<Name, Name>>,
@@ -1385,6 +1480,10 @@ pub fn kw_impl_category_suggestions(
     LArray::from_vec(kw_impl_category_suggestions_r(c, &pairs(candidates)))
 }
 /// `kwImpl.ofSuggestions`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.ofSuggestions",
+    boxed
+)]
 pub fn kw_impl_of_suggestions(
     t: &mut TermM<'_>,
     o: &Name,
@@ -1393,6 +1492,7 @@ pub fn kw_impl_of_suggestions(
     kw_impl_of_suggestions_r(t, o, &pairs(&candidates)).map(LArray::from_vec)
 }
 /// `kwImpl.makeHint`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.makeHint", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn kw_impl_make_hint(
     t: &mut TermM<'_>,
     hint_text: lean_types::lean::message::MessageData,
@@ -1405,6 +1505,7 @@ pub fn kw_impl_make_hint(
         .map(LOption::from_option)
 }
 /// `checkKindExists`.
+#[lean_obj::lean_export("Lean.Doc.checkKindExists", boxed)]
 pub fn check_kind_exists(core: &mut lean_types::monad::CoreM<'_>, d: &Obj) -> R<()> {
     check_kind_exists_r(core, d.clone())
 }
@@ -1417,6 +1518,7 @@ pub fn check_kind_exists(core: &mut lean_types::monad::CoreM<'_>, d: &Obj) -> R<
     decl = "Lean.Doc.kw!",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:454"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw!", boxed)]
 pub fn kw_bang(
     m: &mut lean_types::monad::DocM<'_>,
     of: LOption<TSyntax>,
@@ -1433,6 +1535,7 @@ pub fn kw_bang(
     decl = "Lean.Doc.suggestKw",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:489"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestKw", boxed)]
 pub fn suggest_kw(
     m: &mut lean_types::monad::DocM<'_>,
     code: &TSyntax,
@@ -1493,6 +1596,10 @@ pub(crate) fn eval_const_check_term(
 
 /// `namedParserHasAtomPrefixUnsafe atoms parserName`: whether the named parser starts with the
 /// atoms (false when it cannot be evaluated).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefixUnsafe",
+    boxed
+)]
 pub fn named_parser_has_atom_prefix_unsafe(
     t: &mut TermM<'_>,
     atoms: List<LString>,
@@ -1519,6 +1626,10 @@ pub fn named_parser_has_atom_prefix_unsafe(
 
 /// `parserDescrNameHasAtomsUnsafe atoms p`: whether the named parser description has the atoms
 /// (false when it cannot be evaluated).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrNameHasAtomsUnsafe",
+    boxed
+)]
 pub fn parser_descr_name_has_atoms_unsafe(
     t: &mut TermM<'_>,
     atoms: List<LString>,
@@ -1558,7 +1669,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameatom "Lean.Doc.Data.instTypeNameAtom" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAtom")] pub c_l_lean_doc_data_insttypenameatom "Lean.Doc.Data.instTypeNameAtom" = {
         let v177_x_1 = s("Atom");
         let v177_x_2 = s("Data");
         let v177_x_3 = s("Doc");

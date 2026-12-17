@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_diagnostic_code_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqDiagnosticCode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqDiagnosticCode")]
 pub fn lean_lsp_inst_beq_diagnostic_code() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::DiagnosticCode> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::DiagnosticCode> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::diagnostics::DiagnosticCode>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_diagnostic_code_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_diagnostic_code_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdDiagnosticCode_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdDiagnosticCode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdDiagnosticCode")]
 pub fn lean_lsp_inst_ord_diagnostic_code() -> lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::diagnostics::DiagnosticCode> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::diagnostics::DiagnosticCode> as lean_types::init::data::ord::basic::OrdApi<lean_types::lean::data::lsp::diagnostics::DiagnosticCode>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_diagnostic_code_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_diagnostic_related_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqDiagnosticRelatedInformation_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqDiagnosticRelatedInformation`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqDiagnosticRelatedInformation")]
 pub fn lean_lsp_inst_beq_diagnostic_related_information() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_diagnostic_related_information_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_diagnostic_related_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticRelatedInformation_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDiagnosticRelatedInformation`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDiagnosticRelatedInformation")]
 pub fn lean_lsp_inst_from_json_diagnostic_related_information() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_diagnostic_related_information_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_diagnostic_related_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdDiagnosticRelatedInformation_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdDiagnosticRelatedInformation`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdDiagnosticRelatedInformation")]
 pub fn lean_lsp_inst_ord_diagnostic_related_information() -> lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> as lean_types::init::data::ord::basic::OrdApi<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_diagnostic_related_information_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_diagnostic_related_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticRelatedInformation_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonDiagnosticRelatedInformation`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDiagnosticRelatedInformation")]
 pub fn lean_lsp_inst_to_json_diagnostic_related_information() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::diagnostics::DiagnosticRelatedInformation>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_diagnostic_related_information_closure()))
@@ -67,6 +73,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_diagnostic_severity_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqDiagnosticSeverity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqDiagnosticSeverity")]
 pub fn lean_lsp_inst_beq_diagnostic_severity() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_diagnostic_severity_closure()))
@@ -76,6 +83,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_diagnostic_severity_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdDiagnosticSeverity_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdDiagnosticSeverity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdDiagnosticSeverity")]
 pub fn lean_lsp_inst_ord_diagnostic_severity() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_diagnostic_severity_closure()))
@@ -85,6 +93,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_diagnostic_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqDiagnosticTag`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqDiagnosticTag")]
 pub fn lean_lsp_inst_beq_diagnostic_tag() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_diagnostic_tag_closure()))
@@ -94,6 +103,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_diagnostic_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdDiagnosticTag_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdDiagnosticTag`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdDiagnosticTag")]
 pub fn lean_lsp_inst_ord_diagnostic_tag() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::DiagnosticTag>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_diagnostic_tag_closure()))
@@ -103,6 +113,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_lean_diagnostic_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqLeanDiagnosticTag`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqLeanDiagnosticTag")]
 pub fn lean_lsp_inst_beq_lean_diagnostic_tag() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_lean_diagnostic_tag_closure()))
@@ -112,6 +123,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_lean_diagnostic_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdLeanDiagnosticTag_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdLeanDiagnosticTag`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdLeanDiagnosticTag")]
 pub fn lean_lsp_inst_ord_lean_diagnostic_tag() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_lean_diagnostic_tag_closure()))
@@ -121,6 +133,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqPublishDiagnosticsParams_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqPublishDiagnosticsParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqPublishDiagnosticsParams")]
 pub fn lean_lsp_inst_beq_publish_diagnostics_params() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_publish_diagnostics_params_closure()))
@@ -130,6 +143,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPublishDiagnosticsParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonPublishDiagnosticsParams")]
 pub fn lean_lsp_inst_from_json_publish_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_publish_diagnostics_params_closure()))
@@ -139,11 +153,13 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPublishDiagnosticsParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonPublishDiagnosticsParams")]
 pub fn lean_lsp_inst_to_json_publish_diagnostics_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_publish_diagnostics_params_closure()))
 }
 /// `Lean.Lsp.instInhabitedDiagnosticWith`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedDiagnosticWith", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_lsp_inst_inhabited_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -155,6 +171,7 @@ pub fn lean_lsp_inst_inhabited_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> 
     x_3
 }
 /// `Lean.Lsp.instInhabitedDiagnosticWith.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Lsp.instInhabitedDiagnosticWith.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_lsp_inst_inhabited_diagnostic_with_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -166,6 +183,7 @@ pub fn lean_lsp_inst_inhabited_diagnostic_with_default<A2: lean_obj::Value>(x_2:
     x_3
 }
 /// `Lean.Lsp.instBEqDiagnosticWith`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Lsp.instBEqDiagnosticWith", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_lsp_inst_beq_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_instbeqdiagnosticwith_beq_boxed_2(
@@ -173,6 +191,7 @@ pub fn lean_lsp_inst_beq_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_o
     x_3
 }
 /// `Lean.Lsp.instFromJsonDiagnosticWith`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDiagnosticWith", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>"))]
 pub fn lean_lsp_inst_from_json_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_instfromjsondiagnosticwith_fromjson_2(
@@ -180,6 +199,7 @@ pub fn lean_lsp_inst_from_json_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> 
     x_3
 }
 /// `Lean.Lsp.instToJsonDiagnosticWith`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDiagnosticWith", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn lean_lsp_inst_to_json_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_insttojsondiagnosticwith_tojson_2(
@@ -187,6 +207,11 @@ pub fn lean_lsp_inst_to_json_diagnostic_with<A2: lean_obj::Value>(x_2: A2) -> le
     x_3
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_7.spec_8.spec_11`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_7.spec_8.spec_11",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_diagnostic_with_to_json_at_lean_array_to_json_at_lean_lsp_inst_to_json_publish_diagnostics_params_to_json_spec_2_spec_2_spec_7_spec_8_spec_11<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -213,6 +238,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_8.spec_10.spec_14`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_8.spec_10.spec_14",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_diagnostic_with_to_json_at_lean_array_to_json_at_lean_lsp_inst_to_json_publish_diagnostics_params_to_json_spec_2_spec_2_spec_8_spec_10_spec_14<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -239,6 +269,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_9.spec_12.spec_17`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDiagnosticWith.toJson._at_.Lean.Array.toJson._at_.Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson.spec_2.spec_2.spec_9.spec_12.spec_17",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_lean_json_opt_at_lean_lsp_inst_to_json_diagnostic_with_to_json_at_lean_array_to_json_at_lean_lsp_inst_to_json_publish_diagnostics_params_to_json_spec_2_spec_2_spec_9_spec_12_spec_17<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -260,6 +295,10 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         x_1, x_10, x_11.clone()); x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonDiagnosticRelatedInformation.toJson.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_.Lean.Lsp.instToJsonDiagnosticRelatedInformation.toJson.spec_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_json_diagnostic_related_information_to_json_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -312,6 +351,11 @@ pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_js
         "a constructor the case lists") }
 }
 /// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_6.spec_7._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_6.spec_7._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_6_spec_7_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -342,6 +386,11 @@ pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_w
         "a constructor the case lists") }
 }
 /// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_7.spec_9._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_7.spec_9._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_7_spec_9_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -372,6 +421,11 @@ pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_w
         "a constructor the case lists") }
 }
 /// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_8.spec_11._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_8.spec_11._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_8_spec_11_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -398,6 +452,11 @@ pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_w
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_11.spec_16.spec_18.spec_23`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_11.spec_16.spec_18.spec_23",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_diagnostic_with_from_json_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_publish_diagnostics_params_from_json_spec_2_spec_4_spec_5_spec_11_spec_16_spec_18_spec_23<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -459,6 +518,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from
         "a constructor the case lists") } } _ => {  jp_1() } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_12.spec_18.spec_21.spec_26`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_12.spec_18.spec_21.spec_26",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_diagnostic_with_from_json_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_publish_diagnostics_params_from_json_spec_2_spec_4_spec_5_spec_12_spec_18_spec_21_spec_26<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -520,6 +584,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from
         "a constructor the case lists") } } _ => {  jp_1() } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_13.spec_20.spec_24.spec_29`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_13.spec_20.spec_24.spec_29",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from_json_at_lean_option_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_diagnostic_with_from_json_at_lean_array_from_json_at_lean_json_get_obj_val_as_at_lean_lsp_inst_from_json_publish_diagnostics_params_from_json_spec_2_spec_4_spec_5_spec_13_spec_20_spec_24_spec_29<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;

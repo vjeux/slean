@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_cadical_internal_inst_hashable_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instHashableStatus_hash___boxed" / 1;
 }
 /// `Lean.Cadical.Internal.instHashableStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Cadical.Internal.instHashableStatus")]
 pub fn lean_cadical_internal_inst_hashable_status() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_internal_inst_hashable_status_closure()))
@@ -22,11 +23,13 @@ lean_obj::import! {
     pap fn lean_cadical_internal_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_Internal_instReprStatus_repr___boxed" / 2;
 }
 /// `Lean.Cadical.Internal.instReprStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Cadical.Internal.instReprStatus")]
 pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::internal::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::cadical::internal::Status>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_internal_inst_repr_status_closure()))
 }
 /// `Lean.Cadical.Internal.Status.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Cadical.Internal.Status.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_cadical_internal_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -40,6 +43,7 @@ pub fn lean_cadical_internal_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 
         "a constructor the case lists") }
 }
 /// `Lean.Cadical.Internal.instDecidableEqStatus`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Cadical.Internal.instDecidableEqStatus", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::cadical::internal::Status", x1 = "lean_types::lean::cadical::internal::Status"))]
 pub fn lean_cadical_internal_inst_decidable_eq_status<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

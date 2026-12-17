@@ -46,14 +46,17 @@ fn take(m: Map) -> (Obj, Obj, bool) {
 static EMPTY: lean_obj::LeanLazy<Map> =
     lean_obj::LeanLazy::new(|| mk(hmap::empty(8), pmap::mk_empty_entries(), true));
 /// `empty`: stage 1, both maps empty.
+#[lean_obj::lean_export("Lean.SMap.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
     EMPTY.get().clone()
 }
 /// `instInhabited`: `⟨{}⟩`.
+#[lean_obj::lean_export("Lean.SMap.instInhabited", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
     EMPTY.get().clone()
 }
 /// `fromHashMap m stage₁`.
+#[lean_obj::lean_export("Lean.SMap.fromHashMap", erased = [0, 1], boxed, red_arg(x4, x5), red_arg_boxed)]
 pub fn from_hash_map(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -73,10 +76,12 @@ fn insert_obj(ops: &impl KeyOps, m: Map, k: Obj, v: Obj) -> Map {
     }
 }
 /// `insert m k v`: into `map₁` in stage 1, `map₂` in stage 2.
+#[lean_obj::lean_export("Lean.SMap.insert", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn insert(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj, v: Obj) -> Map {
     insert_obj(&ops(&beq, &hash), m, k, v)
 }
 /// `insert' m k v`.
+#[lean_obj::lean_export("Lean.SMap.insert'", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn insert_prime(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj, v: Obj) -> Map {
     insert_obj(&ops(&beq, &hash), m, k, v)
 }
@@ -90,16 +95,19 @@ fn find_obj<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<&'a Obj> {
     hmap::find_entry(ops, m1, k).map(|(_, v)| v)
 }
 /// `find? m k`.
+#[lean_obj::lean_export("Lean.SMap.find?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn find_q(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Map, k: Obj) -> LOption<Obj> {
     LOption::from_option(find_obj(&ops(&beq, &hash), m.as_obj(), &k).cloned())
 }
 /// `findD m a b₀`.
+#[lean_obj::lean_export("Lean.SMap.findD", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5, x6 borrowed), red_arg_boxed)]
 pub fn find_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Map, a: Obj, b0: &Obj) -> Obj {
     find_obj(&ops(&beq, &hash), m.as_obj(), &a)
         .cloned()
         .unwrap_or_else(|| b0.clone())
 }
 /// `find! m a`.
+#[lean_obj::lean_export("Lean.SMap.find!", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6), red_arg_boxed)]
 pub fn find_bang(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -116,6 +124,7 @@ pub fn find_bang(
     }
 }
 /// `contains m k`.
+#[lean_obj::lean_export("Lean.SMap.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj) -> bool {
     let ops = ops(&beq, &hash);
     let (m1, m2, stage1) = fields(m.as_obj());
@@ -123,6 +132,7 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj) -> bool {
         || (!stage1 && pmap::find_entry_aux(&ops, m2, ops.hash(&k), &k).is_some())
 }
 /// `find?' m k`: `map₁` first.
+#[lean_obj::lean_export("Lean.SMap.find?'", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn find_q_prime(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Map, k: Obj) -> LOption<Obj> {
     let ops = ops(&beq, &hash);
     let (m1, m2, stage1) = fields(m.as_obj());
@@ -135,6 +145,7 @@ pub fn find_q_prime(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Map, k: Obj) -> LOpt
     LOption::from_option(pmap::find_entry_aux(&ops, m2, ops.hash(&k), &k).map(|(_, v)| v.clone()))
 }
 /// `switch m`: stage 2.
+#[lean_obj::lean_export("Lean.SMap.switch", erased = [0, 1], boxed, red_arg(x4))]
 pub fn switch(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: Map) -> Map {
     if !fields(m.as_obj()).2 {
         return m;
@@ -143,6 +154,7 @@ pub fn switch(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: Map) -> Map {
     mk(m1, m2, false)
 }
 /// `foldStage2 f s m`: over `map₂`.
+#[lean_obj::lean_export("Lean.SMap.foldStage2", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Map) -> Obj {
     let f = Closure::from_obj(f);
     pmap::foldl(fields(m.as_obj()).1, s, |acc, k, v| {
@@ -150,6 +162,7 @@ pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Ma
     })
 }
 /// `fold f init m`: `map₁`, then `map₂`.
+#[lean_obj::lean_export("Lean.SMap.fold", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, m: Map) -> Obj {
     let f = Closure::from_obj(f);
     let (m1, m2, _) = fields(m.as_obj());
@@ -170,6 +183,7 @@ fn pairs(m: &Obj) -> Vec<(Obj, Obj)> {
     v
 }
 /// `foldM f init map`: `map₁`, then `map₂`.
+#[lean_obj::lean_export("Lean.SMap.foldM", erased = [0, 1, 4, 5], boxed, red_arg(x6, x7, x8, x9))]
 pub fn fold_m(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -182,6 +196,7 @@ pub fn fold_m(
     Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::data::monad::step_kv)
 }
 /// `forM s f`: `map₁`, then `map₂`.
+#[lean_obj::lean_export("Lean.SMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Obj) -> Obj {
     let items = crate::data::monad::pair_items(pairs(s.as_obj()));
     Dict::new(&inst).fold_with(
@@ -193,16 +208,19 @@ pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f
     )
 }
 /// `numBuckets m`: `map₁`'s.
+#[lean_obj::lean_export("Lean.SMap.numBuckets", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn num_buckets(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &Map) -> Nat {
     Nat::from_u64(hmap::num_buckets(fields(m.as_obj()).0) as u64)
 }
 /// `toList m`: the pairs consed in `fold`'s order.
+#[lean_obj::lean_export("Lean.SMap.toList", erased = [0, 1], boxed, red_arg(x4))]
 pub fn to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: Map) -> List<Prod<Obj, Obj>> {
     pairs(m.as_obj())
         .into_iter()
         .fold(List::nil(), |l, (k, v)| List::cons(Prod::new(k, v), l))
 }
 /// `List.toSMap es`.
+#[lean_obj::lean_export("Lean.List.toSMap", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn list_to_s_map(beq: BEq<Obj>, hash: Hashable<Obj>, es: List<Prod<Obj, Obj>>) -> Map {
     let ops = ops(&beq, &hash);
     es.iter().fold(

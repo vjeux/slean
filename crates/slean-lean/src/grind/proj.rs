@@ -36,6 +36,7 @@ fn is_app_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
 }
 
 /// `propagateProjEq parent`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateProjEq", boxed)]
 pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     let (f, args) = app_spine(&parent);
     let ExprView::Const { decl_name, .. } = f.view() else {

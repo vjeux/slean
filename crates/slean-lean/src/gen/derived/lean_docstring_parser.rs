@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_doc_parser_inst_repr_block_ctxt_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed" / 2;
 }
 /// `Lean.Doc.Parser.instReprBlockCtxt`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.Parser.instReprBlockCtxt")]
 pub fn lean_doc_parser_inst_repr_block_ctxt() -> lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> {
     <lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> as lean_types::init::data::repr::ReprApi<lean_types::lean::doc_string::parser::BlockCtxt>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_block_ctxt_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_doc_parser_inst_beq_ordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed" / 2;
 }
 /// `Lean.Doc.Parser.instBEqOrderedListType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.Parser.instBEqOrderedListType")]
 pub fn lean_doc_parser_inst_beq_ordered_list_type() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_beq_ordered_list_type_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_doc_parser_inst_repr_ordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed" / 2;
 }
 /// `Lean.Doc.Parser.instReprOrderedListType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.Parser.instReprOrderedListType")]
 pub fn lean_doc_parser_inst_repr_ordered_list_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_ordered_list_type_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_doc_parser_inst_beq_unordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instBEqUnorderedListType_beq___boxed" / 2;
 }
 /// `Lean.Doc.Parser.instBEqUnorderedListType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.Parser.instBEqUnorderedListType")]
 pub fn lean_doc_parser_inst_beq_unordered_list_type() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_beq_unordered_list_type_closure()))
@@ -49,11 +53,13 @@ lean_obj::import! {
     pap fn lean_doc_parser_inst_repr_unordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed" / 2;
 }
 /// `Lean.Doc.Parser.instReprUnorderedListType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Doc.Parser.instReprUnorderedListType")]
 pub fn lean_doc_parser_inst_repr_unordered_list_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_unordered_list_type_closure()))
 }
 /// `Lean.Doc.Parser.OrderedListType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.Parser.OrderedListType.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_doc_parser_ordered_list_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -63,6 +69,7 @@ pub fn lean_doc_parser_ordered_list_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -
         "a constructor the case lists") }
 }
 /// `Lean.Doc.Parser.UnorderedListType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.Parser.UnorderedListType.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_doc_parser_unordered_list_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -76,6 +83,7 @@ pub fn lean_doc_parser_unordered_list_type_of_nat<A1: lean_obj::Value>(x_1: &A1)
         "a constructor the case lists") }
 }
 /// `Lean.Doc.Parser.instDecidableEqOrderedListType`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.Parser.instDecidableEqOrderedListType", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::doc_string::parser::OrderedListType", x1 = "lean_types::lean::doc_string::parser::OrderedListType"))]
 pub fn lean_doc_parser_inst_decidable_eq_ordered_list_type<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(
         x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -93,6 +101,7 @@ pub fn lean_doc_parser_inst_decidable_eq_ordered_list_type<A1: lean_types::Boxed
     (x_7) != 0
 }
 /// `Lean.Doc.Parser.instDecidableEqUnorderedListType`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Doc.Parser.instDecidableEqUnorderedListType", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::doc_string::parser::UnorderedListType", x1 = "lean_types::lean::doc_string::parser::UnorderedListType"))]
 pub fn lean_doc_parser_inst_decidable_eq_unordered_list_type<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(
         x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

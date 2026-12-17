@@ -84,6 +84,7 @@ pub fn mk_config_item_views(c: &LArray<TSyntax>) -> LArray<ConfigItemView> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.mkConfigItemViews")]
     pub fn mk_config_item_views(c: lean_obj::Obj) -> LArray<ConfigItemView> {
         use lean_obj::Value as _;
         super::mk_config_item_views(&LArray::<TSyntax>::from_obj(c))
@@ -108,6 +109,10 @@ fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
 
 /// `expandFieldName structName fieldName`: the field's access through the structure's parents
 /// (`toB.toA.x`) and the last projection function, for `x` itself.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandFieldName",
+    boxed
+)]
 pub fn expand_field_name(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: Name,
@@ -171,6 +176,10 @@ pub fn expand_field_name(
 
 /// `expandField structName field`: a hierarchical field name (`a.b.c`) expanded one component
 /// at a time, each through the structure its predecessor's projection returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField",
+    boxed
+)]
 pub fn expand_field(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: Name,
@@ -611,6 +620,7 @@ pub fn check_command_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &
 pub mod config_exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabConfig", boxed)]
     pub fn elab_config(
         t: &mut lean_types::monad::TermM<'_>,
         recover: bool,
@@ -629,6 +639,10 @@ pub mod config_exports {
         decl = "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab",
         lean_src = "Lean/Elab/Tactic/Config.lean:200"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab",
+        boxed
+    )]
     pub fn check_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
         super::check_config_elab(c, stx)
     }
@@ -641,6 +655,10 @@ pub mod config_exports {
         wrap_arity = "6",
         decl = "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab",
         lean_src = "Lean/Elab/Tactic/Config.lean:217"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab",
+        boxed
     )]
     pub fn check_command_config_elab(
         c: &mut lean_types::monad::CommandM<'_>,

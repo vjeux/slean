@@ -25,6 +25,7 @@ use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM};
 use lean_types::prelude::*;
 
 /// `NonCommRingM.getRing`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRing", boxed)]
 pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
     let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
@@ -35,6 +36,7 @@ pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
 }
 
 /// `NonCommRingM.getRingState`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRingState", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn nc_get_ring_state(m: &mut NonCommRingM<'_>) -> Res<RingState> {
     let s = get_prime(m.inner_mut())?;
     Ok(crate::grind::arith::comm_ring::types::state_get_nc_ring(
@@ -44,6 +46,7 @@ pub fn nc_get_ring_state(m: &mut NonCommRingM<'_>) -> Res<RingState> {
 }
 
 /// `getTermNonCommRingId? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermNonCommRingId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_non_comm_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_ring_id());
@@ -53,6 +56,7 @@ pub fn get_term_non_comm_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<N
 }
 
 /// `setTermNonCommRingId e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermNonCommRingId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
     let id = m.ctx().ring_id().clone();
     if let Some(id2) = get_term_non_comm_ring_id_q(m.inner_mut(), &e)?
@@ -77,6 +81,7 @@ pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `NonCommSemiringM.getSemiring`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiring", boxed)]
 pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
     let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
@@ -90,12 +95,14 @@ pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
 }
 
 /// `NonCommSemiringM.getSemiringState`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiringState", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn nc_get_semiring_state(m: &mut NonCommSemiringM<'_>) -> Res<SemiringState> {
     let s = get_prime(m.inner_mut())?;
     Ok(crate::grind::arith::comm_ring::types::state_get_nc_semiring(&s, m.ctx().semiring_id()))
 }
 
 /// `getTermNonCommSemiringId? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getTermNonCommSemiringId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_non_comm_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_semiring_id());
@@ -105,6 +112,7 @@ pub fn get_term_non_comm_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOpti
 }
 
 /// `setTermNonCommSemiringId e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setTermNonCommSemiringId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_non_comm_semiring_id(m: &mut NonCommSemiringM<'_>, e: Expr) -> Res<()> {
     let id = m.ctx().semiring_id().clone();
     if let Some(id2) = get_term_non_comm_semiring_id_q(m.inner_mut(), &e)?
@@ -167,6 +175,7 @@ pub fn nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: impl FnOnce(Semiring)
 }
 
 /// `NonCommRingM.modifyRing`'s C entry signature (`f` a Lean function).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRing", boxed, red_arg(x0, x1 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
     nc_modify_ring(m, move |x| {
         Ring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
@@ -175,6 +184,7 @@ pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<(
 }
 
 /// `NonCommSemiringM.modifySemiring`'s C entry signature (`f` a Lean function).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiring", boxed, red_arg(x0, x1 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     nc_modify_semiring(m, move |x| {
         Semiring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
@@ -183,6 +193,7 @@ pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) 
 }
 
 /// `NonCommRingM.modifyRingState`'s C entry signature (`f` a Lean function).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRingState", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_ring_state(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
     crate::grind::arith::comm_ring::types::modify_nc_ring_state(m, move |s| {
         RingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
@@ -191,6 +202,7 @@ pub fn entry_nc_modify_ring_state(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) ->
 }
 
 /// `NonCommSemiringM.modifySemiringState`'s C entry signature (`f` a Lean function).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiringState", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_semiring_state(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     crate::grind::arith::comm_ring::types::modify_nc_semiring_state(m, move |s| {
         SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))

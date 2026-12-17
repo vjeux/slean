@@ -6,6 +6,7 @@ use lean_types::lean::exception::{Exception, ExceptionView};
 
 /// `Exception.hasSyntheticSorry ex`: an error whose message has a synthetic `sorry` (an error
 /// already reported elsewhere).
+#[lean_obj::lean_export("Lean.Exception.hasSyntheticSorry", boxed)]
 pub fn has_synthetic_sorry(ex: Exception) -> bool {
     match ex.view() {
         ExceptionView::Error { msg, .. } => {
@@ -16,6 +17,7 @@ pub fn has_synthetic_sorry(ex: Exception) -> bool {
 }
 
 /// `Exception.toMessageData ex`: an internal exception as `internal exception #i`.
+#[lean_obj::lean_export("Lean.Exception.toMessageData")]
 pub fn to_message_data(ex: Exception) -> lean_types::lean::message::MessageData {
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     match ex.view() {
@@ -30,6 +32,7 @@ pub fn to_message_data(ex: Exception) -> lean_types::lean::message::MessageData 
     }
 }
 /// `Exception.getRef ex`: no position for an internal exception.
+#[lean_obj::lean_export("Lean.Exception.getRef", boxed)]
 pub fn get_ref(ex: &Exception) -> lean_types::init::prelude::Syntax {
     match ex.view() {
         ExceptionView::Error { r#ref, .. } => r#ref.clone(),
@@ -37,6 +40,7 @@ pub fn get_ref(ex: &Exception) -> lean_types::init::prelude::Syntax {
     }
 }
 /// `Exception.isInterrupt ex`.
+#[lean_obj::lean_export("Lean.Exception.isInterrupt", boxed)]
 pub fn is_interrupt(ex: &Exception) -> bool {
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     match ex.view() {
@@ -51,6 +55,7 @@ pub fn is_interrupt(ex: &Exception) -> bool {
 }
 /// `Exception.isMaxRecDepth ex`: an error whose message (without nested tags) has kind
 /// `runtime.maxRecDepth`.
+#[lean_obj::lean_export("Lean.Exception.isMaxRecDepth", boxed)]
 pub fn is_max_rec_depth(ex: Exception) -> bool {
     let ex = &ex;
     match ex.view() {
@@ -66,6 +71,7 @@ pub fn is_max_rec_depth(ex: Exception) -> bool {
 // ----- `instAddErrorMessageContextOfAddMessageContextOfMonad` -----
 
 /// The instance's `pure (ref, msg)` continuation (`_lam_0`, given `ref` and `pure`).
+#[lean_obj::lean_export("Lean.instAddErrorMessageContextOfAddMessageContextOfMonad._redArg._lam_0")]
 pub fn inst_add_error_message_context_lam_0(
     r: lean_obj::Obj,
     pure: lean_obj::Obj,
@@ -79,6 +85,7 @@ pub fn inst_add_error_message_context_lam_0(
 
 /// The instance's `add ref msg` (`_lam_1`, given `pure`, `addMessageContext` and `bind`): `do let
 /// msg ← addMessageContext msg; pure (ref, msg)`.
+#[lean_obj::lean_export("Lean.instAddErrorMessageContextOfAddMessageContextOfMonad._redArg._lam_1")]
 pub fn inst_add_error_message_context_lam_1(
     pure: lean_obj::Obj,
     add_message_context: lean_obj::Obj,
@@ -106,6 +113,7 @@ lean_obj::import! {
 
 /// `instAddErrorMessageContextOfAddMessageContextOfMonad`: `add ref msg` adds the message
 /// context, then pairs it with `ref`.
+#[lean_obj::lean_export("Lean.instAddErrorMessageContextOfAddMessageContextOfMonad", erased = [0], red_arg(x1, x2))]
 pub fn inst_add_error_message_context(
     add_message_context: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -123,6 +131,7 @@ pub fn inst_add_error_message_context(
 
 /// `throwInterruptException` (Lean source: src/Lean/Exception.lean): `throw (.internal
 /// interruptExceptionId)` through the monad's `MonadError` instance.
+#[lean_obj::lean_export("Lean.throwInterruptException", erased = [0, 1], boxed, red_arg(x3))]
 pub fn throw_interrupt_exception(
     _monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -213,6 +222,7 @@ fn with_ref(
 }
 
 /// `throwError msg`: the reference from `getRef`, the message's context added, thrown.
+#[lean_obj::lean_export("Lean.throwError", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn throw_error(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -222,6 +232,7 @@ pub fn throw_error(
 }
 
 /// `throwErrorAt ref msg`: `withRef ref <| throwError msg`.
+#[lean_obj::lean_export("Lean.throwErrorAt", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn throw_error_at(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -233,6 +244,7 @@ pub fn throw_error_at(
 }
 
 /// `throwNamedError name msg`: `throwError` of the message tagged with the error's name.
+#[lean_obj::lean_export("Lean.throwNamedError", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn throw_named_error(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -244,6 +256,7 @@ pub fn throw_named_error(
 }
 
 /// `throwNamedErrorAt ref name msg`: `withRef ref <| throwNamedError name msg`.
+#[lean_obj::lean_export("Lean.throwNamedErrorAt", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn throw_named_error_at(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -256,6 +269,7 @@ pub fn throw_named_error_at(
 }
 
 /// `ofExcept x` (`[ToMessageData ε]`): `return a`, or `throwError (toMessageData e)`.
+#[lean_obj::lean_export("Lean.ofExcept", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn of_except(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -281,6 +295,7 @@ pub fn of_except(
 
 /// `throwKernelException ex`: an interrupt as `throwInterruptException`, any other kernel
 /// exception as `throwError` of its message under the current options.
+#[lean_obj::lean_export("Lean.throwKernelException", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn throw_kernel_exception(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -329,6 +344,7 @@ pub fn throw_kernel_exception(
 }
 
 /// `ofExceptKernelException x`: `return a`, or `throwKernelException e`.
+#[lean_obj::lean_export("Lean.ofExceptKernelException", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn of_except_kernel_exception(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -344,6 +360,7 @@ pub fn of_except_kernel_exception(
 
 /// `throwUnknownIdentifierAt ref msg declHint`: `throwErrorAt ref (← mkUnknownIdentifierMessage msg
 /// declHint)`.
+#[lean_obj::lean_export("Lean.throwUnknownIdentifierAt", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
 pub fn throw_unknown_identifier_at(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -370,6 +387,7 @@ pub fn throw_unknown_identifier_at(
 
 /// `throwUnknownConstantAt ref constName`: `throwUnknownIdentifierAt (declHint := constName) ref
 /// m!"Unknown constant `{.ofConstName constName}`"`.
+#[lean_obj::lean_export("Lean.throwUnknownConstantAt", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn throw_unknown_constant_at(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -393,6 +411,7 @@ pub fn throw_unknown_constant_at(
 }
 
 /// `throwUnknownConstant constName`: `throwUnknownConstantAt (← getRef) constName`.
+#[lean_obj::lean_export("Lean.throwUnknownConstant", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn throw_unknown_constant(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -425,6 +444,7 @@ pub fn throw_unknown_constant(
 
 /// `throwMaxRecDepthAt ref`: `throw` of slean-core's `max_rec_depth_error ref` (`.error ref
 /// (.tagged `runtime.maxRecDepth <| .ofFormat (.text maxRecDepthErrorMessage))`).
+#[lean_obj::lean_export("Lean.throwMaxRecDepthAt", erased = [0, 1], red_arg(x2, x3))]
 pub fn throw_max_rec_depth_at(
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
     r#ref: lean_types::init::prelude::Syntax,
@@ -439,6 +459,7 @@ pub fn throw_max_rec_depth_at(
 
 /// `mkUnknownIdentifierMessageCore msg declHint`: `msg`, with slean-core's note when `declHint` is
 /// a declaration the exporting view hides (private, or imported privately).
+#[lean_obj::lean_export("Lean.mkUnknownIdentifierMessageCore", erased = [0], boxed, red_arg(x1, x2, x4, x5))]
 pub fn mk_unknown_identifier_message_core(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -467,6 +488,7 @@ pub fn mk_unknown_identifier_message_core(
 
 /// `mkUnknownIdentifierMessage msg declHint`: [`mk_unknown_identifier_message_core`]'s message,
 /// tagged `unknownIdentifierMessageTag`.
+#[lean_obj::lean_export("Lean.mkUnknownIdentifierMessage", erased = [0], boxed, red_arg(x1, x2, x4, x5))]
 pub fn mk_unknown_identifier_message(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,

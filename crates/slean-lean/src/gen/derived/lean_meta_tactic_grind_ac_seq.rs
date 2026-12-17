@@ -13,6 +13,9 @@ lean_obj::import! {
     pap fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instReprStartsWithResult_repr___boxed" / 2;
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult`: the closure over its one method.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult"
+)]
 pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult>>::mk(
         lean_obj::Value::into_obj(

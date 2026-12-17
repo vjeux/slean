@@ -165,6 +165,7 @@ impl M<'_> {
 }
 
 /// `MetavarContext.levelMVarToParam mctx alreadyUsedPred except e paramNamePrefix nextParamIdx`.
+#[lean_obj::lean_export("Lean.MetavarContext.levelMVarToParam")]
 pub fn level_mvar_to_param(
     mctx: MetavarContext,
     already_used_pred: Obj,

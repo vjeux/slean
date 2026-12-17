@@ -91,6 +91,7 @@ fn step_visit(expr: Expr, proof: Option<Expr>) -> Step {
 }
 
 /// `mkSemiringThm declName α`: `declName α inst` for `α`'s `Grind.Semiring` instance.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.mkSemiringThm", boxed)]
 pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<LOption<Expr>> {
     let Some(u) = crate::meta::dec_level::exports::get_dec_level_q(m, alpha.clone())?
         .get()
@@ -121,6 +122,7 @@ pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<L
     keys = "c:HPow.hPow:6 * * * * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.expandPow01", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (h, a) = spine(&e);
     let Some([alpha, nat, alpha2, _, x, k]) = app_of(&h, &a, HPOW.get(), 6) else {
@@ -167,6 +169,10 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `isNotFieldQuick type` (private; `notField` names `Int64` twice and not `UInt64`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNotFieldQuick",
+    boxed
+)]
 pub fn is_not_field_quick(ty: &Expr) -> bool {
     let mut f = ty;
     while let ExprView::App { r#fn, .. } = f.view() {
@@ -203,6 +209,7 @@ fn synth(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
     keys = "c:HDiv.hDiv:6 * * * * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.expandDiv", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn expand_div(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = meta(m).instantiate_mvars(e);
     let (f, a) = spine(&e);
@@ -318,98 +325,98 @@ norm_insts! {
         keys = "c:HAdd.hAdd:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_add_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_ADD;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatAddInst", boxed)] norm_nat_add_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_ADD;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatMulInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:115",
         keys = "c:HMul.hMul:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_mul_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatMulInst", boxed)] norm_nat_mul_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatSubInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:116",
         keys = "c:HSub.hSub:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_sub_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_SUB;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatSubInst", boxed)] norm_nat_sub_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_SUB;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatDivInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:117",
         keys = "c:HDiv.hDiv:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_div_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatDivInst", boxed)] norm_nat_div_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatModInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:118",
         keys = "c:HMod.hMod:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_mod_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_MOD;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatModInst", boxed)] norm_nat_mod_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_MOD;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatPowInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:119",
         keys = "c:HPow.hPow:6 c:Nat:0 * c:Nat:0 * * *",
         sets = ""
     )]
-    norm_nat_pow_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_POW;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatPowInst", boxed)] norm_nat_pow_inst = 3, crate::lean_globals::lean::expr::NAT_MK_INST_H_POW;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntNegInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:137",
         keys = "c:Neg.neg:3 c:Int:0 * *",
         sets = ""
     )]
-    norm_int_neg_inst = 1, crate::lean_globals::lean::expr::MK_INST_NEG;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntNegInst", boxed)] norm_int_neg_inst = 1, crate::lean_globals::lean::expr::MK_INST_NEG;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntAddInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:138",
         keys = "c:HAdd.hAdd:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_add_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_ADD;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntAddInst", boxed)] norm_int_add_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_ADD;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntMulInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:139",
         keys = "c:HMul.hMul:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_mul_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_MUL;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntMulInst", boxed)] norm_int_mul_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_MUL;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntSubInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:140",
         keys = "c:HSub.hSub:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_sub_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_SUB;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntSubInst", boxed)] norm_int_sub_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_SUB;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntDivInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:141",
         keys = "c:HDiv.hDiv:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_div_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_DIV;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntDivInst", boxed)] norm_int_div_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_DIV;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntModInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:142",
         keys = "c:HMod.hMod:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_mod_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_MOD;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntModInst", boxed)] norm_int_mod_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_MOD;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normIntPowInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:143",
         keys = "c:HPow.hPow:6 c:Int:0 * c:Int:0 * * *",
         sets = ""
     )]
-    norm_int_pow_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_POW;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntPowInst", boxed)] norm_int_pow_inst = 3, crate::lean_globals::lean::expr::INT_MK_INST_H_POW;
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Meta.Grind.Arith.normNatCastInst",
         lean_src = "Lean/Meta/Tactic/Grind/Arith/Simproc.lean:144",
         keys = "c:NatCast.natCast:3 c:Int:0 * *",
         sets = ""
     )]
-    norm_nat_cast_inst = 1, crate::lean_globals::lean::expr::MK_INST_NAT_CAST;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatCastInst", boxed)] norm_nat_cast_inst = 1, crate::lean_globals::lean::expr::MK_INST_NAT_CAST;
 }
 
 fn is_raw_nat_lit(n: &Expr) -> bool {
@@ -446,6 +453,7 @@ fn is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
     keys = "c:OfNat.ofNat:3 c:Nat:0 * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatOfNatInst", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_nat_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     let (h, a) = spine(&e);
     let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
@@ -481,6 +489,7 @@ fn is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
     keys = "c:OfNat.ofNat:3 c:Int:0 * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntOfNatInst", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     let (h, a) = spine(&e);
     let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
@@ -507,6 +516,7 @@ pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     keys = "c:NatCast.natCast:3 * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatCastNum", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (f, a) = spine(&e);
     let Some([alpha, _, x]) = app_of(&f, &a, NAT_CAST.get(), 3) else {
@@ -536,6 +546,7 @@ pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "c:IntCast.intCast:3 * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntCastNum", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let (f, a) = spine(&e);
     let Some([alpha, _, x]) = app_of(&f, &a, INT_CAST.get(), 3) else {
@@ -573,6 +584,7 @@ pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `normInst`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normInst", boxed)]
 pub fn entry_norm_inst(
     m: &mut MetaSimpM<'_>,
     inst_pos: &Nat,
@@ -584,17 +596,26 @@ pub fn entry_norm_inst(
 }
 
 /// `isNormNatNum`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormNatNum",
+    boxed
+)]
 pub fn entry_is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
     is_norm_nat_num(alpha, n, inst)
 }
 
 /// `isNormIntNum`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.isNormIntNum",
+    boxed
+)]
 pub fn entry_is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
     is_norm_int_num(alpha, n, inst)
 }
 
 /// `addSimproc s`: grind's arithmetic simprocs added (`expandPow01` and `expandDiv` as post,
 /// the instance and numeral normalizers as pre), in `Simproc.lean`'s order.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.addSimproc", boxed)]
 pub fn add_simproc(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,
@@ -650,6 +671,7 @@ name! {
     keys = "c:Inv.inv:3 * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normFieldInv", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     // The monadic `let_expr`: `instantiateMVarsIfMVarApp`.
     let e = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(m), &e);
@@ -691,6 +713,7 @@ name! {
     keys = "c:HPow.hPow:6 c:Rat:0 c:Int:0 c:Rat:0 * * *",
     sets = "simp seval"
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normPowRatInt", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
@@ -744,6 +767,9 @@ static NOT_FIELD: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
 });
 
 /// `notField` (private): the `foldl` insert of its names into `{}`, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.notField"
+)]
 pub fn not_field() -> NameHashSet {
     NOT_FIELD.get().clone()
 }

@@ -181,6 +181,7 @@ static SILENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_silent"]));
     range = "15:28-16:25",
     selection = "15:32-15:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabProp", boxed, red_arg(void), red_arg_boxed)]
 pub fn elab_prop(
     _m: &mut TermM<'_>,
     _stx: &Syntax,
@@ -190,6 +191,7 @@ pub fn elab_prop(
 }
 
 /// `elabOptLevel stx`: the level, or `0` when absent.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.elabOptLevel", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn elab_opt_level(m: &mut TermM<'_>, stx: &Syntax) -> Result<Level> {
     if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         Ok(Level::zero())
@@ -206,6 +208,7 @@ pub fn elab_opt_level(m: &mut TermM<'_>, stx: &Syntax) -> Result<Level> {
     range = "24:28-25:39",
     selection = "24:32-24:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabSort", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_sort(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -222,6 +225,7 @@ pub fn elab_sort(
     range = "27:28-28:53",
     selection = "27:32-27:43"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabTypeStx", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_type_stx(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -240,6 +244,7 @@ pub fn elab_type_stx(
     range = "59:28-63:11",
     selection = "59:32-59:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabHole", boxed)]
 pub fn elab_hole(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
     let kind = if m.ctx().in_pattern() || !m.ctx().holes_as_synthetic_opaque() {
@@ -271,6 +276,7 @@ fn mvar_id_of(e: &Expr) -> lean_types::lean::expr::MVarId {
     decl = "Lean.Elab.Term.elabWaitForExpectedType",
     lean_src = "Lean/Elab/BuiltinTerm.lean:160"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWaitForExpectedType", boxed)]
 pub fn elab_wait_for_expected_type(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -288,6 +294,7 @@ pub fn elab_wait_for_expected_type(
 }
 
 /// `isEmptyByBlock stx`: a `by` block whose tactic sequence is empty (not missing).
+#[lean_obj::lean_export("Lean.Elab.Term.isEmptyByBlock", boxed)]
 pub fn is_empty_by_block(stx: &Syntax) -> bool {
     let n = |s: &Syntax| slean_init::core_data::init::prelude::syntax_get_num_args(s);
     let s1 = arg(stx, 1);
@@ -312,6 +319,7 @@ pub fn is_empty_by_block(stx: &Syntax) -> bool {
     range = "166:30-175:75",
     selection = "166:34-166:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabByTactic", boxed)]
 pub fn elab_by_tactic(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -350,6 +358,7 @@ pub fn elab_by_tactic(
     range = "177:38-178:66",
     selection = "177:42-177:62"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNoImplicitLambda", boxed)]
 pub fn elab_no_implicit_lambda(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -370,6 +379,7 @@ pub fn elab_no_implicit_lambda(
     range = "186:25-189:36",
     selection = "186:29-186:39"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabStrLit", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_str_lit(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -383,6 +393,7 @@ pub fn elab_str_lit(
 
 /// `mkFreshTypeMVarFor expectedType?`: a fresh synthetic type metavariable, unified with the
 /// expected type when there is one.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.mkFreshTypeMVarFor", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_fresh_type_mvar_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
     let type_mvar = crate::meta::meta_basic::exports::mk_fresh_type_mvar(
@@ -413,6 +424,7 @@ fn nat_msg(n: &Nat) -> MessageData {
     range = "198:25-217:10",
     selection = "198:29-198:39"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNumLit", boxed)]
 pub fn elab_num_lit(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -512,6 +524,7 @@ pub fn elab_num_lit(
     range = "219:31-222:36",
     selection = "219:35-219:48"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabRawNatLit", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_raw_nat_lit(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -531,6 +544,7 @@ pub fn elab_raw_nat_lit(
     range = "225:0-234:12",
     selection = "225:4-225:21"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabScientificLit", boxed)]
 pub fn elab_scientific_lit(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -589,6 +603,7 @@ pub fn elab_scientific_lit(
     range = "236:26-239:36",
     selection = "236:30-236:41"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCharLit", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_char_lit(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -614,6 +629,7 @@ pub fn elab_char_lit(
     range = "241:32-244:36",
     selection = "241:36-241:50"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabQuotedName", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_quoted_name(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -633,6 +649,7 @@ pub fn elab_quoted_name(
     range = "260:28-261:36",
     selection = "260:32-260:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabTypeOf", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_type_of(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -644,6 +661,7 @@ pub fn elab_type_of(
 
 /// `mkSilentAnnotationIfHole e`: `e` under a `_silent` annotation when it is a tactic block or
 /// postponed hole (so its term info is still recorded).
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.mkSilentAnnotationIfHole", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn mk_silent_annotation_if_hole(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
     if tem::is_tactic_or_postponed_hole_q(m, &e)?.get().is_some() {
         Ok(crate::data::vocab::expr3::mk_annotation(
@@ -663,6 +681,7 @@ pub fn mk_silent_annotation_if_hole(m: &mut TermM<'_>, e: Expr) -> Result<Expr> 
     range = "291:34-298:97",
     selection = "291:38-291:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabEnsureTypeOf", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_ensure_type_of(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -695,6 +714,7 @@ pub fn elab_ensure_type_of(
     range = "300:40-303:82",
     selection = "300:44-300:66"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabEnsureExpectedType", boxed)]
 pub fn elab_ensure_expected_type(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -750,6 +770,7 @@ fn quoted_mvar_msg(prefix: &str, n: Name, suffix: &str) -> MessageData {
     range = "65:37-101:97",
     selection = "65:41-65:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabSyntheticHole", boxed)]
 pub fn elab_synthetic_hole(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -862,6 +883,7 @@ pub fn elab_synthetic_hole(
     range = "103:47-109:28",
     selection = "103:51-103:63"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabOmission", boxed)]
 pub fn elab_omission(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -879,6 +901,10 @@ pub fn elab_omission(
 }
 
 /// `getMVarFromUserName ident`: the instantiated metavariable named `ident`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName",
+    boxed
+)]
 pub fn get_mvar_from_user_name(
     m: &mut lean_types::monad::MetaM<'_>,
     ident: &Syntax,
@@ -912,6 +938,7 @@ pub fn get_mvar_from_user_name(
     range = "130:38-135:31",
     selection = "130:42-130:60"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWaitIfTypeMVar", boxed)]
 pub fn elab_wait_if_type_mvar(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -938,6 +965,7 @@ pub fn elab_wait_if_type_mvar(
     range = "137:46-143:31",
     selection = "137:50-137:76"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWaitIfTypeContainsMVar", boxed)]
 pub fn elab_wait_if_type_contains_mvar(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -967,6 +995,7 @@ pub fn elab_wait_if_type_contains_mvar(
     range = "145:42-151:31",
     selection = "145:46-145:68"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWaitIfContainsMVar", boxed)]
 pub fn elab_wait_if_contains_mvar(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -994,6 +1023,7 @@ pub fn elab_wait_if_contains_mvar(
     range = "111:31-122:31",
     selection = "111:35-111:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetMVar", boxed)]
 pub fn elab_let_mvar(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1047,6 +1077,7 @@ static WITH_ANNOTATE_TERM: LeanLazy<Name> =
     range = "344:38-348:31",
     selection = "344:42-344:62"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWithAnnotateTerm", boxed)]
 pub fn elab_with_annotate_term(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1093,6 +1124,7 @@ pub fn elab_with_annotate_term(
     decl = "Lean.Elab.Term.elabNamedPatternErr",
     lean_src = "Lean/Elab/BuiltinTerm.lean:448"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNamedPatternErr", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_named_pattern_err(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1116,6 +1148,7 @@ pub fn elab_named_pattern_err(
     range = "254:46-258:73",
     selection = "254:50-254:66"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabWithDeclName", boxed)]
 pub fn elab_with_decl_name(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1181,6 +1214,7 @@ pub fn elab_with_decl_name(
     range = "180:43-184:104",
     selection = "180:47-180:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabBadCDot", boxed)]
 pub fn elab_bad_cdot(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1218,6 +1252,7 @@ const FIELD_NOTATION_ERROR: &str = "Invalid field notation: Identifier or numera
     range = "36:38-40:78",
     selection = "36:42-36:60"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabPipeCompletion", boxed)]
 pub fn elab_pipe_completion(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1253,6 +1288,7 @@ pub fn elab_pipe_completion(
     range = "42:34-57:40",
     selection = "42:38-42:52"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCompletion", boxed)]
 pub fn elab_completion(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1301,6 +1337,10 @@ pub fn elab_completion(
 
 /// `resynthInstImplicitArgs type`: `type` with its head's instance-implicit arguments replaced
 /// by fresh instance metavariables.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.resynthInstImplicitArgs",
+    boxed
+)]
 pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     use lean_types::ProdApi;
     use lean_types::lean::expr::BinderInfo;
@@ -1349,6 +1389,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
     decl = "Lean.Elab.Term.elabValueOf",
     lean_src = "Lean/Elab/BuiltinTerm.lean:321"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabValueOf", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_value_of(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -1428,6 +1469,7 @@ pub fn elab_value_of(
     range = "305:27-323:31",
     selection = "305:31-305:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabClear", boxed)]
 pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -1493,6 +1535,7 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
     range = "246:38-247:63",
     selection = "246:42-246:62"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDoubleQuotedName", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_double_quoted_name(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -1531,6 +1574,7 @@ static TERM_OPEN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
     range = "325:28-333:12",
     selection = "325:32-325:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabOpen", boxed)]
 pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), TERM_OPEN.get()) {
@@ -1577,6 +1621,7 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     range = "249:30-252:32",
     selection = "249:34-249:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDeclName", boxed)]
 pub fn elab_decl_name(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1636,6 +1681,7 @@ pub fn is_noncomputable_decl(
     decl = "Lean.Elab.Term.elabPrivateDecl",
     lean_src = "Lean/Elab/BuiltinTerm.lean:451"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabPrivateDecl", boxed)]
 pub fn elab_private_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1724,6 +1770,7 @@ pub fn elab_private_decl(
     decl = "Lean.Elab.Term.elabInferInstanceAs",
     lean_src = "Lean/Elab/BuiltinTerm.lean:352"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabInferInstanceAs", boxed)]
 pub fn elab_infer_instance_as(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -1888,6 +1935,7 @@ pub fn elab_infer_instance_as(
     range = "335:34-342:18",
     selection = "335:38-335:51"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabSetOption", boxed)]
 pub fn elab_set_option(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -1940,6 +1988,10 @@ static INCLUDE_STR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "include
 static FILE_PATH: LeanLazy<Name> = LeanLazy::new(|| name_of(&["System", "FilePath"]));
 
 /// `evalFilePathUnsafe stx` (private in Lean): the `System.FilePath` value of the term `stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.evalFilePathUnsafe",
+    boxed
+)]
 pub fn eval_file_path_unsafe(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1956,6 +2008,11 @@ pub fn eval_file_path_unsafe(
 
 /// `elabIncludeStr` without its unused expected type: the contents of the file at the path
 /// (relative to the current file's directory) as a string literal.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.elabIncludeStr._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn elab_include_str_red_arg(m: &mut TermM<'_>, stx: lean_obj::Obj) -> Result<Expr> {
     elab_include_str_core(m, Syntax::from_obj(stx))
 }
@@ -2008,6 +2065,7 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
     range = "356:32-365:34",
     selection = "356:36-356:50"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabIncludeStr", boxed)]
 pub fn elab_include_str(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2018,6 +2076,11 @@ pub fn elab_include_str(
 
 /// `withMacroExpansion before after k` specialized in `elabWithDeclName` (`TermElabM`; called
 /// through lean-calls).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.withMacroExpansion._at_.Lean.Elab.Term.elabWithDeclName.spec_0._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn with_macro_expansion_spec(
     m: &mut lean_types::monad::TermM<'_>,
     before: lean_obj::Obj,
@@ -2033,6 +2096,11 @@ pub fn with_macro_expansion_spec(
 }
 
 /// `withSaveInfoContext x` specialized in `elabOpen` (`TermElabM`; called through lean-calls).
+#[lean_obj::lean_export(
+    "Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Term.elabOpen.spec_3._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn with_save_info_context_spec(
     m: &mut lean_types::monad::TermM<'_>,
     x: lean_obj::Obj,
@@ -2066,6 +2134,11 @@ pub fn get_expr_mvar_assignment_typed(
 
 /// `mvarId.isDelayedAssigned` specialized in `elabSyntheticHole` (`TermElabM`; called through
 /// lean-calls): whether the metavariable context has a delayed assignment for it.
+#[lean_obj::lean_export(
+    "Lean.MVarId.isDelayedAssigned._at_.Lean.Elab.Term.elabSyntheticHole.spec_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn is_delayed_assigned_spec(
     m: &mut lean_types::monad::TermM<'_>,
     mvar_id: &lean_obj::Obj,
@@ -2081,6 +2154,11 @@ pub fn is_delayed_assigned_spec(
 
 /// `getExprMVarAssignment? mvarId` specialized in `elabSyntheticHole` (`TermElabM`; called through
 /// lean-calls).
+#[lean_obj::lean_export(
+    "Lean.getExprMVarAssignment?._at_.Lean.Elab.Term.elabSyntheticHole.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn get_expr_mvar_assignment_spec(
     m: &mut lean_types::monad::TermM<'_>,
     mvar_id: &lean_obj::Obj,
@@ -2098,6 +2176,12 @@ pub fn get_expr_mvar_assignment_spec(
 
 /// `mvarId.assign val` specialized in `elabSyntheticHole` (`TermElabM`; called through lean-calls):
 /// the assignment inserted into the metavariable context.
+#[lean_obj::lean_export(
+    "Lean.MVarId.assign._at_.Lean.Elab.Term.elabSyntheticHole.spec_2",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn mvar_id_assign_spec<I: lean_obj::Value, V: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     mvar_id: I,
@@ -2121,6 +2205,11 @@ pub fn mvar_id_assign_spec<I: lean_obj::Value, V: lean_obj::Value>(
 }
 
 /// `panic msg` specialized in `elabValueOf` (`TermElabM`; called through lean-calls).
+#[lean_obj::lean_export(
+    "panic._at_.Lean.Elab.Term.elabValueOf.spec_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn panic_spec(
     _m: &mut lean_types::monad::TermM<'_>,
     msg: lean_obj::Obj,

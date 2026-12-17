@@ -21,6 +21,7 @@ macro_rules! parser_fns {
 
 parser_fns! {
 /// `Lean.Parser.Command.GrindCnstr.isGround`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isGround")]
 pub fn command_grind_cnstr_is_ground() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isGround"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("isGround"),
@@ -33,6 +34,7 @@ pub fn command_grind_cnstr_is_ground() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.guard`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.guard")]
 pub fn command_grind_cnstr_guard() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "guard"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("guard"), name(
@@ -45,6 +47,7 @@ pub fn command_grind_cnstr_guard() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notStrictValue`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notStrictValue")]
 pub fn command_grind_cnstr_not_strict_value() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notStrictValue"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -57,6 +60,7 @@ pub fn command_grind_cnstr_not_strict_value() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notValue`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notValue")]
 pub fn command_grind_cnstr_not_value() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notValue"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("notValue"),
@@ -171,6 +175,7 @@ pub fn command_grind_cnstr_not_value() -> Parser {
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.grindPattern")]
 pub fn command_grind_pattern() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "grindPattern"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -190,6 +195,7 @@ pub fn command_grind_pattern() -> Parser {
 }
 
 /// `Lean.Parser.Command.grindPatternCnstrs`
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstrs")]
 pub fn command_grind_pattern_cnstrs() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "grindPatternCnstrs"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -201,6 +207,7 @@ pub fn command_grind_pattern_cnstrs() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isValue`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isValue")]
 pub fn command_grind_cnstr_is_value() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isValue"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("isValue"),
@@ -213,6 +220,7 @@ pub fn command_grind_cnstr_is_value() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.check`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.check")]
 pub fn command_grind_cnstr_check() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "check"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("check"), name(
@@ -225,6 +233,7 @@ pub fn command_grind_cnstr_check() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.isStrictValue`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isStrictValue")]
 pub fn command_grind_cnstr_is_strict_value() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "isStrictValue"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -237,6 +246,7 @@ pub fn command_grind_cnstr_is_strict_value() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.sizeLt`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.sizeLt")]
 pub fn command_grind_cnstr_size_lt() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "sizeLt"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("sizeLt"),
@@ -251,6 +261,7 @@ pub fn command_grind_cnstr_size_lt() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.genLt`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.genLt")]
 pub fn command_grind_cnstr_gen_lt() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "genLt"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("genLt"), name(
@@ -263,6 +274,7 @@ pub fn command_grind_cnstr_gen_lt() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.maxInsts`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.maxInsts")]
 pub fn command_grind_cnstr_max_insts() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "maxInsts"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("maxInsts"),
@@ -276,6 +288,7 @@ pub fn command_grind_cnstr_max_insts() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.notDefEq`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notDefEq")]
 pub fn command_grind_cnstr_not_def_eq() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "notDefEq"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("notDefEq"),
@@ -290,6 +303,7 @@ pub fn command_grind_cnstr_not_def_eq() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.depthLt`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.depthLt")]
 pub fn command_grind_cnstr_depth_lt() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "depthLt"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("depthLt"),
@@ -309,6 +323,7 @@ pub fn command_grind_cnstr_depth_lt() -> Parser {
     decl = "Lean.Parser.Command.initGrindNorm",
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.initGrindNorm")]
 pub fn command_init_grind_norm() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initGrindNorm"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -322,6 +337,7 @@ pub fn command_init_grind_norm() -> Parser {
 }
 
 /// `Lean.Parser.Command.GrindCnstr.defEq`
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.defEq")]
 pub fn command_grind_cnstr_def_eq() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "GrindCnstr", "defEq"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("defEq"), name(
@@ -335,6 +351,7 @@ pub fn command_grind_cnstr_def_eq() -> Parser {
 }
 
 /// `Lean.Parser.Command.grindPatternCnstr`
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstr")]
 pub fn command_grind_pattern_cnstr() -> Parser {
     crate::parser::safe::entries::orelse(command_grind_cnstr_is_value(), crate::parser::safe::entries::orelse(
         command_grind_cnstr_is_strict_value(), crate::parser::safe::entries::orelse(command_grind_cnstr_not_value(),

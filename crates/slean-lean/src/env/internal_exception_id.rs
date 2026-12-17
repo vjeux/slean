@@ -8,6 +8,7 @@ fn idx(id: &InternalExceptionId) -> &Nat {
 }
 
 /// `InternalExceptionId.toString id`: `internal exception #<idx>`.
+#[lean_obj::lean_export("Lean.InternalExceptionId.toString")]
 pub fn to_string(id: InternalExceptionId) -> LString {
     LString::new(&format!("internal exception #{}", idx(&id)))
 }
@@ -23,6 +24,7 @@ lean_obj::global! {
 
 /// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
 /// an IO error).
+#[lean_obj::lean_export("Lean.registerInternalExceptionId", io, boxed)]
 pub fn register_internal_exception_id(
     name: lean_types::init::prelude::Name,
 ) -> Result<InternalExceptionId, lean_types::init::system::io_error::Error> {
@@ -46,6 +48,7 @@ pub fn register_internal_exception_id(
 }
 
 /// `InternalExceptionId.getName id`: the registered name at the id's index.
+#[lean_obj::lean_export("Lean.InternalExceptionId.getName", io, boxed)]
 pub fn get_name(
     id: &InternalExceptionId,
 ) -> Result<lean_types::init::prelude::Name, lean_types::init::system::io_error::Error> {
@@ -64,6 +67,11 @@ pub fn get_name(
 /// `builtin_initialize internalExceptionsRef : IO.Ref (Array Name) ← IO.mkRef #[]`
 /// (InternalExceptionId.lean:22): its `initFn`, a fresh reference to an empty array (spec 002
 /// FR24, the all-Rust start-up; elaborator core's module).
+#[lean_obj::lean_export(
+    "_private.Lean.InternalExceptionId.0.Lean.initFn._@.Lean.InternalExceptionId.3474817028._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_internal_exceptions_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;

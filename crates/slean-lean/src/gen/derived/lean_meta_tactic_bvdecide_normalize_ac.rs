@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq", boxed)]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_op_beq(
         a: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op,
         b: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op) -> bool {
@@ -19,11 +20,13 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_beq_op_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp")]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_op() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_beq_op_closure()))
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instReprOp.repr", boxed)]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_repr_op_repr(
         x: lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
@@ -34,6 +37,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_repr_op_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instReprOp_repr___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instReprOp`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instReprOp")]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_repr_op() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_repr_op_closure()))

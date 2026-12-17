@@ -211,6 +211,7 @@ pub mod entries {
     use super::*;
 
     /// `isDeprecated`.
+    #[lean_obj::lean_export("Lean.Linter.isDeprecated", boxed)]
     pub fn is_deprecated(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: Name,
@@ -218,6 +219,7 @@ pub mod entries {
         super::is_deprecated(&env, &decl_name)
     }
     /// `getDeprecatedNewName`.
+    #[lean_obj::lean_export("Lean.Linter.getDeprecatedNewName")]
     pub fn get_deprecated_new_name(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: Name,
@@ -228,10 +230,12 @@ pub mod entries {
         }
     }
     /// `MessageData.isDeprecationWarning`.
+    #[lean_obj::lean_export("Lean.MessageData.isDeprecationWarning", boxed)]
     pub fn is_deprecation_warning(msg: MessageData) -> bool {
         super::is_deprecation_warning(&msg)
     }
     /// `checkDeprecated`.
+    #[lean_obj::lean_export("Lean.Linter.checkDeprecated", boxed)]
     pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
         super::check_deprecated(m, decl_name, allow_suggestion)
     }
@@ -471,15 +475,18 @@ pub mod hint_entries {
     use super::*;
 
     /// `currentDate`.
+    #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate", io, boxed)]
     pub fn current_date() -> Result<PlainDate, IoError> {
         super::current_date()
     }
     /// `mkSinceHint._lam_0 since _`: `"Try this: " ++ since`.
+    #[lean_obj::lean_export("Lean.Linter.mkSinceHint._lam_0", boxed)]
     pub fn mk_since_hint_lam_0(since: &Obj, _x: &Obj) -> LString {
         let since: LString = lean_obj::Value::from_obj(since.clone());
         LString::new(&format!("Try this: {}", since.as_str()))
     }
     /// `mkSinceHint stx`.
+    #[lean_obj::lean_export("Lean.Linter.mkSinceHint", boxed)]
     pub fn mk_since_hint(
         c: &mut crate::core::rt::core_m::CoreM<'_>,
         stx: Syntax,
@@ -487,6 +494,10 @@ pub mod hint_entries {
         super::mk_since_hint(c, stx)
     }
     /// `areTypesReduciblyDefEq decl₁ decl₂`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq",
+        boxed
+    )]
     pub fn are_types_reducibly_def_eq(
         m: &mut MetaM<'_>,
         d1: &lean_types::lean::declaration::ConstantInfo,
@@ -495,6 +506,10 @@ pub mod hint_entries {
         super::are_types_reducibly_def_eq(m, d1, d2)
     }
     /// `mkDeprecationHint? declName newName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?",
+        boxed
+    )]
     pub fn mk_deprecation_hint_q(
         m: &mut MetaM<'_>,
         decl_name: Name,

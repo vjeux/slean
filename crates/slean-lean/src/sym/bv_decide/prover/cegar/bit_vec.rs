@@ -408,6 +408,10 @@ pub fn entry_set_bv_state(d: &mut CegarM<'_>, s: BitVecState) -> Res<()> {
 }
 
 /// `pushNewCnf prevCnfSize current`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.pushNewCnf",
+    boxed
+)]
 pub fn entry_push_new_cnf(
     d: &mut CegarM<'_>,
     prev_cnf_size: Nat,
@@ -418,6 +422,10 @@ pub fn entry_push_new_cnf(
 }
 
 /// `getAssignment aigSize`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.getAssignment",
+    boxed
+)]
 pub fn entry_get_assignment(
     d: &mut CegarM<'_>,
     aig_size: &Nat,
@@ -429,6 +437,7 @@ pub fn entry_get_assignment(
 }
 
 /// `runSatSolver solver`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver", boxed, ret_repr = u8)]
 pub fn entry_run_sat_solver(
     d: &mut CegarM<'_>,
     solver: lean_types::lean::cadical::basic::Solver,
@@ -437,6 +446,7 @@ pub fn entry_run_sat_solver(
 }
 
 /// `Cegar.checkBitVec`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec", boxed)]
 pub fn entry_check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     check_bit_vec(d)
 }
@@ -445,7 +455,7 @@ pub fn entry_check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>>
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { pub c_l_std_sat_aig_empty_at_00lean_meta_tactic_bvdecide_cegar_checkbitvec_spec_0 "Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0")] pub c_l_std_sat_aig_empty_at_00lean_meta_tactic_bvdecide_cegar_checkbitvec_spec_0 "Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0" = {
         let v2181_x_1 = boxed(0);
         let v2181_x_2 = nat(16);
         let v2182_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v2181_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v2181_x_1.clone(); n])) };

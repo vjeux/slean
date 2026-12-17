@@ -102,10 +102,17 @@ pub mod entries {
     use super::*;
 
     /// `isCompilerRelevantMData`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.isCompilerRelevantMData",
+        boxed,
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn is_compiler_relevant_mdata(mdata: &KVMap) -> bool {
         super::is_compiler_relevant_mdata(mdata)
     }
     /// `isLcCast?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isLcCast?", boxed)]
     pub fn is_lc_cast_q(e: &Expr) -> lean_types::Option<Expr> {
         match super::is_lc_cast_q(e) {
             Some(a) => lean_types::Option::some(a),
@@ -113,6 +120,7 @@ pub mod entries {
         }
     }
     /// `getCtorArity?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getCtorArity?", boxed)]
     pub fn get_ctor_arity_q(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -123,10 +131,12 @@ pub mod entries {
         })
     }
     /// `builtinRuntimeTypes`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.builtinRuntimeTypes")]
     pub fn builtin_runtime_types() -> LArray<Name> {
         super::builtin_runtime_types()
     }
     /// `isRuntimeBuiltinType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isRuntimeBuiltinType", boxed)]
     pub fn is_runtime_builtin_type(decl_name: &Name) -> bool {
         super::is_runtime_builtin_type(decl_name)
     }

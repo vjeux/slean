@@ -58,6 +58,7 @@ fn entries(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) ->
     }
 }
 /// `KeyedDeclsAttribute.getEntries attr env key`: the key's entries, erased ones dropped.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getEntries", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_entries(
     attr: &KeyedDeclsAttribute<Obj>,
     env: LeanEnvironment,
@@ -66,6 +67,7 @@ pub fn get_entries(
     entries(attr, env, key)
 }
 /// `KeyedDeclsAttribute.getValues attr env key`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.getValues", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn get_values(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) -> List<Obj> {
     List::from_vec(
         entries(attr, env, key)
@@ -75,6 +77,7 @@ pub fn get_values(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &N
     )
 }
 /// `KeyedDeclsAttribute.ExtensionState.insert s v`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.ExtensionState.insert", erased = [0], red_arg(x1, x2))]
 pub fn extension_state_insert(s: ExtensionState<Obj>, v: Entry) -> ExtensionState<Obj> {
     let key = v.to_o_lean_entry().key().clone();
     let decl = v.to_o_lean_entry().decl_name().clone();
@@ -105,6 +108,7 @@ fn table_insert(table: Table, v: Entry) -> Table {
 
 /// `KeyedDeclsAttribute.addBuiltin attr key declName value`: a builtin entry in the attribute's
 /// table.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.addBuiltin", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, void), red_arg_boxed)]
 pub fn add_builtin(
     attr: &KeyedDeclsAttribute<Obj>,
     key: Name,
@@ -175,6 +179,7 @@ pub fn flush_all_pending() {
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.mkStateOfTable", erased = [0], red_arg(x1))]
 pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
     let table = Table::from_obj(table);
     use lean_containers::{HashMapExt, PersistentHashMapExt};
@@ -201,12 +206,14 @@ type LOption<T> = lean_types::Option<T>;
 use lean_types::lean::keyed_decls_attribute::Def;
 
 /// `init`'s `finalizeImport` (`_lam_0`): `id`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_0", boxed)]
 pub fn kda_finalize_lam(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `init`'s `ofOLeanEntry` (`_lam_1`, given the definition; an `ImportM` action returning its
 /// `EST.Out` cell): the entry with its value, by `evalConstCheck` in the importing environment.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_1", world, boxed)]
 pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
     use lean_types::init::prelude::ExceptView;
     use lean_types::lean::environment::ContextApi;
@@ -234,11 +241,13 @@ pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
 }
 
 /// `init`'s `toOLeanEntry` (`_lam_2`): `(·.toOLeanEntry)`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_2", boxed)]
 pub fn kda_to_olean_entry_lam(e: &Obj) -> Obj {
     Entry::cast_ref(e).to_o_lean_entry().clone().into_obj()
 }
 
 /// `init`'s `exportEntry?` (`_lam_3`): the entry at every level.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_3", boxed)]
 pub fn kda_export_entry_lam(_env: &Obj, e: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
     let e = LOption::some(e);
@@ -254,6 +263,7 @@ lean_obj::import! {
 
 /// `init`'s `mkInitial` (`_lam_4`, given the table's reference; an `IO` action returning its
 /// `EST.Out` cell): `return mkStateOfTable (← tableRef.get)`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_4", world, boxed)]
 pub fn kda_mk_initial_lam(table_ref: &Obj) -> Obj {
     flush_pending(table_ref);
     let t = st_ref_get_k(table_ref);
@@ -301,6 +311,11 @@ fn core_eval_const_check(
 /// by `evalConstCheck` (none for a declaration depending on `sorry`), the scoped entry, then
 /// `onAdded`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_5",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn kda_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     attr_decl_name: Obj,
@@ -387,6 +402,7 @@ static M_DOES_NOT_HAVE: LeanLazy<crate::env::attributes::Md> = LeanLazy::new(|| 
 
 /// `ExtensionState.erase s attrName declName`: the declaration erased (an error when it does not
 /// have the attribute).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.ExtensionState.erase", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn extension_state_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     s: ExtensionState<Obj>,
@@ -416,11 +432,17 @@ pub fn extension_state_erase(
 }
 
 /// `init`'s `fun _ => s` (`_lam_6`, given `s`).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_6", boxed)]
 pub fn kda_const_lam(s: &Obj, _x: &Obj) -> Obj {
     s.clone()
 }
 
 /// `init`'s attribute `erase` (`_lam_7`): the declaration erased from the extension's state.
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_7",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn kda_erase_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
@@ -465,6 +487,11 @@ pub fn kda_erase_lam(
 /// `addBuiltin valueType attrDecl key declName decl`, then `onAdded`; another type is
 /// `throwAttrDeclNotOfExpectedType`'s error.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_8",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn kda_builtin_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     eval_key: Obj,
@@ -528,6 +555,11 @@ crate::static_name! {
 
 /// `init`'s builtin attribute `erase` (`_lam_9`, given its name): the default, ``Attribute
 /// `[name]` cannot be erased``.
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_9",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn kda_builtin_erase_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     name: Obj,
@@ -591,6 +623,7 @@ pub fn is_keyed(name: &str) -> bool {
         .any(|n| n == name)
 }
 
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn init(
     df: Def<Obj>,
     attr_decl_name: Name,
@@ -677,6 +710,7 @@ pub fn init(
 /// `evalIdentKey stx` (`AttrM`): the attribute's identifier as the key; for a constant, its
 /// module recorded as a (non-`meta`) extra use and, with info trees on, its constant info added
 /// (`Elab.addConstInfo`, slean-elab's port through `CoreM`'s instances).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.evalIdentKey", boxed)]
 pub fn eval_ident_key(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,

@@ -264,6 +264,10 @@ fn lower_proj(
 }
 
 /// `Lean.Compiler.LCNF.litValueImpureType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType",
+    boxed
+)]
 pub fn lit_value_impure_type(v: &LitValue) -> Expr {
     match v.view() {
         LitValueView::Nat { val } => {
@@ -918,6 +922,10 @@ crate::static_name! {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toImpure`: the impure declaration, saved in the impure phase.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure",
+    boxed
+)]
 pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut b = Builder::default();
     // `lowerDecl`.
@@ -977,6 +985,7 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 }
 
 /// `Lean.Compiler.LCNF.lowerResultType` (the arity as a `Nat`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.lowerResultType", boxed)]
 pub fn lower_result_type_entry(
     m: &mut lean_types::monad::CoreM<'_>,
     t: &Expr,
@@ -986,6 +995,12 @@ pub fn lower_result_type_entry(
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.toImpure (inherited := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.6355896._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.toImpure", true)],
@@ -1021,6 +1036,11 @@ fn tagged_return_attr_name() -> Name {
     range = "18:0-24:93",
     selection = "23:19-23:35"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_tagged_return_attr()
 -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -1040,6 +1060,11 @@ pub fn init_fn_tagged_return_attr()
 }
 
 /// `taggedReturnAttr`'s `validate := fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_tagged_return_attr_lam_0(
     _m: &mut lean_types::monad::CoreM<'_>,
     _decl: &Obj,
@@ -1052,6 +1077,11 @@ lean_obj::import! {
 }
 
 /// `toImpure`'s `run := (·.mapM (·.toImpure))` (`toImpure._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.toImpure._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn to_impure_lam_0(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
     let ds = LArray::<Decl>::from_obj(decls);
@@ -1068,6 +1098,9 @@ pub fn to_impure_lam_0(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
 /// the state's reference; the closed term inlines `instMonadCompilerM`'s construction, the global
 /// holds the same value), `get` being `StateRefT'.get` through the closed terms' `MonadLiftT (ST
 /// IO.RealWorld) CompilerM` chain.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue"
+)]
 pub fn inst_monad_fvar_subst_to_impure_m_pure_true() -> Obj {
     use lean_obj::Value as _;
     let e = || Obj::boxed(0);
@@ -1096,6 +1129,11 @@ pub fn inst_monad_fvar_subst_to_impure_m_pure_true() -> Obj {
 
 /// `instMonadFVarSubstToImpureMPureTrue._lam_0 s`: `getSubst`'s continuation, `pure s.subst`
 /// (the reference and `CompilerM` arguments after it unused).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._lam_0",
+    world,
+    boxed
+)]
 pub fn inst_monad_fvar_subst_to_impure_m_pure_true_lam_0(
     s: &Obj,
     _r: &Obj,
@@ -1136,7 +1174,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toImpure___lam__0___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_toimpure "Lean.Compiler.LCNF.toImpure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.toImpure")] pub c_l_lean_compiler_lcnf_toimpure "Lean.Compiler.LCNF.toImpure" = {
         let v96_x_1 = obj(p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0());
         let v95_x_1 = s("toImpure");
         let v96_x_2 = f_l_lean_name_mkstr1(v95_x_1.clone());

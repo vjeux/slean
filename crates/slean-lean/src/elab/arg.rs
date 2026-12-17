@@ -35,6 +35,7 @@ fn throw_error_at<T>(m: &mut MetaM<'_>, r#ref: &Syntax, msg: MessageData) -> Met
 }
 
 /// `addNamedArg namedArgs namedArg`: `namedArgs` with `namedArg`, an error if its name is set.
+#[lean_obj::lean_export("Lean.Elab.Term.addNamedArg", boxed)]
 pub fn add_named_arg(
     m: &mut MetaM<'_>,
     named_args: LArray<NamedArg>,
@@ -61,6 +62,7 @@ pub fn add_named_arg(
 }
 
 /// `expandArgs args`: the named arguments, the positional ones, and whether `args` ends in `..`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandArgs", boxed)]
 pub fn expand_args(
     m: &mut MetaM<'_>,
     args: LArray<Syntax>,
@@ -104,6 +106,7 @@ pub fn expand_args(
 }
 
 /// `expandApp stx`: an application's function, named and positional arguments, and ellipsis.
+#[lean_obj::lean_export("Lean.Elab.Term.expandApp", boxed)]
 pub fn expand_app(
     m: &mut MetaM<'_>,
     stx: &Syntax,
@@ -149,16 +152,19 @@ fn arg_to_message_data(a: &Arg) -> MessageData {
 }
 
 /// The function of `instToStringArg`: the syntax pretty-printed, or the expression's debug form.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringArg._lam_0")]
 pub fn inst_to_string_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
     arg_to_string(&Arg::from_obj(a)).into_obj()
 }
 
 /// The function of `instToMessageDataArg`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataArg._lam_0")]
 pub fn inst_to_message_data_arg_fn(a: lean_obj::Obj) -> lean_obj::Obj {
     arg_to_message_data(&Arg::from_obj(a)).into_obj()
 }
 
 /// The function of `instToStringNamedArg`: `(name := val)`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringNamedArg._lam_0")]
 pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
     let s = NamedArg::from_obj(s);
     let n =
@@ -172,6 +178,7 @@ pub fn inst_to_string_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// The function of `instToMessageDataNamedArg`: `(name := val)`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataNamedArg._lam_0")]
 pub fn inst_to_message_data_named_arg_fn(s: lean_obj::Obj) -> lean_obj::Obj {
     let s = NamedArg::from_obj(s);
     use lean_types::lean::message::MessageDataApi as _;
@@ -201,21 +208,25 @@ mod inst_paps {
 }
 
 /// `instToStringArg : ToString Arg` (a one-method class: the instance is its function).
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringArg")]
 pub fn inst_to_string_arg() -> lean_obj::Obj {
     inst_paps::to_string_arg().into_obj()
 }
 
 /// `instToMessageDataArg : ToMessageData Arg`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataArg")]
 pub fn inst_to_message_data_arg() -> lean_obj::Obj {
     inst_paps::to_message_data_arg().into_obj()
 }
 
 /// `instToStringNamedArg : ToString NamedArg`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringNamedArg")]
 pub fn inst_to_string_named_arg() -> lean_obj::Obj {
     inst_paps::to_string_named_arg().into_obj()
 }
 
 /// `instToMessageDataNamedArg : ToMessageData NamedArg`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToMessageDataNamedArg")]
 pub fn inst_to_message_data_named_arg() -> lean_obj::Obj {
     inst_paps::to_message_data_named_arg().into_obj()
 }

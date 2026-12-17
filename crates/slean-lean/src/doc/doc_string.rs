@@ -12,6 +12,7 @@ use lean_types::{List, Option as LOption, OptionApi};
 /// `findDocString? env declName includeBuiltin options currNamespace openDecls`: the docstring of
 /// the declaration, or of the tactic it is an alternative form of, followed by its tactic
 /// extensions and recommended spellings, with manual links rewritten.
+#[lean_obj::lean_export("Lean.findDocString?", io, boxed)]
 pub fn find_doc_string_q(
     env: LeanEnvironment,
     decl_name: Name,

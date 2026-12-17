@@ -29,6 +29,7 @@ fn with_scope(ms: &MonadScope<Obj>, f: Closure, x: Obj) -> Obj {
 }
 
 /// `inScope fvarId`: `return (← getScope).contains fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.inScope", erased = [0], red_arg(x1, x2, x3))]
 pub fn in_scope(ms: MonadScope<Obj>, monad: Monad<Obj>, fvar_id: FVarId) -> Obj {
     let monad = monad.into_obj();
     let k = Closure::from_fn_with(vec![monad.clone(), fvar_id.into_obj()], 1, |caps, args| {
@@ -40,6 +41,7 @@ pub fn in_scope(ms: MonadScope<Obj>, monad: Monad<Obj>, fvar_id: FVarId) -> Obj 
 }
 
 /// `withParams ps x`: `x` with `ps`' variables added to the scope.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.withParams", erased = [0, 2], boxed, red_arg(x3, x5, x6), repr(x1 = u8))]
 pub fn with_params(
     _pu: Purity,
     ms: MonadScope<Obj>,
@@ -59,6 +61,7 @@ pub fn with_params(
 }
 
 /// `withFVar fvarId x`: `x` with `fvarId` added to the scope.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.withFVar", erased = [0, 1], boxed, red_arg(x2, x4, x5))]
 pub fn with_fvar(ms: MonadScope<Obj>, _monad: &Monad<Obj>, fvar_id: FVarId, x: Obj) -> Obj {
     let f = Closure::from_fn_with(vec![fvar_id.into_obj()], 1, |caps, args| {
         let s = TreeSet::<FVarId>::from_obj(args[0].clone());
@@ -69,6 +72,7 @@ pub fn with_fvar(ms: MonadScope<Obj>, _monad: &Monad<Obj>, fvar_id: FVarId, x: O
 }
 
 /// `withNewScope x`: `x` in an empty scope.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.withNewScope", erased = [0, 1], boxed, red_arg(x2, x4))]
 pub fn with_new_scope(ms: MonadScope<Obj>, _monad: &Monad<Obj>, x: Obj) -> Obj {
     let f = Closure::from_fn_with(Vec::new(), 1, |_, _| TreeSet::<FVarId>::empty().into_obj());
     with_scope(&ms, f, x)
@@ -76,6 +80,7 @@ pub fn with_new_scope(ms: MonadScope<Obj>, _monad: &Monad<Obj>, x: Obj) -> Obj {
 
 /// `instance [Monad m] : MonadScope (ScopeT m)`: `getScope := read` (`fun s => pure s`) and
 /// `withScope := withReader` (`fun f x s => x (f s)`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadScopeScopeTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_monad_scope_scope_t_of_monad(monad: Monad<Obj>) -> MonadScope<Obj> {
     let read = Closure::from_fn_with(vec![monad.into_obj()], 1, |caps, args| {
         pure(&caps[0], args[0].clone())
@@ -90,6 +95,7 @@ pub fn inst_monad_scope_scope_t_of_monad(monad: Monad<Obj>) -> MonadScope<Obj> {
 
 /// `instance [MonadLift m n] [MonadFunctor m n] [MonadScope m] : MonadScope n`:
 /// `getScope := liftM (getScope : m _)` and `withScope f := monadMap (withScope f)`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadScopeOfMonadLiftOfMonadFunctor", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn inst_monad_scope_of_monad_lift_of_monad_functor(
     lift: MonadLift<Obj>,
     functor: MonadFunctor<Obj>,

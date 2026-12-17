@@ -28,6 +28,7 @@ parser_fns! {
     range = "44:23-44:112",
     selection = "44:27-44:37"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.instance")]
 pub fn attr_instance() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "instance"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("instance"),
@@ -39,6 +40,7 @@ pub fn attr_instance() -> Parser {
 }
 
 /// `Lean.Parser.attrParser`
+#[lean_obj::lean_export("Lean.Parser.attrParser")]
 pub fn attr_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["attr"]), rbp.clone())
 }
@@ -51,6 +53,7 @@ pub fn attr_parser(rbp: Nat) -> Parser {
     range = "45:23-45:138",
     selection = "45:27-45:43"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.default_instance")]
 pub fn attr_default_instance() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "default_instance"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -69,6 +72,7 @@ pub fn attr_default_instance() -> Parser {
     range = "46:23-46:134",
     selection = "46:27-46:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.specialize")]
 pub fn attr_specialize() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "specialize"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("specialize"),
@@ -81,6 +85,7 @@ pub fn attr_specialize() -> Parser {
 }
 
 /// `Lean.Parser.priorityParser`
+#[lean_obj::lean_export("Lean.Parser.priorityParser")]
 pub fn priority_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["prio"]), rbp.clone())
 }
@@ -93,6 +98,7 @@ pub fn priority_parser(rbp: Nat) -> Parser {
     range = "36:23-36:113",
     selection = "36:27-36:33"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.simple")]
 pub fn attr_simple() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "simple"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("simple"),
@@ -112,6 +118,7 @@ pub fn attr_simple() -> Parser {
     range = "39:23-39:74",
     selection = "39:27-39:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.export")]
 pub fn attr_export() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "export"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("export"),
@@ -129,6 +136,7 @@ pub fn attr_export() -> Parser {
     range = "50:23-51:93",
     selection = "50:27-50:33"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.extern")]
 pub fn attr_extern() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "extern"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("extern"),
@@ -147,6 +155,7 @@ pub fn attr_extern() -> Parser {
     range = "38:23-38:73",
     selection = "38:27-38:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.macro")]
 pub fn attr_macro() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "macro"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("macro"), name(
@@ -167,6 +176,7 @@ pub fn attr_macro() -> Parser {
     range = "68:23-69:42",
     selection = "68:27-68:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.tactic_tag")]
 pub fn attr_tactic_tag() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "tactic_tag"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("tactic_tag"),
@@ -178,6 +188,7 @@ pub fn attr_tactic_tag() -> Parser {
 }
 
 /// `Lean.Parser.Attr.externEntry`
+#[lean_obj::lean_export("Lean.Parser.Attr.externEntry")]
 pub fn attr_extern_entry() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "externEntry"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("externEntry"),
@@ -198,6 +209,7 @@ pub fn attr_extern_entry() -> Parser {
     range = "43:23-43:69",
     selection = "43:27-43:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.class")]
 pub fn attr_class() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "class"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("class"), name(
@@ -219,6 +231,7 @@ pub fn attr_class() -> Parser {
     lean_src = "Lean/Parser/Attr.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.tactic_name")]
 pub fn attr_tactic_name() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "tactic_name"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("tactic_name"),
@@ -238,6 +251,7 @@ pub fn attr_tactic_name() -> Parser {
     range = "42:23-42:101",
     selection = "42:27-42:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.recursor")]
 pub fn attr_recursor() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "recursor"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("recursor"),
@@ -260,6 +274,7 @@ pub fn attr_recursor() -> Parser {
     range = "60:23-61:34",
     selection = "60:27-60:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Attr.tactic_alt")]
 pub fn attr_tactic_alt() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Attr", "tactic_alt"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("tactic_alt"),
@@ -278,6 +293,7 @@ pub fn attr_tactic_alt() -> Parser {
     range = "30:23-30:66",
     selection = "30:27-30:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Priority.numPrio")]
 pub fn priority_num_prio() -> Parser {
     crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_prec(
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()),

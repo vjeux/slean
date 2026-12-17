@@ -21,6 +21,7 @@ pub fn inline_attribute_kind_to_attr_string(k: InlineAttributeKind) -> &'static 
 }
 
 /// `Lean.Compiler.setInlineAttribute`: `inlineAttrs.setValue env declName kind`.
+#[lean_obj::lean_export("Lean.Compiler.setInlineAttribute", boxed, repr(x2 = u8))]
 pub fn set_inline_attribute(
     env: LeanEnvironment,
     decl_name: Name,
@@ -58,6 +59,7 @@ fn inline_value(env: LeanEnvironment, decl_name: Name) -> Option<InlineAttribute
 }
 
 /// `Lean.Compiler.getInlineAttribute?`: `inlineAttrs.getValue env declName`.
+#[lean_obj::lean_export("Lean.Compiler.getInlineAttribute?")]
 pub fn get_inline_attribute_q(
     env: LeanEnvironment,
     decl_name: Name,
@@ -66,6 +68,7 @@ pub fn get_inline_attribute_q(
 }
 
 /// `Lean.Compiler.hasInlineAttrCore` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore", boxed, repr(x1 = u8))]
 pub fn has_inline_attr_core(
     env: LeanEnvironment,
     kind: InlineAttributeKind,
@@ -75,26 +78,31 @@ pub fn has_inline_attr_core(
 }
 
 /// `Lean.Compiler.hasInlineAttribute`.
+#[lean_obj::lean_export("Lean.Compiler.hasInlineAttribute", boxed)]
 pub fn has_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
     has_inline_attr_core(env, InlineAttributeKind::Inline, decl_name)
 }
 
 /// `Lean.Compiler.hasInlineIfReduceAttribute`.
+#[lean_obj::lean_export("Lean.Compiler.hasInlineIfReduceAttribute", boxed)]
 pub fn has_inline_if_reduce_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
     has_inline_attr_core(env, InlineAttributeKind::InlineIfReduce, decl_name)
 }
 
 /// `Lean.Compiler.hasNoInlineAttribute`.
+#[lean_obj::lean_export("Lean.Compiler.hasNoInlineAttribute", boxed)]
 pub fn has_no_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
     has_inline_attr_core(env, InlineAttributeKind::Noinline, decl_name)
 }
 
 /// `Lean.Compiler.hasMacroInlineAttribute`.
+#[lean_obj::lean_export("Lean.Compiler.hasMacroInlineAttribute", boxed)]
 pub fn has_macro_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
     has_inline_attr_core(env, InlineAttributeKind::MacroInline, decl_name)
 }
 
 /// `Lean.Compiler.hasAlwaysInlineAttribute`.
+#[lean_obj::lean_export("Lean.Compiler.hasAlwaysInlineAttribute", boxed)]
 pub fn has_always_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
     has_inline_attr_core(env, InlineAttributeKind::AlwaysInline, decl_name)
 }

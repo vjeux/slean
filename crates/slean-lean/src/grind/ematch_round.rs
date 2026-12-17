@@ -160,6 +160,7 @@ fn insert_instances(g: &mut GoalM<'_>, map: &InstanceMap) {
 
 /// `ematch' extraThms`: one round of E-matching; whether it produced instances, and the new
 /// instances.
+#[lean_obj::lean_export("Lean.Meta.Grind.ematch'", boxed)]
 pub fn ematch_prime(
     g: &mut GoalM<'_>,
     extra: LArray<EMatchTheorem>,
@@ -185,11 +186,13 @@ pub fn ematch_prime(
 }
 
 /// `ematch extraThms`: one round of E-matching, whether it produced instances.
+#[lean_obj::lean_export("Lean.Meta.Grind.ematch", boxed)]
 pub fn ematch(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<bool> {
     Ok(ematch_prime(g, extra)?.fst().get())
 }
 
 /// `ematchOnly thms`: one round of E-matching over `thms` only.
+#[lean_obj::lean_export("Lean.Meta.Grind.ematchOnly", boxed)]
 pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> {
     let num_instances = g.with_state(|s| s.to_goal_state().ematch().num_instances().clone());
     let s = if profiler_on(g) {
@@ -233,6 +236,7 @@ fn ematch_only_run(g: &mut GoalM<'_>, thms: &LArray<EMatchTheorem>) -> Res<Searc
 
 /// `EMatch.M.run x` (`EMatch.lean`): `x` with the default context and search state, its result
 /// and final search state.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.M.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_m_run(g: &mut GoalM<'_>, x: Obj) -> Res<lean_types::Prod<Obj, SearchState>> {
     let ctx = default_ctx();
     let (r, s) = StateLayer::run(default_search_state(), g.reborrow(), |sl| -> Res<Obj> {
@@ -245,6 +249,7 @@ pub fn entry_m_run(g: &mut GoalM<'_>, x: Obj) -> Res<lean_types::Prod<Obj, Searc
 }
 
 /// `EMatch.M.run' x` (`EMatch.lean`): `x`'s result with the default context and search state.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.M.run'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_m_run_prime(g: &mut GoalM<'_>, x: Obj) -> Res<Obj> {
     use lean_types::ProdApi;
     Ok(entry_m_run(g, x)?.fst().clone())
@@ -311,6 +316,10 @@ fn profileit_goal<T: Value>(
 }
 
 /// `ematchCore extraThms`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.ematchCore",
+    boxed
+)]
 pub fn entry_ematch_core(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<InstanceMap> {
     ematch_core(g, &extra)
 }

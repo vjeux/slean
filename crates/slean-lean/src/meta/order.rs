@@ -200,15 +200,19 @@ pub mod exports {
         a.iter().cloned().collect()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkInstPiOfInstForall", boxed)]
     pub fn mk_inst_pi_of_inst_forall(m: &mut MetaM<'_>, x: Expr, inst: Expr) -> R<Expr> {
         super::mk_inst_pi_of_inst_forall(m, &x, &inst)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkInstPiOfInstsForall", boxed)]
     pub fn mk_inst_pi_of_insts_forall(m: &mut MetaM<'_>, xs: LArray<Expr>, inst: Expr) -> R<Expr> {
         super::mk_inst_pi_of_insts_forall(m, &v(&xs), &inst)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkFixOfMonFun", boxed)]
     pub fn mk_fix_of_mon_fun(m: &mut MetaM<'_>, t: Expr, inst: Expr, hmono: Expr) -> R<Expr> {
         super::mk_fix_of_mon_fun(m, &t, &inst, &hmono)
     }
+    #[lean_obj::lean_export("Lean.Meta.toPartialOrder", boxed)]
     pub fn to_partial_order(
         m: &mut MetaM<'_>,
         inst: Expr,
@@ -216,12 +220,15 @@ pub mod exports {
     ) -> R<Expr> {
         super::to_partial_order(m, &inst, ty.get().cloned())
     }
+    #[lean_obj::lean_export("Lean.Meta.mkInstCCPOPProd", boxed)]
     pub fn mk_inst_ccpo_pprod(m: &mut MetaM<'_>, i1: Expr, i2: Expr) -> R<Expr> {
         super::mk_inst_ccpo_pprod(m, &i1, &i2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkInstCompleteLatticePProd", boxed)]
     pub fn mk_inst_complete_lattice_pprod(m: &mut MetaM<'_>, i1: Expr, i2: Expr) -> R<Expr> {
         super::mk_inst_complete_lattice_pprod(m, &i1, &i2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPackedPPRodInstance", boxed)]
     pub fn mk_packed_pprod_instance(m: &mut MetaM<'_>, insts: LArray<Expr>) -> R<Expr> {
         super::mk_packed_pprod_instance(m, &v(&insts))
     }

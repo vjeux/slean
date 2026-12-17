@@ -239,6 +239,7 @@ pub fn backward_rule_apply_prime(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkResultPos pattern`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Apply.0.Lean.Meta.Sym.mkResultPos")]
 pub fn entry_mk_result_pos(pattern: Pattern) -> lean_types::List<Nat> {
     let v = mk_result_pos(&pattern);
     let mut l = lean_types::List::nil();
@@ -249,6 +250,7 @@ pub fn entry_mk_result_pos(pattern: Pattern) -> lean_types::List<Nat> {
 }
 
 /// `rule.apply mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply", boxed)]
 pub fn entry_backward_rule_apply(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -258,6 +260,7 @@ pub fn entry_backward_rule_apply(
 }
 
 /// `rule.apply' mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply'", boxed)]
 pub fn entry_backward_rule_apply_prime(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -274,6 +277,7 @@ fn num_bound(num: &lean_types::Option<Nat>) -> Option<usize> {
 
 /// `mkBackwardRuleFromDecl declName num?`: the rule of the theorem `declName` (at most `num?`
 /// arguments).
+#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromDecl", boxed)]
 pub fn mk_backward_rule_from_decl(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -287,6 +291,7 @@ pub fn mk_backward_rule_from_decl(
 
 /// `mkBackwardRuleFromExpr e levelParams num?`: the rule of the proof `e`, its universe
 /// parameters renamed to the pattern's.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromExpr", boxed)]
 pub fn mk_backward_rule_from_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,

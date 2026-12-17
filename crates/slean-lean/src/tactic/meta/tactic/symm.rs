@@ -220,26 +220,31 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
+    #[lean_obj::lean_export("Lean.Expr.getSymmLems", boxed)]
     pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: Expr) -> MetaResult<LArray<Name>> {
         crate::tactic::init_ports();
         Ok(LArray::from_vec(super::get_symm_lems(m, &tgt)?))
     }
 
+    #[lean_obj::lean_export("Lean.Expr.applySymm", boxed)]
     pub fn expr_apply_symm(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::expr_apply_symm(m, &e)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.applySymm", boxed)]
     pub fn mvar_apply_symm(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::mvar_apply_symm(m, &g)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.applySymmAt", boxed)]
     pub fn apply_symm_at(m: &mut MetaM<'_>, h: FVarId, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::apply_symm_at(m, &h, &g)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.symmSaturate", boxed)]
     pub fn symm_saturate(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::symm_saturate(m, &g)

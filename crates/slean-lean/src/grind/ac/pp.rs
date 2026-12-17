@@ -153,11 +153,13 @@ pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
 }
 
 /// `pp?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.pp?", boxed)]
 pub fn entry_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageData>> {
     Ok(lean_types::Option::from_option(pp_q(m, goal)?))
 }
 
 /// `push msgs msg?` (private, `AC/PP.lean`): `msgs` with `msg?`'s message, if any.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push")]
 pub fn push(
     msgs: lean_obj::LArray<lean_types::lean::message::MessageData>,
     msg_q: lean_types::Option<lean_types::lean::message::MessageData>,
@@ -186,7 +188,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
         pap fn p_l_statet_get_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_get" / 4;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm "_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM")] pub c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm "_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM" = {
         let v2153_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v2153_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

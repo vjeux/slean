@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqCanonArgKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCanonArgKey")]
 pub fn lean_meta_grind_inst_beq_canon_arg_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_canon_arg_key_closure()))
@@ -22,15 +23,18 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_hashable_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.instHashableCanonArgKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableCanonArgKey")]
 pub fn lean_meta_grind_inst_hashable_canon_arg_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedParentSet.default`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedParentSet.default")]
 pub fn lean_meta_grind_inst_inhabited_parent_set_default() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
     <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.instInhabitedParentSet`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedParentSet")]
 pub fn lean_meta_grind_inst_inhabited_parent_set() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ParentSet>>::mk(
         <lean_types::lean::meta::tactic::grind::types::ParentSet as Inhabited>::default_value())
@@ -40,20 +44,24 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_solver_terms_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprSolverTerms`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprSolverTerms")]
 pub fn lean_meta_grind_inst_repr_solver_terms() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
 }
 /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`.
+#[lean_obj::lean_export("Lean.Meta.Grind.UnitLike.instInhabitedState.default")]
 pub fn lean_meta_grind_unit_like_inst_inhabited_state_default() -> lean_types::lean::meta::tactic::grind::types::UnitLikeState {
     <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value()
 }
 /// `Lean.Meta.Grind.UnitLike.instInhabitedState`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Grind.UnitLike.instInhabitedState")]
 pub fn lean_meta_grind_unit_like_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::UnitLikeState>>::mk(
         <lean_types::lean::meta::tactic::grind::types::UnitLikeState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods.default._lam_0", world, boxed)]
 pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
@@ -62,16 +70,23 @@ pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj
     x_14
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtension", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtension.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_1",
+    world,
+    boxed
+)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj,
@@ -81,6 +96,11 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_1(_x_
     x_15
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_4`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_4",
+    world,
+    boxed
+)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4(x_1: u8, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
@@ -89,6 +109,11 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_4(x_1
     x_14
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_5`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_5",
+    world,
+    boxed
+)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
@@ -96,12 +121,22 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_5(x_1
     x_13
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_2",
+    world,
+    boxed
+)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_2() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_GRIND_INSTINHABITEDSOLVEREXTENSION_DEFAULT___REDARG___LAM__2___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj, _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj,
@@ -111,10 +146,16 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0(_x_
     x_15
 }
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqEMatchDiagNode")]
 pub fn lean_meta_grind_inst_beq_ematch_diag_node() -> lean_obj::Obj {
     K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE.get().clone()
 }
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqEMatchDiagNode.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::grind::types::EMatchDiagNode", x1 = "&lean_types::lean::meta::tactic::grind::types::EMatchDiagNode")
+)]
 pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -135,10 +176,16 @@ pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: le
         x_10 } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode`, from its IR.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableEMatchDiagNode")]
 pub fn lean_meta_grind_inst_hashable_ematch_diag_node() -> lean_obj::Obj {
     K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE.get().clone()
 }
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableEMatchDiagNode.hash",
+    boxed,
+    types(x0 = "&lean_types::lean::meta::tactic::grind::types::EMatchDiagNode")
+)]
 pub fn lean_meta_grind_inst_hashable_ematch_diag_node_hash<A1: lean_obj::Value>(x_1: &A1) -> u64 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();

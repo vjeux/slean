@@ -22,6 +22,7 @@ fn mvar_id_beq(a: &MVarId, b: &MVarId) -> bool {
 }
 
 /// `simpMatch? mvarId`: the goal after `Split.simpMatchTarget`, or none when it did nothing.
+#[lean_obj::lean_export("Lean.Elab.Eqns.simpMatch?", boxed)]
 pub fn simp_match_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
     let mvar_id2 =
         crate::tactic::meta::tactic::split::exports::simp_match_target(m, mvar_id.clone())?;
@@ -34,6 +35,7 @@ pub fn simp_match_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MV
 
 /// `simpIf? mvarId useNewSemantics`: the goal after `simpIfTarget` (with `decide`), or none when it
 /// did nothing.
+#[lean_obj::lean_export("Lean.Elab.Eqns.simpIf?", boxed)]
 pub fn simp_if_q(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -53,6 +55,7 @@ pub fn simp_if_q(
 }
 
 /// `tryContradiction mvarId`: `contradictionCore` with disequality generation.
+#[lean_obj::lean_export("Lean.Elab.Eqns.tryContradiction", boxed)]
 pub fn try_contradiction(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     let config = Config::mk(true, true, Nat::from_u64(16), true);
     crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id, config)
@@ -87,6 +90,7 @@ fn with_options_meta<T>(
 
 /// `tryURefl mvarId`: `mvarId.refl` with `smartUnfolding` off; whether it closed the goal (an error
 /// the monad catches means no).
+#[lean_obj::lean_export("Lean.Elab.Eqns.tryURefl", boxed)]
 pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     // version-diff 4.36..4.37 (V4_37): v4.37 adds `declNames`, whose default (empty) gives `mvarId.refl`
     // as here; its one caller passing names (mkEqnProof) calls the compiled original there.
@@ -139,6 +143,7 @@ fn throw_tactic_ex<T: Value>(
 
 /// `deltaLHS mvarId`: in the goal's context, the equation's left-hand side delta-reduced (an error
 /// when the target is not an equation or the head does not unfold).
+#[lean_obj::lean_export("Lean.Elab.Eqns.deltaLHS", boxed)]
 pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
     use crate::meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {
@@ -185,6 +190,7 @@ fn whnf_aux(
 
 /// `whnfReducibleLHS? mvarId`: the goal with `whnfR` applied to the equation's left-hand side,
 /// none when the target is not an equation or the side does not change.
+#[lean_obj::lean_export("Lean.Elab.Eqns.whnfReducibleLHS?", boxed)]
 pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
     use crate::meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {

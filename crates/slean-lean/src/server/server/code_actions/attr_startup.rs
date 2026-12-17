@@ -146,6 +146,11 @@ fn register_ext(
 
 /// `builtin_initialize holeCodeActionExt : PersistentEnvExtension Name (Name × HoleCodeAction)
 /// (Array Name × Array HoleCodeAction) ← registerPersistentEnvExtension {…}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_hole_code_action_ext() -> Result<HoleExt, IoError> {
     let initial = shared(pair(EMPTY.get().clone(), EMPTY.get().clone()));
     register_ext(
@@ -161,6 +166,9 @@ pub fn init_fn_hole_code_action_ext() -> Result<HoleExt, IoError> {
 }
 
 /// `addEntryFn := fun (s₁, s₂) (n₁, n₂) => (s₁.push n₁, s₂.push n₂)` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2"
+)]
 pub fn hole_add_entry_l(s: Obj, e: Obj) -> Obj {
     let s1 = LArray::<Obj>::from_obj(fst(&s).clone()).push(fst(&e).clone());
     let s2 = LArray::<Obj>::from_obj(snd(&s).clone()).push(snd(&e).clone());
@@ -168,16 +176,28 @@ pub fn hole_add_entry_l(s: Obj, e: Obj) -> Obj {
 }
 
 /// `exportEntriesFnEx`, from `exportEntriesFn := (·.1)` (`_lam_1`): `.uniform s.1`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    boxed
+)]
 pub fn hole_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
     crate::env::environment::olean_entries_uniform(fst(s).clone()).into_obj()
 }
 
 /// `statsFn`'s default (`_lam_2`): `fun _ => Format.nil`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    boxed
+)]
 pub fn hole_stats_l(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `exportEntriesFn := (·.1)` (`_lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_3._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    boxed
+)]
 pub fn hole_export_entries_l(s: &Obj) -> Obj {
     fst(s).clone()
 }
@@ -185,6 +205,11 @@ pub fn hole_export_entries_l(s: &Obj) -> Obj {
 /// `addImportedFn := fun as => return (#[], ← as.foldlM (init := #[]) fun m as => as.foldlM
 /// (init := m) fun m a => return m.push (← mkHoleCodeAction a))` (`_lam_4`, given `#[]`, the
 /// fold's start and its `#[]`; an `ImportM` action, its `EST.Out` cell).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_4._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn hole_add_imported_l(empty: Obj, _start: &Obj, init: Obj, as_: &Obj, ctx: &Obj) -> Obj {
     let ctx = lean_types::lean::environment::Context::cast_ref(ctx);
     let mut acc = LArray::<Obj>::from_obj(init);
@@ -200,6 +225,11 @@ pub fn hole_add_imported_l(empty: Obj, _start: &Obj, init: Obj, as_: &Obj, ctx: 
 }
 
 /// `mkInitial := pure (#[], #[])` (`_lam_5`, given the pair).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_5._@.Lean.Server.CodeActions.Attr.73882864._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn hole_mk_initial_l(init: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
@@ -209,6 +239,11 @@ pub fn hole_mk_initial_l(init: Obj) -> Obj {
 /// `builtin_initialize cmdCodeActionExt : PersistentEnvExtension CommandCodeActionEntry
 /// (CommandCodeActionEntry × CommandCodeAction) (Array CommandCodeActionEntry ×
 /// CommandCodeActions) ← registerPersistentEnvExtension {…}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cmd_code_action_ext() -> Result<CmdExt, IoError> {
     let builtins = crate::lean_globals::lean::server::code_actions::attr::BUILTIN_CMD_CODE_ACTIONS
         .get()
@@ -226,21 +261,36 @@ pub fn init_fn_cmd_code_action_ext() -> Result<CmdExt, IoError> {
 }
 
 /// `exportEntriesFn := (·.1)` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    boxed
+)]
 pub fn cmd_export_entries_l(s: &Obj) -> Obj {
     fst(s).clone()
 }
 
 /// `statsFn`'s default (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    boxed
+)]
 pub fn cmd_stats_l(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `exportEntriesFnEx`, from `exportEntriesFn := (·.1)` (`_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    boxed
+)]
 pub fn cmd_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
     crate::env::environment::olean_entries_uniform(fst(s).clone()).into_obj()
 }
 
 /// `addEntryFn := fun (s₁, s₂) (e, n₂) => (s₁.push e, s₂.insert e.cmdKinds n₂)` (`_lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_3._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2"
+)]
 pub fn cmd_add_entry_l(s: Obj, e: Obj) -> Obj {
     let entry = fst(&e).clone();
     let kinds = CommandCodeActionEntry::cast_ref(&entry).cmd_kinds().clone();
@@ -260,6 +310,11 @@ fn builtin_cmd_code_actions(r: &Obj) -> Obj {
 }
 
 /// `mkInitial := return (#[], ← builtinCmdCodeActions.get)` (`_lam_4`, given the reference).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_4._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn cmd_mk_initial_l(r: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(pair(EMPTY.get().clone(), builtin_cmd_code_actions(r))))
 }
@@ -267,6 +322,11 @@ pub fn cmd_mk_initial_l(r: &Obj) -> Obj {
 /// `addImportedFn := fun as => do let init ← builtinCmdCodeActions.get; return (#[], ←
 /// as.foldlM (init := init) fun m as => as.foldlM (init := m) fun m ⟨name, kinds⟩ => return
 /// m.insert kinds (← mkCommandCodeAction name))` (`_lam_5`, given the reference).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_5._@.Lean.Server.CodeActions.Attr.145477870._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn cmd_add_imported_l(r: &Obj, as_: &Obj, ctx: &Obj) -> Obj {
     let ctx = lean_types::lean::environment::Context::cast_ref(ctx);
     let mut acc = CommandCodeActions::from_obj(builtin_cmd_code_actions(r));
@@ -302,6 +362,11 @@ fn register_attr(ctx: u64, attr: Name, descr: &str, add: Closure) -> Result<(), 
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `hole_code_action, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_hole_code_action_attr() -> Result<(), IoError> {
     let attr = name(&["hole_code_action"]);
     register_attr(
@@ -314,6 +379,11 @@ pub fn init_fn_hole_code_action_attr() -> Result<(), IoError> {
 
 /// `builtin_initialize registerBuiltinAttribute { name := `command_code_action, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_command_code_action_attr() -> Result<(), IoError> {
     let attr = name(&["command_code_action"]);
     register_attr(
@@ -332,6 +402,11 @@ pub fn init_fn_command_code_action_attr() -> Result<(), IoError> {
 
 /// `builtin_initialize registerBuiltinAttribute { name := `builtin_command_code_action, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._@.Lean.Server.CodeActions.Attr.1324802641._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_command_code_action_attr() -> Result<(), IoError> {
     register_attr(
         1324802641,
@@ -346,6 +421,11 @@ pub fn init_fn_builtin_command_code_action_attr() -> Result<(), IoError> {
 
 /// Every attribute's default `erase` (`_lam_2` of `hole_code_action`'s `initFn`, given the
 /// attribute's name): ``throwError m!"Attribute `[{name}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
     crate::env::attributes::throw_cannot_be_erased(m, &Name::from_obj(attr))
 }
@@ -401,6 +481,11 @@ fn get_sorry_dep_is_some(m: &mut CoreM<'_>, decl: &Name) -> bool {
 /// `hole_code_action`'s `add decl stx kind` (`_lam_1`, given the attribute's name and `.anonymous`):
 /// no arguments, a global attribute on a `meta` declaration; unless it is in progress (a `sorry`
 /// dependency), its code action, evaluated, joins `holeCodeActionExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn hole_attr_add_l(
     m: &mut CoreM<'_>,
     attr: Obj,
@@ -457,6 +542,11 @@ fn realize_args(m: &mut CoreM<'_>, stx: &Syntax) -> CoreResult<LArray<Name>> {
 /// resolved; unless the declaration is in progress, each argument's module recorded as a use and
 /// the entry, with its evaluated code action, joins `cmdCodeActionExt`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cmd_attr_add_l(
     m: &mut CoreM<'_>,
     _async_decl: Obj,
@@ -517,6 +607,11 @@ fn syntax_kind(lean: &Obj, kind: &Obj) -> Name {
 /// a global attribute (reported as `command_code_action`'s); `(attr| builtin_command_code_action
 /// $args*)` or an error; the arguments resolved; unless the declaration is in progress,
 /// `addBuiltin decl args`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.1324802641._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn builtin_cmd_attr_add_l(
     m: &mut CoreM<'_>,
     lean: Obj,
@@ -552,6 +647,10 @@ pub fn builtin_cmd_attr_add_l(
 /// `addBuiltin declName args` (private): `declareBuiltin (← mkFreshUserName (declName ++
 /// `declare)) (mkAppN (mkConst ``insertBuiltin) #[toExpr args, mkConst declName])`, run as a
 /// `MetaM` action with a fresh state.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.addBuiltin",
+    boxed
+)]
 pub fn add_builtin(m: &mut CoreM<'_>, decl: Name, args: LArray<Name>) -> CoreResult<()> {
     use crate::data::vocab::expr::{mk_app_n, mk_app2, mk_const};
     use lean_types::lean::level::{Level, LevelApi as _};

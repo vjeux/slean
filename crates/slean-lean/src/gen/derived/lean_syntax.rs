@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instBEqSourceInfo_lean.beq`.
+#[lean_obj::lean_export("Lean.instBEqSourceInfo_lean.beq", boxed)]
 pub fn lean_inst_beq_source_info_lean_beq(a: lean_types::init::prelude::SourceInfo,
         b: lean_types::init::prelude::SourceInfo) -> bool {
     BEq::beq(&a, &b)
@@ -18,6 +19,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_source_info_lean_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqSourceInfo__lean_beq___boxed" / 2;
 }
 /// `Lean.instBEqSourceInfo_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqSourceInfo_lean")]
 pub fn lean_inst_beq_source_info_lean() -> lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> {
     <lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> as lean_types::init::prelude::BEqApi<lean_types::init::prelude::SourceInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_source_info_lean_closure()))
@@ -27,6 +29,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_beq_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instBEqRange_beq___boxed" / 2;
 }
 /// `Lean.Syntax.instBEqRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Syntax.instBEqRange")]
 pub fn lean_syntax_inst_beq_range() -> lean_types::init::prelude::BEq<lean_types::lean::syntax::Range> {
     <lean_types::init::prelude::BEq<lean_types::lean::syntax::Range> as lean_types::init::prelude::BEqApi<lean_types::lean::syntax::Range>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_beq_range_closure()))
@@ -36,6 +39,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_hashable_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instHashableRange_hash___boxed" / 1;
 }
 /// `Lean.Syntax.instHashableRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Syntax.instHashableRange")]
 pub fn lean_syntax_inst_hashable_range() -> lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> {
     <lean_types::init::prelude::Hashable<lean_types::lean::syntax::Range> as lean_types::init::prelude::HashableApi<lean_types::lean::syntax::Range>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_hashable_range_closure()))
@@ -45,6 +49,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_repr_range_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instReprRange_repr___boxed" / 2;
 }
 /// `Lean.Syntax.instReprRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Syntax.instReprRange")]
 pub fn lean_syntax_inst_repr_range() -> lean_types::init::data::repr::Repr<lean_types::lean::syntax::Range> {
     <lean_types::init::data::repr::Repr<lean_types::lean::syntax::Range> as lean_types::init::data::repr::ReprApi<lean_types::lean::syntax::Range>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_repr_range_closure()))

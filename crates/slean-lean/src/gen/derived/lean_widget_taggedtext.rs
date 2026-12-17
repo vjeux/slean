@@ -9,16 +9,19 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Widget.instInhabitedTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_widget_inst_inhabited_tagged_text() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Widget.instInhabitedTaggedText.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_widget_inst_inhabited_tagged_text_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Widget.instBEqTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instBEqTaggedText", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_widget_inst_beq_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_widget_instbeqtaggedtext_beq_boxed_2(
@@ -26,6 +29,7 @@ pub fn lean_widget_inst_beq_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_ob
     x_3
 }
 /// `Lean.Widget.instFromJsonTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instFromJsonTaggedText", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>"))]
 pub fn lean_widget_inst_from_json_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_widget_instfromjsontaggedtext_fromjson_2(
@@ -33,6 +37,10 @@ pub fn lean_widget_inst_from_json_tagged_text<A2: lean_obj::Value>(x_2: A2) -> l
     x_3
 }
 /// `Lean.Widget.instFromJsonTaggedText.fromJson._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Widget.instFromJsonTaggedText.fromJson._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -194,6 +202,7 @@ pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Va
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Widget.instReprTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instReprTaggedText", erased = [0], red_arg(x1), types(x1 = "lean_types::init::data::repr::Repr<lean_obj::Obj>"))]
 pub fn lean_widget_inst_repr_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_widget_instreprtaggedtext_repr_boxed_2(
@@ -201,6 +210,7 @@ pub fn lean_widget_inst_repr_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_o
     x_3
 }
 /// `Lean.Widget.instToJsonTaggedText`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instToJsonTaggedText", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn lean_widget_inst_to_json_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_widget_insttojsontaggedtext_tojson_2(
@@ -208,6 +218,10 @@ pub fn lean_widget_inst_to_json_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lea
     x_3
 }
 /// `Lean.Widget.instToJsonTaggedText.toJson._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Widget.instToJsonTaggedText.toJson._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lean_widget_inst_to_json_tagged_text_to_json_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

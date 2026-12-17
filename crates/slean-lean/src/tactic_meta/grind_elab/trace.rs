@@ -29,6 +29,7 @@ pub fn with_tracing<R>(
 }
 
 /// The export of `withTracing`: `x` is the Lean closure.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.withTracing", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_with_tracing(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
     let x = lean_obj::closure::Closure::from_obj(x);
     with_tracing(t, |t| {
@@ -47,6 +48,10 @@ crate::name! {
 /// `symInit goal`: in `sym =>` mode, the introductions, proof by contradiction and
 /// internalization `grind =>` performs on entry, with the `intros`/`by_contra` steps they amount
 /// to (for the script `finish?` suggests).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.symInit",
+    boxed
+)]
 pub fn sym_init(
     g: &mut lean_types::monad::GrindM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -147,6 +152,10 @@ fn suggestion(
     "Lean.Parser.Tactic.Grind.finishTrace",
     decl = "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.evalFinishTrace",
     lean_src = "Lean/Elab/Tactic/Grind/Trace.lean:48"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.evalFinishTrace",
+    boxed
 )]
 pub fn eval_finish_trace(
     t: &mut GrindTacticM<'_>,

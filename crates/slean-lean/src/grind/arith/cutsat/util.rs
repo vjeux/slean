@@ -101,6 +101,7 @@ fn ext_id() -> usize {
 // ----- state
 
 /// `get'`: cutsat's state in the goal (`cutsatExt.getState`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     Ok(g.with_state(|goal| {
@@ -122,6 +123,7 @@ pub fn modify(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `modify' f` with a Lean closure `f`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn modify_closure(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify(g, |s| State::from_obj(f.apply1(s.into_obj())));
@@ -131,6 +133,7 @@ pub fn modify_closure(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
 // ----- types
 
 /// `isSupportedType type`: `Nat`, `Int`, `Fin _`, `BitVec _`, and the fixed-width integers.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isSupportedType", boxed, red_arg(x0, x8 borrowed, void), red_arg_boxed)]
 pub fn is_supported_type(_g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     Ok(supported_type(&ty))
 }
@@ -162,12 +165,14 @@ pub fn supported_type(ty: &Expr) -> bool {
 }
 
 /// `isCutsatType type`: cutsat is on (`lia`) and supports `type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isCutsatType", boxed, red_arg(x0, x3 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     Ok(config(g).lia() && supported_type(&ty))
 }
 
 /// `canBeEvaluated α`: the embedded values of `α`'s numerals can be computed (its modulus is
 /// known).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.canBeEvaluated", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     let (head, args) = spine(&ty);
     if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
@@ -199,6 +204,7 @@ pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
 }
 
 /// `inconsistent`: the goal or cutsat's state is inconsistent.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.inconsistent", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn inconsistent(g: &mut GoalM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(g)? {
         return Ok(true);
@@ -209,31 +215,37 @@ pub fn inconsistent(g: &mut GoalM<'_>) -> Res<bool> {
 // ----- variables
 
 /// `getVars`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getVars", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_vars(g: &mut GoalM<'_>) -> Res<Obj> {
     Ok(get(g)?.vars().clone())
 }
 
 /// `getVar x`: the term variable `x` denotes.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getVar", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_var(g: &mut GoalM<'_>, x: &Nat) -> Res<Expr> {
     Ok(at(vars(&get(g)?), idx(x)))
 }
 
 /// `hasVar e`: `e` already has a cutsat variable.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.hasVar", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn has_var(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     Ok(var_map(&get(g)?).contains(&ExprPtr::mk(e.clone())))
 }
 
 /// `isIntTerm e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isIntTerm", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn is_int_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     has_var(g, e)
 }
 
 /// `eliminated x`: `x` was eliminated with an equality.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.eliminated", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn eliminated(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     Ok(at(elim_eqs(&get(g)?), idx(x)).get().is_some())
 }
 
 /// `resetAssignmentFrom x`: the assignment of every variable from `x` on dropped.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resetAssignmentFrom", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn reset_assignment_from(g: &mut GoalM<'_>, x: Nat) -> Res<()> {
     modify(g, |s| {
         let a = s.assignment().clone();
@@ -249,6 +261,7 @@ fn int_msg(k: &Int) -> MessageData {
 }
 
 /// `Poly.pp p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_pp(g: &mut GoalM<'_>, p: Poly) -> Res<MessageData> {
     match p.view() {
         PolyView::Num { k } => Ok(int_msg(k)),
@@ -318,6 +331,7 @@ pub fn denote_poly(vars: &Vars, p: &Poly) -> Expr {
 }
 
 /// `Poly.denoteExpr' p`: `p` over the variables' terms.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.denoteExpr'", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_denote_expr(g: &mut GoalM<'_>, p: Poly) -> Res<Expr> {
     Ok(denote_poly(vars(&get(g)?), &p))
 }
@@ -331,6 +345,7 @@ fn throw_unexpected<T>(g: &mut GoalM<'_>, pp: MessageData) -> Res<T> {
 }
 
 /// `DvdCnstr.isTrivial c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.isTrivial", boxed)]
 pub fn dvd_is_trivial(c: &DvdCnstr) -> bool {
     match c.p().view() {
         PolyView::Num { k } => k.emod(c.d()) == Int::from_i64(0),
@@ -339,18 +354,21 @@ pub fn dvd_is_trivial(c: &DvdCnstr) -> bool {
 }
 
 /// `DvdCnstr.pp c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn dvd_pp(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<MessageData> {
     let p = poly_pp(g, c.p().clone())?;
     Ok(m!(int_msg(c.d()), " ∣ ", p))
 }
 
 /// `DvdCnstr.denoteExpr c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.denoteExpr", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn dvd_denote_expr(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
     Ok(crate::data::vocab::expr3::mk_int_dvd(int_to_expr(c.d()), p))
 }
 
 /// `DvdCnstr.throwUnexpected c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn dvd_throw_unexpected(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<Obj> {
     let pp = dvd_pp(g, c)?;
     let msg = m!(
@@ -362,6 +380,7 @@ pub fn dvd_throw_unexpected(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<Obj> {
 }
 
 /// `DiseqCnstr.isTrivial c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.isTrivial", boxed)]
 pub fn diseq_is_trivial(c: &DiseqCnstr) -> bool {
     match c.p().view() {
         PolyView::Num { k } => *k != Int::from_i64(0),
@@ -370,18 +389,21 @@ pub fn diseq_is_trivial(c: &DiseqCnstr) -> bool {
 }
 
 /// `DiseqCnstr.pp c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn diseq_pp(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<MessageData> {
     let p = poly_pp(g, c.p().clone())?;
     Ok(m!(p, " ≠ 0"))
 }
 
 /// `DiseqCnstr.throwUnexpected c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn diseq_throw_unexpected(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<Obj> {
     let pp = diseq_pp(g, c)?;
     throw_unexpected(g, pp)
 }
 
 /// `DiseqCnstr.denoteExpr c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.denoteExpr", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn diseq_denote_expr(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
     Ok(crate::data::vocab::expr3::mk_not(
@@ -393,17 +415,20 @@ pub fn diseq_denote_expr(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<Expr> {
 }
 
 /// `LeCnstr.isTrivial c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.isTrivial", boxed)]
 pub fn le_is_trivial(c: &LeCnstr) -> bool {
     matches!(c.p().view(), PolyView::Num { k } if *k <= Int::from_i64(0))
 }
 
 /// `LeCnstr.pp c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn le_pp(g: &mut GoalM<'_>, c: LeCnstr) -> Res<MessageData> {
     let p = poly_pp(g, c.p().clone())?;
     Ok(m!(p, " ≤ 0"))
 }
 
 /// `LeCnstr.denoteExpr c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.denoteExpr", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn le_denote_expr(g: &mut GoalM<'_>, c: LeCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
     Ok(crate::data::vocab::expr3::mk_int_le(
@@ -413,23 +438,27 @@ pub fn le_denote_expr(g: &mut GoalM<'_>, c: LeCnstr) -> Res<Expr> {
 }
 
 /// `LeCnstr.throwUnexpected c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn le_throw_unexpected(g: &mut GoalM<'_>, c: LeCnstr) -> Res<Obj> {
     let pp = le_pp(g, c)?;
     throw_unexpected(g, pp)
 }
 
 /// `EqCnstr.isTrivial c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.isTrivial", boxed)]
 pub fn eq_is_trivial(c: &EqCnstr) -> bool {
     matches!(c.p().view(), PolyView::Num { k } if *k == Int::from_i64(0))
 }
 
 /// `EqCnstr.pp c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn eq_pp(g: &mut GoalM<'_>, c: EqCnstr) -> Res<MessageData> {
     let p = poly_pp(g, c.p().clone())?;
     Ok(m!(p, " = 0"))
 }
 
 /// `EqCnstr.denoteExpr c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.denoteExpr", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn eq_denote_expr(g: &mut GoalM<'_>, c: EqCnstr) -> Res<Expr> {
     let p = poly_denote_expr(g, c.p().clone())?;
     Ok(crate::data::vocab::expr3::mk_int_eq(
@@ -439,6 +468,7 @@ pub fn eq_denote_expr(g: &mut GoalM<'_>, c: EqCnstr) -> Res<Expr> {
 }
 
 /// `EqCnstr.throwUnexpected c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn eq_throw_unexpected(g: &mut GoalM<'_>, c: EqCnstr) -> Res<Obj> {
     let pp = eq_pp(g, c)?;
     throw_unexpected(g, pp)
@@ -447,6 +477,7 @@ pub fn eq_throw_unexpected(g: &mut GoalM<'_>, c: EqCnstr) -> Res<Obj> {
 // ----- occurrences
 
 /// `getOccursOf x`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getOccursOf", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_occurs_of(g: &mut GoalM<'_>, x: &Nat) -> Res<VarSet> {
     Ok(at(occurs(&get(g)?), idx(x)))
 }
@@ -456,6 +487,7 @@ pub fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
 }
 
 /// `addOcc x y`: `y` added to the occurrences of `x`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.addOcc", boxed, red_arg(x0, x1, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn add_occ(g: &mut GoalM<'_>, x: Nat, y: Nat) -> Res<()> {
     if get_occurs_of(g, &x)?.contains(nat_cmp, &y) {
         return Ok(());
@@ -470,6 +502,7 @@ pub fn add_occ(g: &mut GoalM<'_>, x: Nat, y: Nat) -> Res<()> {
 }
 
 /// `Poly.updateOccs p`: the leading variable added to the occurrences of the others.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.updateOccs", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn poly_update_occs(g: &mut GoalM<'_>, p: Poly) -> Res<()> {
     let PolyView::Add { v: y, p: rest, .. } = p.view() else {
         return throw_error(
@@ -490,6 +523,7 @@ pub fn poly_update_occs(g: &mut GoalM<'_>, p: Poly) -> Res<()> {
 // ----- the partial model
 
 /// `Poly.eval? p`: `p`'s value under the assignment, `none` when it has unassigned variables.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.eval?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_eval_q(g: &mut GoalM<'_>, p: Poly) -> Res<LOption<Rat>> {
     let s = get(g)?;
     Ok(LOption::from_option(eval(assignment(&s), &p)))
@@ -524,16 +558,19 @@ fn lbool(b: bool) -> LBool {
 }
 
 /// `DvdCnstr.isUnsat c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.isUnsat", boxed)]
 pub fn dvd_is_unsat(c: DvdCnstr) -> bool {
     poly_ops::is_unsat_dvd(c.d().clone(), c.p())
 }
 
 /// `LeCnstr.isUnsat c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.isUnsat", boxed)]
 pub fn le_is_unsat(c: &LeCnstr) -> bool {
     poly_ops::is_unsat_le(c.p())
 }
 
 /// `DvdCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.satisfied", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn dvd_satisfied(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -545,6 +582,7 @@ pub fn dvd_satisfied(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<LBool> {
 }
 
 /// `Poly.satisfiedLe p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.satisfiedLe", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn poly_satisfied_le(g: &mut GoalM<'_>, p: Poly) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, p)?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -553,11 +591,13 @@ pub fn poly_satisfied_le(g: &mut GoalM<'_>, p: Poly) -> Res<LBool> {
 }
 
 /// `LeCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.satisfied", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn le_satisfied(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LBool> {
     poly_satisfied_le(g, c.p().clone())
 }
 
 /// `DiseqCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.satisfied", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn diseq_satisfied(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -570,6 +610,7 @@ pub fn diseq_satisfied(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<LBool> {
 }
 
 /// `EqCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.satisfied", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn eq_satisfied(g: &mut GoalM<'_>, c: EqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -582,6 +623,7 @@ pub fn eq_satisfied(g: &mut GoalM<'_>, c: EqCnstr) -> Res<LBool> {
 }
 
 /// `Poly.findVarToSubst p`: a monomial `k*x` of `p` whose `x` was eliminated by `c`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.findVarToSubst", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_find_var_to_subst(
     g: &mut GoalM<'_>,
     p: Poly,
@@ -614,6 +656,7 @@ fn int_lcm(a: &Int, b: &Int) -> Nat {
 }
 
 /// `CooperSplitPred.numCases pred`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.CooperSplitPred.numCases", boxed)]
 pub fn cooper_num_cases(pred: &CooperSplitPred) -> Nat {
     let a = poly_ops::lead_coeff(pred.c1().p());
     let b = poly_ops::lead_coeff(pred.c2().p());
@@ -636,6 +679,7 @@ pub fn cooper_num_cases(pred: &CooperSplitPred) -> Nat {
 }
 
 /// `CooperSplitPred.pp pred`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.CooperSplitPred.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn cooper_pp(g: &mut GoalM<'_>, pred: CooperSplitPred) -> Res<MessageData> {
     let a = le_pp(g, pred.c1().clone())?;
     let b = le_pp(g, pred.c2().clone())?;
@@ -647,6 +691,7 @@ pub fn cooper_pp(g: &mut GoalM<'_>, pred: CooperSplitPred) -> Res<MessageData> {
 }
 
 /// `UnsatProof.pp h`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.UnsatProof.pp", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn unsat_pp(g: &mut GoalM<'_>, h: UnsatProof) -> Res<MessageData> {
     match h.view() {
         UnsatProofView::Le { c } => le_pp(g, c.clone()),
@@ -665,11 +710,13 @@ pub fn unsat_pp(g: &mut GoalM<'_>, h: UnsatProof) -> Res<MessageData> {
 // ----- `Int.Internal.Linear.Poly` predicates
 
 /// `Poly.isZero p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isZero", boxed)]
 pub fn poly_is_zero(p: &Poly) -> bool {
     matches!(p.view(), PolyView::Num { k } if *k == Int::from_i64(0))
 }
 
 /// `Poly.isSorted p`: the variables decrease strictly.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isSorted", boxed)]
 pub fn poly_is_sorted(p: &Poly) -> bool {
     let mut prev: Option<&Nat> = None;
     let mut p = p;
@@ -744,6 +791,7 @@ pub fn poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
 }
 
 /// `Poly.isNonlinear`'s C entry signature.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isNonlinear", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
     poly_is_nonlinear(g, p)
 }
@@ -767,6 +815,7 @@ pub fn poly_get_generation_go(g: &mut GoalM<'_>, p: &Poly, generation: Nat) -> R
 }
 
 /// `Poly.getGeneration`'s C entry signature.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.getGeneration", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_poly_get_generation(g: &mut GoalM<'_>, p: Poly) -> Res<Nat> {
     poly_get_generation_go(g, &p, Nat::small(0))
 }
@@ -847,6 +896,7 @@ pub fn poly_norm_comm_ring_q(
 
 /// `Poly.normCommRing?`'s C entry signature.
 #[allow(clippy::type_complexity)]
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.normCommRing?", boxed)]
 pub fn entry_poly_norm_comm_ring_q(
     g: &mut GoalM<'_>,
     p: Poly,

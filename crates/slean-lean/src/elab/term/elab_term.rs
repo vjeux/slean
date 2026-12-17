@@ -12,6 +12,7 @@ type TermResult<T> = Result<T, Exception>;
 
 /// `Term.expandDeclId currNamespace currLevelNames declId modifiers`: `Elab.expandDeclId`, an
 /// error when the short name is a section variable's.
+#[lean_obj::lean_export("Lean.Elab.Term.expandDeclId", boxed)]
 pub fn expand_decl_id(
     m: &mut TermM<'_>,
     curr_namespace: Name,
@@ -53,6 +54,7 @@ pub fn expand_decl_id(
 }
 
 /// `addBuiltinIncrementalElab decl`: `decl` added to the builtin incremental elaborators.
+#[lean_obj::lean_export("Lean.Elab.addBuiltinIncrementalElab", io, boxed)]
 pub fn add_builtin_incremental_elab(
     decl: Name,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -78,6 +80,7 @@ mod incremental_paps {
 }
 
 /// `isIncrementalElab`'s `builtinIncrementalElabs.get` (its `_lam_0`, an `IO` action).
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab._redArg._lam_0", world, boxed)]
 pub fn is_incremental_elab_read_builtins(r: &Obj) -> Obj {
     let s = lean_obj::monad::LeanRef::<Obj>::new(r.clone())
         .expect("builtinIncrementalElabs is a reference")
@@ -86,6 +89,7 @@ pub fn is_incremental_elab_read_builtins(r: &Obj) -> Obj {
 }
 
 /// `isIncrementalElab`'s `return s.contains decl` (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab._redArg._lam_1", boxed)]
 pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
     let b = crate::data::data::name_map::basic::name_set_contains(
         Value::cast_ref(s),
@@ -95,6 +99,7 @@ pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
 }
 
 /// `isIncrementalElab`'s `return incrementalAttr.hasTag env decl` (its `_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab._redArg._lam_2")]
 pub fn is_incremental_elab_has_tag(decl: Obj, to_pure: Obj, env: Obj) -> Obj {
     let b = crate::env::attributes::has_tag(
         crate::lean_globals::lean::elab::term::INCREMENTAL_ATTR.get(),
@@ -105,6 +110,7 @@ pub fn is_incremental_elab_has_tag(decl: Obj, to_pure: Obj, env: Obj) -> Obj {
 }
 
 /// `isIncrementalElab`'s `<||>` (its `_lam_3`): `true` when builtin, else the tag check.
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab._redArg._lam_3", boxed)]
 pub fn is_incremental_elab_or_tagged(
     inst_env: Obj,
     to_bind: Obj,
@@ -122,6 +128,7 @@ pub fn is_incremental_elab_or_tagged(
 
 /// `isIncrementalElab decl` without its erased monad (its `_redArg`): whether `decl` is a builtin
 /// incremental elaborator or tagged `@[incremental]`.
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab._redArg")]
 pub fn is_incremental_elab_red_arg(
     inst_monad: Obj,
     inst_env: Obj,
@@ -148,6 +155,7 @@ pub fn is_incremental_elab_red_arg(
 }
 
 /// `isIncrementalElab decl` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.isIncrementalElab", erased = [0])]
 pub fn is_incremental_elab_entry(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,

@@ -270,6 +270,7 @@ pub mod entries {
     use super::*;
 
     /// `dupNamespace._lam_0`: the `export` predicate of `Syntax.find?`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_0", boxed)]
     pub fn lam_0(x: Obj) -> u8 {
         slean_init::core_data::init::prelude::syntax_is_of_kind(
             Syntax::from_obj(x),
@@ -277,6 +278,11 @@ pub mod entries {
         ) as u8
     }
     /// `dupNamespace._lam_1` (the linter body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_1",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(stx)).map(|()| Obj::boxed(0))
     }

@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instBEqExternAttrData.beq`.
+#[lean_obj::lean_export("Lean.instBEqExternAttrData.beq", boxed)]
 pub fn lean_inst_beq_extern_attr_data_beq(a: &lean_types::lean::compiler::extern_attr::ExternAttrData,
         b: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> bool {
     BEq::beq(a, b)
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn lean_inst_beq_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternAttrData_beq___boxed" / 2;
 }
 /// `Lean.instBEqExternAttrData`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqExternAttrData")]
 pub fn lean_inst_beq_extern_attr_data() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternAttrData> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_extern_attr_data_closure()))
 }
 /// `Lean.instHashableExternAttrData.hash`.
+#[lean_obj::lean_export("Lean.instHashableExternAttrData.hash", boxed)]
 pub fn lean_inst_hashable_extern_attr_data_hash(x: &lean_types::lean::compiler::extern_attr::ExternAttrData) -> u64 {
     Hashable::hash(x)
 }
@@ -31,15 +34,18 @@ lean_obj::import! {
     pap fn lean_inst_hashable_extern_attr_data_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternAttrData_hash___boxed" / 1;
 }
 /// `Lean.instHashableExternAttrData`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableExternAttrData")]
 pub fn lean_inst_hashable_extern_attr_data() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_extern_attr_data_closure()))
 }
 /// `Lean.instInhabitedExternAttrData.default`.
+#[lean_obj::lean_export("Lean.instInhabitedExternAttrData.default")]
 pub fn lean_inst_inhabited_extern_attr_data_default() -> lean_types::lean::compiler::extern_attr::ExternAttrData {
     <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedExternAttrData`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedExternAttrData")]
 pub fn lean_inst_inhabited_extern_attr_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::extern_attr::ExternAttrData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::extern_attr::ExternAttrData>>::mk(
         <lean_types::lean::compiler::extern_attr::ExternAttrData as Inhabited>::default_value())
@@ -49,6 +55,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqExternEntry_beq___boxed" / 2;
 }
 /// `Lean.instBEqExternEntry`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqExternEntry")]
 pub fn lean_inst_beq_extern_entry() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_extern_entry_closure()))
@@ -58,6 +65,7 @@ lean_obj::import! {
     pap fn lean_inst_hashable_extern_entry_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableExternEntry_hash___boxed" / 1;
 }
 /// `Lean.instHashableExternEntry`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableExternEntry")]
 pub fn lean_inst_hashable_extern_entry() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_extern_entry_closure()))

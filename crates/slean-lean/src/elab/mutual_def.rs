@@ -39,6 +39,7 @@ static OF_NAT_OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfNat", "ofNa
 static NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Nat"]));
 
 /// `checkModifiers m₁ m₂`: mutual definitions agree on `unsafe`, `noncomputable` and `partial`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkModifiers", boxed)]
 pub fn check_modifiers(m: &mut TermM<'_>, m1: &Modifiers, m2: &Modifiers) -> Result<()> {
     use crate::elab::decl_modifiers::{modifiers_is_noncomputable, modifiers_is_partial};
     if m1.is_unsafe() != m2.is_unsafe() {
@@ -54,6 +55,7 @@ pub fn check_modifiers(m: &mut TermM<'_>, m1: &Modifiers, m2: &Modifiers) -> Res
 }
 
 /// `checkKinds k₁ k₂`: mutual definitions are all examples, all theorems, or neither.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkKinds", boxed, repr(x0 = u8, x1 = u8))]
 pub fn check_kinds(m: &mut TermM<'_>, k1: DefKind, k2: DefKind) -> Result<()> {
     if def_kind_is_example(k1) != def_kind_is_example(k2) {
         return throw_error(m, "cannot mix examples and definitions");
@@ -71,6 +73,7 @@ fn list_name_beq(a: &List<Name>, b: &List<Name>) -> bool {
 
 /// `check prevHeaders newHeader`: the new header's modifiers are valid and agree with the first
 /// header's.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.check", boxed)]
 pub fn check(
     m: &mut TermM<'_>,
     prev_headers: &LArray<DefViewElabHeader>,
@@ -140,6 +143,7 @@ pub fn check(
 
 /// `registerFailedToInferDefTypeInfo type view`: the error to report if the declaration's type
 /// stays a metavariable.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.registerFailedToInferDefTypeInfo", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn register_failed_to_infer_def_type_info(
     m: &mut TermM<'_>,
     r#type: &Expr,
@@ -203,16 +207,25 @@ fn single_with_ident_binders(views: &LArray<DefView>, kind: DefKind) -> LOption<
 }
 
 /// `isMultiConstant? views`: `opaque a b c : T` read as three binders.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isMultiConstant?",
+    boxed
+)]
 pub fn is_multi_constant_q(views: &LArray<DefView>) -> LOption<List<Name>> {
     single_with_ident_binders(views, DefKind::Opaque)
 }
 
 /// `isExampleParams? views`: `example a b c : T := v` read as three binders.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExampleParams?",
+    boxed
+)]
 pub fn is_example_params_q(views: &LArray<DefView>) -> LOption<List<Name>> {
     single_with_ident_binders(views, DefKind::Example)
 }
 
 /// `cleanupOfNat type`: `OfNat T (OfNat.ofNat Nat n ..)` becomes `OfNat T n` (for instance types).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.cleanupOfNat", boxed)]
 pub fn cleanup_of_nat(m: &mut MetaM<'_>, r#type: Expr) -> Result<Expr> {
     use crate::meta::transform::Step;
     let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> Result<Step> {
@@ -255,16 +268,22 @@ pub fn cleanup_of_nat(m: &mut MetaM<'_>, r#type: Expr) -> Result<Expr> {
 }
 
 /// `isExample views`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExample", boxed)]
 pub fn is_example(views: &LArray<DefView>) -> bool {
     views.iter().any(|v| def_kind_is_example(v.kind()))
 }
 
 /// `isTheorem views`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isTheorem", boxed)]
 pub fn is_theorem(views: &LArray<DefView>) -> bool {
     views.iter().any(|v| def_kind_is_theorem(v.kind()))
 }
 
 /// `getAllUserLevelNames headers`: the first header's universe names (they all agree).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getAllUserLevelNames",
+    boxed
+)]
 pub fn get_all_user_level_names(headers: &LArray<DefViewElabHeader>) -> List<Name> {
     match headers.get(0) {
         Some(h) => h.to_def_view_elab_header_data().level_names().clone(),
@@ -276,6 +295,7 @@ static SORRY_AX: LeanLazy<Name> = LeanLazy::new(|| name_of(&["sorryAx"]));
 
 /// `useProofAsSorry k`: a theorem's proof is replaced by `sorry` under `debug.proofAsSorry` (when
 /// `sorryAx` exists).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.useProofAsSorry", boxed, repr(x0 = u8))]
 pub fn use_proof_as_sorry(m: &mut lean_types::monad::CoreM<'_>, k: DefKind) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::data::options::OptionApi as _;
@@ -300,6 +320,7 @@ fn header_type(h: &DefViewElabHeader) -> Expr {
 
 /// `withFunLocalDecls.loop headers k i fvars`: an auxiliary declaration for each recursive header
 /// from `i` on, then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_fun_local_decls_loop(
     m: &mut TermM<'_>,
     headers: LArray<DefViewElabHeader>,
@@ -353,6 +374,7 @@ pub fn with_fun_local_decls_loop(
 }
 
 /// `withFunLocalDecls headers k`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withFunLocalDecls", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_fun_local_decls(
     m: &mut TermM<'_>,
     headers: LArray<DefViewElabHeader>,
@@ -362,6 +384,7 @@ pub fn with_fun_local_decls(
 }
 
 /// `instantiateMVarsAtHeader header`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtHeader", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn instantiate_mvars_at_header(
     m: &mut TermM<'_>,
     header: DefViewElabHeader,
@@ -375,6 +398,7 @@ pub fn instantiate_mvars_at_header(
 }
 
 /// `instantiateMVarsAtLetRecToLift toLift`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.instantiateMVarsAtLetRecToLift", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn instantiate_mvars_at_let_rec_to_lift(
     m: &mut TermM<'_>,
     to_lift: LetRecToLift,
@@ -397,6 +421,7 @@ fn fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::F
 
 /// `typeHasRecFun type funFVars letRecsToLift`: a function being defined that occurs in `type`
 /// (the first one `Expr.find?` meets).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.typeHasRecFun", boxed)]
 pub fn type_has_rec_fun(
     r#type: &Expr,
     fun_fvars: LArray<Expr>,
@@ -428,6 +453,7 @@ pub fn type_has_rec_fun(
 }
 
 /// `getFunName fvarId letRecsToLift`: the user name of the function `fvarId` stands for.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getFunName", boxed)]
 pub fn get_fun_name(
     m: &mut TermM<'_>,
     fvar_id: lean_types::lean::expr::FVarId,
@@ -449,6 +475,10 @@ pub fn get_fun_name(
 
 /// `checkLetRecsToLiftTypes funVars letRecsToLift`: no `let rec` type mentions a function being
 /// defined.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkLetRecsToLiftTypes",
+    boxed
+)]
 pub fn check_let_recs_to_lift_types(
     m: &mut TermM<'_>,
     fun_vars: LArray<Expr>,
@@ -480,6 +510,7 @@ pub fn check_let_recs_to_lift_types(
 
 /// `removeUnusedVars vars headers values toLift`: the section variables the headers, values and
 /// `let rec`s use (transitively through types), and the local context without the others.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.removeUnusedVars", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn remove_unused_vars(
     m: &mut TermM<'_>,
     vars: &LArray<Expr>,
@@ -519,6 +550,7 @@ pub fn remove_unused_vars(
 
 /// `withUsed vars headers values toLift k`: `k` on the used section variables, in the local
 /// context without the unused ones.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withUsed", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_used(
     m: &mut TermM<'_>,
     vars: &LArray<Expr>,
@@ -547,6 +579,7 @@ pub fn with_used(
 }
 
 /// `MutualClosure.getKindForLetRecs mainHeaders`: theorems' `let rec`s are theorems.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.getKindForLetRecs", boxed, ret_repr = u8)]
 pub fn get_kind_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> DefKind {
     if main_headers
         .iter()
@@ -563,6 +596,7 @@ pub fn get_kind_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> DefKin
 
 /// `MutualClosure.getModifiersForLetRecs mainHeaders`: the `let rec`s' modifiers: noncomputable,
 /// meta, partial or unsafe when any main definition is.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.getModifiersForLetRecs", boxed)]
 pub fn get_modifiers_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> Modifiers {
     use lean_types::lean::elab::decl_modifiers::{ComputeKind, RecKind, Visibility};
     let mods: Vec<Modifiers> = main_headers
@@ -602,6 +636,7 @@ pub fn get_modifiers_for_let_recs(main_headers: &LArray<DefViewElabHeader>) -> M
 /// `MutualClosure.pushMain preDefs sectionVars mainHeaders mainVals`: a pre-definition per main
 /// definition, abstracted over the section variables (a theorem's type checked to be a
 /// proposition).
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.pushMain", boxed)]
 pub fn push_main(
     m: &mut TermM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
@@ -682,6 +717,10 @@ pub fn push_main(
 
 /// `checkAllDeclNamesDistinct preDefs`: an error (logged at the first occurrence, thrown at the
 /// second) for two declarations of a `mutual` block with the same user-facing name.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkAllDeclNamesDistinct",
+    boxed
+)]
 pub fn check_all_decl_names_distinct(
     m: &mut TermM<'_>,
     pre_defs: &LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
@@ -740,6 +779,9 @@ fn to_oxford_messages(xs: &[MessageData]) -> MessageData {
 }
 
 /// `getPendingMVarErrorMessage.interpretedAsParameters ids`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getPendingMVarErrorMessage.interpretedAsParameters"
+)]
 pub fn interpreted_as_parameters(ids: List<Name>) -> MessageData {
     let ids: Vec<Name> = ids.iter().cloned().collect();
     let ids_str = to_oxford_messages(
@@ -782,6 +824,10 @@ pub fn interpreted_as_parameters(ids: List<Name>) -> MessageData {
 
 /// `getPendingMVarErrorMessage views`: the note explaining why the header's metavariables could
 /// not be resolved from the body.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.getPendingMVarErrorMessage",
+    boxed
+)]
 pub fn get_pending_m_var_error_message(views: &LArray<DefView>) -> MessageData {
     use crate::elab::port_util::coerced_text;
     if let Some(ids) = is_multi_constant_q(views).get().cloned() {
@@ -837,6 +883,7 @@ fn mk_where_finally_view(
 
 /// `declValToTerm declVal expectedType`: the body term of a declaration value (`where` and
 /// pattern-matching forms expanded).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToTerm", boxed)]
 pub fn decl_val_to_term(
     m: &mut TermM<'_>,
     decl_val: lean_types::init::prelude::Syntax,
@@ -900,6 +947,10 @@ pub fn decl_val_to_term(
 }
 
 /// `declValToTerminationHint declVal`: the termination hints of a declaration value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToTerminationHint",
+    boxed
+)]
 pub fn decl_val_to_termination_hint(
     m: &mut TermM<'_>,
     decl_val: lean_types::init::prelude::Syntax,
@@ -921,6 +972,10 @@ pub fn decl_val_to_termination_hint(
 }
 
 /// `declValToWhereFinally declVal`: the `where ... finally` view of a declaration value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.declValToWhereFinally",
+    boxed
+)]
 pub fn decl_val_to_where_finally(
     m: &mut TermM<'_>,
     decl_val: lean_types::init::prelude::Syntax,
@@ -943,6 +998,10 @@ pub fn decl_val_to_where_finally(
 
 /// `levelMVarToParamHeaders views headers`: the universe metavariables of theorem (and `Prop`)
 /// headers turned into universe parameters, then every header type instantiated.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.levelMVarToParamHeaders",
+    boxed
+)]
 pub fn level_m_var_to_param_headers(
     m: &mut TermM<'_>,
     views: &LArray<DefView>,
@@ -985,6 +1044,7 @@ pub fn level_m_var_to_param_headers(
 /// `withHeaderSecVars vars sc headers k check`: `k` with only the section variables the headers
 /// use, the `include`d ones, what they depend on, and the instance-implicit ones over those (not
 /// `omit`ted); with `check`, an `omit`ted variable that is used is an error.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.withHeaderSecVars", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_header_sec_vars(
     m: &mut TermM<'_>,
     vars: &LArray<Expr>,
@@ -1167,6 +1227,7 @@ fn mark_occurring_fvars(
 
 /// `elabFunValues headers vars sc`: the bodies of the headers (reused from the previous version's
 /// snapshot when possible), each with its body snapshot resolved.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabFunValues", boxed)]
 pub fn elab_fun_values(
     m: &mut TermM<'_>,
     headers: LArray<DefViewElabHeader>,
@@ -1683,6 +1744,7 @@ static ELAB_DEFINITION_HEADER: LeanLazy<Name> =
 static ELAB_DEFINITION: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "definition"]));
 
 /// `elabHeaders.getBodyTerm? stx`: the body term of a simple declaration value without `where`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.getBodyTerm?")]
 pub fn get_body_term_q(
     stx: lean_types::init::prelude::Syntax,
 ) -> LOption<lean_types::init::prelude::Syntax> {
@@ -1728,6 +1790,7 @@ pub(crate) fn promise_result_d<T: Value>(
 
 /// `elabHeaders.mkTacTask body tacPromise`: a snapshot task over the tactic promise when the body
 /// is a `by` block (incremental tactics); otherwise the promise resolved to a dummy.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.mkTacTask", boxed, red_arg(x0, x1 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_tac_task(
     m: &mut TermM<'_>,
     body: lean_types::init::prelude::Syntax,
@@ -1788,6 +1851,7 @@ pub fn mk_tac_task(
 /// `elabHeaders views expandedDeclIds bodyPromises tacPromises`: the elaborated headers (reused
 /// from the previous version's snapshots when possible), each with its header snapshot resolved
 /// and the promises of its body and tactic snapshots attached.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders", boxed)]
 pub fn elab_headers(
     m: &mut TermM<'_>,
     views: LArray<DefView>,
@@ -2241,6 +2305,10 @@ fn elab_header_in_binders(
 /// `expandWhereStructInst` (a `Macro`): `where x := a; y := b ... (where decls)?` becomes the
 /// structure instance `{ x := a, y := b }` spanning the `where` token to the end of the fields'
 /// trailing whitespace, with the `where` declarations expanded around it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.expandWhereStructInst",
+    boxed
+)]
 pub fn expand_where_struct_inst(
     where_stx: lean_types::init::prelude::Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2362,6 +2430,10 @@ pub fn expand_where_struct_inst(
 
 /// `ExprWithHoles.getHoles e`: the synthetic opaque metavariables of `e` (no delayed assignments,
 /// no `let rec` placeholders), in creation order.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.ExprWithHoles.getHoles",
+    boxed
+)]
 pub fn expr_with_holes_get_holes(
     m: &mut TermM<'_>,
     e: lean_types::lean::elab::mutual_def::ExprWithHoles,
@@ -2408,6 +2480,7 @@ use slean_hash::mix_hash;
 /// their modifiers and views, the header snapshots of the incremental elaborator (reused from the
 /// previous version when every header up to this one is unchanged), then `Term.elabMutualDef` and
 /// the "goals accomplished" task in `runTermElabM`.
+#[lean_obj::lean_export("Lean.Elab.Command.elabMutualDef", boxed)]
 pub fn command_elab_mutual_def(
     m: &mut lean_types::monad::CommandM<'_>,
     ds: LArray<lean_types::init::prelude::Syntax>,
@@ -2629,6 +2702,10 @@ pub fn command_elab_mutual_def(
 /// `logGoalsAccomplishedSnapshotTask views defsParsedSnap`: in the server, a snapshot task that
 /// waits for the whole snapshot tree of the block and then logs a silent "Goals accomplished!" for
 /// its theorems and `Prop`-typed examples when nothing in it is an error or contains `sorry`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.logGoalsAccomplishedSnapshotTask",
+    boxed
+)]
 pub fn log_goals_accomplished_snapshot_task(
     m: &mut TermM<'_>,
     views: LArray<DefView>,
@@ -2811,6 +2888,7 @@ pub fn log_goals_accomplished_snapshot_task(
 
 /// `Term.elabMutualDef vars sc views`: the definitions of a mutual block (examples without
 /// changing the environment, with their diagnostics reported).
+#[lean_obj::lean_export("Lean.Elab.Term.elabMutualDef", boxed)]
 pub fn term_elab_mutual_def(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -2849,6 +2927,10 @@ pub fn term_elab_mutual_def(
 /// `elabMutualDef.go`: declaration names, headers (with the instance reducibility default),
 /// then the bodies (asynchronously for a single theorem when `Elab.async` is set), the
 /// class-typed definition warning and the declaration ranges.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go",
+    boxed
+)]
 pub fn elab_mutual_def_go(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -3094,6 +3176,10 @@ fn elab_mutual_def_go_body(
 }
 
 /// `elabMutualDef.elabSync headers`: the bodies, then the deriving clauses.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabSync",
+    boxed
+)]
 pub fn elab_mutual_def_elab_sync(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -3108,6 +3194,10 @@ pub fn elab_mutual_def_elab_sync(
 
 /// `elabMutualDef.processDeriving headers`: the `deriving` clauses of the definitions, each in
 /// the local context of the definition's body (its leading lambdas).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.processDeriving",
+    boxed
+)]
 pub fn elab_mutual_def_process_deriving(
     m: &mut TermM<'_>,
     views: LArray<DefView>,
@@ -3192,6 +3282,10 @@ static ELAB_DEFINITION_TRACE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab"
 /// `elabMutualDef.finishElab headers`: the bodies (with the `[expose]` handling and its
 /// warnings), the `where ... finally` holes, the closures of the functions and their `let rec`s,
 /// and the pre-definitions added.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.finishElab",
+    boxed
+)]
 pub fn elab_mutual_def_finish_elab(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -3624,6 +3718,10 @@ fn finish_elab_core(
 /// `fillHolesFromWhereFinally name es whereFinally attrs`: the `where ... finally` tactic block
 /// run on the holes of the definition and its `let rec`s (out of the exporting context when
 /// every hole is a proof, the proofs then abstracted).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.fillHolesFromWhereFinally",
+    boxed
+)]
 pub fn fill_holes_from_where_finally(
     m: &mut TermM<'_>,
     name: Name,
@@ -3835,6 +3933,10 @@ fn fill_holes_run(
 /// signature is committed now; the body, kernel checking and deriving run in a snapshot task,
 /// their info trees landing in a hole of the main info tree.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabAsync",
+    boxed
+)]
 pub fn elab_mutual_def_elab_async(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -4332,6 +4434,7 @@ fn deferred_run(
 }
 
 /// `failedToInferDefTypeErrorName := `lean.inferDefTypeFailed`.
+#[lean_obj::lean_export("Lean.Elab.Term.failedToInferDefTypeErrorName")]
 pub fn failed_to_infer_def_type_error_name() -> Name {
     name_of(&["lean", "inferDefTypeFailed"])
 }
@@ -4438,7 +4541,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameAsyncBodyInfo")] pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
         let v562_x_1 = s("AsyncBodyInfo");
         let v562_x_2 = s("Term");
         let v562_x_3 = s("Elab");

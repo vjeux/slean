@@ -439,6 +439,10 @@ fn insert_reset_reuse_core(
 
 /// `Lean.Compiler.LCNF.Decl.insertResetReuse`: twice, first between cells of the same
 /// constructor, then between compatible layouts.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse",
+    boxed
+)]
 pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     if !m.ctx().config().reset_reuse() {
         return Ok(decl);
@@ -453,6 +457,7 @@ pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 fn _unused(_: Nat) {}
 
 /// `def insertResetReuse : Pass := Pass.mkPerDeclaration `resetReuse .impure Decl.insertResetReuse 0` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.insertResetReuse")]
 pub fn insert_reset_reuse_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
@@ -471,6 +476,12 @@ lean_obj::import! {
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.resetReuse (inherited := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ResetReuse.2506150707._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.resetReuse", true)],

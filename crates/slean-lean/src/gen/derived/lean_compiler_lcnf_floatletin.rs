@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_float_let_in_inst_beq_decision_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FloatLetIn_instBEqDecision_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.FloatLetIn.instBEqDecision`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.instBEqDecision")]
 pub fn lean_compiler_lcnf_float_let_in_inst_beq_decision() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::float_let_in::Decision> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::float_let_in::Decision> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::float_let_in::Decision>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_float_let_in_inst_beq_decision_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_float_let_in_inst_hashable_decision_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FloatLetIn_instHashableDecision_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.FloatLetIn.instHashableDecision`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.instHashableDecision")]
 pub fn lean_compiler_lcnf_float_let_in_inst_hashable_decision() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::float_let_in::Decision> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::float_let_in::Decision> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::float_let_in::Decision>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_float_let_in_inst_hashable_decision_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_float_let_in_inst_repr_decision_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FloatLetIn_instReprDecision_repr___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.FloatLetIn.instReprDecision`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.instReprDecision")]
 pub fn lean_compiler_lcnf_float_let_in_inst_repr_decision() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::float_let_in::Decision> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::float_let_in::Decision> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::float_let_in::Decision>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_float_let_in_inst_repr_decision_closure()))

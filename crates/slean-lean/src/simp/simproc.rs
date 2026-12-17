@@ -455,18 +455,22 @@ pub mod exports {
 
     // The simproc sets' accessors.
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.erase")]
     pub fn simprocs_erase(s: super::Simprocs, decl_name: Name) -> super::Simprocs {
         super::simprocs_erase(s, &decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimprocsArray.erase")]
     pub fn simprocs_array_erase(
         ss: LArray<super::Simprocs>,
         decl_name: Name,
     ) -> LArray<super::Simprocs> {
         super::simprocs_array_erase(ss, &decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimprocsArray.isErased", boxed)]
     pub fn simprocs_array_is_erased(ss: &LArray<super::Simprocs>, decl_name: &Name) -> bool {
         super::simprocs_array_is_erased(ss, decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getSimprocs", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simprocs(m: &mut crate::core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
         use crate::core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(
@@ -474,6 +478,7 @@ pub mod exports {
             m.env(),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.getSEvalSimprocs", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_seval_simprocs(m: &mut crate::core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
         use crate::core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(
@@ -481,6 +486,7 @@ pub mod exports {
             m.env(),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimprocExtension.getSimprocs", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn simproc_extension_get_simprocs(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         ext: &lean_types::lean::scoped_env_extension::ScopedEnvExtension<
@@ -492,9 +498,11 @@ pub mod exports {
         use crate::core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(ext, m.env()))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpAttrNameToSimprocAttrName")]
     pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
         super::simp_attr_name_to_simproc_attr_name(attr_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.isBuiltinSimproc", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_builtin_simproc(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         decl_name: &Name,
@@ -502,6 +510,7 @@ pub mod exports {
         use crate::core::rt::core_m::CoreOps as _;
         Ok(super::is_builtin_simproc(m.env(), decl_name))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.isSimproc", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_simproc(m: &mut crate::core::rt::core_m::CoreM<'_>, decl_name: Name) -> R<bool> {
         Ok(
             crate::simp::simproc::entry_get_simproc_decl_keys_q(m, decl_name)?
@@ -513,6 +522,7 @@ pub mod exports {
     type St = R<Step>;
     type DSt = R<TransformStep>;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimprocEntry.try", monad = MetaSimpM, boxed)]
     pub fn simproc_entry_try(
         m: &mut SimpM<'_>,
         s: SimprocEntry,
@@ -521,6 +531,7 @@ pub mod exports {
     ) -> St {
         super::simproc_entry_try(m, &s, num_extra_args.to_small().unwrap_or(usize::MAX), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.SimprocEntry.tryD", monad = MetaSimpM, boxed)]
     pub fn simproc_entry_try_d(
         m: &mut SimpM<'_>,
         s: SimprocEntry,
@@ -529,6 +540,7 @@ pub mod exports {
     ) -> DSt {
         super::simproc_entry_try_d(m, &s, num_extra_args.to_small().unwrap_or(usize::MAX), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simprocCore", monad = MetaSimpM, boxed)]
     pub fn simproc_core(
         m: &mut SimpM<'_>,
         post: bool,
@@ -538,6 +550,7 @@ pub mod exports {
     ) -> St {
         super::simproc_core(m, post, s, erased, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dsimprocCore", monad = MetaSimpM, boxed)]
     pub fn dsimproc_core(
         m: &mut SimpM<'_>,
         post: bool,
@@ -547,21 +560,27 @@ pub mod exports {
     ) -> DSt {
         super::dsimproc_core(m, post, s, erased, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simprocArrayCore", monad = MetaSimpM, boxed)]
     pub fn simproc_array_core(m: &mut SimpM<'_>, post: bool, ss: &SimprocsArray, e: Expr) -> St {
         super::simproc_array_core(m, post, ss, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dsimprocArrayCore", monad = MetaSimpM, boxed)]
     pub fn dsimproc_array_core(m: &mut SimpM<'_>, post: bool, ss: &SimprocsArray, e: Expr) -> DSt {
         super::dsimproc_array_core(m, post, ss, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.userPreSimprocs", monad = MetaSimpM, boxed)]
     pub fn user_pre_simprocs(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
         super::user_pre_simprocs(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.userPostSimprocs", monad = MetaSimpM, boxed)]
     pub fn user_post_simprocs(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
         super::user_post_simprocs(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.userPreDSimprocs", monad = MetaSimpM, boxed)]
     pub fn user_pre_dsimprocs(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::user_pre_dsimprocs(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.userPostDSimprocs", monad = MetaSimpM, boxed)]
     pub fn user_post_dsimprocs(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::user_post_dsimprocs(m, s, &e)
     }
@@ -603,6 +622,7 @@ fn builtin_simproc_decls_ref()
 
 /// `Simprocs.addCore s keys declName post proc`: `declName` recorded (and no longer erased), its
 /// entry in the `post` or `pre` tree.
+#[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.addCore", boxed)]
 pub fn simprocs_add_core(
     s: Simprocs,
     keys: LArray<lean_types::lean::meta::discr_tree::types::Key>,
@@ -644,6 +664,7 @@ pub fn simprocs_add_core(
 }
 
 /// `registerBuiltinSimprocCore declName key proc`: only while initializing, once per name.
+#[lean_obj::lean_export("Lean.Meta.Simp.registerBuiltinSimprocCore", io, boxed)]
 pub fn register_builtin_simproc_core(
     decl_name: Name,
     key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
@@ -673,6 +694,7 @@ pub fn register_builtin_simproc_core(
 }
 
 /// `registerBuiltinSimproc declName key proc`.
+#[lean_obj::lean_export("Lean.Meta.Simp.registerBuiltinSimproc", io, boxed)]
 pub fn register_builtin_simproc(
     decl_name: Name,
     key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
@@ -682,6 +704,7 @@ pub fn register_builtin_simproc(
 }
 
 /// `registerBuiltinDSimproc declName key proc`.
+#[lean_obj::lean_export("Lean.Meta.Simp.registerBuiltinDSimproc", io, boxed)]
 pub fn register_builtin_dsimproc(
     decl_name: Name,
     key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
@@ -692,6 +715,7 @@ pub fn register_builtin_dsimproc(
 
 /// `addSimprocBuiltinAttrCore ref declName post proc` (the `builtin_simproc` and
 /// `builtin_sevalproc` attributes): the keys `builtin_simproc_pattern%` registered.
+#[lean_obj::lean_export("Lean.Meta.Simp.addSimprocBuiltinAttrCore", io, boxed)]
 pub fn add_simproc_builtin_attr_core(
     r: &Obj,
     decl_name: Name,
@@ -718,6 +742,7 @@ pub fn add_simproc_builtin_attr_core(
 }
 
 /// `addSimprocBuiltinAttr declName post proc`: into `builtinSimprocsRef`.
+#[lean_obj::lean_export("Lean.Meta.Simp.addSimprocBuiltinAttr", io, boxed)]
 pub fn add_simproc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
     add_simproc_builtin_attr_core(
         crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
@@ -728,6 +753,7 @@ pub fn add_simproc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRe
 }
 
 /// `addSEvalprocBuiltinAttr declName post proc`: into `builtinSEvalprocsRef`.
+#[lean_obj::lean_export("Lean.Meta.Simp.addSEvalprocBuiltinAttr", io, boxed)]
 pub fn add_seval_proc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
     add_simproc_builtin_attr_core(
         crate::lean_globals::lean::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
@@ -854,6 +880,7 @@ pub fn get_simproc_decl_keys_q(
 
 /// `registerSimproc declName keys`: a local, not yet declared simproc's keys into
 /// `simprocDeclExt`'s new entries.
+#[lean_obj::lean_export("Lean.Meta.Simp.registerSimproc", boxed)]
 pub fn register_simproc(
     c: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -984,6 +1011,7 @@ pub fn get_simproc_from_decl_impl(
 }
 
 /// The export of `getSimprocFromDeclImpl` (its `ImportM` context).
+#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocFromDeclImpl", io, boxed)]
 pub fn entry_get_simproc_from_decl_impl(
     decl_name: Name,
     ctx: &lean_types::lean::environment::Context,
@@ -994,6 +1022,7 @@ pub fn entry_get_simproc_from_decl_impl(
 
 /// `Simprocs.add s declName post`: the procedure from the declaration (a builtin's registered one
 /// when that fails), under the declaration's keys.
+#[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.add", boxed)]
 pub fn simprocs_add(
     c: &mut lean_types::monad::CoreM<'_>,
     s: Simprocs,
@@ -1078,6 +1107,7 @@ pub fn simprocs_empty() -> Simprocs {
 }
 
 /// `SimprocsArray.add ss declName post`: into the first set (a new one when there is none).
+#[lean_obj::lean_export("Lean.Meta.Simp.SimprocsArray.add", boxed)]
 pub fn simprocs_array_add(
     c: &mut lean_types::monad::CoreM<'_>,
     ss: SimprocsArray,
@@ -1095,6 +1125,7 @@ pub fn simprocs_array_add(
 }
 
 /// `getSimprocExtensionCore? attrName`.
+#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocExtensionCore?", io, boxed)]
 pub fn get_simproc_extension_core_q(
     attr_name: &Name,
 ) -> IoRes<lean_types::Option<SimprocExtension>> {
@@ -1126,6 +1157,7 @@ pub fn get_simproc_extension_q(n: &Name) -> IoRes<lean_types::Option<SimprocExte
 }
 
 /// The export of `getSimprocDeclKeys?` (the name owned).
+#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocDeclKeys?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_get_simproc_decl_keys_q(
     c: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -1134,6 +1166,7 @@ pub fn entry_get_simproc_decl_keys_q(
 }
 
 /// The export of `getSimprocExtension?` (the name owned).
+#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocExtension?", io, boxed)]
 pub fn entry_get_simproc_extension_q(n: Name) -> IoRes<lean_types::Option<SimprocExtension>> {
     get_simproc_extension_q(&n)
 }
@@ -1143,6 +1176,7 @@ crate::static_name! {
 }
 
 /// `SimprocDecl.lt decl₁ decl₂`: `Name.quickLt` on their names.
+#[lean_obj::lean_export("Lean.Meta.Simp.SimprocDecl.lt", boxed)]
 pub fn simproc_decl_lt(
     d1: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl,
     d2: &lean_types::lean::meta::tactic::simp::simproc::SimprocDecl,
@@ -1152,6 +1186,7 @@ pub fn simproc_decl_lt(
 }
 
 /// `toSimprocEntry e` (`ImportM`): the entry with its declaration's procedure.
+#[lean_obj::lean_export("Lean.Meta.Simp.toSimprocEntry", io, boxed)]
 pub fn to_simproc_entry(
     e: lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry,
     ctx: &lean_types::lean::environment::Context,
@@ -1186,6 +1221,7 @@ fn ext_state(
 }
 
 /// `eraseSimprocAttr ext declName` (`AttrM`).
+#[lean_obj::lean_export("Lean.Meta.Simp.eraseSimprocAttr", boxed)]
 pub fn erase_simproc_attr(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: SimprocExtension,
@@ -1228,6 +1264,7 @@ pub fn erase_simproc_attr(
 }
 
 /// `addSimprocAttrCore ext declName kind post` (`CoreM`).
+#[lean_obj::lean_export("Lean.Meta.Simp.addSimprocAttrCore", boxed, repr(x2 = u8))]
 pub fn add_simproc_attr_core(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: SimprocExtension,
@@ -1274,6 +1311,7 @@ pub fn add_simproc_attr_core(
 
 /// `addSimprocAttr attrName ext declName stx attrKind` (`AttrM`): a `meta` declaration's simproc
 /// entry, `post` unless the syntax says `↓`.
+#[lean_obj::lean_export("Lean.Meta.Simp.addSimprocAttr", boxed, repr(x4 = u8))]
 pub fn add_simproc_attr(
     c: &mut lean_types::monad::CoreM<'_>,
     attr_name: Name,
@@ -1342,6 +1380,7 @@ pub(crate) fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
 // is an `import!` pap of an exported Rust function, never a Rust closure.
 
 /// `mkSimprocExt`'s `exportEntry?` (the field's default `fun _ a => .uniform (some a)`).
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_0", boxed)]
 pub fn mk_simproc_ext_lam_0(_env: &Obj, a: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
     // `OLeanEntries.uniform (some a)`: one `some a` in the three fields.
@@ -1350,6 +1389,7 @@ pub fn mk_simproc_ext_lam_0(_env: &Obj, a: Obj) -> Obj {
 }
 
 /// `mkSimprocExt`'s `addEntry`: `fun s e => s.addCore e.keys e.declName e.post e.proc`.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_1")]
 pub fn mk_simproc_ext_lam_1(s: Obj, e: Obj) -> Obj {
     let (s, e) = (Simprocs::from_obj(s), SimprocEntry::from_obj(e));
     let o = e.to_simproc_o_lean_entry().clone();
@@ -1364,6 +1404,7 @@ pub fn mk_simproc_ext_lam_1(s: Obj, e: Obj) -> Obj {
 }
 
 /// `mkSimprocExt`'s `toOLeanEntry`: `fun e => e.toSimprocOLeanEntry`.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_2", boxed)]
 pub fn mk_simproc_ext_lam_2(e: &Obj) -> Obj {
     SimprocEntry::cast_ref(e)
         .to_simproc_o_lean_entry()
@@ -1372,6 +1413,7 @@ pub fn mk_simproc_ext_lam_2(e: &Obj) -> Obj {
 }
 
 /// `mkSimprocExt`'s `ofOLeanEntry`: `fun _ => toSimprocEntry`.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_3", world, boxed)]
 pub fn mk_simproc_ext_lam_3(_s: &Obj, e: Obj, ctx: &Obj) -> Obj {
     let e = lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry::from_obj(e);
     let ctx = lean_types::lean::environment::Context::cast_ref(ctx);
@@ -1383,6 +1425,7 @@ pub fn mk_simproc_ext_lam_3(_s: &Obj, e: Obj, ctx: &Obj) -> Obj {
 }
 
 /// `mkSimprocExt`'s `mkInitial`: the builtin set's reference read, else `{}`.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_4", world, boxed)]
 pub fn mk_simproc_ext_lam_4(ref_q: Obj) -> Obj {
     let s = match lean_types::Option::<Obj>::from_obj(ref_q).get() {
         Some(r) => lean_obj::monad::LeanRef::<Simprocs>::new(r.clone())
@@ -1394,6 +1437,7 @@ pub fn mk_simproc_ext_lam_4(ref_q: Obj) -> Obj {
 }
 
 /// `mkSimprocExt`'s `finalizeImport` (the field's default `id`).
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._lam_5", boxed)]
 pub fn mk_simproc_ext_lam_5(y: &Obj) -> Obj {
     y.clone()
 }
@@ -1419,6 +1463,7 @@ lean_obj::import! {
 
 /// `mkSimprocExt name ref?`: the scoped extension of a simproc attribute, initially the builtin
 /// set `ref?` holds (or empty).
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt", io, boxed)]
 pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<SimprocExtension> {
     let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         name,
@@ -1438,6 +1483,7 @@ pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<Simpr
 
 /// `mkSimprocAttr attrName attrDescr ext name`: the attribute adding to and erasing from `ext`,
 /// applied after compilation.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocAttr", io, boxed)]
 pub fn mk_simproc_attr(
     attr_name: Name,
     attr_descr: lean_obj::LString,
@@ -1462,6 +1508,7 @@ pub fn mk_simproc_attr(
 
 /// `registerSimprocAttr attrName attrDescr ref? name`: the extension and its attribute, recorded in
 /// `simprocExtensionMapRef` under the attribute's name.
+#[lean_obj::lean_export("Lean.Meta.Simp.registerSimprocAttr", io, boxed)]
 pub fn register_simproc_attr(
     attr_name: Name,
     attr_descr: lean_obj::LString,
@@ -1514,6 +1561,10 @@ crate::static_name! {
 /// `addDeclName declName post proc`, declared as a builtin initializer of a fresh
 /// `declName.declare` name (`post` unless the syntax says `↓`; `proc` the declaration as a
 /// `Simproc ⊕ DSimproc`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.addBuiltin",
+    boxed
+)]
 pub fn add_builtin(
     c: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -1612,7 +1663,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_simp_mksimprocext_auto_1 "Lean.Meta.Simp.mkSimprocExt._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt._auto_1")] pub c_l_lean_meta_simp_mksimprocext_auto_1 "Lean.Meta.Simp.mkSimprocExt._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_0 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_0" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_26 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_26" = {
         let v1077_x_1 = s("decl_name%");
@@ -1665,7 +1716,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_3 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_8 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_8" = { s("exact") } }
-    lean_obj::lean_const! { pub c_l_lean_meta_simp_registersimprocattr_auto_1 "Lean.Meta.Simp.registerSimprocAttr._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.registerSimprocAttr._auto_1")] pub c_l_lean_meta_simp_registersimprocattr_auto_1 "Lean.Meta.Simp.registerSimprocAttr._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
     lean_obj::lean_const! { pub(crate) c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2 "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Meta.Simp.simprocCore.spec_1._closed_2" = {
         s("Tactic")
     } }

@@ -427,6 +427,7 @@ pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.splitLatticeOp?", boxed)]
     pub fn split_lattice_op_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -439,11 +440,13 @@ pub mod exports {
     }
     use lean_types::{Option as LOption, Prod};
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.unfoldTriple", boxed)]
     pub fn unfold_triple(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         crate::tactic_do::util::init();
         super::unfold_triple(v, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introPre", boxed)]
     pub fn intro_pre(
         v: &mut VCGenM<'_>,
         rule: BackwardRule,
@@ -455,6 +458,7 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.headReduceFstRhs?", boxed)]
     pub fn head_reduce_fst_rhs_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -469,6 +473,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Entails.0.Lean.Elab.Tactic.VCGen.refoldHimpUpperAdjoint?",
+        boxed
+    )]
     pub fn refold_himp_upper_adjoint_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -479,6 +487,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.splitForallLe?", boxed)]
     pub fn split_forall_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -490,6 +499,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceTopAppliedPre?", boxed)]
     pub fn reduce_top_applied_pre_q(
         s: &mut SymM<'_>,
         goal: MVarId,
@@ -501,6 +511,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elimTopPre", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         super::elim_top_pre(v, &goal)
     }

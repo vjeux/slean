@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_coe_fn_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprCoeFnInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprCoeFnInfo")]
 pub fn lean_meta_inst_repr_coe_fn_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::coe_attr::CoeFnInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_info_closure()))
@@ -22,11 +23,13 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_coe_fn_type_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnType_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprCoeFnType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instReprCoeFnType")]
 pub fn lean_meta_inst_repr_coe_fn_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_type_closure()))
 }
 /// `Lean.Meta.CoeFnType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.CoeFnType.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_coe_fn_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -40,6 +43,7 @@ pub fn lean_meta_coe_fn_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") }
 }
 /// `Lean.Meta.instDecidableEqCoeFnType`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.instDecidableEqCoeFnType", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::meta::coe_attr::CoeFnType", x1 = "lean_types::lean::meta::coe_attr::CoeFnType"))]
 pub fn lean_meta_inst_decidable_eq_coe_fn_type<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

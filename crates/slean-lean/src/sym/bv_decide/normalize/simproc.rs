@@ -3143,26 +3143,33 @@ pub fn rewrite_dsimproc(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `countRule rule`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.countRule", monad = SimprocM, boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_count_rule(d: &mut SM<'_>, rule: Name) -> Res<()> {
     count_rule_name(d, rule);
     Ok(())
 }
 
 /// `mkBitVecTy wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy"
+)]
 pub fn entry_mk_bit_vec_ty(w: Expr) -> Expr {
     mk_bit_vec_ty(&w)
 }
 
 /// `mkDecideProofWith p inst`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith"
+)]
 pub fn entry_mk_decide_proof_with(p: Expr, inst: Expr) -> Expr {
     mk_decide_proof_with(&p, &inst)
 }
 
 macro_rules! sm_entries {
-    ($($entry:ident => $f:ident($($a:ident),*);)*) => {
+    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
         $(
             #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<Expr> {
+            $(#[$entry_lean])* pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<Expr> {
                 $f(d, $(&$a),*)
             }
         )*
@@ -3170,28 +3177,28 @@ macro_rules! sm_entries {
 }
 
 sm_entries! {
-    entry_bv_mk_complement => bv_mk_complement(e, w);
-    entry_bv_mk_neg => bv_mk_neg(e, w);
-    entry_bv_mk_or => bv_mk_or(lhs, rhs, w);
-    entry_bv_mk_and => bv_mk_and(lhs, rhs, w);
-    entry_bv_mk_xor => bv_mk_xor(lhs, rhs, w);
-    entry_bv_mk_add => bv_mk_add(lhs, rhs, w);
-    entry_bv_mk_sub => bv_mk_sub(lhs, rhs, w);
-    entry_bv_mk_mul => bv_mk_mul(lhs, rhs, w);
-    entry_bv_mk_append => bv_mk_append(lhs, rhs, wl, wr, wres);
-    entry_bv_mk_nat_shift_right => bv_mk_nat_shift_right(lhs, rhs, w);
-    entry_bv_mk_nat_shift_left => bv_mk_nat_shift_left(lhs, rhs, w);
-    entry_bv_mk_beq => bv_mk_beq(lhs, rhs, w);
-    entry_bv_mk_extract_lsb_q => bv_mk_extract_lsb_q(w, start, len, target);
-    entry_bv_mk_sshift_right => bv_mk_sshift_right(e, s, w);
-    entry_bv_mk_msb => bv_mk_msb(e, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkComplement", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_complement => bv_mk_complement(e, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNeg", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_neg => bv_mk_neg(e, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOr", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_or => bv_mk_or(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAnd", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_and => bv_mk_and(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkXor", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_xor => bv_mk_xor(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAdd", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_add => bv_mk_add(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSub", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_sub => bv_mk_sub(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMul", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_mul => bv_mk_mul(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAppend", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)] entry_bv_mk_append => bv_mk_append(lhs, rhs, wl, wr, wres);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_nat_shift_right => bv_mk_nat_shift_right(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftLeft", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_nat_shift_left => bv_mk_nat_shift_left(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBEq", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_beq => bv_mk_beq(lhs, rhs, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkExtractLsb'", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)] entry_bv_mk_extract_lsb_q => bv_mk_extract_lsb_q(w, start, len, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_sshift_right => bv_mk_sshift_right(e, s, w);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMsb", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_msb => bv_mk_msb(e, w);
 }
 
 macro_rules! sym_entries {
-    ($($entry:ident => $f:ident($($a:ident),*);)*) => {
+    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
         $(
             #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            pub fn $entry(s: &mut SymM<'_>, $($a: Expr),*) -> Res<Expr> {
+            $(#[$entry_lean])* pub fn $entry(s: &mut SymM<'_>, $($a: Expr),*) -> Res<Expr> {
                 $f(s, $(&$a),*)
             }
         )*
@@ -3199,37 +3206,46 @@ macro_rules! sym_entries {
 }
 
 sym_entries! {
-    entry_bv_mk_bv_shift_right => bv_mk_bv_shift_right(lhs, rhs, w, v);
-    entry_bv_mk_bv_shift_left => bv_mk_bv_shift_left(lhs, rhs, w, v);
-    entry_bv_mk_sshift_right_q => bv_mk_sshift_right_q(lhs, rhs, w, v);
-    entry_bv_mk_of_nat_clamp => bv_mk_of_nat_clamp(v, n);
-    entry_bv_mk_set_width => bv_mk_set_width(old, new, target);
-    entry_bool_mk_not => bool_mk_not(e);
-    entry_bool_mk_and => bool_mk_and(lhs, rhs);
-    entry_nat_mk_pow => nat_mk_pow(lhs, rhs);
-    entry_nat_mk_add => nat_mk_add(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftRight", boxed)] entry_bv_mk_bv_shift_right => bv_mk_bv_shift_right(lhs, rhs, w, v);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftLeft", boxed)] entry_bv_mk_bv_shift_left => bv_mk_bv_shift_left(lhs, rhs, w, v);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight'", boxed)] entry_bv_mk_sshift_right_q => bv_mk_sshift_right_q(lhs, rhs, w, v);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOfNatClamp", boxed)] entry_bv_mk_of_nat_clamp => bv_mk_of_nat_clamp(v, n);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSetWidth", boxed)] entry_bv_mk_set_width => bv_mk_set_width(old, new, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkNot", boxed)] entry_bool_mk_not => bool_mk_not(e);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd", boxed)] entry_bool_mk_and => bool_mk_and(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow", boxed)] entry_nat_mk_pow => nat_mk_pow(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd", boxed)] entry_nat_mk_add => nat_mk_add(lhs, rhs);
 }
 
 /// `Nat.mkDecideProofEq lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq"
+)]
 pub fn entry_nat_mk_decide_proof_eq(lhs: Expr, rhs: Expr) -> Expr {
     nat_mk_decide_proof_eq(&lhs, &rhs)
 }
 
 /// `Nat.mkDecideProofLt lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt"
+)]
 pub fn entry_nat_mk_decide_proof_lt(lhs: Expr, rhs: Expr) -> Expr {
     nat_mk_decide_proof_lt(&lhs, &rhs)
 }
 
 /// `Nat.mkDecideProofLe lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe"
+)]
 pub fn entry_nat_mk_decide_proof_le(lhs: Expr, rhs: Expr) -> Expr {
     nat_mk_decide_proof_le(&lhs, &rhs)
 }
 
 macro_rules! rule_entries {
-    ($($entry:ident => $f:ident($($a:ident),*);)*) => {
+    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
         $(
             #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<R> {
+            $(#[$entry_lean])* pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<R> {
                 $f(d, $(&$a),*)
             }
         )*
@@ -3237,34 +3253,38 @@ macro_rules! rule_entries {
 }
 
 rule_entries! {
-    entry_bv_and => bv_and(ty, lhs, rhs);
-    entry_bv_add => bv_add(ty, lhs, rhs);
-    entry_bv_shift_right => bv_shift_right(alpha, lhs, rhs);
-    entry_extract_lsb_q => extract_lsb_q(w, start, len, target);
-    entry_bv_shift_left => bv_shift_left(alpha, lhs, rhs);
-    entry_bv_sshift_right_q => bv_sshift_right_q(w, v, lhs, rhs);
-    entry_bool_and => bool_and(lhs, rhs);
-    entry_bv_beq => bv_beq(w, lhs, rhs);
-    entry_bool_beq => bool_beq(lhs, rhs);
-    entry_bv_cast => bv_cast(n, m, h, target);
-    entry_bool_or => bool_or(lhs, rhs);
-    entry_bv_or => bv_or(alpha, lhs, rhs);
-    entry_bv_sub => bv_sub(alpha, lhs, rhs);
-    entry_ult => ult(w, lhs, rhs);
-    entry_bool_eq_to_beq => bool_eq_to_beq(lhs, rhs);
-    entry_bv_neg => bv_neg(alpha, val);
-    entry_bv_udiv => bv_udiv(alpha, lhs, rhs);
-    entry_bv_mul => bv_mul(alpha, lhs, rhs);
-    entry_bv_shift_right_nat => bv_shift_right_nat(alpha, lhs, rhs);
-    entry_bv_shift_left_nat => bv_shift_left_nat(alpha, lhs, rhs);
-    entry_bv_sshift_right_nat => bv_sshift_right_nat(w, lhs, rhs);
-    entry_bv_append => bv_append(alpha, beta, lhs, rhs);
-    entry_set_width => set_width(old, new, target);
-    entry_sign_extend => sign_extend(old, new, target);
-    entry_rewrite_simproc_go => rewrite_simproc_go(e);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAnd", monad = SimprocM, boxed)] entry_bv_and => bv_and(ty, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAdd", monad = SimprocM, boxed)] entry_bv_add => bv_add(ty, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_right => bv_shift_right(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'", monad = SimprocM, boxed)] entry_extract_lsb_q => extract_lsb_q(w, start, len, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeft", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_left => bv_shift_left(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRight'", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)] entry_bv_sshift_right_q => bv_sshift_right_q(w, v, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolAnd", monad = SimprocM, boxed)] entry_bool_and => bool_and(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvBeq", monad = SimprocM, boxed)] entry_bv_beq => bv_beq(w, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolBeq", monad = SimprocM, boxed)] entry_bool_beq => bool_beq(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvCast", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)] entry_bv_cast => bv_cast(n, m, h, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolOr", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bool_or => bool_or(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvOr", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_or => bv_or(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSub", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_sub => bv_sub(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult", monad = SimprocM, boxed)] entry_ult => ult(w, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolEqToBeq", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bool_eq_to_beq => bool_eq_to_beq(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNeg", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_neg => bv_neg(alpha, val);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvUdiv", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_udiv => bv_udiv(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvMul", monad = SimprocM, boxed)] entry_bv_mul => bv_mul(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRightNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_right_nat => bv_shift_right_nat(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeftNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_left_nat => bv_shift_left_nat(alpha, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRightNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_sshift_right_nat => bv_sshift_right_nat(w, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAppend", monad = SimprocM, boxed)] entry_bv_append => bv_append(alpha, beta, lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.setWidth", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_set_width => set_width(old, new, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.signExtend", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_sign_extend => sign_extend(old, new, target);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go", monad = SimprocM, boxed)] entry_rewrite_simproc_go => rewrite_simproc_go(e);
 }
 
 /// `Nat.log2Exact n`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.log2Exact",
+    boxed
+)]
 pub fn entry_nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
     match nat_log2_exact(n) {
         Some(k) => lean_types::Option::some(k),
@@ -3273,6 +3293,10 @@ pub fn entry_nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
 }
 
 /// `isTwoPow x` (`x : BitVec w`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow",
+    boxed
+)]
 pub fn entry_is_two_pow(w: &Nat, x: &lean_types::init::prelude::BitVec) -> lean_types::Option<Nat> {
     match is_two_pow(w, x.to_fin().val()) {
         Some(k) => lean_types::Option::some(k),
@@ -3281,6 +3305,7 @@ pub fn entry_is_two_pow(w: &Nat, x: &lean_types::init::prelude::BitVec) -> lean_
 }
 
 /// `clampShiftAmount wExpr rhsExpr w`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.clampShiftAmount", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_clamp_shift_amount(
     d: &mut SM<'_>,
     w_expr: Expr,
@@ -3292,6 +3317,7 @@ pub fn entry_clamp_shift_amount(
 }
 
 /// `rewriteDsimproc e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_rewrite_dsimproc(
     d: &mut DSimpM<'_>,
     e: Expr,
@@ -3300,6 +3326,7 @@ pub fn entry_rewrite_dsimproc(
 }
 
 /// `condSimplify e α c thenExpr elseExpr`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify", monad = SimprocM, boxed)]
 pub fn entry_cond_simplify(
     d: &mut SM<'_>,
     e: &Expr,
@@ -3325,6 +3352,7 @@ pub fn rewrite_simproc(
 }
 
 /// `rewriteSimproc cache e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc", boxed)]
 pub fn entry_rewrite_simproc(
     d: &mut lean_types::monad::SimpM<'_>,
     cache: &lean_types::init::system::st::Ref<

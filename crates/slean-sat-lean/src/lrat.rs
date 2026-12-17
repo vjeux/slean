@@ -105,6 +105,7 @@ pub(crate) fn check_charged(p: &Problem) -> bool {
 }
 
 /// `Internal.check proof cnf`; false for an input the buffer cannot hold (spec 028 FR3).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.check", boxed)]
 pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
     match encode(proof, &cnf) {
         Ok(p) => check_charged(&p),
@@ -118,6 +119,7 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 type CertArg<'a> = LString;
 
 /// LRAT.check p cnf | .error _ => false`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyCert", boxed)]
 pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
     let cert_ref: &LString = &cert;
     let bytes = cert_ref.as_str().as_bytes();

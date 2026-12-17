@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.486719255._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_induction_486719255() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition.partialFixpoint.induction", false)],
@@ -27,6 +33,12 @@ pub fn init_fn_trace_induction_486719255() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Main.1869300320._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_main_1869300320() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition.partialFixpoint", false)],
@@ -40,6 +52,12 @@ pub fn init_fn_trace_main_1869300320() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/WF/Unfold.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Unfold.417821031._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_unfold_417821031() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition.wf.eqns", false)],
@@ -54,6 +72,11 @@ pub fn init_fn_trace_unfold_417821031() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`'s `builtin_initialize
 /// wfPreprocessSimpExtension : SimpExtension ← registerSimpAttr `wf_preprocess "…"`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Preprocess.1389474921._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_wf_preprocess_simp_extension() -> Result<Obj, IoError> {
     let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
     crate::simp::attr::exports::register_simp_attr(
@@ -81,6 +104,12 @@ fn register_getter(unfold: bool, f: lean_obj::closure::Closure) -> Result<(), Io
 
 /// `src/Lean/Elab/PreDefinition/Structural/Eqns.lean`'s `builtin_initialize registerGetUnfoldEqnFn
 /// getUnfoldFor?; registerTraceClass `Elab.definition.structural.eqns`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.2295916746._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_structural_eqns_getters() -> Result<Obj, IoError> {
     register_getter(true, structural_get_unfold_for())?;
     register_trace_classes(
@@ -96,6 +125,12 @@ pub fn init_fn_structural_eqns_getters() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/WF/Eqns.lean`'s `builtin_initialize registerGetUnfoldEqnFn
 /// copyPrivateUnfoldTheorem`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2013126914._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_wf_eqns_getters() -> Result<Obj, IoError> {
     register_getter(true, wf_copy_private_unfold_theorem())?;
     Ok(Obj::boxed(0))
@@ -103,6 +138,12 @@ pub fn init_fn_wf_eqns_getters() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean`'s `builtin_initialize
 /// registerGetUnfoldEqnFn getUnfoldFor?`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.1741434721._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_partial_fixpoint_eqns_getters() -> Result<Obj, IoError> {
     register_getter(true, partial_fixpoint_get_unfold_for())?;
     Ok(Obj::boxed(0))
@@ -110,6 +151,12 @@ pub fn init_fn_partial_fixpoint_eqns_getters() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/Eqns.lean`'s `builtin_initialize registerGetEqnsFn getEqnsFor?`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.initFn._@.Lean.Elab.PreDefinition.Eqns.1787451831._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_eqns_getters() -> Result<Obj, IoError> {
     register_getter(false, eqns_get_eqns_for())?;
     Ok(Obj::boxed(0))
@@ -126,6 +173,15 @@ lean_obj::import! {
 /// privately, and at the exported and server levels only those of declarations with an exposed
 /// body: `let all := s.toArray; let exported := (s.filter fun n _ => env.hasExposedBody n).toArray;
 /// { exported, server := exported, «private» := all }` (the initFns' `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._lam_1._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._lam_1._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._lam_1._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2"
+)]
 pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
@@ -172,11 +228,21 @@ fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj
 }
 
 /// `src/Lean/Elab/PreDefinition/WF/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_wf_eqn_info_ext() -> Result<Obj, IoError> {
     eqn_info_ext(&["Lean", "Elab", "WF", "eqnInfoExt"], wf_eqn_info_export())
 }
 
 /// `src/Lean/Elab/PreDefinition/Structural/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_structural_eqn_info_ext() -> Result<Obj, IoError> {
     eqn_info_ext(
         &["Lean", "Elab", "Structural", "eqnInfoExt"],
@@ -185,6 +251,11 @@ pub fn init_fn_structural_eqn_info_ext() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_partial_fixpoint_eqn_info_ext() -> Result<Obj, IoError> {
     eqn_info_ext(
         &["Lean", "Elab", "PartialFixpoint", "eqnInfoExt"],
@@ -224,6 +295,12 @@ fn register_reserved_names(
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize
 /// registerReservedNamePredicate isInductName; registerReservedNameAction fun name => …`: its
 /// `initFn` (the action's fixed argument the closed term's `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.411941085._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_partial_fixpoint_induct_names() -> Result<Obj, IoError> {
     register_reserved_names(is_induct_name_pap(), induct_action_pap(Obj::boxed(1)))
 }
@@ -231,6 +308,11 @@ pub fn init_fn_partial_fixpoint_induct_names() -> Result<Obj, IoError> {
 /// The `…induct` reserved-name action (`initFn._lam_0`): for `p.<s>` that `isInductName`
 /// accepts, `deriveInduction p` (mutual for a `mutual_induct`/`mutual_fixpoint_induct` suffix,
 /// strong for a `strong_` prefix) under `MetaM.run'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.411941085._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn partial_fixpoint_induct_action(
     m: &mut lean_types::monad::CoreM<'_>,
     _empty: Obj,
@@ -257,6 +339,12 @@ pub fn partial_fixpoint_induct_action(
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`'s `builtin_initialize
 /// registerReservedNamePredicate isPartialCorrectnessName; registerReservedNameAction fun name =>
 /// …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_partial_fixpoint_partial_correctness_names() -> Result<Obj, IoError> {
     register_reserved_names(
         is_partial_correctness_name_pap(),
@@ -268,6 +356,11 @@ pub fn init_fn_partial_fixpoint_partial_correctness_names() -> Result<Obj, IoErr
 /// `p.partial_correctness`/`p.mutual_partial_correctness` with `p` an option fixpoint,
 /// `derivePartialCorrectness p` under `MetaM.run'`; it answers `false` either way, as the
 /// original does.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn partial_fixpoint_partial_correctness_action(
     m: &mut lean_types::monad::CoreM<'_>,
     _empty: Obj,

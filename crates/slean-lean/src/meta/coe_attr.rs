@@ -81,6 +81,7 @@ pub fn register_coercion(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getCoeFnInfo?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn get_coe_fn_info_q(
         m: &mut CoreM<'_>,
         f: &Name,
@@ -89,6 +90,7 @@ pub mod exports {
             m, f,
         )))
     }
+    #[lean_obj::lean_export("Lean.Meta.registerCoercion", boxed)]
     pub fn register_coercion(
         m: &mut MetaM<'_>,
         name: Name,

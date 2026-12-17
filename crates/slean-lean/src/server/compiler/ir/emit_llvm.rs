@@ -26,6 +26,7 @@ type LLVMModule = usize;
 type R<T> = Result<T, String>;
 
 /// `leanMainFn`.
+#[lean_obj::lean_export("Lean.IR.leanMainFn")]
 pub fn lean_main_fn() -> LString {
     LString::new("_lean_main")
 }
@@ -121,17 +122,25 @@ fn is_scalar(t: &IRType) -> bool {
 // ## `namespace LLVM`
 
 /// `LLVM.size_tType ctx`: `i64`.
+#[lean_obj::lean_export("Lean.IR.LLVM.size_tType", world, boxed, types(ret = "usize"))]
 pub fn size_t_type(llvmctx: usize) -> LLVMType {
     crate::compiler_ir::compiler::ir::llvm_bindings::i64_type(llvmctx)
 }
 
 /// `LLVM.unsignedType ctx`: `i32`.
+#[lean_obj::lean_export("Lean.IR.LLVM.unsignedType", world, boxed, types(ret = "usize"))]
 pub fn unsigned_type(llvmctx: usize) -> LLVMType {
     crate::compiler_ir::compiler::ir::llvm_bindings::i32_type(llvmctx)
 }
 
 /// `LLVM.getOrAddFunction m name type`: the module's function `name`, else a new one (with
 /// `probe-stack=inline-asm`, as clang's `-fstack-clash-protection`).
+#[lean_obj::lean_export(
+    "Lean.IR.LLVM.getOrAddFunction",
+    world,
+    boxed,
+    types(x1 = "usize", x3 = "usize", ret = "usize")
+)]
 pub fn get_or_add_function(
     llvmctx: usize,
     m: LLVMModule,
@@ -156,6 +165,12 @@ pub fn get_or_add_function(
 }
 
 /// `LLVM.getOrAddGlobal m name type`.
+#[lean_obj::lean_export(
+    "Lean.IR.LLVM.getOrAddGlobal",
+    world,
+    boxed,
+    types(x1 = "usize", x3 = "usize", ret = "usize")
+)]
 pub fn get_or_add_global(llvmctx: usize, m: LLVMModule, name: &LString, ty: LLVMType) -> LLVMValue {
     let n = name.clone();
     match llvm::get_named_global(llvmctx, m, &n).get() {
@@ -205,6 +220,7 @@ pub struct M {
 
 /// `instInhabitedM`: `default := throw "Error: inhabitant"` (an `M` action: state reference,
 /// context, world).
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.instInhabitedM", erased = [1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_m(_llvmctx: usize) -> lean_types::init::prelude::Inhabited<Obj> {
     use lean_types::init::prelude::{Except, ExceptApi as _};
     let act = crate::server::support::closure_fn(3, |_| {
@@ -1198,6 +1214,7 @@ fn closure_max_args() -> usize {
 }
 
 /// `toHexDigit c`.
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.toHexDigit", boxed)]
 pub fn to_hex_digit(c: &Nat) -> LString {
     let d = c.to_u64().unwrap_or(u64::MAX);
     // `Nat.digitChar`: `0`-`9`, `a`-`f`, else `*`.
@@ -1211,6 +1228,7 @@ pub fn to_hex_digit(c: &Nat) -> LString {
 
 /// `quoteString s`: a C string literal (`\n`, `\r`, `\t`, `\\`, `\"` escaped, other control
 /// characters as `\xHH`).
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.quoteString", boxed)]
 pub fn quote_string(s: &LString) -> LString {
     let mut q = String::from("\"");
     for c in s.as_str().chars() {
@@ -1804,6 +1822,7 @@ impl M {
 }
 
 /// `IRType.isIntegerType t`.
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.IRType.isIntegerType", boxed)]
 pub fn ir_type_is_integer_type(t: &IRType) -> bool {
     matches!(
         t.view(),
@@ -2198,6 +2217,7 @@ impl M {
 }
 
 /// `ensureHasDefault' alts`: the last alternative turned into the default when none is.
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.ensureHasDefault'")]
 pub fn ensure_has_default_prime(alts: LArray<Alt>) -> LArray<Alt> {
     if alts
         .iter()
@@ -3304,6 +3324,7 @@ impl M {
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `getLeanHBcPath`: `<lib dir>/lean.h.bc`.
+#[lean_obj::lean_export("Lean.IR.getLeanHBcPath", io, boxed)]
 pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
     let lib = crate::data::util::path::get_lib_dir(crate::data::util::path::get_build_dir()?)?;
@@ -3314,6 +3335,7 @@ pub fn get_lean_h_bc_path() -> Result<lean_types::init::system::file_path::FileP
 }
 
 /// `getModuleGlobals mod`: the module's globals, in order.
+#[lean_obj::lean_export("Lean.IR.getModuleGlobals", io, boxed, types(x1 = "usize"))]
 pub fn get_module_globals(
     llvmctx: usize,
     m: LLVMModule,
@@ -3332,6 +3354,7 @@ fn module_globals(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
 }
 
 /// `getModuleFunctions mod`: the module's functions, in order.
+#[lean_obj::lean_export("Lean.IR.getModuleFunctions", io, boxed, types(x1 = "usize"))]
 pub fn get_module_functions(
     llvmctx: usize,
     m: LLVMModule,
@@ -3351,6 +3374,7 @@ fn module_functions(llvmctx: usize, m: LLVMModule) -> Vec<LLVMValue> {
 
 /// `Lean.IR.emitLLVM env modName filepath` (`lean_ir_emit_llvm`): the module's bitcode, linked
 /// with the runtime's (`lean.h.bc`, whose definitions become internal), verified and written.
+#[lean_obj::lean_export("Lean.IR.emitLLVM", symbol = "lean_ir_emit_llvm", io, boxed)]
 pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Result<(), IoError> {
     use lean_types::init::system::io_error::ErrorApi as _;
     llvm::initialize_target_info();
@@ -3424,6 +3448,7 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
 
 /// `emitLhsSlot_ x` (Lean.Compiler.IR.EmitLLVM), exported for compiled callers: the variable's
 /// type and slot from the state's `var2val`, else `throw s!"unable to find variable {x}"`.
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.emitLhsSlot_", io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn emit_lhs_slot_export(
     _llvmctx: usize,
     x: VarId,
@@ -3469,5 +3494,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_ir_emitllvm_insttostringrefcountkind "Lean.IR.EmitLLVM.instToStringRefcountKind" = { obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.IR.EmitLLVM.instToStringRefcountKind")] pub c_l_lean_ir_emitllvm_insttostringrefcountkind "Lean.IR.EmitLLVM.instToStringRefcountKind" = { obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0()) } }
 }

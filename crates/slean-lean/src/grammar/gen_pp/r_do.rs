@@ -127,6 +127,7 @@ pp_fns! {
 /// `Lean.Parser.Term.termUnless.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.termUnless", decl = "Lean.Parser.Term.termUnless.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:373")]
+#[lean_obj::lean_export("Lean.Parser.Term.termUnless.parenthesizer", boxed)]
 pub fn term_term_unless_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N0.get().clone(),
         PP_C4.get().clone()).map(drop) }
@@ -134,6 +135,7 @@ pub fn term_term_unless_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doSeqIndent.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doSeqIndent", decl = "Lean.Parser.Term.doSeqIndent.formatter",
         lean_src = "Lean/Parser/Do.lean:29")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqIndent.formatter", boxed)]
 pub fn term_do_seq_indent_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N1.get().clone(),
         PP_C9.get().clone()).map(drop) }
@@ -141,6 +143,7 @@ pub fn term_do_seq_indent_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIdbg.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIdbg", decl = "Lean.Parser.Term.doIdbg.formatter",
         lean_src = "Lean/Parser/Do.lean:283")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIdbg.formatter", boxed)]
 pub fn term_do_idbg_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N2.get().clone(),
         PP_C14.get().clone()).map(drop) }
@@ -148,6 +151,7 @@ pub fn term_do_idbg_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doMatch.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doMatch", decl = "Lean.Parser.Term.doMatch.formatter",
         lean_src = "Lean/Parser/Do.lean:223")]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatch.formatter", boxed)]
 pub fn term_do_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N3.get().clone(),
         PP_C23.get().clone()).map(drop) }
@@ -155,22 +159,26 @@ pub fn term_do_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLoopDecreasing.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLoopDecreasing", decl = "Lean.Parser.Term.doLoopDecreasing.formatter",
         lean_src = "Lean/Parser/Do.lean:199")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopDecreasing.formatter", boxed)]
 pub fn term_do_loop_decreasing_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N4.get().clone(),
         PP_C30.get().clone()).map(drop) }
 
 /// `Lean.Parser.doElemParser.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.doElemParser.parenthesizer", boxed)]
 pub fn do_elem_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::parenthesizer::entries2::category_parser_parenthesizer(m, PP_N5.get().clone(),
         rbp.clone()).map(drop) }
 
 /// `Lean.Parser.Term.doMatchExprAlts.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExprAlts.parenthesizer", boxed)]
 pub fn term_do_match_expr_alts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m, PP_C32.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doLetMetaExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLetMetaExpr", decl = "Lean.Parser.Term.doLetMetaExpr.formatter",
         lean_src = "Lean/Parser/Do.lean:87")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetMetaExpr.formatter", boxed)]
 pub fn term_do_let_meta_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N6.get().clone(),
         PP_C38.get().clone()).map(drop) }
@@ -178,6 +186,7 @@ pub fn term_do_let_meta_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.termReturn.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.termReturn", decl = "Lean.Parser.Term.termReturn.formatter",
         lean_src = "Lean/Parser/Do.lean:381")]
+#[lean_obj::lean_export("Lean.Parser.Term.termReturn.formatter", boxed)]
 pub fn term_term_return_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N7.get().clone(),
         PP_C44.get().clone()).map(drop) }
@@ -185,6 +194,7 @@ pub fn term_term_return_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doUnless.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doUnless", decl = "Lean.Parser.Term.doUnless.formatter",
         lean_src = "Lean/Parser/Do.lean:182")]
+#[lean_obj::lean_export("Lean.Parser.Term.doUnless.formatter", boxed)]
 pub fn term_do_unless_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N8.get().clone(),
         PP_C49.get().clone()).map(drop) }
@@ -192,6 +202,7 @@ pub fn term_do_unless_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doHave.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doHave", decl = "Lean.Parser.Term.doHave.formatter",
         lean_src = "Lean/Parser/Do.lean:131")]
+#[lean_obj::lean_export("Lean.Parser.Term.doHave.formatter", boxed)]
 pub fn term_do_have_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N9.get().clone(),
         PP_C53.get().clone()).map(drop) }
@@ -199,11 +210,13 @@ pub fn term_do_have_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doAssert.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doAssert", decl = "Lean.Parser.Term.doAssert.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:313")]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssert.parenthesizer", boxed)]
 pub fn term_do_assert_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N10.get().clone(),
         PP_C57.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doSeq.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.doSeq.formatter", boxed)]
 pub fn term_do_seq_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C58.get().clone(),
         PP_C59.get().clone()).map(drop) }
@@ -211,6 +224,7 @@ pub fn term_do_seq_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doSeqBracketed.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doSeqBracketed", decl = "Lean.Parser.Term.doSeqBracketed.formatter",
         lean_src = "Lean/Parser/Do.lean:31")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqBracketed.formatter", boxed)]
 pub fn term_do_seq_bracketed_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N11.get().clone(),
         PP_C64.get().clone()).map(drop) }
@@ -218,6 +232,7 @@ pub fn term_do_seq_bracketed_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doCatchMatch.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doCatchMatch", decl = "Lean.Parser.Term.doCatchMatch.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:235")]
+#[lean_obj::lean_export("Lean.Parser.Term.doCatchMatch.parenthesizer", boxed)]
 pub fn term_do_catch_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N12.get().clone(),
         PP_C69.get().clone()).map(drop) }
@@ -225,11 +240,13 @@ pub fn term_do_catch_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 /// `Lean.Parser.Term.doSeqItem.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doSeqItem", decl = "Lean.Parser.Term.doSeqItem.formatter",
         lean_src = "Lean/Parser/Do.lean:27")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqItem.formatter", boxed)]
 pub fn term_do_seq_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N13.get().clone(),
         PP_C74.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doIfCond.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfCond.formatter", boxed)]
 pub fn term_do_if_cond_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C75.get().clone(),
         PP_C76.get().clone()).map(drop) }
@@ -237,6 +254,7 @@ pub fn term_do_if_cond_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIdDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIdDecl", decl = "Lean.Parser.Term.doIdDecl.formatter",
         lean_src = "Lean/Parser/Do.lean:93")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIdDecl.formatter", boxed)]
 pub fn term_do_id_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N14.get().clone(),
         PP_C81.get().clone()).map(drop) }
@@ -244,6 +262,7 @@ pub fn term_do_id_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doErased.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doErased", decl = "Lean.Parser.Term.doErased.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:112")]
+#[lean_obj::lean_export("Lean.Parser.Term.doErased.parenthesizer", boxed)]
 pub fn term_do_erased_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N15.get().clone(),
         PP_C86.get().clone()).map(drop) }
@@ -251,6 +270,7 @@ pub fn term_do_erased_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIf.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIf", decl = "Lean.Parser.Term.doIf.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:176")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIf.parenthesizer", boxed)]
 pub fn term_do_if_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N16.get().clone(),
         PP_C101.get().clone()).map(drop) }
@@ -260,16 +280,19 @@ pub fn do_elem_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N5.get().clone()).map(drop) }
 
 /// `Lean.Parser.doElemParser.formatter` with compiled Lean's borrowed parameters (its port entry).
+#[lean_obj::lean_export("Lean.Parser.doElemParser.formatter", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn do_elem_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
         Exception> { do_elem_parser_formatter(m, rbp.clone()) }
 
 /// `Lean.Parser.Term.doMatchExprAlts.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExprAlts.formatter", boxed)]
 pub fn term_do_match_expr_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::formatter::pp_dedent_formatter(m, PP_C103.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doLoopDecreasing.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLoopDecreasing",
         decl = "Lean.Parser.Term.doLoopDecreasing.parenthesizer", lean_src = "Lean/Parser/Do.lean:199")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopDecreasing.parenthesizer", boxed)]
 pub fn term_do_loop_decreasing_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N4.get().clone(),
         PP_C110.get().clone()).map(drop) }
@@ -277,6 +300,7 @@ pub fn term_do_loop_decreasing_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
 /// `Lean.Parser.Term.nestedAction.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.nestedAction", decl = "Lean.Parser.Term.nestedAction.formatter",
         lean_src = "Lean/Parser/Do.lean:24")]
+#[lean_obj::lean_export("Lean.Parser.Term.nestedAction.formatter", boxed)]
 pub fn term_nested_action_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N17.get().clone(),
         PP_C114.get().clone()).map(drop) }
@@ -284,15 +308,23 @@ pub fn term_nested_action_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doReassign.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doReassign", decl = "Lean.Parser.Term.doReassign.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:119")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassign.parenthesizer", boxed)]
 pub fn term_do_reassign_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N18.get().clone(),
         PP_C118.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer`
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn term_not_followed_by_redefined_term_token_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::not_followed_by_parenthesizer(m, &PP_C119.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.termBeforeDo.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.termBeforeDo.parenthesizer", boxed)]
 pub fn term_term_before_do_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_forbidden_parenthesizer_entry(m, &PP_S0.get().clone(),
         PP_C1.get().clone()).map(drop) }
@@ -300,6 +332,7 @@ pub fn term_term_before_do_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 /// `Lean.Parser.Term.doForDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doForDecl", decl = "Lean.Parser.Term.doForDecl.formatter",
         lean_src = "Lean/Parser/Do.lean:184")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForDecl.formatter", boxed)]
 pub fn term_do_for_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N19.get().clone(),
         PP_C125.get().clone()).map(drop) }
@@ -307,11 +340,13 @@ pub fn term_do_for_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.do.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.do", decl = "Lean.Parser.Term.do.formatter",
         lean_src = "Lean/Parser/Do.lean:365")]
+#[lean_obj::lean_export("Lean.Parser.Term.do.formatter", boxed)]
 pub fn term_do_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N20.get().clone(),
         PP_C129.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.leftArrow.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.leftArrow.parenthesizer", boxed)]
 pub fn term_left_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S1.get().clone(),
         PP_S2.get().clone(), false).map(drop) }
@@ -319,6 +354,7 @@ pub fn term_left_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfLet.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIfLet", decl = "Lean.Parser.Term.doIfLet.formatter",
         lean_src = "Lean/Parser/Do.lean:167")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLet.formatter", boxed)]
 pub fn term_do_if_let_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N21.get().clone(),
         PP_C133.get().clone()).map(drop) }
@@ -326,6 +362,7 @@ pub fn term_do_if_let_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doReassignArrow.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doReassignArrow", decl = "Lean.Parser.Term.doReassignArrow.formatter",
         lean_src = "Lean/Parser/Do.lean:129")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassignArrow.formatter", boxed)]
 pub fn term_do_reassign_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N22.get().clone(),
         PP_C137.get().clone()).map(drop) }
@@ -333,6 +370,7 @@ pub fn term_do_reassign_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doCatch.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doCatch", decl = "Lean.Parser.Term.doCatch.formatter",
         lean_src = "Lean/Parser/Do.lean:233")]
+#[lean_obj::lean_export("Lean.Parser.Term.doCatch.formatter", boxed)]
 pub fn term_do_catch_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N23.get().clone(),
         PP_C144.get().clone()).map(drop) }
@@ -340,6 +378,7 @@ pub fn term_do_catch_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.nestedAction.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.nestedAction", decl = "Lean.Parser.Term.nestedAction.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:24")]
+#[lean_obj::lean_export("Lean.Parser.Term.nestedAction.parenthesizer", boxed)]
 pub fn term_nested_action_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N17.get().clone(),
         PP_C148.get().clone()).map(drop) }
@@ -347,6 +386,7 @@ pub fn term_nested_action_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
 /// `Lean.Parser.Term.doReassign.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doReassign", decl = "Lean.Parser.Term.doReassign.formatter",
         lean_src = "Lean/Parser/Do.lean:119")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassign.formatter", boxed)]
 pub fn term_do_reassign_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N18.get().clone(),
         PP_C152.get().clone()).map(drop) }
@@ -354,6 +394,7 @@ pub fn term_do_reassign_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doDbgTrace.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doDbgTrace", decl = "Lean.Parser.Term.doDbgTrace.formatter",
         lean_src = "Lean/Parser/Do.lean:277")]
+#[lean_obj::lean_export("Lean.Parser.Term.doDbgTrace.formatter", boxed)]
 pub fn term_do_dbg_trace_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N24.get().clone(),
         PP_C156.get().clone()).map(drop) }
@@ -361,6 +402,7 @@ pub fn term_do_dbg_trace_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doRepeatUntil.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doRepeatUntil", decl = "Lean.Parser.Term.doRepeatUntil.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:338")]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeatUntil.parenthesizer", boxed)]
 pub fn term_do_repeat_until_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N25.get().clone(),
         PP_C162.get().clone()).map(drop) }
@@ -368,17 +410,20 @@ pub fn term_do_repeat_until_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
 /// `Lean.Parser.Term.dependentParam.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.dependentParam",
         decl = "Lean.Parser.Term.dependentParam.parenthesizer", lean_src = "Lean/Parser/Do.lean:219")]
+#[lean_obj::lean_export("Lean.Parser.Term.dependentParam.parenthesizer", boxed)]
 pub fn term_dependent_param_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N26.get().clone(),
         PP_C167.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.elseIf.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.elseIf.parenthesizer", boxed)]
 pub fn term_else_if_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C170.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doExpr", decl = "Lean.Parser.Term.doExpr.formatter",
         lean_src = "Lean/Parser/Do.lean:358")]
+#[lean_obj::lean_export("Lean.Parser.Term.doExpr.formatter", boxed)]
 pub fn term_do_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N27.get().clone(),
         PP_C175.get().clone()).map(drop) }
@@ -386,21 +431,25 @@ pub fn term_do_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.termFor.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.termFor", decl = "Lean.Parser.Term.termFor.formatter",
         lean_src = "Lean/Parser/Do.lean:376")]
+#[lean_obj::lean_export("Lean.Parser.Term.termFor.formatter", boxed)]
 pub fn term_term_for_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N28.get().clone(),
         PP_C182.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.optMetaFalse.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.optMetaFalse.formatter", boxed)]
 pub fn term_opt_meta_false_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C184.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doMatchAlts.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchAlts.parenthesizer", boxed)]
 pub fn term_do_match_alts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m, PP_C185.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doWhile.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doWhile", decl = "Lean.Parser.Term.doWhile.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:335")]
+#[lean_obj::lean_export("Lean.Parser.Term.doWhile.parenthesizer", boxed)]
 pub fn term_do_while_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N29.get().clone(),
         PP_C190.get().clone()).map(drop) }
@@ -408,6 +457,7 @@ pub fn term_do_while_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.letIdDeclNoBinders.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letIdDeclNoBinders",
         decl = "Lean.Parser.Term.letIdDeclNoBinders.parenthesizer", lean_src = "Lean/Parser/Do.lean:109")]
+#[lean_obj::lean_export("Lean.Parser.Term.letIdDeclNoBinders.parenthesizer", boxed)]
 pub fn term_let_id_decl_no_binders_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N30.get().clone(),
         PP_C196.get().clone()).map(drop) }
@@ -415,6 +465,7 @@ pub fn term_let_id_decl_no_binders_parenthesizer(m: &mut ParenthesizerM<'_>) -> 
 /// `Lean.Parser.Term.doPatDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doPatDecl", decl = "Lean.Parser.Term.doPatDecl.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:96")]
+#[lean_obj::lean_export("Lean.Parser.Term.doPatDecl.parenthesizer", boxed)]
 pub fn term_do_pat_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N31.get().clone(),
         PP_C203.get().clone()).map(drop) }
@@ -422,6 +473,7 @@ pub fn term_do_pat_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLetExpr", decl = "Lean.Parser.Term.doLetExpr.formatter",
         lean_src = "Lean/Parser/Do.lean:83")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetExpr.formatter", boxed)]
 pub fn term_do_let_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N32.get().clone(),
         PP_C208.get().clone()).map(drop) }
@@ -429,6 +481,7 @@ pub fn term_do_let_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doMatchExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doMatchExpr", decl = "Lean.Parser.Term.doMatchExpr.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:230")]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExpr.parenthesizer", boxed)]
 pub fn term_do_match_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N33.get().clone(),
         PP_C212.get().clone()).map(drop) }
@@ -436,6 +489,7 @@ pub fn term_do_match_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
 /// `Lean.Parser.Term.doBreak.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doBreak", decl = "Lean.Parser.Term.doBreak.formatter",
         lean_src = "Lean/Parser/Do.lean:261")]
+#[lean_obj::lean_export("Lean.Parser.Term.doBreak.formatter", boxed)]
 pub fn term_do_break_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N34.get().clone(),
         PP_C216.get().clone()).map(drop) }
@@ -443,6 +497,7 @@ pub fn term_do_break_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doFor.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doFor", decl = "Lean.Parser.Term.doFor.formatter",
         lean_src = "Lean/Parser/Do.lean:208")]
+#[lean_obj::lean_export("Lean.Parser.Term.doFor.formatter", boxed)]
 pub fn term_do_for_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N35.get().clone(),
         PP_C219.get().clone()).map(drop) }
@@ -450,11 +505,13 @@ pub fn term_do_for_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetMetaExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLetMetaExpr", decl = "Lean.Parser.Term.doLetMetaExpr.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:87")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetMetaExpr.parenthesizer", boxed)]
 pub fn term_do_let_meta_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N6.get().clone(),
         PP_C224.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doSeq.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.doSeq.parenthesizer", boxed)]
 pub fn term_do_seq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C225.get().clone(),
         PP_C226.get().clone()).map(drop) }
@@ -462,6 +519,7 @@ pub fn term_do_seq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doAssert.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doAssert", decl = "Lean.Parser.Term.doAssert.formatter",
         lean_src = "Lean/Parser/Do.lean:313")]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssert.formatter", boxed)]
 pub fn term_do_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N10.get().clone(),
         PP_C230.get().clone()).map(drop) }
@@ -469,6 +527,7 @@ pub fn term_do_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doHave.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doHave", decl = "Lean.Parser.Term.doHave.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:131")]
+#[lean_obj::lean_export("Lean.Parser.Term.doHave.parenthesizer", boxed)]
 pub fn term_do_have_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N9.get().clone(),
         PP_C234.get().clone()).map(drop) }
@@ -476,6 +535,7 @@ pub fn term_do_have_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doUnless.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doUnless", decl = "Lean.Parser.Term.doUnless.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:182")]
+#[lean_obj::lean_export("Lean.Parser.Term.doUnless.parenthesizer", boxed)]
 pub fn term_do_unless_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N8.get().clone(),
         PP_C237.get().clone()).map(drop) }
@@ -483,6 +543,7 @@ pub fn term_do_unless_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.termReturn.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.termReturn", decl = "Lean.Parser.Term.termReturn.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:381")]
+#[lean_obj::lean_export("Lean.Parser.Term.termReturn.parenthesizer", boxed)]
 pub fn term_term_return_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N7.get().clone(),
         PP_C243.get().clone()).map(drop) }
@@ -490,17 +551,20 @@ pub fn term_term_return_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doExpr", decl = "Lean.Parser.Term.doExpr.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:358")]
+#[lean_obj::lean_export("Lean.Parser.Term.doExpr.parenthesizer", boxed)]
 pub fn term_do_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N27.get().clone(),
         PP_C248.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.elseIf.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.elseIf.formatter", boxed)]
 pub fn term_else_if_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C251.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dependentParam.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.dependentParam", decl = "Lean.Parser.Term.dependentParam.formatter",
         lean_src = "Lean/Parser/Do.lean:219")]
+#[lean_obj::lean_export("Lean.Parser.Term.dependentParam.formatter", boxed)]
 pub fn term_dependent_param_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N26.get().clone(),
         PP_C256.get().clone()).map(drop) }
@@ -508,6 +572,7 @@ pub fn term_dependent_param_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doRepeatUntil.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doRepeatUntil", decl = "Lean.Parser.Term.doRepeatUntil.formatter",
         lean_src = "Lean/Parser/Do.lean:338")]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeatUntil.formatter", boxed)]
 pub fn term_do_repeat_until_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N25.get().clone(),
         PP_C260.get().clone()).map(drop) }
@@ -515,6 +580,7 @@ pub fn term_do_repeat_until_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doDbgTrace.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doDbgTrace", decl = "Lean.Parser.Term.doDbgTrace.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:277")]
+#[lean_obj::lean_export("Lean.Parser.Term.doDbgTrace.parenthesizer", boxed)]
 pub fn term_do_dbg_trace_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N24.get().clone(),
         PP_C264.get().clone()).map(drop) }
@@ -522,6 +588,7 @@ pub fn term_do_dbg_trace_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.letIdDeclNoBinders.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letIdDeclNoBinders",
         decl = "Lean.Parser.Term.letIdDeclNoBinders.formatter", lean_src = "Lean/Parser/Do.lean:109")]
+#[lean_obj::lean_export("Lean.Parser.Term.letIdDeclNoBinders.formatter", boxed)]
 pub fn term_let_id_decl_no_binders_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N30.get().clone(),
         PP_C270.get().clone()).map(drop) }
@@ -529,21 +596,25 @@ pub fn term_let_id_decl_no_binders_formatter(m: &mut FormatterM<'_>) -> Result<(
 /// `Lean.Parser.Term.doWhile.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doWhile", decl = "Lean.Parser.Term.doWhile.formatter",
         lean_src = "Lean/Parser/Do.lean:335")]
+#[lean_obj::lean_export("Lean.Parser.Term.doWhile.formatter", boxed)]
 pub fn term_do_while_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N29.get().clone(),
         PP_C275.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doMatchAlts.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchAlts.formatter", boxed)]
 pub fn term_do_match_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::formatter::pp_dedent_formatter(m, PP_C276.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.optMetaFalse.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.optMetaFalse.parenthesizer", boxed)]
 pub fn term_opt_meta_false_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C278.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.termFor.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.termFor", decl = "Lean.Parser.Term.termFor.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:376")]
+#[lean_obj::lean_export("Lean.Parser.Term.termFor.parenthesizer", boxed)]
 pub fn term_term_for_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N28.get().clone(),
         PP_C284.get().clone()).map(drop) }
@@ -551,6 +622,7 @@ pub fn term_term_for_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doPatDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doPatDecl", decl = "Lean.Parser.Term.doPatDecl.formatter",
         lean_src = "Lean/Parser/Do.lean:96")]
+#[lean_obj::lean_export("Lean.Parser.Term.doPatDecl.formatter", boxed)]
 pub fn term_do_pat_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N31.get().clone(),
         PP_C290.get().clone()).map(drop) }
@@ -558,6 +630,7 @@ pub fn term_do_pat_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doNested.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doNested", decl = "Lean.Parser.Term.doNested.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:362")]
+#[lean_obj::lean_export("Lean.Parser.Term.doNested.parenthesizer", boxed)]
 pub fn term_do_nested_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N36.get().clone(),
         PP_C294.get().clone()).map(drop) }
@@ -565,6 +638,7 @@ pub fn term_do_nested_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLet.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLet", decl = "Lean.Parser.Term.doLet.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:77")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLet.parenthesizer", boxed)]
 pub fn term_do_let_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N37.get().clone(),
         PP_C298.get().clone()).map(drop) }
@@ -572,6 +646,7 @@ pub fn term_do_let_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doErasedArrow.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doErasedArrow", decl = "Lean.Parser.Term.doErasedArrow.formatter",
         lean_src = "Lean/Parser/Do.lean:115")]
+#[lean_obj::lean_export("Lean.Parser.Term.doErasedArrow.formatter", boxed)]
 pub fn term_do_erased_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N38.get().clone(),
         PP_C303.get().clone()).map(drop) }
@@ -579,6 +654,7 @@ pub fn term_do_erased_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doAssertion.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doAssertion", decl = "Lean.Parser.Term.doAssertion.formatter",
         lean_src = "Lean/Parser/Do.lean:324")]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssertion.formatter", boxed)]
 pub fn term_do_assertion_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N39.get().clone(),
         PP_C307.get().clone()).map(drop) }
@@ -586,6 +662,7 @@ pub fn term_do_assertion_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doTry.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doTry", decl = "Lean.Parser.Term.doTry.formatter",
         lean_src = "Lean/Parser/Do.lean:239")]
+#[lean_obj::lean_export("Lean.Parser.Term.doTry.formatter", boxed)]
 pub fn term_do_try_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N40.get().clone(),
         PP_C313.get().clone()).map(drop) }
@@ -593,6 +670,7 @@ pub fn term_do_try_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfLetBind.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIfLetBind", decl = "Lean.Parser.Term.doIfLetBind.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:166")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetBind.parenthesizer", boxed)]
 pub fn term_do_if_let_bind_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N41.get().clone(),
         PP_C317.get().clone()).map(drop) }
@@ -600,6 +678,7 @@ pub fn term_do_if_let_bind_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 /// `Lean.Parser.Term.doIfProp.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIfProp", decl = "Lean.Parser.Term.doIfProp.formatter",
         lean_src = "Lean/Parser/Do.lean:169")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfProp.formatter", boxed)]
 pub fn term_do_if_prop_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N42.get().clone(),
         PP_C323.get().clone()).map(drop) }
@@ -607,6 +686,7 @@ pub fn term_do_if_prop_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetArrow.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLetArrow", decl = "Lean.Parser.Term.doLetArrow.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:99")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetArrow.parenthesizer", boxed)]
 pub fn term_do_let_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N43.get().clone(),
         PP_C328.get().clone()).map(drop) }
@@ -614,6 +694,7 @@ pub fn term_do_let_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doRepeat.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doRepeat", decl = "Lean.Parser.Term.doRepeat.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:333")]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeat.parenthesizer", boxed)]
 pub fn term_do_repeat_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N44.get().clone(),
         PP_C332.get().clone()).map(drop) }
@@ -621,22 +702,31 @@ pub fn term_do_repeat_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doDebugAssert.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doDebugAssert", decl = "Lean.Parser.Term.doDebugAssert.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:318")]
+#[lean_obj::lean_export("Lean.Parser.Term.doDebugAssert.parenthesizer", boxed)]
 pub fn term_do_debug_assert_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N45.get().clone(),
         PP_C336.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter`
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn term_not_followed_by_redefined_term_token_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::not_followed_by_formatter(m, &PP_C337.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doIfLet.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIfLet", decl = "Lean.Parser.Term.doIfLet.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:167")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLet.parenthesizer", boxed)]
 pub fn term_do_if_let_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N21.get().clone(),
         PP_C341.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.leftArrow.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.leftArrow.formatter", boxed)]
 pub fn term_left_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S1.get().clone(), PP_S2.get().clone(),
         false).map(drop) }
@@ -644,6 +734,7 @@ pub fn term_left_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.do.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.do", decl = "Lean.Parser.Term.do.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:365")]
+#[lean_obj::lean_export("Lean.Parser.Term.do.parenthesizer", boxed)]
 pub fn term_do_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N20.get().clone(),
         PP_C345.get().clone()).map(drop) }
@@ -651,11 +742,13 @@ pub fn term_do_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doForDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doForDecl", decl = "Lean.Parser.Term.doForDecl.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:184")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForDecl.parenthesizer", boxed)]
 pub fn term_do_for_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N19.get().clone(),
         PP_C351.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.termBeforeDo.formatter`
+#[lean_obj::lean_export("Lean.Parser.Term.termBeforeDo.formatter", boxed)]
 pub fn term_term_before_do_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_forbidden_formatter_entry(m, &PP_S0.get().clone(),
         PP_C46.get().clone()).map(drop) }
@@ -663,6 +756,7 @@ pub fn term_term_before_do_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doAssertion.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doAssertion", decl = "Lean.Parser.Term.doAssertion.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:324")]
+#[lean_obj::lean_export("Lean.Parser.Term.doAssertion.parenthesizer", boxed)]
 pub fn term_do_assertion_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N39.get().clone(),
         PP_C355.get().clone()).map(drop) }
@@ -670,6 +764,7 @@ pub fn term_do_assertion_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doErasedArrow.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doErasedArrow", decl = "Lean.Parser.Term.doErasedArrow.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:115")]
+#[lean_obj::lean_export("Lean.Parser.Term.doErasedArrow.parenthesizer", boxed)]
 pub fn term_do_erased_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N38.get().clone(),
         PP_C359.get().clone()).map(drop) }
@@ -677,6 +772,7 @@ pub fn term_do_erased_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
 /// `Lean.Parser.Term.doLet.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLet", decl = "Lean.Parser.Term.doLet.formatter",
         lean_src = "Lean/Parser/Do.lean:77")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLet.formatter", boxed)]
 pub fn term_do_let_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N37.get().clone(),
         PP_C363.get().clone()).map(drop) }
@@ -684,6 +780,7 @@ pub fn term_do_let_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doNested.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doNested", decl = "Lean.Parser.Term.doNested.formatter",
         lean_src = "Lean/Parser/Do.lean:362")]
+#[lean_obj::lean_export("Lean.Parser.Term.doNested.formatter", boxed)]
 pub fn term_do_nested_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N36.get().clone(),
         PP_C367.get().clone()).map(drop) }
@@ -691,6 +788,7 @@ pub fn term_do_nested_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doForward.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doForward", decl = "Lean.Parser.Term.doForward.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:242")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForward.parenthesizer", boxed)]
 pub fn term_do_forward_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N46.get().clone(),
         PP_C372.get().clone()).map(drop) }
@@ -698,6 +796,7 @@ pub fn term_do_forward_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLoopInvariant.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLoopInvariant",
         decl = "Lean.Parser.Term.doLoopInvariant.parenthesizer", lean_src = "Lean/Parser/Do.lean:187")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopInvariant.parenthesizer", boxed)]
 pub fn term_do_loop_invariant_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N47.get().clone(),
         PP_C377.get().clone()).map(drop) }
@@ -705,6 +804,7 @@ pub fn term_do_loop_invariant_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
 /// `Lean.Parser.Term.doContinue.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doContinue", decl = "Lean.Parser.Term.doContinue.formatter",
         lean_src = "Lean/Parser/Do.lean:263")]
+#[lean_obj::lean_export("Lean.Parser.Term.doContinue.formatter", boxed)]
 pub fn term_do_continue_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N48.get().clone(),
         PP_C381.get().clone()).map(drop) }
@@ -712,6 +812,7 @@ pub fn term_do_continue_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetElse.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLetElse", decl = "Lean.Parser.Term.doLetElse.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:79")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetElse.parenthesizer", boxed)]
 pub fn term_do_let_else_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N49.get().clone(),
         PP_C386.get().clone()).map(drop) }
@@ -719,11 +820,13 @@ pub fn term_do_let_else_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doSeqBracketed.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doSeqBracketed",
         decl = "Lean.Parser.Term.doSeqBracketed.parenthesizer", lean_src = "Lean/Parser/Do.lean:31")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqBracketed.parenthesizer", boxed)]
 pub fn term_do_seq_bracketed_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N11.get().clone(),
         PP_C392.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doIfCond.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Term.doIfCond.parenthesizer", boxed)]
 pub fn term_do_if_cond_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C393.get().clone(),
         PP_C394.get().clone()).map(drop) }
@@ -731,6 +834,7 @@ pub fn term_do_if_cond_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doSeqItem.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doSeqItem", decl = "Lean.Parser.Term.doSeqItem.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:27")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqItem.parenthesizer", boxed)]
 pub fn term_do_seq_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N13.get().clone(),
         PP_C399.get().clone()).map(drop) }
@@ -738,6 +842,7 @@ pub fn term_do_seq_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doCatchMatch.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doCatchMatch", decl = "Lean.Parser.Term.doCatchMatch.formatter",
         lean_src = "Lean/Parser/Do.lean:235")]
+#[lean_obj::lean_export("Lean.Parser.Term.doCatchMatch.formatter", boxed)]
 pub fn term_do_catch_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N12.get().clone(),
         PP_C403.get().clone()).map(drop) }
@@ -745,6 +850,7 @@ pub fn term_do_catch_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIf.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIf", decl = "Lean.Parser.Term.doIf.formatter",
         lean_src = "Lean/Parser/Do.lean:176")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIf.formatter", boxed)]
 pub fn term_do_if_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N16.get().clone(),
         PP_C418.get().clone()).map(drop) }
@@ -752,6 +858,7 @@ pub fn term_do_if_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doErased.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doErased", decl = "Lean.Parser.Term.doErased.formatter",
         lean_src = "Lean/Parser/Do.lean:112")]
+#[lean_obj::lean_export("Lean.Parser.Term.doErased.formatter", boxed)]
 pub fn term_do_erased_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N15.get().clone(),
         PP_C422.get().clone()).map(drop) }
@@ -759,6 +866,7 @@ pub fn term_do_erased_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIdDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIdDecl", decl = "Lean.Parser.Term.doIdDecl.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:93")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIdDecl.parenthesizer", boxed)]
 pub fn term_do_id_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N14.get().clone(),
         PP_C427.get().clone()).map(drop) }
@@ -766,6 +874,7 @@ pub fn term_do_id_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLetExpr", decl = "Lean.Parser.Term.doLetExpr.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:83")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetExpr.parenthesizer", boxed)]
 pub fn term_do_let_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N32.get().clone(),
         PP_C432.get().clone()).map(drop) }
@@ -773,6 +882,7 @@ pub fn term_do_let_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doFor.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doFor", decl = "Lean.Parser.Term.doFor.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:208")]
+#[lean_obj::lean_export("Lean.Parser.Term.doFor.parenthesizer", boxed)]
 pub fn term_do_for_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N35.get().clone(),
         PP_C435.get().clone()).map(drop) }
@@ -780,6 +890,7 @@ pub fn term_do_for_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doBreak.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doBreak", decl = "Lean.Parser.Term.doBreak.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:261")]
+#[lean_obj::lean_export("Lean.Parser.Term.doBreak.parenthesizer", boxed)]
 pub fn term_do_break_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N34.get().clone(),
         PP_C439.get().clone()).map(drop) }
@@ -787,6 +898,7 @@ pub fn term_do_break_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doMatchExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doMatchExpr", decl = "Lean.Parser.Term.doMatchExpr.formatter",
         lean_src = "Lean/Parser/Do.lean:230")]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatchExpr.formatter", boxed)]
 pub fn term_do_match_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N33.get().clone(),
         PP_C443.get().clone()).map(drop) }
@@ -794,6 +906,7 @@ pub fn term_do_match_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doForward.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doForward", decl = "Lean.Parser.Term.doForward.formatter",
         lean_src = "Lean/Parser/Do.lean:242")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForward.formatter", boxed)]
 pub fn term_do_forward_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N46.get().clone(),
         PP_C448.get().clone()).map(drop) }
@@ -801,6 +914,7 @@ pub fn term_do_forward_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetElse.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLetElse", decl = "Lean.Parser.Term.doLetElse.formatter",
         lean_src = "Lean/Parser/Do.lean:79")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetElse.formatter", boxed)]
 pub fn term_do_let_else_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N49.get().clone(),
         PP_C453.get().clone()).map(drop) }
@@ -808,6 +922,7 @@ pub fn term_do_let_else_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doContinue.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doContinue", decl = "Lean.Parser.Term.doContinue.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:263")]
+#[lean_obj::lean_export("Lean.Parser.Term.doContinue.parenthesizer", boxed)]
 pub fn term_do_continue_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N48.get().clone(),
         PP_C457.get().clone()).map(drop) }
@@ -815,6 +930,7 @@ pub fn term_do_continue_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLoopInvariant.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLoopInvariant", decl = "Lean.Parser.Term.doLoopInvariant.formatter",
         lean_src = "Lean/Parser/Do.lean:187")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLoopInvariant.formatter", boxed)]
 pub fn term_do_loop_invariant_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N47.get().clone(),
         PP_C462.get().clone()).map(drop) }
@@ -822,6 +938,7 @@ pub fn term_do_loop_invariant_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doReturn.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doReturn", decl = "Lean.Parser.Term.doReturn.formatter",
         lean_src = "Lean/Parser/Do.lean:265")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReturn.formatter", boxed)]
 pub fn term_do_return_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N50.get().clone(),
         PP_C465.get().clone()).map(drop) }
@@ -829,6 +946,7 @@ pub fn term_do_return_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetRec.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLetRec", decl = "Lean.Parser.Term.doLetRec.formatter",
         lean_src = "Lean/Parser/Do.lean:91")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetRec.formatter", boxed)]
 pub fn term_do_let_rec_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N51.get().clone(),
         PP_C470.get().clone()).map(drop) }
@@ -836,6 +954,7 @@ pub fn term_do_let_rec_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.termTry.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.termTry", decl = "Lean.Parser.Term.termTry.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:379")]
+#[lean_obj::lean_export("Lean.Parser.Term.termTry.parenthesizer", boxed)]
 pub fn term_term_try_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N52.get().clone(),
         PP_C476.get().clone()).map(drop) }
@@ -843,6 +962,7 @@ pub fn term_term_try_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doFinally.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doFinally", decl = "Lean.Parser.Term.doFinally.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:237")]
+#[lean_obj::lean_export("Lean.Parser.Term.doFinally.parenthesizer", boxed)]
 pub fn term_do_finally_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N53.get().clone(),
         PP_C480.get().clone()).map(drop) }
@@ -850,6 +970,7 @@ pub fn term_do_finally_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfLetPure.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIfLetPure", decl = "Lean.Parser.Term.doIfLetPure.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:165")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetPure.parenthesizer", boxed)]
 pub fn term_do_if_let_pure_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N54.get().clone(),
         PP_C484.get().clone()).map(drop) }
@@ -857,6 +978,7 @@ pub fn term_do_if_let_pure_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 /// `Lean.Parser.Term.doMatch.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doMatch", decl = "Lean.Parser.Term.doMatch.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:223")]
+#[lean_obj::lean_export("Lean.Parser.Term.doMatch.parenthesizer", boxed)]
 pub fn term_do_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N3.get().clone(),
         PP_C492.get().clone()).map(drop) }
@@ -864,6 +986,7 @@ pub fn term_do_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIdbg.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIdbg", decl = "Lean.Parser.Term.doIdbg.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:283")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIdbg.parenthesizer", boxed)]
 pub fn term_do_idbg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N2.get().clone(),
         PP_C497.get().clone()).map(drop) }
@@ -871,6 +994,7 @@ pub fn term_do_idbg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doSeqIndent.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doSeqIndent", decl = "Lean.Parser.Term.doSeqIndent.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:29")]
+#[lean_obj::lean_export("Lean.Parser.Term.doSeqIndent.parenthesizer", boxed)]
 pub fn term_do_seq_indent_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N1.get().clone(),
         PP_C501.get().clone()).map(drop) }
@@ -878,6 +1002,7 @@ pub fn term_do_seq_indent_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
 /// `Lean.Parser.Term.termUnless.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.termUnless", decl = "Lean.Parser.Term.termUnless.formatter",
         lean_src = "Lean/Parser/Do.lean:373")]
+#[lean_obj::lean_export("Lean.Parser.Term.termUnless.formatter", boxed)]
 pub fn term_term_unless_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N0.get().clone(),
         PP_C504.get().clone()).map(drop) }
@@ -885,6 +1010,7 @@ pub fn term_term_unless_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doCatch.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doCatch", decl = "Lean.Parser.Term.doCatch.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:233")]
+#[lean_obj::lean_export("Lean.Parser.Term.doCatch.parenthesizer", boxed)]
 pub fn term_do_catch_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N23.get().clone(),
         PP_C510.get().clone()).map(drop) }
@@ -892,6 +1018,7 @@ pub fn term_do_catch_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doReassignArrow.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doReassignArrow",
         decl = "Lean.Parser.Term.doReassignArrow.parenthesizer", lean_src = "Lean/Parser/Do.lean:129")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReassignArrow.parenthesizer", boxed)]
 pub fn term_do_reassign_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N22.get().clone(),
         PP_C514.get().clone()).map(drop) }
@@ -899,6 +1026,7 @@ pub fn term_do_reassign_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
 /// `Lean.Parser.Term.doRepeat.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doRepeat", decl = "Lean.Parser.Term.doRepeat.formatter",
         lean_src = "Lean/Parser/Do.lean:333")]
+#[lean_obj::lean_export("Lean.Parser.Term.doRepeat.formatter", boxed)]
 pub fn term_do_repeat_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N44.get().clone(),
         PP_C518.get().clone()).map(drop) }
@@ -906,6 +1034,7 @@ pub fn term_do_repeat_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetArrow.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doLetArrow", decl = "Lean.Parser.Term.doLetArrow.formatter",
         lean_src = "Lean/Parser/Do.lean:99")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetArrow.formatter", boxed)]
 pub fn term_do_let_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N43.get().clone(),
         PP_C523.get().clone()).map(drop) }
@@ -913,6 +1042,7 @@ pub fn term_do_let_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfProp.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doIfProp", decl = "Lean.Parser.Term.doIfProp.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:169")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfProp.parenthesizer", boxed)]
 pub fn term_do_if_prop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N42.get().clone(),
         PP_C529.get().clone()).map(drop) }
@@ -920,6 +1050,7 @@ pub fn term_do_if_prop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfLetBind.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIfLetBind", decl = "Lean.Parser.Term.doIfLetBind.formatter",
         lean_src = "Lean/Parser/Do.lean:166")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetBind.formatter", boxed)]
 pub fn term_do_if_let_bind_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N41.get().clone(),
         PP_C533.get().clone()).map(drop) }
@@ -927,6 +1058,7 @@ pub fn term_do_if_let_bind_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doTry.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doTry", decl = "Lean.Parser.Term.doTry.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:239")]
+#[lean_obj::lean_export("Lean.Parser.Term.doTry.parenthesizer", boxed)]
 pub fn term_do_try_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N40.get().clone(),
         PP_C536.get().clone()).map(drop) }
@@ -934,6 +1066,7 @@ pub fn term_do_try_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doDebugAssert.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doDebugAssert", decl = "Lean.Parser.Term.doDebugAssert.formatter",
         lean_src = "Lean/Parser/Do.lean:318")]
+#[lean_obj::lean_export("Lean.Parser.Term.doDebugAssert.formatter", boxed)]
 pub fn term_do_debug_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N45.get().clone(),
         PP_C540.get().clone()).map(drop) }
@@ -941,6 +1074,7 @@ pub fn term_do_debug_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doFinally.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doFinally", decl = "Lean.Parser.Term.doFinally.formatter",
         lean_src = "Lean/Parser/Do.lean:237")]
+#[lean_obj::lean_export("Lean.Parser.Term.doFinally.formatter", boxed)]
 pub fn term_do_finally_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N53.get().clone(),
         PP_C544.get().clone()).map(drop) }
@@ -948,6 +1082,7 @@ pub fn term_do_finally_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.termTry.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.termTry", decl = "Lean.Parser.Term.termTry.formatter",
         lean_src = "Lean/Parser/Do.lean:379")]
+#[lean_obj::lean_export("Lean.Parser.Term.termTry.formatter", boxed)]
 pub fn term_term_try_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N52.get().clone(),
         PP_C547.get().clone()).map(drop) }
@@ -955,6 +1090,7 @@ pub fn term_term_try_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doLetRec.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doLetRec", decl = "Lean.Parser.Term.doLetRec.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:91")]
+#[lean_obj::lean_export("Lean.Parser.Term.doLetRec.parenthesizer", boxed)]
 pub fn term_do_let_rec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N51.get().clone(),
         PP_C552.get().clone()).map(drop) }
@@ -962,6 +1098,7 @@ pub fn term_do_let_rec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doReturn.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doReturn", decl = "Lean.Parser.Term.doReturn.parenthesizer",
         lean_src = "Lean/Parser/Do.lean:265")]
+#[lean_obj::lean_export("Lean.Parser.Term.doReturn.parenthesizer", boxed)]
 pub fn term_do_return_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N50.get().clone(),
         PP_C555.get().clone()).map(drop) }
@@ -969,6 +1106,7 @@ pub fn term_do_return_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doIfLetPure.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doIfLetPure", decl = "Lean.Parser.Term.doIfLetPure.formatter",
         lean_src = "Lean/Parser/Do.lean:165")]
+#[lean_obj::lean_export("Lean.Parser.Term.doIfLetPure.formatter", boxed)]
 pub fn term_do_if_let_pure_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N54.get().clone(),
         PP_C559.get().clone()).map(drop) }

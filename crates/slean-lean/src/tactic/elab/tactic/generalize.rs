@@ -108,6 +108,7 @@ pub mod exports {
         range = "17:48-40:32",
         selection = "17:52-17:66"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalGeneralize", boxed)]
     pub fn eval_generalize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_generalize(t, &stx)

@@ -58,6 +58,7 @@ static STATE_REF_T: LeanLazy<Name> = LeanLazy::new(|| name_of(&["StateRefT'"]));
     range = "19:33-25:31",
     selection = "19:37-19:44"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCoe", boxed)]
 pub fn elab_coe(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -89,6 +90,7 @@ pub fn elab_coe(
     range = "27:36-32:56",
     selection = "27:40-27:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCoeFunNotation", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_coe_fun_notation(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -115,6 +117,7 @@ pub fn elab_coe_fun_notation(
     range = "34:37-39:52",
     selection = "34:41-34:60"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabCoeSortNotation", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_coe_sort_notation(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -141,6 +144,7 @@ pub fn elab_coe_sort_notation(
     range = "79:30-82:31",
     selection = "79:34-79:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabBorrowed", boxed)]
 pub fn elab_borrowed(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -161,6 +165,7 @@ pub fn elab_borrowed(
     range = "207:29-209:64",
     selection = "207:33-207:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabSorry", boxed, red_arg(x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_sorry(
     m: &mut TermM<'_>,
     _stx: &Syntax,
@@ -178,6 +183,7 @@ pub fn elab_sorry(
 }
 
 /// `isCDotBinderKind k`: the kinds that delimit a cdot function.
+#[lean_obj::lean_export("Lean.Elab.Term.isCDotBinderKind", boxed)]
 pub fn is_cdot_binder_kind(k: &Name) -> bool {
     name_beq(k, TERM_PAREN.get())
         || name_beq(k, TERM_TYPE_ASCRIPTION.get())
@@ -186,6 +192,7 @@ pub fn is_cdot_binder_kind(k: &Name) -> bool {
 
 /// `isCDotForInfo s hygieneInfo?`: whether `s` is a cdot with that hygiene info (any cdot when
 /// none is given).
+#[lean_obj::lean_export("Lean.Elab.Term.isCDotForInfo", boxed)]
 pub fn is_cdot_for_info(s: Syntax, hygiene_info_q: &LOption<Name>) -> bool {
     if !is_of_kind(&s, TERM_CDOT.get()) {
         return false;
@@ -223,6 +230,7 @@ pub fn has_cdot(s: &Syntax, info_q: &LOption<Name>) -> bool {
 }
 
 /// `hasCDot`'s entry.
+#[lean_obj::lean_export("Lean.Elab.Term.hasCDot", boxed)]
 pub fn has_cdot_entry(s: Syntax, info_q: &LOption<Name>) -> bool {
     has_cdot(&s, info_q)
 }
@@ -235,6 +243,7 @@ pub fn has_cdot_entry(s: Syntax, info_q: &LOption<Name>) -> bool {
     range = "424:31-433:32",
     selection = "424:35-424:48"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabStateRefT", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_state_ref_t(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -280,6 +289,7 @@ pub fn elab_state_ref_t(
     range = "435:29-437:40",
     selection = "435:33-435:44"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNoindex", boxed)]
 pub fn elab_noindex(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -301,6 +311,7 @@ static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
     range = "315:36-323:34",
     selection = "315:40-315:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabTypeAscription", boxed)]
 pub fn elab_type_ascription(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -449,6 +460,10 @@ fn with_macro_expansion_term(
 }
 
 /// `isSubstCandidate lhs rhs`: `lhs` is a free variable `rhs` does not depend on.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate",
+    boxed
+)]
 pub fn is_subst_candidate(
     m: &mut lean_types::monad::MetaM<'_>,
     lhs: &Expr,
@@ -477,6 +492,7 @@ pub fn is_subst_candidate(
     range = "41:35-77:31",
     selection = "41:39-41:56"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabAnonymousCtor", boxed)]
 pub fn elab_anonymous_ctor(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -719,6 +735,10 @@ pub fn elab_anonymous_ctor(
 
 /// `withLocalIdentFor stx e k`: `k` on `stx` when `e` is a local; otherwise `k` on a fresh local
 /// `h` standing for `e` (abstracted and applied to `e`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.withLocalIdentFor",
+    boxed
+)]
 pub fn with_local_ident_for(
     m: &mut TermM<'_>,
     stx: lean_types::init::prelude::TSyntax,
@@ -777,6 +797,7 @@ pub fn with_local_ident_for(
     range = "180:44-189:31",
     selection = "180:48-180:57"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabPanic", boxed)]
 pub fn elab_panic(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -897,6 +918,7 @@ pub fn elab_panic(
     range = "89:43-122:31",
     selection = "89:47-89:55"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabShow", boxed)]
 pub fn elab_show(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1000,6 +1022,7 @@ pub fn elab_show(
     decl = "Lean.Elab.Term.elabDebugAssert",
     lean_src = "Lean/Elab/BuiltinNotation.lean:228"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDebugAssert", boxed)]
 pub fn elab_debug_assert(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1059,6 +1082,7 @@ pub fn elab_debug_assert(
     range = "440:0-460:31",
     selection = "440:4-440:14"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabUnsafe", boxed)]
 pub fn elab_unsafe(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1299,6 +1323,7 @@ fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax 
     range = "344:27-422:31",
     selection = "344:31-344:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabSubst", boxed)]
 pub fn elab_subst(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1598,6 +1623,10 @@ pub fn elab_subst(
 
 /// `elabTParserMacroAux prec lhsPrec e` (private in Lean): `Lean.Parser.trailingNode <kind> prec
 /// lhsPrec e` with the current declaration's name as the node kind.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTParserMacroAux",
+    boxed
+)]
 pub fn elab_t_parser_macro_aux(
     m: &mut TermM<'_>,
     prec: lean_types::init::prelude::TSyntax,
@@ -1655,6 +1684,7 @@ pub fn elab_t_parser_macro_aux(
     range = "174:39-178:31",
     selection = "174:43-174:66"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabTrailingParserMacro", boxed)]
 pub fn elab_trailing_parser_macro(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1752,6 +1782,7 @@ fn hygienic_lparen_info(stx: &Syntax) -> Option<Name> {
     range = "297:40-299:37",
     selection = "297:44-297:55"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandParen", boxed)]
 pub fn expand_paren(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1792,6 +1823,7 @@ pub fn expand_paren(
     range = "308:49-313:31",
     selection = "308:53-308:73"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandTypeAscription", boxed)]
 pub fn expand_type_ascription(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1856,6 +1888,7 @@ pub fn expand_type_ascription(
     range = "84:39-87:54",
     selection = "84:43-84:53"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandShow", boxed)]
 pub fn expand_show(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1893,6 +1926,7 @@ pub fn expand_show(
 
 /// `expandCDot? stx hygieneInfo?`: `stx` with its `·`s (those of `hygieneInfo?`) turned into
 /// the binders of a `fun`, or `none` when it has none.
+#[lean_obj::lean_export("Lean.Elab.Term.expandCDot?", boxed)]
 pub fn expand_cdot_q(
     stx: lean_types::init::prelude::TSyntax,
     hygiene_info_q: &LOption<Name>,
@@ -2088,6 +2122,7 @@ fn mk_pairs_with(
 }
 
 /// `mkPairs elems`: `Prod.mk elems[0] (Prod.mk elems[1] … elems[n-1])`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkPairs", boxed)]
 pub fn mk_pairs(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     ctx: &lean_types::init::prelude::Context,
@@ -2101,6 +2136,7 @@ pub fn mk_pairs(
 }
 
 /// `mkPPairs elems`: as `mkPairs` with `PProd.mk`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkPPairs", boxed)]
 pub fn mk_p_pairs(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     ctx: &lean_types::init::prelude::Context,
@@ -2114,6 +2150,7 @@ pub fn mk_p_pairs(
 }
 
 /// `mkMPairs elems`: as `mkPairs` with `MProd.mk`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkMPairs", boxed)]
 pub fn mk_m_pairs(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     ctx: &lean_types::init::prelude::Context,
@@ -2127,6 +2164,10 @@ pub fn mk_m_pairs(
 }
 
 /// `mkPairs.loop i acc` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkPairs.loop",
+    boxed
+)]
 pub fn mk_pairs_loop_entry(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     i: Nat,
@@ -2142,6 +2183,10 @@ pub fn mk_pairs_loop_entry(
 }
 
 /// `mkPPairs.loop i acc` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkPPairs.loop",
+    boxed
+)]
 pub fn mk_p_pairs_loop_entry(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     i: Nat,
@@ -2157,6 +2202,10 @@ pub fn mk_p_pairs_loop_entry(
 }
 
 /// `mkMPairs.loop i acc` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkMPairs.loop",
+    boxed
+)]
 pub fn mk_m_pairs_loop_entry(
     elems: &LArray<lean_types::init::prelude::TSyntax>,
     i: Nat,
@@ -2179,6 +2228,7 @@ pub fn mk_m_pairs_loop_entry(
     range = "301:40-306:31",
     selection = "301:44-301:55"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandTuple", boxed)]
 pub fn expand_tuple(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2265,6 +2315,7 @@ fn expand_unreachable_red_arg(
     range = "191:47-192:47",
     selection = "191:51-191:68"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandUnreachable", boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn expand_unreachable(
     _stx: &Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2286,6 +2337,7 @@ pub fn expand_unreachable(
     range = "202:44-205:70",
     selection = "202:48-202:62"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandDbgTrace", boxed)]
 pub fn expand_dbg_trace(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2341,6 +2393,7 @@ pub fn expand_dbg_trace(
     range = "194:42-200:31",
     selection = "194:46-194:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandAssert", boxed)]
 pub fn expand_assert(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2406,6 +2459,7 @@ pub fn expand_assert(
     range = "137:43-144:95",
     selection = "137:47-137:61"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.expandSuffices", boxed)]
 pub fn expand_suffices(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2493,6 +2547,10 @@ fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
 }
 
 /// `expandCDot?.go stx` (MacroM entry; the binders threaded as `StateT` state).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandCDot?.go",
+    boxed
+)]
 pub fn expand_cdot_q_go(
     info_q: &LOption<Name>,
     stx: Syntax,
@@ -2512,6 +2570,10 @@ pub fn expand_cdot_q_go(
 }
 
 /// `expandCDot?.mkVarFrom ref s` (MacroM entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.expandCDot?.mkVarFrom",
+    boxed
+)]
 pub fn expand_cdot_q_mk_var_from(
     r#ref: &Syntax,
     s: LString,
@@ -2561,6 +2623,10 @@ fn option_expr_to_term_elab_m_expr_type() -> Expr {
 
 /// `elabRunElab`'s `unsafe evalTerm (Option Expr → TermElabM Expr) … e` (the term-level `unsafe`;
 /// `evalTerm`'s default `.safe` safety).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab.unsafe_3",
+    boxed
+)]
 pub fn elab_run_elab_unsafe_3(
     m: &mut TermM<'_>,
     e: lean_types::init::prelude::TSyntax,
@@ -2574,6 +2640,10 @@ pub fn elab_run_elab_unsafe_3(
 }
 
 /// `elabRunElab`'s `unsafe evalTerm (TermElabM Expr) … (do cmds)` (`.safe` safety, as above).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabRunElab.unsafe_6",
+    boxed
+)]
 pub fn elab_run_elab_unsafe_6(
     m: &mut TermM<'_>,
     e: lean_types::init::prelude::TSyntax,
@@ -2621,6 +2691,7 @@ fn single_do_expr(s: &Syntax) -> Option<Syntax> {
     range = "463:28-476:31",
     selection = "463:32-463:43"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabRunElab", boxed)]
 pub fn elab_run_elab(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2693,6 +2764,10 @@ fn expand_cdot_arg_q_m(
 }
 
 /// `elabCDotFunctionAlias?.expandCDotArg? stx` (MacroM entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabCDotFunctionAlias?.expandCDotArg?",
+    boxed
+)]
 pub fn elab_cdot_function_alias_q_expand_cdot_arg_q(
     stx: lean_types::init::prelude::TSyntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2705,6 +2780,7 @@ pub fn elab_cdot_function_alias_q_expand_cdot_arg_q(
 }
 
 /// The default `p` of `expandMacros` at `elabCDotFunctionAlias?`: every kind but `byTactic`.
+#[lean_obj::lean_export("Lean.Elab.Term.elabCDotFunctionAlias?._lam_0", boxed)]
 pub fn elab_cdot_function_alias_q_lam_0(k: &lean_obj::Obj) -> u8 {
     let k = Name::from_obj(k.clone());
     !name_beq(&k, &name_of(&["Lean", "Parser", "Term", "byTactic"])) as u8
@@ -2735,6 +2811,7 @@ mod cdot_imports {
 /// `elabCDotFunctionAlias? stx`: the constant a cdot function such as `(· + ·)` or `(f · ·)`
 /// abbreviates (its binders, as a permutation, exactly the arguments), `none` otherwise or when
 /// the head does not resolve.
+#[lean_obj::lean_export("Lean.Elab.Term.elabCDotFunctionAlias?", boxed)]
 pub fn elab_cdot_function_alias_q(
     m: &mut TermM<'_>,
     stx: lean_types::init::prelude::TSyntax,
@@ -2854,6 +2931,10 @@ const PARSER_MACRO_OPEN_NAMESPACES: &[&[&str]] = &[
 /// expansion `withAntiquot (mkAntiquot "s" kind b) (leadingNode kind prec e)` with the current
 /// declaration's name as the kind (`s` its last component), wrapped in `withCache kind` when the
 /// local context has only auxiliary declarations (an unparameterized parser).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabParserMacroAux",
+    boxed
+)]
 pub fn elab_parser_macro_aux(
     m: &mut TermM<'_>,
     prec: lean_types::init::prelude::TSyntax,
@@ -3012,6 +3093,11 @@ pub fn elab_leading_parser_macro_lam_0(m: &mut TermM<'_>, stx: Syntax) -> TermRe
 }
 
 /// `elabLeadingParserMacro._lam_0 stx` (the expander as compiled, untyped).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.elabLeadingParserMacro._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn elab_leading_parser_macro_lam_0_entry(
     m: &mut TermM<'_>,
     stx: lean_obj::Obj,
@@ -3027,6 +3113,7 @@ pub fn elab_leading_parser_macro_lam_0_entry(
     range = "162:38-166:33",
     selection = "162:42-162:64"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLeadingParserMacro", boxed)]
 pub fn elab_leading_parser_macro(
     m: &mut TermM<'_>,
     stx: Syntax,

@@ -40,6 +40,7 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 }
 
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
+#[lean_obj::lean_export("Lean.Elab.Structural.prettyParam", boxed)]
 pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult<MessageData> {
     let x = xs
         .get(idx(i))
@@ -58,6 +59,7 @@ pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult
 }
 
 /// `prettyRecArg xs value recArgInfo`: the recursive argument of `value`'s function.
+#[lean_obj::lean_export("Lean.Elab.Structural.prettyRecArg", boxed)]
 pub fn pretty_rec_arg(
     m: &mut MetaM<'_>,
     xs: LArray<Expr>,
@@ -75,6 +77,7 @@ pub fn pretty_rec_arg(
 }
 
 /// `prettyParameterSet fnNames xs values recArgInfos`.
+#[lean_obj::lean_export("Lean.Elab.Structural.prettyParameterSet", boxed)]
 pub fn pretty_parameter_set(
     m: &mut MetaM<'_>,
     fn_names: &LArray<Name>,
@@ -114,6 +117,10 @@ pub fn pretty_parameter_set(
 }
 
 /// `getIndexMinPos xs indices`: the first position of an index among `xs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.getIndexMinPos",
+    boxed
+)]
 pub fn get_index_min_pos(xs: &LArray<Expr>, indices: &LArray<Expr>) -> Nat {
     let mut min_pos = xs.len();
     for index in indices.iter() {
@@ -127,6 +134,10 @@ pub fn get_index_min_pos(xs: &LArray<Expr>, indices: &LArray<Expr>) -> Nat {
 }
 
 /// `hasBadIndexDep? ys indices`: an index whose type depends on a non-index.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadIndexDep?",
+    boxed
+)]
 pub fn has_bad_index_dep_q(
     m: &mut MetaM<'_>,
     ys: &LArray<Expr>,
@@ -146,6 +157,10 @@ pub fn has_bad_index_dep_q(
 }
 
 /// `hasBadParamDep? ys indParams`: a datatype parameter that depends on a function parameter.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadParamDep?",
+    boxed
+)]
 pub fn has_bad_param_dep_q(
     m: &mut MetaM<'_>,
     ys: &LArray<Expr>,
@@ -162,6 +177,7 @@ pub fn has_bad_param_dep_q(
 }
 
 /// `nonIndicesFirst recArgInfos`: the arguments that are indices of others last.
+#[lean_obj::lean_export("Lean.Elab.Structural.nonIndicesFirst", boxed)]
 pub fn non_indices_first(rec_arg_infos: &LArray<RecArgInfo>) -> LArray<RecArgInfo> {
     let mut indices_pos: Vec<Nat> = Vec::new();
     for r in rec_arg_infos.iter() {
@@ -203,6 +219,7 @@ fn dedup<T: Clone>(
     Ok(ret)
 }
 
+#[lean_obj::lean_export("Lean.Elab.Structural.inductiveGroups", boxed)]
 pub fn inductive_groups(
     m: &mut MetaM<'_>,
     rec_arg_infos: LArray<RecArgInfo>,
@@ -222,6 +239,7 @@ pub fn inductive_groups(
 const MAX_COMBINATION_SIZE: u128 = 10;
 
 /// `allCombinations xss`: every choice of one element per array, unless there are too many.
+#[lean_obj::lean_export("Lean.Elab.Structural.allCombinations", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn all_combinations(xss: &LArray<LArray<Obj>>) -> LOption<LArray<LArray<Obj>>> {
     let total = xss
         .iter()
@@ -234,6 +252,7 @@ pub fn all_combinations(xss: &LArray<LArray<Obj>>) -> LOption<LArray<LArray<Obj>
 }
 
 /// `allCombinations.go xss i acc`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.allCombinations.go", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
 pub fn all_combinations_go(
     xss: &LArray<LArray<Obj>>,
     i: &Nat,
@@ -268,6 +287,7 @@ fn uncatchable(e: &Exception) -> bool {
 /// `getRecArgInfos fnName fixedParamPerm xs value termMeasure?`: the candidate recursive arguments
 /// of one function, and why the others were not considered (only the measure's argument, when
 /// one is given).
+#[lean_obj::lean_export("Lean.Elab.Structural.getRecArgInfos", boxed)]
 pub fn get_rec_arg_infos(
     m: &mut MetaM<'_>,
     fn_name: Name,
@@ -372,6 +392,7 @@ fn get_rec_arg_infos_body(
 
 /// `argsInGroup group xs value recArgInfos`: the arguments whose type is in the inductive group
 /// `group`, including arguments of a nested type of the group (with their `RecArgInfo` updated).
+#[lean_obj::lean_export("Lean.Elab.Structural.argsInGroup", boxed)]
 pub fn args_in_group(
     m: &mut MetaM<'_>,
     group: IndGroupInst,
@@ -499,6 +520,7 @@ fn args_in_group_body(
 // implementation, which slean-sym's structural recursion also calls)
 
 /// `getRecArgInfo fnName fixedParamPerm xs i`.
+#[lean_obj::lean_export("Lean.Elab.Structural.getRecArgInfo", boxed)]
 pub fn get_rec_arg_info(
     m: &mut MetaM<'_>,
     fn_name: Name,
@@ -511,6 +533,7 @@ pub fn get_rec_arg_info(
 }
 
 /// `findRecArgCandidates fnNames fixedParamPerms xs values termMeasure?s`.
+#[lean_obj::lean_export("Lean.Elab.Structural.findRecArgCandidates", boxed)]
 pub fn find_rec_arg_candidates(
     m: &mut MetaM<'_>,
     fn_names: &LArray<Name>,
@@ -539,6 +562,7 @@ pub fn find_rec_arg_candidates(
 }
 
 /// `tryCandidates fnNames xs values candidates k`, `k` a Lean continuation.
+#[lean_obj::lean_export("Lean.Elab.Structural.tryCandidates", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn try_candidates(
     m: &mut MetaM<'_>,
     fn_names: &LArray<Name>,
@@ -580,6 +604,7 @@ fn lambda_telescope<T>(
 /// `def maxCombinationSize : Nat := 10` (Structural/FindRecArg.lean:226): a module constant,
 /// given its Rust value so the module's initializer runs without the compiled original (spec 016
 /// FR37).
+#[lean_obj::lean_export("Lean.Elab.Structural.maxCombinationSize")]
 pub fn max_combination_size() -> lean_obj::Nat {
     lean_obj::Nat::small(10)
 }

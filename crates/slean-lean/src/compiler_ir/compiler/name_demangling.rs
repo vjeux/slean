@@ -414,6 +414,7 @@ pub fn demangle_symbol_str(symbol: &str) -> Option<String> {
 }
 
 /// `Lean.Name.Demangle.demangleSymbol`.
+#[lean_obj::lean_export("Lean.Name.Demangle.demangleSymbol")]
 pub fn demangle_symbol(symbol: LString) -> LOption<LString> {
     LOption::from_option(demangle_symbol_str(symbol.as_str()).map(|s| LString::new(&s)))
 }
@@ -486,12 +487,17 @@ pub fn demangle_bt_line_str(line: &str) -> Option<String> {
 }
 
 /// `Lean.Name.Demangle.demangleBtLine`: the backtrace line with its symbol demangled.
+#[lean_obj::lean_export("Lean.Name.Demangle.demangleBtLine")]
 pub fn demangle_bt_line(line: LString) -> LOption<LString> {
     LOption::from_option(demangle_bt_line_str(line.as_str()).map(|s| LString::new(&s)))
 }
 
 /// `Lean.Name.Demangle.demangleBtLineCStr` (`@[export lean_demangle_bt_line_cstr]`): the
 /// demangled line, `""` when it has no Lean symbol.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr",
+    symbol = "lean_demangle_bt_line_cstr"
+)]
 pub fn demangle_bt_line_c_str(line: LString) -> LString {
     LString::new(&demangle_bt_line_str(line.as_str()).unwrap_or_default())
 }

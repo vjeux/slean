@@ -170,6 +170,10 @@ fn norm(
     decl = "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm",
     lean_src = "Lean/Elab/Tactic/Grind/Norm.lean:28"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm",
+    boxed
+)]
 pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     let stx = stx.clone();

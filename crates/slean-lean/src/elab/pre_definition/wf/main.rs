@@ -116,6 +116,7 @@ fn first_pre_def(pre_defs: &LArray<PreDefinition>) -> PreDefinition {
 }
 
 /// `wfRecursion docCtx preDefs termMeasure?s`.
+#[lean_obj::lean_export("Lean.Elab.wfRecursion", boxed)]
 pub fn wf_recursion(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,

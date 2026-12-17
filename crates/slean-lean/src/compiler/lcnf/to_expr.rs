@@ -418,6 +418,7 @@ pub mod entries {
     use super::*;
 
     /// `Code.toExpr`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.toExpr", boxed, repr(x0 = u8))]
     pub fn code_to_expr(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         code: Code,
@@ -426,6 +427,7 @@ pub mod entries {
         super::code_to_expr(&code, xs)
     }
     /// `FunDecl.toExpr`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.toExpr", boxed, repr(x0 = u8))]
     pub fn fun_decl_to_expr(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: FunDecl,
@@ -552,21 +554,25 @@ pub mod pure_entries {
     use lean_obj::Value as _;
 
     /// `FVarId.toExpr offset m fvarId`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.FVarId.toExpr", boxed)]
     pub fn fvar_id_to_expr(offset: &Nat, m: &lean_obj::Obj, fvar_id: FVarId) -> Expr {
         fvar_to_expr_lean(offset, LevelMap::cast_ref(m), &fvar_id)
     }
 
     /// `Expr.abstract' offset m e`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Expr.abstract'", boxed)]
     pub fn expr_abstract_prime(offset: &Nat, m: &lean_obj::Obj, e: Expr) -> Expr {
         abstract_go(LevelMap::cast_ref(m), offset, &e)
     }
 
     /// `Expr.abstract'.go m o e`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Expr.abstract'.go", boxed)]
     pub fn expr_abstract_prime_go(m: &lean_obj::Obj, o: &Nat, e: Expr) -> Expr {
         abstract_go(LevelMap::cast_ref(m), o, &e)
     }
 
     /// `mkLambdaM.go params offset m i e`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.ToExpr.mkLambdaM.go", boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4, x5), red_arg_boxed, repr(x0 = u8))]
     pub fn mk_lambda_m_go(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,
@@ -579,6 +585,7 @@ pub mod pure_entries {
     }
 
     /// `mkLambdaM params e` (`ToExprM`: the offset read, the map threaded).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.mkLambdaM", boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
     pub fn mk_lambda_m(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,
@@ -598,6 +605,7 @@ pub mod pure_entries {
     }
 
     /// `FVarId.toExprM fvarId`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.FVarId.toExprM", boxed)]
     pub fn fvar_id_to_expr_m(
         fvar_id: FVarId,
         offset: &Nat,
@@ -608,6 +616,7 @@ pub mod pure_entries {
     }
 
     /// `abstractM e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.abstractM", boxed)]
     pub fn abstract_m(
         e: Expr,
         offset: &Nat,
@@ -618,6 +627,7 @@ pub mod pure_entries {
     }
 
     /// `Arg.toExprM arg`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.Arg.toExprM", boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_to_expr_m(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         arg: Arg,
@@ -678,6 +688,7 @@ pub mod monadic_entries {
     use lean_obj::Value as _;
 
     /// `withFVar fvarId k`: `k` one level deeper, `fvarId` at the current offset.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.withFVar", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4), red_arg_boxed)]
     pub fn with_fvar(
         fvar_id: FVarId,
         k: lean_obj::Obj,
@@ -689,6 +700,7 @@ pub mod monadic_entries {
     }
 
     /// `withParams.go params k i`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.ToExpr.withParams.go", erased = [1], boxed, red_arg(x2 borrowed, x3, x4, x5, x6), red_arg_boxed, repr(x0 = u8))]
     pub fn with_params_go(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,
@@ -708,6 +720,7 @@ pub mod monadic_entries {
     }
 
     /// `withParams params k`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.withParams", erased = [1], boxed, red_arg(x2 borrowed, x3, x4 borrowed, x5), red_arg_boxed, repr(x0 = u8))]
     pub fn with_params(
         pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,
@@ -719,6 +732,7 @@ pub mod monadic_entries {
     }
 
     /// `run x offset levelMap`: the result without the final map.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.run", erased = [0], red_arg(x1, x2, x3))]
     pub fn run(x: lean_obj::Obj, offset: Nat, level_map: lean_obj::Obj) -> lean_obj::Obj {
         let r = lean_obj::closure::Closure::from_obj(x).apply2(offset.into_obj(), level_map);
         lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r)
@@ -727,6 +741,7 @@ pub mod monadic_entries {
     }
 
     /// `run' x xs`: `xs` at levels `0, 1, …`, the offset past them.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.run'", erased = [0], red_arg(x1, x2))]
     pub fn run_prime(x: lean_obj::Obj, xs: LArray<FVarId>) -> lean_obj::Obj {
         use lean_containers::TreeMapExt;
         let mut m = LevelMap::empty().into_obj();
@@ -739,6 +754,7 @@ pub mod monadic_entries {
     }
 
     /// `FunDecl.toExprM decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.toExprM", boxed, repr(x0 = u8))]
     pub fn fun_decl_to_expr_m(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: FunDecl,
@@ -751,6 +767,7 @@ pub mod monadic_entries {
     }
 
     /// `Code.toExprM code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.toExprM", boxed, repr(x0 = u8))]
     pub fn code_to_expr_m(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         code: Code,

@@ -122,23 +122,28 @@ pub mod exports {
     use super::*;
     type It = lean_types::lean::meta::iterator::Iterator<Obj>;
 
+    #[lean_obj::lean_export("Lean.Meta.Iterator.ofList", erased = [0], boxed, red_arg(x1, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn of_list(m: &mut MetaM<'_>, l: lean_types::List<Obj>) -> R<It> {
         Ok(It::from_obj(super::of_list(
             m,
             l.iter().cloned().collect(),
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Iterator.filterMapM", erased = [0, 1], red_arg(x2, x3))]
     pub fn filter_map_m(f: Obj, l: It) -> It {
         It::from_obj(super::filter_map_m(l.into_obj(), f))
     }
     /// `_private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next f L` (a symbol compiled
     /// code outside Lean core builds closures of).
+    #[lean_obj::lean_export("_private.Lean.Meta.Iterator.0.Lean.Meta.Iterator.filterMapM._next", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn filter_map_m_next(m: &mut MetaM<'_>, f: Obj, l: It) -> R<Obj> {
         super::filter_map_m_next(m, &f, &l.into_obj())
     }
+    #[lean_obj::lean_export("Lean.Meta.Iterator.head", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn head(m: &mut MetaM<'_>, l: It) -> R<Obj> {
         super::head(m, &l.into_obj())
     }
+    #[lean_obj::lean_export("Lean.Meta.Iterator.firstM", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn first_m(m: &mut MetaM<'_>, l: It, f: Obj) -> R<Obj> {
         super::first_m(m, l.into_obj(), f)
     }

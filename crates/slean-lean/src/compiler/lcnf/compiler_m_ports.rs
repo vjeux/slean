@@ -353,30 +353,37 @@ pub mod entries {
     use super::*;
 
     /// `Phase.toPurity`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.toPurity", boxed, repr(x0 = u8), ret_repr = u8)]
     pub fn phase_to_purity(p: Phase) -> Purity {
         super::phase_to_purity(p)
     }
     /// `getPhase`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getPhase", boxed, red_arg(x0 borrowed, void), red_arg_boxed, ret_repr = u8)]
     pub fn get_phase(m: &mut CompilerM<'_>) -> Res<Phase> {
         Ok(super::get_phase(m))
     }
     /// `getPurity`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getPurity", boxed, red_arg(x0 borrowed, void), red_arg_boxed, ret_repr = u8)]
     pub fn get_purity(m: &mut CompilerM<'_>) -> Res<Purity> {
         Ok(super::get_purity(m))
     }
     /// `inBasePhase`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.inBasePhase", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn in_base_phase(m: &mut CompilerM<'_>) -> Res<bool> {
         Ok(super::get_phase(m) as u8 == 0)
     }
     /// `getType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getType", boxed)]
     pub fn get_type(m: &mut CompilerM<'_>, f: FVarId) -> Res<Expr> {
         super::get_type(m, &f)
     }
     /// `getBinderName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getBinderName", boxed)]
     pub fn get_binder_name(m: &mut CompilerM<'_>, f: FVarId) -> Res<Name> {
         super::get_binder_name(m, &f)
     }
     /// `findParam?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findParam?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_param_q(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -385,6 +392,7 @@ pub mod entries {
         Ok(opt(find_param(m, pu, f)))
     }
     /// `findLetDecl?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findLetDecl?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_let_decl_q(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -393,6 +401,7 @@ pub mod entries {
         Ok(opt(super::find_let_decl(m, pu, f)))
     }
     /// `findFunDecl?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findFunDecl?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_fun_decl_q(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -401,6 +410,7 @@ pub mod entries {
         Ok(opt(super::find_fun_decl(m, pu, f)))
     }
     /// `findLetValue?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findLetValue?", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_let_value_q(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -409,10 +419,12 @@ pub mod entries {
         Ok(opt(super::find_let_value(m, pu, f)))
     }
     /// `isConstructorApp` (at `.pure`, as its compiled code resolves `findLetValue?`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isConstructorApp", boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_constructor_app(m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
         Ok(super::is_constructor_app(m, Purity::Pure, f))
     }
     /// `Arg.isConstructorApp`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.isConstructorApp", boxed, red_arg(x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_is_constructor_app(m: &mut CompilerM<'_>, _pu: Purity, a: &Arg) -> Res<bool> {
         Ok(match a.view() {
             ArgView::Fvar { fvar_id } => super::is_constructor_app(m, Purity::Pure, fvar_id),
@@ -420,24 +432,29 @@ pub mod entries {
         })
     }
     /// `getParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getParam", boxed, repr(x0 = u8))]
     pub fn get_param(m: &mut CompilerM<'_>, pu: Purity, f: FVarId) -> Res<Param> {
         super::get_param(m, pu, &f)
     }
     /// `getLetDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getLetDecl", boxed, repr(x0 = u8))]
     pub fn get_let_decl(m: &mut CompilerM<'_>, pu: Purity, f: FVarId) -> Res<LetDecl> {
         super::get_let_decl(m, pu, &f)
     }
     /// `getFunDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getFunDecl", boxed, repr(x0 = u8))]
     pub fn get_fun_decl(m: &mut CompilerM<'_>, pu: Purity, f: FVarId) -> Res<FunDecl> {
         super::get_fun_decl(m, pu, &f)
     }
     /// `eraseLetDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseLetDecl", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_let_decl(m: &mut CompilerM<'_>, pu: Purity, d: &LetDecl) -> Res<()> {
         let d = d.clone();
         crate::compiler::lcnf::lctx_store::erase_let_decl(m, pu, &d);
         Ok(())
     }
     /// `eraseFunDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseFunDecl", boxed, red_arg(x0, x1 borrowed, x2, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_fun_decl(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -449,29 +466,34 @@ pub mod entries {
         Ok(())
     }
     /// `eraseCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseCode", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_code(m: &mut CompilerM<'_>, pu: Purity, c: &Code) -> Res<()> {
         let c = c.clone();
         crate::compiler::lcnf::lctx_store::erase_code(m, pu, &c);
         Ok(())
     }
     /// `eraseParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseParam", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_param(m: &mut CompilerM<'_>, pu: Purity, p: &Param) -> Res<()> {
         let p = p.clone();
         crate::compiler::lcnf::lctx_store::erase_param(m, pu, &p);
         Ok(())
     }
     /// `eraseParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseParams", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_params(m: &mut CompilerM<'_>, pu: Purity, ps: &LArray<Param>) -> Res<()> {
         let ps = ps.clone();
         crate::compiler::lcnf::lctx_store::erase_params(m, pu, &ps);
         Ok(())
     }
     /// `eraseCodeDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseCodeDecl", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn erase_code_decl(m: &mut CompilerM<'_>, pu: Purity, d: &CodeDecl) -> Res<()> {
         super::erase_code_decl(m, pu, d);
         Ok(())
     }
     /// `eraseCodeDecls`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseCodeDecls", boxed, repr(x0 = u8))]
     pub fn erase_code_decls(m: &mut CompilerM<'_>, pu: Purity, ds: &LArray<CodeDecl>) -> Res<()> {
         for d in ds.iter() {
             super::erase_code_decl(m, pu, d);
@@ -479,21 +501,25 @@ pub mod entries {
         Ok(())
     }
     /// `eraseDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eraseDecl", boxed, repr(x0 = u8))]
     pub fn erase_decl(m: &mut CompilerM<'_>, pu: Purity, d: Decl) -> Res<()> {
         super::erase_decl(m, pu, &d);
         Ok(())
     }
     /// `Decl.erase decl`: `eraseDecl decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.erase", boxed, repr(x0 = u8))]
     pub fn decl_erase(m: &mut CompilerM<'_>, pu: Purity, d: Decl) -> Res<()> {
         super::erase_decl(m, pu, &d);
         Ok(())
     }
     /// `mkAuxParam type borrow`: `mkParam (← mkFreshBinderName `_y) type borrow`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkAuxParam", boxed, repr(x0 = u8))]
     pub fn mk_aux_param(m: &mut CompilerM<'_>, pu: Purity, ty: Expr, borrow: bool) -> Res<Param> {
         let n = super::mk_fresh_binder_name(m, name1("_y"));
         Ok(super::mk_param(m, pu, n, ty, borrow))
     }
     /// `Phase.ofNat n`: the constructor at index `n`, the last one for any larger index.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.ofNat", boxed, ret_repr = u8)]
     pub fn phase_of_nat(n: &lean_obj::Nat) -> Phase {
         match n.to_u64() {
             Some(0) => Phase::Base,
@@ -502,18 +528,22 @@ pub mod entries {
         }
     }
     /// `normExprImp.go`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp.go", boxed, repr(x0 = u8))]
     pub fn norm_expr_imp_go(_pu: Purity, s: &Obj, translator: bool, e: Expr) -> Expr {
         crate::compiler::lcnf::compiler_m::norm_expr_go(&subst(s), &e, translator)
     }
     /// `normExprImp.goApp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp.goApp", boxed, repr(x0 = u8))]
     pub fn norm_expr_imp_go_app(_pu: Purity, s: &Obj, translator: bool, e: Expr) -> Expr {
         crate::compiler::lcnf::compiler_m::norm_expr_go_app(&subst(s), &e, translator)
     }
     /// `normExprImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp", boxed, repr(x0 = u8))]
     pub fn norm_expr_imp(_pu: Purity, s: &Obj, e: Expr, translator: bool) -> Expr {
         crate::compiler::lcnf::compiler_m::norm_expr_imp(&subst(s), &e, translator)
     }
     /// `normFVarImp`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFVarImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn norm_fvar_imp(
         _pu: Purity,
         s: &Obj,
@@ -529,26 +559,32 @@ pub mod entries {
         )
     }
     /// `normArgImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normArgImp", boxed, repr(x0 = u8))]
     pub fn norm_arg_imp(_pu: Purity, s: &Obj, a: Arg, translator: bool) -> Arg {
         crate::compiler::lcnf::compiler_m::norm_arg_imp(&subst(s), &a, translator)
     }
     /// `normArgsImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normArgsImp", boxed, repr(x0 = u8))]
     pub fn norm_args_imp(_pu: Purity, s: &Obj, args: LArray<Arg>, translator: bool) -> LArray<Arg> {
         crate::compiler::lcnf::compiler_m::norm_args_imp(&subst(s), &args, translator)
     }
     /// `normLetValueImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normLetValueImp", boxed, repr(x0 = u8))]
     pub fn norm_let_value_imp(_pu: Purity, s: &Obj, v: LetValue, translator: bool) -> LetValue {
         crate::compiler::lcnf::compiler_m::norm_let_value_imp(&subst(s), &v, translator)
     }
     /// `mkFreshBinderName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkFreshBinderName", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mk_fresh_binder_name(m: &mut CompilerM<'_>, binder_name: Name) -> Res<Name> {
         Ok(super::mk_fresh_binder_name(m, binder_name))
     }
     /// `ensureNotAnonymous`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ensureNotAnonymous", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn ensure_not_anonymous(m: &mut CompilerM<'_>, binder_name: Name, base: Name) -> Res<Name> {
         Ok(super::ensure_not_anonymous(m, binder_name, base))
     }
     /// `mkParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkParam", boxed, repr(x0 = u8))]
     pub fn mk_param(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -559,6 +595,7 @@ pub mod entries {
         Ok(super::mk_param(m, pu, binder_name, ty, borrow))
     }
     /// `mkLetDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkLetDecl", boxed, repr(x0 = u8))]
     pub fn mk_let_decl(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -569,6 +606,7 @@ pub mod entries {
         Ok(super::mk_let_decl(m, pu, binder_name, ty, value))
     }
     /// `mkFunDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkFunDecl", boxed, repr(x0 = u8))]
     pub fn mk_fun_decl(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -580,18 +618,22 @@ pub mod entries {
         Ok(super::mk_fun_decl(m, pu, binder_name, ty, params, value))
     }
     /// `mkLetDeclErased`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkLetDeclErased", boxed, repr(x0 = u8))]
     pub fn mk_let_decl_erased(m: &mut CompilerM<'_>, pu: Purity) -> Res<LetDecl> {
         Ok(super::mk_let_decl_erased(m, pu))
     }
     /// `mkReturnErased`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkReturnErased", boxed, repr(x0 = u8))]
     pub fn mk_return_erased(m: &mut CompilerM<'_>, pu: Purity) -> Res<Code> {
         Ok(super::mk_return_erased(m, pu))
     }
     /// `updateParamImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateParamImp", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn update_param_imp(m: &mut CompilerM<'_>, pu: Purity, p: Param, ty: Expr) -> Res<Param> {
         Ok(super::update_param(m, pu, p, ty))
     }
     /// `updateParamBorrowImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateParamBorrowImp", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn update_param_borrow_imp(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -601,6 +643,7 @@ pub mod entries {
         Ok(super::update_param_borrow(m, pu, p, borrow))
     }
     /// `updateLetDeclImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateLetDeclImp", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn update_let_decl_imp(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -611,6 +654,7 @@ pub mod entries {
         Ok(super::update_let_decl(m, pu, d, ty, value))
     }
     /// `LetDecl.updateValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.updateValue", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn let_decl_update_value(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -621,6 +665,7 @@ pub mod entries {
         Ok(super::update_let_decl(m, pu, d, ty, value))
     }
     /// `updateFunDeclImp`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateFunDeclImp", boxed, red_arg(x0, x1, x2, x3, x4, x6 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn update_fun_decl_imp(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -632,6 +677,7 @@ pub mod entries {
         Ok(super::update_fun_decl(m, pu, d, ty, params, value))
     }
     /// `FunDecl.update'`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.update'", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_update_prime(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -643,6 +689,7 @@ pub mod entries {
         Ok(super::update_fun_decl(m, pu, d, ty, ps, value))
     }
     /// `FunDecl.updateValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.updateValue", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_update_value(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -653,6 +700,7 @@ pub mod entries {
         Ok(super::update_fun_decl(m, pu, d, ty, ps, value))
     }
     /// `replaceExprFVars`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.replaceExprFVars", boxed, red_arg(x0, x1, x2 borrowed, x3, void), red_arg_boxed, repr(x0 = u8))]
     pub fn replace_expr_fvars(
         m: &mut CompilerM<'_>,
         _pu: Purity,
@@ -668,6 +716,7 @@ pub mod entries {
         ))
     }
     /// `replaceFVars`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.replaceFVars", boxed, repr(x0 = u8))]
     pub fn replace_fvars(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -678,6 +727,7 @@ pub mod entries {
         crate::compiler::lcnf::compiler_m::norm_code_at(m, pu, &subst(s), &code, translator)
     }
     /// `normFunDeclImp decl` in `NormalizerM pu t` (the handle's context the substitution).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFunDeclImp", boxed, repr(x0 = u8))]
     pub fn norm_fun_decl_imp(
         m: &mut lean_types::monad::NormalizerM<'_>,
         pu: Purity,
@@ -688,6 +738,7 @@ pub mod entries {
         crate::compiler::lcnf::compiler_m::norm_fun_decl_at(m.inner_mut(), pu, &s, &decl, t)
     }
     /// `normCodeImp code` in `NormalizerM pu t` (the handle's context the substitution).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normCodeImp", boxed, repr(x0 = u8))]
     pub fn norm_code_imp(
         m: &mut lean_types::monad::NormalizerM<'_>,
         pu: Purity,
@@ -698,10 +749,12 @@ pub mod entries {
         crate::compiler::lcnf::compiler_m::norm_code_at(m.inner_mut(), pu, &s, &code, t)
     }
     /// `mkFreshJpName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkFreshJpName", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn mk_fresh_jp_name(m: &mut CompilerM<'_>) -> Res<Name> {
         Ok(super::mk_fresh_jp_name(m))
     }
     /// `getConfig`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getConfig", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_config(m: &mut CompilerM<'_>) -> Res<ConfigOptions> {
         Ok(super::get_config(m))
     }
@@ -751,6 +804,7 @@ pub mod subst_entries {
     }
 
     /// `instMonadFVarSubstOfMonadLift`: `getSubst := liftM getSubst`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstOfMonadLift", erased = [2, 3], boxed, red_arg(x4, x5), repr(x0 = u8))]
     pub fn inst_monad_fvar_subst_of_monad_lift(
         _pu: Purity,
         _t: bool,
@@ -761,6 +815,7 @@ pub mod subst_entries {
     }
 
     /// `instMonadFVarSubstStateOfMonadLift`: `modifySubst f := liftM (modifySubst f)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstStateOfMonadLift", erased = [1, 2], boxed, red_arg(x3, x4), repr(x0 = u8))]
     pub fn inst_monad_fvar_subst_state_of_monad_lift(
         _pu: Purity,
         lift: lean_types::init::prelude::MonadLift<Obj>,
@@ -770,11 +825,13 @@ pub mod subst_entries {
     }
 
     /// `instMonadFVarSubstStateOfMonadLift._redArg._lam_0 modify lift f`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstStateOfMonadLift._redArg._lam_0")]
     pub fn inst_monad_fvar_subst_state_of_monad_lift_lam_0(modify: Obj, lift: Obj, f: Obj) -> Obj {
         app(&lift, vec![e(), app(&modify, vec![f])])
     }
 
     /// `addSubst fvarId arg`: `modifySubst (·.insert fvarId arg)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.addSubst", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn add_subst(_pu: Purity, modify: MFSS, fvar_id: FVarId, arg: Arg) -> Obj {
         let k = add_subst_lam_0_pap(
             fvar_id_beq_pap().into_obj(),
@@ -786,6 +843,7 @@ pub mod subst_entries {
     }
 
     /// `addSubst._redArg._lam_0 _ _ fvarId arg s`: `s.insert fvarId arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.addSubst._redArg._lam_0")]
     pub fn add_subst_lam_0(_beq: Obj, _hash: Obj, fvar_id: Obj, arg: Obj, s: Obj) -> Obj {
         subst(&s)
             .insert(FVarId::from_obj(fvar_id), Arg::from_obj(arg))
@@ -793,6 +851,7 @@ pub mod subst_entries {
     }
 
     /// `addFVarSubst fvarId fvarId'`: `modifySubst (·.insert fvarId (.fvar fvarId'))`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.addFVarSubst", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn add_fvar_subst(_pu: Purity, modify: MFSS, fvar_id: FVarId, fvar_id2: FVarId) -> Obj {
         let k = add_fvar_subst_lam_0_pap(
             fvar_id2.into_obj(),
@@ -804,6 +863,7 @@ pub mod subst_entries {
     }
 
     /// `addFVarSubst._redArg._lam_0 fvarId' _ _ fvarId s`: `s.insert fvarId (.fvar fvarId')`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.addFVarSubst._redArg._lam_0")]
     pub fn add_fvar_subst_lam_0(fvar_id2: Obj, _beq: Obj, _hash: Obj, fvar_id: Obj, s: Obj) -> Obj {
         let arg = Obj::new_ctor(1, [fvar_id2], 0).finish();
         subst(&s)
@@ -812,6 +872,7 @@ pub mod subst_entries {
     }
 
     /// `normFVar fvarId`: `return normFVarImp (← getSubst) fvarId t`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFVar", erased = [0], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_fvar(_pu: Purity, t: bool, get_subst: MFS, monad: MonadI, fvar_id: FVarId) -> Obj {
         let (pure, bind) = pure_bind(monad.as_obj());
         let get_subst = get_subst.into_obj();
@@ -820,6 +881,7 @@ pub mod subst_entries {
     }
 
     /// `normFVar._redArg._lam_0 fvarId t pure s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFVar._redArg._lam_0", boxed)]
     pub fn norm_fvar_lam_0(fvar_id: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
         let r = crate::compiler::lcnf::compiler_m::norm_fvar_imp(
             &subst(s),
@@ -830,6 +892,7 @@ pub mod subst_entries {
     }
 
     /// `normExpr e`: `return normExprImp (← getSubst) e t`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_expr(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, ex: Expr) -> Obj {
         let (pure, bind) = pure_bind(monad.as_obj());
         let get_subst = get_subst.into_obj();
@@ -843,6 +906,7 @@ pub mod subst_entries {
     }
 
     /// `normExpr._redArg._lam_0 pu t e pure s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normExpr._redArg._lam_0", boxed)]
     pub fn norm_expr_lam_0(_pu: u8, t: u8, ex: Obj, pure: Obj, s: &Obj) -> Obj {
         let r =
             crate::compiler::lcnf::compiler_m::norm_expr_go(&subst(s), &Expr::from_obj(ex), t != 0);
@@ -850,6 +914,7 @@ pub mod subst_entries {
     }
 
     /// `normArg arg`: `return normArgImp (← getSubst) arg t`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normArg", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_arg(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, arg: Arg) -> Obj {
         let (pure, bind) = pure_bind(monad.as_obj());
         let get_subst = get_subst.into_obj();
@@ -863,6 +928,7 @@ pub mod subst_entries {
     }
 
     /// `normArg._redArg._lam_0 pu arg t pure s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normArg._redArg._lam_0", boxed)]
     pub fn norm_arg_lam_0(_pu: u8, arg: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
         let r =
             crate::compiler::lcnf::compiler_m::norm_arg_imp(&subst(s), &Arg::from_obj(arg), t != 0);
@@ -870,6 +936,7 @@ pub mod subst_entries {
     }
 
     /// `normLetValue e`: `return normLetValueImp (← getSubst) e t`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetValue", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_let_value(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, v: LetValue) -> Obj {
         let (pure, bind) = pure_bind(monad.as_obj());
         let get_subst = get_subst.into_obj();
@@ -883,6 +950,7 @@ pub mod subst_entries {
     }
 
     /// `normLetValue._redArg._lam_0 pu e t pure s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetValue._redArg._lam_0", boxed)]
     pub fn norm_let_value_lam_0(_pu: u8, v: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
         let r = crate::compiler::lcnf::compiler_m::norm_let_value_imp(
             &subst(s),
@@ -893,6 +961,7 @@ pub mod subst_entries {
     }
 
     /// `normArgs args`: `return normArgsImp (← getSubst) args t`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normArgs", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_args(pu: Purity, t: bool, get_subst: MFS, monad: MonadI, args: LArray<Arg>) -> Obj {
         let (pure, bind) = pure_bind(monad.as_obj());
         let get_subst = get_subst.into_obj();
@@ -906,6 +975,7 @@ pub mod subst_entries {
     }
 
     /// `normArgs._redArg._lam_0 pu args t pure s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normArgs._redArg._lam_0", boxed)]
     pub fn norm_args_lam_0(_pu: u8, args: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
         let r = crate::compiler::lcnf::compiler_m::norm_args_imp(
             &subst(s),
@@ -916,6 +986,7 @@ pub mod subst_entries {
     }
 
     /// `normExprCore s e translator`: `normExprImp s e translator`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normExprCore", boxed, repr(x0 = u8))]
     pub fn norm_expr_core(_pu: Purity, s: &Obj, ex: Expr, translator: bool) -> Expr {
         crate::compiler::lcnf::compiler_m::norm_expr_go(&subst(s), &ex, translator)
     }
@@ -1017,6 +1088,7 @@ pub mod m_entries {
 
     /// `instMonadCompilerM`: `ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)`'s
     /// `Monad`, with its own `pure` and `bind`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCompilerM")]
     pub fn inst_monad_compiler_m() -> Obj {
         let st = state_ref_t_inst_monad(CORE_INST_MONAD.get().clone());
         reader_monad(
@@ -1027,11 +1099,13 @@ pub mod m_entries {
     }
 
     /// `instMonadCompilerM._lam_0 a`: `pure a`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCompilerM._lam_0", erased = [0], world, boxed)]
     pub fn inst_monad_compiler_m_lam_0(a: Obj, _c: &Obj, _s: &Obj, _cc: &Obj, _cs: &Obj) -> Obj {
         est_out(Ok(a))
     }
 
     /// `instMonadCompilerM._lam_1 x f`: `x >>= f`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCompilerM._lam_1", erased = [0, 1], world, boxed)]
     pub fn inst_monad_compiler_m_lam_1(
         x: Obj,
         f: Obj,
@@ -1053,6 +1127,7 @@ pub mod m_entries {
     }
 
     /// `withPhase phase x`: `x` with the context's phase replaced.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.withPhase", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, repr(x1 = u8))]
     pub fn with_phase(m: &mut CompilerM<'_>, phase: Phase, x: Obj) -> Res<Obj> {
         let ctx = Context::mk(phase, m.ctx().config().clone());
         m.with_ctx(&ctx, |m| Closure::cast_ref(&x).call(m, vec![]))
@@ -1060,6 +1135,7 @@ pub mod m_entries {
     }
 
     /// `modifyLCtx f`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.modifyLCtx", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_lctx(m: &mut CompilerM<'_>, f: Obj) -> Res<()> {
         crate::compiler::lcnf::compiler_m::modify_lctx(m, |lctx| {
             lean_types::lean::compiler::lcnf::l_ctx::LCtx::from_obj(app(&f, vec![lctx.into_obj()]))
@@ -1068,12 +1144,18 @@ pub mod m_entries {
     }
 
     /// `instAddMessageContextCompilerM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instAddMessageContextCompilerM")]
     pub fn inst_add_message_context_compiler_m() -> Obj {
         add_message_context_lam_0_pap().into_obj()
     }
 
     /// `instAddMessageContextCompilerM._lam_0 msgData`: `msgData` under the environment, the
     /// local context (as a `LocalContext` of the current purity) and the options.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instAddMessageContextCompilerM._lam_0",
+        world,
+        boxed
+    )]
     pub fn inst_add_message_context_compiler_m_lam_0(
         msg: Obj,
         c: &Obj,
@@ -1114,12 +1196,14 @@ pub mod m_entries {
     }
 
     /// `instMonadFVarSubstNormalizerM`: `getSubst := read`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstNormalizerM", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8))]
     pub fn inst_monad_fvar_subst_normalizer_m(_pu: Purity, _t: bool) -> MFS {
         MFS::from_obj(reader_t_read_pap(e(), e(), inst_monad_compiler_m()).into_obj())
     }
 
     /// `CompilerM.run x s phase`: `x` under `{ phase, config := toConfigOptions (← getOptions) }`
     /// from the state `s`, its final state dropped.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CompilerM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn compiler_m_run(m: &mut CoreM<'_>, x: Obj, s: State, phase: Phase) -> Res<Obj> {
         let config = crate::compiler::lcnf::config_options::to_config_options(m.options());
         let ctx = Context::mk(phase, config);
@@ -1131,6 +1215,7 @@ pub mod m_entries {
     }
 
     /// `normParam p`: `p.update (← normExpr p.type)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normParam", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_param(
         pu: Purity,
         t: bool,
@@ -1150,6 +1235,7 @@ pub mod m_entries {
     }
 
     /// `normParam._redArg._lam_0 pu p lift ty`: `liftM (p.update ty)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normParam._redArg._lam_0", boxed)]
     pub fn norm_param_lam_0(pu: u8, p: Obj, lift: Obj, ty: Obj) -> Obj {
         app(
             &lift,
@@ -1161,6 +1247,7 @@ pub mod m_entries {
     }
 
     /// `normParam._redArg._lam_1 pu t ty pure s`: `pure (normExprImp s ty t)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normParam._redArg._lam_1", boxed)]
     pub fn norm_param_lam_1(_pu: u8, t: u8, ty: Obj, pure: Obj, s: &Obj) -> Obj {
         let r =
             crate::compiler::lcnf::compiler_m::norm_expr_go(&subst(s), &Expr::from_obj(ty), t != 0);
@@ -1168,6 +1255,7 @@ pub mod m_entries {
     }
 
     /// `normParams ps`: `ps.mapMonoM normParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normParams", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_params(
         pu: Purity,
         t: bool,
@@ -1189,6 +1277,7 @@ pub mod m_entries {
     }
 
     /// `normLetDecl decl`: `decl.update (← normExpr decl.type) (← normLetValue decl.value)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_let_decl(
         pu: Purity,
         t: bool,
@@ -1219,12 +1308,14 @@ pub mod m_entries {
     }
 
     /// `normLetDecl._redArg._lam_0 pu decl lift ty v`: `liftM (decl.update ty v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetDecl._redArg._lam_0", boxed)]
     pub fn norm_let_decl_lam_0(pu: u8, decl: Obj, lift: Obj, ty: Obj, v: Obj) -> Obj {
         let u = update_let_decl_imp_pap(Obj::boxed(pu as usize), decl, ty, v);
         app(&lift, vec![e(), u.into_obj()])
     }
 
     /// `normLetDecl._redArg._lam_1 pu v t pure s`: `pure (normLetValueImp s v t)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetDecl._redArg._lam_1", boxed)]
     pub fn norm_let_decl_lam_1(_pu: u8, v: Obj, t: u8, pure: Obj, s: &Obj) -> Obj {
         let r = crate::compiler::lcnf::compiler_m::norm_let_value_imp(
             &subst(s),
@@ -1236,6 +1327,7 @@ pub mod m_entries {
 
     /// `normLetDecl._redArg._lam_2 … ty`: the value normalized, then the declaration updated.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLetDecl._redArg._lam_2", boxed)]
     pub fn norm_let_decl_lam_2(
         pu: u8,
         decl: Obj,
@@ -1255,6 +1347,7 @@ pub mod m_entries {
     }
 
     /// `withNormFVarResult result x`: `x fvarId` for `.fvar fvarId`, else `mkReturnErased`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.withNormFVarResult", erased = [0], boxed, red_arg(x1, x2, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn with_norm_fvar_result(
         pu: Purity,
         lift: Lift,
@@ -1272,6 +1365,7 @@ pub mod m_entries {
     }
 
     /// `normFunDecl decl`: `normFunDeclImp decl (← getSubst)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFunDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_fun_decl(
         pu: Purity,
         t: bool,
@@ -1286,12 +1380,14 @@ pub mod m_entries {
     }
 
     /// `normFunDecl._redArg._lam_0 pu t decl lift s`: `liftM (normFunDeclImp decl s)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normFunDecl._redArg._lam_0", boxed)]
     pub fn norm_fun_decl_lam_0(pu: u8, t: u8, decl: Obj, lift: Obj, s: Obj) -> Obj {
         let x = norm_fun_decl_imp_pap(Obj::boxed(pu as usize), Obj::boxed(t as usize), decl, s);
         app(&lift, vec![e(), x.into_obj()])
     }
 
     /// `normCode code`: `normCodeImp code (← getSubst)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normCode", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
     pub fn norm_code(
         pu: Purity,
         t: bool,
@@ -1306,6 +1402,7 @@ pub mod m_entries {
     }
 
     /// `normCode._redArg._lam_0 pu t code lift s`: `liftM (normCodeImp code s)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normCode._redArg._lam_0", boxed)]
     pub fn norm_code_lam_0(pu: u8, t: u8, code: Obj, lift: Obj, s: Obj) -> Obj {
         let x = norm_code_imp_pap(Obj::boxed(pu as usize), Obj::boxed(t as usize), code, s);
         app(&lift, vec![e(), x.into_obj()])
@@ -1340,6 +1437,7 @@ pub mod m_entries {
 
     /// `CacheExtension.register`: an environment extension of `(List α × PHashMap α β)`, from
     /// `([], {})`, synchronous, replaying the entries a newer state added.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.register", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
     pub fn cache_extension_register(
         beq: BEq<Obj>,
         hash: Hashable<Obj>,
@@ -1361,6 +1459,7 @@ pub mod m_entries {
     /// `CacheExtension.register._redArg._lam_1 … oldState newState _ s`: the entries `newState`
     /// added after `oldState`, added to `s`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_1", boxed)]
     pub fn cache_extension_register_lam_1(
         beq: Obj,
         hash: Obj,
@@ -1386,6 +1485,7 @@ pub mod m_entries {
 
     /// `CacheExtension.register._redArg._lam_0 beq hash newMap inh s e`:
     /// `(e :: s.1, s.2.insert e (newMap.find! e))`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.register._redArg._lam_0", boxed)]
     pub fn cache_extension_register_lam_0(
         beq: Obj,
         hash: Obj,
@@ -1424,6 +1524,7 @@ pub mod m_entries {
 
     /// `CacheExtension.insert ext a b`: `modifyEnv (ext.modifyState · fun ⟨as, m⟩ => (a :: as,
     /// m.insert a b))`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.insert", erased = [0, 1], boxed, red_arg(x2, x3, x5, x6, x7, x9 borrowed, void), red_arg_boxed)]
     pub fn cache_extension_insert(
         m: &mut CoreM<'_>,
         beq: BEq<Obj>,
@@ -1455,6 +1556,7 @@ pub mod m_entries {
     }
 
     /// `CacheExtension.insert._redArg._lam_0 a beq hash b s`: `(a :: s.1, s.2.insert a b)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.insert._redArg._lam_0")]
     pub fn cache_extension_insert_lam_0(a: Obj, beq: Obj, hash: Obj, b: Obj, s: Obj) -> Obj {
         let list = Obj::new_ctor(1, [a.clone(), field(&s, 0)], 0).finish();
         let map = crate::data::data::persistent_hash_map::insert(
@@ -1468,6 +1570,7 @@ pub mod m_entries {
     }
 
     /// `CacheExtension.find? ext a`: `(ext.getState (← getEnv)).2.find? a`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CacheExtension.find?", erased = [0, 1], boxed, red_arg(x2, x3, x5 borrowed, x6, x8 borrowed, void), red_arg_boxed)]
     pub fn cache_extension_find_q(
         m: &mut CoreM<'_>,
         beq: BEq<Obj>,

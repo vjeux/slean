@@ -9,6 +9,7 @@ type MacroResult<T> =
     lean_types::init::prelude::Result<lean_types::init::prelude::Exception, State, T>;
 
 /// `instToFormatAttribute`'s `format attr` (its `_lam_0`): `@[kind name stx]`.
+#[lean_obj::lean_export("Lean.Elab.instToFormatAttribute._lam_0")]
 pub fn inst_to_format_attribute_format(attr: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::elab::attributes::{Attribute, AttributeApi as _};
@@ -49,6 +50,7 @@ pub fn inst_to_format_attribute_format(attr: Obj) -> Obj {
 
 /// `toAttributeKind attrKindStx`: global without a kind, `scoped` (inside a namespace only) or
 /// `local`.
+#[lean_obj::lean_export("Lean.Elab.toAttributeKind", boxed)]
 pub fn to_attribute_kind(
     attr_kind_stx: &Syntax,
     ctx: &Context,
@@ -316,8 +318,8 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_lean_elab_insttoformatattribute_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Elab_instToFormatAttribute___lam__0" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttoformatattribute "Lean.Elab.instToFormatAttribute" = { obj(p_l_lean_elab_insttoformatattribute_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_elab_mkattrkindglobal "Lean.Elab.mkAttrKindGlobal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToFormatAttribute")] pub c_l_lean_elab_insttoformatattribute "Lean.Elab.instToFormatAttribute" = { obj(p_l_lean_elab_insttoformatattribute_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkAttrKindGlobal")] pub c_l_lean_elab_mkattrkindglobal "Lean.Elab.mkAttrKindGlobal" = {
         let _x_1 = nat(0);
         let v394_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v393_x_1 = s("null");

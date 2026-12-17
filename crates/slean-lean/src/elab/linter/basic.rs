@@ -119,6 +119,7 @@ pub mod entries {
     use super::*;
 
     /// `Lean.withSetOptionIn`.
+    #[lean_obj::lean_export("Lean.withSetOptionIn", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn with_set_option_in(
         m: &mut CommandM<'_>,
         cmd: Obj,

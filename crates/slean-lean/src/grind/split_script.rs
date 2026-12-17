@@ -165,17 +165,23 @@ pub fn mk_cases_result_seq(
 // C entry signatures.
 
 /// `isCompressibleSeq`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.isCompressibleSeq",
+    boxed
+)]
 pub fn entry_is_compressible_seq(seq: List<TSyntax>) -> bool {
     is_compressible_seq(&seq)
 }
 
 /// `mkAndThenSeq`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.mkAndThenSeq", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_and_then_seq(m: &mut CoreM<'_>, seq: List<TSyntax>) -> Res<TSyntax> {
     let v: Vec<TSyntax> = seq.iter().cloned().collect();
     Ok(mk_and_then_seq(m, &v))
 }
 
 /// `mkCasesAndThen`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.mkCasesAndThen", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_cases_and_then(
     m: &mut CoreM<'_>,
     cases: TSyntax,
@@ -186,16 +192,25 @@ pub fn entry_mk_cases_and_then(
 }
 
 /// `isCompressibleAlts`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.isCompressibleAlts",
+    boxed
+)]
 pub fn entry_is_compressible_alts(alts: &LArray<List<TSyntax>>) -> bool {
     is_compressible_alts(alts)
 }
 
 /// `isSorryAlt`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.isSorryAlt", boxed)]
 pub fn entry_is_sorry_alt(alt: List<TSyntax>) -> bool {
     is_sorry_alt(&alt)
 }
 
 /// `mkCasesResultSeq`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.mkCasesResultSeq",
+    boxed
+)]
 pub fn entry_mk_cases_result_seq(
     m: &mut CoreM<'_>,
     cases: TSyntax,

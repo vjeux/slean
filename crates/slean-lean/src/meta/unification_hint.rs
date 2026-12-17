@@ -371,6 +371,7 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
 pub mod exports {
 
     /// `addUnificationHint declName kind`.
+    #[lean_obj::lean_export("Lean.Meta.addUnificationHint", boxed, repr(x1 = u8))]
     pub fn add_unification_hint(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -379,6 +380,7 @@ pub mod exports {
         super::add_unification_hint(m, &decl_name, kind as u8)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.UnificationHints.add")]
     pub fn unification_hints_add(
         hints: lean_types::lean::meta::unification_hint::UnificationHints,
         e: lean_types::lean::meta::unification_hint::UnificationHintEntry,
@@ -388,6 +390,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.tryUnificationHints`.
+    #[lean_obj::lean_export("Lean.Meta.tryUnificationHints", boxed)]
     pub fn try_unification_hints(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::try_unification_hints(m, &t, &s)
     }

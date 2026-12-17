@@ -86,6 +86,7 @@ pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
 }
 
 /// `ppStruct?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ppStruct?", boxed)]
 pub fn entry_pp_struct_q(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -96,6 +97,7 @@ pub fn entry_pp_struct_q(
 }
 
 /// `pp?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.pp?", boxed)]
 pub fn entry_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageData>> {
     Ok(lean_types::Option::from_option(pp_q(m, goal)?))
 }

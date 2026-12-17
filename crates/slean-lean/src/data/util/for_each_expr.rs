@@ -185,6 +185,7 @@ fn visit_children(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: &Expr, cache: &Obj
 /// `ForEachExpr.visit g e` (`checkCache e fun _ => do if (← g e) then …children…`): the cached
 /// expressions (up to `Expr.eqv`) are skipped; otherwise `g e`, the children when it returns
 /// `true`, then `e` cached.
+#[lean_obj::lean_export("Lean.ForEachExpr.visit", erased = [0, 1], boxed, red_arg(x3, x4, x5, x6, x7 borrowed), red_arg_boxed)]
 pub fn visit(
     _world: lean_types::init::system::st::STWorld<Obj>,
     lift: MonadLiftT<Obj, Obj>,

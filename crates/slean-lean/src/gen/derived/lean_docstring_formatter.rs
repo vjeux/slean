@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed" / 2;
 }
 /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind")]
 pub fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>>>::mk(
         lean_obj::Value::into_obj(_private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_closure()))

@@ -14,6 +14,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::{List, ListApi};
 
 /// `IndGroupInfo.ofInductiveVal indInfo`: the group of `indInfo`'s mutual inductives.
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInfo.ofInductiveVal")]
 pub fn of_inductive_val(ind_info: InductiveVal) -> IndGroupInfo {
     IndGroupInfo::mk(
         LArray::from_vec(ind_info.all().iter().cloned().collect()),
@@ -22,12 +23,14 @@ pub fn of_inductive_val(ind_info: InductiveVal) -> IndGroupInfo {
 }
 
 /// `IndGroupInfo.numMotives group`: one motive per inductive, nested ones included.
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInfo.numMotives", boxed)]
 pub fn num_motives(group: &IndGroupInfo) -> Nat {
     Nat::from_u64(group.all().len() as u64).add(group.num_nested())
 }
 
 /// `IndGroupInfo.brecOnName info idx`: the `brecOn` of the group's `idx`th motive (the nested
 /// ones numbered after the first inductive's).
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInfo.brecOnName", boxed)]
 pub fn brec_on_name(info: &IndGroupInfo, idx: &Nat) -> Name {
     if let Some(n) = idx.to_u64().and_then(|i| info.all().get(i as usize)) {
         return crate::core::aux_recursor::mk_b_rec_on_name(n.clone());
@@ -60,6 +63,7 @@ fn head(igi: &IndGroupInst, n: Name, us: List<Level>) -> Expr {
 }
 
 /// `IndGroupInst.toMessageData igi`: the instance as `T.{us} params`.
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInst.toMessageData")]
 pub fn ind_group_inst_to_message_data(igi: IndGroupInst) -> MessageData {
     let n = igi
         .to_ind_group_info()
@@ -71,6 +75,7 @@ pub fn ind_group_inst_to_message_data(igi: IndGroupInst) -> MessageData {
 }
 
 /// `IndGroupInst.brecOn group lvl idx`: the instance's `idx`th `brecOn` at motive level `lvl`.
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInst.brecOn", boxed)]
 pub fn ind_group_inst_brec_on(group: &IndGroupInst, lvl: Level, idx: &Nat) -> Expr {
     let n = brec_on_name(group.to_ind_group_info(), idx);
     head(group, n, List::cons(lvl, group.levels().clone()))
@@ -85,6 +90,7 @@ static INST_TO_MESSAGE_DATA_IND_GROUP_INST: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| ind_group_inst_to_message_data_pap().into_obj());
 
 /// `instToMessageDataIndGroupInst`: `IndGroupInst.toMessageData` as a closure.
+#[lean_obj::lean_export("Lean.Elab.Structural.instToMessageDataIndGroupInst")]
 pub fn inst_to_message_data_ind_group_inst() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_IND_GROUP_INST.get().clone()
 }
@@ -93,6 +99,7 @@ type MetaResult<T> = Result<T, lean_types::lean::exception::Exception>;
 
 /// `IndGroupInst.isDefEq igi1 igi2`: the same group, equivalent levels and definitionally equal
 /// parameters (`isDefEqGuarded`, stopping at the first pair that is not).
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInst.isDefEq", boxed)]
 pub fn ind_group_inst_is_def_eq(
     m: &mut lean_types::monad::MetaM<'_>,
     igi1: IndGroupInst,
@@ -130,6 +137,7 @@ pub fn ind_group_inst_is_def_eq(
 /// `IndGroupInst.nestedTypeFormers igi`: the nested type formers of the group with its
 /// parameters, from the recursor's auxiliary motives (each without its last argument, over that
 /// argument's type).
+#[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInst.nestedTypeFormers", boxed)]
 pub fn ind_group_inst_nested_type_formers(
     m: &mut lean_types::monad::MetaM<'_>,
     igi: IndGroupInst,

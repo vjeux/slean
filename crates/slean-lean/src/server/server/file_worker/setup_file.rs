@@ -23,6 +23,7 @@ fn is_whitespace(c: char) -> bool {
 
 /// `Lean.Server.FileWorker.runLakeSetupFile m lakePath filePath header handleStderr` (IO): runs
 /// `lake setup-file <file> -` with the header on its stdin, `handleStderr` on each stderr line.
+#[lean_obj::lean_export("Lean.Server.FileWorker.runLakeSetupFile", io, boxed)]
 pub fn run_lake_setup_file(
     m: &DocumentMeta,
     lake_path: FilePath,
@@ -108,6 +109,7 @@ fn cfg_after_take(cfg: &StdioConfig) -> StdioConfig {
 
 /// `Lean.Server.FileWorker.runLakeSetupFile.processStderr acc` (IO): the child's stderr lines,
 /// each passed to `handleStderr`, concatenated.
+#[lean_obj::lean_export("_private.Lean.Server.FileWorker.SetupFile.0.Lean.Server.FileWorker.runLakeSetupFile.processStderr", io, boxed, red_arg(x1, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn run_lake_setup_file_process_stderr(
     _lake_path: &FilePath,
     handle_stderr: Obj,
@@ -129,6 +131,7 @@ pub fn run_lake_setup_file_process_stderr(
 
 /// `Lean.Server.FileWorker.setupFile m header handleStderr` (IO): the module's setup from
 /// `lake setup-file`, or why there is none.
+#[lean_obj::lean_export("Lean.Server.FileWorker.setupFile", io, boxed)]
 pub fn setup_file(
     m: DocumentMeta,
     header: ModuleHeader,

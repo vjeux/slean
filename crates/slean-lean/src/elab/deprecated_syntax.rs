@@ -22,7 +22,7 @@ use lean_types::prelude::*;
 
 crate::builtin_options! {
     namespace "Lean.Linter";
-    init_fn_linter_deprecated_syntax = "linter.deprecated.syntax": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.DeprecatedSyntax.0.Lean.Linter.initFn._@.Lean.Elab.DeprecatedSyntax.3204438947._hygCtx._hyg.4", io, boxed)] init_fn_linter_deprecated_syntax = "linter.deprecated.syntax": Bool = true,
         "if true, generate warnings when deprecated syntax is used";
 }
 
@@ -62,6 +62,11 @@ fn to_array(es: Obj) -> Obj {
 /// mkStateFromImportedEntries (fun m e => m.insert e.kind e) {}, addEntryFn := fun m e => m.insert
 /// e.kind e }`: its `initFn`. The descriptor's functions are Rust closures; the descriptor goes
 /// through `lean_obj::Shared`, as everything an initFn stores in a global table.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedSyntax.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedSyntax.2404873452._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::Closure;
     use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
@@ -219,6 +224,7 @@ pub mod exports {
     use super::*;
 
     /// `isDeprecatedSyntax env kind`.
+    #[lean_obj::lean_export("Lean.Elab.isDeprecatedSyntax", boxed)]
     pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
         super::is_deprecated_syntax(env, kind)
     }

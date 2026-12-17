@@ -155,22 +155,34 @@ fn with_new_eqs<R>(
 }
 
 /// `isMatchCondCandidate`'s C entry signature (`e` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCondCandidate", boxed)]
 pub fn entry_is_match_cond_candidate(e: Expr) -> bool {
     is_match_cond_candidate(&e)
 }
 
 /// `addMatchCondsToAlt`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToAlt"
+)]
 pub fn entry_add_match_conds_to_alt(alt: Expr) -> Expr {
     add_match_conds_to_alt(&alt)
 }
 
 /// `addMatchCondsToSplitter`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToSplitter",
+    boxed
+)]
 pub fn entry_add_match_conds_to_splitter(splitter_type: Expr, num_alts: &Nat) -> Expr {
     add_match_conds_to_splitter(&splitter_type, num_alts.to_small().unwrap_or(usize::MAX))
 }
 
 /// `casesMatch.mkMotiveAndRefls mvarId e app`: the splitter's motive (the goal under equations
 /// between the discriminants and fresh locals) and the equations' reflexivity proofs.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.mkMotiveAndRefls",
+    boxed
+)]
 pub fn mk_motive_and_refls(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -216,6 +228,10 @@ pub fn mk_motive_and_refls(
 
 /// `casesMatch.updateTags mvarId mvars`: the new goals tagged `tag`, or `tag.i` when there are
 /// several.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.updateTags",
+    boxed
+)]
 pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> Res<()> {
     let tag: Name = crate::meta::tactic_util::exports::get_tag(m, mvar_id)?;
     let all: Vec<&Expr> = mvars.iter().collect();
@@ -323,6 +339,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
 }
 
 /// `casesMatch`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.casesMatch", boxed)]
 pub fn entry_cases_match(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_widget_inst_from_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson" / 1;
 }
 /// `Lean.Widget.instFromJsonGetWidgetSourceParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instFromJsonGetWidgetSourceParams")]
 pub fn lean_widget_inst_from_json_get_widget_source_params() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_get_widget_source_params_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_widget_inst_to_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetWidgetSourceParams_toJson" / 1;
 }
 /// `Lean.Widget.instToJsonGetWidgetSourceParams`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instToJsonGetWidgetSourceParams")]
 pub fn lean_widget_inst_to_json_get_widget_source_params() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::GetWidgetSourceParams> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::GetWidgetSourceParams>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_get_widget_source_params_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_widget_inst_from_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson" / 1;
 }
 /// `Lean.Widget.instFromJsonUserWidgetDefinition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instFromJsonUserWidgetDefinition")]
 pub fn lean_widget_inst_from_json_user_widget_definition() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_user_widget_definition_closure()))
@@ -40,11 +43,13 @@ lean_obj::import! {
     pap fn lean_widget_inst_to_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonUserWidgetDefinition_toJson" / 1;
 }
 /// `Lean.Widget.instToJsonUserWidgetDefinition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instToJsonUserWidgetDefinition")]
 pub fn lean_widget_inst_to_json_user_widget_definition() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::UserWidgetDefinition> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::UserWidgetDefinition>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_user_widget_definition_closure()))
 }
 /// `Lean.Widget.instFromJsonWidgetSource.fromJson`.
+#[lean_obj::lean_export("Lean.Widget.instFromJsonWidgetSource.fromJson")]
 pub fn lean_widget_inst_from_json_widget_source_from_json(
         x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
         lean_types::lean::widget::user_widget::WidgetSource> {
@@ -55,20 +60,24 @@ lean_obj::import! {
     pap fn lean_widget_inst_from_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonWidgetSource_fromJson" / 1;
 }
 /// `Lean.Widget.instFromJsonWidgetSource`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instFromJsonWidgetSource")]
 pub fn lean_widget_inst_from_json_widget_source() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::WidgetSource> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_widget_source_closure()))
 }
 /// `Lean.Widget.instInhabitedWidgetSource.default`.
+#[lean_obj::lean_export("Lean.Widget.instInhabitedWidgetSource.default")]
 pub fn lean_widget_inst_inhabited_widget_source_default() -> lean_types::lean::widget::user_widget::WidgetSource {
     <lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value()
 }
 /// `Lean.Widget.instInhabitedWidgetSource`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Widget.instInhabitedWidgetSource")]
 pub fn lean_widget_inst_inhabited_widget_source() -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
         <lean_types::lean::widget::user_widget::WidgetSource as Inhabited>::default_value())
 }
 /// `Lean.Widget.instToJsonWidgetSource.toJson`.
+#[lean_obj::lean_export("Lean.Widget.instToJsonWidgetSource.toJson")]
 pub fn lean_widget_inst_to_json_widget_source_to_json(
         x: lean_types::lean::widget::user_widget::WidgetSource) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
@@ -78,11 +87,15 @@ lean_obj::import! {
     pap fn lean_widget_inst_to_json_widget_source_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonWidgetSource_toJson" / 1;
 }
 /// `Lean.Widget.instToJsonWidgetSource`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Widget.instToJsonWidgetSource")]
 pub fn lean_widget_inst_to_json_widget_source() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::widget::user_widget::WidgetSource> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::widget::user_widget::WidgetSource>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_widget_source_closure()))
 }
 /// `Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableGetWidgetsResponse.enc._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_get_widgets_response_enc_lean_widget_user_widget_577854155_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::user_widget::GetWidgetsResponse,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -92,6 +105,10 @@ pub fn lean_widget_inst_rpc_encodable_get_widgets_response_enc_lean_widget_user_
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableGetWidgetsResponse.dec._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.GetWidgetsResponse`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableGetWidgetsResponse.dec._@.Lean.Widget.UserWidget.577854155._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_get_widgets_response_dec_lean_widget_user_widget_577854155_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -100,6 +117,9 @@ pub fn lean_widget_inst_rpc_encodable_get_widgets_response_dec_lean_widget_user_
     lean_obj::Value::into_obj(except(r))
 }
 /// `Lean.Widget.instRpcEncodablePanelWidgetInstance.enc._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.PanelWidgetInstance`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodablePanelWidgetInstance.enc._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_panel_widget_instance_enc_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::user_widget::PanelWidgetInstance,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -109,6 +129,10 @@ pub fn lean_widget_inst_rpc_encodable_panel_widget_instance_enc_lean_widget_user
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodablePanelWidgetInstance.dec._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.PanelWidgetInstance`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodablePanelWidgetInstance.dec._@.Lean.Widget.UserWidget.3433604829._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_panel_widget_instance_dec_lean_widget_user_widget_3433604829_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {

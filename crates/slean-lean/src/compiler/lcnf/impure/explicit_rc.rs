@@ -326,6 +326,10 @@ fn arg_eq(a: &Arg, b: &Arg) -> bool {
 }
 
 /// `isFirstOcc args i`: `args[i]` does not occur before position `i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc",
+    boxed
+)]
 pub fn is_first_occ(args: &LArray<Arg>, i: Nat) -> bool {
     let i = i.to_small().unwrap_or(usize::MAX);
     let x = arg_bang(args, i);
@@ -346,6 +350,10 @@ fn is_borrow_param_aux(arg: &FVarId, args: &LArray<Arg>, consume: &dyn Fn(usize)
 }
 
 /// `isBorrowParam arg args ps`: `arg` is also passed to a borrowed parameter of `ps`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam",
+    boxed
+)]
 pub fn is_borrow_param(arg: &FVarId, args: &LArray<Arg>, ps: LArray<Param>) -> bool {
     is_borrow_param_ref(arg, args, &ps)
 }
@@ -896,6 +904,10 @@ impl Rc<'_, '_> {
 }
 
 /// `Decl.explicitRc decl` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc",
+    boxed
+)]
 pub fn decl_explicit_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
@@ -923,6 +935,7 @@ pub fn decl_explicit_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 }
 
 /// `runExplicitRc decls`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.runExplicitRc", boxed)]
 pub fn run_explicit_rc(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     let mut out = Vec::with_capacity(decls.len());
     for d in decls.iter() {
@@ -937,6 +950,7 @@ lean_obj::import! {
 }
 
 /// `explicitRc : Pass`: `Pass.mkPerDeclaration `explicitRc .impure Decl.explicitRc`, built once.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.explicitRc")]
 pub fn explicit_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static V: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {
@@ -968,6 +982,12 @@ fn option_get_bang_none<T>(default: T) -> T {
 
 /// `builtin_initialize registerTraceClass `Compiler.explicitRc (inherited := true)`: its
 /// `initFn` (startup code, compiler-ir's; the module's port is kernel's).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitRC.3791338971._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.explicitRc", true)],

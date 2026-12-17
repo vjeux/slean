@@ -193,6 +193,7 @@ pub fn mk_forall_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr) -> Res<E
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `abstractFVarsRange e start xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVarsRange", boxed)]
 pub fn entry_abstract_fvars_range(
     s: &mut SymM<'_>,
     e: Expr,
@@ -203,6 +204,7 @@ pub fn entry_abstract_fvars_range(
 }
 
 /// `abstractFVarsPrefix e n xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVarsPrefix", boxed)]
 pub fn entry_abstract_fvars_prefix(
     s: &mut SymM<'_>,
     e: Expr,
@@ -213,16 +215,19 @@ pub fn entry_abstract_fvars_prefix(
 }
 
 /// `abstractFVars e xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVars", boxed)]
 pub fn entry_abstract_fvars(s: &mut SymM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Expr> {
     abstract_fvars(s, &e, &xs)
 }
 
 /// `mkLambdaFVarsS xs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkLambdaFVarsS", boxed)]
 pub fn entry_mk_lambda_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
     mk_lambda_fvars_s(s, &xs, &e)
 }
 
 /// `mkForallFVarsS xs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkForallFVarsS", boxed)]
 pub fn entry_mk_forall_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
     mk_forall_fvars_s(s, &xs, &e)
 }

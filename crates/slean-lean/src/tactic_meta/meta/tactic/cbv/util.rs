@@ -218,36 +218,104 @@ pub mod exports {
     use lean_obj::{LArray, Obj, Value};
 
     macro_rules! preds {
-        ($($f:ident),*) => {$(
-            pub fn $f(e: Expr) -> bool {
+        ($($(#[$f_lean:meta])* $f:ident),*) => {$(
+            $(#[$f_lean])* pub fn $f(e: Expr) -> bool {
                 super::$f(&e)
             }
         )*};
     }
     preds!(
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isNatValue",
+            boxed
+        )]
         is_nat_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isStringValue",
+            boxed
+        )]
         is_string_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isIntValue",
+            boxed
+        )]
         is_int_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isBitVecValue",
+            boxed
+        )]
         is_bit_vec_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isFinValue",
+            boxed
+        )]
         is_fin_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isCharValue",
+            boxed
+        )]
         is_char_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isRatValue",
+            boxed
+        )]
         is_rat_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isUInt8Value",
+            boxed
+        )]
         is_u_int8_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isUInt16Value",
+            boxed
+        )]
         is_u_int16_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isUInt32Value",
+            boxed
+        )]
         is_u_int32_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isUInt64Value",
+            boxed
+        )]
         is_u_int64_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isInt8Value",
+            boxed
+        )]
         is_int8_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isInt16Value",
+            boxed
+        )]
         is_int16_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isInt32Value",
+            boxed
+        )]
         is_int32_value,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isInt64Value",
+            boxed
+        )]
         is_int64_value,
+        #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isVal", boxed)]
         is_val
     );
 
+    #[lean_obj::lean_export(
+        "Lean.Meta.Tactic.Cbv.isBuiltinValue",
+        boxed,
+        red_arg(x0, void),
+        red_arg_boxed
+    )]
     pub fn is_builtin_value(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::is_builtin_value(d, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.guardSimproc", boxed)]
     pub fn guard_simproc(d: &mut SimpM<'_>, p: Obj, s: Obj, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         use lean_obj::closure::Closure;
@@ -262,31 +330,46 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isAlwaysZero",
+        boxed
+    )]
     pub fn is_always_zero(u: &Level) -> bool {
         super::is_always_zero(u)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProp",
+        boxed
+    )]
     pub fn is_prop(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_prop(s, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isProof",
+        boxed
+    )]
     pub fn is_proof(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_proof(s, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isProofTerm", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn is_proof_term(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::is_proof_term(d, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getListLitElems")]
     pub fn get_list_lit_elems(e: Expr, acc: LArray<Expr>) -> lean_types::Option<LArray<Expr>> {
         crate::tactic_meta::init_ports();
         let acc: Vec<Expr> = acc.iter().cloned().collect();
         lean_types::Option::from_option(super::get_list_lit_elems(&e, acc).map(LArray::from_vec))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.markAsDoneIfFailed")]
     pub fn mark_as_done_if_failed(r: SResult) -> SResult {
         super::mark_as_done_if_failed(r)
     }

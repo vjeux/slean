@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Elab.Do.instInhabitedDoElemCont.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoElemCont.default._lam_0", world, boxed)]
 pub fn lean_elab_do_inst_inhabited_do_elem_cont_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj,
         _x_7: &lean_obj::Obj) -> lean_obj::Obj {
@@ -17,6 +18,7 @@ pub fn lean_elab_do_inst_inhabited_do_elem_cont_default_lam_0(_x_1: &lean_obj::O
     x_10
 }
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default._lam_0", world, boxed)]
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_0(_x_1: &lean_obj::Obj, x_2: lean_obj::Obj, _x_3: &lean_obj::Obj,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj, _x_8: &lean_obj::Obj,
         _x_9: &lean_obj::Obj) -> lean_obj::Obj {
@@ -24,6 +26,7 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_0(_x_1: &lean_obj::Obj, x_
     x_11
 }
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default._lam_3", world, boxed)]
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_3(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: &lean_obj::Obj,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj) -> lean_obj::Obj {
     let x_9: lean_obj::Obj = K_L_LEAN_ELAB_DO_INSTINHABITEDDOOPS_DEFAULT___LAM__3___CLOSED__0.get().clone();
@@ -31,6 +34,7 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_3(_x_1: &lean_obj::Obj, _x
     x_10
 }
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_4`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default._lam_4", world, boxed)]
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_4(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: &lean_obj::Obj,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {
@@ -38,6 +42,7 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_4(x_1: lean_obj::Obj, _x_2
     x_10
 }
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default._lam_1", world, boxed)]
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_1(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: &lean_obj::Obj,
         x_4: lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj, _x_8: &lean_obj::Obj,
         _x_9: &lean_obj::Obj, _x_10: &lean_obj::Obj, _x_11: &lean_obj::Obj) -> lean_obj::Obj {
@@ -45,6 +50,7 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_1(_x_1: &lean_obj::Obj, _x
     x_13
 }
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default._lam_2")]
 pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_2(x_1: lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     x_2

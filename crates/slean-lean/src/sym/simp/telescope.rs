@@ -15,6 +15,7 @@ use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 
 /// `simpTelescope e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpTelescope", boxed)]
 pub fn simp_telescope(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     match e.view() {
         ExprView::LetE { .. } => simp_let_prime(

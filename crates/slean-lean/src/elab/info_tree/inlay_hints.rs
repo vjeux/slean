@@ -33,6 +33,7 @@ fn type_name() -> &'static Obj {
 
 /// `InlayHint.toCustomInfo i := { stx := .missing, value := .mk i }` (`Dynamic.mk` is the pair of
 /// the type's name and the value).
+#[lean_obj::lean_export("Lean.Elab.InlayHint.toCustomInfo")]
 pub fn to_custom_info(i: InlayHint) -> CustomInfo {
     let value = Prod::<Obj, Obj>::new(type_name().clone(), i.into_obj());
     CustomInfo::mk(Syntax::missing(), value.into_obj())
@@ -40,6 +41,7 @@ pub fn to_custom_info(i: InlayHint) -> CustomInfo {
 
 /// `InlayHint.ofCustomInfo? c := c.value.get? InlayHint`: the value when the dynamic's type name is
 /// `InlayHint`'s (`Dynamic.get?`'s implementation compares the names with `Name.beq`).
+#[lean_obj::lean_export("Lean.Elab.InlayHint.ofCustomInfo?", boxed)]
 pub fn of_custom_info_q(c: &CustomInfo) -> LOption<InlayHint> {
     let dynamic = Prod::<Name, Obj>::cast_ref(c.value());
     if dynamic.fst() == Name::cast_ref(type_name()) {
@@ -50,6 +52,7 @@ pub fn of_custom_info_q(c: &CustomInfo) -> LOption<InlayHint> {
 }
 
 /// `InlayHint.resolveDeferred i`: the hint's info replaced by its `deferredResolution`'s.
+#[lean_obj::lean_export("Lean.Elab.InlayHint.resolveDeferred", boxed)]
 pub fn resolve_deferred(m: &mut MetaM<'_>, i: InlayHint) -> Result<InlayHint, Exception> {
     let info = i.to_inlay_hint_info().clone();
     let resolve = Closure::cast_ref(i.deferred_resolution()).clone();
@@ -66,7 +69,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttypenameinlayhint "Lean.Elab.instTypeNameInlayHint" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameInlayHint")] pub c_l_lean_elab_insttypenameinlayhint "Lean.Elab.instTypeNameInlayHint" = {
         let v346_x_1 = s("InlayHint");
         let v346_x_2 = s("Elab");
         let v346_x_3 = s("Lean");

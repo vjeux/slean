@@ -38,6 +38,7 @@ name! {
 }
 
 /// `isBuiltinEagerCases declName`: `And`, `Exists`, `True`, `False`, `Unit` or `Empty`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isBuiltinEagerCases", boxed)]
 pub fn is_builtin_eager_cases(decl_name: &Name) -> bool {
     [
         AND.get(),
@@ -55,27 +56,32 @@ fn cases_map(s: &CasesTypes) -> PersistentHashMap<Name, Boxed<bool>> {
 }
 
 /// `CasesTypes.contains s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.contains", boxed)]
 pub fn cases_types_contains(s: &CasesTypes, decl_name: &Name) -> bool {
     cases_map(s).contains(decl_name)
 }
 
 /// `CasesTypes.erase s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.erase", boxed)]
 pub fn cases_types_erase(s: CasesTypes, decl_name: &Name) -> CasesTypes {
     let map = cases_map(&s).erase(decl_name);
     CasesTypes::mk(map.into_obj())
 }
 
 /// `CasesTypes.find? s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.find?", boxed)]
 pub fn cases_types_find_q(s: &CasesTypes, decl_name: &Name) -> LOption<Boxed<bool>> {
     LOption::from_option(cases_map(s).find(decl_name).cloned())
 }
 
 /// `CasesTypes.isEagerSplit s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.isEagerSplit", boxed)]
 pub fn cases_types_is_eager_split(s: &CasesTypes, decl_name: &Name) -> bool {
     cases_map(s).find(decl_name).is_some_and(|b| b.get()) || is_builtin_eager_cases(decl_name)
 }
 
 /// `CasesTypes.isSplit s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.isSplit", boxed)]
 pub fn cases_types_is_split(s: &CasesTypes, decl_name: &Name) -> bool {
     cases_map(s).find(decl_name).is_some() || is_builtin_eager_cases(decl_name)
 }
@@ -94,6 +100,7 @@ fn is_inductive_q(m: &mut CoreM<'_>, decl_name: &Name) -> Option<InductiveVal> {
 
 /// `isCasesAttrCandidate? declName eager`: `declName` when it is an inductive type, non-recursive
 /// for an eager split.
+#[lean_obj::lean_export("Lean.Meta.Grind.isCasesAttrCandidate?", boxed)]
 pub fn is_cases_attr_candidate_q(
     m: &mut CoreM<'_>,
     decl_name: Name,
@@ -106,6 +113,7 @@ pub fn is_cases_attr_candidate_q(
 }
 
 /// `isCasesAttrCandidate declName eager`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isCasesAttrCandidate", boxed)]
 pub fn is_cases_attr_candidate(m: &mut CoreM<'_>, decl_name: Name, eager: bool) -> Res<bool> {
     Ok(is_cases_attr_candidate_q(m, decl_name, eager)?
         .get()
@@ -113,6 +121,7 @@ pub fn is_cases_attr_candidate(m: &mut CoreM<'_>, decl_name: Name, eager: bool) 
 }
 
 /// `isCasesAttrPredicateCandidate? declName eager`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isCasesAttrPredicateCandidate?", boxed)]
 pub fn is_cases_attr_predicate_candidate_q(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -128,6 +137,7 @@ pub fn is_cases_attr_predicate_candidate_q(
 }
 
 /// `validateCasesAttr declName eager`.
+#[lean_obj::lean_export("Lean.Meta.Grind.validateCasesAttr", boxed)]
 pub fn validate_cases_attr(m: &mut CoreM<'_>, decl_name: Name, eager: bool) -> Res<()> {
     if !is_cases_attr_candidate(m, decl_name.clone(), eager)? {
         let n = crate::data::vocab::message_format::of_const_name_port(decl_name, false);
@@ -150,6 +160,7 @@ pub fn validate_cases_attr(m: &mut CoreM<'_>, decl_name: Name, eager: bool) -> R
 }
 
 /// `CasesTypes.eraseDecl s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.eraseDecl", boxed)]
 pub fn cases_types_erase_decl(
     m: &mut CoreM<'_>,
     s: CasesTypes,
@@ -164,6 +175,7 @@ pub fn cases_types_erase_decl(
 }
 
 /// `ensureNotBuiltinCases declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.ensureNotBuiltinCases", boxed)]
 pub fn ensure_not_builtin_cases(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     if is_builtin_eager_cases(&decl_name) {
         let n = crate::data::vocab::message_format::of_const_name_port(decl_name, false);
@@ -276,6 +288,7 @@ fn cases_k(
 
 /// `cases mvarId e`: grind's case analysis on `e`, which must have a (non-recursive) inductive
 /// type.
+#[lean_obj::lean_export("Lean.Meta.Grind.cases", boxed)]
 pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
@@ -363,6 +376,10 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
 }
 
 /// `isSimpleFVar`'s C entry signature (`e` owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.isSimpleFVar",
+    boxed
+)]
 pub fn entry_is_simple_fvar(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_simple_fvar(m, &e)
 }
@@ -390,6 +407,9 @@ static BUILTIN_EAGER_CASES: lean_obj::LeanLazy<NameSet> = lean_obj::LeanLazy::ne
 
 /// `builtinEagerCases` (private): `NameSet.ofList [``And, ``Exists, ``True, ``False, ``Unit,
 /// ``Empty]`, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.builtinEagerCases"
+)]
 pub fn builtin_eager_cases() -> NameSet {
     BUILTIN_EAGER_CASES.get().clone()
 }

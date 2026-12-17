@@ -21,6 +21,7 @@ static K_LOCAL: LeanLazy<Name> =
     decl = "Lean.Elab.Command.checkBinderPredicate",
     lean_src = "Lean/Elab/BinderPredicates.lean:36"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.checkBinderPredicate", boxed)]
 pub fn check_binder_predicate(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use crate::elab::quot::arg;
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg(&arg(&arg(stx, 2), 0), 0));
@@ -73,6 +74,7 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     range = "14:40-33:31",
     selection = "14:44-14:58"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabBinderPred", boxed)]
 pub fn elab_binder_pred(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     use lean_types::prelude::*;
     let stx = &stx;

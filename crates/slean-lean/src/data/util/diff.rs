@@ -78,6 +78,7 @@ impl Ops<'_> {
 }
 
 /// `Diff.Action.linePrefix a`.
+#[lean_obj::lean_export("Lean.Diff.Action.linePrefix", boxed, repr(x0 = u8))]
 pub fn line_prefix(a: Action) -> LString {
     LString::new(match a {
         Action::Delete => "-",
@@ -144,6 +145,7 @@ fn mk_ops<'a>(beq: &'a BEq<Obj>, hash: &'a Hashable<Obj>, f: &'a Closure) -> Ops
     }
 }
 /// `Histogram.addLeft histogram index val`.
+#[lean_obj::lean_export("Lean.Diff.Histogram.addLeft", erased = [0], boxed, red_arg(x1, x2, x5, x6, x7))]
 pub fn histogram_add_left(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -159,6 +161,7 @@ pub fn histogram_add_left(
 }
 /// `Histogram.addRight histogram index val` (its right count comes from the left count, as in
 /// Lean).
+#[lean_obj::lean_export("Lean.Diff.Histogram.addRight", erased = [0], boxed, red_arg(x1, x2, x5, x6, x7))]
 pub fn histogram_add_right(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -207,6 +210,7 @@ fn prod3(a: Obj, b: Obj, c: Obj) -> Obj {
     lean_types::Prod::new(a, lean_types::Prod::new(b, c).into_obj()).into_obj()
 }
 /// `Diff.matchPrefix left right`.
+#[lean_obj::lean_export("Lean.Diff.matchPrefix", erased = [0], red_arg(x1, x2, x3))]
 pub fn match_prefix(beq: BEq<Obj>, left: Obj, right: Obj) -> Prod<LArray<Obj>, Prod<Obj, Obj>> {
     let f = Closure::cast_ref(beq.as_obj()).clone();
     let b = beq.as_obj();
@@ -218,6 +222,7 @@ pub fn match_prefix(beq: BEq<Obj>, left: Obj, right: Obj) -> Prod<LArray<Obj>, P
     Prod::from_obj(prod3(arr(p).into_obj(), l.obj(), r.obj()))
 }
 /// `Diff.matchSuffix left right`.
+#[lean_obj::lean_export("Lean.Diff.matchSuffix", erased = [0], red_arg(x1, x2, x3))]
 pub fn match_suffix(beq: BEq<Obj>, left: Obj, right: Obj) -> Prod<Obj, Prod<Obj, LArray<Obj>>> {
     let f = Closure::cast_ref(beq.as_obj()).clone();
     let b = beq.as_obj();
@@ -284,6 +289,7 @@ fn lcs_u(ops: &Ops, left: &Sub, right: &Sub) -> Vec<Obj> {
     out
 }
 /// `Diff.lcs left right`.
+#[lean_obj::lean_export("Lean.Diff.lcs", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn lcs(beq: BEq<Obj>, hash: Hashable<Obj>, left: Obj, right: Obj) -> LArray<Obj> {
     let f = Closure::cast_ref(beq.as_obj()).clone();
     let ops = mk_ops(&beq, &hash, &f);
@@ -293,6 +299,7 @@ fn action(a: u8, x: Obj) -> Obj {
     lean_types::Prod::new(Obj::boxed(a as usize), x).into_obj()
 }
 /// `Diff.diff original edited`: the edit script through `lcs` (insert = 0, delete = 1, skip = 2).
+#[lean_obj::lean_export("Lean.Diff.diff", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn diff(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -346,6 +353,7 @@ pub fn diff(
     LArray::from_obj(arr(out).into_obj())
 }
 /// `Diff.linesToString lines`: each line after its action's prefix.
+#[lean_obj::lean_export("Lean.Diff.linesToString", erased = [0], red_arg(x1, x2))]
 pub fn lines_to_string(
     to_string: LToString<Obj>,
     lines: LArray<Prod<Boxed<Action>, Obj>>,
@@ -375,6 +383,7 @@ lean_obj::import! {
 }
 
 /// `instance : ToString Action`'s `toString` (`_lam_0`): `insert`, `delete`, `skip`.
+#[lean_obj::lean_export("Lean.Diff.instToStringAction._lam_0", boxed)]
 pub fn action_to_string_lam_0(a: u8) -> LString {
     LString::new(match a {
         0 => "insert",
@@ -384,6 +393,7 @@ pub fn action_to_string_lam_0(a: u8) -> LString {
 }
 
 /// `instance : ToString Action`: its `toString`'s closure.
+#[lean_obj::lean_export("Lean.Diff.instToStringAction")]
 pub fn inst_to_string_action() -> Obj {
     action_to_string_lam_0_pap().into_obj()
 }

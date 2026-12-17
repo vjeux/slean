@@ -11,6 +11,7 @@ use lean_types::lean::environment::{EnvExtensionApi, LeanEnvironment, Persistent
 use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
 
 /// `Lean.Compiler.CSimp.State.switch`: both maps to their second stage.
+#[lean_obj::lean_export("Lean.Compiler.CSimp.State.switch")]
 pub fn state_switch(s: State) -> State {
     let map = s.map().clone().switch();
     let thm_names = SMap::<Name, Obj>::from_obj(s.thm_names().clone()).switch();
@@ -39,6 +40,7 @@ fn state(env: LeanEnvironment) -> State {
 }
 
 /// `Lean.Compiler.hasCSimpAttribute`: `declName` is a `@[csimp]` theorem.
+#[lean_obj::lean_export("Lean.Compiler.hasCSimpAttribute", boxed)]
 pub fn has_c_simp_attribute(env: LeanEnvironment, decl_name: &Name) -> bool {
     let s = state(env);
     SMap::<Name, Obj>::cast_ref(s.thm_names()).contains(decl_name)
@@ -48,6 +50,10 @@ type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 
 /// `isConstantReplacement? declName`: a theorem `@f = @g` between constants whose universe
 /// arguments are the same distinct parameters, as the entry replacing `f` by `g`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement?",
+    boxed
+)]
 pub fn is_constant_replacement(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -104,6 +110,7 @@ pub fn is_constant_replacement(
 
 /// `CSimp.add declName kind`: a constant-replacement theorem's entry added to `ext` (`ext.add`:
 /// `addCore` at the current namespace), else the attribute's error.
+#[lean_obj::lean_export("Lean.Compiler.CSimp.add", boxed, repr(x1 = u8))]
 pub fn add(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -133,6 +140,11 @@ pub fn add(
 
 /// The `@[csimp]` attribute's `add` (`initFn._lam_0`, the attribute's name captured):
 /// `ensureNoArgs`, `ensureAttrDeclIsPublic`, then [`add`].
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_0(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -162,6 +174,11 @@ pub fn init_fn_lam_0(
 
 /// The `@[csimp]` attribute's `erase` (`initFn._lam_1`, the attribute's name captured): the
 /// default, ``throwError m!"Attribute `[{attr}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_1(m: &mut lean_types::monad::CoreM<'_>, attr: Obj, _decl: &Obj) -> Res<Obj> {
     let msg = crate::m!(
         "Attribute `[",
@@ -187,6 +204,11 @@ pub fn init_fn_lam_1(m: &mut lean_types::monad::CoreM<'_>, attr: Obj, _decl: &Ob
     decl = "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn",
     lean_src = "Lean/Compiler/CSimpAttr.lean:72",
     doc
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn",
+    io,
+    boxed
 )]
 pub fn init_fn() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::attributes::{
@@ -221,6 +243,10 @@ lean_obj::import! {
 
 /// `ext`'s `exportEntry?` (the `ext` initFn's `_lam_0`): the descriptor's default, the entry at
 /// every `.olean` level (`OLeanEntries.mk (some e) (some e) (some e)`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ext_init_fn_lam_0(_s: &Obj, e: Obj) -> Obj {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -230,6 +256,9 @@ pub fn ext_init_fn_lam_0(_s: &Obj, e: Obj) -> Obj {
 
 /// `ext`'s `addEntry := fun { map, thmNames } e => { map := map.insert e.fromDeclName e, thmNames
 /// := thmNames.insert e.thmName }` (the `ext` initFn's `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2"
+)]
 pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
     use lean_types::lean::compiler::c_simp_attr::EntryApi as _;
     let s = State::from_obj(s);
@@ -247,6 +276,11 @@ pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
 /// State ← registerSimpleScopedEnvExtension { initial := {}, addEntry := …, finalizeImport := fun s
 /// => s.switch }`: its `initFn`, the callbacks the paps the compiled closed terms build (spec 002
 /// FR26) and every value multi-threaded (FR25).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::containers::OptionApi as _;
 
@@ -277,6 +311,7 @@ lean_obj::import! {
 /// `Lean.Compiler.CSimp.replaceConstant? env e`: when `e` is a constant some `@[csimp]` theorem
 /// replaces, the replacement at `e`'s universe levels, the theorem's module recorded as used
 /// (outside the exported part, `withoutExporting`).
+#[lean_obj::lean_export("Lean.Compiler.CSimp.replaceConstant?", boxed)]
 pub fn replace_constant_q(
     m: &mut lean_types::monad::CoreM<'_>,
     env: LeanEnvironment,

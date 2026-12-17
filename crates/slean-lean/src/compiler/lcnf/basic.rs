@@ -63,6 +63,7 @@ pub(crate) fn map_mono_m<T: lean_obj::Value, E>(
 }
 
 /// `Lean.Compiler.LCNF.attachCodeDecls`: `code` under `decls`, the last one innermost.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.attachCodeDecls", boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x0 = u8))]
 pub fn attach_code_decls(_pu: Purity, decls: &LArray<CodeDecl>, code: Code) -> Code {
     let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
     attach(&decls, code)
@@ -155,6 +156,7 @@ pub(crate) fn size_go(mut c: &Code, mut n: u64) -> u64 {
 }
 
 /// `Lean.Compiler.LCNF.Code.size`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.size", boxed, repr(x0 = u8))]
 pub fn code_size(_pu: Purity, c: &Code) -> Nat {
     Nat::from_u64(size_go(c, 0))
 }
@@ -198,6 +200,7 @@ pub(crate) fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<()
 }
 
 /// `Lean.Compiler.LCNF.Code.sizeLe`: whether `c.size ≤ n`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.sizeLe", boxed, repr(x0 = u8))]
 pub fn size_le(_pu: Purity, c: &Code, n: &Nat) -> bool {
     // A big `n` exceeds any count.
     let limit = n.to_u64().unwrap_or(u64::MAX);
@@ -601,6 +604,7 @@ pub(crate) fn code_update_alts(c: &Code, alts: LArray<Alt>) -> Code {
 }
 
 /// `Lean.Compiler.LCNF.Arg.toExpr`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.toExpr", boxed, red_arg(x1), repr(x0 = u8))]
 pub fn arg_to_expr(_pu: Purity, arg: Arg) -> Expr {
     arg_expr(&arg)
 }
@@ -759,21 +763,25 @@ pub(crate) fn code_used(mut code: &Code, mut s: FVarIdHashSet) -> FVarIdHashSet 
 }
 
 /// `Lean.Compiler.LCNF.FunDecl.collectUsed`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.collectUsed", boxed, repr(x0 = u8))]
 pub fn fun_decl_collect_used(_pu: Purity, decl: FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
     fun_decl_used(&decl, s)
 }
 
 /// `Lean.Compiler.LCNF.Code.collectUsed`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.collectUsed", boxed, repr(x0 = u8))]
 pub fn code_collect_used(_pu: Purity, code: Code, s: FVarIdHashSet) -> FVarIdHashSet {
     code_used(&code, s)
 }
 
 /// `Lean.Compiler.LCNF.collectUsedAtExpr`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.collectUsedAtExpr")]
 pub fn collect_used_at_expr(s: FVarIdHashSet, e: Expr) -> FVarIdHashSet {
     collect_type(&e, s)
 }
 
 /// `Lean.Compiler.LCNF.CodeDecl.collectUsed`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.collectUsed", boxed, repr(x0 = u8))]
 pub fn code_decl_collect_used(_pu: Purity, code_decl: CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
     code_decl_used(&code_decl, s)
 }
@@ -805,6 +813,7 @@ pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHa
 /// `Lean.Compiler.LCNF.markRecDecls`: marks `recursive` the declarations of the block that an
 /// application in it names. Lean's `NameSet` is only queried for the block's own names, so it is
 /// one flag per declaration here (pass-internal state, spec 019 FR3).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.markRecDecls", boxed, repr(x0 = u8))]
 pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
     let mut is_rec = vec![false; decls.len()];
     // `visit`: the last call of each case is a tail call.
@@ -876,6 +885,7 @@ pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
 }
 
 /// `Lean.Compiler.LCNF.instantiateRangeArgs`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
 pub fn instantiate_range_args(
     _pu: Purity,
     e: &Expr,
@@ -892,6 +902,7 @@ pub fn instantiate_range_args(
 }
 
 /// `Lean.Compiler.LCNF.instantiateRevRangeArgs`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRevRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
 pub fn instantiate_rev_range_args(
     _pu: Purity,
     e: &Expr,
@@ -942,6 +953,38 @@ pub fn auto_kind(cs: &[&str]) -> lean_types::init::prelude::Name {
 /// The value of the 32 `_auto_N` constants of LCNF/Basic.lean: the tactic of its `(h : pu = …
 /// := by purity_tac)` constructor fields. `purity_tac` is `scoped macro "purity_tac" : tactic` in
 /// `Lean.Compiler.LCNF`, so its node kind is `Lean.Compiler.LCNF.tacticPurity_tac`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_15")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_13")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_11")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_9")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_7")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_5")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_3")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl._auto_1")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_19")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_17")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_15")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_13")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_11")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_9")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_7")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_5")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_3")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt._auto_1")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_25")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_23")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_21")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_19")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_17")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_15")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_13")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_11")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_9")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_7")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_5")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_3")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue._auto_1")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg._auto_1")]
 pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, Syntax};
     let atom = Syntax::atom(SourceInfo::none(), lean_obj::LString::new("purity_tac"));
@@ -955,6 +998,7 @@ pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
 /// `tacticPurity_tac` (LCNF/Basic.lean), the parser descriptor that `scoped macro "purity_tac" :
 /// tactic` declares: `ParserDescr.node `Lean.Compiler.LCNF.tacticPurity_tac 1024
 /// (ParserDescr.nonReservedSymbol "purity_tac" false)`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.tacticPurity_tac")]
 pub fn tactic_purity_tac() -> lean_types::init::prelude::ParserDescr {
     use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
     ParserDescr::node(

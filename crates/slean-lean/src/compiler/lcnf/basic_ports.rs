@@ -67,6 +67,7 @@ pub mod entries {
     }
 
     /// `Arg.updateTypeImp` (lines 120–123).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateTypeImp", boxed, repr(x0 = u8))]
     pub fn arg_update_type_imp(pu: Purity, arg: Arg, ty2: Expr) -> Arg {
         match arg.view() {
             ArgView::Type { expr } => {
@@ -81,6 +82,7 @@ pub mod entries {
     }
 
     /// `Arg.updateFVarImp` (lines 127–130).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Arg.updateFVarImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn arg_update_fvar_imp(pu: Purity, arg: Arg, fvar_id2: FVarId) -> Arg {
         match arg.view() {
             ArgView::Fvar { fvar_id } => {
@@ -95,6 +97,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateProjImp` (lines 242–248).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateProjImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_proj_imp(pu: Purity, e: LetValue, fvar_id2: FVarId) -> LetValue {
         match e.view() {
             LetValueView::Proj {
@@ -134,6 +137,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateConstImp` (lines 252–255).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateConstImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
     pub fn let_value_update_const_imp(
         pu: Purity,
         e: LetValue,
@@ -158,6 +162,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateFVarImp` (lines 259–262).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn let_value_update_fvar_imp(
         pu: Purity,
         e: LetValue,
@@ -177,6 +182,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateResetImp` (lines 266–269).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn let_value_update_reset_imp(
         pu: Purity,
         e: LetValue,
@@ -196,6 +202,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateReuseImp` (lines 273–281).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp", boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x0 = u8))]
     pub fn let_value_update_reuse_imp(
         pu: Purity,
         e: LetValue,
@@ -226,6 +233,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateFapImp` (lines 286–289).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn let_value_update_fap_imp(
         pu: Purity,
         e: LetValue,
@@ -245,6 +253,7 @@ pub mod entries {
     }
 
     /// `LetValue.updatePapImp` (lines 293–296).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn let_value_update_pap_imp(
         pu: Purity,
         e: LetValue,
@@ -264,6 +273,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateBoxImp` (lines 300–303).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn let_value_update_box_imp(
         pu: Purity,
         e: LetValue,
@@ -283,6 +293,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateUnboxImp` (lines 307–310).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn let_value_update_unbox_imp(pu: Purity, e: LetValue, fvar_id2: FVarId) -> LetValue {
         match e.view() {
             LetValueView::Unbox { fvar_id } => {
@@ -297,6 +308,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateIsSharedImp` (lines 314–317).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn let_value_update_is_shared_imp(pu: Purity, e: LetValue, fvar_id2: FVarId) -> LetValue {
         match e.view() {
             LetValueView::IsShared { fvar_id } => {
@@ -311,6 +323,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateArgsImp` (lines 321–330).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn let_value_update_args_imp(pu: Purity, e: LetValue, args2: LArray<Arg>) -> LetValue {
         let v = match e.view() {
             LetValueView::Const {
@@ -344,11 +357,13 @@ pub mod entries {
     }
 
     /// `updateAltCodeImp` (lines 589–593): no `unreachable!`, every alternative has code.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltCodeImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_alt_code_imp(_pu: Purity, alt: Alt, k2: Code) -> Alt {
         crate::compiler::lcnf::basic::alt_update_code(&alt, k2)
     }
 
     /// `updateAltImp` (lines 597–600).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp", boxed, repr(x0 = u8))]
     pub fn update_alt_imp(pu: Purity, alt: Alt, ps2: LArray<Param>, k2: Code) -> Alt {
         match alt.view() {
             AltView::Alt {
@@ -367,6 +382,7 @@ pub mod entries {
     }
 
     /// `updateAltsImp` (lines 604–607).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltsImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_alts_imp(pu: Purity, c: Code, alts: LArray<Alt>) -> Code {
         match c.view() {
             CodeView::Cases { cases } => {
@@ -381,6 +397,7 @@ pub mod entries {
     }
 
     /// `updateCasesImp` (lines 611–618).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateCasesImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
     pub fn update_cases_imp(
         pu: Purity,
         c: Code,
@@ -409,6 +426,7 @@ pub mod entries {
     }
 
     /// `updateLetImp` (lines 622–625).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn update_let_imp(pu: Purity, c: Code, decl2: LetDecl, k2: Code) -> Code {
         match c.view() {
             CodeView::Let { decl, k } => {
@@ -424,6 +442,7 @@ pub mod entries {
 
     /// `updateContImp` (lines 629–642): every constructor with a continuation, `fun` and `jp`
     /// included.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateContImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_cont_imp(pu: Purity, c: Code, k2: Code) -> Code {
         match c.view() {
             CodeView::Let { k, .. }
@@ -455,6 +474,7 @@ pub mod entries {
     }
 
     /// `updateFunImp` (lines 646–650).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn update_fun_imp(pu: Purity, c: Code, decl2: FunDecl, k2: Code) -> Code {
         match c.view() {
             CodeView::Fun { decl, k } => {
@@ -476,6 +496,7 @@ pub mod entries {
     }
 
     /// `updateReturnImp` (lines 654–657).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_return_imp(pu: Purity, c: Code, fvar_id2: FVarId) -> Code {
         match c.view() {
             CodeView::Return { fvar_id } => {
@@ -490,6 +511,7 @@ pub mod entries {
     }
 
     /// `updateJmpImp` (lines 661–664).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn update_jmp_imp(pu: Purity, c: Code, fvar_id2: FVarId, args2: LArray<Arg>) -> Code {
         match c.view() {
             CodeView::Jmp { fvar_id, args } => {
@@ -504,6 +526,7 @@ pub mod entries {
     }
 
     /// `updateUnreachImp` (lines 668–671).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_unreach_imp(pu: Purity, c: Code, ty2: Expr) -> Code {
         match c.view() {
             CodeView::Unreach { r#type } => {
@@ -518,6 +541,7 @@ pub mod entries {
     }
 
     /// `updateSsetImp` (lines 675–683): the variables compare as objects (`ptrEq`).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp", boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), repr(x0 = u8))]
     pub fn update_sset_imp(
         pu: Purity,
         c: Code,
@@ -554,6 +578,7 @@ pub mod entries {
     }
 
     /// `updateOsetImp` (lines 685–693).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp", boxed, red_arg(x1, x2, x3, x4, x5), repr(x0 = u8))]
     pub fn update_oset_imp(
         pu: Purity,
         c: Code,
@@ -575,6 +600,7 @@ pub mod entries {
     }
 
     /// `updateUsetImp` (lines 701–709).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp", boxed, red_arg(x1, x2, x3, x4, x5), repr(x0 = u8))]
     pub fn update_uset_imp(
         pu: Purity,
         c: Code,
@@ -596,6 +622,7 @@ pub mod entries {
     }
 
     /// `updateSetTagImp` (lines 714–722).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSetTagImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
     pub fn update_set_tag_imp(pu: Purity, c: Code, fvar_id2: FVarId, cidx2: Nat, k2: Code) -> Code {
         match c.view() {
             CodeView::SetTag { fvar_id, cidx, k } => {
@@ -610,6 +637,7 @@ pub mod entries {
     }
 
     /// `updateIncImp` (lines 727–739).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateIncImp", boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x0 = u8))]
     pub fn update_inc_imp(
         pu: Purity,
         c: Code,
@@ -643,6 +671,7 @@ pub mod entries {
     }
 
     /// `updateDecImp` (lines 744–757).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDecImp", boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), red_arg_boxed, repr(x0 = u8))]
     pub fn update_dec_imp(
         pu: Purity,
         c: Code,
@@ -679,6 +708,7 @@ pub mod entries {
     }
 
     /// `updateDelImp` (lines 762–770).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn update_del_imp(pu: Purity, c: Code, fvar_id2: FVarId, k2: Code) -> Code {
         match c.view() {
             CodeView::Del { fvar_id, k } => {
@@ -693,6 +723,7 @@ pub mod entries {
     }
 
     /// `updateParamCoreImp` (lines 775–779).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateParamCoreImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn update_param_core_imp(_pu: Purity, p: Param, ty: Expr) -> Param {
         if same(&ty, p.r#type()) {
             p
@@ -702,6 +733,7 @@ pub mod entries {
     }
 
     /// `updateLetDeclCoreImp` (lines 788–792).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetDeclCoreImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
     pub fn update_let_decl_core_imp(
         _pu: Purity,
         decl: LetDecl,
@@ -717,6 +749,7 @@ pub mod entries {
 
     /// `updateFunDeclCoreImp` (lines 801–805): a new declaration, `⟨fvarId, binderName, params,
     /// type, value⟩`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunDeclCoreImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
     pub fn update_fun_decl_core_imp(
         _pu: Purity,
         decl: FunDecl,
@@ -738,27 +771,32 @@ pub mod entries {
     }
 
     /// `Param.toExpr` (line 72).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Param.toExpr", boxed, red_arg(x1), repr(x0 = u8))]
     pub fn param_to_expr(_pu: Purity, p: Param) -> Expr {
         Expr::fvar(p.fvar_id().clone())
     }
 
     /// `Param.toArg` (line 111).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Param.toArg", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn param_to_arg(_pu: Purity, p: &Param) -> Arg {
         Arg::fvar(p.fvar_id().clone())
     }
 
     /// `CtorInfo.isRef` (line 153): `size > 0 || usize > 0 || ssize > 0`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.isRef", boxed)]
     pub fn ctor_info_is_ref(info: &CtorInfo) -> bool {
         let zero = Nat::from_u64(0);
         *info.size() > zero || *info.usize() > zero || *info.ssize() > zero
     }
 
     /// `CtorInfo.isScalar` (line 156).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.isScalar", boxed)]
     pub fn ctor_info_is_scalar(info: &CtorInfo) -> bool {
         !ctor_info_is_ref(info)
     }
 
     /// `CtorInfo.type` (line 159): `ImpureType.object` or `ImpureType.tagged`, Lean's constants.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.type", boxed)]
     pub fn ctor_info_type(info: &CtorInfo) -> Expr {
         if ctor_info_is_ref(info) {
             crate::lean_globals::lean::compiler::lcnf::types::OBJECT
@@ -772,6 +810,7 @@ pub mod entries {
     }
 
     /// `Arg.toLetValue` (line 237). The `#[]` is the module's closed term, shared by every result.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.toLetValue", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_to_let_value(_pu: Purity, arg: &Arg) -> LetValue {
         match arg.view() {
             ArgView::Fvar { fvar_id } => LetValue::fvar(
@@ -783,31 +822,37 @@ pub mod entries {
     }
 
     /// `FunDecl.fvarId` (line 400).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.fvarId", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_fvar_id(_pu: Purity, d: &FunDecl) -> FVarId {
         d.fvar_id().clone()
     }
 
     /// `FunDecl.binderName` (line 404).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.binderName", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_binder_name(_pu: Purity, d: &FunDecl) -> Name {
         d.binder_name().clone()
     }
 
     /// `FunDecl.params` (line 408).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.params", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_params(_pu: Purity, d: &FunDecl) -> LArray<Param> {
         d.params().clone()
     }
 
     /// `FunDecl.type` (line 412).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.type", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_type(_pu: Purity, d: &FunDecl) -> Expr {
         d.r#type().clone()
     }
 
     /// `FunDecl.value` (line 416).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.value", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_value(_pu: Purity, d: &FunDecl) -> Code {
         d.value().clone()
     }
 
     /// `FunDecl.updateBinderName` (line 420): a new declaration.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.updateBinderName", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn fun_decl_update_binder_name(_pu: Purity, d: FunDecl, new: Name) -> FunDecl {
         FunDecl::mk(
             d.fvar_id().clone(),
@@ -819,6 +864,7 @@ pub mod entries {
     }
 
     /// `FunDecl.toParam` (line 425).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.toParam", boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_to_param(_pu: Purity, d: &FunDecl, borrow: bool) -> Param {
         Param::mk(
             d.fvar_id().clone(),
@@ -829,26 +875,31 @@ pub mod entries {
     }
 
     /// `Cases.typeName` (line 430).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.typeName", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn cases_type_name(_pu: Purity, c: &Cases) -> Name {
         c.type_name().clone()
     }
 
     /// `Cases.resultType` (line 434).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.resultType", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn cases_result_type(_pu: Purity, c: &Cases) -> Expr {
         c.result_type().clone()
     }
 
     /// `Cases.discr` (line 438).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.discr", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn cases_discr(_pu: Purity, c: &Cases) -> FVarId {
         c.discr().clone()
     }
 
     /// `Cases.alts` (line 442).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.alts", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn cases_alts(_pu: Purity, c: &Cases) -> LArray<Alt> {
         c.alts().clone()
     }
 
     /// `Cases.updateAlts` (line 446): a new `Cases.mk`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.updateAlts", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn cases_update_alts(_pu: Purity, c: Cases, new: LArray<Alt>) -> Cases {
         Cases::mk(
             c.type_name().clone(),
@@ -859,11 +910,13 @@ pub mod entries {
     }
 
     /// `FunDecl.getArity` (line 453).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.getArity", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn fun_decl_get_arity(_pu: Purity, d: &FunDecl) -> Nat {
         Nat::from_u64(d.params().len() as u64)
     }
 
     /// `CodeDecl.fvarId` (line 479).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.fvarId", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn code_decl_fvar_id(_pu: Purity, d: &CodeDecl) -> FVarId {
         match d.view() {
             CodeDeclView::Let { decl } => decl.fvar_id().clone(),
@@ -879,11 +932,13 @@ pub mod entries {
     }
 
     /// `Alt.getCode` (line 574).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.getCode", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn alt_get_code(_pu: Purity, alt: &Alt) -> Code {
         crate::compiler::lcnf::basic::alt_code(alt).clone()
     }
 
     /// `Code.isDecl` (line 826).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isDecl", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn code_is_decl(_pu: Purity, c: &Code) -> bool {
         matches!(
             c.view(),
@@ -892,16 +947,19 @@ pub mod entries {
     }
 
     /// `Code.isFun` (line 830).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isFun", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn code_is_fun(_pu: Purity, c: &Code) -> bool {
         matches!(c.view(), CodeView::Fun { .. })
     }
 
     /// `Code.isReturnOf` (line 834).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isReturnOf", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn code_is_return_of(_pu: Purity, c: &Code, fvar_id2: &FVarId) -> bool {
         matches!(c.view(), CodeView::Return { fvar_id } if fvar_id.key_eq(fvar_id2))
     }
 
     /// `DeclValue.size` (line 931).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.size", boxed, repr(x0 = u8))]
     pub fn decl_value_size(pu: Purity, v: &DeclValue) -> Nat {
         match v.view() {
             DeclValueView::Code { code } => crate::compiler::lcnf::basic::code_size(pu, code),
@@ -910,11 +968,13 @@ pub mod entries {
     }
 
     /// `Decl.size` (line 1032).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.size", boxed, repr(x0 = u8))]
     pub fn decl_size(pu: Purity, d: &Decl) -> Nat {
         decl_value_size(pu, d.value())
     }
 
     /// `Decl.getArity` (line 1035).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.getArity", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_get_arity(_pu: Purity, d: &Decl) -> Nat {
         Nat::from_u64(d.to_signature().params().len() as u64)
     }
@@ -925,32 +985,38 @@ pub mod entries {
     }
 
     /// `Decl.inlineAttr` (line 1038).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.inlineAttr", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_inline_attr(_pu: Purity, d: &Decl) -> bool {
         inline_kind(d) == Some(InlineAttributeKind::Inline)
     }
 
     /// `Decl.noinlineAttr` (line 1041).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.noinlineAttr", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_noinline_attr(_pu: Purity, d: &Decl) -> bool {
         inline_kind(d) == Some(InlineAttributeKind::Noinline)
     }
 
     /// `Decl.inlineIfReduceAttr` (line 1044).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.inlineIfReduceAttr", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_inline_if_reduce_attr(_pu: Purity, d: &Decl) -> bool {
         inline_kind(d) == Some(InlineAttributeKind::InlineIfReduce)
     }
 
     /// `Decl.alwaysInlineAttr` (line 1047).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.alwaysInlineAttr", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_always_inline_attr(_pu: Purity, d: &Decl) -> bool {
         inline_kind(d) == Some(InlineAttributeKind::AlwaysInline)
     }
 
     /// `Decl.inlineable` (line 1051): any inline attribute but `noinline`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.inlineable", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_inlineable(_pu: Purity, d: &Decl) -> bool {
         matches!(inline_kind(d), Some(k) if k != InlineAttributeKind::Noinline)
     }
 
     /// `Code.toCodeDecl!` (lines 484–495): the declaration a code's head binds, else Lean's
     /// `unreachable!` under the definition's public name.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.toCodeDecl!", boxed, repr(x0 = u8))]
     pub fn code_to_code_decl_x21(pu: Purity, c: &Code) -> CodeDecl {
         match c.view() {
             CodeView::Let { decl, .. } => CodeDecl::r#let(decl.clone()),
@@ -1015,6 +1081,7 @@ pub mod entries {
     }
 
     /// `Code.size.go` (lines 841–848): `n` plus the code's weight.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.size.go", boxed, repr(x0 = u8))]
     pub fn code_size_go(_pu: Purity, c: &Code, n: Nat) -> Nat {
         let n = n.to_u64().unwrap_or(u64::MAX);
         Nat::from_u64(crate::compiler::lcnf::basic::size_go(c, n))
@@ -1024,6 +1091,10 @@ pub mod entries {
 
     /// `Code.sizeLe.inc` (lines 856–858): the count plus one, an `EStateM` error (with that count)
     /// once it passes `n`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.sizeLe.inc",
+        boxed
+    )]
     pub fn code_size_le_inc(n: &Nat, s: &Nat) -> SizeLeResult {
         let s = s.add(&Nat::from_u64(1));
         if s <= *n {
@@ -1035,6 +1106,7 @@ pub mod entries {
 
     /// `Code.sizeLe.go` (lines 860–867), from the count `s`: the final count, or an error with the
     /// count that passed `n`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.sizeLe.go", boxed, repr(x0 = u8))]
     pub fn code_size_le_go(_pu: Purity, n: &Nat, c: &Code, s: Nat) -> SizeLeResult {
         let mut count = s.to_u64().unwrap_or(u64::MAX);
         let limit = n.to_u64().unwrap_or(u64::MAX);
@@ -1046,6 +1118,7 @@ pub mod entries {
 
     /// `Decl.isCasesOnParam?` (lines 1076–1085): the index of the parameter a code made of
     /// declarations then `cases` cases on.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.isCasesOnParam?", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_is_cases_on_param_q(_pu: Purity, d: &Decl) -> lean_types::Option<Nat> {
         let DeclValueView::Code { code } = d.value().view() else {
             return lean_types::Option::none();
@@ -1072,6 +1145,7 @@ pub mod entries {
     /// `hasLocalInst` (lines 1096–1102): whether the arrow type has an instance-implicit binder,
     /// or an implicit one whose type is an arrow to a class. `isArrowClass? d` runs first in each
     /// binder: Lean hoists the nested action out of the disjunction.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.hasLocalInst", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn has_local_inst(
         m: &mut lean_types::monad::CoreM<'_>,
         ty: Expr,
@@ -1102,6 +1176,7 @@ pub mod entries {
     /// `Decl.isTemplateLike` (lines 1107–1116), in Lean's order. `hasLocalInst decl.type` runs
     /// first (the first condition's nested action is hoisted), `isInstanceReducible` only when
     /// the first condition fails.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.isTemplateLike", boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn decl_is_template_like(
         m: &mut lean_types::monad::CoreM<'_>,
         pu: Purity,
@@ -1126,26 +1201,31 @@ pub mod entries {
     }
 
     /// `collectType` (lines 1118–1129).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType")]
     pub fn collect_type(e: Expr, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::compiler::lcnf::basic::collect_type(&e, s)
     }
 
     /// `collectArg`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectArg", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn collect_arg(_pu: Purity, arg: Arg, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::compiler::lcnf::basic::collect_arg(&arg, s)
     }
 
     /// `collectArgs`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectArgs", boxed, repr(x0 = u8))]
     pub fn collect_args(_pu: Purity, args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::compiler::lcnf::basic::collect_args(args, s)
     }
 
     /// `collectLetValue`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectLetValue", boxed, repr(x0 = u8))]
     pub fn collect_let_value(_pu: Purity, e: LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::compiler::lcnf::basic::collect_let_value(&e, s)
     }
 
     /// `collectParams`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectParams", boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x0 = u8))]
     pub fn collect_params(_pu: Purity, ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
         crate::compiler::lcnf::basic::collect_params(ps, s)
     }
@@ -1161,6 +1241,7 @@ pub mod entries {
     /// `LitValue.impureTypeScalarNumLit e n` (lines 96–103): `n` as a literal of the scalar impure
     /// type `e` (`ImpureType.uint8` … `.usize`, each `.const T []`), truncated as `Nat.toUIntN`
     /// does; any other type panics with Lean's message and gives `default` (`.nat 0`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit", boxed)]
     pub fn lit_value_impure_type_scalar_num_lit(e: &Expr, n: &Nat) -> LitValue {
         use crate::compiler::lcnf::constant_fold::nat_to_u64_wrapping;
         use lean_types::init::prelude::NameView;
@@ -1197,6 +1278,7 @@ pub mod entries {
     }
 
     /// `LitValue.toExpr` (lines 87–94): the fixed-width literals as `<T>.ofNat` applications.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LitValue.toExpr")]
     pub fn lit_value_to_expr(v: LitValue) -> Expr {
         use lean_types::lean::compiler::lcnf::basic::LitValueView;
         use lean_types::lean::expr::Literal;
@@ -1247,6 +1329,7 @@ pub mod entries {
 
     /// `LetValue.toExpr` (lines 334–352). The heads (`oproj`, `Bool.true`, …) are the module's
     /// closed terms; `ToExpr Nat` is `mkNatLit`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.toExpr", boxed, repr(x0 = u8))]
     pub fn let_value_to_expr(_pu: Purity, e: LetValue) -> Expr {
         let app2 = |f: Expr, a: Expr, b: Expr| Expr::app(Expr::app(f, a), b);
         match e.view() {
@@ -1355,6 +1438,7 @@ pub mod entries {
 
     /// `Cases.getCtorNames` (lines 459–464): the constructors with an explicit alternative, by
     /// Lean's `NameSet.insert` from `{}`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.getCtorNames", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn cases_get_ctor_names(
         _pu: Purity,
         c: &Cases,
@@ -1377,6 +1461,7 @@ pub mod entries {
 
     /// `Decl.castPurity!` (lines 1057–1061): the declaration itself when the purities agree, else
     /// Lean's panic (its message formats both) and `Decl`'s default at the other purity.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.castPurity!", boxed, repr(x0 = u8, x2 = u8))]
     pub fn decl_cast_purity_x21(pu1: Purity, d: &Decl, pu2: Purity) -> Decl {
         if pu1 == pu2 {
             return d.clone();
@@ -1399,6 +1484,7 @@ pub mod entries {
     }
 
     /// `Decl.instantiateTypeLevelParams` (line 1087).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.instantiateTypeLevelParams", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn decl_instantiate_type_level_params(
         _pu: Purity,
         d: Decl,
@@ -1414,6 +1500,7 @@ pub mod entries {
 
     /// `Decl.instantiateParamsLevelParams` (lines 1090–1091): `params.mapMono` of each parameter's
     /// `updateCore` with its type instantiated.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.instantiateParamsLevelParams", boxed, repr(x0 = u8))]
     pub fn decl_instantiate_params_level_params(
         pu: Purity,
         d: Decl,
@@ -1596,6 +1683,7 @@ pub mod entries {
     }
 
     /// `Code.instantiateValueLevelParams` (line 883).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.instantiateValueLevelParams")]
     pub fn code_instantiate_value_level_params(
         code: Code,
         level_params: lean_types::List<Name>,
@@ -1609,6 +1697,9 @@ pub mod entries {
     }
 
     /// Its `instLevel`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLevel"
+    )]
     pub fn ivlp_inst_level(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1618,6 +1709,9 @@ pub mod entries {
     }
 
     /// Its `instExpr`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instExpr"
+    )]
     pub fn ivlp_inst_expr(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1627,6 +1721,9 @@ pub mod entries {
     }
 
     /// Its `instParams`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instParams"
+    )]
     pub fn ivlp_inst_params(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1636,16 +1733,25 @@ pub mod entries {
     }
 
     /// Its `instAlt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instAlt"
+    )]
     pub fn ivlp_inst_alt(ps: lean_types::List<Name>, us: lean_types::List<Level>, alt: Alt) -> Alt {
         InstLevels { params: ps, us }.alt(&alt)
     }
 
     /// Its `instArg`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instArg"
+    )]
     pub fn ivlp_inst_arg(ps: lean_types::List<Name>, us: lean_types::List<Level>, arg: Arg) -> Arg {
         InstLevels { params: ps, us }.arg(&arg)
     }
 
     /// Its `instLetValue`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetValue"
+    )]
     pub fn ivlp_inst_let_value(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1655,6 +1761,9 @@ pub mod entries {
     }
 
     /// Its `instLetDecl`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instLetDecl"
+    )]
     pub fn ivlp_inst_let_decl(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1664,6 +1773,9 @@ pub mod entries {
     }
 
     /// Its `instFunDecl`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instFunDecl"
+    )]
     pub fn ivlp_inst_fun_decl(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1673,6 +1785,9 @@ pub mod entries {
     }
 
     /// Its `instCode`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.instantiateValueLevelParams.instCode"
+    )]
     pub fn ivlp_inst_code(
         ps: lean_types::List<Name>,
         us: lean_types::List<Level>,
@@ -1686,6 +1801,7 @@ pub mod entries {
 
     /// `instToStringPurity`'s `toString` (`instToStringPurity._lam_0`, LCNF/Basic.lean): `pure` or
     /// `impure` (constructor 0 or 1).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPurity._lam_0", boxed)]
     pub fn inst_to_string_purity_lam_0(p: u8) -> lean_obj::Obj {
         lean_obj::Value::into_obj(lean_obj::LString::new(if p == 0 {
             "pure"
@@ -1724,6 +1840,7 @@ pub mod entries {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findExtEntry?", erased = [0, 1, 2, 3], boxed, red_arg(x4, x5, x6 borrowed, x7, x8, x9), red_arg_boxed)]
     pub fn find_ext_entry_q(
         inst: lean_types::init::prelude::Inhabited<Obj>,
         env: lean_types::lean::environment::LeanEnvironment,
@@ -1772,6 +1889,7 @@ pub mod entries {
     }
 
     /// `Purity.ofNat n`: `pure` at 0, `impure` (the last constructor) for any other index.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Purity.ofNat", boxed, ret_repr = u8)]
     pub fn purity_of_nat(n: &Nat) -> Purity {
         if n.to_u64() == Some(0) {
             Purity::Pure
@@ -1781,12 +1899,14 @@ pub mod entries {
     }
 
     /// `LetValue.isPersistent`: a nullary full application (every global constant is persistent).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.isPersistent", boxed)]
     pub fn let_value_is_persistent(v: &LetValue) -> bool {
         matches!(v.view(), LetValueView::Fap { args, .. } if args.is_empty())
     }
 
     /// `attachCodeDecls.go i code`: the first `i` declarations around `code`, the `i`-th innermost
     /// (callers pass `i ≤ decls.size`).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.attachCodeDecls.go", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn attach_code_decls_go(_pu: Purity, decls: &LArray<CodeDecl>, i: Nat, code: Code) -> Code {
         let i = i
             .to_u64()
@@ -1798,6 +1918,7 @@ pub mod entries {
 
     /// `Alt.getParams`: a constructor alternative's parameters, none for the default. `Alt .pure`
     /// has no `ctorAlt`; its case compiles to Lean's unreachable abort.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.getParams", boxed)]
     pub fn alt_get_params(alt: &Alt) -> LArray<Param> {
         match alt.view() {
             AltView::Alt { params, .. } => params.clone(),
@@ -1808,6 +1929,7 @@ pub mod entries {
 
     /// `Cases.extractAlt! cases ctorName` (lines 814–821): the alternative for `ctorName`, else
     /// the default one, with the cases without it; Lean's panic and the pair's default otherwise.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Cases.extractAlt!", boxed, repr(x0 = u8))]
     pub fn cases_extract_alt_x21(
         pu: Purity,
         cases: Cases,
@@ -1852,6 +1974,7 @@ pub mod entries {
 
     /// `Decl.isCasesOnParam?.go code`: through lets and local functions to a `cases`, the index of
     /// the declaration's parameter it inspects.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Decl.isCasesOnParam?.go", boxed, red_arg(x1 borrowed, x3 borrowed), red_arg_boxed, repr(x0 = u8, x2 = u8))]
     pub fn decl_is_cases_on_param_q_go(
         _pu: Purity,
         d: &Decl,
@@ -1933,6 +2056,7 @@ pub mod entries {
     }
 
     /// `markRecDecls.visit code`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.markRecDecls.visit", boxed, repr(x0 = u8, x2 = u8))]
     pub fn mark_rec_decls_visit(
         _pu: Purity,
         decls: &LArray<Decl>,
@@ -1944,6 +2068,7 @@ pub mod entries {
     }
 
     /// `markRecDecls.go`: `decls.forM (·.value.forCodeM visit)`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.markRecDecls.go", boxed, repr(x0 = u8))]
     pub fn mark_rec_decls_go(_pu: Purity, decls: LArray<Decl>, s: NameSet) -> lean_obj::Obj {
         let mut s = s;
         for d in decls.iter() {
@@ -1965,6 +2090,7 @@ pub mod entries {
 
     /// `eqImp c₁ c₂` (`Code.beq`): pointer equality first, then structurally, with Lean's `==` on
     /// each field (`Expr.eqv` for expressions, the derived instances for declarations).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqImp", boxed, repr(x0 = u8))]
     pub fn eq_imp(pu: Purity, c1: &Code, c2: &Code) -> bool {
         if same(c1, c2) {
             return true;
@@ -2125,6 +2251,7 @@ pub mod entries {
     }
 
     /// `eqFunDecl d₁ d₂`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqFunDecl", boxed, repr(x0 = u8))]
     pub fn eq_fun_decl(pu: Purity, d1: &FunDecl, d2: &FunDecl) -> bool {
         if same(d1, d2) {
             return true;
@@ -2143,6 +2270,7 @@ pub mod entries {
     }
 
     /// `eqCases c₁ c₂`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqCases", boxed, repr(x0 = u8))]
     pub fn eq_cases(pu: Purity, c1: &Cases, c2: &Cases) -> bool {
         slean_leanobj::expr_eq::expr_eqv(c1.result_type(), c2.result_type())
             && c1.discr().key_eq(c2.discr())
@@ -2151,6 +2279,7 @@ pub mod entries {
     }
 
     /// `eqAlt a₁ a₂`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqAlt", boxed, repr(x0 = u8))]
     pub fn eq_alt(pu: Purity, a1: &Alt, a2: &Alt) -> bool {
         let p = pu as u8;
         match (a1.view(), a2.view()) {
@@ -2188,6 +2317,7 @@ pub mod entries {
     /// `CtorInfo.checkValid info` (lines 162–168): the runtime's limits on a constructor's tag,
     /// object fields and scalar bytes (`maxCtorTag`, `maxCtorNumObjs`, `maxCtorScalarsSize`,
     /// read from their compiled globals).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.checkValid", boxed)]
     pub fn ctor_info_check_valid(
         m: &mut lean_types::monad::CoreM<'_>,
         info: lean_types::lean::compiler::lcnf::basic::CtorInfo,
@@ -2248,5 +2378,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_insttostringpurity "Lean.Compiler.LCNF.instToStringPurity" = { obj(p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPurity")] pub c_l_lean_compiler_lcnf_insttostringpurity "Lean.Compiler.LCNF.instToStringPurity" = { obj(p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0()) } }
 }

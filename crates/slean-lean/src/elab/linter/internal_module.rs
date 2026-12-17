@@ -120,18 +120,26 @@ pub mod entries {
     use super::*;
 
     /// `InternalModule.hasInternalNameComponent`.
+    #[lean_obj::lean_export("Lean.Linter.InternalModule.hasInternalNameComponent", boxed)]
     pub fn has_internal_name_component(n: &Name) -> bool {
         super::has_internal_name_component(n)
     }
     /// `InternalModule.isInternalModule`.
+    #[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalModule", boxed)]
     pub fn is_internal_module(module: &Name) -> bool {
         super::is_internal_module(module)
     }
     /// `InternalModule.isInternalDecl`.
+    #[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalDecl", boxed)]
     pub fn is_internal_decl(decl_name: &Name) -> bool {
         super::is_internal_decl(decl_name)
     }
     /// `internalModuleLinter._lam_0` (`run`'s body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.InternalModule.internalModuleLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> Result<Obj, Exception> {
         run(m)?;
         Ok(Obj::boxed(0))

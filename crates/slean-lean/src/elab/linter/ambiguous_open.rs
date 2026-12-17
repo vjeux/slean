@@ -11,6 +11,7 @@ use lean_types::prelude::*;
 use crate::core::rt::names::name;
 
 /// `linter.ambiguousOpen : Option Bool` (`defValue := true`).
+#[lean_obj::lean_export("Lean.Linter.linter.ambiguousOpen")]
 pub fn linter_ambiguous_open() -> LeanOption<Boxed<bool>> {
     LeanOption::mk(name(&["linter", "ambiguousOpen"]), Boxed::new(true))
 }
@@ -47,6 +48,7 @@ pub mod entries {
     use super::*;
 
     /// `scopeCandidates env id ns` (private).
+    #[lean_obj::lean_export("_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates")]
     pub fn scope_candidates(env: LeanEnvironment, id: Name, ns: Name) -> lean_types::List<Name> {
         lean_types::List::from_vec(super::scope_candidates(&env, &id, &ns))
     }

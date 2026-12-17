@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_irphases_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqIRPhases_beq___boxed" / 2;
 }
 /// `Lean.instBEqIRPhases`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqIRPhases")]
 pub fn lean_inst_beq_irphases() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::setup::IRPhases>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::setup::IRPhases>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::setup::IRPhases>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_irphases_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_irphases_closure() -> lean_obj::closure::Closure = "l_Lean_instReprIRPhases_repr___boxed" / 2;
 }
 /// `Lean.instReprIRPhases`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprIRPhases")]
 pub fn lean_inst_repr_irphases() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::setup::IRPhases>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::setup::IRPhases>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::setup::IRPhases>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_irphases_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_import_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqImport_beq___boxed" / 2;
 }
 /// `Lean.instBEqImport`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqImport")]
 pub fn lean_inst_beq_import() -> lean_types::init::prelude::BEq<lean_types::lean::setup::Import> {
     <lean_types::init::prelude::BEq<lean_types::lean::setup::Import> as lean_types::init::prelude::BEqApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_import_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_import_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonImport_fromJson" / 1;
 }
 /// `Lean.instFromJsonImport`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonImport")]
 pub fn lean_inst_from_json_import() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::Import> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::Import> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_import_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_inst_hashable_import_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableImport_hash___boxed" / 1;
 }
 /// `Lean.instHashableImport`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableImport")]
 pub fn lean_inst_hashable_import() -> lean_types::init::prelude::Hashable<lean_types::lean::setup::Import> {
     <lean_types::init::prelude::Hashable<lean_types::lean::setup::Import> as lean_types::init::prelude::HashableApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_import_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_import_closure() -> lean_obj::closure::Closure = "l_Lean_instReprImport_repr___boxed" / 2;
 }
 /// `Lean.instReprImport`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprImport")]
 pub fn lean_inst_repr_import() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::Import> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::Import> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_import_closure()))
@@ -67,20 +73,24 @@ lean_obj::import! {
     pap fn lean_inst_to_json_import_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonImport_toJson" / 1;
 }
 /// `Lean.instToJsonImport`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonImport")]
 pub fn lean_inst_to_json_import() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Import> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Import> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::Import>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_import_closure()))
 }
 /// `Lean.instInhabitedImportArtifacts.default`.
+#[lean_obj::lean_export("Lean.instInhabitedImportArtifacts.default")]
 pub fn lean_inst_inhabited_import_artifacts_default() -> lean_types::lean::setup::ImportArtifacts {
     <lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedImportArtifacts`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedImportArtifacts")]
 pub fn lean_inst_inhabited_import_artifacts() -> lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::setup::ImportArtifacts>>::mk(
         <lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value())
 }
 /// `Lean.instReprImportArtifacts.repr`.
+#[lean_obj::lean_export("Lean.instReprImportArtifacts.repr", boxed, red_arg(x0))]
 pub fn lean_inst_repr_import_artifacts_repr(x: lean_types::lean::setup::ImportArtifacts,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -90,6 +100,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_import_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instReprImportArtifacts_repr___boxed" / 2;
 }
 /// `Lean.instReprImportArtifacts`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprImportArtifacts")]
 pub fn lean_inst_repr_import_artifacts() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::ImportArtifacts> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::ImportArtifacts> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ImportArtifacts>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_import_artifacts_closure()))
@@ -99,6 +110,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_module_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonModuleArtifacts_fromJson" / 1;
 }
 /// `Lean.instFromJsonModuleArtifacts`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonModuleArtifacts")]
 pub fn lean_inst_from_json_module_artifacts() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleArtifacts> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleArtifacts> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::setup::ModuleArtifacts>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_module_artifacts_closure()))
@@ -108,6 +120,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_module_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instReprModuleArtifacts_repr___boxed" / 2;
 }
 /// `Lean.instReprModuleArtifacts`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprModuleArtifacts")]
 pub fn lean_inst_repr_module_artifacts() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleArtifacts> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleArtifacts> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ModuleArtifacts>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_module_artifacts_closure()))
@@ -117,6 +130,7 @@ lean_obj::import! {
     pap fn lean_inst_to_json_module_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonModuleArtifacts_toJson" / 1;
 }
 /// `Lean.instToJsonModuleArtifacts`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonModuleArtifacts")]
 pub fn lean_inst_to_json_module_artifacts() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleArtifacts> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleArtifacts> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::ModuleArtifacts>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_module_artifacts_closure()))
@@ -126,6 +140,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_module_header_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonModuleHeader_fromJson" / 1;
 }
 /// `Lean.instFromJsonModuleHeader`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonModuleHeader")]
 pub fn lean_inst_from_json_module_header() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleHeader> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleHeader> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::setup::ModuleHeader>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_module_header_closure()))
@@ -135,6 +150,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_module_header_closure() -> lean_obj::closure::Closure = "l_Lean_instReprModuleHeader_repr___boxed" / 2;
 }
 /// `Lean.instReprModuleHeader`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprModuleHeader")]
 pub fn lean_inst_repr_module_header() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleHeader> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleHeader> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ModuleHeader>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_module_header_closure()))
@@ -144,6 +160,7 @@ lean_obj::import! {
     pap fn lean_inst_to_json_module_header_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonModuleHeader_toJson" / 1;
 }
 /// `Lean.instToJsonModuleHeader`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonModuleHeader")]
 pub fn lean_inst_to_json_module_header() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleHeader> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleHeader> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::ModuleHeader>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_module_header_closure()))
@@ -153,6 +170,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_module_setup_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonModuleSetup_fromJson" / 1;
 }
 /// `Lean.instFromJsonModuleSetup`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonModuleSetup")]
 pub fn lean_inst_from_json_module_setup() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleSetup> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleSetup> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::setup::ModuleSetup>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_module_setup_closure()))
@@ -162,6 +180,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_module_setup_closure() -> lean_obj::closure::Closure = "l_Lean_instReprModuleSetup_repr___boxed" / 2;
 }
 /// `Lean.instReprModuleSetup`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprModuleSetup")]
 pub fn lean_inst_repr_module_setup() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleSetup> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleSetup> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ModuleSetup>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_module_setup_closure()))
@@ -171,6 +190,7 @@ lean_obj::import! {
     pap fn lean_inst_to_json_module_setup_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonModuleSetup_toJson" / 1;
 }
 /// `Lean.instToJsonModuleSetup`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonModuleSetup")]
 pub fn lean_inst_to_json_module_setup() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleSetup> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleSetup> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::ModuleSetup>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_module_setup_closure()))
@@ -180,6 +200,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_plugin_closure() -> lean_obj::closure::Closure = "l_Lean_instReprPlugin_repr___boxed" / 2;
 }
 /// `Lean.instReprPlugin`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprPlugin")]
 pub fn lean_inst_repr_plugin() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::Plugin> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::Plugin> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::Plugin>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_plugin_closure()))
@@ -189,11 +210,16 @@ lean_obj::import! {
     pap fn lean_inst_to_json_plugin_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPlugin_toJson" / 1;
 }
 /// `Lean.instToJsonPlugin`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonPlugin")]
 pub fn lean_inst_to_json_plugin() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Plugin> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::Plugin> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::Plugin>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_plugin_closure()))
 }
 /// `Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -221,6 +247,10 @@ pub fn array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_s
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_1_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -243,6 +273,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_import_
         "a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -269,6 +303,10 @@ pub fn std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -295,6 +333,10 @@ pub fn list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_ins
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2.spec_4",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2_spec_4<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

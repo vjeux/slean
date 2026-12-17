@@ -60,6 +60,7 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.isMatchValue", boxed)]
     pub fn is_match_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_match_value(m, &e)
     }

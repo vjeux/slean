@@ -419,6 +419,7 @@ fn replace_go(m: &mut CompilerM<'_>, ctx: &FxHashMap<FKey, Name>, code: &Code) -
 
 /// `Lean.Compiler.LCNF.Decl.findJoinPoints` (`findJoinPoints?` with the declaration itself for
 /// `none`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.findJoinPoints", boxed)]
 pub fn decl_find_join_points(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut f = Find {
         definition_depth: 0,
@@ -770,6 +771,7 @@ enum SpinePending {
 }
 
 /// `Lean.Compiler.LCNF.Decl.extendJoinPointContext` (`JoinPointContextExtender.extend`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.extendJoinPointContext", boxed)]
 pub fn decl_extend_join_point_context(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut s = Extend {
         current_jp: None,
@@ -1067,6 +1069,7 @@ fn reduce_go(m: &mut CompilerM<'_>, a: &FxHashMap<FKey, FVarSubst>, code: &Code)
 }
 
 /// `Lean.Compiler.LCNF.Decl.commonJoinPointArgs` (`JoinPointCommonArgs.reduce`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.commonJoinPointArgs", boxed)]
 pub fn decl_common_join_point_args(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut an = Analysis {
         jp_scopes: FxHashMap::default(),
@@ -1090,6 +1093,7 @@ lean_obj::import! {
 
 /// `commonJoinPointArgs : Pass := .mkPerDeclaration `commonJoinPointArgs .mono
 /// Decl.commonJoinPointArgs`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.commonJoinPointArgs")]
 pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
@@ -1109,6 +1113,7 @@ pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manage
 /// ≠ .base := by simp)` parameter. `simp` is `syntax (name := simp) "simp" optConfig (discharger)?
 /// (&" only")? (" [" … "]")? (location)? : tactic` (Init/Tactics.lean): with no options, an empty
 /// `optConfig` and four absent optionals (empty null nodes).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.extendJoinPointContext._auto_1")]
 pub fn simp_auto() -> lean_types::init::prelude::Syntax {
     use crate::compiler::lcnf::basic::{auto_kind, auto_tactic_seq};
     use lean_obj::{LArray, LString};
@@ -1160,6 +1165,7 @@ pub mod entries {
     }
 
     /// `findJoinPoints occurrence`: `.mkPerDeclaration `findJoinPoints .base Decl.findJoinPoints`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.findJoinPoints")]
     pub fn find_join_points(occurrence: Nat) -> Pass {
         crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
             crate::compiler::closed!(Name, name1("findJoinPoints")),
@@ -1173,6 +1179,7 @@ pub mod entries {
 
     /// `extendJoinPointContext occurrence phase _`: `phase.withPurityCheck .pure fun h =>
     /// .mkPerDeclaration `extendJoinPointContext phase (h ▸ Decl.extendJoinPointContext) occurrence`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.extendJoinPointContext", erased = [2], boxed, red_arg(x0, x1), red_arg_boxed, repr(x1 = u8))]
     pub fn extend_join_point_context(
         occurrence: Nat,
         phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
@@ -1199,6 +1206,7 @@ pub mod entries {
     }
 
     /// `extendJoinPointContext._lam_0 phase declFn occurrence _`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.extendJoinPointContext._redArg._lam_0", erased = [3], boxed)]
     pub fn extend_lam_0(
         phase: u8,
         decl_fn: lean_obj::Obj,
@@ -1214,11 +1222,13 @@ pub mod entries {
     }
 
     /// `JoinPointContextExtender.extend decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.extend", boxed)]
     pub fn extend(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         decl_extend_join_point_context(m, decl)
     }
 
     /// `JoinPointCommonArgs.reduce decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointCommonArgs.reduce", boxed)]
     pub fn reduce(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         decl_common_join_point_args(m, decl)
     }
@@ -1257,6 +1267,7 @@ pub mod finder_entries {
     }
 
     /// `findCandidate? fvarId`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.findCandidate?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn find_candidate_q(
         f: &mut JpFindM<'_>,
         fvar_id: FVarId,
@@ -1267,6 +1278,7 @@ pub mod finder_entries {
     }
 
     /// `modifyCandidates f`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.modifyCandidates", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn modify_candidates(f: &mut JpFindM<'_>, g: Obj) -> Res<()> {
         let c = candidates(f);
         let c = Candidates::from_obj(Closure::cast_ref(&g).apply1(c.into_obj()));
@@ -1302,6 +1314,7 @@ pub mod finder_entries {
     }
 
     /// `addCandidate fvarId arity`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.addCandidate", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn add_candidate(f: &mut JpFindM<'_>, fvar_id: FVarId, arity: Nat) -> Res<()> {
         let c = candidates(f).insert(fvar_id, CandidateInfo::mk(arity, HashSetExt::empty()));
         set_candidates(f, c);
@@ -1310,6 +1323,7 @@ pub mod finder_entries {
 
     /// `addDependency src target`: `src` joins `target`'s associated candidates (if `target` is
     /// one).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.addDependency", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn add_dependency(f: &mut JpFindM<'_>, src: FVarId, target: FVarId) -> Res<()> {
         let c = candidates(f);
         let Some(info) = c.get(&target).cloned() else {
@@ -1330,6 +1344,7 @@ pub mod finder_entries {
     }
 
     /// `withFnBody decl x`: one definition deeper, inside `decl`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.withFnBody", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_fn_body(f: &mut JpFindM<'_>, decl: &FunDecl, x: Obj) -> Res<Obj> {
         let ctx = f.ctx().clone();
         let depth = Nat::add(ctx.definition_depth(), &Nat::from_u64(1));
@@ -1352,6 +1367,7 @@ pub mod finder_entries {
     }
 
     /// `find.go code`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.find.go", owned_slots = [0], boxed)]
     pub fn find_go(f: &mut JpFindM<'_>, code: Code) -> Res<()> {
         match code.view() {
             CodeView::Let { decl, k } => {
@@ -1452,26 +1468,40 @@ pub mod finder_entries {
     }
 
     /// `eraseCandidate fvarId` (the export: borrowed).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.eraseCandidate",
+        boxed
+    )]
     pub fn erase_candidate_entry(f: &mut JpFindM<'_>, fvar_id: &FVarId) -> Res<()> {
         erase_candidate(f, fvar_id.clone())
     }
 
     /// `removeCandidatesInArg a` (the export: owned).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInArg",
+        boxed
+    )]
     pub fn remove_candidates_in_arg_entry(f: &mut JpFindM<'_>, a: Arg) -> Res<()> {
         remove_candidates_in_arg(f, &a)
     }
 
     /// `removeCandidatesInLetValue e` (the export: owned).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInLetValue",
+        boxed
+    )]
     pub fn remove_candidates_in_let_value_entry(f: &mut JpFindM<'_>, e: LetValue) -> Res<()> {
         remove_candidates_in_let_value(f, &e)
     }
 
     /// `withFnDefined decl x` (the export: owned).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.withFnDefined", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_fn_defined_entry(f: &mut JpFindM<'_>, decl: FunDecl, x: Obj) -> Res<Obj> {
         with_fn_defined(f, &decl, x)
     }
 
     /// `find decl`: the candidates, from an empty context and state.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointFinder.find", boxed)]
     pub fn find(m: &mut CompilerM<'_>, decl: Decl) -> Res<FindState> {
         use lean_obj::monad::MonadHandle as _;
         let ctx = FindCtx::mk(
@@ -1496,6 +1526,7 @@ pub mod finder_entries {
     }
 
     /// `replace decl state`: candidates become join points (fresh names, in the map's order).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointFinder.replace", boxed)]
     pub fn replace(m: &mut CompilerM<'_>, decl: Decl, state: &FindState) -> Res<Decl> {
         let names: Vec<FVarId> = state.candidates().fold(Vec::new(), |mut acc, k, _| {
             acc.push(k.clone());
@@ -1510,6 +1541,10 @@ pub mod finder_entries {
     }
 
     /// `replace.go code`: this module's walk over the reader's map.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.replace.go",
+        boxed
+    )]
     pub fn replace_go_entry(r: &mut JpReplaceM<'_>, code: Code) -> Res<Code> {
         let ctx: FxHashMap<FKey, Name> = r.ctx().fold(FxHashMap::default(), |mut acc, k, v| {
             acc.insert(FKey(k.clone()), v.clone());
@@ -1519,6 +1554,7 @@ pub mod finder_entries {
     }
 
     /// `Decl.findJoinPoints? decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.findJoinPoints?", boxed)]
     pub fn decl_find_join_points_q(
         m: &mut CompilerM<'_>,
         decl: Decl,
@@ -1634,6 +1670,7 @@ pub mod extender_entries {
     }
 
     /// `replaceFVar fvar`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.replaceFVar", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn replace_fvar(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<FVarId> {
         let ctx = e.ctx().clone();
         if ctx.candidates().contains(fcmp, &fvar) {
@@ -1689,11 +1726,13 @@ pub mod extender_entries {
     }
 
     /// `withNewCandidate fvar x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidate", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_candidate(e: &mut JpExtendM<'_>, fvar: FVarId, x: Obj) -> Res<Obj> {
         new_candidate(e, &fvar, |e| run(e, &x))
     }
 
     /// `withNewCandidates fvars x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.withNewCandidates", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_candidates(e: &mut JpExtendM<'_>, fvars: &LArray<FVarId>, x: Obj) -> Res<Obj> {
         let v: Vec<FVarId> = fvars.iter().cloned().collect();
         new_candidates(e, &v, |e| run(e, &x))
@@ -1723,6 +1762,10 @@ pub mod extender_entries {
     }
 
     /// `extendByIfNecessary fvar` (the export: the variable owned).
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.JoinPointContextExtender.extendByIfNecessary",
+        boxed
+    )]
     pub fn extend_by_if_necessary_entry(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<()> {
         extend_by_if_necessary(e, &fvar)
     }
@@ -1743,6 +1786,10 @@ pub mod extender_entries {
     }
 
     /// `mergeJpContextIfNecessary jp` (the export).
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.JoinPointContextExtender.mergeJpContextIfNecessary",
+        boxed
+    )]
     pub fn merge_jp_context_if_necessary_entry(e: &mut JpExtendM<'_>, jp: &FVarId) -> Res<()> {
         merge_jp_context_if_necessary(e, jp)
     }
@@ -1787,6 +1834,7 @@ pub mod extender_entries {
     }
 
     /// `withNewFunScope x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.withNewFunScope", erased = [0], boxed, red_arg(x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_new_fun_scope(e: &mut JpExtendM<'_>, x: Obj) -> Res<Obj> {
         fun_scope(e, |e| run(e, &x))
     }
@@ -1797,22 +1845,32 @@ pub mod extender_entries {
     }
 
     /// `withNewJpScope decl x` (the export: owned).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.withNewJpScope", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_jp_scope_entry(e: &mut JpExtendM<'_>, decl: FunDecl, x: Obj) -> Res<Obj> {
         with_new_jp_scope(e, &decl, x)
     }
 
     /// `withNewAltScope alt x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointContextExtender.withNewAltScope", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_alt_scope(e: &mut JpExtendM<'_>, alt: &Alt, x: Obj) -> Res<Obj> {
         alt_scope(e, alt, |e| run(e, &x))
     }
 
     /// `extend.goFVar fvar`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointContextExtender.extend.goFVar",
+        boxed
+    )]
     pub fn go_fvar(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<FVarId> {
         extend_by_if_necessary(e, &fvar)?;
         replace_fvar(e, fvar)
     }
 
     /// `extend.go code`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointContextExtender.extend.go",
+        boxed
+    )]
     pub fn go(e: &mut JpExtendM<'_>, code: Code) -> Res<Code> {
         match code.view() {
             CodeView::Let { decl, k } => {
@@ -1969,6 +2027,7 @@ pub mod common_args_entries {
     }
 
     /// `isInJpScope jp var`: `jpScopes.get! jp |>.contains var`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_in_jp_scope(a: &mut JpReduceAnalysisM<'_>, jp: &FVarId, var: &FVarId) -> Res<bool> {
         let scopes = Scopes::cast_ref(a.ctx().jp_scopes());
         Ok(match scopes.get(fcmp, jp) {
@@ -1996,11 +2055,16 @@ pub mod common_args_entries {
     }
 
     /// `reduce.goAnalyzeFunDecl fn` (the export: owned).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointCommonArgs.reduce.goAnalyzeFunDecl",
+        boxed
+    )]
     pub fn go_analyze_fun_decl_entry(a: &mut JpReduceAnalysisM<'_>, decl: FunDecl) -> Res<()> {
         go_analyze_fun_decl(a, &decl)
     }
 
     /// `reduce.goAnalyze code`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointCommonArgs.reduce.goAnalyze", owned_slots = [0], boxed)]
     pub fn go_analyze(a: &mut JpReduceAnalysisM<'_>, code: Code) -> Res<()> {
         match code.view() {
             CodeView::Let { decl, k } => {
@@ -2088,6 +2152,10 @@ pub mod common_args_entries {
     }
 
     /// `reduce.goReduce code`: this module's walk over the reader's analysis.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointCommonArgs.reduce.goReduce",
+        boxed
+    )]
     pub fn go_reduce(r: &mut JpReduceActionM<'_>, code: Code) -> Res<Code> {
         let args = JmpArgs::cast_ref(r.ctx().jp_jmp_args());
         let map: FxHashMap<FKey, FVarSubst> = args.foldl(FxHashMap::default(), |mut acc, k, v| {

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_beq_error_code_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instBEqErrorCode_beq___boxed" / 2;
 }
 /// `Lean.JsonRpc.instBEqErrorCode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqErrorCode")]
 pub fn lean_json_rpc_inst_beq_error_code() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_beq_error_code_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_from_json_message_direction_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson" / 1;
 }
 /// `Lean.JsonRpc.instFromJsonMessageDirection`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonMessageDirection")]
 pub fn lean_json_rpc_inst_from_json_message_direction() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_from_json_message_direction_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_to_json_message_direction_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed" / 1;
 }
 /// `Lean.JsonRpc.instToJsonMessageDirection`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instToJsonMessageDirection")]
 pub fn lean_json_rpc_inst_to_json_message_direction() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_to_json_message_direction_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_from_json_message_kind_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonMessageKind_fromJson" / 1;
 }
 /// `Lean.JsonRpc.instFromJsonMessageKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instFromJsonMessageKind")]
 pub fn lean_json_rpc_inst_from_json_message_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_from_json_message_kind_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_to_json_message_kind_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonMessageKind_toJson___boxed" / 1;
 }
 /// `Lean.JsonRpc.instToJsonMessageKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instToJsonMessageKind")]
 pub fn lean_json_rpc_inst_to_json_message_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::data::json_rpc::MessageKind>>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_to_json_message_kind_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_beq_request_id_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instBEqRequestID_beq___boxed" / 2;
 }
 /// `Lean.JsonRpc.instBEqRequestID`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqRequestID")]
 pub fn lean_json_rpc_inst_beq_request_id() -> lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::RequestID> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::json_rpc::RequestID> as lean_types::init::prelude::BEqApi<lean_types::lean::data::json_rpc::RequestID>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_beq_request_id_closure()))
@@ -67,11 +73,13 @@ lean_obj::import! {
     pap fn lean_json_rpc_inst_hashable_request_id_closure() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instHashableRequestID_hash___boxed" / 1;
 }
 /// `Lean.JsonRpc.instHashableRequestID`: the closure over its one method.
+#[lean_obj::lean_export("Lean.JsonRpc.instHashableRequestID")]
 pub fn lean_json_rpc_inst_hashable_request_id() -> lean_types::init::prelude::Hashable<lean_types::lean::data::json_rpc::RequestID> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::json_rpc::RequestID> as lean_types::init::prelude::HashableApi<lean_types::lean::data::json_rpc::RequestID>>::mk(
         lean_obj::Value::into_obj(lean_json_rpc_inst_hashable_request_id_closure()))
 }
 /// `Lean.JsonRpc.instInhabitedNotification`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedNotification", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_notification<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -80,6 +88,7 @@ pub fn lean_json_rpc_inst_inhabited_notification<A2: lean_obj::Value>(x_2: A2) -
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedNotification.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedNotification.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_notification_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -88,6 +97,7 @@ pub fn lean_json_rpc_inst_inhabited_notification_default<A2: lean_obj::Value>(x_
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedRequest`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedRequest", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -98,6 +108,7 @@ pub fn lean_json_rpc_inst_inhabited_request<A2: lean_obj::Value>(x_2: A2) -> lea
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedRequest.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedRequest.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_request_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -108,6 +119,7 @@ pub fn lean_json_rpc_inst_inhabited_request_default<A2: lean_obj::Value>(x_2: A2
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedResponse`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponse", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -116,6 +128,7 @@ pub fn lean_json_rpc_inst_inhabited_response<A2: lean_obj::Value>(x_2: A2) -> le
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedResponse.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponse.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_inhabited_response_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -124,16 +137,19 @@ pub fn lean_json_rpc_inst_inhabited_response_default<A2: lean_obj::Value>(x_2: A
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedResponseError`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_json_rpc_inst_inhabited_response_error() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.JsonRpc.instInhabitedResponseError.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_json_rpc_inst_inhabited_response_error_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.JsonRpc.instBEqNotification`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqNotification", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_beq_notification<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_jsonrpc_instbeqnotification_beq_boxed_2(
@@ -141,6 +157,7 @@ pub fn lean_json_rpc_inst_beq_notification<A2: lean_obj::Value>(x_2: A2) -> lean
     x_3
 }
 /// `Lean.JsonRpc.instBEqRequest`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqRequest", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_beq_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_jsonrpc_instbeqrequest_beq_boxed_2(lean_obj::Obj::boxed(
@@ -148,6 +165,7 @@ pub fn lean_json_rpc_inst_beq_request<A2: lean_obj::Value>(x_2: A2) -> lean_obj:
     x_3
 }
 /// `Lean.JsonRpc.instBEqResponse`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqResponse", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_beq_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_jsonrpc_instbeqresponse_beq_boxed_2(
@@ -155,6 +173,7 @@ pub fn lean_json_rpc_inst_beq_response<A2: lean_obj::Value>(x_2: A2) -> lean_obj
     x_3
 }
 /// `Lean.JsonRpc.instBEqResponseError`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instBEqResponseError", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_json_rpc_inst_beq_response_error<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_jsonrpc_instbeqresponseerror_beq_boxed_2(
@@ -162,10 +181,12 @@ pub fn lean_json_rpc_inst_beq_response_error<A2: lean_obj::Value>(x_2: A2) -> le
     x_3
 }
 /// `Lean.JsonRpc.instOrdRequestID`, from its IR.
+#[lean_obj::lean_export("Lean.JsonRpc.instOrdRequestID")]
 pub fn lean_json_rpc_inst_ord_request_id() -> lean_obj::Obj {
     K_L_LEAN_JSONRPC_INSTORDREQUESTID.get().clone()
 }
 /// `Lean.JsonRpc.instOrdRequestID.ord`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.JsonRpc.instOrdRequestID.ord", boxed, ret_repr = u8, types(x0 = "lean_types::lean::data::json_rpc::RequestID", x1 = "lean_types::lean::data::json_rpc::RequestID"))]
 pub fn lean_json_rpc_inst_ord_request_id_ord<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> u8 {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);

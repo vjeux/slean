@@ -22,30 +22,36 @@ fn user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
 }
 /// `Ipc.stdin`: the server's input as a stream.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.stdin", io, boxed)]
 pub fn stdin(child: &Child) -> IoResult<Stream> {
     Ok(slean_init::system::init::system::io::of_handle(
         child.stdin().clone(),
     ))
 }
 /// `Ipc.stdout`: the server's output as a stream.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.stdout", io, boxed)]
 pub fn stdout(child: &Child) -> IoResult<Stream> {
     Ok(slean_init::system::init::system::io::of_handle(
         child.stdout().clone(),
     ))
 }
 /// `Ipc.writeRequest r`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.writeRequest", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_request(inst: ToJson<Obj>, r: Request<Obj>, child: &Child) -> IoResult<Obj> {
     write_lsp_request(inst, stdin(child)?, r)
 }
 /// `Ipc.writeNotification n`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.writeNotification", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_notification(inst: ToJson<Obj>, n: Notification<Obj>, child: &Child) -> IoResult<Obj> {
     write_lsp_notification(inst, stdin(child)?, n)
 }
 /// `Ipc.readMessage`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.readMessage", io, boxed)]
 pub fn read_message(child: &Child) -> IoResult<lean_types::lean::data::json_rpc::Message> {
     read_lsp_message(stdout(child)?)
 }
 /// `Ipc.readRequestAs expectedMethod α`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.readRequestAs", erased = [1], io, boxed, red_arg(x0, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn read_request_as(
     expected_method: LString,
     inst: FromJson<Obj>,
@@ -71,6 +77,7 @@ fn compress(j: &Json) -> String {
 }
 /// `Ipc.readResponseAs expectedID α`: the response, skipping notifications and requests from the
 /// server in between.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.readResponseAs", erased = [1], io, boxed, red_arg(x0, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn read_response_as(
     expected_id: RequestID,
     inst: FromJson<Obj>,
@@ -122,6 +129,7 @@ pub fn read_response_as(
     }
 }
 /// `Ipc.waitForExit`: the server's exit code.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.waitForExit", io, boxed)]
 pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
     lean_types::externs::init::system::io::child_wait(
         crate::lean_globals::lean::data::lsp::ipc::IPC_STDIO_CONFIG.get(),
@@ -140,6 +148,7 @@ fn shutdown_panic(msg: LString, _child: &Child) -> Result<Obj, IoError> {
 
 /// `Ipc.shutdown requestNo`: the `shutdown` request, then `exit` once its response arrives (other
 /// messages in between are ignored; a response with a non-null result fails `assert!`).
+#[lean_obj::lean_export("Lean.Lsp.Ipc.shutdown", io, boxed, types(ret = "()"))]
 pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     let request_no = &request_no;
     let h_in = stdout(child)?;
@@ -276,6 +285,7 @@ fn string_set_insert(s: TreeSet<LString>, k: LString) -> TreeSet<LString> {
 
 /// `Ipc.collectDiagnostics waitForDiagnosticsId target version`: the accumulated diagnostics of
 /// the document's version, once the server answers `textDocument/waitForDiagnostics`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.collectDiagnostics", io, boxed)]
 pub fn collect_diagnostics(
     wait_for_diagnostics_id: RequestID,
     target: LString,
@@ -297,6 +307,11 @@ pub fn collect_diagnostics(
 
 /// `Ipc.collectDiagnostics.loop accumulated?` (private): messages read until the response,
 /// `publishDiagnostics` notifications merged in.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.collectDiagnostics.loop",
+    io,
+    boxed
+)]
 pub fn collect_diagnostics_loop(
     wait_for_diagnostics_id: &RequestID,
     accumulated: LOpt<PublishDiagnosticsParams>,
@@ -386,6 +401,7 @@ fn wait_for_i_leans_response(id_: &RequestID, child: &Child) -> IoResult<Obj> {
 }
 
 /// `Ipc.waitForILeans waitForILeansId target version`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.waitForILeans", io, boxed, types(ret = "()"))]
 pub fn wait_for_i_leans(
     wait_for_i_leans_id: RequestID,
     target: LString,
@@ -406,6 +422,7 @@ pub fn wait_for_i_leans(
 }
 
 /// `Ipc.waitForWatchdogILeans waitForILeansId`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.waitForWatchdogILeans", io, boxed, types(ret = "()"))]
 pub fn wait_for_watchdog_i_leans(wait_for_i_leans_id: RequestID, child: &Child) -> IoResult<Obj> {
     write_typed_request(
         crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS_PARAMS
@@ -455,6 +472,7 @@ fn prepare_call_hierarchy(
 }
 
 /// `Ipc.expandIncomingCallHierarchy requestNo uri pos`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.expandIncomingCallHierarchy", io, boxed)]
 pub fn expand_incoming_call_hierarchy(
     request_no: Nat,
     uri: LString,
@@ -482,6 +500,11 @@ pub fn expand_incoming_call_hierarchy(
 }
 
 /// `Ipc.expandIncomingCallHierarchy.go requestNo item fromRanges visited` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandIncomingCallHierarchy.go",
+    io,
+    boxed
+)]
 pub fn expand_incoming_call_hierarchy_go(
     request_no: Nat,
     item: CallHierarchyItem,
@@ -537,6 +560,7 @@ pub fn expand_incoming_call_hierarchy_go(
 }
 
 /// `Ipc.expandOutgoingCallHierarchy requestNo uri pos`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.expandOutgoingCallHierarchy", io, boxed)]
 pub fn expand_outgoing_call_hierarchy(
     request_no: Nat,
     uri: LString,
@@ -564,6 +588,11 @@ pub fn expand_outgoing_call_hierarchy(
 }
 
 /// `Ipc.expandOutgoingCallHierarchy.go requestNo item fromRanges visited` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandOutgoingCallHierarchy.go",
+    io,
+    boxed
+)]
 pub fn expand_outgoing_call_hierarchy_go(
     request_no: Nat,
     item: CallHierarchyItem,
@@ -724,6 +753,11 @@ fn imported_by_params(m: LeanModule) -> Obj {
 }
 
 /// `Ipc.expandModuleHierarchyImports.go requestNo item visited` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandModuleHierarchyImports.go",
+    io,
+    boxed
+)]
 pub fn expand_module_hierarchy_imports_go(
     request_no: Nat,
     item: LeanImport,
@@ -745,6 +779,11 @@ pub fn expand_module_hierarchy_imports_go(
 }
 
 /// `Ipc.expandModuleHierarchyImportedBy.go requestNo item visited` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Ipc.0.Lean.Lsp.Ipc.expandModuleHierarchyImportedBy.go",
+    io,
+    boxed
+)]
 pub fn expand_module_hierarchy_imported_by_go(
     request_no: Nat,
     item: LeanImport,
@@ -766,6 +805,7 @@ pub fn expand_module_hierarchy_imported_by_go(
 }
 
 /// `Ipc.expandModuleHierarchyImports requestNo uri`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.expandModuleHierarchyImports", io, boxed)]
 pub fn expand_module_hierarchy_imports(
     request_no: Nat,
     uri: LString,
@@ -784,6 +824,7 @@ pub fn expand_module_hierarchy_imports(
 }
 
 /// `Ipc.expandModuleHierarchyImportedBy requestNo uri`.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.expandModuleHierarchyImportedBy", io, boxed)]
 pub fn expand_module_hierarchy_imported_by(
     request_no: Nat,
     uri: LString,
@@ -802,6 +843,7 @@ pub fn expand_module_hierarchy_imported_by(
 }
 
 /// `Ipc.runWith lean args test`: `test` run against a spawned `lean args` server.
+#[lean_obj::lean_export("Lean.Lsp.Ipc.runWith", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn run_with(lean: LString, args: LArray<LString>, test: Obj) -> IoResult<Obj> {
     use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi as _};
     let spawn_args = SpawnArgs::mk(

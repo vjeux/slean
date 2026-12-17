@@ -436,12 +436,20 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `findBRecOnLHS goal`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.findBRecOnLHS",
+    boxed
+)]
 pub fn entry_find_brec_on_lhs(m: &mut MetaM<'_>, goal: Expr) -> Res<lean_types::Prod<Expr, Expr>> {
     let (a, b) = find_brec_on_lhs(m, &goal)?;
     Ok(lean_types::Prod::new(a, b))
 }
 
 /// `deltaRHS? mvarId declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.deltaRHS?",
+    boxed
+)]
 pub fn entry_delta_rhs_q(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -453,11 +461,19 @@ pub fn entry_delta_rhs_q(
 }
 
 /// `mkProof declName type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof",
+    boxed
+)]
 pub fn entry_mk_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
     mk_proof(m, &decl_name, &ty)
 }
 
 /// `mkProof.goUnfold declName mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold",
+    boxed
+)]
 pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     go_unfold(m, &decl_name, &mvar_id)
 }
@@ -500,6 +516,7 @@ pub fn register_eqns_info(
 }
 
 /// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`.
+#[lean_obj::lean_export("Lean.Elab.Structural.registerEqnsInfo", boxed)]
 pub fn entry_register_eqns_info(
     m: &mut lean_types::monad::CoreM<'_>,
     pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -653,6 +670,10 @@ pub fn get_structural_rec_arg_pos_imp_q(
 }
 
 /// `getUnfoldFor? declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getUnfoldFor?",
+    boxed
+)]
 pub fn entry_get_unfold_for_q(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -663,6 +684,7 @@ pub fn entry_get_unfold_for_q(
 }
 
 /// `getStructuralRecArgPosImp? declName`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStructuralRecArgPosImp?", symbol = "lean_get_structural_rec_arg_pos", owned_slots = [0, 1], boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_get_structural_rec_arg_pos_imp_q(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,

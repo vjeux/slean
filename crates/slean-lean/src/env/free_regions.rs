@@ -20,6 +20,12 @@ pub use slean_kernel_lean::nbe_bridge::REGIONS_FREED;
 /// released before the first region is: its constant map may point into the regions. The
 /// unmapping is recorded first, so that the caches keeping objects past their call forget them
 /// rather than release them (`lean_containers::regions`, spec 003 FR17).
+#[lean_obj::lean_export(
+    "Lean.Environment.freeRegions",
+    symbol = "lean_environment_free_regions",
+    io,
+    boxed
+)]
 pub fn free_regions(env: LeanEnvironment) -> Result<(), IoError> {
     REGIONS_FREED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let regions = crate::env::environment::header(&env).regions().clone();

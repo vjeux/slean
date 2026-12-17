@@ -11,6 +11,9 @@ use lean_types::lean::expr::{Expr, ExprApi};
 static AND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["And"]));
 
 /// `andProj i n e`: the `i`th projection of `e`, a conjunction of `n` propositions.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.andProj"
+)]
 pub fn and_proj(i: Nat, n: Nat, e: Expr) -> Expr {
     let (Some(mut i), Some(mut n)) = (i.to_u64(), n.to_u64()) else {
         // Past `u64`, neither index reaches its base case before the expression runs out.
@@ -39,6 +42,7 @@ use lean_types::monad::MetaM;
 
 /// `mkIndPredBRecOnMotive recArgInfo value funType`: the `.brecOn` motive of one function,
 /// `fun indicesMajor => ∀ others, funType xs`.
+#[lean_obj::lean_export("Lean.Elab.Structural.mkIndPredBRecOnMotive", boxed)]
 pub fn mk_ind_pred_b_rec_on_motive(
     m: &mut MetaM<'_>,
     rec_arg_info: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
@@ -106,11 +110,13 @@ fn with_let_decl_ctx(
 
 /// `withFunTypes values k`: `k` with a `funTypeᵢ := fun xs => α` let variable per value
 /// `fun xs => (x : α)`.
+#[lean_obj::lean_export("Lean.Elab.Structural.withFunTypes", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn with_fun_types(m: &mut MetaM<'_>, values: LArray<Expr>, k: Obj) -> Result<Obj, Exception> {
     with_fun_types_go(m, values, k, Nat::from_u64(0), LArray::new())
 }
 
 /// `withFunTypes.go values k i res`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.withFunTypes.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_fun_types_go(
     m: &mut MetaM<'_>,
     values: LArray<Expr>,
@@ -200,6 +206,10 @@ fn nat_usize(n: &Nat) -> Option<usize> {
 /// `replaceIndPredRecApp recArgInfo ctx fidx positions e args`: the recursive application `e`
 /// (of the `fidx`th function, with arguments `args`) as the projection of the `below` hypothesis
 /// its recursive argument's motive maps to.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.replaceIndPredRecApp",
+    boxed
+)]
 pub fn replace_ind_pred_rec_app(
     m: &mut MetaM<'_>,
     rec_arg_info: &RecArgInfo,
@@ -626,6 +636,7 @@ fn replace_ind_pred_rec_apps(
 /// `mkIndPredBRecOnF recArgInfos positions recArgInfo value FType params`: the functional of the
 /// `.brecOn` application, over the indices and major premise, the `below` hypothesis and the
 /// other arguments, with the matchers' side effects to run.
+#[lean_obj::lean_export("Lean.Elab.Structural.mkIndPredBRecOnF", boxed)]
 pub fn mk_ind_pred_b_rec_on_f(
     m: &mut MetaM<'_>,
     rec_arg_infos: LArray<RecArgInfo>,

@@ -141,6 +141,7 @@ fn rewrite_using(
 }
 
 /// `rewrite thms e`: `e` rewritten by the first matching theorem, the fallback theorems last.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.rewrite", boxed)]
 pub fn rewrite(d: &mut DSimpM<'_>, thms: &Theorems, e: Expr) -> Res<DResult> {
     let mctx = meta(d).mctx();
     let cands = crate::sym::simp::discr_tree::get_match_with_extra(&mctx, &erase(thms.thms()), &e);
@@ -162,6 +163,7 @@ fn erase(
 }
 
 /// `rewriteWith thm e` (the compiled signature's argument forms).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.rewriteWith", boxed)]
 pub fn entry_rewrite_with(d: &mut DSimpM<'_>, thm: Theorem, e: Expr) -> Res<DResult> {
     rewrite_with(d, &thm, &e)
 }
@@ -266,6 +268,7 @@ pub fn decls_to_dsimproc(
 }
 
 /// `decls.add declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.add", boxed)]
 pub fn entry_decls_add(
     m: &mut lean_types::monad::MetaM<'_>,
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
@@ -275,6 +278,7 @@ pub fn entry_decls_add(
 }
 
 /// `Decls.ofNames declNames`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.ofNames", boxed)]
 pub fn entry_decls_of_names(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_names: &LArray<lean_types::init::prelude::Name>,
@@ -283,6 +287,7 @@ pub fn entry_decls_of_names(
 }
 
 /// `decls.toDSimproc e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.toDSimproc", boxed)]
 pub fn entry_decls_to_dsimproc(
     d: &mut DSimpM<'_>,
     decls: &lean_types::lean::meta::sym::d_simp::rewrite::Decls,

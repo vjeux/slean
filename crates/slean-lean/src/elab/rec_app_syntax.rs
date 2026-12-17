@@ -139,6 +139,7 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
 
 /// `mkRecAppWithSyntax e stx`: `e` under an `mdata` holding the detached syntax and, when it has
 /// one, its position (so that structurally equal calls from different places stay distinct).
+#[lean_obj::lean_export("Lean.mkRecAppWithSyntax")]
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
     // version-diff 4.35..4.36 (V4_36): v4.36 stores the syntax detached from the input string.
     let stx = detach_syntax(&stx);
@@ -173,16 +174,19 @@ pub fn get_rec_app_syntax(e: &Expr) -> Option<Syntax> {
 }
 
 /// `getRecAppSyntax?`'s entry, the result as a Lean `Option`.
+#[lean_obj::lean_export("Lean.getRecAppSyntax?", boxed)]
 pub fn get_rec_app_syntax_entry(e: &Expr) -> LOption<Syntax> {
     LOption::from_option(get_rec_app_syntax(e))
 }
 
 /// `MData.isRecApp d`.
+#[lean_obj::lean_export("Lean.MData.isRecApp", boxed)]
 pub fn mdata_is_rec_app(d: &KVMap) -> bool {
     kv_find(d, REC_APP_KEY.get()).is_some()
 }
 
 /// `hasRecAppSyntax e`: an `mdata` whose map has the key.
+#[lean_obj::lean_export("Lean.hasRecAppSyntax", boxed)]
 pub fn has_rec_app_syntax(e: &Expr) -> bool {
     match e.view() {
         ExprView::Mdata { data_0, .. } => mdata_is_rec_app(data_0),

@@ -378,6 +378,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRefine",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:67"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMRefine", boxed)]
     pub fn elab_m_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_refine(t, &stx)
@@ -389,11 +390,13 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMExists",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:83"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMExists", boxed)]
     pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_exists(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.patAsTerm", boxed)]
     pub fn pat_as_term(
         t: &mut TacticM<'_>,
         pat: MRefinePat,
@@ -407,6 +410,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mRefineCore", boxed)]
     pub fn m_refine_core(
         t: &mut TacticM<'_>,
         goal: MGoal,

@@ -150,6 +150,7 @@ fn fresh_fvar(g: &mut GoalM<'_>) -> Expr {
 }
 
 /// `PolyDerivation.getMultiplier d`: the product of the multipliers `k₁` of the chain's steps.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.getMultiplier", boxed)]
 pub fn get_multiplier(d: &PolyDerivation) -> Int {
     get_multiplier_go(d, Int::from_i64(1))
 }
@@ -173,6 +174,10 @@ pub fn get_multiplier_go(d: &PolyDerivation, acc: Int) -> Int {
 }
 
 /// The export of `getMultiplier.go` (the accumulator owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.PolyDerivation.getMultiplier.go",
+    boxed
+)]
 pub fn entry_get_multiplier_go(d: &PolyDerivation, acc: Int) -> Int {
     get_multiplier_go(d, acc)
 }
@@ -190,6 +195,10 @@ pub fn throw_no_nat_zero_divisors<T>(m: &mut RingM<'_>) -> Res<T> {
 }
 
 /// `getPolyConst p` (private): the constant of a constant polynomial.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getPolyConst",
+    boxed
+)]
 pub fn get_poly_const(m: &mut RingM<'_>, p: Poly) -> Res<Int> {
     match p.view() {
         PolyView::Num { k } => Ok(k.clone()),
@@ -207,11 +216,13 @@ pub fn get_poly_const(m: &mut RingM<'_>, p: Poly) -> Res<Int> {
 }
 
 /// `getContext` (private): the variable context's free variable.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getContext", monad = CommRingProofM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_context(pm: &mut PM<'_>) -> Res<Expr> {
     Ok(pm.ctx().ctx().clone())
 }
 
 /// `getSContext` (private): the semiring variable context's free variable.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getSContext", monad = CommRingProofM, boxed)]
 pub fn get_s_context(pm: &mut PM<'_>) -> Res<Expr> {
     match pm.ctx().sctx_q().get() {
         Some(s) => Ok(s.clone()),
@@ -354,26 +365,31 @@ fn declare(pm: &mut PM<'_>, d: Decls, a: &Obj) -> Res<Expr> {
 }
 
 /// `mkPolyDecl p` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkPolyDecl", monad = CommRingProofM, boxed)]
 pub fn mk_poly_decl(pm: &mut PM<'_>, p: Poly) -> Res<Expr> {
     declare(pm, Decls::Poly, p.as_obj())
 }
 
 /// `mkExprDecl e` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkExprDecl", monad = CommRingProofM, boxed)]
 pub fn mk_expr_decl(pm: &mut PM<'_>, e: RingExpr) -> Res<Expr> {
     declare(pm, Decls::Expr, e.as_obj())
 }
 
 /// `mkSExprDecl e` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkSExprDecl", monad = CommRingProofM, boxed)]
 pub fn mk_s_expr_decl(pm: &mut PM<'_>, e: RingExpr) -> Res<Expr> {
     declare(pm, Decls::SExpr, e.as_obj())
 }
 
 /// `mkMonDecl m` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkMonDecl", monad = CommRingProofM, boxed)]
 pub fn mk_mon_decl(pm: &mut PM<'_>, m: Mon) -> Res<Expr> {
     declare(pm, Decls::Mon, m.as_obj())
 }
 
 /// `mkStepBasicPrefix declName` (private): `declName ring.type ring.commRingInst ctx`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkStepBasicPrefix", monad = CommRingProofM, boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn mk_step_basic_prefix(pm: &mut PM<'_>, decl_name: Name) -> Res<Expr> {
     let ctx = get_context(pm)?;
     let ring = get_comm_ring(ring_of(pm))?;
@@ -398,6 +414,7 @@ fn nonzero_char_inst_q(pm: &mut PM<'_>) -> Res<Option<(Expr, Nat)>> {
 
 /// `mkStepPrefix declName declNameC` (private): the characteristic's variant of the step when
 /// the ring has a nonzero characteristic.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkStepPrefix", monad = CommRingProofM, boxed)]
 pub fn mk_step_prefix(pm: &mut PM<'_>, decl_name: Name, decl_name_c: Name) -> Res<Expr> {
     if let Some((char_inst, char)) = nonzero_char_inst_q(pm)? {
         let ctx = get_context(pm)?;
@@ -419,6 +436,10 @@ pub fn mk_step_prefix(pm: &mut PM<'_>, decl_name: Name, decl_name_c: Name) -> Re
 }
 
 /// `getSemiringIdOf` (private): the semiring the ring envelopes.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getSemiringIdOf",
+    boxed
+)]
 pub fn get_semiring_id_of(m: &mut RingM<'_>) -> Res<Nat> {
     match get_comm_ring(m)?.semiring_id_q().get() {
         Some(id) => Ok(id.clone()),
@@ -430,12 +451,17 @@ pub fn get_semiring_id_of(m: &mut RingM<'_>) -> Res<Nat> {
 }
 
 /// `getSemiringOf` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getSemiringOf",
+    boxed
+)]
 pub fn get_semiring_of(m: &mut RingM<'_>) -> Res<CommSemiring> {
     let id = get_semiring_id_of(m)?;
     semiring_m_run(m.inner_mut(), id, get_comm_semiring)
 }
 
 /// `mkSemiringPrefix declName` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkSemiringPrefix", monad = CommRingProofM, boxed)]
 pub fn mk_semiring_prefix(pm: &mut PM<'_>, decl_name: Name) -> Res<Expr> {
     let sctx = get_s_context(pm)?;
     let semiring = get_semiring_of(ring_of(pm))?;
@@ -447,6 +473,7 @@ pub fn mk_semiring_prefix(pm: &mut PM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkSemiringAddRightCancelPrefix declName` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkSemiringAddRightCancelPrefix", monad = CommRingProofM, boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn mk_semiring_add_right_cancel_prefix(pm: &mut PM<'_>, decl_name: Name) -> Res<Expr> {
     let sctx = get_s_context(pm)?;
     let semiring = get_semiring_of(ring_of(pm))?;
@@ -470,6 +497,7 @@ pub fn mk_semiring_add_right_cancel_prefix(pm: &mut PM<'_>, decl_name: Name) -> 
 }
 
 /// `EqCnstr.toExprProof c`: the stepwise certificate of `c`, cached by `c`'s address.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.toExprProof", monad = CommRingProofM, boxed)]
 pub fn to_expr_proof(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
     // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
@@ -647,6 +675,7 @@ pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly
 }
 
 /// The export of `derivToExprProof` (`Int × Poly × Expr`).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.derivToExprProof", monad = CommRingProofM, boxed)]
 pub fn entry_deriv_to_expr_proof(
     pm: &mut PM<'_>,
     d: PolyDerivation,
@@ -657,6 +686,7 @@ pub fn entry_deriv_to_expr_proof(
 
 /// `mkImpEqExprProof lhs rhs d` (private): from `d` deriving `k * (lhs - rhs) = 0`, a proof of
 /// `lhs = rhs`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkImpEqExprProof", monad = CommRingProofM, boxed)]
 pub fn mk_imp_eq_expr_proof(
     pm: &mut PM<'_>,
     lhs: RingExpr,
@@ -737,6 +767,7 @@ fn mk_let_of_map(
 /// `mkContext h` (private): the declarations of the ring's polynomials, monomials and
 /// expressions as `let`s over `h`, their variables renamed densely, and the variable context
 /// bound when used.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkContext", monad = CommRingProofM, boxed)]
 pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
@@ -818,6 +849,7 @@ fn vars_at(all: &PersistentArray<Expr>, xs: &LArray<Nat>) -> Res<LArray<Expr>> {
 }
 
 /// `mkSemiringContext h` (private): the semiring declarations as `let`s, as `mkContext`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkSemiringContext", monad = CommRingProofM, boxed)]
 pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
     let Some(sctx) = pm.ctx().sctx_q().get().cloned() else {
         return Ok(h);
@@ -869,6 +901,7 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
 }
 
 /// `toSContextExpr semiringId vars` (private): the semiring variable context.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.toSContextExpr", boxed, red_arg(x0 borrowed, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn to_s_context_expr(m: &mut RingM<'_>, semiring_id: &Nat, vars: LArray<Expr>) -> Res<Expr> {
     semiring_m_run(m.inner_mut(), semiring_id.clone(), |s| {
         to_s_context_expr_prime(&mut SemiringArith(s), &vars)
@@ -911,6 +944,7 @@ pub fn with_proof_context(
 }
 
 /// `EqCnstr.setUnsat c`: `c` is a nonzero constant: the goal closed by its contradiction.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.setUnsat", boxed)]
 pub fn eq_cnstr_set_unsat(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     let h = with_proof_context(m, |pm| {
         let ring = get_comm_ring(ring_of(pm))?;
@@ -945,6 +979,7 @@ pub fn eq_cnstr_set_unsat(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `DiseqCnstr.setUnsat c`: `c.d.p` is `0`: `lhs = rhs` contradicts the disequality.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.DiseqCnstr.setUnsat", boxed)]
 pub fn diseq_cnstr_set_unsat(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
     let h = with_proof_context(m, |pm| {
         let heq = mk_imp_eq_expr_proof(pm, c.rlhs().clone(), c.rrhs().clone(), c.d().clone())?;
@@ -964,6 +999,7 @@ pub fn diseq_cnstr_set_unsat(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
 }
 
 /// `propagateEq a b ra rb d`: the implied equality `a = b` (`d` derives `ra - rb = 0`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.propagateEq", boxed)]
 pub fn propagate_eq(
     m: &mut RingM<'_>,
     a: Expr,
@@ -999,6 +1035,7 @@ fn rename_all(vars: &PersistentArray<Expr>, es: &[&RingExpr]) -> Res<(LArray<Exp
 }
 
 /// `setSemiringDiseqUnsat a b sa sb`: `a ≠ b` while `sa` and `sb` normalize alike.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setSemiringDiseqUnsat", boxed)]
 pub fn set_semiring_diseq_unsat(
     s: &mut SemiringM<'_>,
     a: Expr,
@@ -1030,6 +1067,7 @@ pub fn set_semiring_diseq_unsat(
 }
 
 /// `setNonCommRingDiseqUnsat a b ra rb`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setNonCommRingDiseqUnsat", boxed)]
 pub fn set_non_comm_ring_diseq_unsat(
     n: &mut NonCommRingM<'_>,
     a: Expr,
@@ -1066,6 +1104,7 @@ pub fn set_non_comm_ring_diseq_unsat(
 }
 
 /// `setNonCommSemiringDiseqUnsat a b sa sb`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setNonCommSemiringDiseqUnsat", boxed)]
 pub fn set_non_comm_semiring_diseq_unsat(
     n: &mut NonCommSemiringM<'_>,
     a: Expr,
@@ -1093,6 +1132,10 @@ pub fn set_non_comm_semiring_diseq_unsat(
 }
 
 /// `norm vars lhs rhs lhs' rhs'` (private): the four terms over densely renamed variables.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.norm",
+    boxed
+)]
 pub fn norm(
     vars: &Obj,
     lhs: RingExpr,
@@ -1138,6 +1181,7 @@ fn expected(h: Expr, ty: Expr) -> Expr {
 
 /// `mkLeIffProof leInst ltInst isPreorderInst orderedRingInst lhs rhs lhs' rhs'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkLeIffProof", boxed)]
 pub fn mk_le_iff_proof(
     m: &mut RingM<'_>,
     le_inst: Expr,
@@ -1191,6 +1235,7 @@ pub fn mk_le_iff_proof(
 
 /// `mkLtIffProof leInst ltInst lawfulOrdLtInst isPreorderInst orderedRingInst lhs rhs lhs' rhs'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkLtIffProof", boxed)]
 pub fn mk_lt_iff_proof(
     m: &mut RingM<'_>,
     le_inst: Expr,
@@ -1256,6 +1301,7 @@ fn eq_fn(u: &Level, ty: &Expr) -> Expr {
 }
 
 /// `mkEqIffProof lhs rhs lhs' rhs'`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkEqIffProof", boxed)]
 pub fn mk_eq_iff_proof(
     m: &mut RingM<'_>,
     lhs: RingExpr,
@@ -1297,6 +1343,7 @@ pub fn mk_eq_iff_proof(
 }
 
 /// `mkTermEqProof e e'`: `e.denote ctx = e'.denote ctx` when both normalize alike.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkTermEqProof", boxed)]
 pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
@@ -1328,6 +1375,7 @@ pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Exp
 
 /// `mkNonCommLeIffProof leInst ltInst isPreorderInst orderedRingInst lhs rhs lhs' rhs'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkNonCommLeIffProof", boxed)]
 pub fn mk_non_comm_le_iff_proof(
     n: &mut NonCommRingM<'_>,
     le_inst: Expr,
@@ -1379,6 +1427,7 @@ pub fn mk_non_comm_le_iff_proof(
 /// `mkNonCommLtIffProof leInst ltInst lawfulOrdLtInst isPreorderInst orderedRingInst lhs rhs
 /// lhs' rhs'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkNonCommLtIffProof", boxed)]
 pub fn mk_non_comm_lt_iff_proof(
     n: &mut NonCommRingM<'_>,
     le_inst: Expr,
@@ -1430,6 +1479,7 @@ pub fn mk_non_comm_lt_iff_proof(
 }
 
 /// `mkNonCommEqIffProof lhs rhs lhs' rhs'`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkNonCommEqIffProof", boxed)]
 pub fn mk_non_comm_eq_iff_proof(
     n: &mut NonCommRingM<'_>,
     lhs: RingExpr,
@@ -1468,6 +1518,7 @@ pub fn mk_non_comm_eq_iff_proof(
 }
 
 /// `mkNonCommTermEqProof e e'`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkNonCommTermEqProof", boxed)]
 pub fn mk_non_comm_term_eq_proof(n: &mut NonCommRingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
     let ring = nc_get_ring(n)?;
     let vars = nc_get_ring_state(n)?.vars().clone();

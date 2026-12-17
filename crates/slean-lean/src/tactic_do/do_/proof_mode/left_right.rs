@@ -77,6 +77,7 @@ pub fn elab_m_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mLeftRightCore", boxed)]
     pub fn m_left_right_core(m: &mut MetaM<'_>, right: bool, mvar: MVarId) -> MetaResult<MVarId> {
         super::m_left_right_core(m, right, &mvar)
     }
@@ -86,6 +87,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMLeft",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/LeftRight.lean:31"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMLeft", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_left(t, stx)
     }
@@ -95,6 +97,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRight",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/LeftRight.lean:38"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMRight", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_right(t, stx)
     }

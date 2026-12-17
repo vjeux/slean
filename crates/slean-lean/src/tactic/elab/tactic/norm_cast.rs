@@ -870,6 +870,7 @@ pub mod exports {
         range = "209:29-224:31",
         selection = "209:33-209:44"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.elabModCast", boxed)]
     pub fn elab_mod_cast(
         t: &mut lean_types::monad::TermM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -885,6 +886,7 @@ pub mod exports {
         range = "269:54-274:31",
         selection = "269:58-269:69"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.elabAddElim", boxed)]
     pub fn elab_add_elim(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -893,6 +895,7 @@ pub mod exports {
         super::elab_add_elim(c, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.prove", boxed)]
     pub fn prove(
         sm: &mut lean_types::monad::MetaSimpM<'_>,
         e: Expr,
@@ -900,6 +903,7 @@ pub mod exports {
         crate::tactic::init_ports();
         Ok(lean_types::Option::from_option(super::prove(sm, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.upwardAndElim", boxed)]
     pub fn upward_and_elim(
         sm: &mut lean_types::monad::MetaSimpM<'_>,
         up: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
@@ -908,6 +912,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::upward_and_elim(sm, up, &e)
     }
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.derive", boxed)]
     pub fn derive(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -916,6 +921,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::derive(m, &e, &config)
     }
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.normCastTarget", boxed)]
     pub fn norm_cast_target(
         t: &mut lean_types::monad::TacticM<'_>,
         cfg: lean_types::init::meta_types::NormCastConfig,
@@ -923,6 +929,7 @@ pub mod exports {
         crate::tactic::init_ports();
         super::norm_cast_target(t, &cfg)
     }
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.normCastHyp", boxed)]
     pub fn norm_cast_hyp(
         t: &mut lean_types::monad::TacticM<'_>,
         cfg: lean_types::init::meta_types::NormCastConfig,
@@ -938,6 +945,7 @@ pub mod exports {
         range = "241:0-253:31",
         selection = "241:4-241:17"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.evalNormCast0", boxed)]
     pub fn eval_norm_cast0(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -952,6 +960,7 @@ pub mod exports {
         range = "256:0-258:41",
         selection = "256:4-256:20"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.evalConvNormCast", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_conv_norm_cast(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -966,6 +975,7 @@ pub mod exports {
         range = "261:0-266:78",
         selection = "261:4-261:16"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.evalPushCast", boxed)]
     pub fn eval_push_cast(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -974,6 +984,7 @@ pub mod exports {
         super::eval_push_cast(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.proveEqUsing", boxed)]
     pub fn prove_eq_using(
         m: &mut MetaM<'_>,
         s: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
@@ -986,6 +997,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.proveEqUsingDown", boxed)]
     pub fn prove_eq_using_down(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -997,11 +1009,13 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.mkCoe", boxed)]
     pub fn mk_coe(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::mk_coe(m, &e, &ty)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.isCoeOf?", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_coe_of_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<lean_types::Option<Expr>> {
         crate::tactic::init_ports();
         Ok(match super::is_coe_of(m, e)? {
@@ -1010,11 +1024,13 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.splittingProcedure", boxed)]
     pub fn splitting_procedure(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
         crate::tactic::init_ports();
         super::splitting_procedure(m, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.numeralToCoe", boxed)]
     pub fn numeral_to_coe(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
         crate::tactic::init_ports();
         super::numeral_to_coe(m, &e)
@@ -1034,7 +1050,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_initfn_closed_5_00_x40_lean_elab_tactic_normcast_1508164376_hygctx_hyg_2 "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_5._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2" = {
         s("Lean")
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig" = {
         let v2050_x_1 = boxed(0);
         let v2054_x_1 = s("Config");
         let v2054_x_2 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3();
@@ -1052,7 +1068,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3 "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_3" = {
         s("Simp")
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig")] pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig" = {
         let v2056_x_1 = boxed(0);
         let v2060_x_1 = s("NormCastConfig");
         let v2060_x_2 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3();

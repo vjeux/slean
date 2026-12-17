@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_term_inst_beq_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed" / 2;
 }
 /// `Lean.Elab.Term.instBEqPostponeBehavior`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Term.instBEqPostponeBehavior")]
 pub fn lean_elab_term_inst_beq_postpone_behavior() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>>>::mk(
         lean_obj::Value::into_obj(lean_elab_term_inst_beq_postpone_behavior_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_elab_term_inst_repr_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed" / 2;
 }
 /// `Lean.Elab.Term.instReprPostponeBehavior`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.Term.instReprPostponeBehavior")]
 pub fn lean_elab_term_inst_repr_postpone_behavior() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>>>::mk(
         lean_obj::Value::into_obj(lean_elab_term_inst_repr_postpone_behavior_closure()))

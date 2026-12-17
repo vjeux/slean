@@ -65,6 +65,7 @@ fn is_projection_fn(env: LeanEnvironment, decl_name: &Name) -> bool {
 }
 
 /// `Lean.Server.Completion.getCompletionKindForDecl constInfo` (MetaM).
+#[lean_obj::lean_export("Lean.Server.Completion.getCompletionKindForDecl", boxed, ret_repr = u8)]
 pub fn get_completion_kind_for_decl(
     m: &mut MetaM<'_>,
     const_info: &ConstantInfo,
@@ -108,6 +109,7 @@ pub fn get_completion_kind_for_decl(
 }
 
 /// `Lean.Server.Completion.getCompletionTagsForDecl declName` (MetaM).
+#[lean_obj::lean_export("Lean.Server.Completion.getCompletionTagsForDecl", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
 pub fn get_completion_tags_for_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -128,6 +130,7 @@ fn pure_meta(x: Obj) -> Obj {
 
 /// `Lean.Server.Completion.getEligibleHeaderDecls env` (MetaM): the header's declarations
 /// completion may offer, computed once.
+#[lean_obj::lean_export("Lean.Server.Completion.getEligibleHeaderDecls", boxed)]
 pub fn get_eligible_header_decls(
     m: &mut MetaM<'_>,
     env: LeanEnvironment,
@@ -171,6 +174,7 @@ pub fn get_eligible_header_decls(
 }
 
 /// `Lean.Server.Completion.allowCompletion eligibleHeaderDecls env declName`.
+#[lean_obj::lean_export("Lean.Server.Completion.allowCompletion", boxed)]
 pub fn allow_completion(
     eligible_header_decls: &EligibleHeaderDecls,
     env: LeanEnvironment,
@@ -218,6 +222,7 @@ fn get_completion_tags_for_decl_action(n: Obj) -> Closure {
 /// `f` on the header's eligible declarations (the cached map's order), then on the current
 /// file's declarations completion allows, whose kind and tags are computed lazily (`MetaM`
 /// actions).
+#[lean_obj::lean_export("Lean.Server.Completion.forEligibleDeclsM", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn for_eligible_decls_m(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
@@ -297,6 +302,11 @@ pub fn for_eligible_decls_m(
 
 /// `builtin_initialize eligibleHeaderDeclsMutex : Std.Mutex (Option EligibleHeaderDecls) ←
 /// Std.Mutex.new none`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.EligibleHeaderDecls.0.Lean.Server.Completion.initFn._@.Lean.Server.Completion.EligibleHeaderDecls.1911833064._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_eligible_header_decls_mutex() -> Result<
     lean_types::lean_std::sync::mutex::Mutex<lean_types::Option<HashMap<Name, EligibleDecl>>>,
     lean_types::init::system::io_error::Error,

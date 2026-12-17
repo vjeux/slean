@@ -12,6 +12,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 
 /// `Lean.Server.Logging.MessageMethod.all m`: the methods a message counts as.
+#[lean_obj::lean_export("_private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all")]
 pub fn message_method_all(m: MessageMethod) -> LArray<LString> {
     match m.view() {
         MessageMethodView::Request { method } | MessageMethodView::Notification { method } => {
@@ -26,6 +27,7 @@ pub fn message_method_all(m: MessageMethod) -> LArray<LString> {
 
 /// `Lean.Server.Logging.messageMethod? msg`: an RPC call's procedure, or the request's or
 /// notification's method.
+#[lean_obj::lean_export("Lean.Server.Logging.messageMethod?")]
 pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
     match msg.view() {
         MessageView::Request {
@@ -63,6 +65,7 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
 }
 
 /// `Lean.Server.Logging.messageId? msg`.
+#[lean_obj::lean_export("_private.Lean.Server.Logging.0.Lean.Server.Logging.messageId?", boxed)]
 pub fn message_id_q(msg: &Message) -> LOption<RequestID> {
     match msg.view() {
         MessageView::Request { id, .. }
@@ -97,6 +100,10 @@ fn string_set_contains(set: &Obj, s: &LString) -> bool {
 }
 
 /// `Lean.Server.Logging.isMsgAllowed cfg pending msg`: whether the log records the message.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed",
+    boxed
+)]
 pub fn is_msg_allowed(
     cfg: &LogConfig,
     pending: &HashMap<RequestID, MessageMethod>,
@@ -127,6 +134,10 @@ pub fn is_msg_allowed(
 }
 
 /// `isMsgAllowed.method?`: the message's method, or the pending request's it answers.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method?",
+    boxed
+)]
 pub fn is_msg_allowed_method_q(
     pending: &HashMap<RequestID, MessageMethod>,
     msg: Message,
@@ -169,6 +180,7 @@ lean_obj::import! {
 
 /// `Lean.Server.Logging.LogConfig.ofLspLogConfig lspCfg?`: logging on (to `LSP_<time>.log` in the
 /// configured directory, else in `.`) exactly when the client sent a configuration.
+#[lean_obj::lean_export("Lean.Server.Logging.LogConfig.ofLspLogConfig", io, boxed)]
 pub fn of_lsp_log_config(
     lsp_cfg_q: LOption<lean_types::lean::data::lsp::init_shutdown::LogConfig>,
 ) -> Result<LogConfig, lean_types::init::system::io_error::Error> {
@@ -204,6 +216,7 @@ pub fn of_lsp_log_config(
 
 /// `Lean.Server.Logging.writeLogEntry cfg pending log direction msg`: an allowed message as one
 /// line of JSON (its time, direction, kind and itself), flushed.
+#[lean_obj::lean_export("Lean.Server.Logging.writeLogEntry", io, boxed, repr(x3 = u8))]
 pub fn write_log_entry(
     cfg: &LogConfig,
     pending: &HashMap<RequestID, MessageMethod>,

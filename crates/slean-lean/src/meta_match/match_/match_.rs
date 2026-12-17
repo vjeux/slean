@@ -2603,38 +2603,47 @@ pub fn with_mk_matcher_input<T>(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isCurrVarInductive", boxed)]
     pub fn is_curr_var_inductive(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::is_curr_var_inductive(m, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isExFalsoTransition", boxed)]
     pub fn is_ex_falso_transition(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::is_ex_falso_transition(m, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.processExFalso", boxed)]
     pub fn process_ex_falso(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::process_ex_falso(m, p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.hasIndependentPatterns", boxed)]
     pub fn has_independent_patterns(p: Problem) -> bool {
         super::has_independent_patterns(&p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.processIndependentPatterns", boxed)]
     pub fn process_independent_patterns(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::process_independent_patterns(m, p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MkMatcherInput.numDiscrs", boxed)]
     pub fn num_discrs(input: &MkMatcherInput) -> Nat {
         nat(super::mk_matcher_input_num_discrs(input))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MkMatcherInput.collectDependencies", boxed)]
     pub fn collect_dependencies(m: &mut MetaM<'_>, input: MkMatcherInput) -> R<TreeSet<FVarId>> {
         super::collect_dependencies(m, &input)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.mkMatcher", boxed)]
     pub fn mk_matcher(m: &mut MetaM<'_>, input: MkMatcherInput) -> R<MatcherResult> {
         super::mk_matcher(m, &input)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.getMkMatcherInputInContext", boxed)]
     pub fn get_mk_matcher_input_in_context(
         m: &mut MetaM<'_>,
         ma: MatcherApp,
@@ -2643,6 +2652,7 @@ pub mod exports {
         super::get_mk_matcher_input_in_context(m, &ma, unfold_named)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.mkMatcherAuxDefinition", boxed)]
     pub fn mk_matcher_aux_definition(
         m: &mut MetaM<'_>,
         name: Name,
@@ -2654,6 +2664,7 @@ pub mod exports {
         Ok(pair(e, lean_types::Option::from_option(a)))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.withCleanLCtxFor", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_clean_lctx_for(
         m: &mut MetaM<'_>,
         input: MkMatcherInput,
@@ -2666,6 +2677,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.withMkMatcherInput", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_mk_matcher_input(
         m: &mut MetaM<'_>,
         matcher_name: Name,
@@ -2697,6 +2709,7 @@ pub mod pattern_count_entries {
     }
 
     /// `throwIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats`.
+    #[lean_obj::lean_export("Lean.Meta.Match.throwIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn throw_incorrect_number_of_patterns_at(
         m: &mut MetaM<'_>,
         inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
@@ -2716,6 +2729,7 @@ pub mod pattern_count_entries {
     }
 
     /// `logIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats` (`logErrorAt`).
+    #[lean_obj::lean_export("Lean.Meta.Match.logIncorrectNumberOfPatternsAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn log_incorrect_number_of_patterns_at(
         m: &mut MetaM<'_>,
         inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
@@ -2761,6 +2775,7 @@ pub mod private_entries {
     }
 
     /// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` (over `ToMessageData`).
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.mkIncorrectNumberOfPatternsMsg", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn mk_incorrect_number_of_patterns_msg_e(
         inst: ToMessageData<Obj>,
         kind: LString,
@@ -2781,146 +2796,293 @@ pub mod private_entries {
         )
     }
     /// `checkNumPatterns numDiscrs lhss`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.checkNumPatterns",
+        boxed
+    )]
     pub fn check_num_patterns_e(m: &mut MetaM<'_>, num_discrs: Nat, lhss: &List<AltLHS>) -> R<()> {
         super::check_num_patterns(m, usize_of(&num_discrs), &vec_of(lhss))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isDone", boxed)]
     pub fn is_done_e(p: &Problem) -> bool {
         super::is_done(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isNextVar", boxed)]
     pub fn is_next_var_e(p: &Problem) -> bool {
         super::is_next_var(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasCtorPattern",
+        boxed
+    )]
     pub fn has_ctor_pattern_e(p: &Problem) -> bool {
         super::has_ctor_pattern(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasValPattern",
+        boxed
+    )]
     pub fn has_val_pattern_e(p: &Problem) -> bool {
         super::has_val_pattern(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasInaccessiblePattern",
+        boxed
+    )]
     pub fn has_inaccessible_pattern_e(p: &Problem) -> bool {
         super::has_inaccessible_pattern(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasNatValPattern",
+        boxed
+    )]
     pub fn has_nat_val_pattern_e(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
         super::has_nat_val_pattern(m, p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasIntValPattern",
+        boxed
+    )]
     pub fn has_int_val_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::has_int_val_pattern(m, &p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasVarPattern",
+        boxed
+    )]
     pub fn has_var_pattern_e(p: &Problem) -> bool {
         super::has_var_pattern(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasArrayLitPattern",
+        boxed
+    )]
     pub fn has_array_lit_pattern_e(p: &Problem) -> bool {
         super::has_array_lit_pattern(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.getInductiveVal?",
+        boxed
+    )]
     pub fn get_inductive_val_q_e(m: &mut MetaM<'_>, x: Expr) -> R<LOption<InductiveVal>> {
         Ok(LOption::from_option(super::get_inductive_val_q(m, &x)?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isValueTransition",
+        boxed
+    )]
     pub fn is_value_transition_e(p: &Problem) -> bool {
         super::is_value_transition(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFinValueTransition",
+        boxed
+    )]
     pub fn is_fin_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::is_fin_value_transition(m, &p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isBitVecValueTransition",
+        boxed
+    )]
     pub fn is_bit_vec_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::is_bit_vec_value_transition(m, &p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isArrayLitTransition",
+        boxed
+    )]
     pub fn is_array_lit_transition_e(p: &Problem) -> bool {
         super::is_array_lit_transition(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasCtor", boxed)]
     pub fn has_ctor_e(p: &Problem) -> bool {
         super::has_ctor(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isNatValueTransition",
+        boxed
+    )]
     pub fn is_nat_value_transition_e(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
         super::is_nat_value_transition(m, p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isIntValueTransition",
+        boxed
+    )]
     pub fn is_int_value_transition_e(m: &mut MetaM<'_>, p: Problem) -> R<bool> {
         super::is_int_value_transition(m, &p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.reorientCnstrs")]
     pub fn reorient_cnstrs_e(alt: Alt) -> Alt {
         super::reorient_cnstrs(alt)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.filterTrivialCnstrs",
+        boxed
+    )]
     pub fn filter_trivial_cnstrs_e(m: &mut MetaM<'_>, alt: Alt) -> R<Alt> {
         super::filter_trivial_cnstrs(m, alt)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveSomeLocalFVarIdCnstr?",
+        boxed
+    )]
     pub fn solve_some_local_fvar_id_cnstr_q_e(m: &mut MetaM<'_>, alt: Alt) -> R<LOption<Alt>> {
         Ok(LOption::from_option(
             super::solve_some_local_fvar_id_cnstr_q(m, &alt)?,
         ))
     }
     /// `e` is borrowed by v4.37's compiled signature and owned before.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isCtorIdxHasNotBit?",
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_ctor_idx_has_not_bit_q_e(e: impl std::borrow::Borrow<Expr>) -> LOption<FVarId> {
         LOption::from_option(super::is_ctor_idx_has_not_bit_q(e.borrow()))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.contradiction",
+        boxed
+    )]
     pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
         super::contradiction(m, &mvar_id)
     }
     /// `inLocalDecls localDecls fvarId`: whether a declaration of the list is `fvarId`'s.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.inLocalDecls", boxed)]
     pub fn in_local_decls_e(local_decls: &List<LocalDecl>, fvar_id: &FVarId) -> bool {
         vec_of(local_decls).iter().any(|d| *d.fvar_id() == *fvar_id)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasRecursiveType",
+        boxed
+    )]
     pub fn has_recursive_type_e(m: &mut MetaM<'_>, x: Expr) -> R<bool> {
         super::has_recursive_type(m, &x)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.hasNonTrivialExample",
+        boxed
+    )]
     pub fn has_non_trivial_example_e(p: &Problem) -> bool {
         super::has_non_trivial_example(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwCasesException", erased = [0], boxed, red_arg(x1, x2, void), red_arg_boxed)]
     pub fn throw_cases_exception_e(m: &mut MetaM<'_>, p: Problem, ex: Exception) -> R<Obj> {
         super::throw_cases_exception(m, &p, ex)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectCtors")]
     pub fn collect_ctors_e(p: Problem) -> LArray<Name> {
         arr(super::collect_ctors(&p))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processConstructor",
+        boxed
+    )]
     pub fn process_constructor_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
         Ok(arr(super::process_constructor(m, &p)?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processNonVariable",
+        boxed
+    )]
     pub fn process_non_variable_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::process_non_variable(m, p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectValues")]
     pub fn collect_values_e(p: Problem) -> LArray<Expr> {
         arr(super::collect_values(&p))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFirstPatternInaccessible",
+        boxed
+    )]
     pub fn is_first_pattern_inaccessible_e(alt: &Alt) -> bool {
         super::is_first_pattern_inaccessible(alt)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.Pattern.isRefutable",
+        boxed
+    )]
     pub fn pattern_is_refutable_e(p: &Pattern) -> bool {
         super::pattern_is_refutable(p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.triviallyComplete",
+        boxed
+    )]
     pub fn trivially_complete_e(p: &Problem) -> bool {
         super::trivially_complete(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue", boxed)]
     pub fn process_value_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
         Ok(arr(super::process_value(m, &p)?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectArraySizes",
+        boxed
+    )]
     pub fn collect_array_sizes_e(p: &Problem) -> LArray<Nat> {
         arr(super::collect_array_sizes(p)
             .into_iter()
             .map(|n| Nat::from_u64(n as u64))
             .collect())
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processArrayLit",
+        boxed
+    )]
     pub fn process_array_lit_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
         Ok(arr(super::process_array_lit(m, &p)?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandNatValuePattern",
+        boxed
+    )]
     pub fn expand_nat_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::expand_nat_value_pattern(m, p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandIntValuePattern",
+        boxed
+    )]
     pub fn expand_int_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::expand_int_value_pattern(m, p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandFinValuePattern",
+        boxed
+    )]
     pub fn expand_fin_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::expand_fin_value_pattern(m, p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.expandBitVecValuePattern",
+        boxed
+    )]
     pub fn expand_bit_vec_value_pattern_e(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
         super::expand_bit_vec_value_pattern(m, p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.traceState", boxed)]
     pub fn trace_state_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
         super::trace_state(m, &p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwNonSupported",
+        boxed
+    )]
     pub fn throw_non_supported_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
         super::throw_non_supported(m, &p)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.checkNextPatternTypes",
+        boxed
+    )]
     pub fn check_next_pattern_types_e(m: &mut MetaM<'_>, p: Problem) -> R<()> {
         super::check_next_pattern_types(m, &p)
     }
     /// `List.moveToFront as i` (its `Inhabited` only for `as[i]!`'s panic).
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
     pub fn list_move_to_front_e(
         _inh: lean_types::init::prelude::Inhabited<Obj>,
         xs: List<Obj>,
@@ -2928,11 +3090,13 @@ pub mod private_entries {
     ) -> List<Obj> {
         super::list_move_to_front(&xs, usize_of(i))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.moveToFront", boxed)]
     pub fn move_to_front_e(p: Problem, i: &Nat) -> Problem {
         super::move_to_front(p, usize_of(i))
     }
     /// `List.moveToFront.loop as i`: `as[i]` and the rest; past the end, `unreachable!` (its
     /// default with the whole list, as the compiled recursion rebuilds it).
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront.loop", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
     pub fn list_move_to_front_loop_e(
         inh: lean_types::init::prelude::Inhabited<Obj>,
         xs: List<Obj>,
@@ -2993,6 +3157,7 @@ pub mod private_entries {
         }
     }
     /// `withEqs lhs rhs discrInfos k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withEqs", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_eqs_e(
         m: &mut MetaM<'_>,
         lhs: LArray<Expr>,
@@ -3010,6 +3175,7 @@ pub mod private_entries {
     }
     /// `withEqs.go lhs rhs discrInfos k i hs`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withEqs.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_eqs_go_e(
         m: &mut MetaM<'_>,
         lhs: LArray<Expr>,
@@ -3031,6 +3197,10 @@ pub mod private_entries {
     }
     /// `withAlts.mkMinorType motive discrs discrInfos xs lhs notAltHs`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.mkMinorType",
+        boxed
+    )]
     pub fn with_alts_mk_minor_type_e(
         m: &mut MetaM<'_>,
         motive: Expr,
@@ -3045,6 +3215,10 @@ pub mod private_entries {
         super::mk_minor_type(m, &cx, &to_vec(&xs), &lhs, &to_vec(&not_alt_hs))
     }
     /// `withAlts.mkNotAlt discrs xs lhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.mkNotAlt",
+        boxed
+    )]
     pub fn with_alts_mk_not_alt_e(
         m: &mut MetaM<'_>,
         discrs: LArray<Expr>,
@@ -3087,6 +3261,7 @@ pub mod private_entries {
         Ok(())
     }
     /// `Pattern.collectFVars p`.
+    #[lean_obj::lean_export("Lean.Meta.Match.Pattern.collectFVars", boxed)]
     pub fn pattern_collect_fvars_e(
         m: &mut lean_types::monad::CollectFVarsM<'_>,
         p: Pattern,
@@ -3094,6 +3269,7 @@ pub mod private_entries {
         with_collect_state(m, |m, s| super::collect_pattern(m, s, &p))
     }
     /// `AltLHS.collectFVars altLHS`: its declarations, then its patterns.
+    #[lean_obj::lean_export("Lean.Meta.Match.AltLHS.collectFVars", boxed)]
     pub fn alt_lhs_collect_fvars_e(
         m: &mut lean_types::monad::CollectFVarsM<'_>,
         lhs: AltLHS,
@@ -3110,6 +3286,7 @@ pub mod private_entries {
             .fold(s, |s, p| super::collect_pattern(m, s, p))
     }
     /// `MkMatcherInput.collectFVars input`: the match type, then each alternative.
+    #[lean_obj::lean_export("Lean.Meta.Match.MkMatcherInput.collectFVars", boxed)]
     pub fn mk_matcher_input_collect_fvars_e(
         m: &mut lean_types::monad::CollectFVarsM<'_>,
         input: MkMatcherInput,
@@ -3169,30 +3346,46 @@ pub mod private_entries {
         r
     }
     /// `isConstructorTransition p`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isConstructorTransition",
+        boxed
+    )]
     pub fn is_constructor_transition_e(m: &mut MatchM<'_>, p: Problem) -> R<bool> {
         with_match_state(m, |m, st| super::is_constructor_transition(m, &p, st))
     }
     /// `solveCnstrs mvarId alt`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveCnstrs", boxed)]
     pub fn solve_cnstrs_e(m: &mut MatchM<'_>, mvar_id: MVarId, alt: Alt) -> R<()> {
         with_match_state(m, |m, st| super::solve_cnstrs(m, &mvar_id, alt, st))
     }
     /// `solveCnstrs.go mvarId alt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveCnstrs.go",
+        boxed
+    )]
     pub fn solve_cnstrs_go_e(m: &mut MatchM<'_>, mvar_id: MVarId, alt: Alt) -> R<()> {
         with_match_state(m, |m, st| super::solve_cnstrs_go(m, &mvar_id, alt, st))
     }
     /// `processLeaf p`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processLeaf", boxed)]
     pub fn process_leaf_e(m: &mut MatchM<'_>, p: Problem) -> R<()> {
         with_match_state(m, |m, st| super::process_leaf(m, &p, st))
     }
     /// `processLeaf.go p alts`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processLeaf.go",
+        boxed
+    )]
     pub fn process_leaf_go_e(m: &mut MatchM<'_>, p: Problem, alts: List<Alt>) -> R<()> {
         with_match_state(m, |m, st| super::process_leaf_go(m, &p, &vec_of(&alts), st))
     }
     /// `traceStep msg`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.traceStep", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn trace_step_e(m: &mut MatchM<'_>, msg: LString) -> R<()> {
         super::trace_step(m.inner_mut(), msg.as_str())
     }
     /// `process p`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.process", boxed)]
     pub fn process_e(m: &mut MatchM<'_>, p: Problem) -> R<()> {
         with_match_state(m, |m, st| super::process(m, p, st))
     }
@@ -3200,6 +3393,7 @@ pub mod private_entries {
     /// each of `xs`, under a `subgoal i/n` trace node when there are several (as
     /// [`super::traced_for_m`]). The trace node is taken at the handle itself, its state the
     /// `ST.Ref` the closures share.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.tracedForM", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn traced_for_m_e(m: &mut MatchM<'_>, xs: &LArray<Obj>, process: Obj) -> R<()> {
         let run = |m: &mut MatchM<'_>, x: &Obj| -> R<()> {
             lean_obj::closure::Closure::cast_ref(&process)
@@ -3229,6 +3423,10 @@ pub mod private_entries {
     }
 
     /// `isValueOnlyTransitionCore p isValue`: `isValue`, the compiled `Expr → MetaM Bool`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isValueOnlyTransitionCore",
+        boxed
+    )]
     pub fn is_value_only_transition_core_e(
         m: &mut MetaM<'_>,
         p: Problem,
@@ -3244,6 +3442,10 @@ pub mod private_entries {
     /// `solveSomeLocalFVarIdCnstr?.go alt cnstrs`: the first constraint `x ≡ v` on a local `x` of
     /// `alt` that `v` does not depend on, with the same type, and the other constraints.
     #[allow(clippy::type_complexity)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.solveSomeLocalFVarIdCnstr?.go",
+        boxed
+    )]
     pub fn solve_some_local_fvar_id_cnstr_q_go_e(
         m: &mut MetaM<'_>,
         alt: &Alt,
@@ -3271,6 +3473,7 @@ pub mod private_entries {
         Ok(Prod::new(LOption::none(), cnstrs))
     }
     /// `withAlts motive discrs discrInfos lhss isSplitter k`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_alts_e(
         m: &mut MetaM<'_>,
         motive: Expr,
@@ -3294,6 +3497,7 @@ pub mod private_entries {
     /// `withAlts.loop lhss alts minors altInfos notAlts overlappingAlts` (`alts` newest first, as
     /// Lean accumulates them).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
     pub fn with_alts_loop_e(
         m: &mut MetaM<'_>,
         motive: Expr,
@@ -3361,6 +3565,10 @@ pub mod private_entries {
         )
     }
     /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.mkSplitterHyps",
+        boxed
+    )]
     pub fn with_alts_mk_splitter_hyps_e(
         m: &mut MetaM<'_>,
         is_splitter: LOption<Overlaps>,
@@ -3376,15 +3584,25 @@ pub mod private_entries {
             LArray::from_vec(idxs.into_iter().map(|i| Nat::from_u64(i as u64)).collect()),
         ))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.firstRefutablePattern",
+        boxed
+    )]
     pub fn first_refutable_pattern_e(p: &Problem) -> LOption<Nat> {
         LOption::from_option(super::first_refutable_pattern(p).map(|i| Nat::from_u64(i as u64)))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isFirstVarDoneTransition",
+        boxed
+    )]
     pub fn is_first_var_done_transition_e(p: &Problem) -> bool {
         super::is_first_var_done_transition(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processFirstVarDone")]
     pub fn process_first_var_done_e(p: Problem) -> Problem {
         super::process_first_var_done(p)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.getUElimPos?", boxed)]
     pub fn get_u_elim_pos_q_e(
         m: &mut MetaM<'_>,
         levels: &List<Level>,

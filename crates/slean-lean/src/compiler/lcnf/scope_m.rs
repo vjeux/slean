@@ -24,27 +24,32 @@ fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
 }
 
 /// `getScope`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.getScope", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_scope(m: &mut LcnfScopeM<'_>) -> Res<TreeSet<FVarId>> {
     Ok(m.with_state(|s| s.clone()))
 }
 
 /// `setScope newScope`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.setScope", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn set_scope(m: &mut LcnfScopeM<'_>, new_scope: TreeSet<FVarId>) -> Res<()> {
     m.state().update(|_| new_scope);
     Ok(())
 }
 
 /// `clearScope`: `setScope {}`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.clearScope", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn clear_scope(m: &mut LcnfScopeM<'_>) -> Res<()> {
     set_scope(m, TreeSet::empty())
 }
 
 /// `isInScope fvarId`: whether `fvarId` was declared within the current `fun` declaration.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.isInScope", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_in_scope(m: &mut LcnfScopeM<'_>, fvar_id: &FVarId) -> Res<bool> {
     Ok(m.with_state(|s| s.contains(fvar_cmp, fvar_id)))
 }
 
 /// `addToScope fvarId`: `modify fun scope => scope.insert fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.addToScope", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn add_to_scope(m: &mut LcnfScopeM<'_>, fvar_id: FVarId) -> Res<()> {
     m.state().update(|s| s.insert(fvar_cmp, fvar_id));
     Ok(())
@@ -71,6 +76,7 @@ fn lift(lift: &Obj, x: Obj) -> Obj {
 /// `ScopeM.withBackTrackingScope x` (`[MonadLiftT ScopeM m] [Monad m] [MonadFinally m]`):
 /// `let scope ← getScope; try x finally setScope scope`. `try … finally` is `tryFinally`,
 /// `(·.1) <$> tryFinally' x (fun _ => setScope scope)`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.withBackTrackingScope", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn with_back_tracking_scope(
     lift_t: MonadLiftT<Obj, Obj>,
     monad: Monad<Obj>,
@@ -114,6 +120,7 @@ pub fn with_back_tracking_scope(
 }
 
 /// `ScopeM.withNewScope x`: `withBackTrackingScope do clearScope; x`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.withNewScope", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn with_new_scope(
     lift_t: MonadLiftT<Obj, Obj>,
     monad: Monad<Obj>,

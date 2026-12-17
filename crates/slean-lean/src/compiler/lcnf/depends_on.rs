@@ -217,14 +217,23 @@ pub mod entries {
     use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl};
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.fvarDepOn",
+        boxed
+    )]
     pub fn fvar_dep_on(f: &FVarId, s: &TreeSet<FVarId>) -> u8 {
         super::fvar_dep_on(&LeanFVarIdSet(s), f) as u8
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.typeDepOn",
+        boxed
+    )]
     pub fn type_dep_on(e: &Expr, s: &TreeSet<FVarId>) -> u8 {
         super::type_dep_on(&LeanFVarIdSet(s), e) as u8
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.argDepOn", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_dep_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         a: &Arg,
@@ -233,6 +242,7 @@ pub mod entries {
         super::arg_dep_on(&LeanFVarIdSet(s), a) as u8
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.letValueDepOn", boxed, repr(x0 = u8))]
     pub fn let_value_dep_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         e: &LetValue,
@@ -241,6 +251,7 @@ pub mod entries {
         super::let_value_dep_on(&LeanFVarIdSet(s), e) as u8
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.LetDecl.depOn", boxed, repr(x0 = u8))]
     pub fn let_decl_dep_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: &LetDecl,
@@ -249,6 +260,7 @@ pub mod entries {
         super::let_decl_dep_on(&LeanFVarIdSet(s), decl) as u8
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.DependsOn.0.Lean.Compiler.LCNF.depOn", boxed, repr(x0 = u8))]
     pub fn dep_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         c: &Code,
@@ -257,6 +269,7 @@ pub mod entries {
         super::code_depends_on(&LeanFVarIdSet(s), c) as u8
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.dependsOn", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn arg_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         a: &Arg,
@@ -265,6 +278,7 @@ pub mod entries {
         super::arg_dep_on(&LeanFVarIdSet(s), a)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.dependsOn", boxed, repr(x0 = u8))]
     pub fn let_value_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         e: &LetValue,
@@ -273,6 +287,7 @@ pub mod entries {
         super::let_value_dep_on(&LeanFVarIdSet(s), e)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.dependsOn", boxed, repr(x0 = u8))]
     pub fn let_decl_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: &LetDecl,
@@ -281,6 +296,7 @@ pub mod entries {
         super::let_decl_dep_on(&LeanFVarIdSet(s), decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.dependsOn", boxed, repr(x0 = u8))]
     pub fn fun_decl_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         decl: &FunDecl,
@@ -289,6 +305,7 @@ pub mod entries {
         super::fun_decl_depends_on(&LeanFVarIdSet(s), decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.dependsOn", boxed, repr(x0 = u8))]
     pub fn code_decl_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         d: &CodeDecl,
@@ -297,6 +314,7 @@ pub mod entries {
         super::code_decl_depends_on(&LeanFVarIdSet(s), d)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.dependsOn", boxed, repr(x0 = u8))]
     pub fn code_depends_on(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         c: &Code,

@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.PostprocessTraces.instInhabitedStoredTrace.default`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedStoredTrace.default")]
 pub fn lean_postprocess_traces_inst_inhabited_stored_trace_default() -> lean_types::lean::postprocess_traces::stored_traces::StoredTrace {
     <lean_types::lean::postprocess_traces::stored_traces::StoredTrace as Inhabited>::default_value()
 }
 /// `Lean.PostprocessTraces.instInhabitedStoredTrace`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedStoredTrace")]
 pub fn lean_postprocess_traces_inst_inhabited_stored_trace() -> lean_types::init::prelude::Inhabited<lean_types::lean::postprocess_traces::stored_traces::StoredTrace> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::postprocess_traces::stored_traces::StoredTrace> as lean_types::init::prelude::InhabitedApi<lean_types::lean::postprocess_traces::stored_traces::StoredTrace>>::mk(
         <lean_types::lean::postprocess_traces::stored_traces::StoredTrace as Inhabited>::default_value())

@@ -44,6 +44,11 @@ fn ext_name() -> Name {
 /// SymbolPriorities ← registerSimpleScopedEnvExtension { initial := {}, addEntry := fun s
 /// {declName, prio} => s.insert declName prio }`: its `initFn` (`{}` the derived default, an empty
 /// map; the other descriptor fields their defaults).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
@@ -64,6 +69,9 @@ pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
 }
 
 /// `addEntry s {declName, prio} := s.insert declName prio` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2"
+)]
 pub fn add_entry(s: Obj, entry: Obj) -> Obj {
     use lean_types::lean::meta::tactic::grind::extension::SymbolPriorities;
     let entry = Prod::<Name, Nat>::from_obj(entry);
@@ -76,6 +84,10 @@ pub fn add_entry(s: Obj, entry: Obj) -> Obj {
 }
 
 /// The default `exportEntry`: the entry at every `.olean` level (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
+    boxed
+)]
 pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let some = lean_types::Option::<Obj>::some(e);
@@ -83,6 +95,10 @@ pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
 }
 
 /// `finalizeImport := id` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
+    boxed
+)]
 pub fn finalize_import_id(s: &Obj) -> Obj {
     s.clone()
 }

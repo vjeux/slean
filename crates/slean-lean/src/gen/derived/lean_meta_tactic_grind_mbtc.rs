@@ -9,6 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey.beq`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey.beq",
+    boxed
+)]
 pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_beq(
         a: &lean_types::lean::meta::tactic::grind::mbtc::Key,
         b: &lean_types::lean::meta::tactic::grind::mbtc::Key) -> bool {
@@ -19,11 +23,16 @@ lean_obj::import! {
     pap fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instBEqKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey")]
 pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::mbtc::Key> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::mbtc::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::mbtc::Key>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_closure()))
 }
 /// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash",
+    boxed
+)]
 pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_hash(
         x: &lean_types::lean::meta::tactic::grind::mbtc::Key) -> u64 {
     Hashable::hash(x)
@@ -33,6 +42,7 @@ lean_obj::import! {
     pap fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instHashableKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey")]
 pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::mbtc::Key> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::mbtc::Key> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::mbtc::Key>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_closure()))

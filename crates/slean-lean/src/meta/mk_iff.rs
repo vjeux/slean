@@ -1030,16 +1030,28 @@ pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: usize) -> R<()
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.existsi",
+        boxed
+    )]
     pub fn existsi(m: &mut MetaM<'_>, mvar: MVarId, es: List<Expr>) -> R<MVarId> {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::existsi(m, mvar, &es)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.splitThenConstructor",
+        boxed
+    )]
     pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: Nat) -> R<()> {
         super::split_then_constructor(m, mvar, n.to_u64().unwrap_or(u64::MAX) as usize)
     }
     use super::*;
     use lean_types::Prod;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.nthConstructor",
+        boxed
+    )]
     pub fn nth_constructor(
         m: &mut MetaM<'_>,
         name: Name,
@@ -1056,9 +1068,11 @@ pub mod exports {
         )?;
         Ok(List::from_vec(gs))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.select", boxed)]
     pub fn select(m: &mut MetaM<'_>, i: Nat, n: Nat, goal: MVarId) -> R<MVarId> {
         super::select(m, usize_of(&i), usize_of(&n), &goal)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.compactRelation")]
     pub fn compact_relation(
         bs: List<Expr>,
         as_ps: List<Prod<Expr, Expr>>,
@@ -1092,30 +1106,46 @@ pub mod exports {
             ),
         )
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.updateLambdaBinderInfoD!"
+    )]
     pub fn update_lambda_binder_info_d_bang(e: Expr) -> Expr {
         super::update_lambda_binder_info_d(&e)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkExistsList",
+        boxed
+    )]
     pub fn mk_exists_list(m: &mut MetaM<'_>, args: List<Expr>, inner: Expr) -> R<Expr> {
         let args: Vec<Expr> = args.iter().cloned().collect();
         super::mk_exists_list(m, &args, &inner)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOpList", boxed)]
     pub fn mk_op_list(op: Expr, empty: &Expr, es: List<Expr>) -> Expr {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::mk_op_list(&op, empty, &es)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkAndList")]
     pub fn mk_and_list(es: List<Expr>) -> Expr {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::mk_and_list(&es)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkOrList")]
     pub fn mk_or_list(es: List<Expr>) -> Expr {
         let es: Vec<Expr> = es.iter().cloned().collect();
         super::mk_or_list(&es)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.List.init", erased = [0], red_arg(x1))]
     pub fn init(l: List<Obj>) -> List<Obj> {
         let v: Vec<Obj> = l.iter().cloned().collect();
         List::from_vec(super::init(&v))
     }
     /// `univs` is borrowed in v4.37's compiled signature and owned before.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.constrToProp",
+        boxed,
+        types(x0 = "lean_types::List<lean_types::lean::level::Level>")
+    )]
     pub fn constr_to_prop(
         m: &mut MetaM<'_>,
         univs: impl std::borrow::Borrow<List<Level>>,
@@ -1128,11 +1158,17 @@ pub mod exports {
         let (s, e) = super::constr_to_prop(m, univs.borrow(), &ps, &is, &c)?;
         Ok(Prod::new(shape_to_lean(&s), e))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toCases",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn to_cases(m: &mut MetaM<'_>, mvar: MVarId, shape: List<LShape>) -> R<Obj> {
         let s: Vec<Shape> = shape.iter().map(shape_of_lean).collect();
         super::to_cases(m, &mvar, &s)?;
         Ok(Obj::boxed(0))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesSum", boxed)]
     pub fn n_cases_sum(
         m: &mut MetaM<'_>,
         n: &Nat,
@@ -1144,6 +1180,10 @@ pub mod exports {
             r.into_iter().map(|(a, b)| Prod::new(a, b)).collect(),
         ))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.nCasesProd",
+        boxed
+    )]
     pub fn n_cases_prod(
         m: &mut MetaM<'_>,
         n: &Nat,
@@ -1153,6 +1193,7 @@ pub mod exports {
         let (mv, fs) = super::n_cases_prod(m, usize_of(n), &mvar, &h)?;
         Ok(Prod::new(mv, List::from_vec(fs)))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.listBoolMerge", erased = [0], red_arg(x1, x2))]
     pub fn list_bool_merge(
         bs: List<lean_types::Boxed<bool>>,
         ys: List<Obj>,
@@ -1166,6 +1207,11 @@ pub mod exports {
                 .collect(),
         )
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.toInductive",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn to_inductive(
         m: &mut MetaM<'_>,
         mvar: MVarId,
@@ -1180,6 +1226,11 @@ pub mod exports {
         super::to_inductive(m, &mvar, &cs, &gs, &s, &h)?;
         Ok(Obj::boxed(0))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.mkIffOfInductivePropImpl",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn mk_iff_of_inductive_prop_impl(
         m: &mut MetaM<'_>,
         induct_val: InductiveVal,
@@ -1188,6 +1239,7 @@ pub mod exports {
         super::mk_iff_of_inductive_prop_impl(m, &induct_val, &rel)?;
         Ok(Obj::boxed(0))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkSumOfProducts", boxed, types(ret = "()"))]
     pub fn mk_sum_of_products(m: &mut MetaM<'_>, decl_name: Name) -> R<Obj> {
         super::mk_sum_of_products(m, &decl_name)?;
         Ok(Obj::boxed(0))

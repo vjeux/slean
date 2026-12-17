@@ -1016,6 +1016,7 @@ fn split_alt(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleForSplit", boxed)]
     pub fn mk_backward_rule_for_split(
         m: &mut MetaM<'_>,
         split_info: lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
@@ -1025,6 +1026,10 @@ pub mod exports {
         super::mk_backward_rule_for_split(m, &split_info, &info)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.mkPostPointwisePremise",
+        boxed
+    )]
     pub fn mk_post_pointwise_premise(
         m: &mut MetaM<'_>,
         post_spec: Expr,
@@ -1038,10 +1043,18 @@ pub mod exports {
         super::mk_post_pointwise_premise(m, &post_spec, &post_target, &post_ty, &ss_types, &names)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.reduceProjOfCtor",
+        boxed
+    )]
     pub fn reduce_proj_of_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce_proj_of_ctor(m, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.decomposeProdRel",
+        boxed
+    )]
     pub fn decompose_prod_rel(
         m: &mut MetaM<'_>,
         eposts_ty: &Expr,
@@ -1054,6 +1067,10 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.mkSpecBackwardProof",
+        boxed
+    )]
     pub fn mk_spec_backward_proof(
         m: &mut MetaM<'_>,
         info: WPApp,
@@ -1083,6 +1100,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.eqSpecToWp?",
+        boxed
+    )]
     pub fn eq_spec_to_wp_q(
         m: &mut MetaM<'_>,
         info: &WPApp,
@@ -1095,6 +1116,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.tryMkBackwardRuleFromSpec", boxed)]
     pub fn try_mk_backward_rule_from_spec(
         m: &mut MetaM<'_>,
         spec_thm: VCGenSpecAttrSpecTheorem,
@@ -1108,6 +1130,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.analyzeFrameRule",
+        boxed
+    )]
     pub fn analyze_frame_rule(
         m: &mut MetaM<'_>,
         rule: BackwardRule,
@@ -1122,6 +1148,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkFrameBackwardRule", boxed)]
     pub fn mk_frame_backward_rule(
         m: &mut MetaM<'_>,
         fp: FrameProc,

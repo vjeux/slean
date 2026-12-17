@@ -66,6 +66,7 @@ fn has_loose_bvars(e: &Expr) -> bool {
 }
 
 /// `propagateForallPropUp e`: `∀ (h : p), q[h]` with `p` a proposition.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateForallPropUp", boxed)]
 pub fn propagate_forall_prop_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ExprView::ForallE {
         binder_name,
@@ -252,6 +253,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 
 /// `checkAnchorRefsEMatchTheoremProof proof`: no anchor references, or one that matches the
 /// anchor of `proof`'s type.
+#[lean_obj::lean_export("Lean.Meta.Grind.checkAnchorRefsEMatchTheoremProof", boxed)]
 pub fn check_anchor_refs_ematch_theorem_proof(g: &mut GrindM<'_>, proof: Expr) -> Res<bool> {
     let Some(refs) = crate::grind::grind_m::get_anchor_refs(g)?.get().cloned() else {
         return Ok(true);
@@ -329,6 +331,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `propagateForallPropDown e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateForallPropDown", boxed)]
 pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ExprView::ForallE {
         binder_name,
@@ -442,6 +445,7 @@ pub fn propagate_forall_prop_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/ForallProp.lean:162",
     down
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateExistsDown", boxed)]
 pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !crate::grind::goal_types::entry_is_eq_false(g, e.clone())? {
         return Ok(());
@@ -488,6 +492,7 @@ pub fn entry_propagate_implies_up(g: &mut GoalM<'_>, e: Expr, a: Expr, b: Expr) 
 }
 
 /// `addForallSimproc s`: `simpForall` and `simpExists` added as post simprocs.
+#[lean_obj::lean_export("Lean.Meta.Grind.addForallSimproc", boxed)]
 pub fn add_forall_simproc(
     m: &mut lean_types::monad::CoreM<'_>,
     s: lean_types::lean::meta::tactic::simp::types::Simprocs,
@@ -593,6 +598,7 @@ fn is_forall_or_not_q(e: &Expr) -> Option<(Name, Expr, Expr)> {
     keys = "-> *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.simpForall", boxed)]
 pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
     use crate::meta::basic::MetaOps;
     let ExprView::ForallE {
@@ -761,6 +767,7 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
     keys = "c:Exists:2 * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.simpExists", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
     let (h, args) = spine(&e);
     let Some([alpha, f]) = app_of(&h, &args, EXISTS.get(), 2) else {

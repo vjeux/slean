@@ -65,6 +65,7 @@ impl KeyOps for PreInstanceOps {
 }
 
 /// `markTheoremInstance proof assignment`: whether this instance is new (and now recorded).
+#[lean_obj::lean_export("Lean.Meta.Grind.markTheoremInstance", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn mark_theorem_instance(
     g: &mut GoalM<'_>,
     proof: Expr,
@@ -144,6 +145,7 @@ fn delayed_map(g: &mut GoalM<'_>) -> PersistentHashMap<ExprPtr, List<DelayedTheo
 
 /// `addTheoremInstance thm proof prop generation guards sources`: the instance asserted, or
 /// delayed until its next guard is known true.
+#[lean_obj::lean_export("Lean.Meta.Grind.addTheoremInstance", boxed)]
 pub fn add_theorem_instance(
     g: &mut GoalM<'_>,
     thm: EMatchTheorem,
@@ -223,6 +225,7 @@ pub fn add_theorem_instance(
 }
 
 /// `DelayedTheoremInstance.check delayed`.
+#[lean_obj::lean_export("Lean.Meta.Grind.DelayedTheoremInstance.check", boxed)]
 pub fn delayed_theorem_instance_check(g: &mut GoalM<'_>, d: DelayedTheoremInstance) -> Res<()> {
     add_theorem_instance(
         g,
@@ -236,6 +239,7 @@ pub fn delayed_theorem_instance_check(g: &mut GoalM<'_>, d: DelayedTheoremInstan
 }
 
 /// `saveCases declName`: the `cases` counter of `declName` incremented.
+#[lean_obj::lean_export("Lean.Meta.Grind.saveCases", boxed, red_arg(x0, x3 borrowed, void), red_arg_boxed)]
 pub fn save_cases(m: &mut GrindM<'_>, decl_name: Name) -> Res<()> {
     m.inner_mut().state().update(|s| {
         let counters = s.counters().clone();
@@ -252,6 +256,7 @@ pub fn save_cases(m: &mut GrindM<'_>, decl_name: Name) -> Res<()> {
 }
 
 /// `activateNextGuard`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.activateNextGuard", boxed)]
 pub fn entry_activate_next_guard(
     g: &mut GoalM<'_>,
     thm: &EMatchTheorem,
@@ -270,16 +275,19 @@ lean_obj::import! {
 }
 
 /// `instHashablePreInstance`'s `hash i` (its `Id` dictionary and loop body unused).
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashablePreInstance._lam_1", boxed)]
 pub fn pre_instance_hash(_x: Obj, _f: Obj, i: Obj) -> u64 {
     PreInstanceOps.hash(&i)
 }
 
 /// `instBEqPreInstance`'s `beq i₁ i₂` (its `Id` dictionary unused).
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqPreInstance._lam_1", boxed)]
 pub fn pre_instance_beq(_x: Obj, a: Obj, b: Obj) -> u8 {
     PreInstanceOps.eq(&a, &b) as u8
 }
 
 /// `instHashablePreInstance`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashablePreInstance")]
 pub fn inst_hashable_pre_instance() -> Obj {
     static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(pre_instance_hash_closure(Obj::boxed(0), Obj::boxed(0)))
@@ -288,6 +296,7 @@ pub fn inst_hashable_pre_instance() -> Obj {
 }
 
 /// `instBEqPreInstance`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqPreInstance")]
 pub fn inst_beq_pre_instance() -> Obj {
     static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(pre_instance_beq_closure(Obj::boxed(0)))

@@ -256,6 +256,7 @@ fn nth_arg(e: &Expr, i: usize) -> Expr {
 }
 
 /// `checkSplitInfoArgStatus a b eq`: an argument split between `a` and `b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.checkSplitInfoArgStatus", boxed)]
 pub fn check_split_info_arg_status(
     g: &mut GoalM<'_>,
     a: Expr,
@@ -372,6 +373,10 @@ fn check_anchor_refs(g: &mut GrindM<'_>, c: &SplitInfo) -> Res<bool> {
 
 /// `selectNextSplit?` (private): the best ready candidate (unpostponed, one case and
 /// non-recursive, smaller generation, fewer cases), the candidates not ready kept for later.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.selectNextSplit?",
+    boxed
+)]
 pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
     if crate::grind::goal_types::is_inconsistent(g)?
         || crate::grind::goal_limits::check_max_case_split(g)?
@@ -466,6 +471,10 @@ fn mk_grind_em(c: Expr) -> Expr {
 }
 
 /// `mkCasesMajor c` (private): the major premise of the `cases` on `c`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.mkCasesMajor",
+    boxed
+)]
 pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     let (head, args) = spine(&c);
     if let Some([a, b]) = app_of(&head, &args, AND.get(), 2) {
@@ -510,6 +519,7 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
 }
 
 /// `casesWithTrace mvarId major` (private): `cases`, recording the inductive type when tracing.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.casesWithTrace", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn cases_with_trace(g: &mut GoalM<'_>, mvar_id: MVarId, major: Expr) -> Res<List<MVarId>> {
     if config(g).trace() {
         let t = infer_type(meta(g), major.clone())?;
@@ -522,6 +532,7 @@ pub fn cases_with_trace(g: &mut GoalM<'_>, mvar_id: MVarId, major: Expr) -> Res<
 }
 
 /// `checkSplitStatus`'s C entry signature (`s` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.checkSplitStatus", boxed)]
 pub fn entry_check_split_status(g: &mut GoalM<'_>, s: SplitInfo) -> Res<SplitStatus> {
     check_split_status(g, &s)
 }

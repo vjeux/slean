@@ -25,6 +25,11 @@ lean_obj::import! {
     range = "183:0-199:3",
     selection = "193:19-193:36"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_inductive_elab_attr() -> Result<Obj, IoError> {
     use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
@@ -47,6 +52,11 @@ pub fn init_fn_inductive_elab_attr() -> Result<Obj, IoError> {
 }
 
 /// `inductiveElabAttr`'s `evalKey`, the `Def` default (`initFn._lam_0`): `evalIdentKey stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._lam_0._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn inductive_elab_attr_eval_key(
     m: &mut lean_types::monad::CoreM<'_>,
     _builtin: u8,
@@ -60,6 +70,11 @@ pub fn inductive_elab_attr_eval_key(
 }
 
 /// `inductiveElabAttr`'s `onAdded`, the `Def` default (`initFn._lam_1`): `pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._lam_1._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn inductive_elab_attr_on_added(
     _m: &mut lean_types::monad::CoreM<'_>,
     _builtin: u8,

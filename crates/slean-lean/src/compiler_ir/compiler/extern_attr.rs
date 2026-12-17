@@ -28,6 +28,10 @@ static ADHOC_ALL: lean_obj::LeanLazy<ExternAttrData> = lean_obj::LeanLazy::new(|
 
 /// `Lean.syntaxToExternAttrData` (private): `@[extern]`'s parameter from its syntax
 /// (`extern (num)? (ident? "inline "? str)*`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData",
+    boxed
+)]
 pub fn syntax_to_extern_attr_data(
     m: &mut CoreM<'_>,
     stx: &Syntax,
@@ -71,6 +75,7 @@ pub fn syntax_to_extern_attr_data(
 }
 
 /// `Lean.getExternAttrData?`: `externAttr.getParam? env n`.
+#[lean_obj::lean_export("Lean.getExternAttrData?")]
 pub fn get_extern_attr_data_q(env: LeanEnvironment, n: Name) -> LOption<ExternAttrData> {
     let attr = ParametricAttribute::<Obj>::cast_ref(
         crate::lean_globals::lean::compiler::extern_attr::EXTERN_ATTR
@@ -119,6 +124,7 @@ fn expand_extern_pattern_aux(args: &[&str], pattern: &str, mut it: usize, r: &mu
 }
 
 /// `Lean.expandExternPatternAux`.
+#[lean_obj::lean_export("Lean.expandExternPatternAux", boxed)]
 pub fn expand_extern_pattern_aux_entry(
     args: &List<LString>,
     pattern: LString,
@@ -145,6 +151,7 @@ pub fn expand_extern_pattern_str(pattern: &str, args: &[&str]) -> String {
 }
 
 /// `Lean.expandExternPattern`: `pattern` with each `#n` replaced by the `n`th of `args`.
+#[lean_obj::lean_export("Lean.expandExternPattern", boxed)]
 pub fn expand_extern_pattern(pattern: LString, args: &List<LString>) -> LString {
     let args: Vec<&str> = args.iter().map(|a| a.as_str()).collect();
     LString::new(&expand_extern_pattern_str(pattern.as_str(), &args))
@@ -165,6 +172,7 @@ pub fn mk_simple_fn_call_str(fn_: &str, args: &[&str]) -> String {
 }
 
 /// `Lean.mkSimpleFnCall`.
+#[lean_obj::lean_export("Lean.mkSimpleFnCall")]
 pub fn mk_simple_fn_call(fn_: LString, args: List<LString>) -> LString {
     let args: Vec<&str> = args.iter().map(|a| a.as_str()).collect();
     LString::new(&mk_simple_fn_call_str(fn_.as_str(), &args))
@@ -182,6 +190,7 @@ pub fn extern_entry_backend_ref(e: &ExternEntry) -> &Name {
 }
 
 /// `Lean.ExternEntry.backend`.
+#[lean_obj::lean_export("Lean.ExternEntry.backend", boxed)]
 pub fn extern_entry_backend(e: &ExternEntry) -> Name {
     extern_entry_backend_ref(e).clone()
 }
@@ -208,6 +217,7 @@ pub fn get_extern_entry_for_aux_ref<'a>(
 }
 
 /// `Lean.getExternEntryForAux`: the first entry for `backend` or for all backends.
+#[lean_obj::lean_export("Lean.getExternEntryForAux", boxed)]
 pub fn get_extern_entry_for_aux(
     backend: &Name,
     entries: &List<ExternEntry>,
@@ -216,16 +226,19 @@ pub fn get_extern_entry_for_aux(
 }
 
 /// `Lean.getExternEntryFor`.
+#[lean_obj::lean_export("Lean.getExternEntryFor", boxed)]
 pub fn get_extern_entry_for(d: &ExternAttrData, backend: &Name) -> LOption<ExternEntry> {
     get_extern_entry_for_aux(backend, d.entries())
 }
 
 /// `Lean.isExtern`.
+#[lean_obj::lean_export("Lean.isExtern", boxed)]
 pub fn is_extern(env: LeanEnvironment, fn_: Name) -> bool {
     get_extern_attr_data_q(env, fn_).get().is_some()
 }
 
 /// `Lean.isExternC`: `@[extern "c_fn"]` for all backends, a C function (no mangling).
+#[lean_obj::lean_export("Lean.isExternC", boxed)]
 pub fn is_extern_c(env: LeanEnvironment, fn_: Name) -> bool {
     match get_extern_attr_data_q(env, fn_).get() {
         Some(d) => {
@@ -240,6 +253,7 @@ pub fn is_extern_c(env: LeanEnvironment, fn_: Name) -> bool {
 }
 
 /// `Lean.getExternNameFor`: the C name of `fn` for `backend`, if it is a `standard` entry.
+#[lean_obj::lean_export("Lean.getExternNameFor", boxed)]
 pub fn get_extern_name_for(env: LeanEnvironment, backend: &Name, fn_: Name) -> LOption<LString> {
     let data = get_extern_attr_data_q(env, fn_);
     let Some(d) = data.get() else {
@@ -266,6 +280,11 @@ fn fresh_all() -> Name {
 /// registerParametricAttribute { name := `extern, descr := "builtin and foreign functions",
 /// getParam, afterSet }`: its `initFn`, the callbacks the paps the compiled closed terms build
 /// (spec 002 FR26), `filterExport` the default (`env.contains n`, `skipRealize := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
@@ -290,12 +309,22 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
 }
 
 /// `externAttr`'s `getParam := fun _ stx => syntaxToExternAttrData stx` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_0(m: &mut CoreM<'_>, _decl: &Obj, stx: &Obj) -> Result<Obj, Exception> {
     syntax_to_extern_attr_data(m, Syntax::cast_ref(stx)).map(Value::into_obj)
 }
 
 /// `externAttr`'s `afterSet` (`initFn._lam_1`): a projection or constructor marked `extern` is
 /// compiled right away (`compileDecls #[declName]`), unless it is a theorem.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, _data: &Obj) -> Result<Obj, Exception> {
     use crate::core::rt::core_m::CoreOps as _;
     let decl_name = Name::from_obj(decl_name);
@@ -317,6 +346,10 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, _data: &Obj) -> Result<O
 
 /// `externAttr`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`
 /// (`initFn._lam_2`), its `skipRealize` argument passed in.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
     crate::env::environment::contains(
         LeanEnvironment::from_obj(env),

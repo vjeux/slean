@@ -9,19 +9,27 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default")]
 pub fn lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model_default() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel {
     <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel as Inhabited>::default_value()
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel`: its default (a one-field class is its field).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel"
+)]
 pub fn _private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel>>::mk(
         <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel as Inhabited>::default_value())
 }
 /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default")]
 pub fn lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry_default() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry {
     <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry as Inhabited>::default_value()
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry`: its default (a one-field class is its field).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry"
+)]
 pub fn _private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry>>::mk(
         <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry as Inhabited>::default_value())

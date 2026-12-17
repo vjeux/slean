@@ -59,6 +59,7 @@ pub fn result_to_discharge_result(e: &Expr, r: &SResult) -> DischargeResult {
 
 /// `dischargeSimpSelf e`: `e` simplified (one discharge level deeper, the caches restored) to
 /// `True`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.dischargeSimpSelf", boxed)]
 pub fn discharge_simp_self(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> {
     let depth = d.inner().ctx().discharge_depth().clone();
     let max = get_config(d)?.max_discharge_depth().clone();
@@ -78,6 +79,12 @@ pub fn discharge_simp_self(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> {
 }
 
 /// `dischargeNone e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.dischargeNone",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn discharge_none(_d: &mut SimpM<'_>, _e: &Expr) -> Res<DischargeResult> {
     Ok(DischargeResult::failed(false))
 }
@@ -92,6 +99,7 @@ fn is_aux_decl(decl: &LocalDecl) -> bool {
 }
 
 /// `dischargeAssumption e`: a hypothesis of the local context whose type is `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.dischargeAssumption", boxed)]
 pub fn discharge_assumption(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> {
     let decls: Vec<LocalDecl> =
         meta(d)
@@ -117,11 +125,15 @@ pub fn discharge_assumption(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> 
 }
 
 /// `resultToDischargeResult e result` (the compiled signature's argument forms).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult"
+)]
 pub fn entry_result_to_discharge_result(e: Expr, r: SResult) -> DischargeResult {
     result_to_discharge_result(&e, &r)
 }
 
 /// `mkDischargerFromSimproc p e`: `p e` as a discharge result.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkDischargerFromSimproc", boxed)]
 pub fn entry_mk_discharger_from_simproc(
     d: &mut SimpM<'_>,
     p: lean_obj::Obj,

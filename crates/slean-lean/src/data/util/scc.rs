@@ -111,6 +111,7 @@ impl Tarjan<'_> {
 }
 
 /// `scc vertices successorsOf`: the components in the order they are completed.
+#[lean_obj::lean_export("Lean.SCC.scc", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn scc(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,

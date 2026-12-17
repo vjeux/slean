@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey")]
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure()))
@@ -22,12 +23,16 @@ lean_obj::import! {
     pap fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey")]
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(
         lean_obj::Value::into_obj(
         _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_closure()))
 }
 /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65`: `deriving TypeName`'s name of `_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65"
+)]
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_impl_lean_meta_fun_info_117766202_hyg_ctx_hyg_65() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -43,6 +48,7 @@ pub fn _private_lean_meta_fun_info_0_lean_meta_inst_impl_lean_meta_fun_info_1177
         lean_obj::LString::new("FunInfoEnvCacheKey"))
 }
 /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey`: `deriving TypeName`'s name of `_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey`.
+#[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey")]
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_type_name_fun_info_env_cache_key() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

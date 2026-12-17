@@ -159,6 +159,10 @@ pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `isCongrRelevant parent` (private): an application other than a match condition, or an arrow.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.isCongrRelevant",
+    boxed
+)]
 pub fn is_congr_relevant(parent: &Expr) -> bool {
     match parent.view() {
         ExprView::App { .. } => !crate::grind::util::is_match_cond(parent),
@@ -176,6 +180,10 @@ fn trace_parent(g: &mut GoalM<'_>, what: &str, parent: &Expr) -> Res<()> {
 }
 
 /// `removeParents root` (private): `root`'s congruence-root parents out of the congruence table.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.removeParents",
+    boxed
+)]
 pub fn remove_parents(g: &mut GoalM<'_>, root: &Expr) -> Res<ParentSet> {
     let parents = get_parents(g, root)?;
     for parent in parents.parents().iter() {
@@ -188,6 +196,10 @@ pub fn remove_parents(g: &mut GoalM<'_>, root: &Expr) -> Res<ParentSet> {
 }
 
 /// `reinsertParents parents` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.reinsertParents",
+    boxed
+)]
 pub fn reinsert_parents(g: &mut GoalM<'_>, parents: &ParentSet) -> Res<()> {
     for parent in parents.parents().iter() {
         if is_congr_relevant(parent) && is_congr_root(g, parent)? {
@@ -212,6 +224,10 @@ fn eq_mp(p: Expr, q: Expr, h: Expr, hp: Expr) -> Expr {
 }
 
 /// `closeGoalWithTrueEqFalse` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.closeGoalWithTrueEqFalse",
+    boxed
+)]
 pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
     if is_assigned(g)? {
         return Ok(());
@@ -231,6 +247,10 @@ pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `closeGoalWithValuesEq lhs rhs` (private): distinct values decided different.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.closeGoalWithValuesEq",
+    boxed
+)]
 pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
     let p = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
     let hp = crate::grind::proof::mk_eq_proof(g, lhs, rhs)?;
@@ -253,6 +273,10 @@ pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res
 }
 
 /// `updateMT root` (private): the global modification time propagated up the parents.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.updateMT",
+    boxed
+)]
 pub fn update_mt(g: &mut GoalM<'_>, root: &Expr) -> Res<()> {
     let gmt = g.with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
     let parents = get_parents(g, root)?;
@@ -463,6 +487,10 @@ fn add_eq_go(
 /// `addEqStep lhs rhs proof isHEq` (private): the classes of `lhs` and `rhs` merged (the smaller
 /// into the larger, interpreted values and constructors kept as roots), with the conflicts it
 /// reveals (`True = False`, distinct values, constructors).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep",
+    boxed
+)]
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
     // v4.37's re-read `rhsRoot` and `mergeTerms … heqProofs` are gated in `add_eq_go`
     // (`if_else_ge_4_37!`).
@@ -571,6 +599,7 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
 
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl", symbol = "lean_grind_process_to_do", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
     loop {
         if is_inconsistent(g)? {
@@ -630,6 +659,10 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `addEqCore lhs rhs proof isHEq` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqCore",
+    boxed
+)]
 pub fn add_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
     add_eq_step(g, lhs, rhs, proof, is_heq)?;
     process_to_do(g)
@@ -648,6 +681,7 @@ fn store_fact(g: &mut GoalM<'_>, fact: Expr) {
 }
 
 /// `addNewEq lhs rhs proof generation`.
+#[lean_obj::lean_export("Lean.Meta.Grind.addNewEq", boxed)]
 pub fn add_new_eq(
     g: &mut GoalM<'_>,
     lhs: Expr,
@@ -683,6 +717,10 @@ fn go_fact(g: &mut GoalM<'_>, p: Expr, is_neg: bool, proof: &Expr, generation: &
 
 /// `addFactStep fact proof generation` (private): a fact stored and asserted, an (H)equality as
 /// a merge of its sides.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addFactStep",
+    boxed
+)]
 pub fn add_fact_step(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
     store_fact(g, fact.clone());
     let f2 = fact.clone();
@@ -749,6 +787,7 @@ fn go_eq(
 }
 
 /// `add fact proof generation`: a fact asserted after the queue is drained.
+#[lean_obj::lean_export("Lean.Meta.Grind.add", boxed)]
 pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
     if expr_is_true(&fact) {
         return Ok(());
@@ -764,16 +803,19 @@ pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<(
 }
 
 /// `addEq lhs rhs proof` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEq", boxed)]
 pub fn add_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     add_eq_core(g, lhs, rhs, proof, false)
 }
 
 /// `addHEq lhs rhs proof` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addHEq", boxed)]
 pub fn add_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     add_eq_core(g, lhs, rhs, proof, true)
 }
 
 /// `addHypothesis fvarId generation`.
+#[lean_obj::lean_export("Lean.Meta.Grind.addHypothesis", boxed)]
 pub fn add_hypothesis(
     g: &mut GoalM<'_>,
     fvar_id: lean_types::lean::expr::FVarId,
@@ -836,6 +878,7 @@ fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {
 /// `addCongrTable e` (Internalize.lean): `e` entered in the congruence table, or the equality
 /// with the congruent term found there queued (the representative chosen so that a false
 /// equality stays apart).
+#[lean_obj::lean_export("Lean.Meta.Grind.addCongrTable", boxed)]
 pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(e2) = congr_table_find(g, &e) else {
         congr_table_insert(g, &e);
@@ -903,11 +946,13 @@ pub fn is_morally_iff(e: &Expr) -> bool {
 }
 
 /// `invertTrans`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.invertTrans", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_invert_trans(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     invert_trans(g, &e)
 }
 
 /// `isMorallyIff`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isMorallyIff", boxed)]
 pub fn entry_is_morally_iff(e: Expr) -> bool {
     is_morally_iff(&e)
 }
@@ -1083,6 +1128,7 @@ pub fn propagate_unit_const_funs(
 }
 
 /// `propagateBeta`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateBeta", boxed)]
 pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: LArray<Expr>, fns: LArray<Expr>) -> Res<()> {
     let fns = &fns;
     let lams = &lams;
@@ -1090,6 +1136,10 @@ pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: LArray<Expr>, fns: LArray<E
 }
 
 /// `propagateUnitConstFuns`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.propagateUnitConstFuns",
+    boxed
+)]
 pub fn entry_propagate_unit_const_funs(
     g: &mut GoalM<'_>,
     lams1: &LArray<Expr>,
@@ -1100,6 +1150,7 @@ pub fn entry_propagate_unit_const_funs(
 }
 
 /// `isCongruentCheck`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
     // v4.37's `hasSameTypeI` is gated in `same_type_for_congr` (`if_else_ge_4_37!`).
     is_congruent_check(g, &e1, &e2)
@@ -1107,6 +1158,10 @@ pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bo
 
 /// `getFunWithGivenDomain? lams d` (private, `Core.lean`): the first lambda whose domain is `d`
 /// (pointer equality).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.getFunWithGivenDomain?",
+    boxed
+)]
 pub fn get_fun_with_given_domain_q(lams: &lean_obj::LArray<Expr>, d: &Expr) -> LOption<Expr> {
     for e in lams.iter() {
         if let ExprView::Lam { binder_type, .. } = e.view() {

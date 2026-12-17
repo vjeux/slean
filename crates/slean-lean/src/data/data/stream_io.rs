@@ -69,10 +69,12 @@ fn utf8(bytes: &ByteArray) -> IoResult<LString> {
 }
 
 /// `IO.FS.Stream.readUTF8 h nBytes`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readUTF8", io, boxed)]
 pub fn read_utf8(h: Stream, n_bytes: &Nat) -> IoResult<LString> {
     utf8(&read(&h, n_bytes)?)
 }
 /// `IO.FS.Stream.readJson h nBytes`: a parse error is `IO.ofExcept`'s user error.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readJson", io, boxed)]
 pub fn read_json(h: Stream, n_bytes: &Nat) -> IoResult<Json> {
     read_json_u(&h, n_bytes)
 }
@@ -85,6 +87,7 @@ fn read_json_u(h: &Stream, n_bytes: &Nat) -> IoResult<Json> {
     }
 }
 /// `IO.FS.Stream.writeJson h j`: the compressed text, then a flush.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeJson", io, boxed, types(ret = "()"))]
 pub fn write_json(h: Stream, j: Json) -> IoResult<Obj> {
     write_json_u(&h, j)
 }
@@ -111,6 +114,7 @@ fn to_json_message(m: Message) -> Json {
     Json::from_obj(Closure::from_obj(inst.into_obj()).apply1(m.into_obj()))
 }
 /// `IO.FS.Stream.readMessage h nBytes`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readMessage", io, boxed)]
 pub fn read_message(h: Stream, n_bytes: &Nat) -> IoResult<Message> {
     read_message_u(&h, n_bytes)
 }
@@ -126,6 +130,7 @@ fn read_message_u(h: &Stream, n_bytes: &Nat) -> IoResult<Message> {
     }
 }
 /// `IO.FS.Stream.writeMessage h m`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeMessage", io, boxed, types(ret = "()"))]
 pub fn write_message(h: Stream, m: Message) -> IoResult<Obj> {
     write_json_u(&h, to_json_message(m))
 }
@@ -138,6 +143,7 @@ fn response_error_message(e: &ResponseError<Obj>) -> Message {
     )
 }
 /// `IO.FS.Stream.writeResponseError h e`: `Message.responseError e.id e.code e.message none`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeResponseError", io, boxed, types(ret = "()"))]
 pub fn write_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Obj> {
     write_json_u(&h, to_json_message(response_error_message(&e)))
 }
@@ -212,18 +218,26 @@ fn string_to_nat_q(s: &str) -> Option<Nat> {
     }))
 }
 /// `IO.FS.Stream.readLspMessage h`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readLspMessage", io, boxed)]
 pub fn read_lsp_message(h: Stream) -> IoResult<Message> {
     let h = &h;
     let r = read_lsp_header(h).and_then(|n| read_message_u(h, &n));
     r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
 }
 /// `IO.FS.Stream.readLspMessageAsString h`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readLspMessageAsString", io, boxed)]
 pub fn read_lsp_message_as_string(h: Stream) -> IoResult<LString> {
     let h = &h;
     let r = read_lsp_header(h).and_then(|n| utf8(&read(h, &n)?));
     r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
 }
 /// `IO.FS.Stream.writeSerializedLspMessage h msg`: header and body in one `putStr`, then a flush.
+#[lean_obj::lean_export(
+    "Lean.IO.FS.Stream.writeSerializedLspMessage",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn write_serialized_lsp_message(h: Stream, msg: &LString) -> IoResult<Obj> {
     write_serialized_u(&h, msg)
 }
@@ -237,15 +251,27 @@ fn write_serialized_u(h: &Stream, msg: &LString) -> IoResult<Obj> {
     Ok(Obj::boxed(0))
 }
 /// `IO.FS.Stream.writeLspMessage h msg`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeLspMessage", io, boxed, types(ret = "()"))]
 pub fn write_lsp_message(h: Stream, msg: Message) -> IoResult<Obj> {
     let body = crate::data::data::json::compress(to_json_message(msg));
     write_serialized_u(&h, &body)
 }
 /// `IO.FS.Stream.writeLspResponseError h e`.
+#[lean_obj::lean_export(
+    "Lean.IO.FS.Stream.writeLspResponseError",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn write_lsp_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Obj> {
     write_lsp_message(h, response_error_message(&e))
 }
 /// `readLspHeader h` (private, exported for its compiled callers).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.readLspHeader",
+    io,
+    boxed
+)]
 pub fn read_lsp_header_port(h: Stream) -> IoResult<Nat> {
     read_lsp_header(&h)
 }
@@ -312,6 +338,7 @@ fn request_id_string(id: &RequestID) -> String {
     }
 }
 /// `IO.FS.Stream.readRequestAs h nBytes expectedMethod α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readRequestAs", erased = [3], io, boxed, red_arg(x0, x1 borrowed, x2, x4, void), red_arg_boxed)]
 pub fn read_request_as(
     h: Stream,
     n_bytes: &Nat,
@@ -358,6 +385,7 @@ fn read_request_as_u(
     }
 }
 /// `IO.FS.Stream.readNotificationAs h nBytes expectedMethod α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readNotificationAs", erased = [3], io, boxed, red_arg(x0, x1 borrowed, x2, x4, void), red_arg_boxed)]
 pub fn read_notification_as(
     h: Stream,
     n_bytes: &Nat,
@@ -400,6 +428,7 @@ fn read_notification_as_u(
     }
 }
 /// `IO.FS.Stream.readResponseAs h nBytes expectedID α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readResponseAs", erased = [3], io, boxed, red_arg(x0, x1 borrowed, x2, x4, void), red_arg_boxed)]
 pub fn read_response_as(
     h: Stream,
     n_bytes: &Nat,
@@ -461,18 +490,22 @@ fn response_error_data_message(inst: &Obj, e: &ResponseError<Obj>) -> Message {
     };
     Message::response_error(e.id().clone(), e.code(), e.message().clone(), data)
 }
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeRequest", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_request(inst: ToJson<Obj>, h: Stream, r: Request<Obj>) -> IoResult<Obj> {
     write_json_u(&h, to_json_message(request_message(inst.as_obj(), &r)))
 }
 /// `IO.FS.Stream.writeNotification h n`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeNotification", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_notification(inst: ToJson<Obj>, h: Stream, n: Notification<Obj>) -> IoResult<Obj> {
     write_json_u(&h, to_json_message(notification_message(inst.as_obj(), &n)))
 }
 /// `IO.FS.Stream.writeResponse h r`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeResponse", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_response(inst: ToJson<Obj>, h: Stream, r: Response<Obj>) -> IoResult<Obj> {
     write_json_u(&h, to_json_message(response_message(inst.as_obj(), &r)))
 }
 /// `IO.FS.Stream.writeResponseErrorWithData h e`: the data through `toJson`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeResponseErrorWithData", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_response_error_with_data(
     inst: ToJson<Obj>,
     h: Stream,
@@ -506,6 +539,7 @@ pub fn read_lsp_request_as_typed<T: Value>(
     read_lsp_request_as(h, expected_method, lean_obj::retype(inst)).map(lean_obj::retype)
 }
 /// `IO.FS.Stream.readLspRequestAs h expectedMethod α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readLspRequestAs", erased = [2], io, boxed, red_arg(x0, x1, x3, void), red_arg_boxed)]
 pub fn read_lsp_request_as(
     h: Stream,
     expected_method: LString,
@@ -524,6 +558,7 @@ pub fn read_lsp_notification_as_typed<T: Value>(
     read_lsp_notification_as(h, expected_method, lean_obj::retype(inst)).map(lean_obj::retype)
 }
 /// `IO.FS.Stream.readLspNotificationAs h expectedMethod α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readLspNotificationAs", erased = [2], io, boxed, red_arg(x0, x1, x3, void), red_arg_boxed)]
 pub fn read_lsp_notification_as(
     h: Stream,
     expected_method: LString,
@@ -534,6 +569,7 @@ pub fn read_lsp_notification_as(
     })
 }
 /// `IO.FS.Stream.readLspResponseAs h expectedID α`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readLspResponseAs", erased = [2], io, boxed, red_arg(x0, x1, x3, void), red_arg_boxed)]
 pub fn read_lsp_response_as(
     h: Stream,
     expected_id: RequestID,
@@ -544,18 +580,22 @@ pub fn read_lsp_response_as(
     })
 }
 /// `IO.FS.Stream.writeLspRequest h r`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeLspRequest", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_lsp_request(inst: ToJson<Obj>, h: Stream, r: Request<Obj>) -> IoResult<Obj> {
     write_lsp_message(h, request_message(inst.as_obj(), &r))
 }
 /// `IO.FS.Stream.writeLspNotification h n`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeLspNotification", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_lsp_notification(inst: ToJson<Obj>, h: Stream, n: Notification<Obj>) -> IoResult<Obj> {
     write_lsp_message(h, notification_message(inst.as_obj(), &n))
 }
 /// `IO.FS.Stream.writeLspResponse h r`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeLspResponse", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_lsp_response(inst: ToJson<Obj>, h: Stream, r: Response<Obj>) -> IoResult<Obj> {
     write_lsp_message(h, response_message(inst.as_obj(), &r))
 }
 /// `IO.FS.Stream.writeLspResponseErrorWithData h e`.
+#[lean_obj::lean_export("Lean.IO.FS.Stream.writeLspResponseErrorWithData", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed, types(ret = "()"))]
 pub fn write_lsp_response_error_with_data(
     inst: ToJson<Obj>,
     h: Stream,

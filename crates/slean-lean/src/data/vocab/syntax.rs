@@ -55,11 +55,13 @@ fn byte_idx(p: &PosRaw) -> &Nat {
 // ----- Ranges -----
 
 /// `Syntax.Range.contains r pos includeStop`.
+#[lean_obj::lean_export("Lean.Syntax.Range.contains", boxed)]
 pub fn range_contains(r: &Range, pos: &PosRaw, include_stop: bool) -> bool {
     let (p, start, stop) = (byte_idx(pos), byte_idx(r.start()), byte_idx(r.stop()));
     start <= p && if include_stop { p <= stop } else { p < stop }
 }
 /// `Syntax.Range.includes super sub includeSuperStop includeSubStop`.
+#[lean_obj::lean_export("Lean.Syntax.Range.includes", boxed)]
 pub fn range_includes(
     sup: &Range,
     sub: &Range,
@@ -78,6 +80,7 @@ pub fn range_includes(
         }
 }
 /// `Syntax.Range.overlaps first second includeFirstStop includeSecondStop`.
+#[lean_obj::lean_export("Lean.Syntax.Range.overlaps", boxed)]
 pub fn range_overlaps(
     first: &Range,
     second: &Range,
@@ -97,6 +100,7 @@ pub fn range_overlaps(
     })
 }
 /// `Syntax.Range.bsize r`.
+#[lean_obj::lean_export("Lean.Syntax.Range.bsize", boxed)]
 pub fn range_bsize(r: &Range) -> Nat {
     byte_idx(r.stop()).sub(byte_idx(r.start()))
 }
@@ -104,6 +108,7 @@ pub fn range_bsize(r: &Range) -> Nat {
 // ----- Source info -----
 
 /// `SourceInfo.updateTrailing trailing info`.
+#[lean_obj::lean_export("Lean.SourceInfo.updateTrailing")]
 pub fn source_info_update_trailing(trailing: SubstringRaw, info: SourceInfo) -> SourceInfo {
     match info.view() {
         SourceInfoView::Original {
@@ -116,6 +121,7 @@ pub fn source_info_update_trailing(trailing: SubstringRaw, info: SourceInfo) -> 
     }
 }
 /// `SourceInfo.nonCanonicalSynthetic info`.
+#[lean_obj::lean_export("Lean.SourceInfo.nonCanonicalSynthetic")]
 pub fn non_canonical_synthetic(info: SourceInfo) -> SourceInfo {
     match info.view() {
         SourceInfoView::Original { pos, end_pos, .. }
@@ -126,6 +132,7 @@ pub fn non_canonical_synthetic(info: SourceInfo) -> SourceInfo {
     }
 }
 /// `isLitKind k`.
+#[lean_obj::lean_export("Lean.isLitKind", boxed)]
 pub fn is_lit_kind(k: &Name) -> bool {
     [&STR_LIT, &NUM_LIT, &CHAR_LIT, &NAME_LIT, &SCIENTIFIC_LIT]
         .into_iter()
@@ -194,6 +201,7 @@ fn null_node(args: LArray<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), NULL_KIND.get().clone(), args)
 }
 /// `Syntax.getAtomVal stx`: `""` off an atom.
+#[lean_obj::lean_export("Lean.Syntax.getAtomVal", boxed)]
 pub fn get_atom_val(stx: &Syntax) -> LString {
     match stx.view() {
         SyntaxView::Atom { val, .. } => val.clone(),
@@ -201,6 +209,7 @@ pub fn get_atom_val(stx: &Syntax) -> LString {
     }
 }
 /// `Syntax.setAtomVal stx v`.
+#[lean_obj::lean_export("Lean.Syntax.setAtomVal")]
 pub fn set_atom_val(stx: Syntax, v: LString) -> Syntax {
     match stx.view() {
         SyntaxView::Atom { info, .. } => Syntax::atom(info.clone(), v),
@@ -208,10 +217,12 @@ pub fn set_atom_val(stx: Syntax, v: LString) -> Syntax {
     }
 }
 /// `Syntax.getIdAt stx i`.
+#[lean_obj::lean_export("Lean.Syntax.getIdAt", boxed)]
 pub fn get_id_at(stx: &Syntax, i: &Nat) -> Name {
     get_id(&arg(stx, i.to_u64().map_or(usize::MAX, |i| i as usize)))
 }
 /// `Syntax.hasIdent id stx`.
+#[lean_obj::lean_export("Lean.Syntax.hasIdent", boxed)]
 pub fn has_ident(id: &Name, stx: &Syntax) -> bool {
     match stx.view() {
         SyntaxView::Ident { val, .. } => id == val,
@@ -220,10 +231,12 @@ pub fn has_ident(id: &Name, stx: &Syntax) -> bool {
     }
 }
 /// `mkListNode args`: a null node.
+#[lean_obj::lean_export("Lean.mkListNode")]
 pub fn mk_list_node(args: LArray<Syntax>) -> Syntax {
     null_node(args)
 }
 /// `Syntax.ofRange range canonical`: an empty synthetic atom.
+#[lean_obj::lean_export("Lean.Syntax.ofRange", boxed)]
 pub fn of_range(range: Range, canonical: bool) -> Syntax {
     let info = SourceInfo::synthetic(range.start().clone(), range.stop().clone(), canonical);
     Syntax::atom(info, S_EMPTY.get().clone())
@@ -239,11 +252,13 @@ fn kind_last(stx: &Syntax) -> Option<(&Name, &LString)> {
     }
 }
 /// `Syntax.isQuot stx`: a `…quot` node or a dynamic quotation.
+#[lean_obj::lean_export("Lean.Syntax.isQuot", boxed)]
 pub fn is_quot(stx: &Syntax) -> bool {
     kind_last(stx).is_some_and(|(_, s)| s.as_str() == "quot")
         || kind_of(stx).is_some_and(|k| k == DYNAMIC_QUOT.get())
 }
 /// `Syntax.getQuotContent stx`.
+#[lean_obj::lean_export("Lean.Syntax.getQuotContent")]
 pub fn get_quot_content(stx: Syntax) -> Syntax {
     let stx = if num_args(&stx) == 1 {
         arg(&stx, 0)
@@ -257,10 +272,12 @@ pub fn get_quot_content(stx: Syntax) -> Syntax {
     }
 }
 /// `Syntax.isAntiquot stx`.
+#[lean_obj::lean_export("Lean.Syntax.isAntiquot", boxed)]
 pub fn is_antiquot(stx: &Syntax) -> bool {
     kind_last(stx).is_some_and(|(_, s)| s.as_str() == "antiquot")
 }
 /// `Syntax.isAntiquots stx`: an antiquotation or a choice of them.
+#[lean_obj::lean_export("Lean.Syntax.isAntiquots", boxed)]
 pub fn is_antiquots(stx: Syntax) -> bool {
     let stx = &stx;
     is_antiquot(stx)
@@ -269,6 +286,7 @@ pub fn is_antiquots(stx: Syntax) -> bool {
             && args_of(stx).is_some_and(|a| a.iter().all(is_antiquot)))
 }
 /// `Syntax.getCanonicalAntiquot stx`.
+#[lean_obj::lean_export("Lean.Syntax.getCanonicalAntiquot")]
 pub fn get_canonical_antiquot(stx: Syntax) -> Syntax {
     if is_of_kind(&stx, CHOICE_KIND.get()) {
         arg(&stx, 0)
@@ -277,10 +295,12 @@ pub fn get_canonical_antiquot(stx: Syntax) -> Syntax {
     }
 }
 /// `Syntax.isEscapedAntiquot stx`.
+#[lean_obj::lean_export("Lean.Syntax.isEscapedAntiquot", boxed)]
 pub fn is_escaped_antiquot(stx: &Syntax) -> bool {
     num_args(&arg(stx, 1)) > 0
 }
 /// `Syntax.unescapeAntiquot stx`: one `$` of nesting dropped.
+#[lean_obj::lean_export("Lean.Syntax.unescapeAntiquot")]
 pub fn unescape_antiquot(stx: Syntax) -> Syntax {
     if !is_antiquot(&stx) {
         return stx;
@@ -292,6 +312,7 @@ pub fn unescape_antiquot(stx: Syntax) -> Syntax {
     set_arg(stx, 1, null_node(LArray::from_vec(nesting)))
 }
 /// `Syntax.getAntiquotTerm stx`.
+#[lean_obj::lean_export("Lean.Syntax.getAntiquotTerm", boxed)]
 pub fn get_antiquot_term(stx: &Syntax) -> Syntax {
     let e = if is_antiquot(stx) {
         arg(stx, 2)
@@ -321,10 +342,12 @@ fn antiquot_kind(stx: &Syntax) -> Option<(Name, bool)> {
     }
 }
 /// `Syntax.antiquotKind? stx`.
+#[lean_obj::lean_export("Lean.Syntax.antiquotKind?", boxed)]
 pub fn antiquot_kind_q(stx: &Syntax) -> LOption<Prod<Name, lean_types::Boxed<bool>>> {
     LOption::from_option(antiquot_kind(stx).map(|(k, p)| Prod::new(k, lean_types::Boxed::new(p))))
 }
 /// `Syntax.antiquotKinds stx`.
+#[lean_obj::lean_export("Lean.Syntax.antiquotKinds")]
 pub fn antiquot_kinds(stx: Syntax) -> List<Prod<Name, lean_types::Boxed<bool>>> {
     let stx = &stx;
     let pair = |(k, p): (Name, bool)| Prod::new(k, lean_types::Boxed::new(p));
@@ -342,20 +365,24 @@ fn kind_with_suffix(stx: &Syntax, suffix: &str) -> Option<Name> {
     kind_last(stx).and_then(|(pre, s)| (s.as_str() == suffix).then(|| pre.clone()))
 }
 /// `Syntax.antiquotSpliceKind? stx`.
+#[lean_obj::lean_export("Lean.Syntax.antiquotSpliceKind?", boxed)]
 pub fn antiquot_splice_kind_q(stx: &Syntax) -> LOption<Name> {
     LOption::from_option(kind_with_suffix(stx, "antiquot_scope"))
 }
 /// `Syntax.isAntiquotSplice stx`.
+#[lean_obj::lean_export("Lean.Syntax.isAntiquotSplice", boxed)]
 pub fn is_antiquot_splice(stx: &Syntax) -> bool {
     kind_with_suffix(stx, "antiquot_scope").is_some()
 }
 /// `Syntax.getAntiquotSpliceContents stx`.
+#[lean_obj::lean_export("Lean.Syntax.getAntiquotSpliceContents", boxed)]
 pub fn get_antiquot_splice_contents(stx: &Syntax) -> LArray<Syntax> {
     args_of(&arg(stx, 3))
         .cloned()
         .unwrap_or_else(|| LArray::from_vec(Vec::new()))
 }
 /// `Syntax.getAntiquotSpliceSuffix stx`.
+#[lean_obj::lean_export("Lean.Syntax.getAntiquotSpliceSuffix", boxed)]
 pub fn get_antiquot_splice_suffix(stx: &Syntax) -> Syntax {
     if is_antiquot_splice(stx) {
         arg(stx, 5)
@@ -364,18 +391,22 @@ pub fn get_antiquot_splice_suffix(stx: &Syntax) -> Syntax {
     }
 }
 /// `Syntax.antiquotSuffixSplice? stx`.
+#[lean_obj::lean_export("Lean.Syntax.antiquotSuffixSplice?", boxed)]
 pub fn antiquot_suffix_splice_q(stx: &Syntax) -> LOption<Name> {
     LOption::from_option(kind_with_suffix(stx, "antiquot_suffix_splice"))
 }
 /// `Syntax.isAntiquotSuffixSplice stx`.
+#[lean_obj::lean_export("Lean.Syntax.isAntiquotSuffixSplice", boxed)]
 pub fn is_antiquot_suffix_splice(stx: &Syntax) -> bool {
     kind_with_suffix(stx, "antiquot_suffix_splice").is_some()
 }
 /// `Syntax.getAntiquotSuffixSpliceInner stx`.
+#[lean_obj::lean_export("Lean.Syntax.getAntiquotSuffixSpliceInner", boxed)]
 pub fn get_antiquot_suffix_splice_inner(stx: &Syntax) -> Syntax {
     arg(stx, 0)
 }
 /// `Syntax.mkAntiquotSuffixSpliceNode kind inner suffix`.
+#[lean_obj::lean_export("Lean.Syntax.mkAntiquotSuffixSpliceNode")]
 pub fn mk_antiquot_suffix_splice_node(kind: Name, inner: Syntax, suffix: LString) -> Syntax {
     let k = slean_init::core_data::init::prelude::name_append(
         kind,
@@ -385,10 +416,12 @@ pub fn mk_antiquot_suffix_splice_node(kind: Name, inner: Syntax, suffix: LString
     Syntax::node(SourceInfo::none(), k, LArray::from_vec(vec![inner, atom]))
 }
 /// `Syntax.isTokenAntiquot stx`.
+#[lean_obj::lean_export("Lean.Syntax.isTokenAntiquot", boxed)]
 pub fn is_token_antiquot(stx: Syntax) -> bool {
     is_of_kind(&stx, TOKEN_ANTIQUOT.get())
 }
 /// `Syntax.isAnyAntiquot stx`.
+#[lean_obj::lean_export("Lean.Syntax.isAnyAntiquot", boxed)]
 pub fn is_any_antiquot(stx: Syntax) -> bool {
     is_antiquot(&stx)
         || is_antiquot_splice(&stx)
@@ -396,6 +429,7 @@ pub fn is_any_antiquot(stx: Syntax) -> bool {
         || is_of_kind(&stx, TOKEN_ANTIQUOT.get())
 }
 /// `Syntax.Stack.matches stack pattern`: each given kind matches its element.
+#[lean_obj::lean_export("Lean.Syntax.Stack.matches", boxed)]
 pub fn stack_matches(stack: List<Prod<Syntax, Nat>>, pattern: List<LOption<Name>>) -> bool {
     let (s, p): (Vec<_>, Vec<_>) = (stack.iter().collect(), pattern.iter().collect());
     s.len() >= p.len()
@@ -407,6 +441,7 @@ pub fn stack_matches(stack: List<Prod<Syntax, Nat>>, pattern: List<LOption<Name>
 // ----- Traverser -----
 
 /// `Syntax.Traverser.fromSyntax stx`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.fromSyntax")]
 pub fn traverser_from_syntax(stx: Syntax) -> Traverser {
     Traverser::mk(
         stx,
@@ -435,6 +470,7 @@ fn down_u(t: Traverser, idx: usize) -> Traverser {
     }
 }
 /// `Syntax.Traverser.down t idx`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.down")]
 pub fn traverser_down(t: Traverser, idx: Nat) -> Traverser {
     down_u(t, idx.to_u64().map_or(usize::MAX, |i| i as usize))
 }
@@ -463,10 +499,12 @@ fn up_u(t: Traverser) -> Traverser {
     Traverser::mk(cur, parents, idxs)
 }
 /// `Syntax.Traverser.up t`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.up")]
 pub fn traverser_up(t: Traverser) -> Traverser {
     up_u(t)
 }
 /// `Syntax.Traverser.left t`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.left")]
 pub fn traverser_left(t: Traverser) -> Traverser {
     if t.parents().is_empty() {
         return t;
@@ -475,6 +513,7 @@ pub fn traverser_left(t: Traverser) -> Traverser {
     down_u(up_u(t), i.saturating_sub(1) as usize)
 }
 /// `Syntax.Traverser.right t`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.right")]
 pub fn traverser_right(t: Traverser) -> Traverser {
     if t.parents().is_empty() {
         return t;
@@ -516,6 +555,7 @@ fn mk_range(start: &PosRaw, stop: &PosRaw) -> Range {
     Range::mk(start.clone(), stop.clone())
 }
 /// `SourceInfo.getRange? canonicalOnly info`.
+#[lean_obj::lean_export("Lean.SourceInfo.getRange?", boxed)]
 pub fn source_info_get_range_q(canonical_only: bool, info: &SourceInfo) -> LOption<Range> {
     LOption::from_option(
         info_pos(info, canonical_only)
@@ -524,6 +564,7 @@ pub fn source_info_get_range_q(canonical_only: bool, info: &SourceInfo) -> LOpti
     )
 }
 /// `SourceInfo.getRangeWithTrailing? canonicalOnly info`.
+#[lean_obj::lean_export("Lean.SourceInfo.getRangeWithTrailing?", boxed)]
 pub fn source_info_get_range_with_trailing_q(
     canonical_only: bool,
     info: &SourceInfo,
@@ -628,6 +669,7 @@ fn preresolved_eq(a: &List<Preresolved>, b: &List<Preresolved>) -> bool {
             })
 }
 /// `Syntax.structRangeEq a b`: the same trees and position ranges, whitespace aside.
+#[lean_obj::lean_export("Lean.Syntax.structRangeEq", boxed)]
 pub fn struct_range_eq(a: Syntax, b: Syntax) -> bool {
     struct_range_eq_u(&a, &b)
 }
@@ -675,6 +717,7 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
     }
 }
 /// `Syntax.eqWithInfo a b`: the same trees and source infos.
+#[lean_obj::lean_export("Lean.Syntax.eqWithInfo", boxed)]
 pub fn eq_with_info(a: Syntax, b: Syntax) -> bool {
     eq_with_info_u(&a, &b)
 }
@@ -719,6 +762,7 @@ fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
     }
 }
 /// `Syntax.updateTrailing trailing stx`: the trailing whitespace of the last token.
+#[lean_obj::lean_export("Lean.Syntax.updateTrailing")]
 pub fn update_trailing(trailing: SubstringRaw, stx: Syntax) -> Syntax {
     match stx.view() {
         SyntaxView::Atom { info, val } => Syntax::atom(
@@ -746,6 +790,7 @@ pub fn update_trailing(trailing: SubstringRaw, stx: Syntax) -> Syntax {
     }
 }
 /// `Syntax.hasMissing stx`: a `missing` node anywhere.
+#[lean_obj::lean_export("Lean.Syntax.hasMissing", boxed)]
 pub fn has_missing(stx: &Syntax) -> bool {
     match stx.view() {
         SyntaxView::Missing => true,
@@ -761,6 +806,7 @@ fn nesting_node(nesting: &Nat) -> Syntax {
     null_node(LArray::from_vec((0..n).map(|_| atom("$")).collect()))
 }
 /// `Syntax.mkAntiquotNode kind term nesting name isPseudoKind`.
+#[lean_obj::lean_export("Lean.Syntax.mkAntiquotNode", boxed)]
 pub fn mk_antiquot_node(
     kind: Name,
     term: Syntax,
@@ -801,6 +847,7 @@ pub fn mk_antiquot_node(
     )
 }
 /// `Syntax.mkAntiquotSpliceNode kind contents suffix nesting`.
+#[lean_obj::lean_export("Lean.Syntax.mkAntiquotSpliceNode")]
 pub fn mk_antiquot_splice_node(
     kind: Name,
     contents: LArray<Syntax>,
@@ -848,6 +895,7 @@ fn empty_sub() -> SubstringRaw {
     SubstringRaw::mk(S_EMPTY.get().clone(), pos(0), pos(0))
 }
 /// `Syntax.getRange? stx canonicalOnly`.
+#[lean_obj::lean_export("Lean.Syntax.getRange?", boxed)]
 pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
@@ -858,6 +906,7 @@ pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     }
 }
 /// `Syntax.getRangeWithTrailing? stx canonicalOnly`.
+#[lean_obj::lean_export("Lean.Syntax.getRangeWithTrailing?", boxed)]
 pub fn get_range_with_trailing_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
@@ -900,10 +949,12 @@ fn add_trailing_u(stx: &Syntax, trailing: &SubstringRaw) -> Option<Syntax> {
     )
 }
 /// `Syntax.addTrailing? stx trailing`: when `trailing` starts where the tail's trailing stops.
+#[lean_obj::lean_export("Lean.Syntax.addTrailing?")]
 pub fn add_trailing_q(stx: Syntax, trailing: SubstringRaw) -> LOption<Syntax> {
     LOption::from_option(add_trailing_u(&stx, &trailing))
 }
 /// `Syntax.addTrailing stx trailing`.
+#[lean_obj::lean_export("Lean.Syntax.addTrailing")]
 pub fn add_trailing(stx: Syntax, trailing: SubstringRaw) -> Syntax {
     add_trailing_u(&stx, &trailing).unwrap_or(stx)
 }
@@ -956,6 +1007,7 @@ fn reprint_into(stx: &Syntax, s: &mut String) -> Option<()> {
     Some(())
 }
 /// `Syntax.reprint stx`: the source text again, `none` when choice alternatives disagree.
+#[lean_obj::lean_export("Lean.Syntax.reprint")]
 pub fn reprint(stx: Syntax) -> LOption<LString> {
     LOption::from_option(reprint_u(&stx).map(|s| LString::new(&s)))
 }
@@ -1009,6 +1061,7 @@ pub fn find_stack_by(
     ))
 }
 /// `Syntax.findStack? root visit accept`: the path to an accepted node, innermost first.
+#[lean_obj::lean_export("Lean.Syntax.findStack?")]
 pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
     let (visit, accept) = (Closure::from_obj(visit), Closure::from_obj(accept));
     LOption::from_option(find_stack_by(
@@ -1019,6 +1072,7 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
 }
 /// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else
 /// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
+#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop", boxed)]
 pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
     let t = sub_text(trailing);
     let rel = if trailing
@@ -1040,6 +1094,7 @@ pub(crate) fn choose_nice_trail_stop_v434(trailing: SubstringRaw) -> PosRaw {
 }
 /// `updateInfo info leadStart trailStop` (private): an original source info's leading text
 /// starting at `leadStart` and its trailing text stopping at `trailStop`; any other info unchanged.
+#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.updateInfo")]
 pub fn update_info(info: SourceInfo, lead_start: PosRaw, trail_stop: PosRaw) -> SourceInfo {
     match info.view() {
         SourceInfoView::Original {
@@ -1098,6 +1153,7 @@ fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
     }
 }
 /// `Syntax.updateLeading stx`.
+#[lean_obj::lean_export("Lean.Syntax.updateLeading")]
 pub fn update_leading(stx: Syntax) -> Syntax {
     let mut prev = pos(0);
     update_leading_go(&stx, &mut prev)
@@ -1105,12 +1161,14 @@ pub fn update_leading(stx: Syntax) -> Syntax {
 /// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
 /// specialization, from the position `s`): the syntax with its tokens' leading text re-split, and
 /// the position after its last token.
+#[lean_obj::lean_export("Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0")]
 pub fn replace_m_update_leading(stx: Obj, s: Obj) -> Obj {
     let mut prev = PosRaw::from_obj(s);
     let stx = update_leading_go(Syntax::cast_ref(&stx), &mut prev);
     lean_types::Prod::<Obj, Obj>::new(stx.into_obj(), prev.into_obj()).into_obj()
 }
 /// `Syntax.asNode stx`: the node itself, else an empty null node.
+#[lean_obj::lean_export("Lean.Syntax.asNode", boxed)]
 pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> {
     // `SyntaxNode` is a subtype: the node itself.
     let n = match stx.view() {
@@ -1145,6 +1203,7 @@ fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
     let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
 }
 /// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`.
+#[lean_obj::lean_export("Lean.Syntax.eqWithInfoAndTraceReuse", boxed)]
 pub fn eq_with_info_and_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,
@@ -1159,6 +1218,7 @@ pub fn eq_with_info_and_trace_reuse(
     false
 }
 /// `Syntax.structRangeEqWithTraceReuse opts stx₁ stx₂`.
+#[lean_obj::lean_export("Lean.Syntax.structRangeEqWithTraceReuse", boxed)]
 pub fn struct_range_eq_with_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,
@@ -1309,6 +1369,7 @@ fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T)
 }
 /// `Syntax.identComponents? stx nFields?`: the components of an identifier with original source
 /// info, and the `.` atoms between them.
+#[lean_obj::lean_export("Lean.Syntax.identComponents?", boxed)]
 pub fn ident_components_q(
     stx: Syntax,
     n_fields: &LOption<Nat>,
@@ -1325,6 +1386,7 @@ pub fn ident_components_q(
 }
 /// `Syntax.identComponents stx nFields?`: the components as identifiers (sharing the original
 /// span when they cannot be split from the source).
+#[lean_obj::lean_export("Lean.Syntax.identComponents", boxed)]
 pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
     let stx = &stx;
     let SyntaxView::Ident {
@@ -1372,6 +1434,7 @@ pub mod node_entries {
     use lean_obj::{Obj, Value};
 
     /// `SyntaxNode.getIdAt n i`: `(n.getArg i).getId` (a `SyntaxNode` is its syntax).
+    #[lean_obj::lean_export("Lean.SyntaxNode.getIdAt", boxed)]
     pub fn syntax_node_get_id_at(
         n: &lean_types::init::prelude::Subtype<Syntax, Obj>,
         i: &Nat,
@@ -1380,6 +1443,7 @@ pub mod node_entries {
     }
 
     /// `Syntax.modifyArgs stx fn`: a node with `fn args`; any other syntax as is.
+    #[lean_obj::lean_export("Lean.Syntax.modifyArgs")]
     pub fn modify_args(stx: Syntax, f: Obj) -> Syntax {
         match stx.view() {
             SyntaxView::Node { info, kind, args } => {
@@ -1391,6 +1455,7 @@ pub mod node_entries {
     }
 
     /// `Syntax.modifyArg stx i fn`: a node with `args.modify i fn`; any other syntax as is.
+    #[lean_obj::lean_export("Lean.Syntax.modifyArg", boxed)]
     pub fn modify_arg(stx: Syntax, i: &Nat, f: Obj) -> Syntax {
         match stx.view() {
             SyntaxView::Node { info, kind, args } => {
@@ -1407,6 +1472,7 @@ pub mod node_entries {
     }
 
     /// `Syntax.topDown stx firstChoiceOnly`: `⟨firstChoiceOnly, stx⟩` (the `Bool` a scalar).
+    #[lean_obj::lean_export("Lean.Syntax.topDown", boxed)]
     pub fn top_down(stx: Syntax, first_choice_only: bool) -> Obj {
         Obj::new_ctor(0, [stx.into_obj()], 1)
             .u8(0, first_choice_only as u8)
@@ -1414,6 +1480,7 @@ pub mod node_entries {
     }
 
     /// `Syntax.rewriteBottomUp fn stx`: `fn` on each node after its arguments, then on the leaves.
+    #[lean_obj::lean_export("Lean.Syntax.rewriteBottomUp")]
     pub fn rewrite_bottom_up(f: Obj, stx: Syntax) -> Syntax {
         fn go(f: &Closure, stx: Syntax) -> Syntax {
             let stx = match stx.view() {
@@ -1438,6 +1505,7 @@ pub mod traverser_entries {
     type MT = lean_types::lean::syntax::MonadTraverser<Obj>;
 
     /// `Traverser.setCur t stx`: `{ t with cur := stx }`.
+    #[lean_obj::lean_export("Lean.Syntax.Traverser.setCur")]
     pub fn traverser_set_cur(t: Traverser, stx: Syntax) -> Traverser {
         Traverser::mk(stx, t.parents().clone(), t.idxs().clone())
     }
@@ -1460,6 +1528,7 @@ pub mod traverser_entries {
     }
 
     /// `MonadTraverser.getCur : m Syntax`: `Traverser.cur <$> t.st.get`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.getCur", erased = [0], red_arg(x1, x2))]
     pub fn get_cur(inst: lean_types::init::prelude::Monad<Obj>, t: MT) -> Obj {
         let t = t.into_obj();
         use lean_types::init::prelude::{ApplicativeApi as _, FunctorApi as _, MonadApi as _};
@@ -1471,6 +1540,7 @@ pub mod traverser_entries {
     }
 
     /// `MonadTraverser.setCur stx`: `modify fun t => t.setCur stx`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.setCur", erased = [0], red_arg(x1, x2))]
     pub fn set_cur(t: MT, stx: Syntax) -> Obj {
         let t = t.into_obj();
         modify(&t, vec![stx.into_obj()], |tr, c| {
@@ -1479,6 +1549,7 @@ pub mod traverser_entries {
     }
 
     /// `MonadTraverser.goDown idx`: `modify fun t => t.down idx`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.goDown", erased = [0], red_arg(x1, x2))]
     pub fn go_down(t: MT, idx: Nat) -> Obj {
         let t = t.into_obj();
         modify(&t, vec![idx.into_obj()], |tr, c| {
@@ -1487,24 +1558,28 @@ pub mod traverser_entries {
     }
 
     /// `MonadTraverser.goUp`: `modify fun t => t.up`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.goUp", erased = [0], red_arg(x1))]
     pub fn go_up(t: MT) -> Obj {
         let t = t.into_obj();
         modify(&t, vec![], |tr, _| super::traverser_up(tr))
     }
 
     /// `MonadTraverser.goLeft`: `modify fun t => t.left`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.goLeft", erased = [0], red_arg(x1))]
     pub fn go_left(t: MT) -> Obj {
         let t = t.into_obj();
         modify(&t, vec![], |tr, _| super::traverser_left(tr))
     }
 
     /// `MonadTraverser.goRight`: `modify fun t => t.right`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.goRight", erased = [0], red_arg(x1))]
     pub fn go_right(t: MT) -> Obj {
         let t = t.into_obj();
         modify(&t, vec![], |tr, _| super::traverser_right(tr))
     }
 
     /// `MonadTraverser.getIdx : m Nat`: `return st.idxs.back?.getD 0` of `t.st.get`.
+    #[lean_obj::lean_export("Lean.Syntax.MonadTraverser.getIdx", erased = [0], red_arg(x1, x2))]
     pub fn get_idx(inst: lean_types::init::prelude::Monad<Obj>, t: MT) -> Obj {
         let t = t.into_obj();
         let d = crate::data::monad::Dict::new(&inst);
@@ -1541,18 +1616,22 @@ pub mod syntax_node_entries {
     }
 
     /// `SyntaxNode.getKind n`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.getKind", boxed)]
     pub fn get_kind(n: &Node) -> Name {
         parts(n).1
     }
     /// `SyntaxNode.withArgs n fn`: `fn args`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.withArgs", erased = [0], red_arg(x1, x2))]
     pub fn with_args(n: Node, f: Obj) -> Obj {
         Closure::from_obj(f).apply1(parts(&n).2.into_obj())
     }
     /// `SyntaxNode.getNumArgs n`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.getNumArgs", boxed)]
     pub fn get_num_args(n: &Node) -> Nat {
         Nat::from_u64(parts(n).2.len() as u64)
     }
     /// `SyntaxNode.getArg n i`: `args[i]!`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.getArg", boxed)]
     pub fn get_arg(n: &Node, i: &Nat) -> Syntax {
         let args = parts(n).2;
         match i.to_u64().and_then(|k| args.get(k as usize).cloned()) {
@@ -1562,16 +1641,19 @@ pub mod syntax_node_entries {
         }
     }
     /// `SyntaxNode.getArgs n`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.getArgs", boxed)]
     pub fn get_args(n: &Node) -> LArray<Syntax> {
         parts(n).2
     }
     /// `SyntaxNode.modifyArgs n fn`: the node with `fn args`.
+    #[lean_obj::lean_export("Lean.SyntaxNode.modifyArgs")]
     pub fn syntax_node_modify_args(n: Node, f: Obj) -> Syntax {
         let (info, kind, args) = parts(&n);
         let args = Closure::from_obj(f).apply1(args.into_obj());
         Syntax::node(info, kind, LArray::from_obj(args))
     }
     /// `Syntax.ifNode stx hyes hno`: `hyes` of a node, `hno ()` otherwise.
+    #[lean_obj::lean_export("Lean.Syntax.ifNode", erased = [0], red_arg(x1, x2, x3))]
     pub fn if_node(stx: Syntax, hyes: Obj, hno: Obj) -> Obj {
         match stx.view() {
             SyntaxView::Node { .. } => Closure::from_obj(hyes).apply1(stx.into_obj()),
@@ -1579,6 +1661,7 @@ pub mod syntax_node_entries {
         }
     }
     /// `Syntax.ifNodeKind stx kind hyes hno`: `hyes` of a node of `kind`, `hno ()` otherwise.
+    #[lean_obj::lean_export("Lean.Syntax.ifNodeKind", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed)]
     pub fn if_node_kind(stx: Syntax, kind: &Name, hyes: Obj, hno: Obj) -> Obj {
         match stx.view() {
             SyntaxView::Node { kind: k, .. } if k == kind => {
@@ -1636,6 +1719,7 @@ pub mod rewrite_m_entries {
 
     /// `replaceM fn stx`: `fn`'s replacement of a node, else the node over its replaced arguments;
     /// `fn`'s replacement of a leaf, else the leaf.
+    #[lean_obj::lean_export("Lean.Syntax.replaceM", erased = [0], red_arg(x1, x2, x3))]
     pub fn replace_m(monad: Monad<Obj>, f: Obj, stx: Syntax) -> Obj {
         let d = Dict::new(&monad);
         let x = Closure::cast_ref(&f).apply1(stx.clone().into_obj());
@@ -1688,6 +1772,7 @@ pub mod rewrite_m_entries {
 
     /// `rewriteBottomUpM fn stx`: a node's arguments rewritten first, then `fn` of the node; `fn`
     /// of a leaf.
+    #[lean_obj::lean_export("Lean.Syntax.rewriteBottomUpM", erased = [0], red_arg(x1, x2, x3))]
     pub fn rewrite_bottom_up_m(monad: Monad<Obj>, f: Obj, stx: Syntax) -> Obj {
         match stx.view() {
             SyntaxView::Node { info, kind, args } => {

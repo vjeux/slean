@@ -38,6 +38,11 @@ lean_obj::import! {
 
 /// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
 /// `delabFailure` (Basic.lean:67): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.2007592451._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_delab_failure_id() -> Result<Obj, IoError> {
     crate::env::internal_exception_id::register_internal_exception_id(name(&["delabFailure"]))
         .map(Value::into_obj)
@@ -86,6 +91,11 @@ fn keyed_attr(
     range = "102:0-130:3",
     selection = "112:26-112:40"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         name(&["builtin_delab"]),
@@ -118,6 +128,11 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     range = "472:0-494:3",
     selection = "485:26-485:48"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     keyed_attr(
         Name::anonymous(),
@@ -136,6 +151,11 @@ pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, Io
 }
 
 /// The attributes' `onAdded`, the `Def` default (`_lam_0`): `pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn delab_on_added_l(
     _m: &mut CoreM<'_>,
     _builtin: u8,
@@ -175,6 +195,11 @@ fn get_root(n: &Name) -> Name {
 /// `delabAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:118): the identifier's name; for an
 /// `app.c` key with info trees enabled, a completion info for `c` (the identifier without its `app`
 /// component) and, when `c` exists, its extra module use and a constant info.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::{
@@ -220,6 +245,11 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
 
 /// `appUnexpanderAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:490): the constant the
 /// identifier resolves to (`realizeGlobalConstNoOverloadWithInfo`), its extra module use recorded.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
     let id = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     let id = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
@@ -233,6 +263,12 @@ pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> C
 
 /// Basic.lean:544, `builtin_initialize registerTraceClass `PrettyPrinter.delab` (and `.input`):
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.407216755._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_delab_407216755() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[

@@ -138,10 +138,12 @@ pub fn elab_m_stop(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mStart", boxed)]
     pub fn m_start(m: &mut MetaM<'_>, goal: Expr) -> MetaResult<MStartResult> {
         super::m_start(m, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mStartMVar", boxed)]
     pub fn m_start_mvar(
         m: &mut MetaM<'_>,
         mvar: MVarId,
@@ -150,6 +152,7 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mStartMainGoal", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn m_start_main_goal(t: &mut TacticM<'_>) -> TacticResult<lean_types::Prod<MVarId, MGoal>> {
         let (a, b) = super::m_start_main_goal(t)?;
         Ok(lean_types::Prod::new(a, b))
@@ -160,6 +163,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMStart",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Basic.lean:56"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMStart", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_start(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_start(t, stx)
@@ -170,6 +174,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMStop",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Basic.lean:59"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMStop", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_stop(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_stop(t, stx)

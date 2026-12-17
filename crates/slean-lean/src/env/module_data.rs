@@ -36,6 +36,7 @@ pub(crate) fn persistent_env_extensions() -> LArray<Ext> {
 }
 
 /// `OLeanLevel.adjustFileName base level`.
+#[lean_obj::lean_export("Lean.OLeanLevel.adjustFileName", boxed, repr(x1 = u8))]
 pub fn adjust_file_name(base: FilePath, level: OLeanLevel) -> FilePath {
     match level {
         OLeanLevel::Exported => base,
@@ -54,6 +55,7 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
 
 /// `computeExtEntries env`: each persistent extension's `exportEntriesFn` once, then the
 /// non-empty entry arrays per level.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.computeExtEntries", io, boxed)]
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
     let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(p_exts.len());
@@ -108,6 +110,7 @@ fn fold_stage2<A>(
 }
 
 /// `mkModuleData env level extEntries?`.
+#[lean_obj::lean_export("Lean.mkModuleData", io, boxed, repr(x1 = u8))]
 pub fn mk_module_data(
     env: LeanEnvironment,
     level: OLeanLevel,
@@ -189,6 +192,7 @@ pub fn mk_module_data(
 }
 
 /// `mkIRData env`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.mkIRData")]
 pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     let env = &env;
     let header = crate::env::environment::header_ref(env);
@@ -209,6 +213,7 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 /// `writeModule env fname writeIR`. spec 038 FR1: a `.slean` file name (`lean -o M.slean`) writes the
 /// module's parts as one one-module value store instead ([`write_module_slean`]); `SLEAN_OLEAN=1`
 /// writes the `.olean` files beside it as before.
+#[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
     if let Some(stem) = path.strip_suffix(".slean") {
@@ -339,6 +344,7 @@ fn write_module_parts(
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
 /// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
 /// function runs (held by ports-compat).
+#[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
@@ -353,6 +359,7 @@ pub fn save_module_data_parts(
     Ok(Obj::boxed(0))
 }
 /// `readModuleDataParts fnames`: each part read with the regions of the previous ones.
+#[lean_obj::lean_export("Lean.readModuleDataParts", io, boxed)]
 pub fn read_module_data_parts(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
@@ -366,10 +373,12 @@ pub fn read_module_data_parts(
     Ok(result)
 }
 /// `saveModuleData fname mod data`.
+#[lean_obj::lean_export("Lean.saveModuleData", io, boxed, types(ret = "()"))]
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
     region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
+#[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
     region::read(fname, &LArray::new())
 }
@@ -401,6 +410,7 @@ use lean_types::lean::setup::{Import, ImportApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 
 /// `mkExtNameMap startingAt`: each persistent extension's name to its index, from `startingAt`.
+#[lean_obj::lean_export("Lean.mkExtNameMap", io, boxed)]
 pub fn mk_ext_name_map(starting_at: Nat) -> Result<HashMap<Name, Nat>, IoError> {
     let descrs = persistent_env_extensions();
     let mut result: HashMap<Name, Nat> = HashMap::empty();
@@ -425,6 +435,7 @@ fn array_set_bang<T: Value>(a: LArray<T>, i: usize, v: T) -> LArray<T> {
 }
 /// `setImportedEntries states mods startingAt`: the extensions from `startingAt` get one entry
 /// array per module, then each module's entries go to their extension.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.setImportedEntries", io, boxed)]
 pub fn set_imported_entries(
     states: LArray<Obj>,
     mods: LArray<ModuleData>,
@@ -691,6 +702,7 @@ mod unplaced {
 }
 /// `setImportedIREntries states mods`: as `setImportedEntries` for every extension, leaving the
 /// entries of extensions without any in `mods` empty.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.setImportedIREntries", io, boxed)]
 pub fn set_imported_ir_entries(
     states: LArray<Obj>,
     mods: LArray<ModuleData>,
@@ -737,6 +749,7 @@ pub fn set_imported_ir_entries(
 }
 /// `readModuleDataPartsOfMod mod`: the `.olean`, then for a `module` its `.olean.server` and
 /// `.olean.private`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readModuleDataPartsOfMod", io, boxed)]
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
@@ -873,6 +886,7 @@ fn name_of_components<'a>(
     })
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
     // spec 038 FR1: a module its directory's store holds.
@@ -949,18 +963,22 @@ fn main_module(m: &ImportedModule) -> Option<ModuleData> {
     }
 }
 /// `ImportedModule.publicModule? self`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.publicModule?", boxed)]
 pub fn public_module_q(m: &ImportedModule) -> LOption<ModuleData> {
     opt(public_module(m))
 }
 /// `ImportedModule.getData? self level`: without the module system, only the exported level.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.getData?", boxed, repr(x1 = u8))]
 pub fn get_data_q(m: &ImportedModule, level: OLeanLevel) -> LOption<ModuleData> {
     opt(get_data(m, level))
 }
 /// `ImportedModule.mainModule? self`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.mainModule?", boxed)]
 pub fn main_module_q(m: &ImportedModule) -> LOption<ModuleData> {
     opt(main_module(m))
 }
 /// `ImportedModule.serverData? self level`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.serverData?", boxed, repr(x1 = u8))]
 pub fn server_data_q(m: &ImportedModule, level: OLeanLevel) -> LOption<ModuleData> {
     let level = if m.to_effective_import().to_import().import_all() {
         OLeanLevel::Private
@@ -972,6 +990,7 @@ pub fn server_data_q(m: &ImportedModule, level: OLeanLevel) -> LOption<ModuleDat
     opt(get_data(m, level))
 }
 /// `ImportedModule.irData? self loadIRSig`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.irData?", boxed)]
 pub fn ir_data_q(m: &ImportedModule, load_ir_sig: bool) -> LOption<ModuleData> {
     let main = main_module(m);
     if m.ir_parts().is_empty() || !main.as_ref().is_some_and(|d| d.is_module()) {
@@ -983,6 +1002,7 @@ pub fn ir_data_q(m: &ImportedModule, load_ir_sig: bool) -> LOption<ModuleData> {
     }
 }
 /// `ImportState.markAllExported self`: every module's `isExported` set (for `shake`).
+#[lean_obj::lean_export("Lean.ImportState.markAllExported")]
 pub fn mark_all_exported(s: ImportState) -> ImportState {
     let map = s.module_name_map();
     let new_map = map.fold(map.clone(), |acc, k, v| {
@@ -1383,6 +1403,7 @@ impl Core<'_> {
 
 /// `importModulesCore imports globalLevel arts isExported loadIRSig` (in `ImportStateM`, the
 /// state reference `st`): the import closure with each module's import level.
+#[lean_obj::lean_export("Lean.importModulesCore", io, boxed, repr(x1 = u8), types(ret = "()"))]
 pub fn import_modules_core(
     imports: &LArray<Import>,
     global_level: OLeanLevel,
@@ -1484,6 +1505,7 @@ fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
 }
 /// `subsumesInfo constMap cinfo₁ cinfo₂`: the same theorem or axiom, `cinfo₁` possibly richer (a
 /// theorem exported as an axiom).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.subsumesInfo", boxed)]
 pub fn subsumes_info(
     const_map: &HashMap<Name, ConstantInfo>,
     cinfo1: ConstantInfo,
@@ -1515,10 +1537,12 @@ pub fn subsumes_info(
 }
 
 /// `OLeanEntries.get e level`.
+#[lean_obj::lean_export("Lean.OLeanEntries.get", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x2 = u8))]
 pub fn olean_entries_get(e: &OLeanEntries<Obj>, level: OLeanLevel) -> Obj {
     entries_at(e, level).clone()
 }
 /// `OLeanEntries.uniform a`: the same entries at every level.
+#[lean_obj::lean_export("Lean.OLeanEntries.uniform", erased = [0], red_arg(x1))]
 pub fn olean_entries_uniform(a: Obj) -> OLeanEntries<Obj> {
     OLeanEntries::mk(a.clone(), a.clone(), a)
 }
@@ -1572,6 +1596,7 @@ pub(crate) fn mk_ref(v: Obj) -> Obj {
 /// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
 /// held there (ports-compat) and the compiled original serves Rust callers too.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
 pub fn finalize_import(
     s: &ImportState,
     imports: LArray<Import>,
@@ -2194,6 +2219,7 @@ fn assemble_import(
 /// `profileitIO "import"`, the import closure (`importModulesCore`) under `withImporting`, after
 /// loading the plugins, then `finalizeImport`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.importModules", io, boxed, repr(x6 = u8))]
 pub fn import_modules(
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -2359,6 +2385,7 @@ fn import_modules_body(
 /// `withImportModules imports opts act trustLevel` (unsafe): `act` on the imported environment
 /// (no plugins, extensions not loaded, `private` level, no artifacts), its regions freed after,
 /// whatever `act` did.
+#[lean_obj::lean_export("Lean.withImportModules", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn with_import_modules(
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -2409,6 +2436,11 @@ fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
 }
 
 /// `finalizePersistentExtensions env mods opts`: `loop 0 env`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.finalizePersistentExtensions",
+    io,
+    boxed
+)]
 pub fn finalize_persistent_extensions(
     env: LeanEnvironment,
     mods: LArray<ModuleData>,
@@ -2422,6 +2454,11 @@ pub fn finalize_persistent_extensions(
 /// entries added to its state; `[init]` attributes run right after `regularInitAttr`'s state is
 /// set; and when the step registered extensions or builtin attributes, their imported entries set
 /// up and the environment's attributes updated.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.finalizePersistentExtensions.loop",
+    io,
+    boxed
+)]
 pub fn finalize_persistent_extensions_loop(
     mods: LArray<ModuleData>,
     opts: lean_types::lean::data::options::Options,
@@ -2585,6 +2622,7 @@ lean_obj::import! {
 
 /// `throwAlreadyImported s const2ModIdx modIdx cname`: the import of the `modIdx`-th module fails,
 /// the environment already holding `cname` from the module `const2ModIdx` maps it to.
+#[lean_obj::lean_export("Lean.throwAlreadyImported", erased = [0], io, boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn throw_already_imported(
     s: &lean_types::lean::environment::ImportState,
     const2mod_idx: &HashMap<Name, Nat>,

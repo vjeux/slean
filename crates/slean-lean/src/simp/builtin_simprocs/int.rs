@@ -184,6 +184,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Int.fromExpr? e`: `getIntValue? e`.
+    #[lean_obj::lean_export("Lean.Int.fromExpr?", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn from_expr_q(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
         use lean_types::containers::OptionApi as _;
         Ok(lean_types::Option::from_option(super::from_expr(m, &e)?))
@@ -195,6 +196,7 @@ pub mod exports {
         keys = "c:Neg.neg:3 c:Int:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceNeg", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_NEG_NEG.get(), 3) else {
             return Ok(dcontinue());
@@ -234,6 +236,7 @@ pub mod exports {
         keys = "c:OfNat.ofNat:3 c:Int:0 * *",
         sets = "seval"
     )]
+    #[lean_obj::lean_export("Int.isPosValue", monad = MetaSimpM, boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn is_pos_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if super::super::let_expr_m(m, &e, N_OF_NAT.get(), 3).is_some() {
             Ok(TransformStep::done(e))
@@ -247,6 +250,7 @@ pub mod exports {
         keys = "c:HAdd.hAdd:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceAdd", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_add(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HADD.get(), 6, |a, b| a.add(b))
     }
@@ -256,6 +260,7 @@ pub mod exports {
         keys = "c:HMul.hMul:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceMul", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_mul(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HMUL.get(), 6, |a, b| a.mul(b))
     }
@@ -265,6 +270,7 @@ pub mod exports {
         keys = "c:HSub.hSub:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceSub", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_sub(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HSUB.get(), 6, |a, b| a.sub(b))
     }
@@ -274,6 +280,7 @@ pub mod exports {
         keys = "c:HDiv.hDiv:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceDiv", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_div(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HDIV.get(), 6, |a, b| a.ediv(b))
     }
@@ -283,6 +290,7 @@ pub mod exports {
         keys = "c:HMod.hMod:6 c:Int:0 c:Int:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceMod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_mod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_HMOD.get(), 6, |a, b| a.emod(b))
     }
@@ -292,6 +300,7 @@ pub mod exports {
         keys = "c:Int.tdiv:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceTDiv", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_tdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_TDIV.get(), 2, |a, b| a.div(b))
     }
@@ -301,6 +310,7 @@ pub mod exports {
         keys = "c:Int.tmod:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceTMod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_tmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_TMOD.get(), 2, |a, b| a.modulo(b))
     }
@@ -310,6 +320,7 @@ pub mod exports {
         keys = "c:Int.fdiv:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceFDiv", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_fdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_FDIV.get(), 2, |a, b| {
             slean_init::arith::init::data::int::div_mod::basic::fdiv(a, b)
@@ -321,6 +332,7 @@ pub mod exports {
         keys = "c:Int.fmod:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceFMod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_fmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin(m, &e, N_FMOD.get(), 2, |a, b| {
             slean_init::arith::init::data::int::div_mod::basic::fmod(a, b)
@@ -332,6 +344,7 @@ pub mod exports {
         keys = "c:Int.bdiv:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceBdiv", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_bdiv(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin_int_nat_op(m, &e, N_BDIV.get(), |a, b| {
             slean_init::arith::init::data::int::div_mod::basic::bdiv(a, b)
@@ -343,6 +356,7 @@ pub mod exports {
         keys = "c:Int.bmod:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceBmod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_bmod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bin_int_nat_op(m, &e, N_BMOD.get(), |a, b| {
             slean_init::arith::init::data::int::div_mod::basic::bmod(a, b)
@@ -354,6 +368,7 @@ pub mod exports {
         keys = "c:HPow.hPow:6 c:Int:0 c:Nat:0 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reducePow", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_pow(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_HPOW.get(), 6) else {
             return Ok(dcontinue());
@@ -383,6 +398,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceLT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
     }
@@ -392,6 +408,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceLE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
     }
@@ -401,6 +418,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceGT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
     }
@@ -410,6 +428,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceGE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
     }
@@ -419,6 +438,7 @@ pub mod exports {
         keys = "c:Eq:3 c:Int:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceEq", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_EQ.get(), 3, |a, b| a == b)
     }
@@ -428,6 +448,7 @@ pub mod exports {
         keys = "c:Not:1 c:Eq:3 c:Int:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceNe", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_NE.get(), 3, |a, b| a != b)
     }
@@ -437,6 +458,7 @@ pub mod exports {
         keys = "c:BEq.beq:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceBEq", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, &e, N_BEQ.get(), 4, |a, b| a == b)
     }
@@ -446,6 +468,7 @@ pub mod exports {
         keys = "c:bne:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceBNe", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, &e, N_BNE.get(), 4, |a, b| a != b)
     }
@@ -455,6 +478,7 @@ pub mod exports {
         keys = "c:Int.natAbs:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceAbs", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_abs(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_nat_core(m, &e, N_NAT_ABS.get(), |a| a.nat_abs())
     }
@@ -464,6 +488,7 @@ pub mod exports {
         keys = "c:Int.toNat:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceToNat", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_nat_core(m, &e, N_TO_NAT.get(), |a| a.to_nat())
     }
@@ -473,6 +498,7 @@ pub mod exports {
         keys = "c:Int.negSucc:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceNegSucc", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_neg_succ(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_NEG_SUCC.get(), 1) else {
             return Ok(dcontinue());
@@ -489,6 +515,7 @@ pub mod exports {
         keys = "c:Int.ofNat:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceOfNat", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_of_nat(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_OF_NAT_CTOR.get(), 1) else {
             return Ok(dcontinue());
@@ -504,6 +531,7 @@ pub mod exports {
         keys = "c:NatCast.natCast:3 c:Int:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceNatCast", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_nat_cast(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_NAT_CAST.get(), 3) else {
             return Ok(dcontinue());
@@ -516,6 +544,7 @@ pub mod exports {
         keys = "c:NatCast.natCast:3 c:Int:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceNatCast'", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_nat_cast_prime(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_NAT_CAST_FN.get(), 3) else {
             return Ok(dcontinue());
@@ -530,6 +559,7 @@ pub mod exports {
         keys = "c:Dvd.dvd:4 c:Int:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Int.reduceDvd", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_dvd(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         let Some(args) = super::super::let_expr_m(m, &e, N_DVD.get(), 4) else {
             return Ok(scontinue());
@@ -590,6 +620,7 @@ fn reduce_unary(
 }
 
 /// The export of `reduceUnary` (its compiled symbol's arguments: `op` a closure).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int.0.Int.reduceUnary", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_reduce_unary(
     m: &mut SimpM<'_>,
     decl: &Name,

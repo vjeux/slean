@@ -9,16 +9,23 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1",
+    world,
+    boxed
+)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1(_x_1: u8, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj) -> lean_obj::Obj {
     let x_7: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -26,17 +33,24 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1(_x_1:
     x_8
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_0(_x_1: u8, x_2: lean_obj::Obj,
         x_3: &lean_obj::Obj, x_4: &lean_obj::Obj) -> lean_obj::Obj {
     let x_6: lean_obj::Obj = call_l_lean_keyeddeclsattribute_evalidentkey(x_2.clone(), x_3, x_4);
     x_6
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___CLOSED__0.get().clone();
     x_2

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_lbool_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLBool_beq___boxed" / 2;
 }
 /// `Lean.instBEqLBool`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqLBool")]
 pub fn lean_inst_beq_lbool() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_lbool_closure()))

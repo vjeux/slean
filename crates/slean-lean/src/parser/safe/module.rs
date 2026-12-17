@@ -318,6 +318,7 @@ fn opt_tk(stx: &Syntax) -> Option<Syntax> {
 /// `parseHeader inputCtx : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
 /// (src/Lean/Parser/Module.lean): the header parsed in an empty environment with the header's
 /// tokens, its errors, and the import modifiers that need `module`.
+#[lean_obj::lean_export("Lean.Parser.parseHeader", io, boxed)]
 pub fn parse_header(
     c: InputContext,
 ) -> Result<
@@ -417,6 +418,7 @@ pub fn parse_header(
 /// `testParseModuleAux env inputCtx s msgs stxs` (src/Lean/Parser/Module.lean): the commands up to
 /// and including the terminal one, under `{ env, options := {} }`; with unreported messages at
 /// the end, each printed and `failed to parse file` thrown.
+#[lean_obj::lean_export("Lean.Parser.testParseModuleAux", io, boxed)]
 pub fn test_parse_module_aux(
     env: lean_types::lean::environment::LeanEnvironment,
     c: InputContext,
@@ -479,6 +481,7 @@ pub fn test_parse_module_aux(
 
 /// `testParseModule env fname contents`: the header and every command of `contents`, as a
 /// `Lean.Parser.Module.module` node.
+#[lean_obj::lean_export("Lean.Parser.testParseModule", io, boxed)]
 pub fn test_parse_module(
     env: lean_types::lean::environment::LeanEnvironment,
     fname: LString,
@@ -503,6 +506,7 @@ pub fn test_parse_module(
 }
 
 /// `testParseFile env fname`: `testParseModule env fname.toString (← IO.FS.readFile fname)`.
+#[lean_obj::lean_export("Lean.Parser.testParseFile", io, boxed)]
 pub fn test_parse_file(
     env: lean_types::lean::environment::LeanEnvironment,
     fname: lean_types::init::system::file_path::FilePath,

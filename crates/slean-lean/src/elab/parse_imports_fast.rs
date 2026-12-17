@@ -99,42 +99,52 @@ fn apply_pred(p: &Obj, c: char) -> bool {
 // ----- State -----
 
 /// `skip : Parser := fun _ s => s`
+#[lean_obj::lean_export("Lean.ParseImports.skip", boxed)]
 pub fn skip(_input: &LString, s: &State) -> State {
     s.clone()
 }
 
 /// `State.setPos s pos := { s with pos := pos }`
+#[lean_obj::lean_export("Lean.ParseImports.State.setPos")]
 pub fn set_pos(s: State, pos: PosRaw) -> State {
     s.with_pos(pos)
 }
 
 /// `State.mkError s msg := { s with error? := some msg }`
+#[lean_obj::lean_export("Lean.ParseImports.State.mkError")]
 pub fn mk_error(s: State, msg: LString) -> State {
     s.with_error_q(LOption::some(msg))
 }
 
 /// `State.mkEOIError s := s.mkError "unexpected end of input"`
+#[lean_obj::lean_export("Lean.ParseImports.State.mkEOIError")]
 pub fn mk_eoi_error(s: State) -> State {
     s.with_error_q(UNEXPECTED_EOI.get().clone())
 }
 
 /// `State.clearError s := { s with error? := none, badModifier := false }`
+#[lean_obj::lean_export("Lean.ParseImports.State.clearError")]
 pub fn clear_error(s: State) -> State {
     s.with_error_q(LOption::none()).with_bad_modifier(false)
 }
 
 /// `State.next s input pos := { s with pos := pos.next input }`
+#[lean_obj::lean_export("Lean.ParseImports.State.next", boxed)]
 pub fn state_next(s: State, input: &LString, pos: &PosRaw) -> State {
     let p = next(input, pos.byte_idx());
     with_pos(s, p)
 }
 
 /// `State.next' s input pos h := { s with pos := pos.next' input h }`
+#[lean_obj::lean_export("Lean.ParseImports.State.next'", erased = [3], boxed)]
 pub fn state_next_prime(s: State, input: &LString, pos: &PosRaw) -> State {
     state_next(s, input, pos)
 }
 
 /// `finishCommentBlock.eoi s := s.mkError "unterminated comment"`
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ParseImportsFast.0.Lean.ParseImports.finishCommentBlock.eoi"
+)]
 pub fn finish_comment_block_eoi(s: State) -> State {
     s.with_error_q(UNTERMINATED_COMMENT.get().clone())
 }
@@ -224,6 +234,7 @@ fn finish_comment_block_at(nesting: usize, input: &LString, mut sp: usize) -> Re
 
 /// `finishCommentBlock nesting`: past the `-/` closing a block comment, nested ones included, or
 /// "unterminated comment" at the end of the input.
+#[lean_obj::lean_export("Lean.ParseImports.finishCommentBlock", boxed)]
 pub fn finish_comment_block(nesting: Nat, input: &LString, s: State) -> State {
     let Some(from) = small_pos(&s) else {
         return finish_comment_block_eoi(s);
@@ -256,16 +267,19 @@ fn take_until_with(input: &LString, s: State, p: impl Fn(char) -> bool) -> State
 }
 
 /// `takeUntil p`: up to the first character satisfying `p`, or the end.
+#[lean_obj::lean_export("Lean.ParseImports.takeUntil", boxed)]
 pub fn take_until(p: Obj, input: &LString, s: State) -> State {
     take_until_with(input, s, |c| apply_pred(&p, c))
 }
 
 /// `takeWhile p := takeUntil (fun c => !p c)`
+#[lean_obj::lean_export("Lean.ParseImports.takeWhile", boxed)]
 pub fn take_while(p: Obj, input: &LString, s: State) -> State {
     take_until_with(input, s, |c| !apply_pred(&p, c))
 }
 
 /// `andthen p q`: `q` after `p` unless `p` failed.
+#[lean_obj::lean_export("Lean.ParseImports.andthen")]
 pub fn andthen(p: Obj, q: Obj, input: LString, s: State) -> State {
     let s = apply_parser(&p, &input, s);
     if has_error(&s) {
@@ -278,6 +292,7 @@ pub fn andthen(p: Obj, q: Obj, input: LString, s: State) -> State {
 /// `whitespace`: spaces, newlines, `--` line comments and `/- -/` block comments (but not doc
 /// comments, which are tokens); a tab is an error. A comment's parser failing (an unterminated
 /// block comment, or an error the state already had) ends it, as `andthen` does.
+#[lean_obj::lean_export("Lean.ParseImports.whitespace", boxed)]
 pub fn whitespace(input: &LString, s: State) -> State {
     let Some(from) = small_pos(&s) else {
         return s;
@@ -387,6 +402,10 @@ fn keyword_core_with(
 }
 
 /// `keywordCore.go k failure success input s i j` (private in Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ParseImportsFast.0.Lean.ParseImports.keywordCore.go",
+    boxed
+)]
 pub fn keyword_core_go(
     k: &LString,
     failure: Obj,
@@ -408,6 +427,7 @@ pub fn keyword_core_go(
 }
 
 /// `keywordCore k failure success`
+#[lean_obj::lean_export("Lean.ParseImports.keywordCore", boxed)]
 pub fn keyword_core(k: &LString, failure: Obj, success: Obj, input: LString, s: State) -> State {
     keyword_core_with(
         k,
@@ -419,6 +439,7 @@ pub fn keyword_core(k: &LString, failure: Obj, success: Obj, input: LString, s: 
 }
 
 /// `keyword k := keywordCore k (fun _ s => s.mkError s!"`{k}` expected") skip`
+#[lean_obj::lean_export("Lean.ParseImports.keyword")]
 pub fn keyword(k: LString, input: LString, s: State) -> State {
     keyword_core_with(
         &k,
@@ -448,6 +469,7 @@ fn is_id_first(c: char) -> bool {
 }
 
 /// `isIdCont input s`: a `.` followed by the start of another component.
+#[lean_obj::lean_export("Lean.ParseImports.isIdCont", boxed)]
 pub fn is_id_cont(input: &LString, s: &State) -> bool {
     if let Some(i) = small_pos(s) {
         let st = input.as_str();
@@ -474,6 +496,7 @@ pub fn is_id_cont(input: &LString, s: &State) -> bool {
 }
 
 /// `State.pushImport i s := { s with imports := s.imports.push i }`
+#[lean_obj::lean_export("Lean.ParseImports.State.pushImport")]
 pub fn push_import(i: Import, s: State) -> State {
     let imports = s.imports().clone();
     // The state's reference goes first, so that an exclusive array is pushed in place.
@@ -482,6 +505,7 @@ pub fn push_import(i: Import, s: State) -> State {
 }
 
 /// `isIdRestCold c`
+#[lean_obj::lean_export("Lean.ParseImports.isIdRestCold", boxed)]
 pub fn is_id_rest_cold(c: char) -> bool {
     c == '_'
         || c == '\''
@@ -492,6 +516,7 @@ pub fn is_id_rest_cold(c: char) -> bool {
 }
 
 /// `isIdRestFast c`
+#[lean_obj::lean_export("Lean.ParseImports.isIdRestFast", boxed)]
 pub fn is_id_rest_fast(c: char) -> bool {
     c.is_ascii_alphanumeric() || (c != '.' && c != '\n' && c != ' ' && is_id_rest_cold(c))
 }
@@ -587,6 +612,9 @@ fn module_ident_parse_with(
 
 /// `moduleIdent.parse finalize module s` (private in Lean; `finalize` is a closure parameter of
 /// its compiled form).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ParseImportsFast.0.Lean.ParseImports.moduleIdent.parse"
+)]
 pub fn module_ident_parse(input: LString, finalize: Obj, module: Name, s: State) -> State {
     module_ident_parse_with(&input, module, s, |module, input, s| {
         State::from_obj(Closure::cast_ref(&finalize).apply3(
@@ -598,11 +626,13 @@ pub fn module_ident_parse(input: LString, finalize: Obj, module: Name, s: State)
 }
 
 /// `moduleIdent`: a module name, pushed as an import with the pending modifiers.
+#[lean_obj::lean_export("Lean.ParseImports.moduleIdent")]
 pub fn module_ident(input: LString, s: State) -> State {
     module_ident_parse_with(&input, Name::anonymous(), s, module_ident_finalize)
 }
 
 /// `atomic p`: `p`, back at the starting position if it fails.
+#[lean_obj::lean_export("Lean.ParseImports.atomic")]
 pub fn atomic(p: Obj, input: LString, s: State) -> State {
     let pos = s.pos().clone();
     let s = apply_parser(&p, &input, s);
@@ -633,16 +663,19 @@ fn many_imports_with(input: &LString, s: State, p: impl Fn(&LString, State) -> S
 }
 
 /// `manyImports p`
+#[lean_obj::lean_export("Lean.ParseImports.manyImports")]
 pub fn many_imports(p: Obj, input: LString, s: State) -> State {
     many_imports_with(&input, s, |input, s| apply_parser(&p, input, s))
 }
 
 /// `setIsModule isModule : Parser := fun _ s => { s with isModule, isExported := !isModule }`
+#[lean_obj::lean_export("Lean.ParseImports.setIsModule", boxed, red_arg(x0, x2), red_arg_boxed)]
 pub fn set_is_module(is_module: bool, _input: &LString, s: State) -> State {
     s.with_is_module(is_module).with_is_exported(!is_module)
 }
 
 /// `setMeta`: `isMeta`, or a bad modifier outside the module system.
+#[lean_obj::lean_export("Lean.ParseImports.setMeta", boxed, red_arg(x1))]
 pub fn set_meta(_input: &LString, s: State) -> State {
     if s.is_module() {
         s.with_is_meta(true)
@@ -652,6 +685,7 @@ pub fn set_meta(_input: &LString, s: State) -> State {
 }
 
 /// `setExported`: `isExported`, or a bad modifier outside the module system.
+#[lean_obj::lean_export("Lean.ParseImports.setExported", boxed, red_arg(x1))]
 pub fn set_exported(_input: &LString, s: State) -> State {
     if s.is_module() {
         s.with_is_exported(true)
@@ -661,6 +695,7 @@ pub fn set_exported(_input: &LString, s: State) -> State {
 }
 
 /// `setImportAll`: `importAll`, or a bad modifier outside the module system.
+#[lean_obj::lean_export("Lean.ParseImports.setImportAll", boxed, red_arg(x1))]
 pub fn set_import_all(_input: &LString, s: State) -> State {
     if s.is_module() {
         s.with_import_all(true)
@@ -702,6 +737,7 @@ fn import_command(input: &LString, s: State) -> State {
 }
 
 /// `main`: `module`, then `prelude` (or the implicit `Init` imports), then the imports.
+#[lean_obj::lean_export("Lean.ParseImports.main")]
 pub fn main(input: LString, s: State) -> State {
     let input = &input;
     let s = keyword_core_with(
@@ -746,6 +782,7 @@ fn empty_state() -> State {
 }
 
 /// `parseImports' input fileName`: the header, or a user error `fileName:line:column: err`.
+#[lean_obj::lean_export("Lean.parseImports'", io, boxed)]
 pub fn parse_imports_prime(input: LString, file_name: LString) -> Result<ModuleHeader, IoError> {
     let s = main(input.clone(), whitespace(&input, empty_state()));
     let Some(err) = s.error_q().get() else {
@@ -773,6 +810,7 @@ pub(crate) fn println(s: LString) -> Result<Obj, IoError> {
 }
 
 /// `printImportsJson fileNames`: each file's header, or its error, as one line of JSON.
+#[lean_obj::lean_export("Lean.printImportsJson", io, boxed, types(ret = "()"))]
 pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
     let mut rs = Vec::with_capacity(file_names.len());
     for file_name in file_names.iter() {
@@ -793,11 +831,13 @@ pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
 }
 
 /// `skip._redArg`: `skip` without its unused input (its state as the compiled `_redArg` passes it).
+#[lean_obj::lean_export("Lean.ParseImports.skip._redArg", boxed)]
 pub fn skip_red_arg(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// `State.next'._redArg` (its arguments as the compiled `_redArg` passes them).
+#[lean_obj::lean_export("Lean.ParseImports.State.next'._redArg", boxed)]
 pub fn state_next_prime_red_arg(
     s: lean_obj::Obj,
     input: &lean_obj::Obj,
@@ -813,6 +853,7 @@ pub fn state_next_prime_red_arg(
 
 /// `instAndThenParser`'s `andThen p q := andthen p (q ())` (its `_lam_0`): `q ()` after `p`
 /// unless `p` failed.
+#[lean_obj::lean_export("Lean.ParseImports.instAndThenParser._lam_0")]
 pub fn inst_and_then_parser_lam_0(p: Obj, q: Obj, input: Obj, s: Obj) -> Obj {
     let input = LString::from_obj(input);
     let s = apply_parser(&p, &input, State::from_obj(s));
@@ -979,6 +1020,6 @@ pub mod lean_consts {
         pap fn p_l_lean_parseimports_instandthenparser_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_instAndThenParser___lam__0" / 4;
         pap fn p_l_lean_parseimports_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_skip___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_parseimports_instandthenparser "Lean.ParseImports.instAndThenParser" = { obj(p_l_lean_parseimports_instandthenparser_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_parseimports_instinhabitedparser "Lean.ParseImports.instInhabitedParser" = { obj(p_l_lean_parseimports_skip_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParseImports.instAndThenParser")] pub c_l_lean_parseimports_instandthenparser "Lean.ParseImports.instAndThenParser" = { obj(p_l_lean_parseimports_instandthenparser_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParseImports.instInhabitedParser")] pub c_l_lean_parseimports_instinhabitedparser "Lean.ParseImports.instInhabitedParser" = { obj(p_l_lean_parseimports_skip_boxed_0()) } }
 }

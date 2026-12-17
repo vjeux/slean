@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_error_explanation_inst_from_json_metadata_closure() -> lean_obj::closure::Closure = "l_Lean_ErrorExplanation_instFromJsonMetadata_fromJson" / 1;
 }
 /// `Lean.ErrorExplanation.instFromJsonMetadata`: the closure over its one method.
+#[lean_obj::lean_export("Lean.ErrorExplanation.instFromJsonMetadata")]
 pub fn lean_error_explanation_inst_from_json_metadata() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::error_explanation::Metadata> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::error_explanation::Metadata> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::error_explanation::Metadata>>::mk(
         lean_obj::Value::into_obj(lean_error_explanation_inst_from_json_metadata_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_error_explanation_inst_to_json_metadata_closure() -> lean_obj::closure::Closure = "l_Lean_ErrorExplanation_instToJsonMetadata_toJson" / 1;
 }
 /// `Lean.ErrorExplanation.instToJsonMetadata`: the closure over its one method.
+#[lean_obj::lean_export("Lean.ErrorExplanation.instToJsonMetadata")]
 pub fn lean_error_explanation_inst_to_json_metadata() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::error_explanation::Metadata> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::error_explanation::Metadata> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::error_explanation::Metadata>>::mk(
         lean_obj::Value::into_obj(lean_error_explanation_inst_to_json_metadata_closure()))

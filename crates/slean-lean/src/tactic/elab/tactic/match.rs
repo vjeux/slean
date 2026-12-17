@@ -207,6 +207,7 @@ pub mod exports {
         range = "53:0-58:52",
         selection = "53:4-53:13"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalMatch", boxed)]
     pub fn eval_match(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_match(t, &stx)

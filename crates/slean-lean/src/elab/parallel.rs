@@ -167,10 +167,10 @@ fn iter_of(p: Obj) -> Iter {
 
 macro_rules! par_family {
     ($M:ident, $as_task:ident, $as_task_prime:ident, $save:path,
-     $with_cancel:ident, $greedy_with_cancel:ident, $iter:ident, $greedy:ident,
-     $par:ident, $par_prime:ident, $first:ident) => {
+     $(#[$with_cancel_lean:meta])* $with_cancel:ident, $(#[$greedy_with_cancel_lean:meta])* $greedy_with_cancel:ident, $(#[$iter_lean:meta])* $iter:ident, $(#[$greedy_lean:meta])* $greedy:ident,
+     $(#[$par_lean:meta])* $par:ident, $(#[$par_prime_lean:meta])* $par_prime:ident, $(#[$first_lean:meta])* $first:ident) => {
         #[doc = concat!("`", stringify!($M), "`'s `parIterWithCancel jobs`: each job started as a task; the combined cancellation hook and the iterator over their results.")]
-        pub fn $with_cancel(m: &mut $M<'_>, jobs: Jobs) -> R<Obj> {
+        $(#[$with_cancel_lean])* pub fn $with_cancel(m: &mut $M<'_>, jobs: Jobs) -> R<Obj> {
             let mut pairs = Vec::new();
             for j in jobs.iter() {
                 pairs.push($as_task(m, j.clone())?);
@@ -179,22 +179,22 @@ macro_rules! par_family {
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `parIterGreedyWithCancel jobs`: the same tasks, iterated in completion order.")]
-        pub fn $greedy_with_cancel(m: &mut $M<'_>, jobs: Jobs) -> R<Obj> {
+        $(#[$greedy_with_cancel_lean])* pub fn $greedy_with_cancel(m: &mut $M<'_>, jobs: Jobs) -> R<Obj> {
             $with_cancel(m, jobs)
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `parIter jobs`.")]
-        pub fn $iter(m: &mut $M<'_>, jobs: Jobs) -> R<Iter> {
+        $(#[$iter_lean])* pub fn $iter(m: &mut $M<'_>, jobs: Jobs) -> R<Iter> {
             $with_cancel(m, jobs).map(iter_of)
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `parIterGreedy jobs`.")]
-        pub fn $greedy(m: &mut $M<'_>, jobs: Jobs) -> R<Iter> {
+        $(#[$greedy_lean])* pub fn $greedy(m: &mut $M<'_>, jobs: Jobs) -> R<Iter> {
             $greedy_with_cancel(m, jobs).map(iter_of)
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `par jobs`: each result with the state it ended in (or its exception), in order; the state is put back.")]
-        pub fn $par(m: &mut $M<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+        $(#[$par_lean])* pub fn $par(m: &mut $M<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
             let initial = m.get_state();
             let mut tasks = Vec::new();
             for j in jobs.iter() {
@@ -207,7 +207,7 @@ macro_rules! par_family {
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `par' jobs`: each result (or its exception), in order; the state is put back.")]
-        pub fn $par_prime(m: &mut $M<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
+        $(#[$par_prime_lean])* pub fn $par_prime(m: &mut $M<'_>, jobs: Jobs) -> R<lean_types::List<Obj>> {
             let initial = m.get_state();
             let mut tasks = Vec::new();
             for j in jobs.iter() {
@@ -219,7 +219,7 @@ macro_rules! par_family {
         }
 
         #[doc = concat!("`", stringify!($M), "`'s `parFirst jobs cancel`: the first job to succeed (the others cancelled when `cancel`), or \"All parallel tasks failed\".")]
-        pub fn $first(m: &mut $M<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
+        $(#[$first_lean])* pub fn $first(m: &mut $M<'_>, jobs: Jobs, cancel: bool) -> R<Obj> {
             let p = $greedy_with_cancel(m, jobs)?;
             let c = p.ctor().expect("a pair").clone();
             match first_success(m, c.field(0), c.field(1).clone(), cancel)? {
@@ -235,12 +235,19 @@ par_family!(
     core_as_task,
     core_as_task_prime,
     crate::env::core_m_ops::save_state,
+    #[lean_obj::lean_export("Lean.Core.CoreM.parIterWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par_iter_with_cancel,
+    #[lean_obj::lean_export("Lean.Core.CoreM.parIterGreedyWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par_iter_greedy_with_cancel,
+    #[lean_obj::lean_export("Lean.Core.CoreM.parIter", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par_iter,
+    #[lean_obj::lean_export("Lean.Core.CoreM.parIterGreedy", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par_iter_greedy,
+    #[lean_obj::lean_export("Lean.Core.CoreM.par", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par,
+    #[lean_obj::lean_export("Lean.Core.CoreM.par'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     core_par_prime,
+    #[lean_obj::lean_export("Lean.Core.CoreM.parFirst", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     core_par_first
 );
 par_family!(
@@ -248,12 +255,19 @@ par_family!(
     meta_as_task,
     meta_as_task_prime,
     crate::meta::basic_state::exports::save_state,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.parIterWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par_iter_with_cancel,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.parIterGreedyWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par_iter_greedy_with_cancel,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.parIter", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par_iter,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.parIterGreedy", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par_iter_greedy,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.par", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.par'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     meta_par_prime,
+    #[lean_obj::lean_export("Lean.Meta.MetaM.parFirst", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     meta_par_first
 );
 par_family!(
@@ -261,12 +275,19 @@ par_family!(
     term_as_task,
     term_as_task_prime,
     crate::elab::term::term_elab_m::save_state,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.parIterWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par_iter_with_cancel,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.parIterGreedyWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par_iter_greedy_with_cancel,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.parIter", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par_iter,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.parIterGreedy", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par_iter_greedy,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.par", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.par'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     term_par_prime,
+    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.parFirst", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     term_par_first
 );
 par_family!(
@@ -274,16 +295,24 @@ par_family!(
     tactic_as_task,
     tactic_as_task_prime,
     lean_calls::lean::elab::tactic::basic::save_state,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIterWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_iter_with_cancel,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_iter_greedy_with_cancel,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIter", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_iter,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parIterGreedy", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_iter_greedy,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.par", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.par'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     tactic_par_prime,
+    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.parFirst", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     tactic_par_first
 );
 
 /// `IO.iterTasks tasks` (private): the iterator over `tasks` (`⟨{ tasks }⟩`, the list itself).
+#[lean_obj::lean_export("_private.Lean.Elab.Parallel.0.IO.iterTasks", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn iter_tasks(
     tasks: &lean_types::List<lean_types::Task<Obj>>,
 ) -> lean_types::init::data::iterators::basic::IterM<
@@ -297,6 +326,11 @@ pub fn iter_tasks(
 /// The private `Iterator (TaskIterator α) BaseIO α` instance's `step` (its `_lam_0`, over the
 /// task list the iterator is): `IterStep.done` when no task is left, else the value of the first
 /// task to finish (`IO.waitAny'`) yielded with the others as the next iterator.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn task_iterator_step(tasks: Obj) -> Obj {
     if list(tasks.clone()).iter().next().is_none() {
         // `IterStep.done`
@@ -310,6 +344,11 @@ pub fn task_iterator_step(tasks: Obj) -> Obj {
 
 /// The instance's `_redArg`: the closure of [`task_iterator_step`] (`step`, the instance's one
 /// relevant field).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO._redArg",
+    world,
+    boxed
+)]
 pub fn inst_iterator_task_iterator_red_arg() -> Obj {
     lean_obj::import! {
         pap fn step() -> lean_obj::closure::Closure =
@@ -319,6 +358,7 @@ pub fn inst_iterator_task_iterator_red_arg() -> Obj {
 }
 
 /// The instance (`α` erased): [`inst_iterator_task_iterator_red_arg`].
+#[lean_obj::lean_export("_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO", erased = [0])]
 pub fn inst_iterator_task_iterator() -> lean_types::init::data::iterators::basic::Iterator<
     lean_types::lean::elab::parallel::TaskIterator<Obj>,
     Obj,

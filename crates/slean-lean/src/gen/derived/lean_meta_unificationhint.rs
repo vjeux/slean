@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedUnificationHints.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedUnificationHints.default")]
 pub fn lean_meta_inst_inhabited_unification_hints_default() -> lean_types::lean::meta::unification_hint::UnificationHints {
     <lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedUnificationHints`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedUnificationHints")]
 pub fn lean_meta_inst_inhabited_unification_hints() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::unification_hint::UnificationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::unification_hint::UnificationHints>>::mk(
         <lean_types::lean::meta::unification_hint::UnificationHints as Inhabited>::default_value())

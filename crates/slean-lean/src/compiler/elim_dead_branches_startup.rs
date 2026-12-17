@@ -47,6 +47,11 @@ fn empty_array() -> LArray<Obj> {
 /// `builtin_initialize functionSummariesExt : SimplePersistentEnvExtension (Name × Value)
 /// FunctionSummaries ← registerSimplePersistentEnvExtension {…}`: its `initFn` (`name :=
 /// decl_name%`, `asyncMode := .sync`, the replay over `SimplePersistentEnvExtension.replayOfFilter`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_function_summaries_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::env_extension::{
@@ -78,12 +83,19 @@ pub fn init_fn_function_summaries_ext() -> Result<Obj, IoError> {
 }
 
 /// `toArrayFn es := es.toArray` (the field's default, `initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_0._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_0(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
 }
 
 /// The replay's filter `(!·.contains ·.1)` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_1._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_1(s: &Obj, e: &Obj) -> u8 {
     u8::from(!Summaries::cast_ref(s).contains(Name::cast_ref(Prod::<Obj, Obj>::cast_ref(e).fst())))
 }
@@ -91,6 +103,10 @@ pub fn init_fn_lam_1(s: &Obj, e: &Obj) -> u8 {
 /// `exportEntriesFnEx? _ s _ := { exported := #[], server := #[], «private» := s.toArray.qsort
 /// decLt }` (`initFn._lam_2`): the summaries by `Name.quickLt` (distinct names, so any sort is
 /// `qsort`'s).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_2._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(_env: &Obj, s: &Obj, _entries: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let mut entries: Vec<(Name, Obj)> =
@@ -108,11 +124,18 @@ pub fn init_fn_lam_2(_env: &Obj, s: &Obj, _entries: &Obj) -> Obj {
 }
 
 /// `addImportedFn _ := {}` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_3._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
     empty_summaries()
 }
 
 /// `addEntryFn s ⟨e, n⟩ := s.insert e n` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_4._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_4(s: Obj, e: Obj) -> Obj {
     let e = Prod::<Obj, Obj>::from_obj(e);
     Summaries::from_obj(s)

@@ -444,10 +444,12 @@ pub mod exports {
     fn nats(v: Vec<usize>) -> LArray<Nat> {
         LArray::from_vec(v.into_iter().map(|i| Nat::from_u64(i as u64)).collect())
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps", boxed)]
     pub fn collect_deps(fvars: &LArray<Expr>, e: &Expr) -> LArray<Nat> {
         let fvars: Vec<Expr> = fvars.iter().cloned().collect();
         nats(super::collect_deps(&fvars, e))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.collectDeps.visit", boxed)]
     pub fn collect_deps_visit(fvars: &LArray<Expr>, e: &Expr, deps: LArray<Nat>) -> LArray<Nat> {
         let fvars: Vec<Expr> = fvars.iter().cloned().collect();
         let mut d = usizes(&deps);
@@ -455,6 +457,7 @@ pub mod exports {
         nats(d)
     }
     /// `updateHasFwdDeps pinfo backDeps`.
+    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.updateHasFwdDeps", boxed)]
     pub fn update_has_fwd_deps(
         pinfo: LArray<lean_types::lean::meta::basic::ParamInfo>,
         back_deps: &LArray<Nat>,
@@ -478,6 +481,7 @@ pub mod exports {
                 .collect(),
         )
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.getFunInfoAux", boxed)]
     pub fn get_fun_info_aux(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -485,6 +489,7 @@ pub mod exports {
     ) -> MetaResult<FunInfo> {
         super::get_fun_info_aux(m, &f, max_args.get().cloned())
     }
+    #[lean_obj::lean_export("Lean.Meta.FunInfo.getArity", boxed)]
     pub fn get_arity(info: &FunInfo) -> Nat {
         Nat::from_u64(super::get_arity(info) as u64)
     }
@@ -501,6 +506,7 @@ pub mod exports {
         super::get_fun_info_aux(m, &f, Some(nargs))
     }
     /// The ported `getFunInfo` (the analysis in Rust).
+    #[lean_obj::lean_export("Lean.Meta.getFunInfo", boxed)]
     pub fn get_fun_info_ported(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -509,6 +515,7 @@ pub mod exports {
         super::get_fun_info_aux_ported(m, &f, max_args.get().cloned())
     }
     /// The ported `getFunInfoNArgs` (the analysis in Rust).
+    #[lean_obj::lean_export("Lean.Meta.getFunInfoNArgs", boxed)]
     pub fn get_fun_info_n_args_ported(
         m: &mut MetaM<'_>,
         f: Expr,

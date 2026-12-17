@@ -49,6 +49,11 @@ fn map_ext(
 
 /// `builtin_initialize docStringExt : MapDeclarationExtension String ← mkMapDeclarationExtension
 /// (asyncMode := .async .asyncEnv) (exportEntriesFn := …)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.101684723._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_ext() -> Result<Obj, IoError> {
     map_ext(
         crate::core::rt::names::name(&["Lean", "docStringExt"]),
@@ -58,6 +63,10 @@ pub fn init_fn_doc_string_ext() -> Result<Obj, IoError> {
 }
 
 /// `docStringExt`'s `exportEntriesFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.101684723._hygCtx._hyg.2",
+    boxed
+)]
 pub fn doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
     map_ext_export(s)
 }
@@ -65,6 +74,11 @@ pub fn doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
 /// `private builtin_initialize inheritDocStringExt : MapDeclarationExtension Name ←
 /// mkMapDeclarationExtension (exportEntriesFn := …)`: its `initFn` (`asyncMode` the default
 /// `.async .mainEnv`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2763720193._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_inherit_doc_string_ext() -> Result<Obj, IoError> {
     map_ext(
         crate::data::data::options::private_name(
@@ -77,6 +91,10 @@ pub fn init_fn_inherit_doc_string_ext() -> Result<Obj, IoError> {
 }
 
 /// `inheritDocStringExt`'s `exportEntriesFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.2763720193._hygCtx._hyg.2",
+    boxed
+)]
 pub fn inherit_doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
     map_ext_export(s)
 }
@@ -84,6 +102,11 @@ pub fn inherit_doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
 /// `builtin_initialize versoDocStringExt : MapDeclarationExtension VersoDocString ←
 /// mkMapDeclarationExtension (asyncMode := .async .asyncEnv) (exportEntriesFn := …)`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2538023809._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_verso_doc_string_ext() -> Result<Obj, IoError> {
     map_ext(
         crate::core::rt::names::name(&["Lean", "versoDocStringExt"]),
@@ -93,6 +116,10 @@ pub fn init_fn_verso_doc_string_ext() -> Result<Obj, IoError> {
 }
 
 /// `versoDocStringExt`'s `exportEntriesFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.2538023809._hygCtx._hyg.2",
+    boxed
+)]
 pub fn verso_doc_string_ext_lam_0(_env: &Obj, s: &Obj) -> Obj {
     map_ext_export(s)
 }
@@ -153,6 +180,11 @@ fn empty_persistent_array() -> Obj {
 /// `private builtin_initialize moduleDocExt : SimplePersistentEnvExtension ModuleDoc
 /// (PersistentArray ModuleDoc) ← registerSimplePersistentEnvExtension { addEntryFn := fun s e =>
 /// s.push e, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
     module_doc_ext(
         crate::data::data::options::private_name("Lean.DocString.Extension", "Lean.moduleDocExt"),
@@ -164,16 +196,27 @@ pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
 }
 
 /// `moduleDocExt`'s `toArrayFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2"
+)]
 pub fn module_doc_ext_lam_0(es: Obj) -> Obj {
     list_to_array(es)
 }
 
 /// `moduleDocExt`'s `exportEntriesFnEx?` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_1._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2",
+    boxed
+)]
 pub fn module_doc_ext_lam_1(_env: &Obj, _s: &Obj, es: Obj) -> Obj {
     module_doc_export(es)
 }
 
 /// `moduleDocExt`'s `addImportedFn` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2",
+    boxed
+)]
 pub fn module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
     empty_persistent_array()
 }
@@ -181,6 +224,11 @@ pub fn module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
 /// `private builtin_initialize versoModuleDocExt : SimplePersistentEnvExtension
 /// VersoModuleDocs.Snippet VersoModuleDocs ← registerSimplePersistentEnvExtension { addEntryFn
 /// := fun s e => s.add! e, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_verso_module_doc_ext() -> Result<Obj, IoError> {
     module_doc_ext(
         crate::data::data::options::private_name(
@@ -195,16 +243,27 @@ pub fn init_fn_verso_module_doc_ext() -> Result<Obj, IoError> {
 }
 
 /// `versoModuleDocExt`'s `toArrayFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2"
+)]
 pub fn verso_module_doc_ext_lam_0(es: Obj) -> Obj {
     list_to_array(es)
 }
 
 /// `versoModuleDocExt`'s `exportEntriesFnEx?` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_1._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2",
+    boxed
+)]
 pub fn verso_module_doc_ext_lam_1(_env: &Obj, _s: &Obj, es: Obj) -> Obj {
     module_doc_export(es)
 }
 
 /// `versoModuleDocExt`'s `addImportedFn` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2",
+    boxed
+)]
 pub fn verso_module_doc_ext_lam_2(_zero: Obj, _imported: &Obj) -> Obj {
     empty_persistent_array()
 }

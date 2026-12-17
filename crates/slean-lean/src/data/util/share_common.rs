@@ -40,6 +40,7 @@ fn builder(fields: [Closure; 6]) -> Obj {
 // ## `objectFactory`: `Std.HashMap` and `Std.HashSet`
 
 /// `mkMap := (Std.HashMap.emptyWithCapacity ·)` (`objectFactory._elam_0`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_0", erased = [0, 1], boxed)]
 pub fn of_mk_map(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity(
         BEq::cast_ref(beq),
@@ -50,6 +51,7 @@ pub fn of_mk_map(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
 }
 
 /// `mapFind? := (·.get?)` (`_elam_1`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_1", erased = [0, 1], boxed)]
 pub fn of_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
         Value::from_obj(beq),
@@ -61,6 +63,7 @@ pub fn of_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
 }
 
 /// `mapInsert := (·.insert)` (`_elam_2`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_2", erased = [0, 1])]
 pub fn of_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
         Value::from_obj(beq),
@@ -73,6 +76,7 @@ pub fn of_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
 }
 
 /// `mkSet := (Std.HashSet.emptyWithCapacity ·)` (`_elam_3`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_3", erased = [0], boxed)]
 pub fn of_mk_set(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity(
         BEq::cast_ref(beq),
@@ -83,6 +87,7 @@ pub fn of_mk_set(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
 }
 
 /// `setFind? := (·.get?)` (`_elam_4`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_4", erased = [0], boxed)]
 pub fn of_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_set::basic::hash_set_get_q(
         Value::from_obj(beq),
@@ -94,6 +99,7 @@ pub fn of_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
 }
 
 /// `setInsert := (·.insert)` (`_elam_5`).
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_5", erased = [0])]
 pub fn of_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
     slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
         Value::from_obj(beq),
@@ -105,6 +111,7 @@ pub fn of_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.objectFactory`.
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory")]
 pub fn object_factory() -> Obj {
     static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         state_factory_mk_impl(builder([
@@ -122,11 +129,13 @@ pub fn object_factory() -> Obj {
 // ## `persistentObjectFactory`: `PersistentHashMap` and `PersistentHashSet`
 
 /// `mkMap := fun _ => .empty` (`persistentObjectFactory._elam_0`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_0", erased = [0, 1], boxed)]
 pub fn pof_mk_map(beq: &Obj, h: &Obj, _n: &Obj) -> Obj {
     phm::empty(BEq::cast_ref(beq), Hashable::cast_ref(h)).into_obj()
 }
 
 /// `mapFind? := (·.find?)` (`_elam_1`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_1", erased = [0, 1], boxed)]
 pub fn pof_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
     phm::find_q(
         Value::from_obj(beq),
@@ -138,6 +147,7 @@ pub fn pof_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
 }
 
 /// `mapInsert := (·.insert)` (`_elam_2`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_2", erased = [0, 1])]
 pub fn pof_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
     phm::insert(
         Value::from_obj(beq),
@@ -150,11 +160,13 @@ pub fn pof_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
 }
 
 /// `mkSet := fun _ => .empty` (`_elam_3`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_3", erased = [0], boxed)]
 pub fn pof_mk_set(beq: &Obj, h: &Obj, _n: &Obj) -> Obj {
     phs::empty(BEq::cast_ref(beq), Hashable::cast_ref(h)).into_obj()
 }
 
 /// `setFind? := (·.find?)` (`_elam_4`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_4", erased = [0], boxed)]
 pub fn pof_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
     phs::find_q(
         Value::from_obj(beq),
@@ -166,6 +178,7 @@ pub fn pof_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
 }
 
 /// `setInsert := (·.insert)` (`_elam_5`).
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_5", erased = [0])]
 pub fn pof_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
     phs::insert(
         Value::from_obj(beq),
@@ -177,6 +190,7 @@ pub fn pof_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.persistentObjectFactory`.
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory")]
 pub fn persistent_object_factory() -> Obj {
     static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         state_factory_mk_impl(builder([
@@ -220,11 +234,13 @@ fn with_share_common_at(persistent: bool, inst_monad: Monad<Obj>, a: Obj, s: Obj
 }
 
 /// `Lean.ShareCommon.ShareCommonT.withShareCommon a`.
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonT.withShareCommon", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn share_common_t_with_share_common(inst_monad: Monad<Obj>, a: Obj, s: Obj) -> Obj {
     with_share_common_at(false, inst_monad, a, s)
 }
 
 /// `Lean.ShareCommon.PShareCommonT.withShareCommon a`.
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.withShareCommon", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn p_share_common_t_with_share_common(inst_monad: Monad<Obj>, a: Obj, s: Obj) -> Obj {
     with_share_common_at(true, inst_monad, a, s)
 }
@@ -239,11 +255,13 @@ fn monad_share_common(persistent: bool, inst_monad: Monad<Obj>) -> Obj {
 }
 
 /// `Lean.ShareCommon.ShareCommonT.monadShareCommon`.
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonT.monadShareCommon", erased = [0])]
 pub fn share_common_t_monad_share_common(inst_monad: Monad<Obj>) -> Obj {
     monad_share_common(false, inst_monad)
 }
 
 /// `Lean.ShareCommon.PShareCommonT.monadShareCommon`.
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.monadShareCommon", erased = [0])]
 pub fn p_share_common_t_monad_share_common(inst_monad: Monad<Obj>) -> Obj {
     monad_share_common(true, inst_monad)
 }
@@ -264,11 +282,13 @@ fn run_at(persistent: bool, inst_monad: Monad<Obj>, x: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.ShareCommonT.run`.
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonT.run", erased = [0, 1])]
 pub fn share_common_t_run(inst_monad: Monad<Obj>, x: Obj) -> Obj {
     run_at(false, inst_monad, x)
 }
 
 /// `Lean.ShareCommon.PShareCommonT.run`.
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.run", erased = [0, 1])]
 pub fn p_share_common_t_run(inst_monad: Monad<Obj>, x: Obj) -> Obj {
     run_at(true, inst_monad, x)
 }
@@ -280,16 +300,19 @@ fn run_m_at(persistent: bool, x: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.ShareCommonM.run`.
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonM.run", erased = [0])]
 pub fn share_common_m_run(x: Obj) -> Obj {
     run_m_at(false, x)
 }
 
 /// `Lean.ShareCommon.PShareCommonM.run`.
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonM.run", erased = [0])]
 pub fn p_share_common_m_run(x: Obj) -> Obj {
     run_m_at(true, x)
 }
 
 /// `Lean.ShareCommon.shareCommon a`: `(withShareCommon a : ShareCommonM α).run`.
+#[lean_obj::lean_export("Lean.ShareCommon.shareCommon", erased = [0], red_arg(x1))]
 pub fn share_common(a: Obj) -> Obj {
     let r = state_share_common(&object_factory(), initial_state(false), a);
     lean_types::Prod::<Obj, Obj>::cast_ref(&r).fst().clone()
@@ -298,57 +321,75 @@ pub fn share_common(a: Obj) -> Obj {
 // ## The compiler's `_redArg` forms without an automatic `red_arg` entry (raw objects; the
 // instance arguments `emptyWithCapacity` does not read are dropped)
 
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_0._redArg", boxed)]
 pub fn of_mk_map_red_arg(n: &Obj) -> Obj {
     of_mk_map(&Obj::boxed(0), &Obj::boxed(0), n)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_1._redArg", boxed)]
 pub fn of_map_find_q_red_arg(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
     of_map_find_q(beq, h, m, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_2._redArg")]
 pub fn of_map_insert_red_arg(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
     of_map_insert(beq, h, m, a, b)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_3._redArg", boxed)]
 pub fn of_mk_set_red_arg(n: &Obj) -> Obj {
     of_mk_set(&Obj::boxed(0), &Obj::boxed(0), n)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_4._redArg", boxed)]
 pub fn of_set_find_q_red_arg(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
     of_set_find_q(beq, h, s, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory._elam_5._redArg")]
 pub fn of_set_insert_red_arg(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
     of_set_insert(beq, h, s, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_0._redArg", boxed)]
 pub fn pof_mk_map_red_arg(beq: &Obj, h: &Obj) -> Obj {
     pof_mk_map(beq, h, &Obj::boxed(0))
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_1._redArg", boxed)]
 pub fn pof_map_find_q_red_arg(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
     pof_map_find_q(beq, h, m, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_2._redArg")]
 pub fn pof_map_insert_red_arg(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
     pof_map_insert(beq, h, m, a, b)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_3._redArg", boxed)]
 pub fn pof_mk_set_red_arg(beq: &Obj, h: &Obj) -> Obj {
     pof_mk_set(beq, h, &Obj::boxed(0))
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_4._redArg", boxed)]
 pub fn pof_set_find_q_red_arg(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
     pof_set_find_q(beq, h, s, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory._elam_5._redArg")]
 pub fn pof_set_insert_red_arg(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
     pof_set_insert(beq, h, s, a)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonM.run._redArg")]
 pub fn share_common_m_run_red_arg(x: Obj) -> Obj {
     share_common_m_run(x)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonM.run._redArg")]
 pub fn p_share_common_m_run_red_arg(x: Obj) -> Obj {
     p_share_common_m_run(x)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonT.monadShareCommon._redArg")]
 pub fn share_common_t_monad_share_common_red_arg(inst: Obj) -> Obj {
     share_common_t_monad_share_common(Value::from_obj(inst))
 }
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.monadShareCommon._redArg")]
 pub fn p_share_common_t_monad_share_common_red_arg(inst: Obj) -> Obj {
     p_share_common_t_monad_share_common(Value::from_obj(inst))
 }
+#[lean_obj::lean_export("Lean.ShareCommon.ShareCommonT.run._redArg")]
 pub fn share_common_t_run_red_arg(inst: Obj, x: Obj) -> Obj {
     share_common_t_run(Value::from_obj(inst), x)
 }
+#[lean_obj::lean_export("Lean.ShareCommon.PShareCommonT.run._redArg")]
 pub fn p_share_common_t_run_red_arg(inst: Obj, x: Obj) -> Obj {
     p_share_common_t_run(Value::from_obj(inst), x)
 }

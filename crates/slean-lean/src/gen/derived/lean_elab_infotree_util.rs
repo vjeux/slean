@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_elab_inst_beq_hoverable_info_prio_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqHoverableInfoPrio_beq___boxed" / 2;
 }
 /// `Lean.Elab.instBEqHoverableInfoPrio`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Elab.instBEqHoverableInfoPrio")]
 pub fn lean_elab_inst_beq_hoverable_info_prio() -> lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::info_tree::util::HoverableInfoPrio> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::info_tree::util::HoverableInfoPrio>>::mk(
         lean_obj::Value::into_obj(lean_elab_inst_beq_hoverable_info_prio_closure()))

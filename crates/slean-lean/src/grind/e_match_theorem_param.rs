@@ -66,6 +66,10 @@ fn pattern_token(i: &SourceInfo, kind: &Name, tok: &str) -> Syntax {
 }
 
 /// `globalDeclToGrindLemmaSyntax declName kind minIndexable`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.globalDeclToGrindLemmaSyntax",
+    boxed
+)]
 pub fn global_decl_to_grind_lemma_syntax(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -180,6 +184,9 @@ pub fn global_decl_to_grind_lemma_syntax(
 }
 
 /// `toGrindParam stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.toGrindParam"
+)]
 pub fn to_grind_param(stx: TSyntax) -> TSyntax {
     let stx = Syntax::from_obj(stx.into_obj());
     TSyntax::from_obj(
@@ -193,6 +200,7 @@ pub fn to_grind_param(stx: TSyntax) -> TSyntax {
 }
 
 /// `globalDeclToGrindParamSyntax declName kind minIndexable`.
+#[lean_obj::lean_export("Lean.Meta.Grind.globalDeclToGrindParamSyntax", boxed)]
 pub fn global_decl_to_grind_param_syntax(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -208,6 +216,9 @@ pub fn global_decl_to_grind_param_syntax(
 }
 
 /// `toInstantiateParam stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.toInstantiateParam"
+)]
 pub fn to_instantiate_param(stx: TSyntax) -> TSyntax {
     let stx = Syntax::from_obj(stx.into_obj());
     TSyntax::from_obj(
@@ -221,6 +232,7 @@ pub fn to_instantiate_param(stx: TSyntax) -> TSyntax {
 }
 
 /// `globalDeclToInstantiateParamSyntax declName kind minIndexable`.
+#[lean_obj::lean_export("Lean.Meta.Grind.globalDeclToInstantiateParamSyntax", boxed)]
 pub fn global_decl_to_instantiate_param_syntax(
     m: &mut MetaM<'_>,
     decl_name: Name,

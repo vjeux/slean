@@ -119,6 +119,7 @@ pub fn mk_split_anchor_ref_info(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `getSplitCandidateAnchors`'s C entry signature: `filter` a Lean `Expr → GoalM Bool`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getSplitCandidateAnchors", boxed)]
 pub fn entry_get_split_candidate_anchors(
     g: &mut GoalM<'_>,
     filter: lean_obj::Obj,
@@ -139,6 +140,7 @@ pub fn entry_get_split_candidate_anchors(
 }
 
 /// `mkSplitAnchorRefInfo`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkSplitAnchorRefInfo", boxed)]
 pub fn entry_mk_split_anchor_ref_info(
     g: &mut GoalM<'_>,
     c: &SplitInfo,
@@ -223,6 +225,7 @@ pub fn split_anchor_ref_info_to_syntax(m: &mut CoreM<'_>, r: &SplitAnchorRefInfo
 }
 
 /// `mkAnchorSyntaxFromPrefix`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkAnchorSyntaxFromPrefix", boxed, red_arg(x0 borrowed, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_anchor_syntax_from_prefix(
     m: &mut CoreM<'_>,
     num_digits: &Nat,
@@ -232,11 +235,13 @@ pub fn entry_mk_anchor_syntax_from_prefix(
 }
 
 /// `mkAnchorSyntax`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkAnchorSyntax", boxed, red_arg(x0 borrowed, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) -> Res<Syntax> {
     Ok(mk_anchor_syntax(m, num_digits, anchor))
 }
 
 /// `SplitAnchorRefInfo.toSyntax`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitAnchorRefInfo.toSyntax", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_split_anchor_ref_info_to_syntax(
     m: &mut CoreM<'_>,
     r: &SplitAnchorRefInfo,
@@ -301,6 +306,10 @@ pub fn get_false_proof_q(
 }
 
 /// `Action.getFalseProof?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof?",
+    boxed
+)]
 pub fn entry_get_false_proof_q(
     m: &mut lean_types::monad::MetaM<'_>,
     mvar_id: lean_types::lean::expr::MVarId,
@@ -362,6 +371,7 @@ pub fn get_num_digits_for_local_theorem_anchors(
 }
 
 /// `getLocalTheoremAnchors`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getLocalTheoremAnchors", boxed)]
 pub fn entry_get_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
@@ -370,6 +380,7 @@ pub fn entry_get_local_theorem_anchors(
 }
 
 /// `getNumDigitsForLocalTheoremAnchors`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors", boxed)]
 pub fn entry_get_num_digits_for_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
@@ -379,6 +390,7 @@ pub fn entry_get_num_digits_for_local_theorem_anchors(
 
 /// `getNumDigitsForAnchors es` at a `HasAnchor` instance (the one-field class is its
 /// `getAnchor`): the anchors read through the instance, then [`num_digits_for_anchors`].
+#[lean_obj::lean_export("Lean.Meta.Grind.getNumDigitsForAnchors", erased = [0], red_arg(x1, x2))]
 pub fn entry_get_num_digits_for_anchors(
     inst: lean_types::lean::meta::tactic::grind::anchor::HasAnchor<lean_obj::Obj>,
     es: lean_obj::LArray<lean_obj::Obj>,
@@ -399,6 +411,7 @@ lean_obj::import! {
 }
 
 /// `instHasAnchorSplitCandidateWithAnchor`'s `getAnchor e := e.anchor`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor._lam_0", boxed)]
 pub fn split_candidate_get_anchor_lam(e: &lean_obj::Obj) -> u64 {
     use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::split::{
@@ -408,6 +421,7 @@ pub fn split_candidate_get_anchor_lam(e: &lean_obj::Obj) -> u64 {
 }
 
 /// `instHasAnchorSplitCandidateWithAnchor` (a one-field class: the closure).
+#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor")]
 pub fn inst_has_anchor_split_candidate_with_anchor() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_candidate_anchor_closure()));

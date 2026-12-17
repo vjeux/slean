@@ -145,6 +145,7 @@ fn resume(c: Vec<Obj>, phase: Phase, r: Result<bool, ()>, mut s: State) -> Obj {
 /// `Lean.Util.ParamMinimizer.search initialMask test maxCalls`: `.precise` when `initialMask`
 /// passes; else `init` then `prune`, `.approx` when the budget ran out after a solution was
 /// found and `.missing` when none was.
+#[lean_obj::lean_export("Lean.Util.ParamMinimizer.search", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn search(
     inst: Monad<Obj>,
     initial_mask: LArray<Boxed<bool>>,

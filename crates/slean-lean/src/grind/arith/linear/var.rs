@@ -37,6 +37,7 @@ name! {
 
 /// `mkVar e mark`: `e`'s variable in the current structure, created (with empty bound, disequality
 /// and occurrence lists) on first use.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkVar", boxed)]
 pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
     let s = get_struct(m)?;
     if let Some(v) =
@@ -242,6 +243,7 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
 
 /// `CommRing.Poly.denoteAsIntModuleExpr p`: the ring polynomial as a module term (each monomial
 /// scaled by its coefficient with `zsmul`).
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr", boxed)]
 pub fn poly_denote_as_int_module_expr(
     m: &mut LinearM<'_>,
     p: lean_types::init::grind::ring::comm_solver::Poly,
@@ -269,6 +271,7 @@ pub fn poly_denote_as_int_module_expr(
 
 /// `CommRing.Poly.toIntModuleExpr p generation`: the denoted term, lightly preprocessed and
 /// internalized under the module's virtual parent.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toIntModuleExpr", boxed)]
 pub fn poly_to_int_module_expr(
     m: &mut LinearM<'_>,
     p: lean_types::init::grind::ring::comm_solver::Poly,

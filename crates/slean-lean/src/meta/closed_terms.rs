@@ -49,6 +49,7 @@ fn with_key(cfg: Config) -> ConfigWithKey {
 }
 
 /// `ACLt.config`: `{ transparency := .reducible, iota := false, proj := .no : Config }.toConfigWithKey`.
+#[lean_obj::lean_export("_private.Lean.Meta.ACLt.0.Lean.Meta.ACLt.config")]
 pub fn ac_lt_config() -> ConfigWithKey {
     with_key(meta_config(
         TransparencyMode::Reducible,
@@ -58,6 +59,7 @@ pub fn ac_lt_config() -> ConfigWithKey {
 }
 
 /// `UnificationHint.config`: `{ iota := false, proj := .no : Config }.toConfigWithKey`.
+#[lean_obj::lean_export("_private.Lean.Meta.UnificationHint.0.Lean.Meta.config")]
 pub fn unification_hint_config() -> ConfigWithKey {
     with_key(meta_config(
         TransparencyMode::Default,
@@ -67,46 +69,55 @@ pub fn unification_hint_config() -> ConfigWithKey {
 }
 
 /// `hcongrThmSuffixBase`.
+#[lean_obj::lean_export("Lean.Meta.hcongrThmSuffixBase")]
 pub fn hcongr_thm_suffix_base() -> LString {
     LString::new("hcongr")
 }
 
 /// `hcongrThmSuffixBasePrefix`: `hcongrThmSuffixBase ++ "_"`.
+#[lean_obj::lean_export("Lean.Meta.hcongrThmSuffixBasePrefix")]
 pub fn hcongr_thm_suffix_base_prefix() -> LString {
     LString::new("hcongr_")
 }
 
 /// `congrSimpSuffix`.
+#[lean_obj::lean_export("Lean.Meta.congrSimpSuffix")]
 pub fn congr_simp_suffix() -> LString {
     LString::new("congr_simp")
 }
 
 /// `eqnThmSuffixBase`.
+#[lean_obj::lean_export("Lean.Meta.eqnThmSuffixBase")]
 pub fn eqn_thm_suffix_base() -> LString {
     LString::new("eq")
 }
 
 /// `eqnThmSuffixBasePrefix`: `eqnThmSuffixBase ++ "_"`.
+#[lean_obj::lean_export("Lean.Meta.eqnThmSuffixBasePrefix")]
 pub fn eqn_thm_suffix_base_prefix() -> LString {
     LString::new("eq_")
 }
 
 /// `eqn1ThmSuffix`: `eqnThmSuffixBasePrefix ++ "1"`.
+#[lean_obj::lean_export("Lean.Meta.eqn1ThmSuffix")]
 pub fn eqn1_thm_suffix() -> LString {
     LString::new("eq_1")
 }
 
 /// `unfoldThmSuffix`.
+#[lean_obj::lean_export("Lean.Meta.unfoldThmSuffix")]
 pub fn unfold_thm_suffix() -> LString {
     LString::new("eq_def")
 }
 
 /// `eqUnfoldThmSuffix`.
+#[lean_obj::lean_export("Lean.Meta.eqUnfoldThmSuffix")]
 pub fn eq_unfold_thm_suffix() -> LString {
     LString::new("eq_unfold")
 }
 
 /// `smartUnfoldingSuffix`.
+#[lean_obj::lean_export("Lean.Meta.smartUnfoldingSuffix")]
 pub fn smart_unfolding_suffix() -> LString {
     LString::new("_sunfold")
 }
@@ -120,27 +131,33 @@ fn discr_tree_tmp_mvar_id() -> MVarId {
 }
 
 /// `DiscrTree.tmpStar`: `mkMVar tmpMVarId`.
+#[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.tmpStar")]
 pub fn discr_tree_tmp_star() -> Expr {
     Expr::mvar(discr_tree_tmp_mvar_id())
 }
 
 /// `DiscrTree.initCapacity` and `LazyDiscrTree.initCapacity`: `8`.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.initCapacity")]
+#[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.initCapacity")]
 pub fn discr_tree_init_capacity() -> Nat {
     Nat::small(8)
 }
 
 /// `LazyDiscrTree.MatchClone.tmpMVarId`.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.tmpMVarId")]
 pub fn lazy_discr_tree_tmp_mvar_id() -> MVarId {
     discr_tree_tmp_mvar_id()
 }
 
 /// `LazyDiscrTree.MatchClone.tmpStar`: `mkMVar tmpMVarId`.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.tmpStar")]
 pub fn lazy_discr_tree_tmp_star() -> Expr {
     Expr::mvar(discr_tree_tmp_mvar_id())
 }
 
 /// `eqnAffectingOptions`: `#[backward.eqns.nonrecursive, backward.eqns.deepRecursiveSplit,
 /// backward.defeqAttrib.useBackward]`, the option objects themselves.
+#[lean_obj::lean_export("Lean.Meta.eqnAffectingOptions")]
 pub fn eqn_affecting_options()
 -> lean_obj::LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
     lean_obj::LArray::from_vec(vec![

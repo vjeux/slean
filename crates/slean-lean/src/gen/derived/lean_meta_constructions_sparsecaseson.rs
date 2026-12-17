@@ -13,6 +13,9 @@ lean_obj::import! {
     pap fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey`: the closure over its one method.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey"
+)]
 pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey>>::mk(
         lean_obj::Value::into_obj(
@@ -23,6 +26,9 @@ lean_obj::import! {
     pap fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey`: the closure over its one method.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey"
+)]
 pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey>>::mk(
         lean_obj::Value::into_obj(

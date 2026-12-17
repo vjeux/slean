@@ -57,6 +57,7 @@ pub fn embedded_constraint_proc(
 }
 
 /// `embeddedConstraintProc minDepth hypMap e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc", boxed, red_arg(x0, x1 borrowed, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_embedded_constraint_proc(
     d: &mut SimpM<'_>,
     min_depth: u32,
@@ -167,6 +168,11 @@ pub fn embedded_constraint_body(m: &mut lean_types::monad::PreProcessM<'_>) -> R
 }
 
 /// `embeddedConstraintPass._lam_0`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_embedded_constraint_body(
     m: &mut lean_types::monad::PreProcessM<'_>,
 ) -> Res<lean_obj::Obj> {
@@ -175,6 +181,11 @@ pub fn entry_embedded_constraint_body(
 
 /// `embeddedConstraintPass._lam_1 f` (src/Lean/Meta/Tactic/BVDecide/Normalize/EmbeddedConstraint.lean):
 /// `f` (the pass body's closure) in the target goal's context.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_embedded_constraint_run(
     m: &mut lean_types::monad::PreProcessM<'_>,
     f: lean_obj::Obj,
@@ -199,7 +210,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__0___boxed" / 12;
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__1___boxed" / 13;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass" = {
         let v1152_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_0_boxed_0());
         let v1155_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_1_boxed_1(v1152_x_1.clone()));
         let v1154_x_1 = s("embeddedConstraintSubstitution");

@@ -589,10 +589,12 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.mkBelow", boxed)]
     pub fn mk_below(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_below(m, &ind_name)
     }
 
+    #[lean_obj::lean_export("Lean.mkBRecOn", boxed)]
     pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_b_rec_on(m, &ind_name)
     }
@@ -610,6 +612,10 @@ pub mod private_entries {
     }
 
     /// `buildBelowMinorPremise rlvl motives minorType`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBelowMinorPremise",
+        boxed
+    )]
     pub fn build_below_minor_premise(
         m: &mut MetaM<'_>,
         rlvl: Level,
@@ -619,6 +625,7 @@ pub mod private_entries {
         super::build_below_minor_premise(m, &rlvl, &vec_of(&motives), &minor_type)
     }
     /// `mkBelowFromRec recName nParams belowName`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.BRecOn.0.Lean.mkBelowFromRec", boxed)]
     pub fn mk_below_from_rec(
         m: &mut MetaM<'_>,
         rec_name: Name,
@@ -628,6 +635,10 @@ pub mod private_entries {
         super::mk_below_from_rec(m, &rec_name, usize_of(&n_params), &below_name)
     }
     /// `buildBRecOnMinorPremise rlvl motives belows fs minorType`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBRecOnMinorPremise",
+        boxed
+    )]
     pub fn build_b_rec_on_minor_premise(
         m: &mut MetaM<'_>,
         rlvl: Level,
@@ -646,6 +657,10 @@ pub mod private_entries {
         )
     }
     /// `mkBRecOnFromRec recName nParams all brecOnName`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.BRecOn.0.Lean.mkBRecOnFromRec",
+        boxed
+    )]
     pub fn mk_b_rec_on_from_rec(
         m: &mut MetaM<'_>,
         rec_name: Name,
@@ -667,6 +682,10 @@ pub mod go_entries {
     }
 
     /// `buildBelowMinorPremise.go rlvl motives prods args`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBelowMinorPremise.go",
+        boxed
+    )]
     pub fn build_below_minor_premise_go_e(
         m: &mut MetaM<'_>,
         rlvl: Level,
@@ -679,6 +698,10 @@ pub mod go_entries {
     }
     /// `buildBRecOnMinorPremise.go rlvl motives belows fs type prods args`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.BRecOn.0.Lean.buildBRecOnMinorPremise.go",
+        boxed
+    )]
     pub fn build_b_rec_on_minor_premise_go_e(
         m: &mut MetaM<'_>,
         rlvl: Level,

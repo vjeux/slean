@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_category_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonCategory_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonCategory`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonCategory")]
 pub fn lean_firefox_inst_from_json_category() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::Category>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_category_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_category_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonCategory_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonCategory`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonCategory")]
 pub fn lean_firefox_inst_to_json_category() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Category> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Category> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::Category>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_category_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_frame_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFrameTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonFrameTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonFrameTable")]
 pub fn lean_firefox_inst_from_json_frame_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_frame_table_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_frame_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonFrameTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonFrameTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonFrameTable")]
 pub fn lean_firefox_inst_to_json_frame_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FrameTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FrameTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::FrameTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_frame_table_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_func_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonFuncTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonFuncTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonFuncTable")]
 pub fn lean_firefox_inst_from_json_func_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::FuncTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::FuncTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_func_table_closure()))
@@ -58,15 +63,18 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_func_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonFuncTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonFuncTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonFuncTable")]
 pub fn lean_firefox_inst_to_json_func_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FuncTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::FuncTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::FuncTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_func_table_closure()))
 }
 /// `Lean.Firefox.instInhabitedMilliseconds.default`: a scalar constant.
+#[lean_obj::lean_export("Lean.Firefox.instInhabitedMilliseconds.default")]
 pub fn lean_firefox_inst_inhabited_milliseconds_default() -> f64 {
     0f64
 }
 /// `Lean.Firefox.instInhabitedMilliseconds`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Lean.Firefox.instInhabitedMilliseconds")]
 pub fn lean_firefox_inst_inhabited_milliseconds() -> f64 {
     lean_firefox_inst_inhabited_milliseconds_default()
 }
@@ -75,6 +83,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_profile_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonProfile_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonProfile`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonProfile")]
 pub fn lean_firefox_inst_from_json_profile() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Profile> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Profile> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::Profile>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_profile_closure()))
@@ -84,6 +93,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_profile_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonProfile_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonProfile`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonProfile")]
 pub fn lean_firefox_inst_to_json_profile() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Profile> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Profile> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::Profile>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_profile_closure()))
@@ -93,6 +103,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_profile_meta_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonProfileMeta_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonProfileMeta`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonProfileMeta")]
 pub fn lean_firefox_inst_from_json_profile_meta() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ProfileMeta> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ProfileMeta> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::ProfileMeta>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_profile_meta_closure()))
@@ -102,6 +113,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_profile_meta_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonProfileMeta_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonProfileMeta`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonProfileMeta")]
 pub fn lean_firefox_inst_to_json_profile_meta() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ProfileMeta> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ProfileMeta> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::ProfileMeta>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_profile_meta_closure()))
@@ -111,6 +123,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_raw_marker_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonRawMarkerTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonRawMarkerTable")]
 pub fn lean_firefox_inst_from_json_raw_marker_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_raw_marker_table_closure()))
@@ -120,6 +133,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_raw_marker_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonRawMarkerTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonRawMarkerTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonRawMarkerTable")]
 pub fn lean_firefox_inst_to_json_raw_marker_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::RawMarkerTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::RawMarkerTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::RawMarkerTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_raw_marker_table_closure()))
@@ -129,6 +143,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_resource_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonResourceTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonResourceTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonResourceTable")]
 pub fn lean_firefox_inst_from_json_resource_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_resource_table_closure()))
@@ -138,6 +153,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_resource_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonResourceTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonResourceTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonResourceTable")]
 pub fn lean_firefox_inst_to_json_resource_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ResourceTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::ResourceTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::ResourceTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_resource_table_closure()))
@@ -147,6 +163,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_sample_units_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonSampleUnits_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonSampleUnits`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonSampleUnits")]
 pub fn lean_firefox_inst_from_json_sample_units() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_sample_units_closure()))
@@ -156,6 +173,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_sample_units_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed" / 1;
 }
 /// `Lean.Firefox.instToJsonSampleUnits`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonSampleUnits")]
 pub fn lean_firefox_inst_to_json_sample_units() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SampleUnits> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SampleUnits> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::SampleUnits>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_sample_units_closure()))
@@ -165,6 +183,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_samples_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonSamplesTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonSamplesTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonSamplesTable")]
 pub fn lean_firefox_inst_from_json_samples_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SamplesTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::SamplesTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::SamplesTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_samples_table_closure()))
@@ -174,6 +193,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_samples_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonSamplesTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonSamplesTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonSamplesTable")]
 pub fn lean_firefox_inst_to_json_samples_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SamplesTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::SamplesTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::SamplesTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_samples_table_closure()))
@@ -183,6 +203,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_stack_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonStackTable_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonStackTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonStackTable")]
 pub fn lean_firefox_inst_from_json_stack_table() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::StackTable> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::StackTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_stack_table_closure()))
@@ -192,6 +213,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_stack_table_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonStackTable_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonStackTable`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonStackTable")]
 pub fn lean_firefox_inst_to_json_stack_table() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::StackTable> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::StackTable> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::StackTable>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_stack_table_closure()))
@@ -201,6 +223,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_from_json_thread_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instFromJsonThread_fromJson" / 1;
 }
 /// `Lean.Firefox.instFromJsonThread`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonThread")]
 pub fn lean_firefox_inst_from_json_thread() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Thread> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::util::profiler::Thread> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::util::profiler::Thread>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_from_json_thread_closure()))
@@ -210,6 +233,7 @@ lean_obj::import! {
     pap fn lean_firefox_inst_to_json_thread_closure() -> lean_obj::closure::Closure = "l_Lean_Firefox_instToJsonThread_toJson" / 1;
 }
 /// `Lean.Firefox.instToJsonThread`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonThread")]
 pub fn lean_firefox_inst_to_json_thread() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Thread> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::util::profiler::Thread> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::util::profiler::Thread>>::mk(
         lean_obj::Value::into_obj(lean_firefox_inst_to_json_thread_closure()))

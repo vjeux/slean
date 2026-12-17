@@ -616,10 +616,12 @@ pub mod entries {
     }
 
     /// `getLinterMissingDocs`.
+    #[lean_obj::lean_export("Lean.Linter.getLinterMissingDocs", boxed)]
     pub fn get_linter_missing_docs(o: &LinterOptions) -> bool {
         super::get_linter_missing_docs(o)
     }
     /// `MissingDocs.SimpleHandler.toHandler`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.SimpleHandler.toHandler", boxed)]
     pub fn simple_handler_to_handler(
         m: &mut CommandM<'_>,
         h: Obj,
@@ -629,6 +631,7 @@ pub mod entries {
         super::simple_handler_to_handler(m, h, enabled, stx)
     }
     /// `MissingDocs.addBuiltinHandler`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.addBuiltinHandler", io, boxed)]
     pub fn add_builtin_handler(
         key: Name,
         h: Obj,
@@ -636,26 +639,32 @@ pub mod entries {
         super::add_builtin_handler(key, h)
     }
     /// `MissingDocs.lint`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lint", boxed)]
     pub fn lint(m: &mut CommandM<'_>, stx: Syntax, msg: LString) -> R<()> {
         super::lint(m, stx, string(&msg))
     }
     /// `MissingDocs.lintEmpty`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintEmpty", boxed)]
     pub fn lint_empty(m: &mut CommandM<'_>, stx: Syntax, msg: LString) -> R<()> {
         super::lint_empty(m, stx, string(&msg))
     }
     /// `MissingDocs.lintNamed`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintNamed", boxed)]
     pub fn lint_named(m: &mut CommandM<'_>, stx: Syntax, msg: LString) -> R<()> {
         super::lint_named(m, stx, string(&msg))
     }
     /// `MissingDocs.lintEmptyNamed`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintEmptyNamed", boxed)]
     pub fn lint_empty_named(m: &mut CommandM<'_>, stx: Syntax, msg: LString) -> R<()> {
         super::lint_empty_named(m, stx, string(&msg))
     }
     /// `MissingDocs.lintField`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintField", boxed)]
     pub fn lint_field(m: &mut CommandM<'_>, parent: &Syntax, stx: Syntax, msg: LString) -> R<()> {
         super::lint_field(m, parent, stx, string(&msg))
     }
     /// `MissingDocs.lintEmptyField`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintEmptyField", boxed)]
     pub fn lint_empty_field(
         m: &mut CommandM<'_>,
         parent: &Syntax,
@@ -665,6 +674,7 @@ pub mod entries {
         super::lint_empty_field(m, parent, stx, string(&msg))
     }
     /// `MissingDocs.lintStructField`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintStructField", boxed)]
     pub fn lint_struct_field(
         m: &mut CommandM<'_>,
         parent: &Syntax,
@@ -674,18 +684,22 @@ pub mod entries {
         super::lint_field(m, parent, stx, string(&msg))
     }
     /// `MissingDocs.isMissingDoc`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.isMissingDoc", boxed)]
     pub fn is_missing_doc(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
         super::is_missing_doc(m, doc_opt)
     }
     /// `MissingDocs.hasInheritDoc`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.hasInheritDoc", boxed)]
     pub fn has_inherit_doc(attrs: &Syntax) -> bool {
         super::has_inherit_doc(attrs)
     }
     /// `MissingDocs.hasTacticAlt`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.hasTacticAlt", boxed)]
     pub fn has_tactic_alt(attrs: &Syntax) -> bool {
         super::has_tactic_alt(attrs)
     }
     /// `MissingDocs.declModifiersDocStatus`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.declModifiersDocStatus", boxed)]
     pub fn decl_modifiers_doc_status(
         m: &mut CommandM<'_>,
         mods: &Syntax,
@@ -697,10 +711,12 @@ pub mod entries {
         })
     }
     /// `MissingDocs.declModifiersPubNoDoc`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.declModifiersPubNoDoc", boxed)]
     pub fn decl_modifiers_pub_no_doc(m: &mut CommandM<'_>, mods: &Syntax) -> R<bool> {
         super::decl_modifiers_pub_no_doc(m, mods)
     }
     /// `MissingDocs.lintDeclHead`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintDeclHead", boxed)]
     pub fn lint_decl_head(m: &mut CommandM<'_>, k: &Name, id: Syntax, is_empty: bool) -> R<()> {
         super::lint_decl_head(m, k, id, is_empty)
     }
@@ -714,6 +730,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkDecl",
         lean_src = "Lean/Linter/MissingDocs.lean:196"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkDecl", boxed)]
     pub fn check_decl(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_decl(m, stx)
     }
@@ -727,6 +744,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkInit",
         lean_src = "Lean/Linter/MissingDocs.lean:242"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkInit", boxed)]
     pub fn check_init(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_init(m, stx)
     }
@@ -740,6 +758,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkNotation",
         lean_src = "Lean/Linter/MissingDocs.lean:248"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkNotation", boxed)]
     pub fn check_notation(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_notation(m, stx)
     }
@@ -753,6 +772,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkMixfix",
         lean_src = "Lean/Linter/MissingDocs.lean:255"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkMixfix", boxed)]
     pub fn check_mixfix(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_mixfix(m, stx)
     }
@@ -766,10 +786,12 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkSyntax",
         lean_src = "Lean/Linter/MissingDocs.lean:262"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkSyntax", boxed)]
     pub fn check_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_syntax(m, stx)
     }
     /// `MissingDocs.mkSimpleHandler`.
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.mkSimpleHandler", boxed)]
     pub fn mk_simple_handler(
         m: &mut CommandM<'_>,
         what: LString,
@@ -789,6 +811,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkSyntaxAbbrev",
         lean_src = "Lean/Linter/MissingDocs.lean:276"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkSyntaxAbbrev", boxed)]
     pub fn check_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "syntax", 2, stx)
     }
@@ -802,6 +825,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkSyntaxCat",
         lean_src = "Lean/Linter/MissingDocs.lean:279"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkSyntaxCat", boxed)]
     pub fn check_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "syntax category", 2, stx)
     }
@@ -815,6 +839,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkMacro",
         lean_src = "Lean/Linter/MissingDocs.lean:282"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkMacro", boxed)]
     pub fn check_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_macro(m, stx)
     }
@@ -828,6 +853,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkElab",
         lean_src = "Lean/Linter/MissingDocs.lean:289"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkElab", boxed)]
     pub fn check_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_elab(m, stx)
     }
@@ -841,6 +867,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkClassAbbrev",
         lean_src = "Lean/Linter/MissingDocs.lean:296"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkClassAbbrev", boxed)]
     pub fn check_class_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_class_abbrev(m, stx)
     }
@@ -854,6 +881,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkSimpLike",
         lean_src = "Lean/Linter/MissingDocs.lean:301"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkSimpLike", boxed)]
     pub fn check_simp_like(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "simp-like tactic", 2, stx)
     }
@@ -867,6 +895,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkRegisterBuiltinOption",
         lean_src = "Lean/Linter/MissingDocs.lean:304"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkRegisterBuiltinOption", boxed)]
     pub fn check_register_builtin_option(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "option", 3, stx)
     }
@@ -880,6 +909,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkRegisterOption",
         lean_src = "Lean/Linter/MissingDocs.lean:307"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkRegisterOption", boxed)]
     pub fn check_register_option(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::check_register_option(m, stx)
     }
@@ -893,6 +923,7 @@ pub mod entries {
         decl = "Lean.Linter.MissingDocs.checkRegisterSimpAttr",
         lean_src = "Lean/Linter/MissingDocs.lean:312"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.checkRegisterSimpAttr", boxed)]
     pub fn check_register_simp_attr(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::mk_simple_handler(m, "simp attr", 2, stx)
     }
@@ -964,6 +995,11 @@ pub mod run_entries {
     use super::*;
 
     /// `missingDocs._lam_0` (`run`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.MissingDocs.missingDocs._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, stx: Obj) -> R<Obj> {
         run(m, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))
@@ -976,6 +1012,7 @@ pub mod run_entries {
         decl = "Lean.Linter.MissingDocs.handleMutual",
         lean_src = "Lean/Linter/MissingDocs.lean:328"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.handleMutual", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn handle_mutual(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
         super::handle_mutual(m, stx)
     }
@@ -987,6 +1024,7 @@ pub mod run_entries {
         decl = "Lean.Linter.MissingDocs.handleIn",
         lean_src = "Lean/Linter/MissingDocs.lean:315"
     )]
+    #[lean_obj::lean_export("Lean.Linter.MissingDocs.handleIn", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn handle_in(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
         super::handle_in(m, stx)
     }
@@ -1007,6 +1045,7 @@ lean_obj::import! {
 /// `getHandlers env` (src/Lean/Linter/MissingDocs.lean): `(missingDocsExt.getState env).2`, the
 /// getter's defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
 /// `genRecorded := false`).
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.getHandlers")]
 pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     // `Inhabited (List (Name × Name) × NameMap Handler)`: `([], {})`, for the getter's panic path
     persistent_state_snd(MISSING_DOCS_EXT.get(), env, Obj::boxed(1))
@@ -1043,6 +1082,7 @@ lean_obj::import! {
 /// `mkHandlerUnsafe constName : ImportM Handler` (src/Lean/Linter/MissingDocs.lean): the
 /// constant's value through `evalConst`, a `SimpleHandler` wrapped by `toHandler`; an unknown
 /// constant or another type an `IO.userError`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.mkHandlerUnsafe", io, boxed)]
 pub fn mk_handler_unsafe(
     const_name: Name,
     ctx: &lean_types::lean::environment::Context,
@@ -1092,6 +1132,7 @@ pub fn mk_handler_unsafe(
 /// `addHandler env declName key h` (src/Lean/Linter/MissingDocs.lean): `missingDocsExt.addEntry
 /// env (declName, key, h)` (the `addEntry` defaults: the extension's own `asyncMode`, no
 /// `asyncDecl`, no write log).
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.addHandler")]
 pub fn add_handler(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: lean_types::init::prelude::Name,

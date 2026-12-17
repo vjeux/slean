@@ -10,6 +10,11 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 /// `messageToString msg reportPos?`: `severity: text`, prefixed by the range relative to line
 /// `reportPos?` when given, ending in a newline.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.messageToString",
+    world,
+    boxed
+)]
 pub fn message_to_string(msg: BaseMessage<MessageData>, report_pos_q: &LOption<Nat>) -> LString {
     let mut s = crate::data::vocab::message_format::message_to_string(msg.data().clone())
         .as_str()
@@ -58,6 +63,7 @@ pub fn message_to_string(msg: BaseMessage<MessageData>, report_pos_q: &LOption<N
 }
 
 /// `revealTrailingWhitespace s`: `⏎` marks trailing whitespace (and an existing trailing `⏎`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.revealTrailingWhitespace")]
 pub fn reveal_trailing_whitespace(s: LString) -> LString {
     let r = s
         .as_str()
@@ -68,6 +74,7 @@ pub fn reveal_trailing_whitespace(s: LString) -> LString {
 }
 
 /// `removeTrailingWhitespaceMarker s`: the inverse of `revealTrailingWhitespace`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.removeTrailingWhitespaceMarker")]
 pub fn remove_trailing_whitespace_marker(s: LString) -> LString {
     LString::new(&s.as_str().replace("⏎\n", "\n"))
 }
@@ -78,6 +85,7 @@ fn is_whitespace(c: char) -> bool {
 }
 
 /// `WhitespaceMode.apply mode s`: exact, newlines as spaces, or whitespace runs collapsed.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.apply", boxed, repr(x0 = u8))]
 pub fn whitespace_mode_apply(mode: WhitespaceMode, s: LString) -> LString {
     match mode {
         WhitespaceMode::Exact => s,
@@ -94,6 +102,7 @@ pub fn whitespace_mode_apply(mode: WhitespaceMode, s: LString) -> LString {
 }
 
 /// `MessageOrdering.apply mode msgs`: as produced, or sorted.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.MessageOrdering.apply", boxed, repr(x0 = u8))]
 pub fn message_ordering_apply(mode: MessageOrdering, msgs: List<LString>) -> List<LString> {
     match mode {
         MessageOrdering::Exact => msgs,
@@ -117,6 +126,7 @@ fn unsupported<T>() -> GResult<T> {
 }
 
 /// `parseGuardMsgsFilterAction action?`: `check` (the default), `drop` or `pass`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.parseGuardMsgsFilterAction", boxed, ret_repr = u8)]
 pub fn parse_guard_msgs_filter_action(
     _m: &mut lean_types::monad::CommandM<'_>,
     action_q: LOption<lean_types::init::prelude::TSyntax>,
@@ -159,6 +169,12 @@ fn message_pred(
 
 /// `parseGuardMsgsFilterSeverity sev`: the messages a severity filter selects (`trace`, `info`,
 /// `warning`, `error` or `all`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.GuardMsgs.parseGuardMsgsFilterSeverity",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn parse_guard_msgs_filter_severity(
     _m: &mut lean_types::monad::CommandM<'_>,
     sev: lean_types::init::prelude::TSyntax,
@@ -195,6 +211,7 @@ pub fn parse_guard_msgs_filter_severity(
 /// `parseGuardMsgsSpec spec?`: the filter (the first matching severity filter decides; with
 /// filters, an unmatched message passes through), whitespace mode, ordering, positions and
 /// substring options of a `#guard_msgs` specification.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.parseGuardMsgsSpec", boxed)]
 pub fn parse_guard_msgs_spec(
     m: &mut lean_types::monad::CommandM<'_>,
     spec_q: LOption<lean_types::init::prelude::TSyntax>,
@@ -350,6 +367,7 @@ pub fn parse_guard_msgs_spec(
 
 /// `runAndCollectMessages cmd`: the messages of `cmd` (elaborated without a snapshot), including
 /// those of its snapshot tasks, which are cleared.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.runAndCollectMessages", boxed)]
 pub fn run_and_collect_messages(
     m: &mut lean_types::monad::CommandM<'_>,
     cmd: lean_types::init::prelude::Syntax,
@@ -415,6 +433,7 @@ fn docstring_matches(expected: &str, res: &str, substring: bool) -> bool {
     range = "137:42-168:31",
     selection = "137:46-137:59"
 )]
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs", boxed)]
 pub fn elab_guard_msgs(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -561,6 +580,7 @@ pub fn elab_guard_msgs(
     decl = "Lean.Elab.Tactic.GuardMsgs.elabGuardPanic",
     lean_src = "Lean/Elab/GuardMsgs.lean:287"
 )]
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.elabGuardPanic", boxed)]
 pub fn elab_guard_panic(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -604,6 +624,7 @@ fn guard_msg_failure_type_name() -> lean_types::init::dynamic::TypeName<LString>
 
 /// `guardMsgsCodeAction` (`@[builtin_command_code_action guardMsgsCmd]`): on a failed
 /// `#guard_msgs`, a quick fix replacing its doc comment with the messages the command produced.
+#[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction", io, boxed, red_arg(x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn guard_msgs_code_action(
     _params: &lean_types::lean::data::lsp::code_actions::CodeActionParams,
     _snap: &lean_types::lean::server::snapshots::Snapshot,
@@ -804,6 +825,11 @@ lean_obj::import! {
 /// `@[builtin_command_code_action guardMsgsCmd] def guardMsgsCodeAction`'s registration (the
 /// `_regBuiltin.….declare_1` entry): `CodeAction.insertBuiltin #[``guardMsgsCmd]
 /// guardMsgsCodeAction`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.354",
+    io,
+    boxed
+)]
 pub fn init_fn_guard_msgs_code_action() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     let kind =
@@ -823,7 +849,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure")] pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
         let v492_x_1 = s("GuardMsgFailure");
         let v492_x_2 = s("GuardMsgs");
         let v492_x_3 = s("Tactic");

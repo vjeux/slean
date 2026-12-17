@@ -58,6 +58,7 @@ pub fn mangle_str(s: &str) -> String {
 
 /// `String.Internal.mangle`: letters and digits stay, `_` doubles, every other character becomes
 /// `_x`, `_u` or `_U` and its code point in 2, 4 or 8 lowercase hexadecimal digits.
+#[lean_obj::lean_export("String.Internal.mangle", boxed)]
 pub fn string_internal_mangle(s: &LString) -> LString {
     LString::new(&mangle_str(s.as_str()))
 }
@@ -178,6 +179,7 @@ pub fn name_mangle_str(n: &Name, pre: &str) -> String {
 }
 
 /// `Lean.Name.mangle`.
+#[lean_obj::lean_export("Lean.Name.mangle")]
 pub fn name_mangle(n: Name, pre: LString) -> LString {
     let mut out = String::new();
     name_mangle_aux(&n, &mut out);
@@ -185,6 +187,7 @@ pub fn name_mangle(n: Name, pre: LString) -> LString {
 }
 
 /// `Lean.mkMangledBoxedName`: the mangled name of `mkBoxedName nm` from the mangled name of `nm`.
+#[lean_obj::lean_export("Lean.mkMangledBoxedName", symbol = "lean_mk_mangled_boxed_name")]
 pub fn mk_mangled_boxed_name(s: LString) -> LString {
     if s.as_str().ends_with("__") {
         s.append("_00__boxed")
@@ -206,11 +209,13 @@ fn package_prefix(pkg_q: &LOption<LString>) -> String {
 }
 
 /// `Lean.mkModuleInitializationStem`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationStem", boxed)]
 pub fn mk_module_initialization_stem(module_name: Name, pkg_q: &LOption<LString>) -> LString {
     LString::new(&name_mangle_str(&module_name, &package_prefix(pkg_q)))
 }
 
 /// `Lean.mkModuleInitializationPrefix`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationPrefix", boxed, repr(x0 = u8))]
 pub fn mk_module_initialization_prefix(phases: IRPhases) -> LString {
     LString::new(module_initialization_prefix(phases))
 }
@@ -224,6 +229,7 @@ fn module_initialization_prefix(phases: IRPhases) -> &'static str {
 }
 
 /// `Lean.mkModuleInitializationFunctionName`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationFunctionName", boxed, repr(x2 = u8))]
 pub fn mk_module_initialization_function_name(
     module_name: Name,
     pkg_q: &LOption<LString>,
@@ -244,6 +250,7 @@ pub fn package_symbol_prefix(pkg_q: &LOption<LString>) -> String {
 }
 
 /// `Lean.mkPackageSymbolPrefix`.
+#[lean_obj::lean_export("Lean.mkPackageSymbolPrefix", boxed)]
 pub fn mk_package_symbol_prefix(pkg_q: &LOption<LString>) -> LString {
     LString::new(&package_symbol_prefix(pkg_q))
 }
@@ -372,6 +379,7 @@ pub fn demangle_str(s: &str) -> Name {
 }
 
 /// `Lean.Name.demangle`: the name `s = Name.mangle n ""` was produced from.
+#[lean_obj::lean_export("Lean.Name.demangle", boxed)]
 pub fn name_demangle(s: &LString) -> Name {
     demangle_str(s.as_str())
 }
@@ -385,6 +393,7 @@ pub fn demangle_q_str(s: &str) -> Option<Name> {
 }
 
 /// `Lean.Name.demangle?`: the demangled name, if `s` is the result of `Name.mangle _ ""`.
+#[lean_obj::lean_export("Lean.Name.demangle?", boxed)]
 pub fn name_demangle_q(s: &LString) -> LOption<Name> {
     LOption::from_option(demangle_q_str(s.as_str()))
 }
@@ -440,15 +449,15 @@ mod tests {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" = {
         let x_1 = 85u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" = {
         let x_1 = 117u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" = {
         let x_1 = 120u32;
         boxed(x_1 as usize)
     } }

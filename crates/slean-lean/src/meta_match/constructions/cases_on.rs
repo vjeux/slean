@@ -148,10 +148,12 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.isCasesOnViaProjs", boxed)]
     pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: Name) -> R<bool> {
         super::is_cases_on_via_projs(m, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.mkCasesOnViaProjs?", boxed)]
     pub fn mk_cases_on_via_projs_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -161,6 +163,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.mkCasesOn", boxed)]
     pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_cases_on(m, &decl_name)
     }

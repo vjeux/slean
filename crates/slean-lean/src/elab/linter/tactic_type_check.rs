@@ -40,6 +40,11 @@ lean_obj::global! {
 }
 
 /// `register_builtin_option linter.tacticCheckInstances : Bool`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4",
+    io,
+    boxed
+)]
 pub fn init_fn_linter_tactic_check_instances()
 -> Result<lean_types::lean::data::options::Option<Obj>, IoError> {
     crate::data::data::options::register_builtin_bool_option(
@@ -66,6 +71,11 @@ pub fn tactic_check_instances() -> Linter {
 }
 
 /// `builtin_initialize addLinter tacticCheckInstances`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_add_linter() -> Result<(), IoError> {
     crate::elab::command::add_linter(tactic_check_instances()).map(drop)
 }
@@ -362,6 +372,9 @@ fn log_lint(
 /// Port entries of `Lean.Linter.TacticTypeCheck`.
 pub mod entries {
     /// `tacticCheckInstances` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances"
+    )]
     pub fn tactic_check_instances() -> lean_types::lean::elab::command::Linter {
         super::tactic_check_instances()
     }

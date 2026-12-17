@@ -24,6 +24,7 @@ static INFO_TREES_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "info
     decl = "Lean.Elab.Tactic.InfoTrees.elabInfoTrees",
     lean_src = "Lean/Elab/InfoTrees.lean:18"
 )]
+#[lean_obj::lean_export("Lean.Elab.Tactic.InfoTrees.elabInfoTrees", boxed)]
 pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(command| #info_trees%$tk in $cmd)`
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), INFO_TREES_CMD.get()) {

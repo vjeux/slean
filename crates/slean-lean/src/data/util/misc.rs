@@ -55,6 +55,7 @@ fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usiz
 
 /// `sortExprs es lt`: the expressions sorted by `Expr.lt` (decreasing when `lt` is `false`), and
 /// the map from each original index to its new position.
+#[lean_obj::lean_export("Lean.sortExprs", boxed)]
 pub fn sort_exprs(es: LArray<Expr>, lt: bool) -> Prod<LArray<Expr>, HashMap<Nat, Nat>> {
     let mut v: Vec<(Expr, usize)> = es.iter().cloned().zip(0..).collect();
     if lt {
@@ -76,6 +77,7 @@ pub fn sort_exprs(es: LArray<Expr>, lt: bool) -> Prod<LArray<Expr>, HashMap<Nat,
 
 /// `Expr.hasUnusedForallBindersWhere p e`: a binder satisfying `p` whose variable the rest of the
 /// telescope does not use (lets are seen through).
+#[lean_obj::lean_export("Lean.Expr.hasUnusedForallBindersWhere", boxed)]
 pub fn has_unused_forall_binders_where(p: Obj, e: Expr) -> bool {
     let p = Closure::from_obj(p);
     let zero = Nat::small(0);
@@ -117,6 +119,7 @@ fn join(p: &str, sub: &str) -> String {
     }
 }
 /// `determineLakePath`: `$LAKE`, else `$LEAN_SYSROOT/bin/lake`, else `lake` next to this binary.
+#[lean_obj::lean_export("Lean.determineLakePath", io, boxed)]
 pub fn determine_lake_path() -> Result<FilePath, IoError> {
     let env = |k: &str| {
         lean_types::externs::init::system::io::get_env(&LString::new(k))

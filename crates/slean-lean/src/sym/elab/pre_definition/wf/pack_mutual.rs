@@ -244,6 +244,7 @@ pub fn pre_defs_from_unary_non_rec(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mutualName fixedParamPerms argsPacker preDefs`.
+#[lean_obj::lean_export("Lean.Elab.WF.mutualName", boxed)]
 pub fn entry_mutual_name(
     fpp: FixedParamPerms,
     args_packer: &ArgsPacker,
@@ -253,6 +254,7 @@ pub fn entry_mutual_name(
 }
 
 /// `packMutual fixedParamPerms argsPacker preDefs`.
+#[lean_obj::lean_export("Lean.Elab.WF.packMutual", boxed)]
 pub fn entry_pack_mutual(
     m: &mut MetaM<'_>,
     fpp: FixedParamPerms,
@@ -263,6 +265,7 @@ pub fn entry_pack_mutual(
 }
 
 /// `varyingVarNames fixedParamPerms preDefIdx preDef`.
+#[lean_obj::lean_export("Lean.Elab.WF.varyingVarNames", boxed)]
 pub fn entry_varying_var_names(
     m: &mut MetaM<'_>,
     fpp: FixedParamPerms,
@@ -273,6 +276,7 @@ pub fn entry_varying_var_names(
 }
 
 /// `preDefsFromUnaryNonRec fixedParamPerms argsPacker preDefs unaryPreDefNonRec`.
+#[lean_obj::lean_export("Lean.Elab.WF.preDefsFromUnaryNonRec", boxed)]
 pub fn entry_pre_defs_from_unary_non_rec(
     m: &mut MetaM<'_>,
     fpp: FixedParamPerms,
@@ -322,6 +326,7 @@ pub fn with_app_n(
 }
 
 /// `withAppN` as an entry (`k` a compiled closure).
+#[lean_obj::lean_export("Lean.Elab.WF.withAppN", boxed)]
 pub fn entry_with_app_n(m: &mut MetaM<'_>, n: Nat, e: Expr, k: lean_obj::Obj) -> Res<Expr> {
     use lean_obj::Value as _;
     let n = n.to_small().unwrap_or(usize::MAX);
@@ -397,6 +402,7 @@ pub fn pack_calls(
 }
 
 /// `packCalls` as an entry.
+#[lean_obj::lean_export("Lean.Elab.WF.packCalls", boxed)]
 pub fn entry_pack_calls(
     m: &mut MetaM<'_>,
     fixed_param_perms: FixedParamPerms,

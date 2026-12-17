@@ -24,6 +24,7 @@ impl crate::grind::mbtc::MbtcCtx for CutsatCtx {
 }
 
 /// `mbtc`: model-based theory combination over cutsat's model.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mbtc", boxed)]
 pub fn mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     crate::grind::mbtc::mbtc_with(g, &CutsatCtx)
 }

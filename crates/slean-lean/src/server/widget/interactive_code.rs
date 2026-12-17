@@ -22,11 +22,13 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption, Prod};
 
 /// `Lean.Widget.CodeWithInfos.pretty tt`: `tt.stripTags`.
+#[lean_obj::lean_export("Lean.Widget.CodeWithInfos.pretty")]
 pub fn code_with_infos_pretty(tt: TaggedText<SubexprInfo>) -> LString {
     strip_tags(TaggedText::from_obj(tt.into_obj()))
 }
 
 /// `Lean.Widget.SubexprInfo.withDiffTag tag c`: `{ c with diffStatus? := some tag }`.
+#[lean_obj::lean_export("Lean.Widget.SubexprInfo.withDiffTag", boxed, repr(x0 = u8))]
 pub fn subexpr_info_with_diff_tag(tag: DiffTag, c: SubexprInfo) -> SubexprInfo {
     c.with_diff_status_q(LOption::some(Boxed::new(tag)))
 }
@@ -44,6 +46,7 @@ pub(crate) fn pos_map_get<'a>(infos: &'a Obj, n: &Nat) -> Option<&'a Obj> {
 /// `Lean.Widget.tagCodeInfos ctx infos tt` (BaseIO): `tt`'s tags replaced by the infos the
 /// delaborator recorded at their positions (each behind a fresh RPC reference), tags without
 /// one dropped.
+#[lean_obj::lean_export("Lean.Widget.tagCodeInfos", world, boxed)]
 pub fn tag_code_infos(
     ctx: ContextInfo,
     infos: Obj,
@@ -54,6 +57,11 @@ pub fn tag_code_infos(
 
 /// `Lean.Widget.tagCodeInfos.go` (BaseIO): `tt.rewriteM` in `BaseIO`, a tag's reference made
 /// before its subtree is visited.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveCode.0.Lean.Widget.tagCodeInfos.go",
+    world,
+    boxed
+)]
 pub fn tag_code_infos_go(
     ctx: ContextInfo,
     infos: Obj,
@@ -100,6 +108,7 @@ fn pp_raw_name() -> &'static Name {
 
 /// `Lean.Widget.ppExprTagged e delab` (MetaM): `e` pretty-printed with `delab`, its tags the
 /// infos of its subexpressions; with `pp.raw`, the expression's `toString` untagged.
+#[lean_obj::lean_export("Lean.Widget.ppExprTagged", boxed)]
 pub fn pp_expr_tagged(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -146,6 +155,7 @@ fn _unused(_: List<Obj>) {}
 
 /// `Lean.Widget.CodeWithInfos.mergePosMap merger pm tt` (monad-generic): `merger` on each tag
 /// whose position `pm` maps, the other tags kept; `tt` itself when `pm` is empty.
+#[lean_obj::lean_export("Lean.Widget.CodeWithInfos.mergePosMap", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn code_with_infos_merge_pos_map(
     inst: lean_types::init::prelude::Monad<Obj>,
     merger: Obj,
@@ -184,7 +194,7 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablesubexprinfo "Lean.Widget.instRpcEncodableSubexprInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableSubexprInfo")] pub c_l_lean_widget_instrpcencodablesubexprinfo "Lean.Widget.instRpcEncodableSubexprInfo" = {
         let v1857_x_1 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0());
         let v1857_x_2 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0());
         ctor(0, [v1857_x_2.clone(), v1857_x_1.clone()], 0).finish()

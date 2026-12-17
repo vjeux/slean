@@ -247,6 +247,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.kabstract`.
+    #[lean_obj::lean_export("Lean.Meta.kabstract", boxed)]
     pub fn kabstract(m: &mut MetaM<'_>, e: Expr, p: Expr, occs: Occurrences) -> MetaResult<Expr> {
         super::kabstract(m, &e, &p, &occs)
     }

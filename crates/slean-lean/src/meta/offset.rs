@@ -645,12 +645,15 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.evalNat", boxed)]
     pub fn eval_nat(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Nat>> {
         Ok(lean_types::Option::from_option(super::eval_nat(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.matchesInstance", boxed)]
     pub fn matches_instance(m: &mut MetaM<'_>, e: Expr, inst: Expr) -> MetaResult<bool> {
         super::matches_instance(m, &e, &inst)
     }
+    #[lean_obj::lean_export("Lean.Meta.isOffset?", boxed)]
     pub fn is_offset_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -659,9 +662,11 @@ pub mod exports {
             super::is_offset_q(m, &e)?.map(|(a, b)| lean_types::Prod::new(a, b)),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkOffset", boxed)]
     pub fn mk_offset(m: &mut MetaM<'_>, e: Expr, k: Nat) -> MetaResult<Expr> {
         super::mk_offset(m, e, k)
     }
+    #[lean_obj::lean_export("Lean.Meta.isDefEqOffset", boxed, ret_repr = u8)]
     pub fn is_def_eq_offset(
         m: &mut MetaM<'_>,
         s: Expr,

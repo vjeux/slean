@@ -12,6 +12,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 
 /// `Lean.Compiler.getImplementedBy?`: `implementedByAttr.getParam? env declName`.
+#[lean_obj::lean_export("Lean.Compiler.getImplementedBy?")]
 pub fn get_implemented_by_q(env: LeanEnvironment, decl_name: Name) -> LOption<Name> {
     let attr = ParametricAttribute::<Obj>::cast_ref(
         crate::lean_globals::lean::compiler::implemented_by_attr::IMPLEMENTED_BY_ATTR
@@ -28,6 +29,7 @@ pub fn get_implemented_by_q(env: LeanEnvironment, decl_name: Name) -> LOption<Na
 }
 
 /// `Lean.Compiler.setImplementedBy`: `implementedByAttr.setParam env declName impName`.
+#[lean_obj::lean_export("Lean.Compiler.setImplementedBy")]
 pub fn set_implemented_by(
     env: LeanEnvironment,
     decl_name: Name,
@@ -90,6 +92,11 @@ crate::static_name! {
     range = "15:0-65:1",
     selection = "46:19-46:36"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<ParametricAttribute<Name>, IoError> {
     // v4.37 renamed and rewrote this initFn (and renumbered its lambdas): ports-compat holds it
     // there, so Lean's compiled initFn registers the attribute and this port is never called.
@@ -143,6 +150,11 @@ pub(crate) fn without_exporting<T>(
 
 /// `initFn`'s `getParam`: the implementation's name, which must have the declaration's universe
 /// level parameters and type.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj, Exception> {
     use lean_types::lean::declaration::ConstantValApi as _;
     use lean_types::{ListApi as _, OptionApi as _};
@@ -212,12 +224,21 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
 }
 
 /// `initFn`'s `afterSet := fun _ _ _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_2(_m: &mut CoreM<'_>, _decl: &Obj, _param: &Obj) -> Result<Obj, Exception> {
     Ok(Obj::boxed(0))
 }
 
 /// `initFn`'s `filterExport := fun env n _ => env.contains (skipRealize := false) n`, its
 /// `skipRealize` argument passed in.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_3(skip_realize: u8, env: Obj, n: Obj, _param: &Obj) -> u8 {
     crate::env::environment::contains(
         LeanEnvironment::from_obj(env),

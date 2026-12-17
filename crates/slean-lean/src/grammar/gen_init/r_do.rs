@@ -26,6 +26,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3778045372_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_doElem_parser")]),
@@ -59,6 +64,11 @@ pub fn init_fn_3778045372_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.Term.initFn._@.Lean.Parser.Do.3210983095._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Do.0.Lean.Parser.Term.initFn._@.Lean.Parser.Do.3210983095._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("doSeq")]),
@@ -125,6 +135,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.1779894534._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Do.0.Lean.Parser.initFn._@.Lean.Parser.Do.1779894534._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1779894534_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("doElem_parser")]),

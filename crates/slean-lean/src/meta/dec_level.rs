@@ -259,48 +259,59 @@ pub mod exports {
         opt(v.map(|(c, a)| lean_types::Prod::new(c, LArray::from_vec(a))))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.decLevel?", boxed)]
     pub fn dec_level_q(m: &mut MetaM<'_>, u: Level) -> R<lean_types::Option<Level>> {
         Ok(opt(super::dec_level_q(m, &u)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.decLevel", boxed)]
     pub fn dec_level(m: &mut MetaM<'_>, u: Level) -> R<Level> {
         super::dec_level(m, &u)
     }
+    #[lean_obj::lean_export("Lean.Meta.getDecLevel", boxed)]
     pub fn get_dec_level(m: &mut MetaM<'_>, t: Expr) -> R<Level> {
         super::get_dec_level(m, &t)
     }
+    #[lean_obj::lean_export("Lean.Meta.getDecLevel?", boxed)]
     pub fn get_dec_level_q(m: &mut MetaM<'_>, t: Expr) -> R<lean_types::Option<Level>> {
         Ok(opt(super::get_dec_level_q(m, &t)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.isConstructorAppCore?", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_constructor_app_core_q(
         m: &mut MetaM<'_>,
         e: &Expr,
     ) -> R<lean_types::Option<ConstructorVal>> {
         Ok(opt(super::is_constructor_app_core_q(m, e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.isConstructorApp?", boxed)]
     pub fn is_constructor_app_q(
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> R<lean_types::Option<ConstructorVal>> {
         Ok(opt(super::is_constructor_app_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.isConstructorApp'?", boxed)]
     pub fn is_constructor_app_prime_q(
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> R<lean_types::Option<ConstructorVal>> {
         Ok(opt(super::is_constructor_app_prime_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.isConstructorApp", boxed)]
     pub fn is_constructor_app(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_constructor_app(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.isConstructorApp'", boxed)]
     pub fn is_constructor_app_prime(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_constructor_app_prime(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.constructorApp?", boxed)]
     pub fn constructor_app_q(
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> R<lean_types::Option<lean_types::Prod<ConstructorVal, LArray<Expr>>>> {
         Ok(pair(super::constructor_app_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.constructorApp'?", boxed)]
     pub fn constructor_app_prime_q(
         m: &mut MetaM<'_>,
         e: Expr,

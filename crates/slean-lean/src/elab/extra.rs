@@ -37,6 +37,7 @@ fn action(
 }
 
 /// `isUnknown e`: a metavariable, possibly applied, under `let`s or metadata.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.isUnknown", boxed)]
 pub fn is_unknown(e: &Expr) -> bool {
     let mut e = e.clone();
     loop {
@@ -52,6 +53,7 @@ pub fn is_unknown(e: &Expr) -> bool {
 }
 
 /// `mkBinOp lazy f lhs rhs`: `f lhs rhs` (with `rhs` thunked for `binop_lazy%`).
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.mkBinOp", boxed)]
 pub fn mk_bin_op(m: &mut TermM<'_>, lazy: bool, f: Expr, lhs: Expr, rhs: Expr) -> Result<Expr> {
     let rhs = if lazy {
         crate::meta::basic_misc::exports::mk_fun_unit(m.inner_mut(), rhs)?
@@ -71,6 +73,7 @@ pub fn mk_bin_op(m: &mut TermM<'_>, lazy: bool, f: Expr, lhs: Expr, rhs: Expr) -
 }
 
 /// `mkUnOp f arg`: `f arg`.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.mkUnOp", boxed)]
 pub fn mk_un_op(m: &mut TermM<'_>, f: Expr, arg: Expr) -> Result<Expr> {
     crate::elab::app::elab_app_args(
         m,
@@ -85,6 +88,7 @@ pub fn mk_un_op(m: &mut TermM<'_>, f: Expr, arg: Expr) -> Result<Expr> {
 }
 
 /// `toExprCore t`: the tree's expression, the leaves' info trees put back.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toExprCore", boxed)]
 pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
     match t.view() {
         TreeView::Term {
@@ -179,6 +183,10 @@ pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
 
 /// `hasHeterogeneousDefaultInstances f maxType lhs`: whether `f`'s class has a default instance
 /// heterogeneous in `maxType`'s head on the other side.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.hasHeterogeneousDefaultInstances",
+    boxed
+)]
 pub fn has_heterogeneous_default_instances(
     m: &mut MetaM<'_>,
     f: &Expr,
@@ -237,6 +245,10 @@ pub fn has_heterogeneous_default_instances(
 
 /// `hasHomogeneousInstance f maxType`: whether `f`'s class has an instance at `maxType` in all
 /// three positions.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.hasHomogeneousInstance",
+    boxed
+)]
 pub fn has_homogeneous_instance(m: &mut MetaM<'_>, f: &Expr, max_type: Expr) -> Result<bool> {
     let ExprView::Const {
         decl_name: f_name, ..
@@ -270,11 +282,13 @@ pub fn has_homogeneous_instance(m: &mut MetaM<'_>, f: &Expr, max_type: Expr) -> 
 }
 
 /// `applyCoe t maxType isPred`: coercions to `maxType` inserted at the leaves that need them.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.applyCoe", boxed)]
 pub fn apply_coe(m: &mut TermM<'_>, t: Tree, max_type: Expr, is_pred: bool) -> Result<Tree> {
     apply_coe_go(m, max_type, t, LOption::none(), false, is_pred)
 }
 
 /// `applyCoe.go t maxType f? lhs isPred`.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.applyCoe.go", boxed)]
 pub fn apply_coe_go(
     m: &mut TermM<'_>,
     max_type: Expr,
@@ -473,6 +487,7 @@ fn analyze_msg(r: &lean_types::lean::elab::extra::AnalyzeResult) -> MessageData 
 }
 
 /// `toExpr tree expectedType?`: the tree elaborated with coercions to the leaves' maximal type.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toExpr", boxed)]
 pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let r = analyze(m, tree.clone(), expected_type_q.clone())?;
     let r2 = r.clone();
@@ -507,6 +522,7 @@ pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) ->
 }
 
 /// `elabOp`: `binop%`, `binop_lazy%`, `leftact%`, `rightact%` and `unop%` trees.
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabOp", boxed)]
 pub fn elab_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let tree = to_tree(m, stx)?;
     to_expr(m, tree, expected_type_q)
@@ -520,6 +536,7 @@ pub fn elab_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
     range = "475:27-475:61",
     selection = "475:31-475:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabBinOp", boxed)]
 pub fn elab_bin_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_op(m, stx, expected_type_q)
 }
@@ -532,6 +549,7 @@ pub fn elab_bin_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
     range = "476:32-476:70",
     selection = "476:36-476:49"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabBinOpLazy", boxed)]
 pub fn elab_bin_op_lazy(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -548,6 +566,7 @@ pub fn elab_bin_op_lazy(
     range = "477:29-477:65",
     selection = "477:33-477:44"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabLeftact", boxed)]
 pub fn elab_leftact(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -564,6 +583,7 @@ pub fn elab_leftact(
     range = "478:30-478:67",
     selection = "478:34-478:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabRightact", boxed)]
 pub fn elab_rightact(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -580,6 +600,7 @@ pub fn elab_rightact(
     range = "479:26-479:59",
     selection = "479:30-479:38"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabUnOp", boxed)]
 pub fn elab_un_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_op(m, stx, expected_type_q)
 }
@@ -593,6 +614,7 @@ pub fn elab_un_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>
     range = "566:0-581:34",
     selection = "566:4-566:25"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabDefaultOrNonempty", boxed)]
 pub fn elab_default_or_nonempty(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -657,6 +679,10 @@ fn is_prop_at_new_depth(m: &mut TermM<'_>, t: Expr) -> Result<bool> {
 }
 
 /// `elabBinRelCore.toBoolIfNecessary noProp e`: with `noProp`, a proposition coerced to `Bool`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.elabBinRelCore.toBoolIfNecessary",
+    boxed
+)]
 pub fn elab_bin_rel_core_to_bool_if_necessary(
     m: &mut TermM<'_>,
     no_prop: bool,
@@ -679,6 +705,7 @@ pub fn elab_bin_rel_core_to_bool_if_necessary(
 
 /// `elabBinRelCore noProp stx expectedType?`: `binrel% R x y` (and `binrel_no_prop%`): `R x y`
 /// with both sides elaborated as one `binop%` tree, without the expected type.
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabBinRelCore", boxed)]
 pub fn elab_bin_rel_core(
     m: &mut TermM<'_>,
     no_prop: bool,
@@ -775,6 +802,7 @@ pub fn elab_bin_rel_core(
     range = "561:28-561:77",
     selection = "561:32-561:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabBinRel", boxed)]
 pub fn elab_bin_rel(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -791,6 +819,7 @@ pub fn elab_bin_rel(
     range = "563:36-563:90",
     selection = "563:40-563:56"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Op.elabBinRelNoProp", boxed)]
 pub fn elab_bin_rel_no_prop(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -816,6 +845,7 @@ fn macro_action(
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
 /// notation (macros expanded by hand so the expansions are recorded), then the synthetic
 /// metavariables synthesized with postponement.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree", boxed)]
 pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     // spec 036 FR4: v4.37 reports deprecated syntax on macro-expanded operands in `Op.toTree`
     // (held there): Rust callers reach its compiled original.
@@ -832,6 +862,7 @@ pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 
 /// `toTree.go s`.
 /// `toTree.go s` (in `toTree`'s `where`).
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.go", boxed)]
 pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     // spec 036 FR4: `toTree.processBinOp` / `processUnOp` are ported and recurse into `to_tree_go`,
     // which is held on v4.37 (`expandMacroReportingDeprecated?` + `withDeprecationContextForSyntax`).
@@ -997,6 +1028,10 @@ fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) ->
 
 /// `toTree.processLeaf s`: `s` elaborated without expected type, with the info trees it made.
 /// `toTree.processLeaf s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processLeaf",
+    boxed
+)]
 pub fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     let e = tem::elab_term(m, s.clone(), LOption::none(), true, true)?;
     let info = crate::elab::info_tree::main::get_reset_info_trees(m);
@@ -1005,6 +1040,7 @@ pub fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 
 /// `hasCoe fromType toType`: whether a value of `fromType` coerces to `toType` (`coerceSimple?`
 /// on a local `x : fromType`; never when `CoeT` is not declared).
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.hasCoe", boxed)]
 pub fn has_coe(m: &mut TermM<'_>, from_type: Expr, to_type: Expr) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.inner().inner().with_state(|st| st.env().clone());
@@ -1025,6 +1061,7 @@ pub fn has_coe(m: &mut TermM<'_>, from_type: Expr, to_type: Expr) -> Result<bool
 /// `Op.analyze t expectedType?`: the maximal type of the tree's leaves (starting from the
 /// expected type when it is known), whether two of them are incomparable, and whether a leaf's
 /// type is unknown.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.analyze", boxed)]
 pub fn analyze(
     m: &mut TermM<'_>,
     t: Tree,
@@ -1133,6 +1170,7 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
 }
 
 /// `getMonadForIn expectedType?`: the monad `M` of an expected type `M α`.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.getMonadForIn", boxed)]
 pub fn get_monad_for_in(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use crate::elab::port_util::{text, throw_error};
     let Some(expected_type) = expected_type_q.get().cloned() else {
@@ -1157,6 +1195,7 @@ pub fn get_monad_for_in(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Re
 }
 
 /// `throwForInFailure forInInstance`.
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.throwForInFailure", boxed)]
 pub fn throw_for_in_failure(m: &mut TermM<'_>, for_in_instance: Expr) -> Result<Expr> {
     let msg = crate::m!(
         "failed to synthesize instance for 'for_in%' notation",
@@ -1302,6 +1341,7 @@ fn elab_for_in_core(
     range = "26:32-50:31",
     selection = "26:36-26:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabForIn", boxed)]
 pub fn elab_for_in(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     if !crate::elab::port_util::is_of_kind(
         &stx,
@@ -1320,6 +1360,7 @@ pub fn elab_for_in(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
     range = "52:33-78:31",
     selection = "52:37-52:47"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabForIn'", boxed)]
 pub fn elab_for_in_prime(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1335,6 +1376,7 @@ pub fn elab_for_in_prime(
 }
 
 /// `toTree.processBinOp ref kind f lhs rhs` (the export: owned reference syntax).
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processBinOp", boxed, repr(x1 = u8))]
 pub fn to_tree_process_bin_op_entry(
     m: &mut TermM<'_>,
     r: Syntax,
@@ -1347,6 +1389,10 @@ pub fn to_tree_process_bin_op_entry(
 }
 
 /// `toTree.processUnOp ref f arg` (the export: owned reference syntax).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processUnOp",
+    boxed
+)]
 pub fn to_tree_process_un_op_entry(
     m: &mut TermM<'_>,
     r: Syntax,

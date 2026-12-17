@@ -147,10 +147,12 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.assumption", boxed)]
     pub fn mgoal_assumption(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::mgoal_assumption(m, &goal)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.assumptionPure", boxed)]
     pub fn mgoal_assumption_pure(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::mgoal_assumption_pure(
             m, &goal,
@@ -162,6 +164,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMAssumption",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Assumption.lean:39"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMAssumption", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn elab_m_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_assumption(t, stx)
     }

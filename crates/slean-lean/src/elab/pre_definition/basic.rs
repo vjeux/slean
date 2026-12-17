@@ -26,6 +26,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 }
 
 /// `PreDefinition.filterAttrs preDef p`.
+#[lean_obj::lean_export("Lean.Elab.PreDefinition.filterAttrs")]
 pub fn pre_definition_filter_attrs(pre_def: PreDefinition, p: Obj) -> PreDefinition {
     let modifiers =
         crate::elab::decl_modifiers::modifiers_filter_attrs(pre_def.modifiers().clone(), p);
@@ -34,6 +35,7 @@ pub fn pre_definition_filter_attrs(pre_def: PreDefinition, p: Obj) -> PreDefinit
 
 /// `instantiateMVarsAtPreDecls preDefs`: the types and values with their metavariables
 /// instantiated.
+#[lean_obj::lean_export("Lean.Elab.instantiateMVarsAtPreDecls", boxed)]
 pub fn instantiate_mvars_at_pre_decls(
     m: &mut TermM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -54,6 +56,7 @@ pub fn instantiate_mvars_at_pre_decls(
 }
 
 /// `levelMVarToParamTypesPreDecls preDefs`: the types' universe metavariables made parameters.
+#[lean_obj::lean_export("Lean.Elab.levelMVarToParamTypesPreDecls", boxed)]
 pub fn level_mvar_to_param_types_pre_decls(
     m: &mut TermM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -73,6 +76,10 @@ pub fn level_mvar_to_param_types_pre_decls(
 
 /// `getLevelParamsPreDecls preDefs scopeLevelNames allUserLevelNames`: the level parameters of the
 /// types and values, sorted; an error for an unused explicit universe.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.getLevelParamsPreDecls",
+    boxed
+)]
 pub fn get_level_params_pre_decls(
     m: &mut TermM<'_>,
     pre_defs: &LArray<PreDefinition>,
@@ -112,6 +119,7 @@ pub fn get_level_params_pre_decls(
 }
 
 /// `applyAttributesOf preDefs applicationTime`.
+#[lean_obj::lean_export("Lean.Elab.applyAttributesOf", boxed, repr(x1 = u8))]
 pub fn apply_attributes_of(
     m: &mut TermM<'_>,
     pre_defs: &LArray<PreDefinition>,
@@ -135,6 +143,7 @@ fn let_to_have_enabled(m: &MetaM<'_>) -> bool {
 
 /// `letToHaveValue preDef`: `Meta.letToHave` on the value of a definition, instance or
 /// abbreviation that is neither unsafe nor a proof.
+#[lean_obj::lean_export("Lean.Elab.letToHaveValue", boxed)]
 pub fn let_to_have_value(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<PreDefinition> {
     let r = pre_def.r#ref().clone();
     crate::elab::util::meta_with_ref(m, &r, |m| {
@@ -156,6 +165,7 @@ pub fn let_to_have_value(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pr
 }
 
 /// `letToHaveType preDef`: `Meta.letToHave` on the type (but an example's).
+#[lean_obj::lean_export("Lean.Elab.letToHaveType", boxed)]
 pub fn let_to_have_type(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<PreDefinition> {
     let r = pre_def.r#ref().clone();
     crate::elab::util::meta_with_ref(m, &r, |m| {
@@ -168,6 +178,10 @@ pub fn let_to_have_type(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pre
 }
 
 /// `shouldGenCodeFor preDef`: neither a theorem nor noncomputable.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.shouldGenCodeFor",
+    boxed
+)]
 pub fn should_gen_code_for(pre_def: &PreDefinition) -> bool {
     pre_def.kind() != DefKind::Theorem
         && !crate::elab::decl_modifiers::modifiers_is_noncomputable(pre_def.modifiers())
@@ -181,11 +195,16 @@ fn is_rec_fn_const(e: &Expr, rec_fn_names: &LArray<Name>) -> bool {
 }
 
 /// `containsRecFn recFnNames e`: whether `e` mentions a recursive function.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.containsRecFn",
+    boxed
+)]
 pub fn contains_rec_fn(rec_fn_names: LArray<Name>, e: &Expr) -> bool {
     crate::elab::port_util::expr_find(e, |e| is_rec_fn_const(e, &rec_fn_names)).is_some()
 }
 
 /// `ensureNoRecFn recFnNames e`: an error at the first application of a recursive function.
+#[lean_obj::lean_export("Lean.Elab.ensureNoRecFn", boxed)]
 pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) -> Result<()> {
     if !contains_rec_fn(rec_fn_names.clone(), &e) {
         return Ok(());
@@ -206,6 +225,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
 }
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
+#[lean_obj::lean_export("Lean.Elab.eraseRecAppSyntaxExpr", boxed)]
 pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
     // a value whose summary saw no `mdata` has no annotation (spec 023 FR9)
     let no_mdata =
@@ -230,6 +250,7 @@ pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
 }
 
 /// `eraseRecAppSyntax preDef`.
+#[lean_obj::lean_export("Lean.Elab.eraseRecAppSyntax", boxed)]
 pub fn erase_rec_app_syntax(m: &mut CoreM<'_>, pre_def: PreDefinition) -> Result<PreDefinition> {
     let value = erase_rec_app_syntax_expr(m, pre_def.value().clone())?;
     Ok(pre_def.with_value(value))
@@ -301,6 +322,7 @@ fn is_unsafe(pre_def: &PreDefinition) -> bool {
 }
 
 /// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom (`preDef` owned from v4.37, spec 036 FR4).
+#[lean_obj::lean_export("Lean.Elab.addAsAxiom", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(x0 = "&lean_types::lean::elab::pre_definition::basic::PreDefinition"))]
 pub fn add_as_axiom(
     m: &mut MetaM<'_>,
     pre_def: impl std::borrow::Borrow<PreDefinition>,
@@ -315,6 +337,7 @@ pub fn add_as_axiom(
 
 /// `abstractNestedProofs preDef cache`: the value's nested proofs abstracted into auxiliary
 /// lemmas named after the definition (not for theorems and examples).
+#[lean_obj::lean_export("Lean.Elab.abstractNestedProofs", boxed)]
 pub fn abstract_nested_proofs(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
@@ -338,6 +361,7 @@ pub fn abstract_nested_proofs(
 
 /// `compileDecl decl`: code for `decl`, its errors logged unless in a `noncomputable section`
 /// (`meta` declarations always).
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.compileDecl", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn compile_decl(m: &mut TermM<'_>, decl: Declaration) -> Result<()> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let log_errors = !m.ctx().is_noncomputable_section() || {
@@ -353,6 +377,7 @@ pub fn compile_decl(m: &mut TermM<'_>, decl: Declaration) -> Result<()> {
 }
 
 /// `addPreDefDocs docCtx preDef`: the docstring, elaborated in the definition's context.
+#[lean_obj::lean_export("Lean.Elab.addPreDefDocs", boxed)]
 pub fn add_pre_def_docs(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_def: PreDefinition) -> Result<()> {
     use lean_types::lean::elab::decl_modifiers::ModifiersApi as _;
     let Some(doc) = pre_def.modifiers().doc_string_q().get().cloned() else {
@@ -376,6 +401,7 @@ pub fn add_pre_def_docs(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_def: PreDefiniti
 }
 
 /// `addPreDefInfo preDef`: the constant's term info at its name (saved with the new environment).
+#[lean_obj::lean_export("Lean.Elab.addPreDefInfo", boxed)]
 pub fn add_pre_def_info(m: &mut TermM<'_>, pre_def: PreDefinition) -> Result<()> {
     with_save_info_context_t(m, move |m| {
         let c = crate::elab::info_tree::main::mk_const_with_level_params(
@@ -398,6 +424,10 @@ pub fn add_pre_def_info(m: &mut TermM<'_>, pre_def: PreDefinition) -> Result<()>
 
 /// `reportTheoremDiag d`: with diagnostics on, a theorem whose proof is over
 /// `diagnostics.threshold.proofSize` objects reported with its constant occurrences.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.reportTheoremDiag",
+    boxed
+)]
 pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     use crate::core::rt::CoreOps;
     use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
@@ -481,6 +511,10 @@ lean_obj::import! {
 /// (a definition, theorem, opaque or abbreviation), its attributes, compute kind, code, docs and
 /// term info.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Basic.0.Lean.Elab.addNonRecAux",
+    boxed
+)]
 pub fn add_non_rec_aux(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -617,6 +651,7 @@ pub fn add_non_rec_aux(
 }
 
 /// `addAndCompileNonRec docCtx preDef all cleanupValue isRecursive`.
+#[lean_obj::lean_export("Lean.Elab.addAndCompileNonRec", boxed)]
 pub fn add_and_compile_non_rec(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -641,6 +676,7 @@ pub fn add_and_compile_non_rec(
 
 /// `addNonRec docCtx preDef ..`: the predefinition added without code.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.addNonRec", boxed)]
 pub fn add_non_rec(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -668,6 +704,7 @@ pub fn add_non_rec(
 
 /// `addAndCompileUnsafe docCtx preDefs safety`: the predefinitions as one mutual block of opaque
 /// definitions (`unsafe` or `partial` implementations), compiled.
+#[lean_obj::lean_export("Lean.Elab.addAndCompileUnsafe", boxed, repr(x2 = u8))]
 pub fn add_and_compile_unsafe(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -726,6 +763,7 @@ fn get_pre_def(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
 
 /// `addAndCompilePartialRec docCtx preDefs`: the `partial` functions' `_unsafe_rec`
 /// implementations (recursive calls redirected to them), compiled, without info trees.
+#[lean_obj::lean_export("Lean.Elab.addAndCompilePartialRec", boxed)]
 pub fn add_and_compile_partial_rec(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -784,6 +822,7 @@ fn mk_unsafe_rec_name(n: Name) -> Name {
 }
 
 /// `checkCodomainsLevel preDefs`: the mutual functions' result types live in one universe.
+#[lean_obj::lean_export("Lean.Elab.checkCodomainsLevel", boxed)]
 pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>) -> Result<()> {
     if pre_defs.len() == 1 {
         return Ok(());
@@ -978,6 +1017,7 @@ fn profileit_c<T: Value>(
 
 /// `fixLevelParams preDefs scopeLevelNames allUserLevelNames`: the level parameters the
 /// predefinitions use, set on each, and the recursive references instantiated with them.
+#[lean_obj::lean_export("Lean.Elab.fixLevelParams", boxed)]
 pub fn fix_level_params(
     m: &mut TermM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -1052,6 +1092,7 @@ pub fn fix_level_params(
 }
 
 /// `shareCommonPreDefs preDefs`: the types and values maximally shared, together.
+#[lean_obj::lean_export("Lean.Elab.shareCommonPreDefs", boxed)]
 pub fn share_common_pre_defs(
     m: &mut CoreM<'_>,
     pre_defs: LArray<PreDefinition>,

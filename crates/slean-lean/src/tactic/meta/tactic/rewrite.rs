@@ -258,6 +258,7 @@ pub fn rewrite(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.rewrite", boxed)]
     pub fn rewrite(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

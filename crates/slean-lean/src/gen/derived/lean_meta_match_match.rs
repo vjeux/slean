@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn _private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instBEqMatcherKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey")]
 pub fn _private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::r#match::MatcherKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::r#match::MatcherKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::r#match::r#match::MatcherKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn _private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instHashableMatcherKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey")]
 pub fn _private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::r#match::r#match::MatcherKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::r#match::r#match::MatcherKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::r#match::r#match::MatcherKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key_closure()))

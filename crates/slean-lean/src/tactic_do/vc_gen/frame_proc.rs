@@ -176,6 +176,7 @@ static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
 });
 
 /// `meetFrameProc`: the default frame operator, the lattice meet (a closed term, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.meetFrameProc")]
 pub fn meet_frame_proc() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc {
     MEET_FRAME_PROC_V.get().clone()
 }
@@ -193,6 +194,7 @@ static INST_INHABITED_FRAME_PROCS_V: lean_obj::LeanLazy<
 });
 
 /// `instInhabitedFrameProcs`: `⟨{}⟩`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs")]
 pub fn inst_inhabited_frame_procs() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs
 {
     INST_INHABITED_FRAME_PROCS_V.get().clone()
@@ -203,6 +205,11 @@ pub mod exports {
     use super::*;
 
     /// `meetFrameProc._lam_0`: `mkResourceTy info := pure info.Pred`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.VCGen.meetFrameProc._lam_0",
+        via = "Lean.Meta.MetaM",
+        boxed
+    )]
     pub fn meet_frame_proc_lam_0(
         _m: &mut MetaM<'_>,
         info: &lean_obj::Obj,
@@ -210,6 +217,7 @@ pub mod exports {
         Ok(pred(&WPApp::from_obj(info.clone())).into_obj())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameProcs.insert")]
     pub fn frame_procs_insert(
         s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
         fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
@@ -218,6 +226,7 @@ pub mod exports {
         super::frame_procs_insert(s, fp)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameDecision.ofFrame")]
     pub fn frame_decision_of_frame(
         i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
         frame: Expr,
@@ -226,6 +235,12 @@ pub mod exports {
         super::frame_decision_of_frame(&i, &frame)
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.VCGen.defaultFrameInferenceProc",
+        boxed,
+        red_arg(x0, void),
+        red_arg_boxed
+    )]
     pub fn default_frame_inference_proc(
         _g: &mut lean_types::monad::GrindM<'_>,
         i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
@@ -234,6 +249,10 @@ pub mod exports {
         Ok(super::default_frame_inference_proc(&i))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.FrameProc.0.Lean.Elab.Tactic.VCGen.meetOp",
+        boxed
+    )]
     pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
         super::meet_op(m, info)
     }

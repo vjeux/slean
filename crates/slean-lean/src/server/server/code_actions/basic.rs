@@ -14,6 +14,7 @@ use lean_types::prelude::*;
 
 /// `Lean.Server.CodeAction.getFileSource! ca`: the document of the code action's resolve data;
 /// panics without one.
+#[lean_obj::lean_export("Lean.Server.CodeAction.getFileSource!")]
 pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
     let r: Result<LString, LString> = match ca.data_q().get() {
         None => Err(LString::new(&format!(
@@ -51,6 +52,12 @@ pub fn code_action_get_file_source_bang(ca: CodeAction) -> LString {
 }
 
 /// `Lean.Server.addBuiltinCodeActionProvider decl provider` (IO).
+#[lean_obj::lean_export(
+    "Lean.Server.addBuiltinCodeActionProvider",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn add_builtin_code_action_provider(decl: Name, provider: Obj) -> Result<Obj, IoError> {
     let r = LeanRef::<TreeMap<Name, Obj>>::new(
         crate::lean_globals::lean::server::code_actions::basic::BUILTIN_CODE_ACTION_PROVIDERS
@@ -72,6 +79,7 @@ lean_obj::import! {
 }
 
 /// `Lean.Server.instCoeCodeActionLazyCodeAction`: `⟨fun c => { eager := c }⟩`.
+#[lean_obj::lean_export("Lean.Server.instCoeCodeActionLazyCodeAction")]
 pub fn inst_coe_code_action_lazy_code_action()
 -> lean_types::init::coe::Coe<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
     let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| {
@@ -82,6 +90,7 @@ pub fn inst_coe_code_action_lazy_code_action()
 }
 
 /// `Lean.Server.instFileSourceCodeAction`: `CodeAction.getFileSource!`.
+#[lean_obj::lean_export("Lean.Server.instFileSourceCodeAction")]
 pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::FileSource<
     lean_types::lean::data::lsp::code_actions::CodeAction,
 > {
@@ -98,6 +107,7 @@ fn code_action_provider_name() -> Name {
 
 /// `Lean.Server.evalCodeActionProviderUnsafe declName` (monad-generic, over the caller's
 /// dictionaries): `evalConstCheck CodeActionProvider ``CodeActionProvider declName`.
+#[lean_obj::lean_export("_private.Lean.Server.CodeActions.Basic.0.Lean.Server.evalCodeActionProviderUnsafe", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn eval_code_action_provider_unsafe(
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
     inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
@@ -117,6 +127,11 @@ pub fn eval_code_action_provider_unsafe(
 
 /// `private builtin_initialize builtinCodeActionProviders : IO.Ref (NameMap CodeActionProvider) ←
 /// IO.mkRef ∅`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.2573400817._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_code_action_providers() -> Result<Obj, IoError> {
     use lean_containers::TreeMapExt as _;
     Ok(

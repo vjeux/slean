@@ -318,6 +318,7 @@ pub fn repeat1_generic(
 // The generated entries' signatures (ports.txt; the erased type arguments are not passed on).
 
 /// `repeat'Core` for compiled callers.
+#[lean_obj::lean_export("Lean.Meta.repeat'Core", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8, x9))]
 pub fn repeat_core_export(
     monad: lean_types::init::prelude::Monad<Obj>,
     except: MonadExcept<Obj>,
@@ -337,6 +338,7 @@ pub fn repeat_core_export(
 }
 
 /// `repeat'` for compiled callers.
+#[lean_obj::lean_export("Lean.Meta.repeat'", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8, x9))]
 pub fn repeat_export(
     monad: lean_types::init::prelude::Monad<Obj>,
     except: MonadExcept<Obj>,
@@ -357,6 +359,7 @@ pub fn repeat_export(
 
 /// `repeat1'` for compiled callers (its closed term built first: the init hook is not wired yet).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.repeat1'", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8, x9, x10))]
 pub fn repeat1_export(
     monad: lean_types::init::prelude::Monad<Obj>,
     error: MonadError<Obj>,

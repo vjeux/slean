@@ -614,10 +614,12 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.mkCasesOnSameCtorHet", boxed)]
     pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: Name, ind_name: Name) -> R<()> {
         super::mk_cases_on_same_ctor_het(m, &decl_name, &ind_name)
     }
 
+    #[lean_obj::lean_export("Lean.mkCasesOnSameCtor", boxed)]
     pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: Name, ind_name: Name) -> R<()> {
         super::mk_cases_on_same_ctor(m, &decl_name, &ind_name)
     }

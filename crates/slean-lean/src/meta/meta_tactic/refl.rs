@@ -143,18 +143,22 @@ pub fn hrefl(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.refl", boxed)]
     pub fn refl(m: &mut MetaM<'_>, mvar_id: MVarId, check: bool) -> MetaResult<()> {
         super::refl(m, &mvar_id, check)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.heqOfEq", boxed)]
     pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::heq_of_eq(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.eqOfHEq", boxed)]
     pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::eq_of_heq(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.hrefl", boxed)]
     pub fn hrefl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
         super::hrefl(m, &mvar_id)
     }

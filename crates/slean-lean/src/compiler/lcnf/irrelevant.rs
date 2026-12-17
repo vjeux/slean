@@ -63,6 +63,7 @@ pub mod entries {
     use super::*;
 
     /// `Irrelevant.hasTrivialStructure?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure?", boxed)]
     pub fn has_trivial_structure_q(
         m: &mut CoreM<'_>,
         info_ext: &MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>,
@@ -277,6 +278,10 @@ pub mod compute_entries {
     use super::*;
 
     /// `getRelevantCtorFields?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.getRelevantCtorFields?",
+        boxed
+    )]
     pub fn get_relevant_ctor_fields_q(
         m: &mut CoreM<'_>,
         ctor_name: Name,
@@ -290,6 +295,10 @@ pub mod compute_entries {
         )
     }
     /// `Irrelevant.computeHasTrivialStructure?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.Irrelevant.computeHasTrivialStructure?",
+        boxed
+    )]
     pub fn compute_has_trivial_structure_q(
         m: &mut CoreM<'_>,
         trivial_type: Obj,
@@ -303,6 +312,7 @@ pub mod compute_entries {
         )
     }
     /// `Irrelevant.setHasTrivialStructure?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Irrelevant.setHasTrivialStructure?", boxed)]
     pub fn set_has_trivial_structure_q(
         m: &mut CoreM<'_>,
         info_ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>,

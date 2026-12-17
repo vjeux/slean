@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_beq_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqSplitStatus_beq___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instBEqSplitStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqSplitStatus")]
 pub fn lean_meta_grind_inst_beq_split_status() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_split_status_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_inst_repr_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSplitStatus_repr___boxed" / 2;
 }
 /// `Lean.Meta.Grind.instReprSplitStatus`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.instReprSplitStatus")]
 pub fn lean_meta_grind_inst_repr_split_status() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_split_status_closure()))

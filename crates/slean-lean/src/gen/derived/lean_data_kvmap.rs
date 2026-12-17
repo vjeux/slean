@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_data_value_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDataValue_beq___boxed" / 2;
 }
 /// `Lean.instBEqDataValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqDataValue")]
 pub fn lean_inst_beq_data_value() -> lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> as lean_types::init::prelude::BEqApi<lean_types::lean::data::kv_map::DataValue>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_data_value_closure()))
@@ -22,20 +23,24 @@ lean_obj::import! {
     pap fn lean_inst_repr_data_value_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDataValue_repr___boxed" / 2;
 }
 /// `Lean.instReprDataValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprDataValue")]
 pub fn lean_inst_repr_data_value() -> lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::DataValue> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::DataValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::DataValue>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_data_value_closure()))
 }
 /// `Lean.instInhabitedKVMap.default`.
+#[lean_obj::lean_export("Lean.instInhabitedKVMap.default")]
 pub fn lean_inst_inhabited_kvmap_default() -> lean_types::lean::data::kv_map::KVMap {
     <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedKVMap`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedKVMap")]
 pub fn lean_inst_inhabited_kvmap() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::KVMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::kv_map::KVMap>>::mk(
         <lean_types::lean::data::kv_map::KVMap as Inhabited>::default_value())
 }
 /// `Lean.instReprKVMap.repr`.
+#[lean_obj::lean_export("Lean.instReprKVMap.repr", boxed, red_arg(x0))]
 pub fn lean_inst_repr_kvmap_repr(x: lean_types::lean::data::kv_map::KVMap,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -45,11 +50,16 @@ lean_obj::import! {
     pap fn lean_inst_repr_kvmap_closure() -> lean_obj::closure::Closure = "l_Lean_instReprKVMap_repr___boxed" / 2;
 }
 /// `Lean.instReprKVMap`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprKVMap")]
 pub fn lean_inst_repr_kvmap() -> lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::KVMap>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_kvmap_closure()))
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_inst_repr_kvmap_repr_spec_0_spec_0_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -90,6 +100,10 @@ pub fn prod_repr_at_list_repr_at_lean_inst_repr_kvmap_repr_spec_0_spec_0_red_arg
         x_24) } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_1.spec_4.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_1.spec_4.spec_6",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_kvmap_repr_spec_0_spec_1_spec_4_spec_6<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -140,6 +154,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0.spec_2.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_inst_repr_kvmap_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

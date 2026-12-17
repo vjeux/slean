@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_lazy_discr_tree_inst_beq_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.LazyDiscrTree.instBEqKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instBEqKey")]
 pub fn lean_meta_lazy_discr_tree_inst_beq_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::lazy_discr_tree::Key> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
         lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_beq_key_closure()))
@@ -22,26 +23,31 @@ lean_obj::import! {
     pap fn lean_meta_lazy_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed" / 2;
 }
 /// `Lean.Meta.LazyDiscrTree.instReprKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instReprKey")]
 pub fn lean_meta_lazy_discr_tree_inst_repr_key() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(
         lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_repr_key_closure()))
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDPREDISCRTREE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedTrie`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedTrie.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instInhabitedTrie.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_LAZYDISCRTREE_INSTINHABITEDTRIE_DEFAULT___CLOSED__0.get().clone();
     x_2

@@ -762,72 +762,121 @@ pub mod entries {
     }
 
     /// `versoSyntaxToString`.
+    #[lean_obj::lean_export("Lean.Doc.Parser.versoSyntaxToString", boxed)]
     pub fn verso_syntax_to_string(stx: Syntax, alternate: bool) -> LString {
         LString::new(&super::verso_syntax_to_string(&stx, alternate))
     }
     /// `versoDocumentToString`.
+    #[lean_obj::lean_export("Lean.Doc.Parser.versoDocumentToString", boxed)]
     pub fn verso_document_to_string(blocks: &Obj) -> LString {
         LString::new(&super::verso_document_to_string(&arr(blocks)))
     }
     /// `separatedToString`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.separatedToString",
+        boxed
+    )]
     pub fn separated_to_string(stx: Syntax, alternate: bool) -> LString {
         LString::new(&super::separated_to_string(&stx, alternate))
     }
     /// `versoBlocksToString`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoBlocksToString",
+        boxed
+    )]
     pub fn verso_blocks_to_string(
         blocks: &Obj,
     ) -> lean_types::init::data::vector::basic::Vector<LString> {
         Value::from_obj(strs(super::verso_blocks_to_string(&arr(blocks))).into_obj())
     }
     /// `oneTrailingNewline`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.oneTrailingNewline"
+    )]
     pub fn one_trailing_newline(s: LString) -> LString {
         LString::new(&super::one_trailing_newline(s.as_str()))
     }
     /// `emphRun`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.emphRun", boxed)]
     pub fn emph_run(ch: char, inls: &Obj) -> Nat {
         Nat::small(super::emph_run(ch, &arr(inls)))
     }
     /// `directiveRun`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.directiveRun",
+        boxed
+    )]
     pub fn directive_run(blks: &Obj) -> Nat {
         Nat::small(super::directive_run(&arr(blks)))
     }
     /// `printsBlank`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.printsBlank",
+        boxed
+    )]
     pub fn prints_blank(inl: TSyntax) -> bool {
         super::prints_blank(inl.raw())
     }
     /// `needsLineStart`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.needsLineStart",
+        boxed
+    )]
     pub fn needs_line_start(stx: TSyntax) -> bool {
         super::needs_line_start(stx.raw())
     }
     /// `blankInline`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankInline",
+        boxed
+    )]
     pub fn blank_inline(inl: TSyntax) -> bool {
         super::blank_inline(inl.raw())
     }
     /// `blankParagraph`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankParagraph",
+        boxed
+    )]
     pub fn blank_paragraph(stx: Syntax) -> bool {
         super::blank_paragraph(&stx)
     }
     /// `isLinebreak`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.isLinebreak",
+        boxed
+    )]
     pub fn is_linebreak(stx: Syntax) -> bool {
         super::is_linebreak(&stx)
     }
     /// `closerChar`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar")]
     pub fn closer_char(inl: TSyntax) -> lean_types::Option<Boxed<u32>> {
         opt_char(super::closer_char(inl.raw()))
     }
     /// `openerChar`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar")]
     pub fn opener_char(stx: Syntax) -> lean_types::Option<Boxed<u32>> {
         opt_char(super::opener_char(&stx))
     }
     /// `runsInto`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.runsInto", boxed)]
     pub fn runs_into(inl: TSyntax, next: lean_types::Option<Syntax>) -> bool {
         super::runs_into(inl.raw(), next_of(&next).as_ref())
     }
     /// `mergesInto`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.mergesInto",
+        boxed
+    )]
     pub fn merges_into(inl: TSyntax, next: lean_types::Option<Syntax>) -> bool {
         super::merges_into(inl.raw(), next_of(&next).as_ref())
     }
     /// `leadingSpace`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.leadingSpace",
+        boxed
+    )]
     pub fn leading_space(inls: &Obj) -> bool {
         super::leading_space(&arr(inls))
     }
@@ -852,6 +901,7 @@ pub mod entries3 {
     }
 
     /// `zwsp`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp")]
     pub fn zwsp() -> LString {
         LString::new(ZWSP)
     }
@@ -871,6 +921,7 @@ pub mod entries3 {
     }
 
     /// `listKind? stx`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind?")]
     pub fn list_kind_q(stx: Syntax) -> lean_types::Option<lean_types::Boxed<LListKind>> {
         use lean_types::BoxedApi as _;
         match list_kind(&stx) {
@@ -880,6 +931,7 @@ pub mod entries3 {
     }
 
     /// `markerFor prev? stx`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor", boxed)]
     pub fn marker_for(
         prev_q: &lean_types::Option<LMarkerChoice>,
         stx: Syntax,
@@ -895,6 +947,10 @@ pub mod entries3 {
     }
 
     /// `selfDelimiting? inls`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting?",
+        boxed
+    )]
     pub fn self_delimiting_q(inls: &Obj) -> lean_types::Option<TSyntax> {
         match self_delimiting(&arr(inls)) {
             Some(s) => lean_types::Option::some(TSyntax::from_obj(s.into_obj())),
@@ -903,6 +959,7 @@ pub mod entries3 {
     }
 
     /// `out s`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
     pub fn out(s: &LString, _i: &Nat, st: LString) -> Obj {
         let mut p = Printer {
             out: st.as_str().to_owned(),
@@ -912,6 +969,10 @@ pub mod entries3 {
     }
 
     /// `startBlock`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock",
+        boxed
+    )]
     pub fn start_block(i: &Nat, st: LString) -> Obj {
         let mut p = Printer {
             out: st.as_str().to_owned(),
@@ -921,6 +982,11 @@ pub mod entries3 {
     }
 
     /// `endBlock`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn end_block(_i: &Nat, st: LString) -> Obj {
         let mut p = Printer {
             out: st.as_str().to_owned(),
@@ -930,6 +996,7 @@ pub mod entries3 {
     }
 
     /// `linkTargetToString t`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
     pub fn link_target_to_string(t: &LinkTargetView, _i: &Nat, st: LString) -> Obj {
         let mut p = Printer {
             out: st.as_str().to_owned(),
@@ -939,6 +1006,10 @@ pub mod entries3 {
     }
 
     /// `versoSyntaxToString' stx next? atLineStart alternate`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'",
+        boxed
+    )]
     pub fn verso_syntax_to_string_prime(
         stx: Syntax,
         next_q: lean_types::Option<Syntax>,
@@ -981,6 +1052,7 @@ pub mod document_formatter {
         decl = "Lean.Doc.Parser.document.formatter",
         lean_src = "Lean/DocString/Formatter.lean:661"
     )]
+    #[lean_obj::lean_export("Lean.Doc.Parser.document.formatter", boxed, types(ret = "()"))]
     pub fn document_formatter(m: &mut FormatterM<'_>) -> R<Obj> {
         let body = Closure::from_monadic_fn::<FormatterFamily>(0, |m, _| {
             let cur = m.with_state(|st| st.stx_trav().cur().clone());
@@ -1021,27 +1093,27 @@ pub mod document_formatter {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1" = {
         let x_1 = 95u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1" = {
         let x_1 = 42u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_2_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_2_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1" = {
         let x_1 = 96u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1" = {
         let x_1 = 41u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1" = {
         let x_1 = 93u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_openerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_openerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1" = {
         let x_1 = 36u32;
         boxed(x_1 as usize)
     } }

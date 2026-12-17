@@ -1773,6 +1773,10 @@ pub fn mk_seval_context(
 pub mod exports {
     /// `inErasedSet thm` (`rewrite?`'s private where-helper, Rewrite.lean:283):
     /// `erased.contains thm.origin`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.inErasedSet",
+        boxed
+    )]
     pub fn in_erased_set(
         erased: &lean_obj::Obj,
         thm: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
@@ -1786,6 +1790,7 @@ pub mod exports {
     }
 
     /// `withPreservedCache x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withPreservedCache", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_preserved_cache_e(m: &mut SimpM<'_>, x: Obj) -> R<Obj> {
         super::with_preserved_cache(m, |m| {
             lean_obj::closure::Closure::cast_ref(&x)
@@ -1795,6 +1800,7 @@ pub mod exports {
     }
 
     /// `andThen f g e` with `f`, `g` Lean simprocs.
+    #[lean_obj::lean_export("Lean.Meta.Simp.andThen", monad = MetaSimpM, boxed)]
     pub fn and_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<Step> {
         let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<Step> {
             lean_obj::closure::Closure::cast_ref(p)
@@ -1805,6 +1811,7 @@ pub mod exports {
         super::and_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
     }
     /// `dandThen f g e` with `f`, `g` Lean dsimprocs.
+    #[lean_obj::lean_export("Lean.Meta.Simp.dandThen", monad = MetaSimpM, boxed)]
     pub fn dand_then_e(m: &mut SimpM<'_>, f: Obj, g: Obj, e: Expr) -> R<TransformStep> {
         let call = |m: &mut SimpM<'_>, p: &Obj, e: &Expr| -> R<TransformStep> {
             lean_obj::closure::Closure::cast_ref(p)
@@ -1815,6 +1822,10 @@ pub mod exports {
         super::dand_then(m, &e, |m, e| call(m, &f, e), |m, e| call(m, &g, e))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesis?.go?",
+        boxed
+    )]
     pub fn discharge_eqn_thm_hypothesis_go_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1823,6 +1834,7 @@ pub mod exports {
             super::discharge_eqn_thm_hypothesis_go_q(m, mvar_id)?,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeEqnThmHypothesis?", boxed)]
     pub fn discharge_eqn_thm_hypothesis_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1832,6 +1844,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkMethods", boxed)]
     pub fn mk_methods(
         s: SimprocsArray,
         discharge_q: Obj,
@@ -1839,21 +1852,25 @@ pub mod exports {
     ) -> lean_types::lean::meta::tactic::simp::types::Methods {
         super::mk_methods(s, discharge_q, well_behaved_discharge)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethodsCore")]
     pub fn mk_default_methods_core(
         simprocs: SimprocsArray,
     ) -> lean_types::lean::meta::tactic::simp::types::Methods {
         super::mk_default_methods_core(simprocs)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethods", boxed)]
     pub fn mk_default_methods(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
         super::mk_default_methods(m)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkSEvalMethods", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn mk_seval_methods(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
         super::mk_seval_methods(m)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkSEvalContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn mk_seval_context(
         m: &mut MetaM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -1862,13 +1879,16 @@ pub mod exports {
 
     // The helpers' own entries (the module's sweep).
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.synthesizeArgs.synthesizeInstance", monad = MetaSimpM, boxed)]
     pub fn synthesize_instance_e(m: &mut SimpM<'_>, thm_id: Origin, x: Expr, ty: Expr) -> R<bool> {
         super::synthesize_instance(m, &thm_id, &x, &ty)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.useImplicitDefEqProof", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn use_implicit_def_eq_proof_e(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<bool> {
         Ok(super::use_implicit_def_eq_proof(m, thm))
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.tryTheoremCore", monad = MetaSimpM, boxed)]
     pub fn try_theorem_core_e(
         m: &mut SimpM<'_>,
         lhs: Expr,
@@ -1887,6 +1907,7 @@ pub mod exports {
             m, &lhs, &xs, &bis, &val, &ty, &e, &thm, n,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.diagnoseWhenNoIndex", monad = MetaSimpM, boxed)]
     pub fn diagnose_when_no_index_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1895,6 +1916,7 @@ pub mod exports {
     ) -> R<()> {
         super::diagnose_when_no_index(m, &e, s, &thm)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.rewriteNoIndex?", monad = MetaSimpM, boxed)]
     pub fn rewrite_no_index_q_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1912,6 +1934,7 @@ pub mod exports {
             rfl_only,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.rewriteUsingIndex?", monad = MetaSimpM, boxed)]
     pub fn rewrite_using_index_q_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1924,6 +1947,7 @@ pub mod exports {
             super::rewrite_using_index_q(m, &e, s, erased, tag.as_str(), rfl_only)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeUsingAssumption?", monad = MetaSimpM, boxed)]
     pub fn discharge_using_assumption_q_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1934,10 +1958,12 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.discharge?'", monad = MetaSimpM, boxed)]
     pub fn discharge_q_prime(m: &mut SimpM<'_>, thm_id: Origin, x: Expr, ty: Expr) -> R<bool> {
         super::discharge_q_prime(m, thm_id, x, ty)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.synthesizeArgs", monad = MetaSimpM, boxed)]
     pub fn synthesize_args(
         m: &mut SimpM<'_>,
         thm_id: Origin,
@@ -1949,6 +1975,7 @@ pub mod exports {
         super::synthesize_args(m, &thm_id, &bis, &xs)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.tryTheoremWithExtraArgs?", monad = MetaSimpM, boxed)]
     pub fn try_theorem_with_extra_args_q(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1961,6 +1988,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.tryTheorem?", monad = MetaSimpM, boxed)]
     pub fn try_theorem_q(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1971,6 +1999,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.rewrite?", monad = MetaSimpM, boxed)]
     pub fn rewrite_q(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -1994,36 +2023,47 @@ pub mod exports {
     type DSt = R<TransformStep>;
     type Opt = R<lean_types::Option<Expr>>;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.rewritePre", monad = MetaSimpM, boxed)]
     pub fn rewrite_pre(m: &mut SimpM<'_>, rfl_only: bool, e: Expr) -> St {
         super::rewrite_pre(m, &e, rfl_only)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.rewritePost", monad = MetaSimpM, boxed)]
     pub fn rewrite_post(m: &mut SimpM<'_>, rfl_only: bool, e: Expr) -> St {
         super::rewrite_post(m, &e, rfl_only)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.drewritePre", monad = MetaSimpM, boxed)]
     pub fn drewrite_pre(m: &mut SimpM<'_>, e: Expr) -> DSt {
         super::drewrite_pre(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.drewritePost", monad = MetaSimpM, boxed)]
     pub fn drewrite_post(m: &mut SimpM<'_>, e: Expr) -> DSt {
         super::drewrite_post(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dpreDefault", monad = MetaSimpM, boxed)]
     pub fn dpre_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::dpre_default(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dpostDefault", monad = MetaSimpM, boxed)]
     pub fn dpost_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> DSt {
         super::dpost_default(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.preDefault", monad = MetaSimpM, boxed)]
     pub fn pre_default(m: &mut SimpM<'_>, s: SimprocsArray, e: Expr) -> St {
         super::pre_default(m, &s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.postDefault", monad = MetaSimpM, boxed)]
     pub fn post_default(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
         super::post_default(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpMatch", monad = MetaSimpM, boxed)]
     pub fn simp_match(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_match(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchCore", monad = MetaSimpM, boxed)]
     pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: Name, e: Expr) -> St {
         super::simp_match_core(m, &matcher_name, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpMatchDiscrs?", monad = MetaSimpM, boxed)]
     pub fn simp_match_discrs_q(
         m: &mut SimpM<'_>,
         info: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
@@ -2033,44 +2073,59 @@ pub mod exports {
             m, &info, &e,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpUsingDecide", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn simp_using_decide(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_using_decide(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpArith", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn simp_arith(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_arith(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpGround", monad = MetaSimpM, boxed)]
     pub fn simp_ground(m: &mut SimpM<'_>, e: Expr) -> St {
         super::simp_ground(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.seval", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn seval(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::seval(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.sevalGround", monad = MetaSimpM, boxed)]
     pub fn seval_ground(m: &mut SimpM<'_>, e: Expr) -> St {
         super::seval_ground(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.preSEval", monad = MetaSimpM, boxed)]
     pub fn pre_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
         super::pre_seval(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.postSEval", monad = MetaSimpM, boxed)]
     pub fn post_seval(m: &mut SimpM<'_>, s: &SimprocsArray, e: Expr) -> St {
         super::post_seval(m, s, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeGround", monad = MetaSimpM, boxed)]
     pub fn discharge_ground(m: &mut SimpM<'_>, e: Expr) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_ground(
             m, &e,
         )?))
     }
     /// `e` is borrowed by v4.37's compiled signature (as in `isEqnThmHypothesis`) and owned before.
+    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeDefault?", monad = MetaSimpM, boxed, types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn discharge_default_q(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_default_q(
             m,
             e.borrow(),
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeRfl", monad = MetaSimpM, boxed)]
     pub fn discharge_rfl(m: &mut SimpM<'_>, e: Expr) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_rfl(
             m, &e,
         )?))
     }
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.isEqnThmHypothesis",
+        boxed,
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {
         super::is_eqn_thm_hypothesis(e.borrow())
     }

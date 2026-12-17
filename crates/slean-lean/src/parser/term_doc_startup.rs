@@ -62,6 +62,11 @@ fn stats_nil() -> Obj {
 /// RecommendedSpelling (Array RecommendedSpelling) ← registerPersistentEnvExtension { mkInitial :=
 /// pure {}, addImportedFn := fun _ => pure {}, addEntryFn := Array.push, exportEntriesFn := id }`
 /// (Doc.lean:45): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_recommended_spelling_ext() -> Result<Obj, IoError> {
     let empty = || lean_obj::LArray::<Obj>::new().into_obj();
     // `addEntryFn := Array.push`.
@@ -83,28 +88,50 @@ pub fn init_fn_recommended_spelling_ext() -> Result<Obj, IoError> {
 }
 
 /// `recommendedSpellingExt`'s `exportEntriesFn := id` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_0._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rs_lam_0(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `recommendedSpellingExt`'s `exportEntriesFnEx` (`initFn._lam_1`): `exportEntriesFn s` at every
 /// level.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_1._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rs_lam_1(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     OLeanEntries::<Obj>::mk(s.clone(), s.clone(), s).into_obj()
 }
 
 /// `recommendedSpellingExt`'s `statsFn` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_2._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rs_lam_2(_s: &Obj) -> Obj {
     stats_nil()
 }
 
 /// `recommendedSpellingExt`'s `mkInitial` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_3._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rs_lam_3(v: Obj) -> Obj {
     pure_initial(v)
 }
 
 /// `recommendedSpellingExt`'s `addImportedFn` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_4._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rs_lam_4(v: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     pure_initial(v)
 }
@@ -134,6 +161,11 @@ fn by_name_entries(es: &Obj) -> lean_obj::LArray<Obj> {
 /// `builtin_initialize recommendedSpellingByNameExt : PersistentEnvExtension (Name × Array
 /// RecommendedSpelling) (RecommendedSpelling × Array Name) (NameMap (Array RecommendedSpelling))`
 /// (Doc.lean:32): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_recommended_spelling_by_name_ext() -> Result<Obj, IoError> {
     register(
         &[
@@ -155,6 +187,9 @@ pub fn init_fn_recommended_spelling_by_name_ext() -> Result<Obj, IoError> {
 
 /// `recommendedSpellingByNameExt`'s `addEntryFn := fun es (rec, xs) => xs.foldl (init := es) fun
 /// es x => es.insert x (es.getD x #[] |>.push rec)` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_0._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2"
+)]
 pub fn rsn_lam_0(es: Obj, e: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::{Prod, ProdApi as _};
@@ -173,6 +208,10 @@ pub fn rsn_lam_0(es: Obj, e: Obj) -> Obj {
 
 /// `recommendedSpellingByNameExt`'s `exportEntriesFnEx` (`initFn._lam_1`): the sorted entries at
 /// every level.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_1._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rsn_lam_1(_env: &Obj, es: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let a = by_name_entries(es);
@@ -180,21 +219,39 @@ pub fn rsn_lam_1(_env: &Obj, es: &Obj) -> Obj {
 }
 
 /// `recommendedSpellingByNameExt`'s `statsFn` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_2._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rsn_lam_2(_s: &Obj) -> Obj {
     stats_nil()
 }
 
 /// `recommendedSpellingByNameExt`'s `exportEntriesFn` (`initFn._lam_3`): the sorted entries.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_3._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rsn_lam_3(es: &Obj) -> Obj {
     by_name_entries(es).into_obj()
 }
 
 /// `recommendedSpellingByNameExt`'s `mkInitial` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_4._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rsn_lam_4(v: Obj) -> Obj {
     pure_initial(v)
 }
 
 /// `recommendedSpellingByNameExt`'s `addImportedFn` (`initFn._lam_5`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_5._@.Lean.Parser.Term.Doc.383197578._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rsn_lam_5(v: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     pure_initial(v)
 }

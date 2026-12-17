@@ -43,6 +43,7 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: linarith's state in the goal (`linearExt.getState`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -59,6 +60,7 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `modify' f` with a Lean closure `f`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
@@ -77,11 +79,13 @@ pub fn run<R>(
 }
 
 /// `getStructId`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getStructId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_struct_id(m: &mut LinearM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
 
 /// `LinearM.getStruct`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.getStruct", boxed)]
 pub fn get_struct(m: &mut LinearM<'_>) -> Res<Struct> {
     let s = get_prime(m.inner_mut())?;
     let i = m.ctx().struct_id().to_small().unwrap_or(usize::MAX);
@@ -109,6 +113,7 @@ pub fn modify_struct_with(m: &mut LinearM<'_>, f: impl FnOnce(Struct) -> Struct)
 }
 
 /// `modifyStruct f` with a Lean closure `f`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.modifyStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_struct(m: &mut LinearM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
@@ -132,11 +137,13 @@ fn inst(m: &mut LinearM<'_>, get: impl FnOnce(&Struct) -> LOption<Expr>, msg: &s
 }
 
 /// `getZero`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getZero", boxed)]
 pub fn get_zero(m: &mut LinearM<'_>) -> Res<Expr> {
     Ok(get_struct(m)?.zero().clone())
 }
 
 /// `getOne`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getOne", boxed)]
 pub fn get_one(m: &mut LinearM<'_>) -> Res<Expr> {
     let s = get_struct(m)?;
     match s.one_q().get() {
@@ -146,31 +153,37 @@ pub fn get_one(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `isCommRing`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isCommRing", boxed)]
 pub fn is_comm_ring(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.ring_id_q().get().is_some())
 }
 
 /// `isOrderedCommRing`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isOrderedCommRing", boxed)]
 pub fn is_ordered_comm_ring(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(is_comm_ring(m)? && get_struct(m)?.ordered_ring_inst_q().get().is_some())
 }
 
 /// `isLinearOrder`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isLinearOrder", boxed)]
 pub fn is_linear_order(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.is_linear_inst_q().get().is_some())
 }
 
 /// `hasLawfulLT`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.hasLawfulLT", boxed)]
 pub fn has_lawful_lt(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.lawful_order_lt_inst_q().get().is_some())
 }
 
 /// `hasNoNatZeroDivisors`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.hasNoNatZeroDivisors", boxed)]
 pub fn has_no_nat_zero_divisors(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.no_nat_div_inst_q().get().is_some())
 }
 
 /// `getTermStructId? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getTermStructId?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_term_struct_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_struct_id());
@@ -180,6 +193,7 @@ pub fn get_term_struct_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
 }
 
 /// `setTermStructId e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.setTermStructId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn set_term_struct_id(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
     let id = get_struct_id(m)?;
     if let Some(id2) = get_term_struct_id_q(m.inner_mut(), &e)?.get().cloned() {
@@ -208,6 +222,7 @@ pub fn set_term_struct_id(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `getNoNatDivInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getNoNatDivInst", boxed)]
 pub fn get_no_nat_div_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -217,6 +232,7 @@ pub fn get_no_nat_div_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getLEInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getLEInst", boxed)]
 pub fn get_le_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -226,6 +242,7 @@ pub fn get_le_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getLTInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getLTInst", boxed)]
 pub fn get_lt_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -235,6 +252,7 @@ pub fn get_lt_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getLawfulOrderLTInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getLawfulOrderLTInst", boxed)]
 pub fn get_lawful_order_lt_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -244,6 +262,7 @@ pub fn get_lawful_order_lt_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getIsPreorderInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getIsPreorderInst", boxed)]
 pub fn get_is_preorder_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -253,6 +272,7 @@ pub fn get_is_preorder_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getOrderedAddInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getOrderedAddInst", boxed)]
 pub fn get_ordered_add_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -262,11 +282,13 @@ pub fn get_ordered_add_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `isOrderedAdd`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isOrderedAdd", boxed)]
 pub fn is_ordered_add(m: &mut LinearM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.ordered_add_inst_q().get().is_some())
 }
 
 /// `getIsLinearOrderInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getIsLinearOrderInst", boxed)]
 pub fn get_is_linear_order_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -276,6 +298,7 @@ pub fn get_is_linear_order_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getRingInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getRingInst", boxed)]
 pub fn get_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -285,6 +308,7 @@ pub fn get_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getCommRingInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getCommRingInst", boxed)]
 pub fn get_comm_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -294,6 +318,7 @@ pub fn get_comm_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
 }
 
 /// `getOrderedRingInst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getOrderedRingInst", boxed)]
 pub fn get_ordered_ring_inst(m: &mut LinearM<'_>) -> Res<Expr> {
     inst(
         m,
@@ -376,12 +401,14 @@ fn parr_at<T: Value>(a: &PersistentArray<T>, x: &Nat) -> Res<T> {
 }
 
 /// `getVar x`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getVar", boxed)]
 pub fn get_var(m: &mut LinearM<'_>, x: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
     parr_at(PersistentArray::<Expr>::cast_ref(s.vars()), x)
 }
 
 /// `inconsistent`: the goal or the structure has a conflict.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.inconsistent", boxed)]
 pub fn inconsistent(m: &mut LinearM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(true);
@@ -390,6 +417,7 @@ pub fn inconsistent(m: &mut LinearM<'_>) -> Res<bool> {
 }
 
 /// `eliminated x`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.eliminated", boxed)]
 pub fn eliminated(m: &mut LinearM<'_>, x: &Nat) -> Res<bool> {
     let s = get_struct(m)?;
     Ok(parr_at(
@@ -401,6 +429,7 @@ pub fn eliminated(m: &mut LinearM<'_>, x: &Nat) -> Res<bool> {
 }
 
 /// `getOccursOf x`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getOccursOf", boxed)]
 pub fn get_occurs_of(m: &mut LinearM<'_>, x: &Nat) -> Res<TreeSet<Nat>> {
     let s = get_struct(m)?;
     parr_at(PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()), x)
@@ -446,6 +475,7 @@ pub fn poly_update_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
 }
 
 /// `Poly.findVarToSubst p`: the first variable of `p` with an elimination equation.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.findVarToSubst", boxed)]
 pub fn poly_find_var_to_subst(
     m: &mut LinearM<'_>,
     p: &Poly,
@@ -470,6 +500,7 @@ pub fn poly_find_var_to_subst(
 }
 
 /// `Poly.gcdCoeffsAux p k`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.gcdCoeffsAux", boxed)]
 pub fn poly_gcd_coeffs_aux(p: &Poly, k: Nat) -> Nat {
     let mut k = k;
     let mut p = p;
@@ -482,6 +513,7 @@ pub fn poly_gcd_coeffs_aux(p: &Poly, k: Nat) -> Nat {
 }
 
 /// `Poly.gcdCoeffs p`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.gcdCoeffs", boxed)]
 pub fn poly_gcd_coeffs(p: &Poly) -> Nat {
     match p.view() {
         PolyView::Add { k, p, .. } => poly_gcd_coeffs_aux(p, k.nat_abs()),
@@ -530,41 +562,49 @@ fn pick_go(k: Int, x: Nat, p: &Poly) -> (Int, Nat) {
 }
 
 /// `IneqCnstr.satisfied`'s C entry signature (`c` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.satisfied", boxed, ret_repr = u8)]
 pub fn entry_ineq_cnstr_satisfied(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<LBool> {
     ineq_cnstr_satisfied(m, &c)
 }
 
 /// `DiseqCnstr.satisfied`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.satisfied", boxed, ret_repr = u8)]
 pub fn entry_diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<LBool> {
     diseq_cnstr_satisfied(m, &c)
 }
 
 /// `resetAssignmentFrom`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resetAssignmentFrom", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_reset_assignment_from(m: &mut LinearM<'_>, x: Nat) -> Res<()> {
     reset_assignment_from(m, &x)
 }
 
 /// `addOcc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.addOcc", boxed)]
 pub fn entry_add_occ(m: &mut LinearM<'_>, x: Nat, y: Nat) -> Res<()> {
     add_occ(m, &x, &y)
 }
 
 /// `Poly.eval?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.eval?", boxed)]
 pub fn entry_poly_eval_q(m: &mut LinearM<'_>, p: Poly) -> Res<LOption<Rat>> {
     poly_eval_q(m, &p)
 }
 
 /// `Poly.updateOccs`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.updateOccs", boxed)]
 pub fn entry_poly_update_occs(m: &mut LinearM<'_>, p: Poly) -> Res<()> {
     poly_update_occs(m, &p)
 }
 
 /// `Poly.div`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.div", boxed)]
 pub fn entry_poly_div(p: Poly, k: &Int) -> Poly {
     poly_div(&p, k)
 }
 
 /// `Poly.pickVarToElim?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.pickVarToElim?")]
 pub fn entry_poly_pick_var_to_elim_q(p: Poly) -> LOption<Prod<Int, Nat>> {
     poly_pick_var_to_elim_q(&p)
 }
@@ -595,6 +635,7 @@ pub fn get_ring_q(
 }
 
 /// `LinearM.getRing`: the structure's ring record (else the not-a-commutative-ring error).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.getRing", boxed)]
 pub fn linear_m_get_ring(
     m: &mut LinearM<'_>,
 ) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
@@ -606,6 +647,7 @@ pub fn linear_m_get_ring(
 }
 
 /// `getRingCore?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getRingCore?", boxed)]
 pub fn entry_get_ring_core_q(
     g: &mut GoalM<'_>,
     ring_id: LOption<Nat>,
@@ -617,6 +659,7 @@ pub fn entry_get_ring_core_q(
 }
 
 /// `getRing?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getRing?", boxed)]
 pub fn entry_get_ring_q(
     m: &mut LinearM<'_>,
 ) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
@@ -624,6 +667,7 @@ pub fn entry_get_ring_q(
 }
 
 /// `LinearM.run`'s C entry signature (`x` a Lean `LinearM α`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     run(g, struct_id, |m| {
         lean_obj::closure::Closure::cast_ref(&x)
@@ -633,6 +677,7 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
 }
 
 /// `throwNotRing` (`LinearM.lean`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.throwNotRing", erased = [0], boxed, red_arg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_not_ring(m: &mut LinearM<'_>) -> Res<Obj> {
     throw_not_ring(m)
 }
@@ -646,6 +691,7 @@ pub fn throw_not_comm_ring<T>(m: &mut LinearM<'_>) -> Res<T> {
 }
 
 /// `throwNotCommRing`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.throwNotCommRing", erased = [0], boxed, red_arg(x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_not_comm_ring(m: &mut LinearM<'_>) -> Res<Obj> {
     throw_not_comm_ring(m)
 }
@@ -662,6 +708,7 @@ pub fn with_ring_m<R>(
 }
 
 /// `withRingM`'s C entry signature (`x` a Lean `RingM α`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.withRingM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_with_ring_m(m: &mut LinearM<'_>, x: Obj) -> Res<Obj> {
     with_ring_m(m, |r| {
         Closure::cast_ref(&x)
@@ -693,7 +740,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM")] pub c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM" = {
         let v942_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v942_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

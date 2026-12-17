@@ -15,6 +15,7 @@ use lean_types::{List, ListApi, Option as LOption};
 type Result<T> = core::result::Result<T, Exception>;
 
 /// `withAuxLocalDecls views k`: `k` with an auxiliary local declaration per `let rec`.
+#[lean_obj::lean_export("_private.Lean.Elab.LetRec.0.Lean.Elab.Term.withAuxLocalDecls", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_aux_local_decls(
     m: &mut TermM<'_>,
     views: LArray<LetRecDeclView>,
@@ -24,6 +25,7 @@ pub fn with_aux_local_decls(
 }
 
 /// `withAuxLocalDecls.loop views k i fvars`.
+#[lean_obj::lean_export("_private.Lean.Elab.LetRec.0.Lean.Elab.Term.withAuxLocalDecls.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_aux_local_decls_loop(
     m: &mut TermM<'_>,
     views: LArray<LetRecDeclView>,
@@ -61,6 +63,10 @@ pub fn with_aux_local_decls_loop(
 
 /// `registerLetRecsToLift views fvars values`: the `let rec`s queued for lifting (an error for a
 /// name already queued).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.LetRec.0.Lean.Elab.Term.registerLetRecsToLift",
+    boxed
+)]
 pub fn register_let_recs_to_lift(
     m: &mut TermM<'_>,
     views: LArray<LetRecDeclView>,
@@ -143,6 +149,7 @@ pub fn register_let_recs_to_lift(
     range = "123:30-132:52",
     selection = "123:34-123:44"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabLetRec", boxed)]
 pub fn elab_let_rec(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -192,6 +199,7 @@ pub fn elab_let_rec(
 
 /// `mkLetRecDeclView letRec`: the views of a `let rec`'s declarations (names, attributes, binder
 /// names, types with their metavariable placeholders, bodies, termination hints) and its body.
+#[lean_obj::lean_export("_private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView", boxed)]
 pub fn mk_let_rec_decl_view(
     m: &mut TermM<'_>,
     let_rec: &Syntax,
@@ -361,6 +369,10 @@ pub fn mk_let_rec_decl_view(
 
 /// `elabLetRecDeclValues view`: each declaration's body elaborated against its type, under its
 /// binders and its declaration name (with a body info node), as a lambda.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.LetRec.0.Lean.Elab.Term.elabLetRecDeclValues",
+    boxed
+)]
 pub fn elab_let_rec_decl_values(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::let_rec::LetRecView,

@@ -60,6 +60,7 @@ lean_obj::import! {
 
 /// `mkExistingToIncorrect`'s `addEntryFn` (`_lam_0`): `table.alter trueName fun old =>
 /// altNames.foldl (init := old.getD {}) fun accum altName => accum.insert altName`.
+#[lean_obj::lean_export("_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_0")]
 pub fn existing_to_incorrect_add_entry(table: Obj, entry: Obj) -> Obj {
     let table = Table::from_obj(table);
     let entry = Entry::from_obj(entry);
@@ -77,6 +78,7 @@ pub fn existing_to_incorrect_add_entry(table: Obj, entry: Obj) -> Obj {
 
 /// `mkIncorrectToExisting`'s `addEntryFn` (`_lam_0`): `altNames.foldl (init := table) fun accum
 /// altName => accum.alter altName fun old => old.getD {} |>.insert trueName`.
+#[lean_obj::lean_export("_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting._lam_0")]
 pub fn incorrect_to_existing_add_entry(table: Obj, entry: Obj) -> Obj {
     let entry = Entry::from_obj(entry);
     let true_name = entry.fst();
@@ -111,28 +113,50 @@ fn sorted_entries(table: &Obj) -> LArray<Entry> {
 }
 
 /// The extensions' `exportEntriesFn` (`mkExistingToIncorrect._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_3",
+    boxed
+)]
 pub fn export_entries(table: &Obj) -> Obj {
     sorted_entries(table).into_obj()
 }
 
 /// The extensions' `exportEntriesFnEx`, the default over `exportEntriesFn`: every level the same
 /// entries (`mkExistingToIncorrect._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_1",
+    boxed
+)]
 pub fn export_entries_ex(_env: &Obj, table: &Obj) -> Obj {
     let es = sorted_entries(table).into_obj();
     OLeanEntries::<Obj>::mk(es.clone(), es.clone(), es).into_obj()
 }
 
 /// The extensions' `statsFn`, the default `fun _ => Format.nil` (`_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_2",
+    boxed
+)]
 pub fn stats(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// The extensions' `mkInitial := pure {}` (`_lam_4`, over `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_4",
+    world,
+    boxed
+)]
 pub fn mk_initial(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
 /// The extensions' `addImportedFn := fun _ => pure {}` (`_lam_5`, over `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_5",
+    world,
+    boxed
+)]
 pub fn add_imported(empty: Obj, _arrays: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
@@ -165,6 +189,11 @@ fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
 
 /// `mkExistingToIncorrect`: the extension from existing identifiers to the incorrect alternatives
 /// suggested for them.
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect",
+    io,
+    boxed
+)]
 pub fn mk_existing_to_incorrect() -> Result<Ext, IoError> {
     register(
         name(&["Lean", "identifierSuggestForAttr", "existingToIncorrect"]),
@@ -174,6 +203,11 @@ pub fn mk_existing_to_incorrect() -> Result<Ext, IoError> {
 
 /// `mkIncorrectToExisting`: the extension from incorrect identifiers to the existing ones to
 /// suggest.
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting",
+    io,
+    boxed
+)]
 pub fn mk_incorrect_to_existing() -> Result<Ext, IoError> {
     register(
         name(&["Lean", "identifierSuggestForAttr", "incorrectToExisting"]),
@@ -199,6 +233,11 @@ fn impl_decl_name() -> Name {
 /// mkExistingToIncorrect; let incorrectToExisting ← mkIncorrectToExisting;
 /// registerBuiltinAttribute { name := `suggest_for, … }; return (existingToIncorrect,
 /// incorrectToExisting)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<Prod<Ext, Ext>, IoError> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
@@ -234,6 +273,11 @@ pub fn init_fn() -> Result<Prod<Ext, Ext>, IoError> {
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_1._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let msg = MessageData::compose(
@@ -296,6 +340,11 @@ fn suggest_for_ids(stx: &Syntax) -> Option<LArray<Syntax>> {
 /// The attribute's `add decl stx kind` (`initFn._lam_2`, over the two extensions and its
 /// constants): the alternatives recorded in both extensions.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn add(
     m: &mut CoreM<'_>,
     i2e: Obj,
@@ -440,6 +489,10 @@ lean_obj::import! {
 }
 
 /// `s!"Change to {·}"`: a suggestion's code-action title (the suggestion map's `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.throwUnknownNameWithSuggestions.spec_2._lam_0",
+    boxed
+)]
 pub fn change_to(s: &Obj) -> Obj {
     let s = LString::cast_ref(s);
     LString::new(&format!("Change to {}", s.as_str())).into_obj()
@@ -614,6 +667,7 @@ fn md_owned(s: LString) -> lean_types::lean::message::MessageData {
 /// `Elab.Term.hintAutoImplicitFailure exp expected`: when `exp` is an auto-bound implicit, the
 /// hint that its unknown identifier was taken as one (with the identifiers suggested for it), else
 /// `.nil`.
+#[lean_obj::lean_export("Lean.Elab.Term.hintAutoImplicitFailure", boxed, red_arg(x0 borrowed, x1, x2 borrowed, x4 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn hint_auto_implicit_failure(
     m: &mut lean_types::monad::TermM<'_>,
     exp: &lean_types::lean::expr::Expr,
@@ -738,6 +792,7 @@ pub fn hint_auto_implicit_failure(
 /// `throwUnknownNameWithSuggestions` (the declaration itself; its `_redArg` is
 /// [`throw_unknown_name_with_suggestions`]).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.throwUnknownNameWithSuggestions", erased = [0], boxed)]
 pub fn throw_unknown_name_with_suggestions_entry(
     m: &mut lean_types::monad::TermM<'_>,
     const_name: Name,
@@ -757,6 +812,11 @@ pub fn throw_unknown_name_with_suggestions_entry(
 }
 
 /// `throwUnknownNameWithSuggestions._redArg` (its arguments raw): [`throw_unknown_name_with_suggestions_typed`].
+#[lean_obj::lean_export(
+    "Lean.throwUnknownNameWithSuggestions._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn throw_unknown_name_with_suggestions(
     m: &mut lean_types::monad::TermM<'_>,
     const_name: Obj,
@@ -800,11 +860,13 @@ fn lookup_m(monad: Obj, menv: Obj, n: Obj, stored: bool) -> Obj {
 }
 
 /// `getSuggestions._redArg`: [`get_suggestions`] in the caller's monad.
+#[lean_obj::lean_export("Lean.getSuggestions._redArg")]
 pub fn get_suggestions_red_arg(monad: Obj, menv: Obj, n: Obj) -> Obj {
     lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), false)
 }
 
 /// `getSuggestions` (the declaration itself).
+#[lean_obj::lean_export("Lean.getSuggestions", erased = [0])]
 pub fn get_suggestions_m(
     monad: lean_types::init::prelude::Monad<Obj>,
     menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -814,11 +876,13 @@ pub fn get_suggestions_m(
 }
 
 /// `getStoredSuggestions._redArg`: [`get_stored_suggestions`] in the caller's monad.
+#[lean_obj::lean_export("Lean.getStoredSuggestions._redArg")]
 pub fn get_stored_suggestions_red_arg(monad: Obj, menv: Obj, n: Obj) -> Obj {
     lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), true)
 }
 
 /// `getStoredSuggestions` (the declaration itself).
+#[lean_obj::lean_export("Lean.getStoredSuggestions", erased = [0])]
 pub fn get_stored_suggestions_m(
     monad: lean_types::init::prelude::Monad<Obj>,
     menv: lean_types::lean::environment::MonadEnv<Obj>,

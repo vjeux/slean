@@ -217,18 +217,22 @@ pub mod entries {
     use lean_types::lean::compiler::lcnf::basic::Purity;
 
     /// `hashParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashParams", boxed, red_arg(x1 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn hash_params(_pu: Purity, ps: &LArray<Param>) -> u64 {
         super::hash_params(ps)
     }
     /// `hashCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashCode", boxed, repr(x0 = u8))]
     pub fn hash_code(pu: Purity, code: &Code) -> u64 {
         super::hash_code(pu as u8, code)
     }
     /// `hashAlt`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashAlt", boxed, repr(x0 = u8))]
     pub fn hash_alt(pu: Purity, alt: &Alt) -> u64 {
         super::hash_alt(pu as u8, alt)
     }
     /// `hashAlts`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.hashAlts", boxed, repr(x0 = u8))]
     pub fn hash_alts(pu: Purity, alts: &LArray<Alt>) -> u64 {
         super::hash_alts(pu as u8, alts)
     }

@@ -274,6 +274,11 @@ pub mod entries {
     use super::*;
 
     /// `constructorNameAsVariable._lam_0` (`run`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.constructorNameAsVariable._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, cmd_stx: &Obj) -> Result<Obj, Exception> {
         run(m, &Syntax::from_obj(cmd_stx.clone()))?;
         Ok(Obj::boxed(0))

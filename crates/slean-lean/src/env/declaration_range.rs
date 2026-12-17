@@ -44,6 +44,7 @@ fn inhabited() -> Inhabited<Obj> {
 
 /// `addBuiltinDeclarationRanges declName declRanges`:
 /// `builtinDeclRanges.modify (·.insert declName declRanges)`.
+#[lean_obj::lean_export("Lean.addBuiltinDeclarationRanges", io, boxed)]
 pub fn add_builtin_declaration_ranges(
     decl_name: Name,
     decl_ranges: DeclarationRanges,
@@ -68,6 +69,7 @@ pub fn add_builtin_declaration_ranges(
 /// `addDeclarationRanges declName declRanges`: nothing for an anonymous name (partial syntax) or
 /// a name with ranges already (on this branch, `asyncMode := .local`), otherwise
 /// `modifyEnv (declRangeExt.insert · declName declRanges)`.
+#[lean_obj::lean_export("Lean.addDeclarationRanges", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn add_declaration_ranges(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -136,6 +138,7 @@ fn find_core(env: LeanEnvironment, decl: Name) -> lean_types::Option<Obj> {
 
 /// `findDeclarationRangesCore? declName`: `return find? (level := .exported) (← getEnv) declName
 /// <|> find? (level := .server) (← getEnv) declName`.
+#[lean_obj::lean_export("Lean.findDeclarationRangesCore?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_declaration_ranges_core_q(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -159,6 +162,7 @@ pub fn find_declaration_ranges_core_q(
 /// `findDeclarationRanges? declName`: the ranges of the declaration, or of its parent for an
 /// auxiliary recursor, a `noConfusion` or a recursor (`isRec` runs first, as its `←` is lifted
 /// out of the condition), else the builtin table's.
+#[lean_obj::lean_export("Lean.findDeclarationRanges?", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn find_declaration_ranges_q(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.instBEqAbsValue")]
 pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_beq_abs_value_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.instHashableAbsValue")]
 pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::fixed_params::AbsValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::fixed_params::AbsValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_closure()))

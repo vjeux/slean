@@ -49,16 +49,19 @@ fn attr(n: &Name) -> Attribute {
 }
 
 /// `DefKind.isTheorem`.
+#[lean_obj::lean_export("Lean.Elab.DefKind.isTheorem", boxed, repr(x0 = u8))]
 pub fn def_kind_is_theorem(k: DefKind) -> bool {
     k == DefKind::Theorem
 }
 
 /// `DefKind.isExample`.
+#[lean_obj::lean_export("Lean.Elab.DefKind.isExample", boxed, repr(x0 = u8))]
 pub fn def_kind_is_example(k: DefKind) -> bool {
     k == DefKind::Example
 }
 
 /// `DefView.isInstance`: whether the view carries the `instance` attribute.
+#[lean_obj::lean_export("Lean.Elab.DefView.isInstance", boxed)]
 pub fn def_view_is_instance(view: &DefView) -> bool {
     view.modifiers()
         .attrs()
@@ -67,6 +70,7 @@ pub fn def_view_is_instance(view: &DefView) -> bool {
 }
 
 /// `DefView.markDefEq`: the `defeq` attribute first, without other `defeq` attributes.
+#[lean_obj::lean_export("Lean.Elab.DefView.markDefEq")]
 pub fn def_view_mark_def_eq(view: DefView) -> DefView {
     let modifiers = view.modifiers().clone();
     let attrs: Vec<Attribute> = modifiers
@@ -121,6 +125,7 @@ fn def_view(
 }
 
 /// `mkDefViewOfAbbrev modifiers stx`: `abbrev` is an inline, reducible definition.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfAbbrev")]
 pub fn mk_def_view_of_abbrev(modifiers: Modifiers, stx: Syntax) -> DefView {
     let stx = &stx;
     let sig = expand_opt_decl_sig(&arg(stx, 2));
@@ -141,6 +146,7 @@ pub fn mk_def_view_of_abbrev(modifiers: Modifiers, stx: Syntax) -> DefView {
 }
 
 /// `mkDefViewOfDef modifiers stx`.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfDef")]
 pub fn mk_def_view_of_def(modifiers: Modifiers, stx: Syntax) -> DefView {
     let stx = &stx;
     let sig = expand_opt_decl_sig(&arg(stx, 2));
@@ -164,6 +170,7 @@ pub fn mk_def_view_of_def(modifiers: Modifiers, stx: Syntax) -> DefView {
 }
 
 /// `mkDefViewOfTheorem modifiers stx`.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfTheorem")]
 pub fn mk_def_view_of_theorem(modifiers: Modifiers, stx: Syntax) -> DefView {
     let stx = &stx;
     let sig = expand_decl_sig(&arg(stx, 2));
@@ -181,6 +188,7 @@ pub fn mk_def_view_of_theorem(modifiers: Modifiers, stx: Syntax) -> DefView {
 }
 
 /// `mkDefViewOfExample modifiers stx`: named `_example`.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfExample")]
 pub fn mk_def_view_of_example(modifiers: Modifiers, stx: Syntax) -> DefView {
     let stx = &stx;
     let sig = expand_opt_decl_sig(&arg(stx, 1));
@@ -214,6 +222,7 @@ pub fn mk_def_view_of_example(modifiers: Modifiers, stx: Syntax) -> DefView {
 }
 
 /// `isDefLike stx`: whether `stx` is a definition-like command.
+#[lean_obj::lean_export("Lean.Elab.Command.isDefLike", boxed)]
 pub fn is_def_like(stx: Syntax) -> bool {
     let stx = &stx;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
@@ -231,6 +240,7 @@ pub fn is_def_like(stx: Syntax) -> bool {
 
 /// `mkDefView modifiers stx`: the view of a definition-like command (in a `meta` section,
 /// definitions are `meta`).
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefView", boxed)]
 pub fn mk_def_view(
     m: &mut CommandM<'_>,
     modifiers: Modifiers,
@@ -279,6 +289,7 @@ static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
 
 /// `mkDefViewOfOpaque modifiers stx`: an `opaque` declaration, its value `default_or_ofNonempty%`
 /// (`unsafe` for an unsafe one) when absent.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfOpaque", boxed)]
 pub fn mk_def_view_of_opaque(
     m: &mut CommandM<'_>,
     modifiers: Modifiers,
@@ -433,6 +444,7 @@ fn generated_msg(
 
 /// `mkDefViewOfInstance modifiers stx`: an instance is a definition with the `instance` attribute
 /// at its priority, named by `mkInstanceName` when it has no name.
+#[lean_obj::lean_export("Lean.Elab.Command.mkDefViewOfInstance", boxed)]
 pub fn mk_def_view_of_instance(
     m: &mut CommandM<'_>,
     modifiers: Modifiers,
@@ -546,6 +558,7 @@ lean_obj::import! {
 /// `instance : Language.ToSnapshotTree BodyProcessedSnapshot`: `toSnapshotTreeM s := return
 /// ⟨← s.toSnapshot.transform, ← s.moreSnaps.mapM (·.transform)⟩`, a function of the snapshot and
 /// the transformation context (its reader).
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot")]
 pub fn inst_to_snapshot_tree_body_processed_snapshot() -> lean_obj::Obj {
     use lean_obj::{LArray, Obj, Value};
     crate::elab::port_util::closure_fn(2, |args| {
@@ -593,6 +606,7 @@ fn snapshot_tree(element: lean_obj::Obj, children: lean_obj::Obj) -> lean_obj::O
 
 /// `instToSnapshotTreeDefsParsedSnapshot._lam_0 f d ctx`: the definition's
 /// `headerProcessedSnap.transformWith f`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_0", boxed)]
 pub fn defs_parsed_snapshot_lam_0(
     f: lean_obj::Obj,
     d: lean_obj::Obj,
@@ -603,6 +617,7 @@ pub fn defs_parsed_snapshot_lam_0(
 }
 
 /// `instToSnapshotTreeDefsParsedSnapshot._lam_1 inst g s ctx`: `⟨s.toSnapshot.transform, s.defs.mapM g⟩`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_1", boxed)]
 pub fn defs_parsed_snapshot_lam_1(
     inst: lean_obj::Obj,
     g: lean_obj::Obj,
@@ -616,6 +631,7 @@ pub fn defs_parsed_snapshot_lam_1(
 }
 
 /// `instToSnapshotTreeHeaderProcessedSnapshot._lam_0 f t ctx`: `t.transformWith f`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_0", boxed)]
 pub fn header_processed_snapshot_lam_0(
     f: lean_obj::Obj,
     t: lean_obj::Obj,
@@ -626,6 +642,7 @@ pub fn header_processed_snapshot_lam_0(
 
 /// `instToSnapshotTreeHeaderProcessedSnapshot._lam_2 inst g f h s ctx`: `⟨s.toSnapshot.transform,
 /// (s.tacSnap?.toArray.mapM g) ++ #[s.bodySnap.transformWith f] ++ (s.moreSnaps.mapM h)⟩`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_2", boxed)]
 pub fn header_processed_snapshot_lam_2(
     inst: lean_obj::Obj,
     g: lean_obj::Obj,
@@ -651,6 +668,7 @@ pub fn header_processed_snapshot_lam_2(
 }
 
 /// `instToSnapshotTreeBodyProcessedSnapshot._lam_0 f t ctx`: `t.transformWith f`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_0", boxed)]
 pub fn body_processed_snapshot_lam_0(
     f: lean_obj::Obj,
     t: lean_obj::Obj,
@@ -661,6 +679,7 @@ pub fn body_processed_snapshot_lam_0(
 
 /// `instToSnapshotTreeBodyProcessedSnapshot._lam_1 inst g s ctx`: `⟨s.toSnapshot.transform,
 /// s.moreSnaps.mapM g⟩`.
+#[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_1", boxed)]
 pub fn body_processed_snapshot_lam_1(
     inst: lean_obj::Obj,
     g: lean_obj::Obj,
@@ -697,7 +716,7 @@ pub mod lean_consts {
         pap fn p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
         pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
         let v344_x_1 = s("DefsParsedSnapshot");
         let v344_x_2 = s("Elab");
         let v344_x_3 = s("Lean");
@@ -720,14 +739,14 @@ pub mod lean_consts {
         let x_1 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
         obj(p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_0_boxed_1(x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttosnapshottreedefsparsedsnapshot "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeDefsParsedSnapshot")] pub c_l_lean_elab_insttosnapshottreedefsparsedsnapshot "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot" = {
         let v361_x_1 = c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot();
         let v362_x_1 = obj(p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(v361_x_1.clone()));
         let v363_x_1 = obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(v362_x_1.clone()));
         let v363_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
         obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(v363_x_2.clone(), v363_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot")] pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
         let v367_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
         let v352_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
         let v352_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
@@ -738,5 +757,5 @@ pub mod lean_consts {
         let v367_x_4 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
         obj(p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(v367_x_4.clone(), v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
 }

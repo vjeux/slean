@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn _private_lean_server_logging_0_lean_server_logging_inst_from_json_log_entry_closure() -> lean_obj::closure::Closure = "l___private_Lean_Server_Logging_0__Lean_Server_Logging_instFromJsonLogEntry_fromJson" / 1;
 }
 /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonLogEntry`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Server.Logging.0.Lean.Server.Logging.instFromJsonLogEntry")]
 pub fn _private_lean_server_logging_0_lean_server_logging_inst_from_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::logging::LogEntry> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::logging::LogEntry> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::logging::LogEntry>>::mk(
         lean_obj::Value::into_obj(_private_lean_server_logging_0_lean_server_logging_inst_from_json_log_entry_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn _private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry_closure() -> lean_obj::closure::Closure = "l___private_Lean_Server_Logging_0__Lean_Server_Logging_instToJsonLogEntry_toJson" / 1;
 }
 /// `_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Server.Logging.0.Lean.Server.Logging.instToJsonLogEntry")]
 pub fn _private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::logging::LogEntry> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::logging::LogEntry> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::logging::LogEntry>>::mk(
         lean_obj::Value::into_obj(_private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry_closure()))

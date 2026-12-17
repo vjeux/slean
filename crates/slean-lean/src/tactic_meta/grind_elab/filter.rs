@@ -35,6 +35,7 @@ name! {
 }
 
 /// `elabFilter filter?`: `.true` without a filter.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabFilter", boxed)]
 pub fn elab_filter(t: &mut GrindTacticM<'_>, filter: lean_types::Option<TSyntax>) -> Res<Filter> {
     let Some(f) = filter.get().cloned() else {
         return Ok(Filter::r#true());
@@ -105,6 +106,10 @@ pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> 
 }
 
 /// The export of `elabFilter.go` (the syntax owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Filter.0.Lean.Elab.Tactic.Grind.elabFilter.go",
+    boxed
+)]
 pub fn entry_elab_filter_go(t: &mut GrindTacticM<'_>, filter: TSyntax) -> Res<Filter> {
     elab_filter_go(t, &Syntax::from_obj(filter.into_obj()))
 }

@@ -153,10 +153,15 @@ pub mod entries {
     use lean_obj::LString;
 
     /// `textString`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.textString",
+        boxed
+    )]
     pub fn text_string(at_line_start: bool, value: LString) -> LString {
         LString::new(&super::text_string(at_line_start, value.as_str()))
     }
     /// `codeString`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.codeString")]
     pub fn code_string(value: LString) -> LString {
         LString::new(&super::code_string(value.as_str()))
     }
@@ -184,22 +189,35 @@ pub mod entries2 {
     }
 
     /// `endsWithEscapedNewline`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endsWithEscapedNewline",
+        boxed
+    )]
     pub fn ends_with_escaped_newline(s: Slice) -> bool {
         super::ends_with_escaped_newline(&slice_str(&s))
     }
     /// `trailingLineEndings`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.trailingLineEndings"
+    )]
     pub fn trailing_line_endings(s: Slice) -> Nat {
         Nat::small(super::trailing_line_endings(&slice_str(&s)))
     }
     /// `blank`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blank", boxed)]
     pub fn blank(s: &Slice) -> bool {
         super::blank(&slice_str(s))
     }
     /// `indentation`.
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.indentation",
+        boxed
+    )]
     pub fn indentation(s: &Slice) -> Nat {
         Nat::small(super::indentation(&slice_str(s)))
     }
     /// `reindented`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.reindented")]
     pub fn reindented(i: Nat, src: LString) -> LString {
         LString::new(&super::reindented(
             i.to_small().unwrap_or(usize::MAX),
@@ -223,6 +241,7 @@ pub mod entries2 {
     }
 
     /// `atomString`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.atomString")]
     pub fn atom_string(stx: Syntax) -> LString {
         match stx.view() {
             SyntaxView::Node { args, .. } if args.len() == 1 => {
@@ -233,6 +252,7 @@ pub mod entries2 {
         }
     }
     /// `identString`.
+    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.identString")]
     pub fn ident_string(stx: Syntax) -> LString {
         match stx.view() {
             SyntaxView::Node { args, .. } if args.len() == 1 => {

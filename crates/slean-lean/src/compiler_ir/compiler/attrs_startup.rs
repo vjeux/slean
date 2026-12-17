@@ -104,6 +104,11 @@ fn tag_attribute(attr: &str, descr: &str, decl: &str) -> Result<TagAttribute, Io
     range = "20:0-25:78",
     selection = "24:19-24:35"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_nospecialize_attr() -> Result<TagAttribute, IoError> {
     tag_attribute(
         "nospecialize",
@@ -123,6 +128,11 @@ pub fn init_fn_nospecialize_attr() -> Result<TagAttribute, IoError> {
     range = "27:0-36:125",
     selection = "34:19-34:37"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.1607742496._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_weak_specialize_attr() -> Result<TagAttribute, IoError> {
     tag_attribute(
         "weak_specialize",
@@ -132,6 +142,11 @@ pub fn init_fn_weak_specialize_attr() -> Result<TagAttribute, IoError> {
 }
 
 /// The tag attributes' `validate` (`initFn._lam_0`): `fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn tag_attr_validate(_m: &mut CoreM<'_>, _decl: &Obj) -> Res<Obj> {
     Ok(Obj::boxed(0))
 }
@@ -153,6 +168,11 @@ pub fn tag_attr_validate(_m: &mut CoreM<'_>, _decl: &Obj) -> Res<Obj> {
     doc,
     range = "64:0-85:3",
     selection = "78:19-78:33"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_specialize_attr()
 -> Result<lean_types::lean::attributes::ParametricAttribute<Obj>, IoError> {
@@ -178,12 +198,21 @@ pub fn init_fn_specialize_attr()
 }
 
 /// `specializeAttr`'s `afterSet` (`initFn._lam_0`): the default, `fun _ _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn specialize_after_set(_m: &mut CoreM<'_>, _decl: &Obj, _args: &Obj) -> Res<Obj> {
     Ok(Obj::boxed(0))
 }
 
 /// `specializeAttr`'s `filterExport b env declName _` (`initFn._lam_2`): `env.contains declName`
 /// (`skipRealize := b`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    boxed
+)]
 pub fn specialize_filter_export(b: u8, env: Obj, decl_name: Obj, _args: &Obj) -> u8 {
     u8::from(crate::env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
@@ -194,6 +223,11 @@ pub fn specialize_filter_export(b: u8, env: Obj, decl_name: Obj, _args: &Obj) ->
 
 /// `specializeAttr`'s `getParam declName stx` (`initFn._lam_1`): `elabSpecArgs declName
 /// stx[1].getArgs |>.run'`, over `{}`'s `MetaM` context and state.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn specialize_get_param(c: &mut CoreM<'_>, _empty: Obj, decl_name: Obj, stx: &Obj) -> Res<Obj> {
     use lean_obj::monad::MonadHandle as _;
     let args: Vec<Syntax> = match Syntax::cast_ref(stx).view() {
@@ -221,6 +255,10 @@ pub fn specialize_get_param(c: &mut CoreM<'_>, _empty: Obj, decl_name: Obj, stx:
 /// `elabSpecArgs declName args` (private): the parameters `args` name (by name, or by index from
 /// 1) among the declaration's, sorted; the errors Lean's gives for index 0, an index out of range,
 /// a parameter named twice and an unknown name.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.Specialize.0.Lean.Compiler.elabSpecArgs",
+    boxed
+)]
 pub fn elab_spec_args(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -389,6 +427,11 @@ fn spec_args_body(
     range = "42:0-78:63",
     selection = "63:19-63:30"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_inline_attrs() -> Result<lean_types::lean::attributes::EnumAttributes<Obj>, IoError>
 {
     let descrs: [(&str, &str, u8); 5] = [
@@ -426,6 +469,11 @@ pub fn init_fn_inline_attrs() -> Result<lean_types::lean::attributes::EnumAttrib
 }
 
 /// `getEnv` in `CoreM` (`inlineAttrs`' `initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn inline_attrs_get_env(m: &mut CoreM<'_>) -> Res<Obj> {
     use crate::core::rt::core_m::CoreOps as _;
     Ok(m.env().into_obj())
@@ -461,6 +509,11 @@ fn is_valid_macro_inline(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
 /// `inlineAttrs`' validation (`initFn._lam_1`): `[macro_inline]` on an exposed, non-recursive
 /// definition outside a mutual block; the other kinds on a definition (checked without
 /// exporting).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn inline_attrs_validate(
     m: &mut CoreM<'_>,
     _get_env: Obj,

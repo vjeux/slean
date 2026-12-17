@@ -35,6 +35,7 @@ fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 /// `mkOffsetPattern pat k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkOffsetPattern")]
 pub fn mk_offset_pattern(pat: Expr, k: Nat) -> Expr {
     mk_app_n(
         Expr::r#const(OFFSET.get().clone(), List::nil()),
@@ -68,6 +69,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
 }
 
 /// `isEqBwdPattern e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqBwdPattern", boxed)]
 pub fn is_eq_bwd_pattern(e: &Expr) -> bool {
     is_app_of_arity(e, EQ_BWD_PATTERN.get(), 3)
 }
@@ -83,6 +85,7 @@ pub fn is_eq_bwd_pattern_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
 }
 
 /// `mkGenPattern u α h x val`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGenPattern")]
 pub fn mk_gen_pattern(u: List<Level>, alpha: Expr, h: Expr, x: Expr, val: Expr) -> Expr {
     mk_app_n(
         Expr::r#const(GEN_PATTERN.get().clone(), u),
@@ -91,6 +94,7 @@ pub fn mk_gen_pattern(u: List<Level>, alpha: Expr, h: Expr, x: Expr, val: Expr) 
 }
 
 /// `mkGenHEqPattern u α β h x val`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGenHEqPattern")]
 pub fn mk_gen_heq_pattern(
     u: List<Level>,
     alpha: Expr,
@@ -145,21 +149,25 @@ pub fn is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
 }
 
 /// `mkGroundPattern e`: `e` under the `grind.ground_pat` annotation.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGroundPattern")]
 pub fn mk_ground_pattern(e: Expr) -> Expr {
     crate::data::vocab::expr3::mk_annotation(GROUND_PAT.get().clone(), e)
 }
 
 /// `groundPattern? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.groundPattern?", boxed)]
 pub fn ground_pattern_q(e: &Expr) -> LOption<Expr> {
     crate::data::vocab::expr3::annotation_q(GROUND_PAT.get(), e)
 }
 
 /// `isPatternDontCare e`: `e == dontCare` (the constant `[grind_dontcare]`).
+#[lean_obj::lean_export("Lean.Meta.Grind.isPatternDontCare", boxed)]
 pub fn is_pattern_dont_care(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, us } if decl_name == DONT_CARE.get() && us.is_nil())
 }
 
 /// `isOpaqueForIndexing declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isOpaqueForIndexing", boxed)]
 pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
     [
         OF_NAT_OF_NAT.get(),
@@ -174,16 +182,19 @@ pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `isOffsetPattern?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isOffsetPattern?")]
 pub fn entry_is_offset_pattern_q(pat: Expr) -> LOption<Prod<Expr, Nat>> {
     is_offset_pattern_q(&pat)
 }
 
 /// `isGenPattern?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isGenPattern?")]
 pub fn entry_is_gen_pattern_q(pat: Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
     is_gen_pattern_q(&pat)
 }
 
 /// `isEqBwdPattern?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqBwdPattern?")]
 pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
     is_eq_bwd_pattern_q(&e)
 }
@@ -343,6 +354,10 @@ pub fn expand_offset_patterns(
 }
 
 /// `detectOffsets`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectOffsets",
+    boxed
+)]
 pub fn entry_detect_offsets(
     m: &mut lean_types::monad::MetaM<'_>,
     pat: Expr,
@@ -352,6 +367,10 @@ pub fn entry_detect_offsets(
 }
 
 /// `expandOffsetPatterns`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.expandOffsetPatterns",
+    boxed
+)]
 pub fn entry_expand_offset_patterns(
     m: &mut lean_types::monad::CoreM<'_>,
     pat: Expr,
@@ -364,6 +383,7 @@ static DONT_CARE_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DONT_CARE.get().clone(), lean_types::List::nil()));
 
 /// `dontCare` (private): `mkConst (Name.mkSimple "[grind_dontcare]")`, built once.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.dontCare")]
 pub fn dont_care() -> Expr {
     DONT_CARE_EXPR.get().clone()
 }
@@ -433,6 +453,10 @@ pub fn norm_config() -> lean_types::init::grind::config::Config {
 }
 
 /// `isGroundPattern e` (private): `groundPattern? e |>.isSome`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isGroundPattern",
+    boxed
+)]
 pub fn is_ground_pattern(e: &Expr) -> bool {
     ground_pattern_q(e).get().is_some()
 }
@@ -465,6 +489,7 @@ fn symbol_prio_state(
 
 /// `getGlobalSymbolPriorities` (tactic-meta track): the symbol priorities set with
 /// `[grind symbol prio]`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getGlobalSymbolPriorities", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_global_symbol_priorities(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> crate::grind::handles::Res<lean_types::lean::meta::tactic::grind::extension::SymbolPriorities>
@@ -473,6 +498,7 @@ pub fn get_global_symbol_priorities(
 }
 
 /// `ext.isEMatchTheorem declName` (tactic-meta track).
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.isEMatchTheorem", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_e_match_theorem(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -489,6 +515,7 @@ pub fn extension_is_e_match_theorem(
 }
 
 /// `ext.getEMatchTheorems` (tactic-meta track).
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.getEMatchTheorems", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn extension_get_e_match_theorems(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -503,6 +530,7 @@ pub fn extension_get_e_match_theorems(
 }
 
 /// `resetSymbolPrioExt` (tactic-meta track): the symbol priorities emptied.
+#[lean_obj::lean_export("Lean.Meta.Grind.resetSymbolPrioExt", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn reset_symbol_prio_ext(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> crate::grind::handles::Res<()> {
@@ -534,6 +562,7 @@ pub fn reset_symbol_prio_ext(
 }
 
 /// `addSymbolPriorityAttr declName attrKind prio` (tactic-meta track).
+#[lean_obj::lean_export("Lean.Meta.Grind.addSymbolPriorityAttr", boxed, repr(x1 = u8))]
 pub fn add_symbol_priority_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -580,6 +609,7 @@ fn ext_add_meta(
 /// track): an equational modifier, or a declaration that is not a theorem, constructor or axiom,
 /// goes through `addGrindEqAttr`; any other declaration becomes an E-matching theorem.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.addEMatchAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_e_match_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -646,6 +676,7 @@ pub fn extension_add_e_match_attr(
 /// `ext.addEMatchTheorem declName numParams patterns kind minIndexable attrKind cnstrs`
 /// (tactic-meta track).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.addEMatchTheorem", boxed, repr(x6 = u8))]
 pub fn extension_add_e_match_theorem(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -671,6 +702,7 @@ pub fn extension_add_e_match_theorem(
 }
 
 /// `ext.addEMatchEqTheorem declName` (tactic-meta track).
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.addEMatchEqTheorem", boxed)]
 pub fn extension_add_e_match_eq_theorem(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -688,6 +720,10 @@ pub fn extension_add_e_match_eq_theorem(
 
 /// `logPatternWhen showInfo origin patterns` (tactic-meta track): with `showInfo`, the
 /// theorem's patterns as an info message.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.logPatternWhen",
+    boxed
+)]
 pub fn log_pattern_when(
     m: &mut lean_types::monad::MetaM<'_>,
     show_info: bool,
@@ -711,6 +747,7 @@ pub fn log_pattern_when(
 
 /// `ext.getEMatchTheoremsForNamespace namespaceName` (tactic-meta track): the E-matching theorems
 /// among the extension's scoped entries of the namespace, in entry order.
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.getEMatchTheoremsForNamespace", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_get_e_match_theorems_for_namespace(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -771,6 +808,7 @@ pub fn extension_get_e_match_theorems_for_namespace(
 /// `Extension.addGrindEqAttr ext declName attrKind thmKind useLhs showInfo` (private): an
 /// equational theorem's E-matching theorem (patterns normalized, `gen` from the kind), or a
 /// definition's equation theorems (left-hand sides only), added to `ext`; otherwise an error.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Extension.addGrindEqAttr", boxed, repr(x2 = u8))]
 pub fn add_grind_eq_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,

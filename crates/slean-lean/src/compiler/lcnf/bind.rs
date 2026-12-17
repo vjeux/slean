@@ -341,18 +341,22 @@ pub mod entries {
     }
 
     /// `Code.bind c f`: `MonadCodeBind.codeBind c f` (the one-field class is its function).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.bind", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed, repr(x1 = u8))]
     pub fn code_bind(pu: Purity, inst: MonadCodeBind<Obj>, c: Code, f: Obj) -> Obj {
         Closure::from_obj(inst.into_obj()).apply(vec![Obj::boxed(pu as usize), c.into_obj(), f])
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CompilerM.codeBind", boxed, repr(x0 = u8))]
     pub fn compiler_m_code_bind(m: &mut CompilerM<'_>, pu: Purity, c: Code, f: Obj) -> Res<Code> {
         super::code_bind(m, pu, &c, &mut lean_cont(f))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkNewParams", boxed, repr(x0 = u8))]
     pub fn mk_new_params(m: &mut CompilerM<'_>, pu: Purity, ty: Expr) -> Res<LArray<Param>> {
         super::mk_new_params(m, pu, &ty).map(LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.mkNewParams.go", boxed, repr(x0 = u8))]
     pub fn mk_new_params_go(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -370,14 +374,17 @@ pub mod entries {
         .map(LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isEtaExpandCandidateCore", boxed)]
     pub fn is_eta_expand_candidate_core(ty: Expr, params: &LArray<Param>) -> bool {
         super::is_eta_expand_candidate(&ty, params)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.isEtaExpandCandidate", boxed)]
     pub fn fun_decl_is_eta_expand_candidate(decl: FunDecl) -> bool {
         super::is_eta_expand_candidate(decl.r#type(), decl.params())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.etaExpandCore", boxed)]
     pub fn eta_expand_core(
         m: &mut CompilerM<'_>,
         ty: Expr,
@@ -388,6 +395,7 @@ pub mod entries {
         Ok(lean_types::Prod::new(ps, c))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.etaExpandCore?", boxed)]
     pub fn eta_expand_core_q(
         m: &mut CompilerM<'_>,
         ty: Expr,
@@ -400,36 +408,43 @@ pub mod entries {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.etaExpand", boxed)]
     pub fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<FunDecl> {
         super::fun_decl_eta_expand(m, decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.etaExpand", boxed)]
     pub fn decl_eta_expand(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_eta_expand(m, decl)
     }
 
     /// `instMonadCodeBindReaderT`: `codeBind c f ctx := c.bind fun fvarId => f fvarId ctx`.
     /// `instMonadCodeBindCompilerM`: `CompilerM.codeBind` (a closed term).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindCompilerM")]
     pub fn inst_monad_code_bind_compiler_m() -> MonadCodeBind<Obj> {
         MonadCodeBind::from_obj(compiler_m_code_bind_pap().into_obj())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT", erased = [0, 1], red_arg(x2))]
     pub fn inst_monad_code_bind_reader_t(inst: MonadCodeBind<Obj>) -> MonadCodeBind<Obj> {
         MonadCodeBind::from_obj(reader_t_lam_1_pap(inst.into_obj()).into_obj())
     }
 
     /// `instMonadCodeBindReaderT._lam_0 f ctx fvarId`: `f fvarId ctx`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT._redArg._lam_0")]
     pub fn reader_t_lam_0(f: Obj, ctx: Obj, fvar_id: Obj) -> Obj {
         Closure::from_obj(f).apply(vec![fvar_id, ctx])
     }
 
     /// `instMonadCodeBindReaderT._lam_1 inst pu c f ctx`: `inst.codeBind c (fun fvarId => f fvarId ctx)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindReaderT._redArg._lam_1", boxed)]
     pub fn reader_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, ctx: Obj) -> Obj {
         let k = reader_t_lam_0_pap(f, ctx).into_obj();
         Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
     }
 
     /// `instMonadCodeBindStateRefT'OfSTWorld`: `codeBind c f sref := c.bind fun fvarId => f fvarId sref`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadCodeBindStateRefT'OfSTWorld", erased = [0, 1, 2], red_arg(x4))]
     pub fn inst_monad_code_bind_state_ref_t(
         _w: lean_types::init::system::st::STWorld<Obj>,
         inst: MonadCodeBind<Obj>,
@@ -437,10 +452,17 @@ pub mod entries {
         MonadCodeBind::from_obj(state_ref_t_lam_1_pap(inst.into_obj()).into_obj())
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instMonadCodeBindStateRefT'OfSTWorld._redArg._lam_0"
+    )]
     pub fn state_ref_t_lam_0(f: Obj, sref: Obj, fvar_id: Obj) -> Obj {
         Closure::from_obj(f).apply(vec![fvar_id, sref])
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instMonadCodeBindStateRefT'OfSTWorld._redArg._lam_1",
+        boxed
+    )]
     pub fn state_ref_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, sref: Obj) -> Obj {
         let k = state_ref_t_lam_0_pap(f, sref).into_obj();
         Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
@@ -449,6 +471,7 @@ pub mod entries {
 
 /// `CompilerM.codeBind.go pu f c` at Lean's ABI (`ReaderT FVarIdSet CompilerM`'s handle, spec 016
 /// FR42): the reader's join points handed to this module's walk.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.CompilerM.codeBind.go", boxed, repr(x0 = u8))]
 pub fn code_bind_go_entry(
     r: &mut lean_types::monad::CodeBindM<'_>,
     pu: Purity,

@@ -241,6 +241,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
 }
 
 /// `eqResolution prop`: `(prop', proof : prop → prop')` with the equality hypotheses resolved.
+#[lean_obj::lean_export("Lean.Meta.Grind.eqResolution", boxed)]
 pub fn eq_resolution(m: &mut MetaM<'_>, prop: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
     m.with_local_decl(
         H.get().clone(),

@@ -92,6 +92,10 @@ fn pairs_array(v: Vec<(Name, f64)>) -> LArray<lean_types::Prod<Name, lean_types:
 }
 
 /// `Lean.LibrarySuggestions.SineQuaNon.triggersOf frequency denyList consts maxTolerance`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf",
+    boxed
+)]
 pub fn triggers_of(
     frequency: Obj,
     deny_list: &TreeSet<Name>,
@@ -109,6 +113,10 @@ pub fn triggers_of(
 }
 
 /// `Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing frequency denyList ci maxTolerance`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing",
+    boxed
+)]
 pub fn trigger_symbols_using(
     m: &mut MetaM<'_>,
     frequency: Obj,
@@ -129,6 +137,10 @@ fn frequency_lookup(
 
 /// `Lean.LibrarySuggestions.SineQuaNon.triggerSymbols ci maxTolerance`: `ci`'s triggers, from the
 /// library's symbol frequencies.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols",
+    boxed
+)]
 pub fn trigger_symbols(
     m: &mut MetaM<'_>,
     ci: &ConstantInfo,
@@ -154,6 +166,10 @@ type TriggerMap = Obj; // `NameMap (List (Name × Float))`
 
 /// `Lean.LibrarySuggestions.SineQuaNon.prepareTriggers maxTolerance`: the theorems each symbol
 /// triggers, by tolerance (equal tolerances: later in `env.constants.map₁`'s order first).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers",
+    boxed
+)]
 pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> {
     use crate::core::rt::core_m::CoreOps as _;
     let consts = super::symbol_frequency::imported_relevant_constants(c)?;
@@ -212,6 +228,10 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
 
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap`: the imported constants' triggers,
 /// computed and cached on first use.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap",
+    boxed
+)]
 pub fn sine_qua_non_trigger_map(c: &mut CoreM<'_>) -> R<TriggerMap> {
     super::symbol_frequency::get_or_compute(
         c,
@@ -235,6 +255,7 @@ fn theorems_of(map: &Obj, trigger: &Name) -> Vec<(Name, f64)> {
 
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems trigger`: the theorems `trigger`
 /// triggers, with their tolerances.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems", boxed)]
 pub fn sine_qua_non_theorems(
     c: &mut CoreM<'_>,
     trigger: &Name,
@@ -250,6 +271,10 @@ pub fn sine_qua_non_theorems(
 
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor decl`: the triggers of `decl`, with its
 /// tolerance under each.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor",
+    boxed
+)]
 pub fn sine_qua_non_triggers_for(
     c: &mut CoreM<'_>,
     decl: &Name,
@@ -272,6 +297,7 @@ pub fn sine_qua_non_triggers_for(
 }
 
 /// `Lean.LibrarySuggestions.SineQuaNon.frequencyScore n frequencyWeight`: `1 + w * log2 (f + 1)`.
+#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore", boxed, red_arg(x0 borrowed, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn frequency_score(m: &mut MetaM<'_>, n: &Name, frequency_weight: f64) -> R<f64> {
     use crate::meta::basic::MetaOps as _;
     let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?;
@@ -339,6 +365,7 @@ fn float_msg(x: f64) -> crate::core::rt::message::MessageData {
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNon names maxSuggestions depthFactor frequencyWeight`:
 /// theorems by priority `depthFactor ^ (trigger depth) * Π tolerances`, triggers expanded from the
 /// accepted theorems' relevant constants.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.SineQuaNon.sineQuaNon", boxed)]
 pub fn sine_qua_non(
     m: &mut MetaM<'_>,
     names: TreeSet<Name>,
@@ -477,6 +504,7 @@ fn go(
 
 /// `Lean.LibrarySuggestions.sineQuaNonSelector depthFactor g config`: Sine Qua Non from the goal's
 /// relevant constants.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.sineQuaNonSelector", boxed)]
 pub fn sine_qua_non_selector(
     m: &mut MetaM<'_>,
     depth_factor: f64,
@@ -496,6 +524,9 @@ pub fn sine_qua_non_selector(
 
 /// `Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean` (the module's local
 /// `Ord (Float × Name)`): by the float, then `Name.cmp`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean"
+)]
 pub fn inst_ord_prod_float_name() -> Obj {
     crate::server::support::closure_fn(2, |a| {
         let key = |o: &Obj| {

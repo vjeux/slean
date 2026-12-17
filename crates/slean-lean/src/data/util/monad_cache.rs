@@ -64,6 +64,7 @@ fn kn(
 // ## The classes' generic definitions
 
 /// `Lean.checkCache a f`: the cached value of `a`, else `f ()` computed and cached.
+#[lean_obj::lean_export("Lean.checkCache", erased = [0, 1, 2])]
 pub fn check_cache(
     inst_cache: MonadCache<Obj, Obj, Obj>,
     inst_monad: Monad<Obj>,
@@ -90,6 +91,7 @@ pub fn check_cache(
 }
 
 /// `Lean.instMonadCacheReaderT`: the cache of `m`, ignoring the reader's context.
+#[lean_obj::lean_export("Lean.instMonadCacheReaderT", erased = [0, 1, 2, 3], red_arg(x4))]
 pub fn inst_monad_cache_reader_t(inst: MonadCache<Obj, Obj, Obj>) -> MonadCache<Obj, Obj, Obj> {
     let (find, cache) = (inst.find_cached_q().clone(), inst.cache().clone());
     MonadCache::mk(
@@ -110,6 +112,7 @@ fn except_t_lift(map: &Obj, x: Obj) -> Obj {
 
 /// `Lean.instMonadCacheExceptTOfMonad`: the cache of `m` lifted (`ExceptT.lift x = Except.ok <$>
 /// x`).
+#[lean_obj::lean_export("Lean.instMonadCacheExceptTOfMonad", erased = [0, 1, 2, 3])]
 pub fn inst_monad_cache_except_t_of_monad(
     inst: MonadCache<Obj, Obj, Obj>,
     inst_monad: Monad<Obj>,
@@ -127,6 +130,7 @@ pub fn inst_monad_cache_except_t_of_monad(
 }
 
 /// `Lean.MonadHashMapCacheAdapter.findCached? a`: `(← getCache).get? a`.
+#[lean_obj::lean_export("Lean.MonadHashMapCacheAdapter.findCached?", erased = [0, 1, 2])]
 pub fn find_cached_q(
     beq: BEq<Obj>,
     hashable: Hashable<Obj>,
@@ -148,6 +152,7 @@ pub fn find_cached_q(
 }
 
 /// `Lean.MonadHashMapCacheAdapter.cache a b`: `modifyCache (·.insert a b)`.
+#[lean_obj::lean_export("Lean.MonadHashMapCacheAdapter.cache", erased = [0, 1, 2])]
 pub fn cache(
     beq: BEq<Obj>,
     hashable: Hashable<Obj>,
@@ -170,6 +175,7 @@ pub fn cache(
 
 /// `Lean.MonadHashMapCacheAdapter.instMonadCacheOfMonad`: `findCached?` and `cache` over the
 /// adapter.
+#[lean_obj::lean_export("Lean.MonadHashMapCacheAdapter.instMonadCacheOfMonad", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn inst_monad_cache_of_monad(
     beq: BEq<Obj>,
     hashable: Hashable<Obj>,
@@ -205,6 +211,7 @@ pub fn inst_monad_cache_of_monad(
 // ## `MonadCacheT` (`StateRefT'`: the methods take the cache's reference last)
 
 /// `Lean.MonadCacheT.instMonadHashMapCacheAdapter`: `get` and `modify` on the reference.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadHashMapCacheAdapter", erased = [0, 1, 2, 3], boxed, red_arg(x7))]
 pub fn monad_cache_t_inst_monad_hash_map_cache_adapter(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -232,6 +239,7 @@ pub fn monad_cache_t_inst_monad_hash_map_cache_adapter(
 }
 
 /// `Lean.MonadCacheT.run x`: `x.run' ∅`.
+#[lean_obj::lean_export("Lean.MonadCacheT.run", erased = [0, 1, 2, 3, 9], boxed)]
 pub fn monad_cache_t_run(
     _stw: STWorld<Obj>,
     beq: &BEq<Obj>,
@@ -250,6 +258,7 @@ pub fn monad_cache_t_run(
 }
 
 /// `map f x r` (`MonadCacheT.instMonad._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_1", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_map(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -268,6 +277,7 @@ pub fn mct_map(
 }
 
 /// `mapConst a x r` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_3", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_map_const(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -286,6 +296,7 @@ pub fn mct_map_const(
 }
 
 /// `pure a r` (`_aux_5`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_5", erased = [0, 1, 2, 3, 8], boxed)]
 pub fn mct_pure(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -303,6 +314,7 @@ fn thunk_at(y: Obj, r: Obj) -> Obj {
 }
 
 /// `seq f y r` (`_aux_7`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_7", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_seq(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -322,6 +334,7 @@ pub fn mct_seq(
 }
 
 /// `seqLeft x y r` (`_aux_9`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_9", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_seq_left(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -341,6 +354,7 @@ pub fn mct_seq_left(
 }
 
 /// `seqRight x y r` (`_aux_11`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_11", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_seq_right(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -360,6 +374,7 @@ pub fn mct_seq_right(
 }
 
 /// `bind x f r` (`_aux_13`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_13", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_bind(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -380,6 +395,7 @@ pub fn mct_bind(
 }
 
 /// `monadLift x r := x` (`MonadCacheT.instMonadLift._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadLift._aux_1", erased = [0, 1, 2, 3, 7], boxed)]
 pub fn mct_lift(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -391,6 +407,7 @@ pub fn mct_lift(
 }
 
 /// `throw e` (`MonadCacheT.instMonadExceptOf._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadExceptOf._aux_1", erased = [0, 1, 2, 3, 7, 9], boxed)]
 pub fn mct_throw(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -403,6 +420,7 @@ pub fn mct_throw(
 }
 
 /// `tryCatch (body r) (fun e => handler e r)` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadExceptOf._aux_3", erased = [0, 1, 2, 3, 7, 9], boxed)]
 pub fn mct_try_catch(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -423,6 +441,7 @@ pub fn mct_try_catch(
 }
 
 /// `liftWith f r := f (fun x => x r)` (`MonadCacheT.instMonadControl._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadControl._aux_1", erased = [0, 1, 2, 3, 7], boxed)]
 pub fn mct_lift_with(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -436,6 +455,7 @@ pub fn mct_lift_with(
 }
 
 /// `restoreM x r := x` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadControl._aux_3", erased = [0, 1, 2, 3, 7], boxed)]
 pub fn mct_restore_m(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -447,6 +467,7 @@ pub fn mct_restore_m(
 }
 
 /// `tryFinally' (x r) (fun a => f a r)` (`MonadCacheT.instMonadFinally._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadFinally._aux_1", erased = [0, 1, 2, 3, 8, 9], boxed)]
 pub fn mct_try_finally(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -467,6 +488,7 @@ pub fn mct_try_finally(
 }
 
 /// `getRef` (`MonadCacheT.instMonadRef._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadRef._aux_1", erased = [0, 1, 2, 3], boxed)]
 pub fn mct_get_ref(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -478,6 +500,7 @@ pub fn mct_get_ref(
 }
 
 /// `withRef ref (x r)` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadRef._aux_3", erased = [0, 1, 2, 3, 8], boxed)]
 pub fn mct_with_ref(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -491,6 +514,7 @@ pub fn mct_with_ref(
 }
 
 /// `failure` (`MonadCacheT.instAlternative._aux_1`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instAlternative._aux_1", erased = [0, 1, 2, 3, 8], boxed)]
 pub fn mct_failure(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -502,6 +526,7 @@ pub fn mct_failure(
 }
 
 /// `orElse (x r) (fun _ => y () r)` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadCacheT.instAlternative._aux_3", erased = [0, 1, 2, 3, 8], boxed)]
 pub fn mct_or_else(
     _stw: STWorld<Obj>,
     _beq: &BEq<Obj>,
@@ -539,6 +564,7 @@ macro_rules! meth {
 }
 
 /// `Lean.MonadCacheT.instMonad`: `StateRefT'`'s `Monad`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn monad_cache_t_inst_monad(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -566,6 +592,7 @@ pub fn monad_cache_t_inst_monad(
 }
 
 /// `Lean.MonadCacheT.instMonadLift`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadLift", erased = [0, 1, 2, 3])]
 pub fn monad_cache_t_inst_monad_lift(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -579,6 +606,7 @@ pub fn monad_cache_t_inst_monad_lift(
 }
 
 /// `Lean.MonadCacheT.instMonadExceptOf`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadExceptOf", erased = [0, 1, 2, 3, 7], red_arg(x4, x5, x6, x8))]
 pub fn monad_cache_t_inst_monad_except_of(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -612,6 +640,7 @@ pub fn monad_cache_t_inst_monad_except_of(
 }
 
 /// `Lean.MonadCacheT.instMonadControl`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadControl", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn monad_cache_t_inst_monad_control(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -629,6 +658,7 @@ pub fn monad_cache_t_inst_monad_control(
 }
 
 /// `Lean.MonadCacheT.instMonadFinally`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadFinally", erased = [0, 1, 2, 3])]
 pub fn monad_cache_t_inst_monad_finally(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -651,6 +681,7 @@ pub fn monad_cache_t_inst_monad_finally(
 }
 
 /// `Lean.MonadCacheT.instMonadRef`.
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadRef", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn monad_cache_t_inst_monad_ref(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -678,6 +709,7 @@ pub fn monad_cache_t_inst_monad_ref(
 
 /// `Lean.MonadCacheT.instAlternative`: `StateRefT'`'s `Alternative`, over `instMonad`'s
 /// applicative.
+#[lean_obj::lean_export("Lean.MonadCacheT.instAlternative", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7, x8))]
 pub fn monad_cache_t_inst_alternative(
     stw: STWorld<Obj>,
     beq: BEq<Obj>,
@@ -712,6 +744,7 @@ pub fn monad_cache_t_inst_alternative(
 // ## `MonadStateCacheT` (`StateT`: the methods take the cache last and return `(a, cache)`)
 
 /// `Lean.MonadStateCacheT.instMonadHashMapCacheAdapter`: `get` and `modify` of `StateT`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadHashMapCacheAdapter", erased = [0, 1, 2], boxed, red_arg(x5))]
 pub fn monad_state_cache_t_inst_monad_hash_map_cache_adapter(
     _beq: &BEq<Obj>,
     _hashable: &Hashable<Obj>,
@@ -733,6 +766,7 @@ pub fn monad_state_cache_t_inst_monad_hash_map_cache_adapter(
 }
 
 /// `Lean.MonadStateCacheT.run x`: `x.run' ∅`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.run", erased = [0, 1, 2, 6], boxed)]
 pub fn monad_state_cache_t_run(
     beq: &BEq<Obj>,
     hashable: &Hashable<Obj>,
@@ -760,6 +794,7 @@ fn run_bind(
 }
 
 /// `map f x s := do let (a, s) ← x s; pure (f a, s)` (`MonadStateCacheT.instMonad._aux_1`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_1", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_map(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -775,6 +810,7 @@ pub fn msct_map(
 }
 
 /// `mapConst b x s` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_3", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_map_const(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -790,11 +826,13 @@ pub fn msct_map_const(
 }
 
 /// `pure a s := pure (a, s)` (`_aux_5`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_5", erased = [0, 1, 2, 6], boxed)]
 pub fn msct_pure(_beq: &BEq<Obj>, _h: &Hashable<Obj>, inst: Monad<Obj>, a: Obj, s: Cache) -> Obj {
     Dict::new(&inst).pure(pair(a, s.into_obj()))
 }
 
 /// `seq f y s` (`_aux_7`): `f`, then `y ()`, then the function applied.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_7", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_seq(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -813,6 +851,7 @@ pub fn msct_seq(
 }
 
 /// `seqLeft x y s` (`_aux_9`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_9", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_seq_left(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -831,6 +870,7 @@ pub fn msct_seq_left(
 }
 
 /// `seqRight x y s` (`_aux_11`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_11", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_seq_right(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -846,6 +886,7 @@ pub fn msct_seq_right(
 }
 
 /// `bind x f s := do let (a, s) ← x s; f a s` (`_aux_13`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_13", erased = [0, 1, 2, 6, 7], boxed)]
 pub fn msct_bind(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -868,11 +909,13 @@ fn st_lift(d: &Dict, x: Obj, s: Obj) -> Obj {
 }
 
 /// `monadLift x s` (`MonadStateCacheT.instMonadLift._aux_1`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadLift._aux_1", erased = [0, 1, 2, 6], boxed)]
 pub fn msct_lift(_beq: &BEq<Obj>, _h: &Hashable<Obj>, inst: Monad<Obj>, x: Obj, s: Cache) -> Obj {
     st_lift(&Dict::new(&inst), x, s.into_obj())
 }
 
 /// `throw e s := StateT.lift (throw e) s` (`MonadStateCacheT.instMonadExceptOf._aux_1`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadExceptOf._aux_1", erased = [0, 1, 2, 6, 8], boxed)]
 pub fn msct_throw(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -889,6 +932,7 @@ pub fn msct_throw(
 }
 
 /// `tryCatch (body s) (fun e => handler e s)` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadExceptOf._aux_3", erased = [0, 1, 2, 5, 7], boxed)]
 pub fn msct_try_catch(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -906,6 +950,7 @@ pub fn msct_try_catch(
 
 /// `liftWith f s := do let s ← get; liftM (f fun x => x.run s)`
 /// (`MonadStateCacheT.instMonadControl._aux_1`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadControl._aux_1", erased = [0, 1, 2, 6], boxed)]
 pub fn msct_lift_with(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -919,6 +964,7 @@ pub fn msct_lift_with(
 }
 
 /// `restoreM x _ := do let (a, s) ← liftM x; set s; pure a` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadControl._aux_3", erased = [0, 1, 2, 6], boxed)]
 pub fn msct_restore_m(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -934,6 +980,7 @@ pub fn msct_restore_m(
 
 /// `tryFinally' x h s` (`MonadStateCacheT.instMonadFinally._aux_1`): the finalizer gets the
 /// result and the state reached, or `none` and the initial state.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadFinally._aux_1", erased = [0, 1, 2, 7, 8], boxed)]
 pub fn msct_try_finally(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -961,6 +1008,7 @@ pub fn msct_try_finally(
 }
 
 /// `getRef s := StateT.lift getRef s` (`MonadStateCacheT.instMonadRef._aux_1`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadRef._aux_1", erased = [0, 1, 2], boxed)]
 pub fn msct_get_ref(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -972,6 +1020,7 @@ pub fn msct_get_ref(
 }
 
 /// `withRef ref (x s)` (`_aux_3`).
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadRef._aux_3", erased = [0, 1, 2, 6], boxed)]
 pub fn msct_with_ref(
     _beq: &BEq<Obj>,
     _h: &Hashable<Obj>,
@@ -984,6 +1033,7 @@ pub fn msct_with_ref(
 }
 
 /// `Lean.MonadStateCacheT.instMonad`: `StateT`'s `Monad`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn monad_state_cache_t_inst_monad(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1010,6 +1060,7 @@ pub fn monad_state_cache_t_inst_monad(
 }
 
 /// `Lean.MonadStateCacheT.instMonadLift`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadLift", erased = [0, 1, 2])]
 pub fn monad_state_cache_t_inst_monad_lift(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1029,6 +1080,7 @@ pub fn monad_state_cache_t_inst_monad_lift(
 }
 
 /// `Lean.MonadStateCacheT.instMonadExceptOf`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadExceptOf", erased = [0, 1, 2, 6], red_arg(x3, x4, x5, x7))]
 pub fn monad_state_cache_t_inst_monad_except_of(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1061,6 +1113,7 @@ pub fn monad_state_cache_t_inst_monad_except_of(
 }
 
 /// `Lean.MonadStateCacheT.instMonadControl`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadControl", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn monad_state_cache_t_inst_monad_control(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1090,6 +1143,7 @@ pub fn monad_state_cache_t_inst_monad_control(
 }
 
 /// `Lean.MonadStateCacheT.instMonadFinally`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadFinally", erased = [0, 1, 2])]
 pub fn monad_state_cache_t_inst_monad_finally(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1112,6 +1166,7 @@ pub fn monad_state_cache_t_inst_monad_finally(
 }
 
 /// `Lean.MonadStateCacheT.instMonadRef`.
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadRef", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn monad_state_cache_t_inst_monad_ref(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
@@ -1165,12 +1220,15 @@ fn rf(r: &Obj) -> &CacheRef {
     Ref::cast_ref(r)
 }
 
+#[lean_obj::lean_export("Lean.checkCache._redArg")]
 pub fn check_cache_red_arg(inst: Obj, m: Obj, a: Obj, f: Obj) -> Obj {
     check_cache(Value::from_obj(inst), Value::from_obj(m), a, f)
 }
+#[lean_obj::lean_export("Lean.instMonadCacheExceptTOfMonad._redArg")]
 pub fn inst_monad_cache_except_t_of_monad_red_arg(inst: Obj, m: Obj) -> Obj {
     inst_monad_cache_except_t_of_monad(Value::from_obj(inst), Value::from_obj(m)).into_obj()
 }
+#[lean_obj::lean_export("Lean.MonadHashMapCacheAdapter.findCached?._redArg")]
 pub fn find_cached_q_red_arg(beq: Obj, h: Obj, m: Obj, inst: Obj, a: Obj) -> Obj {
     find_cached_q(
         Value::from_obj(beq),
@@ -1180,6 +1238,7 @@ pub fn find_cached_q_red_arg(beq: Obj, h: Obj, m: Obj, inst: Obj, a: Obj) -> Obj
         a,
     )
 }
+#[lean_obj::lean_export("Lean.MonadHashMapCacheAdapter.cache._redArg")]
 pub fn cache_red_arg(beq: Obj, h: Obj, inst: Obj, a: Obj, b: Obj) -> Obj {
     cache(
         Value::from_obj(beq),
@@ -1189,33 +1248,43 @@ pub fn cache_red_arg(beq: Obj, h: Obj, inst: Obj, a: Obj, b: Obj) -> Obj {
         b,
     )
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_1._redArg", boxed)]
 pub fn mct_map_red_arg(m: Obj, f: Obj, x: Obj, r: &Obj) -> Obj {
     mct_map(stw0(), &beq0(), &h0(), Value::from_obj(m), f, x, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_3._redArg", boxed)]
 pub fn mct_map_const_red_arg(m: Obj, a: Obj, x: Obj, r: &Obj) -> Obj {
     mct_map_const(stw0(), &beq0(), &h0(), Value::from_obj(m), a, x, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_5._redArg")]
 pub fn mct_pure_red_arg(m: Obj, a: Obj) -> Obj {
     cl(Monad::<Obj>::cast_ref(&m).to_applicative().to_pure().pure()).apply2(e(), a)
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_7._redArg", boxed)]
 pub fn mct_seq_red_arg(m: Obj, f: Obj, y: Obj, r: &Obj) -> Obj {
     mct_seq(stw0(), &beq0(), &h0(), Value::from_obj(m), f, y, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_9._redArg", boxed)]
 pub fn mct_seq_left_red_arg(m: Obj, x: Obj, y: Obj, r: &Obj) -> Obj {
     mct_seq_left(stw0(), &beq0(), &h0(), Value::from_obj(m), x, y, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_11._redArg", boxed)]
 pub fn mct_seq_right_red_arg(m: Obj, x: Obj, y: Obj, r: &Obj) -> Obj {
     mct_seq_right(stw0(), &beq0(), &h0(), Value::from_obj(m), x, y, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonad._aux_13._redArg", boxed)]
 pub fn mct_bind_red_arg(m: Obj, x: Obj, f: Obj, r: &Obj) -> Obj {
     mct_bind(stw0(), &beq0(), &h0(), Value::from_obj(m), x, f, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadLift._aux_1._redArg", boxed)]
 pub fn mct_lift_red_arg(x: &Obj) -> Obj {
     x.clone()
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadExceptOf._aux_1._redArg")]
 pub fn mct_throw_red_arg(inst: Obj, ex: Obj) -> Obj {
     cl(MonadExceptOf::<Obj>::cast_ref(&inst).throw()).apply2(e(), ex)
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadExceptOf._aux_3._redArg", boxed)]
 pub fn mct_try_catch_red_arg(inst: Obj, body: Obj, handler: Obj, r: &Obj) -> Obj {
     mct_try_catch(
         stw0(),
@@ -1227,18 +1296,23 @@ pub fn mct_try_catch_red_arg(inst: Obj, body: Obj, handler: Obj, r: &Obj) -> Obj
         rf(r),
     )
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadControl._aux_1._redArg", boxed)]
 pub fn mct_lift_with_red_arg(f: Obj, r: &Obj) -> Obj {
     mct_lift_with(stw0(), &beq0(), &h0(), f, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadControl._aux_3._redArg", boxed)]
 pub fn mct_restore_m_red_arg(x: &Obj) -> Obj {
     x.clone()
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadFinally._aux_1._redArg", boxed)]
 pub fn mct_try_finally_red_arg(inst: Obj, x: Obj, f: Obj, r: &Obj) -> Obj {
     mct_try_finally(stw0(), &beq0(), &h0(), Value::from_obj(inst), x, f, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadRef._aux_1._redArg", boxed)]
 pub fn mct_get_ref_red_arg(inst: &Obj) -> Obj {
     MonadRef::<Obj>::cast_ref(inst).get_ref().clone()
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadRef._aux_3._redArg", boxed)]
 pub fn mct_with_ref_red_arg(inst: Obj, r0: Obj, x: Obj, r: &Obj) -> Obj {
     mct_with_ref(
         stw0(),
@@ -1250,12 +1324,15 @@ pub fn mct_with_ref_red_arg(inst: Obj, r0: Obj, x: Obj, r: &Obj) -> Obj {
         rf(r),
     )
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instAlternative._aux_1._redArg")]
 pub fn mct_failure_red_arg(inst: Obj) -> Obj {
     cl(Alternative::<Obj>::cast_ref(&inst).failure()).apply1(e())
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instAlternative._aux_3._redArg", boxed)]
 pub fn mct_or_else_red_arg(inst: Obj, x: Obj, y: Obj, r: &Obj) -> Obj {
     mct_or_else(stw0(), &beq0(), &h0(), Value::from_obj(inst), x, y, rf(r))
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadFinally._redArg")]
 pub fn monad_cache_t_inst_monad_finally_red_arg(stw: Obj, beq: Obj, h: Obj, inst: Obj) -> Obj {
     monad_cache_t_inst_monad_finally(
         Value::from_obj(stw),
@@ -1265,6 +1342,7 @@ pub fn monad_cache_t_inst_monad_finally_red_arg(stw: Obj, beq: Obj, h: Obj, inst
     )
     .into_obj()
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.instMonadLift._redArg")]
 pub fn monad_cache_t_inst_monad_lift_red_arg(stw: Obj, beq: Obj, h: Obj) -> Obj {
     monad_cache_t_inst_monad_lift(
         Value::from_obj(stw),
@@ -1273,6 +1351,7 @@ pub fn monad_cache_t_inst_monad_lift_red_arg(stw: Obj, beq: Obj, h: Obj) -> Obj 
     )
     .into_obj()
 }
+#[lean_obj::lean_export("Lean.MonadCacheT.run._redArg")]
 pub fn monad_cache_t_run_red_arg(lift: Obj, m: Obj, x: Obj) -> Obj {
     slean_init::system::init::control::state_ref::run_prime(
         Value::from_obj(m),
@@ -1281,30 +1360,39 @@ pub fn monad_cache_t_run_red_arg(lift: Obj, m: Obj, x: Obj) -> Obj {
         ::lean_obj::retype(empty_cache()),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_1._redArg")]
 pub fn msct_map_red_arg(m: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
     msct_map(&beq0(), &h0(), Value::from_obj(m), f, x, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_3._redArg")]
 pub fn msct_map_const_red_arg(m: Obj, b: Obj, x: Obj, s: Obj) -> Obj {
     msct_map_const(&beq0(), &h0(), Value::from_obj(m), b, x, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_5._redArg")]
 pub fn msct_pure_red_arg(m: Obj, a: Obj, s: Obj) -> Obj {
     msct_pure(&beq0(), &h0(), Value::from_obj(m), a, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_7._redArg")]
 pub fn msct_seq_red_arg(m: Obj, f: Obj, y: Obj, s: Obj) -> Obj {
     msct_seq(&beq0(), &h0(), Value::from_obj(m), f, y, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_9._redArg")]
 pub fn msct_seq_left_red_arg(m: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     msct_seq_left(&beq0(), &h0(), Value::from_obj(m), x, y, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_11._redArg")]
 pub fn msct_seq_right_red_arg(m: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     msct_seq_right(&beq0(), &h0(), Value::from_obj(m), x, y, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonad._aux_13._redArg")]
 pub fn msct_bind_red_arg(m: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
     msct_bind(&beq0(), &h0(), Value::from_obj(m), x, f, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadLift._aux_1._redArg")]
 pub fn msct_lift_red_arg(m: Obj, x: Obj, s: Obj) -> Obj {
     msct_lift(&beq0(), &h0(), Value::from_obj(m), x, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadExceptOf._aux_1._redArg")]
 pub fn msct_throw_red_arg(m: Obj, inst: Obj, ex: Obj, s: Obj) -> Obj {
     msct_throw(
         &beq0(),
@@ -1315,6 +1403,7 @@ pub fn msct_throw_red_arg(m: Obj, inst: Obj, ex: Obj, s: Obj) -> Obj {
         Cache::from_obj(s),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadExceptOf._aux_3._redArg")]
 pub fn msct_try_catch_red_arg(inst: Obj, body: Obj, handler: Obj, s: Obj) -> Obj {
     msct_try_catch(
         &beq0(),
@@ -1325,12 +1414,15 @@ pub fn msct_try_catch_red_arg(inst: Obj, body: Obj, handler: Obj, s: Obj) -> Obj
         Cache::from_obj(s),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadControl._aux_1._redArg")]
 pub fn msct_lift_with_red_arg(m: Obj, f: Obj, s: Obj) -> Obj {
     msct_lift_with(&beq0(), &h0(), Value::from_obj(m), f, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadControl._aux_3._redArg")]
 pub fn msct_restore_m_red_arg(m: Obj, x: Obj, s: Obj) -> Obj {
     msct_restore_m(&beq0(), &h0(), Value::from_obj(m), x, Cache::from_obj(s))
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadFinally._aux_1._redArg")]
 pub fn msct_try_finally_red_arg(m: Obj, inst: Obj, x: Obj, h: Obj, s: Obj) -> Obj {
     msct_try_finally(
         &beq0(),
@@ -1342,6 +1434,7 @@ pub fn msct_try_finally_red_arg(m: Obj, inst: Obj, x: Obj, h: Obj, s: Obj) -> Ob
         Cache::from_obj(s),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadRef._aux_1._redArg")]
 pub fn msct_get_ref_red_arg(m: Obj, inst: Obj, s: Obj) -> Obj {
     msct_get_ref(
         &beq0(),
@@ -1351,6 +1444,7 @@ pub fn msct_get_ref_red_arg(m: Obj, inst: Obj, s: Obj) -> Obj {
         Cache::from_obj(s),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadRef._aux_3._redArg")]
 pub fn msct_with_ref_red_arg(inst: Obj, r0: Obj, x: Obj, s: Obj) -> Obj {
     msct_with_ref(
         &beq0(),
@@ -1361,6 +1455,7 @@ pub fn msct_with_ref_red_arg(inst: Obj, r0: Obj, x: Obj, s: Obj) -> Obj {
         Cache::from_obj(s),
     )
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadFinally._redArg")]
 pub fn monad_state_cache_t_inst_monad_finally_red_arg(beq: Obj, h: Obj, m: Obj, inst: Obj) -> Obj {
     monad_state_cache_t_inst_monad_finally(
         Value::from_obj(beq),
@@ -1370,6 +1465,7 @@ pub fn monad_state_cache_t_inst_monad_finally_red_arg(beq: Obj, h: Obj, m: Obj, 
     )
     .into_obj()
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.instMonadLift._redArg")]
 pub fn monad_state_cache_t_inst_monad_lift_red_arg(beq: Obj, h: Obj, m: Obj) -> Obj {
     monad_state_cache_t_inst_monad_lift(
         Value::from_obj(beq),
@@ -1378,6 +1474,7 @@ pub fn monad_state_cache_t_inst_monad_lift_red_arg(beq: Obj, h: Obj, m: Obj) -> 
     )
     .into_obj()
 }
+#[lean_obj::lean_export("Lean.MonadStateCacheT.run._redArg")]
 pub fn monad_state_cache_t_run_red_arg(m: Obj, x: Obj) -> Obj {
     use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _};
     slean_init::system::init::control::state::run_prime(

@@ -457,6 +457,7 @@ pub mod entries {
     use super::*;
 
     /// `elabMacroRulesAux`.
+    #[lean_obj::lean_export("Lean.Elab.Command.elabMacroRulesAux", boxed)]
     pub fn elab_macro_rules_aux(
         m: &mut CommandM<'_>,
         doc: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -475,6 +476,11 @@ pub mod entries {
         super::elab_macro_rules_aux(m, doc, attrs, attr_kind.raw(), tk, &k, &alts)
     }
     /// `elabMacroRules._lam_1` (the expander).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.elabMacroRules._lam_1",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_1(m: &mut CommandM<'_>, stx: Obj) -> R<Obj> {
         super::expand_macro_rules(m, &Syntax::from_obj(stx)).map(Value::into_obj)
     }
@@ -488,6 +494,7 @@ pub mod entries {
         range = "50:38-68:32",
         selection = "50:42-50:56"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabMacroRules", boxed)]
     pub fn elab_macro_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let stx2 = super::expand_macro_rules(m, &stx)?;
         let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(

@@ -13,20 +13,28 @@ lean_obj::import! {
     pap fn lean_inst_repr_metavar_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprMetavarKind_repr___boxed" / 2;
 }
 /// `Lean.instReprMetavarKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprMetavarKind")]
 pub fn lean_inst_repr_metavar_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::metavar_context::MetavarKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_metavar_kind_closure()))
 }
 /// `Lean.instInhabitedSynthNormMemoSlot.default`.
+#[lean_obj::lean_export("Lean.instInhabitedSynthNormMemoSlot.default")]
 pub fn lean_inst_inhabited_synth_norm_memo_slot_default() -> lean_types::lean::metavar_context::SynthNormMemoSlot {
     <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedSynthNormMemoSlot`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedSynthNormMemoSlot")]
 pub fn lean_inst_inhabited_synth_norm_memo_slot() -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::SynthNormMemoSlot> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::SynthNormMemoSlot>>::mk(
         <lean_types::lean::metavar_context::SynthNormMemoSlot as Inhabited>::default_value())
 }
 /// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim",
+    boxed,
+    types(x0 = "&lean_obj::LArray<lean_types::lean::expr::Expr>", x1 = "lean_types::lean::expr::Expr", x2 = "&lean_types::lean::metavar_context::MkBindingContext", x3 = "lean_types::lean::metavar_context::MkBindingState")
+)]
 pub fn _private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value, A4: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: &A3, x_4: A4) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -230,6 +238,11 @@ pub fn _private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim<A1: 
         0, [x_2.clone(), x_4.clone()], 0).finish(); x_145 } }
 }
 /// `Lean.Expr.withAppAux._at_._private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Expr.withAppAux._at_._private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim.spec_1",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "lean_obj::Obj")
+)]
 pub fn lean_expr_with_app_aux_at_private_lean_metavar_context_0_lean_metavar_context_mk_binding_elim_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1,
         x_2: A2, x_3: A3, x_4: A4, x_5: &A5, x_6: A6) -> lean_obj::Obj {

@@ -77,16 +77,19 @@ pub fn try_catch(d: &mut DSimpM<'_>, f: &Obj, e: Expr) -> Res<DResult> {
 // ----- entries (the compiled signatures' argument forms)
 
 /// `DSimproc.andThen f g e₁`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.andThen", boxed)]
 pub fn entry_and_then(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
     and_then(d, &f, &g, e1)
 }
 
 /// `DSimproc.orElse f g e₁`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.orElse", boxed)]
 pub fn entry_or_else(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
     or_else(d, &f, &g, e1)
 }
 
 /// `DSimproc.tryCatch f e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.tryCatch", boxed)]
 pub fn entry_try_catch(d: &mut DSimpM<'_>, f: Obj, e: Expr) -> Res<DResult> {
     try_catch(d, &f, e)
 }
@@ -100,11 +103,21 @@ fn force(g: &Obj) -> Obj {
 }
 
 /// `instAndThenDSimproc._lam_0 f g e`: `DSimproc.andThen f (g ()) e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.DSimp.instAndThenDSimproc._lam_0",
+    via = "Lean.Meta.Sym.DSimp.DSimpM",
+    boxed
+)]
 pub fn entry_inst_and_then_lam_0(d: &mut DSimpM<'_>, f: Obj, g: Obj, e: Obj) -> Res<Obj> {
     Ok(and_then(d, &f, &force(&g), Expr::from_obj(e))?.into_obj())
 }
 
 /// `instOrElseDSimproc._lam_0 f g e`: `DSimproc.orElse f (g ()) e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.DSimp.instOrElseDSimproc._lam_0",
+    via = "Lean.Meta.Sym.DSimp.DSimpM",
+    boxed
+)]
 pub fn entry_inst_or_else_lam_0(d: &mut DSimpM<'_>, f: Obj, g: Obj, e: Obj) -> Res<Obj> {
     Ok(or_else(d, &f, &force(&g), Expr::from_obj(e))?.into_obj())
 }
@@ -115,11 +128,13 @@ lean_obj::import! {
 }
 
 /// `instAndThenDSimproc`: `AndThen.mk` of its lambda (a one-field structure, the closure itself).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instAndThenDSimproc")]
 pub fn inst_and_then_dsimproc() -> Obj {
     inst_and_then_pap().into_obj()
 }
 
 /// `instOrElseDSimproc`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instOrElseDSimproc")]
 pub fn inst_or_else_dsimproc() -> Obj {
     inst_or_else_pap().into_obj()
 }

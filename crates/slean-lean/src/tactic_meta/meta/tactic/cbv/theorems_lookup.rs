@@ -143,16 +143,22 @@ pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: &Name) -> MetaResult<
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Sym.Simp.Theorems.insertMany",
+        boxed
+    )]
     pub fn theorems_insert_many(thms: Theorems, to_insert: &LArray<Theorem>) -> Theorems {
         let ts: Vec<Theorem> = to_insert.iter().cloned().collect();
         super::theorems_insert_many(thms, &ts)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getEqnTheorems", boxed)]
     pub fn get_eqn_theorems(m: &mut MetaM<'_>, fn_name: Name) -> MetaResult<Theorems> {
         crate::tactic_meta::init_ports();
         super::get_eqn_theorems(m, &fn_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getUnfoldTheorem", boxed)]
     pub fn get_unfold_theorem(
         m: &mut MetaM<'_>,
         fn_name: Name,
@@ -161,6 +167,7 @@ pub mod exports {
         super::get_unfold_theorem(m, &fn_name).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getMatchTheorems", boxed)]
     pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: Name) -> MetaResult<Theorems> {
         crate::tactic_meta::init_ports();
         super::get_match_theorems(m, &matcher_name)

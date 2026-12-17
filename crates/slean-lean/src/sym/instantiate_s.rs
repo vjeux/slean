@@ -419,6 +419,7 @@ pub fn beta_s(s: &mut SymM<'_>, f: &Expr, args: &LArray<Expr>) -> Res<Expr> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `instantiateRevRangeS e beginIdx endIdx subst` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevRangeS", boxed)]
 pub fn entry_instantiate_rev_range_s(
     s: &mut SymM<'_>,
     e: Expr,
@@ -430,31 +431,40 @@ pub fn entry_instantiate_rev_range_s(
 }
 
 /// `instantiateRevS e subst` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevS", boxed)]
 pub fn entry_instantiate_rev_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
     instantiate_rev_s(s, &e, &subst)
 }
 
 /// `instantiateS e subst` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateS", boxed)]
 pub fn entry_instantiate_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
     instantiate_s(s, &e, &subst)
 }
 
 /// `instantiateRevBetaS e subst` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevBetaS", boxed)]
 pub fn entry_instantiate_rev_beta_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
     instantiate_rev_beta_s(s, &e, &subst)
 }
 
 /// `betaRevS f revArgs` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.betaRevS", boxed)]
 pub fn entry_beta_rev_s(s: &mut SymM<'_>, f: Expr, rev_args: LArray<Expr>) -> Res<Expr> {
     beta_rev_s(s, &f, &rev_args)
 }
 
 /// `betaS f args` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.betaS", boxed)]
 pub fn entry_beta_s(s: &mut SymM<'_>, f: Expr, args: LArray<Expr>) -> Res<Expr> {
     beta_s(s, &f, &args)
 }
 
 /// `instantiateRangeS' e beginIdx endIdx subst` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRangeS'",
+    boxed
+)]
 pub fn entry_instantiate_range_s_prime(
     e: Expr,
     begin_idx: &Nat,
@@ -470,6 +480,10 @@ pub fn entry_instantiate_range_s_prime(
 }
 
 /// `instantiateS' e subst` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateS'",
+    boxed
+)]
 pub fn entry_instantiate_s_prime(
     e: Expr,
     subst: &LArray<Expr>,
@@ -481,6 +495,7 @@ pub fn entry_instantiate_s_prime(
 }
 
 /// `betaRevS' f revArgs` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.betaRevS'", boxed)]
 pub fn entry_beta_rev_s_prime(
     f: Expr,
     rev_args: &LArray<Expr>,
@@ -492,6 +507,10 @@ pub fn entry_beta_rev_s_prime(
 }
 
 /// `instantiateRevBetaS' e subst` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'",
+    boxed
+)]
 pub fn entry_instantiate_rev_beta_s_prime(
     e: Expr,
     subst: &LArray<Expr>,

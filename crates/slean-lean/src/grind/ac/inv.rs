@@ -174,41 +174,70 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `checkVars`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars",
+    boxed
+)]
 pub fn entry_check_vars(m: &mut ACM<'_>) -> Res<()> {
     check_vars(m)
 }
 
 /// `checkSeq`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkSeq",
+    boxed
+)]
 pub fn entry_check_seq(m: &mut ACM<'_>, s: &Seq, simplified: bool) -> Res<()> {
     check_seq(m, s, simplified)
 }
 
 /// `checkLhsRhs`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkLhsRhs",
+    boxed
+)]
 pub fn entry_check_lhs_rhs(m: &mut ACM<'_>, lhs: &Seq, rhs: &Seq, simplified: bool) -> Res<()> {
     check_lhs_rhs(m, lhs, rhs, simplified)
 }
 
 /// `checkBasis`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis",
+    boxed
+)]
 pub fn entry_check_basis(m: &mut ACM<'_>) -> Res<()> {
     check_basis(m)
 }
 
 /// `checkQueue`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkQueue",
+    boxed
+)]
 pub fn entry_check_queue(m: &mut ACM<'_>) -> Res<()> {
     check_queue(m)
 }
 
 /// `checkDiseqs`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkDiseqs",
+    boxed
+)]
 pub fn entry_check_diseqs(m: &mut ACM<'_>) -> Res<()> {
     check_diseqs(m)
 }
 
 /// `checkStructInvs`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkStructInvs",
+    boxed
+)]
 pub fn entry_check_struct_invs(m: &mut ACM<'_>) -> Res<()> {
     check_struct_invs(m)
 }
 
 /// `checkInvariants`' C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkInvariants", boxed)]
 pub fn entry_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     check_invariants(g)
 }

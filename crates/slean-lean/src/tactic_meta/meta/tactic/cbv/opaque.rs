@@ -36,11 +36,13 @@ pub fn is_cbv_opaque(c: &mut CoreM<'_>, name: &Name) -> CoreResult<bool> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvOpaque", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn cbv_opaque(c: &mut CoreM<'_>) -> CoreResult<HashSet<Name>> {
         crate::tactic_meta::init_ports();
         super::cbv_opaque(c)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isCbvOpaque", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_cbv_opaque(c: &mut CoreM<'_>, name: &Name) -> CoreResult<bool> {
         crate::tactic_meta::init_ports();
         super::is_cbv_opaque(c, name)

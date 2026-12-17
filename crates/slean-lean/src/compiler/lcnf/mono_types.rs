@@ -185,16 +185,21 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
 }
 
 /// `Lean.Compiler.LCNF.toMonoType`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toMonoType", boxed)]
 pub fn to_mono_type_entry(m: &mut CoreM<'_>, ty: Expr) -> Res<Expr> {
     to_mono_type(m, &ty)
 }
 
 /// `Lean.Compiler.LCNF.getParamTypes type`: the binder types of `type`'s leading `forallE`s.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getParamTypes")]
 pub fn get_param_types_entry(ty: Expr) -> LArray<Expr> {
     LArray::from_vec(get_param_types(&ty))
 }
 
 /// `getParamTypes.go type r`: `r` with the binder types of `type`'s leading `forallE`s pushed.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.getParamTypes.go"
+)]
 pub fn get_param_types_go(ty: Expr, r: LArray<Expr>) -> LArray<Expr> {
     let mut v: Vec<Expr> = r.iter().cloned().collect();
     v.extend(get_param_types(&ty));
@@ -202,6 +207,10 @@ pub fn get_param_types_go(ty: Expr, r: LArray<Expr>) -> LArray<Expr> {
 }
 
 /// `toMonoType.visitApp f args`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.toMonoType.visitApp",
+    boxed
+)]
 pub fn to_mono_type_visit_app(m: &mut CoreM<'_>, f: Expr, args: LArray<Expr>) -> Res<Expr> {
     let args: Vec<Expr> = args.iter().cloned().collect();
     visit_app(m, &f, &args)
@@ -214,6 +223,7 @@ lean_obj::global! {
 
 /// `hasTrivialStructure? declName` (lines 33–34): `Irrelevant.hasTrivialStructure?` over the
 /// persisted `trivialStructureInfoExt`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.hasTrivialStructure?", boxed)]
 pub fn has_trivial_structure_q(
     m: &mut CoreM<'_>,
     decl_name: Name,
@@ -227,6 +237,7 @@ pub fn has_trivial_structure_q(
 /// `setHasTrivialStructure? declName` (lines 21–23): `Irrelevant.setHasTrivialStructure?` over
 /// `trivialStructureInfoExt`, a type being trivial when it is a proposition or a type former
 /// type (the closure of [`set_has_trivial_structure_q_lam_0`], as the compiled code passes it).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setHasTrivialStructure?", boxed)]
 pub fn set_has_trivial_structure_q(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     lean_obj::import! {
         pap fn trivial_type() -> lean_obj::closure::Closure =
@@ -244,6 +255,11 @@ pub fn set_has_trivial_structure_q(m: &mut CoreM<'_>, decl_name: Name) -> Res<()
 }
 
 /// `setHasTrivialStructure?._lam_0 type`: `Meta.isProp type <||> Meta.isTypeFormerType type`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.setHasTrivialStructure?._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn set_has_trivial_structure_q_lam_0(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: lean_obj::Obj,
@@ -299,6 +315,7 @@ fn mono_type_find_q(
 
 /// `setOtherDeclMonoType declName` (lines 100–102): the mono type persisted unless the
 /// extension has it.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setOtherDeclMonoType", boxed)]
 pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     use crate::core::rt::core_m::CoreOps as _;
     if mono_type_find_q(m.env(), &decl_name).get().is_some() {
@@ -316,6 +333,7 @@ pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
 /// type or constructor is an error (`compileDecls` computes theirs eagerly) and anything else
 /// gets its mono type computed and cached for this module (`monoTypeExt.modifyState` through the
 /// extension's `addEntryFn`, no entry exported).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclMonoType", boxed)]
 pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_obj::Value as _;

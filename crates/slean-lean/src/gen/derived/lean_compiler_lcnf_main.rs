@@ -9,10 +9,16 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instBEqPostponedCompileDecls`, from its IR.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqPostponedCompileDecls")]
 pub fn lean_compiler_lcnf_inst_beq_postponed_compile_decls() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTBEQPOSTPONEDCOMPILEDECLS.get().clone()
 }
 /// `Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq",
+    boxed,
+    types(x0 = "lean_types::lean::compiler::lcnf::main::PostponedCompileDecls", x1 = "lean_types::lean::compiler::lcnf::main::PostponedCompileDecls")
+)]
 pub fn lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -59,6 +65,11 @@ pub fn lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq<A1: lean_obj::Val
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Array.isEqvAux._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_0._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_0_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -88,6 +99,11 @@ pub fn array_is_eqv_aux_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_b
         "a constructor the case lists") }
 }
 /// `Std.DTreeMap.Internal.Impl.forInStep._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_5._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.forInStep._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_5._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj", x5 = "lean_obj::Obj")
+)]
 pub fn std_dtree_map_internal_impl_for_in_step_at_std_dtree_map_internal_impl_const_beq_at_std_dtree_map_const_beq_at_std_tree_map_beq_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_1_spec_1_spec_2_spec_5_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1,
         x_2: &A2, x_3: A3, x_4: A4, x_5: A5, x_6: A6) -> lean_obj::Obj {
@@ -154,6 +170,10 @@ pub fn std_dtree_map_internal_impl_for_in_step_at_std_dtree_map_internal_impl_co
         x_32) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DTreeMap.Internal.Impl.Const.get?._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_3._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.Const.get?._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_3._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn std_dtree_map_internal_impl_const_get_at_std_dtree_map_internal_impl_const_beq_at_std_dtree_map_const_beq_at_std_tree_map_beq_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_1_spec_1_spec_2_spec_3_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

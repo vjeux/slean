@@ -131,6 +131,7 @@ pub fn propagate_nat_bin_op(
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:59",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatAnd", boxed)]
 pub fn propagate_nat_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_AND.get(), NAT_AND_CONGR.get(), |a, b| a.land(b), e)
 }
@@ -142,6 +143,7 @@ pub fn propagate_nat_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:60",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatOr", boxed)]
 pub fn propagate_nat_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_OR.get(), NAT_OR_CONGR.get(), |a, b| a.lor(b), e)
 }
@@ -153,6 +155,7 @@ pub fn propagate_nat_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:61",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatXOr", boxed)]
 pub fn propagate_nat_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_XOR.get(), NAT_XOR_CONGR.get(), |a, b| a.lxor(b), e)
 }
@@ -164,6 +167,7 @@ pub fn propagate_nat_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:62",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatShiftLeft", boxed)]
 pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(
         g,
@@ -181,6 +185,7 @@ pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:64",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatShiftRight", boxed)]
 pub fn propagate_nat_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(
         g,
@@ -193,6 +198,10 @@ pub fn propagate_nat_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 
 /// `isSupportedSemiringQuick type` (private): a type with a solver of its own (`supportedSemiring`,
 /// whose list names `Int64` twice and not `UInt64`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isSupportedSemiringQuick",
+    boxed
+)]
 pub fn is_supported_semiring_quick(ty: &Expr) -> bool {
     let ExprView::Const { decl_name, .. } = app_fn(ty).view() else {
         return false;
@@ -265,6 +274,7 @@ pub fn is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:113",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateMul", boxed)]
 pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (f, a6) = spine(&e);
     let Some([a1, a2, a3, _, a, b]) = app_of(&f, &a6, H_MUL.get(), 6) else {
@@ -328,16 +338,25 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `isUnsupportedSemiring?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isUnsupportedSemiring?",
+    boxed
+)]
 pub fn entry_is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Expr>> {
     is_unsupported_semiring_q(g, &ty)
 }
 
 /// `isOfNat?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isOfNat?",
+    boxed
+)]
 pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: Expr) -> Res<LOption<Nat>> {
     is_of_nat_q(m, &a)
 }
 
 /// `propagateNatBinOp`'s C entry signature (`op` a Lean function on naturals).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatBinOp", boxed)]
 pub fn entry_propagate_nat_bin_op(
     g: &mut GoalM<'_>,
     decl_name: &Name,
@@ -384,6 +403,9 @@ static SUPPORTED_SEMIRING: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy:
 });
 
 /// `supportedSemiring` (private): the `foldl` insert of its names into `{}`, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.supportedSemiring"
+)]
 pub fn supported_semiring() -> NameHashSet {
     SUPPORTED_SEMIRING.get().clone()
 }

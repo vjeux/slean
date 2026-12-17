@@ -67,6 +67,10 @@ fn throw_error_meta<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::Messag
 }
 
 /// `Params.insertCasesTypes params declName eager`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.insertCasesTypes",
+    boxed
+)]
 pub fn params_insert_cases_types(params: Params, decl_name: Name, eager: bool) -> Params {
     modify_ext0(params, move |ext| {
         let ct = crate::grind::extension::cases_types_insert(
@@ -79,6 +83,10 @@ pub fn params_insert_cases_types(params: Params, decl_name: Name, eager: bool) -
 }
 
 /// `Params.eraseCasesTypes params declName`: fails unless some extension marks `declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.eraseCasesTypes",
+    boxed
+)]
 pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Name) -> Res<Params> {
     let marked = params
         .extensions()
@@ -95,6 +103,9 @@ pub fn params_erase_cases_types(c: &mut CoreM<'_>, params: Params, decl_name: Na
 }
 
 /// `Params.insertFunCC params declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.insertFunCC"
+)]
 pub fn params_insert_fun_cc(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
         let s =
@@ -104,6 +115,10 @@ pub fn params_insert_fun_cc(params: Params, decl_name: Name) -> Params {
 }
 
 /// `Params.containsEMatch params declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.containsEMatch",
+    boxed
+)]
 pub fn params_contains_e_match(params: &Params, decl_name: Name) -> bool {
     let o = Origin::decl(decl_name);
     params
@@ -113,6 +128,10 @@ pub fn params_contains_e_match(params: &Params, decl_name: Name) -> bool {
 }
 
 /// `Params.isInjectiveTheorem params declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.isInjectiveTheorem",
+    boxed
+)]
 pub fn params_is_injective_theorem(params: &Params, decl_name: Name) -> bool {
     let o = Origin::decl(decl_name);
     params.extensions().iter().any(|ext| {
@@ -124,6 +143,9 @@ pub fn params_is_injective_theorem(params: &Params, decl_name: Name) -> bool {
 }
 
 /// `Params.eraseEMatchCore params declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.eraseEMatchCore"
+)]
 pub fn params_erase_e_match_core(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
         let s = lean_obj::retype(crate::grind::theorems::erase(
@@ -136,6 +158,10 @@ pub fn params_erase_e_match_core(params: Params, decl_name: Name) -> Params {
 
 /// `Params.eraseEMatch params declName`: a definition's equation theorems, or the theorem, which
 /// must be marked.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.eraseEMatch",
+    boxed
+)]
 pub fn params_erase_e_match(m: &mut MetaM<'_>, params: Params, decl_name: Name) -> Res<Params> {
     let env = m.inner().env();
     if !crate::core::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
@@ -180,6 +206,7 @@ pub fn params_erase_e_match(m: &mut MetaM<'_>, params: Params, decl_name: Name) 
 }
 
 /// `Params.eraseInj params declName`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.Params.eraseInj")]
 pub fn params_erase_inj(params: Params, decl_name: Name) -> Params {
     modify_ext0(params, move |ext| {
         let s = lean_obj::retype(crate::grind::theorems::erase(
@@ -200,6 +227,10 @@ fn list_append<T: Value + Clone>(
 }
 
 /// `ExtensionStateArray.getKindsFor s origin`: the kinds every extension gives `origin`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Meta.Grind.ExtensionStateArray.getKindsFor",
+    boxed
+)]
 pub fn extension_state_array_get_kinds_for(
     s: &LArray<ExtensionState>,
     origin: &Origin,
@@ -215,6 +246,7 @@ pub fn extension_state_array_get_kinds_for(
 }
 
 /// `ExtensionStateArray.find s origin`: the theorems every extension has for `origin`.
+#[lean_obj::lean_export("Lean.Meta.Grind.ExtensionStateArray.find", boxed)]
 pub fn extension_state_array_find(
     s: &LArray<ExtensionState>,
     origin: &Origin,
@@ -232,6 +264,10 @@ pub fn extension_state_array_find(
 }
 
 /// `parseModifier s`: a modifier string parsed as `Lean.Parser.Attr.grindMod`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.parseModifier",
+    boxed
+)]
 pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
     let env = c.env();
     let stx = crate::parser::safe::extension::ext_entries3::run_parser_category(
@@ -256,6 +292,14 @@ pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
 }
 
 /// `ensureNoMinIndexable minIndexable`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.ensureNoMinIndexable",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.ensureNoMinIndexable",
+    boxed
+)]
 pub fn ensure_no_min_indexable(m: &mut MetaM<'_>, min_indexable: bool) -> Res<()> {
     if min_indexable {
         return throw_error_meta(m, m!("redundant modifier `!` in `grind` parameter"));
@@ -287,6 +331,7 @@ fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
 /// `addEMatchTheorem params id declName kind minIndexable suggest warn`: the declaration's
 /// E-matching theorems (equation theorems for a definition) added as extra theorems.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.addEMatchTheorem", boxed)]
 pub fn add_e_match_theorem(
     m: &mut MetaM<'_>,
     params: Params,
@@ -442,6 +487,10 @@ pub fn add_e_match_theorem(
 
 /// `isFactDecl declName symPrios`: a universe-monomorphic theorem, axiom or constructor whose
 /// statement is a non-`∀` proposition that cannot be E-matched.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.isFactDecl",
+    boxed
+)]
 pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorities) -> Res<bool> {
     let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     if !matches!(
@@ -478,6 +527,10 @@ pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorit
 }
 
 /// `addFact params declName minIndexable`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.addFact",
+    boxed
+)]
 pub fn add_fact(
     m: &mut MetaM<'_>,
     params: Params,
@@ -491,6 +544,10 @@ pub fn add_fact(
 }
 
 /// `processAnchor params val`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processAnchor",
+    boxed
+)]
 pub fn process_anchor(c: &mut CoreM<'_>, params: Params, val: &TSyntax) -> Res<Params> {
     let refs = params
         .anchor_refs_q()
@@ -503,6 +560,10 @@ pub fn process_anchor(c: &mut CoreM<'_>, params: Params, val: &TSyntax) -> Res<P
 }
 
 /// `checkNoRevert params`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.checkNoRevert",
+    boxed
+)]
 pub fn check_no_revert(c: &mut CoreM<'_>, params: &Params) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
     if params.config().revert() {
@@ -517,6 +578,10 @@ pub fn check_no_revert(c: &mut CoreM<'_>, params: &Params) -> Res<()> {
 }
 
 /// `shouldKeep thm` (`only`): `match`-equations and local theorems.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.Grind.shouldKeep",
+    boxed
+)]
 pub fn should_keep(g: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::theorems::OriginView;
     if let OriginView::Decl { decl_name } = thm.origin().view() {
@@ -528,6 +593,10 @@ pub fn should_keep(g: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<bool> {
 }
 
 /// `filterThms thms`: the theorems `shouldKeep` keeps.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.Grind.filterThms",
+    boxed
+)]
 pub fn filter_thms(g: &mut GrindM<'_>, thms: &Obj) -> Res<Obj> {
     let thms = PersistentArray::<EMatchTheorem>::from_obj(thms.clone());
     let mut result = PersistentArray::<EMatchTheorem>::empty();
@@ -543,6 +612,10 @@ pub fn filter_thms(g: &mut GrindM<'_>, thms: &Obj) -> Res<Obj> {
 
 /// `warnRedundantEMatchArg s declName`: the parameter is already an E-matching theorem with the
 /// kinds the environment gives it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.warnRedundantEMatchArg",
+    boxed
+)]
 pub fn warn_redundant_e_match_arg(
     m: &mut MetaM<'_>,
     s: &LArray<ExtensionState>,
@@ -618,6 +691,10 @@ fn push_extra_inj(params: Params, thm: Obj) -> Params {
 /// `grind` attribute name, or dot notation elaborated as a term) added to `params` according to
 /// its modifier.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam",
+    boxed
+)]
 pub fn process_param(
     m: &mut lean_types::monad::TermM<'_>,
     params: Params,
@@ -1118,6 +1195,7 @@ fn elab_grind_param(
 
 /// `elabGrindParams params ps only lax incremental`: each parameter elaborated into `params`
 /// (with `lax`, a failing one is skipped).
+#[lean_obj::lean_export("Lean.Elab.Tactic.elabGrindParams", boxed)]
 pub fn elab_grind_params(
     m: &mut lean_types::monad::TermM<'_>,
     params: Params,
@@ -1142,6 +1220,7 @@ pub fn elab_grind_params(
 }
 
 /// `getPreservedParams params`: the parameters a suggested `grind?`/`finish?` script must carry.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getPreservedParams", boxed)]
 pub fn get_preserved_params(
     m: &mut lean_types::monad::TermM<'_>,
     params: &LArray<TSyntax>,
@@ -1284,6 +1363,7 @@ pub fn with_params<R>(
 }
 
 /// The export of `withParams`: `k` is the Lean closure.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withParams", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_with_params(
     t: &mut lean_types::monad::GrindTacticM<'_>,
     params: Params,
@@ -1304,6 +1384,10 @@ crate::name! {
 /// `processTermParam params p mod? term minIndexable`: a term parameter elaborated as a proof
 /// (without keeping its metavariable state), its holes abstracted; an E-matching theorem when
 /// some hole is not a proof or a modifier is given, a fact otherwise.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processTermParam",
+    boxed
+)]
 pub fn process_term_param(
     m: &mut lean_types::monad::TermM<'_>,
     params: Params,

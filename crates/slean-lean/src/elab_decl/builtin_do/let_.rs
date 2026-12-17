@@ -67,6 +67,7 @@ fn optional(s: &Syntax, n: usize, i: u64) -> Result<Option<Syntax>, ()> {
 }
 
 /// `LetOrReassign.getLetMutTk? letOrReassign`.
+#[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.getLetMutTk?", boxed)]
 pub fn let_or_reassign_get_let_mut_tk_q(let_or_reassign: &LetOrReassign) -> LOption<Syntax> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -77,6 +78,7 @@ pub fn let_or_reassign_get_let_mut_tk_q(let_or_reassign: &LetOrReassign) -> LOpt
 }
 
 /// `LetOrReassign.isErasedDecl letOrReassign`.
+#[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.isErasedDecl", boxed)]
 pub fn let_or_reassign_is_erased_decl(let_or_reassign: &LetOrReassign) -> bool {
     match let_or_reassign.view() {
         LetOrReassignView::Let { erased, .. } => erased,
@@ -85,6 +87,7 @@ pub fn let_or_reassign_is_erased_decl(let_or_reassign: &LetOrReassign) -> bool {
 }
 
 /// `isErased letOrReassign vars`: the declaration binds an erased variable.
+#[lean_obj::lean_export("Lean.Elab.Do.isErased", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_erased(
     m: &mut DoElabM<'_>,
     let_or_reassign: &LetOrReassign,
@@ -106,6 +109,7 @@ pub fn is_erased(
 }
 
 /// `LetOrReassign.checkMutVars letOrReassign vars`.
+#[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.checkMutVars", boxed)]
 pub fn let_or_reassign_check_mut_vars(
     m: &mut DoElabM<'_>,
     let_or_reassign: &LetOrReassign,
@@ -141,6 +145,7 @@ pub fn let_or_reassign_check_mut_vars(
 }
 
 /// `LetOrReassign.registerReassignAliasInfo letOrReassign vars`.
+#[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.registerReassignAliasInfo", boxed)]
 pub fn let_or_reassign_register_reassign_alias_info(
     m: &mut DoElabM<'_>,
     let_or_reassign: &LetOrReassign,
@@ -156,6 +161,7 @@ pub fn let_or_reassign_register_reassign_alias_info(
 
 /// `elabWithReassignments letOrReassign vars k`: `k` with `vars` declared (`let mut`) or
 /// reassigned, erased variables projected.
+#[lean_obj::lean_export("Lean.Elab.Do.elabWithReassignments", boxed)]
 pub fn elab_with_reassignments(
     m: &mut DoElabM<'_>,
     let_or_reassign: LetOrReassign,
@@ -212,6 +218,7 @@ fn erased_projs(
 }
 
 /// `checkLetConfigInDo config` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.checkLetConfigInDo", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn check_let_config_in_do(m: &mut DoElabM<'_>, config: &LetConfig) -> R<()> {
     if config.postpone_value() {
         return throw_error(m, text("`+postponeValue` is not supported in `do` blocks"));
@@ -224,6 +231,7 @@ pub fn check_let_config_in_do(m: &mut DoElabM<'_>, config: &LetConfig) -> R<()> 
 
 /// `elabDoLetOrReassign config letOrReassign decl tk dec`: `let`, `have` and reassignment of a
 /// `letDecl`.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetOrReassign", boxed)]
 pub fn elab_do_let_or_reassign(
     m: &mut DoElabM<'_>,
     config: LetConfig,
@@ -622,6 +630,10 @@ pub fn elab_do_let_or_reassign(
 }
 
 /// `getLetConfigAndCheckMut letConfigStx mutTk? initConfig` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.getLetConfigAndCheckMut",
+    boxed
+)]
 pub fn get_let_config_and_check_mut(
     m: &mut DoElabM<'_>,
     let_config_stx: TSyntax,
@@ -652,6 +664,7 @@ fn let_config(nondep: bool) -> LetConfig {
     decl = "Lean.Elab.Do.elabDoLet",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:193"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLet", boxed)]
 pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -681,6 +694,7 @@ pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     decl = "Lean.Elab.Do.elabDoHave",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:211"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoHave", boxed)]
 pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doHave| have%$tk $config:letConfig $decl:letDecl)`
     let s = raw(&stx);
@@ -703,6 +717,7 @@ pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
     decl = "Lean.Elab.Do.elabDoLetArrow",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:257"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetArrow", boxed)]
 pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -955,6 +970,10 @@ fn q_app(q: &Q, f: Syntax, args: Vec<Syntax>) -> Syntax {
 
 /// `pushTypeIntoReassignment letOrReassign decl` (private): a reassignment's declaration with the
 /// variable's (or pattern's) type pinned on the value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.pushTypeIntoReassignment",
+    boxed
+)]
 pub fn push_type_into_reassignment(
     m: &mut lean_types::monad::TermM<'_>,
     let_or_reassign: &LetOrReassign,
@@ -1049,6 +1068,10 @@ pub fn push_type_into_reassignment(
 
 /// `wrapErasedDecl decl` (private): an erased binding `x : t := e` as
 /// `x : Erased t := Erased.mk e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.wrapErasedDecl",
+    boxed
+)]
 pub fn wrap_erased_decl(m: &mut DoElabM<'_>, decl: TSyntax) -> R<TSyntax> {
     let Some((x, t_q, e)) = match_let_id_decl(&raw(&decl)) else {
         return throw_unsupported_syntax();
@@ -1103,6 +1126,7 @@ fn mk_node(k: &Name, args: Vec<Syntax>) -> Syntax {
     decl = "Lean.Elab.Do.elabDoReassign",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:227"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoReassign", boxed)]
 pub fn elab_do_reassign(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     let s = raw(&stx);
@@ -1179,6 +1203,7 @@ fn of_syntax_array(xs: &LArray<TSyntax>) -> lean_types::lean::message::MessageDa
     decl = "Lean.Elab.Do.elabDoLetRec",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:216"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetRec", boxed)]
 pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doLetRec| let%$tk rec $decls:letRecDecls)`
     let s = raw(&stx);
@@ -1247,6 +1272,7 @@ fn q_pure_unit_seq(q: &Q) -> Syntax {
     decl = "Lean.Elab.Do.elabDoLetElse",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:239"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetElse", boxed)]
 pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -1343,6 +1369,7 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
     decl = "Lean.Elab.Do.elabDoReassignArrow",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:286"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoReassignArrow", boxed)]
 pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
@@ -1465,6 +1492,7 @@ static K_DO_ERASED_ARROW: LeanLazy<Name> =
     decl = "Lean.Elab.Do.elabDoErased",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:198"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoErased", boxed)]
 pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
     // instead of `doErased`, matching the same node kind.
@@ -1507,6 +1535,7 @@ pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     decl = "Lean.Elab.Do.expandDoErasedArrow",
     lean_src = "Lean/Elab/BuiltinDo/Let.lean:202"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.expandDoErasedArrow", boxed)]
 pub fn expand_do_erased_arrow(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,

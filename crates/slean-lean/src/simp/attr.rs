@@ -213,6 +213,7 @@ pub mod exports {
     ///   priority, then `addSimpTheorem` for a proposition or `addDeclToUnfold` (an error when
     ///   neither applies).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_0", world, boxed)]
     pub fn mk_simp_attr_add(
         attr_name: lean_obj::Obj,
         _leaf: lean_obj::Obj,
@@ -358,6 +359,7 @@ pub mod exports {
     }
 
     /// `mkSimpAttr`'s `fun _ => s` (`_lam_1`): the captured state.
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_1", boxed)]
     pub fn mk_simp_attr_lam_1(s: &lean_obj::Obj, _old: &lean_obj::Obj) -> lean_obj::Obj {
         s.clone()
     }
@@ -367,6 +369,7 @@ pub mod exports {
     /// `mkSimpAttr`'s `erase declName` (`_lam_2`): a simproc leaves the matching simproc
     /// attribute; otherwise the extension's state erases `.decl declName` (`SimpTheorems.erase` at
     /// `AttrM`: a warning when it is not there) and replaces the state.
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_2", world, boxed)]
     pub fn mk_simp_attr_erase(
         attr_name: lean_obj::Obj,
         ext: lean_obj::Obj,
@@ -422,6 +425,7 @@ pub mod exports {
 
     /// `mkSimpAttr attrName attrDescr ext ref`: `registerBuiltinAttribute` of the attribute
     /// applied after compilation, with the add and erase functions above.
+    #[lean_obj::lean_export("Lean.Meta.mkSimpAttr", io, boxed)]
     pub fn mk_simp_attr(
         attr_name: Name,
         attr_descr: lean_obj::LString,
@@ -454,6 +458,7 @@ pub mod exports {
 
     /// `registerSimpAttr attrName attrDescr ref`: the extension (`mkSimpExt ref`), its attribute
     /// (`mkSimpAttr`), and `simpExtensionMapRef`'s entry for `attrName` (take and put back).
+    #[lean_obj::lean_export("Lean.Meta.registerSimpAttr", io, boxed)]
     pub fn register_simp_attr(
         attr_name: Name,
         attr_descr: lean_obj::LString,
@@ -473,6 +478,7 @@ pub mod exports {
         Ok(ext)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getSimpTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simp_theorems(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> crate::core::rt::core_m::CoreResult<
@@ -480,6 +486,7 @@ pub mod exports {
     > {
         super::get_simp_theorems(m)
     }
+    #[lean_obj::lean_export("Lean.Meta.getSEvalTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_s_eval_theorems(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> crate::core::rt::core_m::CoreResult<
@@ -487,6 +494,7 @@ pub mod exports {
     > {
         super::get_s_eval_theorems(m)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Context.mkDefault", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn context_mk_default(
         m: &mut MetaM<'_>,
     ) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context>
@@ -495,6 +503,7 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.addDeclToUnfold", boxed, repr(x5 = u8))]
     pub fn add_decl_to_unfold(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -521,7 +530,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_mksimpattr_auto_1 "Lean.Meta.mkSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._auto_1")] pub c_l_lean_meta_mksimpattr_auto_1 "Lean.Meta.mkSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_0 "Lean.Meta.mkSimpAttr._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_1 "Lean.Meta.mkSimpAttr._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_10 "Lean.Meta.mkSimpAttr._auto_1._closed_10" = { s("exact") } }
@@ -576,5 +585,5 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_5 "Lean.Meta.mkSimpAttr._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { pub c_l_lean_meta_registersimpattr_auto_1 "Lean.Meta.registerSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.registerSimpAttr._auto_1")] pub c_l_lean_meta_registersimpattr_auto_1 "Lean.Meta.registerSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
 }

@@ -49,6 +49,7 @@ pub mod exports {
         range = "13:38-19:31",
         selection = "13:42-13:51"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Lean.Elab.Tactic.evalCongr", boxed)]
     pub fn eval_congr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_congr(t, &stx)

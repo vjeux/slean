@@ -12,6 +12,11 @@ use lean_types::prelude::*;
 /// `openInBrowser url`: best effort, the platform's "open this URL in the default browser"
 /// command (`cmd /c start "" url`, `open url` or `xdg-open url`) with its output discarded, and
 /// any error ignored (the URL is also printed for the user).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.ProfilerServer.0.Lean.Firefox.openInBrowser",
+    io,
+    boxed
+)]
 pub fn open_in_browser(url: LString) -> Result<(), IoError> {
     let (cmd, args): (&str, Vec<LString>) = if cfg!(windows) {
         (
@@ -93,6 +98,7 @@ fn viewer_url(profile_url: &str) -> String {
 /// `Lean.Firefox.Profile.serve profile` (Lean/Util/ProfilerServer.lean): the JSON profile served
 /// over HTTP on an ephemeral `127.0.0.1` port and opened at `https://profiler.firefox.com`; the
 /// server shuts down once the profile was fetched.
+#[lean_obj::lean_export("Lean.Firefox.Profile.serve", io, boxed)]
 pub fn profile_serve(profile: LString) -> Result<(), IoError> {
     use std::io::Write;
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(socket_error)?;

@@ -164,6 +164,7 @@ pub mod entries {
     use super::*;
 
     /// `logCodeQualityEntry e` (its monad argument erased, `Monad` unused).
+    #[lean_obj::lean_export("Lean.Linter.logCodeQualityEntry", erased = [0], boxed, red_arg(x2, x3))]
     pub fn log_code_quality_entry(
         _monad: &lean_types::init::prelude::Monad<Obj>,
         inst: lean_types::lean::environment::MonadEnv<Obj>,
@@ -173,6 +174,7 @@ pub mod entries {
     }
 
     /// `recordLints fileMap env commandLints` (`BaseIO`).
+    #[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed)]
     pub fn record_lints(
         file_map: &lean_types::lean::data::position::FileMap,
         env: LeanEnvironment,
@@ -187,11 +189,13 @@ pub mod entries {
     }
 
     /// `getAllLints`.
+    #[lean_obj::lean_export("Lean.Linter.getAllLints", boxed)]
     pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
         super::get_all_lints(env)
     }
 
     /// `getAllCodeQualityEntries`.
+    #[lean_obj::lean_export("Lean.Linter.getAllCodeQualityEntries", boxed)]
     pub fn get_all_code_quality_entries(
         env: &LeanEnvironment,
     ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
@@ -252,6 +256,11 @@ fn log_ext_descr(
 
 /// `builtin_initialize lintLogExt : PersistentEnvExtension LintEntry LintEntry (Array LintEntry)`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lint_log_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     lean_types::init::system::io_error::Error,
@@ -264,6 +273,11 @@ pub fn init_fn_lint_log_ext() -> Result<
 
 /// `builtin_initialize codeQualityLogExt : PersistentEnvExtension CodeQualityLogEntry
 /// CodeQualityLogEntry (Array CodeQualityLogEntry)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_quality_log_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     lean_types::init::system::io_error::Error,
@@ -276,6 +290,7 @@ pub fn init_fn_code_quality_log_ext() -> Result<
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its
 /// only field, `getFileMap`): `fun r => pure r`, the `BaseIO` action taking the world token.
+#[lean_obj::lean_export("Lean.Linter.instMonadFileMapReaderTFileMapBaseIO")]
 pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
     use lean_obj::closure::{Closure, est_out};
     Closure::from_fn(1, |mut args| {

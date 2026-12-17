@@ -946,11 +946,17 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Simpa.getLinterUnnecessarySimpa", boxed)]
     pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
         crate::tactic_meta::init_ports();
         super::get_linter_unnecessary_simpa(o)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.logUnnecessarySimpa",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn log_unnecessary_simpa(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,
@@ -962,6 +968,11 @@ pub mod exports {
             .map(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn eval_simpa_core(
         t: &mut TacticM<'_>,
         use_reducible: bool,
@@ -978,6 +989,7 @@ pub mod exports {
         range = "31:43-90:33",
         selection = "31:47-31:56"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Simpa.evalSimpa", boxed, types(ret = "()"))]
     pub fn eval_simpa(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::tactic_meta::init_ports();
         super::eval_simpa(t, &stx).map(|()| Obj::boxed(0))
@@ -988,6 +1000,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Simpa.evalSimpaUsingBang",
         lean_src = "Lean/Elab/Tactic/Simpa.lean:168"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Simpa.evalSimpaUsingBang", boxed, types(ret = "()"))]
     pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::tactic_meta::init_ports();
         super::eval_simpa_using_bang(t, &stx).map(|()| Obj::boxed(0))

@@ -40,6 +40,7 @@ name! {
 }
 
 /// `SymbolPriorities.getPrio s declName` (`eval_prio default` = 1000 when absent).
+#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.getPrio", boxed)]
 pub fn symbol_priorities_get_prio(s: &SymbolPriorities, decl_name: &Name) -> Nat {
     match PersistentHashMap::<Name, Nat>::cast_ref(s.map()).find(decl_name) {
         Some(p) => p.clone(),
@@ -405,6 +406,7 @@ pub fn main(
 fn _unused(_: LArray<Expr>) {}
 
 /// `NormalizePattern.main`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.main", boxed)]
 pub fn entry_main(
     m: &mut MetaM<'_>,
     patterns: List<Expr>,
@@ -420,6 +422,7 @@ pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Exp
 }
 
 /// `PatternArgKind.isSupport k`: every kind but `relevant` (constructor 0).
+#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.PatternArgKind.isSupport", boxed, repr(x0 = u8))]
 pub fn pattern_arg_kind_is_support(
     k: lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind,
 ) -> bool {

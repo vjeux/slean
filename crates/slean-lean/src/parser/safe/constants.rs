@@ -57,33 +57,40 @@ lean_obj::import! {
 }
 
 /// `maxPrec` (`eval_prec max`).
+#[lean_obj::lean_export("Lean.Parser.maxPrec")]
 pub fn max_prec() -> Nat {
     Nat::from_u64(1024)
 }
 /// `argPrec` (`eval_prec arg`).
+#[lean_obj::lean_export("Lean.Parser.argPrec")]
 pub fn arg_prec() -> Nat {
     Nat::from_u64(1023)
 }
 /// `leadPrec` (`eval_prec lead`).
+#[lean_obj::lean_export("Lean.Parser.leadPrec")]
 pub fn lead_prec() -> Nat {
     Nat::from_u64(1022)
 }
 /// `minPrec` (`eval_prec min`).
+#[lean_obj::lean_export("Lean.Parser.minPrec")]
 pub fn min_prec() -> Nat {
     Nat::from_u64(10)
 }
 
 /// `SyntaxStack.empty`: `{ raw := #[], drop := 0 }`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.empty")]
 pub fn syntax_stack_empty() -> SyntaxStack {
     SyntaxStack::mk(LArray::new(), Nat::from_u64(0))
 }
 
 /// `instInhabitedParserFn`: `default := fun _ s => s`.
+#[lean_obj::lean_export("Lean.Parser.instInhabitedParserFn")]
 pub fn inst_inhabited_parser_fn() -> Obj {
     inst_inhabited_parser_fn_lam_pap().into_obj()
 }
 
 /// `epsilonInfo`: `{ firstTokens := FirstTokens.epsilon }` (the identity collectors).
+#[lean_obj::lean_export("Lean.Parser.epsilonInfo")]
 pub fn epsilon_info_def() -> ParserInfo {
     ParserInfo::mk(
         epsilon_info_lam_0_pap().into_obj(),
@@ -93,55 +100,67 @@ pub fn epsilon_info_def() -> ParserInfo {
 }
 
 /// `skip`: `{ fn := fun _ s => s, info := epsilonInfo }`.
+#[lean_obj::lean_export("Lean.Parser.skip")]
 pub fn skip() -> Parser {
     mk_parser(epsilon_info(), skip_lam_pap())
 }
 
 /// `pushNone`: `{ fn := fun _ s => s.pushSyntax mkNullNode }`.
+#[lean_obj::lean_export("Lean.Parser.pushNone")]
 pub fn push_none() -> Parser {
     parser_of(push_none_lam_pap())
 }
 
 /// `rawIdentNoAntiquot`: `{ fn := rawIdentFn }` (`includeWhitespace := true`).
+#[lean_obj::lean_export("Lean.Parser.rawIdentNoAntiquot")]
 pub fn raw_ident_no_antiquot() -> Parser {
     parser_of(raw_ident_fn_pap(Obj::boxed(1)))
 }
 
 /// `identNoAntiquot`: `{ fn := identFn, info := mkAtomicInfo "ident" }`.
+#[lean_obj::lean_export("Lean.Parser.identNoAntiquot")]
 pub fn ident_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("ident"), ident_fn_pap())
 }
 /// `numLitNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.numLitNoAntiquot")]
 pub fn num_lit_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("num"), num_lit_fn_pap())
 }
 /// `hexnumNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.hexnumNoAntiquot")]
 pub fn hexnum_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("hexnum"), hexnum_fn_pap())
 }
 /// `scientificLitNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.scientificLitNoAntiquot")]
 pub fn scientific_lit_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("scientific"), scientific_lit_fn_pap())
 }
 /// `strLitNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.strLitNoAntiquot")]
 pub fn str_lit_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("str"), str_lit_fn_pap())
 }
 /// `charLitNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.charLitNoAntiquot")]
 pub fn char_lit_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("char"), char_lit_fn_pap())
 }
 /// `nameLitNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.nameLitNoAntiquot")]
 pub fn name_lit_no_antiquot() -> Parser {
     mk_parser(mk_atomic_info("name"), name_lit_fn_pap())
 }
 /// `hygieneInfoNoAntiquot`: `{ fn := hygieneInfoFn, info := nodeInfo hygieneInfoKind epsilonInfo }`.
+#[lean_obj::lean_export("Lean.Parser.hygieneInfoNoAntiquot")]
 pub fn hygiene_info_no_antiquot() -> Parser {
     let kind = Name::str(Name::anonymous(), LString::new("hygieneInfo"));
     mk_parser(node_info(&kind, &epsilon_info()), hygiene_info_fn_pap())
 }
 
 /// `eoi`: `{ fn := eoiFn }`.
+#[lean_obj::lean_export("Lean.Parser.eoi")]
 pub fn eoi() -> Parser {
     parser_of(eoi_fn_pap())
 }
@@ -150,6 +169,7 @@ pub fn eoi() -> Parser {
 /// mkAtomicInfo "fieldIdx" }` (Parser/Basic.lean:2037). `mkAntiquot`'s defaults: `anonymous :=
 /// true`, so `$(e)` is a `fieldIdx` antiquotation too and `Term.proj`'s `fieldIdx <|> rawIdent`
 /// merges both into a `choice` node.
+#[lean_obj::lean_export("Lean.Parser.fieldIdx")]
 pub fn field_idx() -> Parser {
     let kind = Name::str(Name::anonymous(), LString::new("fieldIdx"));
     let antiquot = mk_antiquot(&LString::new("fieldIdx"), &kind, true, false);
@@ -165,12 +185,14 @@ pub fn field_idx() -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1787",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkNoImmediateColon")]
 pub fn check_no_immediate_colon() -> Parser {
     parser_of(check_no_immediate_colon_lam_pap())
 }
 
 /// `antiquotNestedExpr`: `node `antiquotNestedExpr (symbolNoAntiquot "(" >> decQuotDepth
 /// termParser >> symbolNoAntiquot ")")`.
+#[lean_obj::lean_export("Lean.Parser.antiquotNestedExpr")]
 pub fn antiquot_nested_expr() -> Parser {
     let kind = Name::str(Name::anonymous(), LString::new("antiquotNestedExpr"));
     let inner = andthen(
@@ -185,6 +207,7 @@ pub fn antiquot_nested_expr() -> Parser {
 
 /// `antiquotExpr`: `identNoAntiquot <|> symbolNoAntiquot "_" <|> antiquotNestedExpr` (the
 /// globals, as the original reads them).
+#[lean_obj::lean_export("Lean.Parser.antiquotExpr")]
 pub fn antiquot_expr() -> Parser {
     let ident = crate::lean_globals::lean::parser::basic::IDENT_NO_ANTIQUOT
         .get()
@@ -199,53 +222,65 @@ pub fn antiquot_expr() -> Parser {
 }
 
 /// `instAndThenParser`: `andThen a b := andthen a (b ())`.
+#[lean_obj::lean_export("Lean.Parser.instAndThenParser")]
 pub fn inst_and_then_parser() -> Obj {
     inst_and_then_parser_lam_pap().into_obj()
 }
 /// `instOrElseParser`: `orElse a b := orelse a (b ())`.
+#[lean_obj::lean_export("Lean.Parser.instOrElseParser")]
 pub fn inst_or_else_parser() -> Obj {
     inst_or_else_parser_lam_pap().into_obj()
 }
 /// `instAndThenParserFn`: `andThen p1 p2 := andthenFn p1 (p2 ())`.
+#[lean_obj::lean_export("Lean.Parser.instAndThenParserFn")]
 pub fn inst_and_then_parser_fn() -> Obj {
     inst_and_then_parser_fn_lam_pap().into_obj()
 }
 /// `instOrElseParserFn`: `orElse p1 p2 := orelseFn p1 (p2 ())`.
+#[lean_obj::lean_export("Lean.Parser.instOrElseParserFn")]
 pub fn inst_or_else_parser_fn() -> Obj {
     inst_or_else_parser_fn_lam_pap().into_obj()
 }
 /// `instCoeStringParser`: `coe := symbol`.
+#[lean_obj::lean_export("Lean.Parser.instCoeStringParser")]
 pub fn inst_coe_string_parser() -> Obj {
     symbol_pap().into_obj()
 }
 
 /// `instCoeParserParserAliasValue`: `coe := AliasValue.const`.
+#[lean_obj::lean_export("Lean.Parser.instCoeParserParserAliasValue")]
 pub fn inst_coe_parser_alias_value() -> Obj {
     coe_const_lam_pap().into_obj()
 }
 /// `instCoeForallParserParserAliasValue`: `coe := AliasValue.unary`.
+#[lean_obj::lean_export("Lean.Parser.instCoeForallParserParserAliasValue")]
 pub fn inst_coe_forall_parser_alias_value() -> Obj {
     coe_unary_lam_pap().into_obj()
 }
 /// `instCoeForallParserForallParserAliasValue`: `coe := AliasValue.binary`.
+#[lean_obj::lean_export("Lean.Parser.instCoeForallParserForallParserAliasValue")]
 pub fn inst_coe_forall_forall_parser_alias_value() -> Obj {
     coe_binary_lam_pap().into_obj()
 }
 
 /// `Error.instToString`: `toString := Error.toString`.
+#[lean_obj::lean_export("Lean.Parser.Error.instToString")]
 pub fn error_inst_to_string() -> Obj {
     error_to_string_pap().into_obj()
 }
 /// `FirstTokens.instToString`: `toString := toStr`.
+#[lean_obj::lean_export("Lean.Parser.FirstTokens.instToString")]
 pub fn first_tokens_inst_to_string() -> Obj {
     first_tokens_to_str_pap().into_obj()
 }
 /// `instCoeParserContextInputContext`: `⟨(·.toInputContext)⟩`.
+#[lean_obj::lean_export("Lean.Parser.instCoeParserContextInputContext")]
 pub fn inst_coe_parser_context_input_context() -> Obj {
     coe_parser_context_input_context_lam_pap().into_obj()
 }
 /// `SyntaxStack.instHAppendArraySyntax`: `hAppend stack stxs := { stack with raw := stack.raw ++
 /// stxs }`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.instHAppendArraySyntax")]
 pub fn syntax_stack_inst_h_append() -> Obj {
     h_append_syntax_stack_lam_pap().into_obj()
 }
@@ -256,14 +291,17 @@ pub mod lam_entries {
     use super::*;
 
     /// `skip`'s `fun _ s => s`.
+    #[lean_obj::lean_export("Lean.Parser.skip._lam_0", boxed)]
     pub fn skip_lam_0(_c: &Obj, s: &Obj) -> Obj {
         s.clone()
     }
     /// `instInhabitedParserFn`'s `fun _ s => s`.
+    #[lean_obj::lean_export("Lean.Parser.instInhabitedParserFn._lam_0", boxed)]
     pub fn inst_inhabited_parser_fn_lam_0(_c: &Obj, s: &Obj) -> Obj {
         s.clone()
     }
     /// `pushNone`'s `fun _ s => s.pushSyntax mkNullNode`.
+    #[lean_obj::lean_export("Lean.Parser.pushNone._lam_0", boxed)]
     pub fn push_none_lam_0(_c: &Obj, s: Obj) -> Obj {
         let s = ParserState::from_obj(s);
         push_syntax(
@@ -273,55 +311,66 @@ pub mod lam_entries {
         .into_obj()
     }
     /// `checkNoImmediateColon`'s parser function.
+    #[lean_obj::lean_export("Lean.Parser.checkNoImmediateColon._lam_0", boxed)]
     pub fn check_no_immediate_colon_lam_0(c: &Obj, s: Obj) -> Obj {
         check_no_immediate_colon_fn(ParserContext::cast_ref(c), ParserState::from_obj(s)).into_obj()
     }
     /// `instAndThenParser`'s `fun a b => andthen a (b ())`.
+    #[lean_obj::lean_export("Lean.Parser.instAndThenParser._lam_0")]
     pub fn inst_and_then_parser_lam_0(a: Obj, b: Obj) -> Obj {
         let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
         andthen(&Parser::from_obj(a), &b).into_obj()
     }
     /// `instOrElseParser`'s `fun a b => orelse a (b ())`.
+    #[lean_obj::lean_export("Lean.Parser.instOrElseParser._lam_0")]
     pub fn inst_or_else_parser_lam_0(a: Obj, b: Obj) -> Obj {
         let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
         orelse(&Parser::from_obj(a), &b).into_obj()
     }
     /// `instAndThenParserFn`'s `fun p1 p2 => andthenFn p1 (p2 ())`, applied to `c s`.
+    #[lean_obj::lean_export("Lean.Parser.instAndThenParserFn._lam_0")]
     pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
         let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
         andthen_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
     }
     /// `instOrElseParserFn`'s `fun p1 p2 => orelseFn p1 (p2 ())`, applied to `c s`.
+    #[lean_obj::lean_export("Lean.Parser.instOrElseParserFn._lam_0")]
     pub fn inst_or_else_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
         let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
         orelse_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
     }
     /// `epsilonInfo`'s first collector: `id`.
+    #[lean_obj::lean_export("Lean.Parser.epsilonInfo._lam_0", boxed)]
     pub fn epsilon_info_lam_0(x: &Obj) -> Obj {
         x.clone()
     }
     /// `epsilonInfo`'s second collector: `id`.
+    #[lean_obj::lean_export("Lean.Parser.epsilonInfo._lam_1", boxed)]
     pub fn epsilon_info_lam_1(x: &Obj) -> Obj {
         x.clone()
     }
     /// `instCoeParserParserAliasValue`'s `AliasValue.const`.
+    #[lean_obj::lean_export("Lean.Parser.instCoeParserParserAliasValue._lam_0")]
     pub fn coe_const_lam_0(p: Obj) -> Obj {
         use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
         <AliasValue<Obj> as AliasValueApi<Obj>>::r#const(p).into_obj()
     }
     /// `instCoeForallParserParserAliasValue`'s `AliasValue.unary`.
+    #[lean_obj::lean_export("Lean.Parser.instCoeForallParserParserAliasValue._lam_0")]
     pub fn coe_unary_lam_0(p: Obj) -> Obj {
         use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
         <AliasValue<Obj> as AliasValueApi<Obj>>::unary(p).into_obj()
     }
     /// `instCoeForallParserForallParserAliasValue`'s `AliasValue.binary`.
+    #[lean_obj::lean_export("Lean.Parser.instCoeForallParserForallParserAliasValue._lam_0")]
     pub fn coe_binary_lam_0(p: Obj) -> Obj {
         use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
         <AliasValue<Obj> as AliasValueApi<Obj>>::binary(p).into_obj()
     }
     /// `instCoeParserContextInputContext`'s `(·.toInputContext)`.
+    #[lean_obj::lean_export("Lean.Parser.instCoeParserContextInputContext._lam_0", boxed)]
     pub fn coe_parser_context_input_context_lam_0(c: &Obj) -> Obj {
         use lean_types::lean::parser::types::{ParserContextApi as _, ParserContextCoreApi as _};
         ParserContext::cast_ref(c)
@@ -331,6 +380,7 @@ pub mod lam_entries {
             .into_obj()
     }
     /// `SyntaxStack.instHAppendArraySyntax`'s `{ stack with raw := stack.raw ++ stxs }`.
+    #[lean_obj::lean_export("Lean.Parser.SyntaxStack.instHAppendArraySyntax._lam_0", boxed)]
     pub fn h_append_syntax_stack_lam_0(stack: Obj, stxs: &Obj) -> Obj {
         use lean_types::lean::parser::types::SyntaxStackApi as _;
         let st = SyntaxStack::from_obj(stack);

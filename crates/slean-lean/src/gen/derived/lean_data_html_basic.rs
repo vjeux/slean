@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_html_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqHtml_beq___boxed" / 2;
 }
 /// `Lean.instBEqHtml`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqHtml")]
 pub fn lean_inst_beq_html() -> lean_types::init::prelude::BEq<lean_types::lean::data::html::basic::Html> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::basic::Html>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_html_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_hashable_html_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableHtml_hash___boxed" / 1;
 }
 /// `Lean.instHashableHtml`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instHashableHtml")]
 pub fn lean_inst_hashable_html() -> lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::html::basic::Html> as lean_types::init::prelude::HashableApi<lean_types::lean::data::html::basic::Html>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_html_closure()))
@@ -31,11 +33,13 @@ lean_obj::import! {
     pap fn lean_inst_repr_html_closure() -> lean_obj::closure::Closure = "l_Lean_instReprHtml_repr___boxed" / 2;
 }
 /// `Lean.instReprHtml`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprHtml")]
 pub fn lean_inst_repr_html() -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::basic::Html> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::basic::Html> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::basic::Html>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_html_closure()))
 }
 /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
+#[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140")]
 pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -43,6 +47,10 @@ pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_
         "Lean")), lean_obj::LString::new("Html"))
 }
 /// `Lean.instToExprHtml.toExpr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instToExprHtml.toExpr",
+    types(x0 = "lean_types::lean::data::html::basic::Html")
+)]
 pub fn lean_inst_to_expr_html_to_expr<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     match x_1.unbox().unwrap_or_else(|| usize::from(x_1.tag().expect(
@@ -115,6 +123,11 @@ pub fn lean_inst_to_expr_html_to_expr<A1: lean_obj::Value>(x_1: A1) -> lean_obj:
         x_35 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn _private_lean_to_expr_0_lean_list_to_expr_aux_at_lean_inst_to_expr_html_to_expr_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -147,6 +160,11 @@ pub fn _private_lean_to_expr_0_lean_list_to_expr_aux_at_lean_inst_to_expr_html_t
         "a constructor the case lists") }
 }
 /// `_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.ToExpr.0.Lean.List.toExprAux._at_.Lean.instToExprHtml.toExpr.spec_1",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn _private_lean_to_expr_0_lean_list_to_expr_aux_at_lean_inst_to_expr_html_to_expr_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

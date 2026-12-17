@@ -360,10 +360,15 @@ pub mod entries {
     }
 
     /// `expandMacroArg`.
+    #[lean_obj::lean_export("Lean.Elab.Command.expandMacroArg", boxed)]
     pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: TS) -> R<Prod<TS, TS>> {
         super::expand_macro_arg(m, stx.raw().clone()).map(pair)
     }
     /// `expandMacroArg.mkSyntaxAndPat` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MacroArgUtil.0.Lean.Elab.Command.expandMacroArg.mkSyntaxAndPat",
+        boxed
+    )]
     pub fn mk_syntax_and_pat(
         m: &mut CommandM<'_>,
         id_q: lean_types::Option<TS>,
@@ -374,6 +379,10 @@ pub mod entries {
         super::mk_syntax_and_pat(m, idq.as_ref(), id.raw(), stx.raw()).map(pair)
     }
     /// `expandMacroArg.mkSplicePat` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MacroArgUtil.0.Lean.Elab.Command.expandMacroArg.mkSplicePat",
+        boxed
+    )]
     pub fn mk_splice_pat(
         m: &mut CommandM<'_>,
         kind: Name,
@@ -384,6 +393,10 @@ pub mod entries {
         super::mk_splice_pat(m, kind, stx.raw(), id.raw(), suffix.as_str()).map(ts)
     }
     /// `expandMacroArg.mkAntiquotNode` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MacroArgUtil.0.Lean.Elab.Command.expandMacroArg.mkAntiquotNode",
+        boxed
+    )]
     pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: TS, term: TS) -> R<TS> {
         super::mk_antiquot_node(m, stx.raw(), term.raw()).map(ts)
     }

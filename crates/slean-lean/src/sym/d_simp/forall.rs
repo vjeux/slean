@@ -14,6 +14,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `dsimpForall e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpForall", boxed)]
 pub fn dsimp_forall(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     go(d, e, Vec::new(), false)
 }

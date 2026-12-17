@@ -339,9 +339,11 @@ pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool)
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
         super::run_core(m, x)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn lift_command_elab_m_core(
         core: &mut CoreM<'_>,
         cmd: Obj,
@@ -349,6 +351,7 @@ pub mod entries {
     ) -> R<Obj> {
         super::lift_command_elab_m_core(core, cmd, throw_on_error)
     }
+    #[lean_obj::lean_export("Lean.liftCommandElabM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool) -> R<Obj> {
         super::lift_command_elab_m(core, cmd, throw_on_error)
     }

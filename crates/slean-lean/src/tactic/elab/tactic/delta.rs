@@ -122,6 +122,7 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.deltaTarget", boxed)]
     pub fn delta_target(
         t: &mut TacticM<'_>,
         decl_names: lean_obj::LArray<Name>,
@@ -131,6 +132,7 @@ pub mod exports {
         super::delta_target(t, &names)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.deltaLocalDecl", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn delta_local_decl(
         t: &mut TacticM<'_>,
         decl_names: lean_obj::LArray<Name>,
@@ -150,6 +152,7 @@ pub mod exports {
         range = "31:43-35:65",
         selection = "31:47-31:56"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalDelta", boxed)]
     pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_delta(t, stx)

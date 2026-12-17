@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Simp.DischargeResult.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.DischargeResult.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_simp_discharge_result_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
@@ -25,6 +26,7 @@ pub fn lean_meta_simp_discharge_result_of_nat<A1: lean_obj::Value>(x_1: &A1) -> 
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Meta.Simp.instDecidableEqDischargeResult`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instDecidableEqDischargeResult", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::meta::tactic::simp::rewrite::DischargeResult", x1 = "lean_types::lean::meta::tactic::simp::rewrite::DischargeResult"))]
 pub fn lean_meta_simp_inst_decidable_eq_discharge_result<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(
         x_1: A1, x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

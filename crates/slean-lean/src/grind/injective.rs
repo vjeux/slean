@@ -133,6 +133,7 @@ fn symbols_to_names(s: &List<HeadIndex>) -> Vec<Name> {
 }
 
 /// `mkInjectiveTheorem declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkInjectiveTheorem", boxed)]
 pub fn mk_injective_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<InjectiveTheorem> {
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let proof = crate::grind::theorems::get_proof_for_decl(m, decl_name.clone())?;
@@ -164,6 +165,7 @@ pub fn mk_injective_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Injective
 }
 
 /// `Extension.addInjectiveAttr ext declName attrKind`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.addInjectiveAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_injective_attr(
     m: &mut MetaM<'_>,
     ext: lean_obj::Obj,

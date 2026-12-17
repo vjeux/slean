@@ -20,6 +20,7 @@ const YES: u8 = PostponeBehavior::Yes as u8;
 const NO: u8 = PostponeBehavior::No as u8;
 
 /// `PostponeBehavior.ofBool b`.
+#[lean_obj::lean_export("Lean.Elab.Term.PostponeBehavior.ofBool", boxed, ret_repr = u8)]
 pub fn postpone_behavior_of_bool(b: bool) -> PostponeBehavior {
     if b {
         PostponeBehavior::Yes
@@ -29,6 +30,7 @@ pub fn postpone_behavior_of_bool(b: bool) -> PostponeBehavior {
 }
 
 /// `synthesizeSyntheticMVarsNoPostponing ignoreStuckTC`.
+#[lean_obj::lean_export("Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing", boxed)]
 pub fn synthesize_synthetic_mvars_no_postponing(
     m: &mut TermM<'_>,
     ignore_stuck_tc: bool,
@@ -43,6 +45,10 @@ pub fn synthesize_synthetic_mvars_no_postponing(
 
 /// `synthesizeUsingDefaultLoop`: `synthesizeUsingDefault` and a postponing synthesis pass until
 /// the former makes no progress.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultLoop",
+    boxed
+)]
 pub fn synthesize_using_default_loop(m: &mut TermM<'_>) -> TermResult<()> {
     while crate::elab::synthetic_m_vars::synthesize_using_default(m)? {
         crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
@@ -55,6 +61,7 @@ pub fn synthesize_using_default_loop(m: &mut TermM<'_>) -> TermResult<()> {
 }
 
 /// `synthesizeSyntheticMVarsUsingDefault`.
+#[lean_obj::lean_export("Lean.Elab.Term.synthesizeSyntheticMVarsUsingDefault", boxed)]
 pub fn synthesize_synthetic_mvars_using_default(m: &mut TermM<'_>) -> TermResult<()> {
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
         m,
@@ -105,6 +112,7 @@ fn run(m: &mut TermM<'_>, k: &Obj) -> TermResult<Obj> {
 
 /// `withSynthesizeImp k postpone`: `k`, then the synthesis of the pending synthetic
 /// metavariables it created.
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.withSynthesizeImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x2 = u8))]
 pub fn with_synthesize_imp(
     m: &mut TermM<'_>,
     k: Obj,
@@ -114,6 +122,7 @@ pub fn with_synthesize_imp(
 }
 
 /// `withSynthesizeLightImp k`: as `withSynthesizeImp k .yes`, without `synthesizeUsingDefault`.
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.withSynthesizeLightImp", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_synthesize_light_imp(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     with_pending_saved(
         m,
@@ -131,6 +140,7 @@ pub fn with_synthesize_light_imp(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
 
 /// `elabTermAndSynthesize stx expectedType?`: `stx` elaborated, with every pending synthetic
 /// metavariable it created synthesized.
+#[lean_obj::lean_export("Lean.Elab.Term.elabTermAndSynthesize", boxed)]
 pub fn elab_term_and_synthesize(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -152,6 +162,10 @@ pub fn elab_term_and_synthesize(
 
 /// `getSomeSyntheticMVarsRef`: the syntax of the first pending synthetic metavariable that has a
 /// position, or `missing`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.getSomeSyntheticMVarsRef",
+    boxed
+)]
 pub fn get_some_synthetic_mvars_ref(m: &mut TermM<'_>) -> TermResult<Syntax> {
     let pending = m.with_state(|s| s.pending_m_vars().clone());
     for mvar_id in pending.iter() {
@@ -403,6 +417,7 @@ pub(crate) mod typed {
 }
 
 /// `markAsResolved mvarId`: `mvarId` removed from the synthetic metavariables.
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn mark_as_resolved(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<()> {
     m.state().update(|s| {
         let map = typed::mvar_id_map_erase(mvar_id, s.synthetic_m_vars().clone());
@@ -412,6 +427,7 @@ pub fn mark_as_resolved(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<()> {
 }
 
 /// `runPendingTacticsAt e`: the tactic blocks of the unassigned metavariables in `e`, run now.
+#[lean_obj::lean_export("Lean.Elab.Term.runPendingTacticsAt", boxed)]
 pub fn run_pending_tactics_at(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
     let mvars = crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), e)?;
     for mvar_id in mvars.iter() {
@@ -456,6 +472,10 @@ fn default_instances_priorities(m: &mut TermM<'_>) -> TermResult<Vec<lean_obj::N
 
 /// `synthesizeUsingDefaultPrio.synthesizeUsingDefault mvarId`: `mvarId` synthesized with a
 /// default instance, trying the priorities from the highest.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefault",
+    boxed
+)]
 pub fn synthesize_using_default_prio_synthesize_using_default(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -470,6 +490,10 @@ pub fn synthesize_using_default_prio_synthesize_using_default(
 
 /// `synthesizeSomeUsingDefaultPrio prio`: the first pending type class problem (in creation
 /// order) a default instance of priority `prio` solves, removed from the pending list.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSomeUsingDefaultPrio",
+    boxed
+)]
 pub fn synthesize_some_using_default_prio(
     m: &mut TermM<'_>,
     prio: lean_obj::Nat,
@@ -505,6 +529,10 @@ pub fn synthesize_some_using_default_prio(
 
 /// `synthesizeUsingDefault`: some pending type class problem solved with a default instance,
 /// trying the priorities from the highest.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefault",
+    boxed
+)]
 pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
     for prio in default_instances_priorities(m)? {
         if synthesize_some_using_default_prio(m, prio)? {
@@ -516,6 +544,10 @@ pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
 
 /// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
 /// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm",
+    boxed
+)]
 pub fn resume_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -532,6 +564,10 @@ pub fn resume_elab_term(
 
 /// `synthesizeUsingDefaultPrio.synthesizePendingInstMVar' mvarId`: whether type class resolution
 /// solves `mvarId` (in its context; the state is kept only when it does).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizePendingInstMVar'",
+    boxed
+)]
 pub fn synthesize_pending_inst_mvar_prime(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<bool> {
     use crate::elab::term::term_elab_m::{commit_when, try_catch, with_mvar_context};
     commit_when(m, |m| {
@@ -554,6 +590,10 @@ pub fn synthesize_pending_inst_mvar_prime(m: &mut TermM<'_>, mvar_id: MVarId) ->
 
 /// `synthesizeUsingDefaultPrio.synthesizeUsingInstancesStep mvarIds`: the metavariables type
 /// class resolution does not solve.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingInstancesStep",
+    boxed
+)]
 pub fn synthesize_using_instances_step(
     m: &mut TermM<'_>,
     mvar_ids: List<MVarId>,
@@ -568,6 +608,10 @@ pub fn synthesize_using_instances_step(
 }
 
 /// `synthesizeUsingDefaultPrio.synthesizeUsingInstances mvarIds`: steps while they make progress.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingInstances",
+    boxed
+)]
 pub fn synthesize_using_instances(
     m: &mut TermM<'_>,
     mvar_ids: List<MVarId>,
@@ -586,6 +630,10 @@ pub fn synthesize_using_instances(
 
 /// `synthesizeUsingDefaultPrio.synthesizeSomeUsingDefault? mvarIds`: the list without the first
 /// metavariable a default instance solves, or `none`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeSomeUsingDefault?",
+    boxed
+)]
 pub fn synthesize_some_using_default_q(
     m: &mut TermM<'_>,
     mvar_ids: List<MVarId>,
@@ -604,6 +652,10 @@ pub fn synthesize_some_using_default_q(
 
 /// `synthesizeUsingDefaultPrio.synthesizePending mvarIds`: whether instances and default
 /// instances solve them all.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizePending",
+    boxed
+)]
 pub fn synthesize_pending(m: &mut TermM<'_>, mvar_ids: List<MVarId>) -> TermResult<bool> {
     let mut mvar_ids = mvar_ids;
     loop {
@@ -620,6 +672,10 @@ pub fn synthesize_pending(m: &mut TermM<'_>, mvar_ids: List<MVarId>) -> TermResu
 
 /// `synthesizeUsingDefaultPrio mvarId prio`: whether one of the default instances of priority
 /// `prio` for `mvarId`'s class fully synthesizes it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio",
+    boxed
+)]
 pub fn synthesize_using_default_prio(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -652,6 +708,10 @@ pub fn synthesize_using_default_prio(
 
 /// `TacticMVarKind.logError tacticCode kind`: the error for an auto-param tactic block that did
 /// not synthesize its value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.TacticMVarKind.logError",
+    boxed
+)]
 pub fn tactic_mvar_kind_log_error(
     m: &mut TermM<'_>,
     tactic_code: &Syntax,
@@ -694,6 +754,10 @@ pub fn tactic_mvar_kind_log_error(
 
 /// `synthesizePendingInstMVar instMVar extraErrorMsg?`: type class resolution for `instMVar` in
 /// its own context; an error is logged (and counts as done).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
+    boxed
+)]
 pub fn synthesize_pending_inst_mvar(
     m: &mut TermM<'_>,
     inst_mvar: MVarId,
@@ -744,6 +808,7 @@ fn oxford(xs: &[String]) -> String {
 
 /// `explainStuckTypeclassProblem typeclassProblem`: a note on the class's input arguments that
 /// still hold metavariables, when that is why resolution is stuck.
+#[lean_obj::lean_export("Lean.Elab.Term.explainStuckTypeclassProblem", boxed)]
 pub fn explain_stuck_typeclass_problem(
     m: &mut TermM<'_>,
     typeclass_problem: Expr,
@@ -887,6 +952,10 @@ fn without_postponing_r<T>(
 
 /// `processPostponedUniverseConstraints`: the postponed universe constraints solved, or Lean's
 /// "stuck" errors.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.processPostponedUniverseConstraints",
+    boxed
+)]
 pub fn process_postponed_universe_constraints(m: &mut TermM<'_>) -> TermResult<()> {
     if !crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), false, true)? {
         crate::elab::synthetic_m_vars::throw_stuck_at_universe_cnstr(m)?;
@@ -943,6 +1012,7 @@ pub fn synthesize_synthetic_mvars_loop(
 }
 
 /// `synthesizeSyntheticMVars.loop ()` as compiled code calls it.
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVars.loop", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7, x8 borrowed, void), red_arg_boxed, repr(x0 = u8))]
 pub fn synthesize_synthetic_mvars_loop_entry(
     m: &mut TermM<'_>,
     postpone: PostponeBehavior,
@@ -954,6 +1024,7 @@ pub fn synthesize_synthetic_mvars_loop_entry(
 
 /// `synthesizeSyntheticMVars postpone ignoreStuckTC`: the pending synthetic metavariables
 /// synthesized as far as `postpone` allows; with `.no`, the postponed universe constraints too.
+#[lean_obj::lean_export("Lean.Elab.Term.synthesizeSyntheticMVars", boxed, repr(x0 = u8))]
 pub fn synthesize_synthetic_mvars(
     m: &mut TermM<'_>,
     postpone: PostponeBehavior,
@@ -994,6 +1065,10 @@ fn merge_sort<T: Clone>(xs: Vec<T>, le: &impl Fn(&T, &T) -> bool) -> Vec<T> {
 /// `reportStuckSyntheticMVars ignoreStuckTC`: the stuck errors of the pending synthetic
 /// metavariables (which are cleared), non-instance problems first, then instance problems by
 /// increasing syntactic range.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.reportStuckSyntheticMVars",
+    boxed
+)]
 pub fn report_stuck_synthetic_mvars(m: &mut TermM<'_>, ignore_stuck_tc: bool) -> TermResult<()> {
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl;
     let pending = m.with_state(|s| s.pending_m_vars().clone());
@@ -1051,6 +1126,10 @@ fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
 
 /// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
 /// metavariables, oldest first; whether at least one was synthesized.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVarsStep",
+    boxed
+)]
 pub fn synthesize_synthetic_mvars_step(
     m: &mut TermM<'_>,
     postpone_on_error: bool,
@@ -1152,6 +1231,10 @@ static COE_EXPANSION_TRACE: lean_obj::LeanLazy<lean_types::init::prelude::Name> 
 /// synthetic metavariable (instance, coercion, postponed term or tactic block); `true` when it is
 /// now solved.
 
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSyntheticMVar",
+    boxed
+)]
 pub fn synthesize_synthetic_mvar(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -1275,6 +1358,7 @@ pub fn synthesize_synthetic_mvar(
 
 /// `reportStuckSyntheticMVar mvarId mvarDecl ignoreStuckTC`: the error for a synthetic
 /// metavariable that could not be solved (stuck instance, coercion or tactic block).
+#[lean_obj::lean_export("Lean.Elab.Term.reportStuckSyntheticMVar", boxed)]
 pub fn report_stuck_synthetic_mvar(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -1429,6 +1513,10 @@ pub fn report_stuck_synthetic_mvar(
 
 /// `throwStuckAtUniverseCnstr`: errors for the stuck universe constraints (one per constraint up
 /// to orientation; the first one thrown).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.throwStuckAtUniverseCnstr",
+    boxed
+)]
 pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
     use lean_types::lean::meta::basic::{PostponedEntry, PostponedEntryApi, StateApi as _};
     let entries = m.inner().with_state(|s| s.postponed().clone());
@@ -1497,6 +1585,10 @@ fn with_info_hole_term<A>(
 
 /// `resumePostponed savedContext stx mvarId postponeOnError`: the postponed term elaborated again
 /// in its saved context; `false` when it is postponed again (or fails with `postponeOnError`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumePostponed",
+    boxed
+)]
 pub fn resume_postponed(
     m: &mut TermM<'_>,
     saved_context: lean_types::lean::elab::term::term_elab_m::SavedContext,
@@ -1600,6 +1692,10 @@ pub fn resume_postponed(
 
 /// `synthesizeSomeUsingDefaultPrio.visit prio pendingMVars pendingMVarsNew`: the first pending
 /// instance problem (oldest first) solved by a default instance of priority `prio`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeSomeUsingDefaultPrio.visit",
+    boxed
+)]
 pub fn synthesize_some_using_default_prio_visit(
     m: &mut TermM<'_>,
     prio: lean_obj::Nat,
@@ -1642,6 +1738,10 @@ pub fn synthesize_some_using_default_prio_visit(
 /// `synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance mvarId defaultInstance` (private in
 /// Lean): `mvarId` assigned the default instance (its instance-implicit arguments then
 /// synthesized), committed only on success.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance",
+    boxed
+)]
 pub fn synthesize_using_default_prio_synthesize_using_default_instance(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -1778,6 +1878,7 @@ fn maybe_without_recovery_r<R>(
 }
 
 /// `TacticMVarKind.maybeWithoutRecovery kind x` (`x` a `TacticM` action).
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.TacticMVarKind.maybeWithoutRecovery", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn maybe_without_recovery(
     t: &mut lean_types::monad::TacticM<'_>,
     kind: &lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
@@ -1813,6 +1914,7 @@ fn term_closure(f: impl Fn(&mut TermM<'_>) -> TermResult<Obj> + 'static) -> Obj 
 /// is then assigned. Leaving an exporting context for a proposition, the tactics run on a fresh
 /// metavariable whose value is abstracted into an auxiliary theorem. With `report`, unsolved goals
 /// and exceptions are reported (the goals admitted under `errToSorry`); otherwise they are thrown.
+#[lean_obj::lean_export("Lean.Elab.Term.runTactic", boxed)]
 pub fn run_tactic(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -2042,6 +2144,7 @@ fn run_tactic_exporting(
 
 /// `withSynthesize`'s functor argument `fun x => withSynthesizeImp x postpone` (its `_lam_0`, as
 /// compiled; `β` erased).
+#[lean_obj::lean_export("Lean.Elab.Term.withSynthesize._redArg._lam_0", erased = [1], via = "Lean.Elab.Term.TermElabM", boxed)]
 pub fn with_synthesize_lam_0(m: &mut TermM<'_>, postpone: u8, k: Obj) -> TermResult<Obj> {
     let postpone = match postpone {
         0 => PostponeBehavior::Yes,
@@ -2052,6 +2155,7 @@ pub fn with_synthesize_lam_0(m: &mut TermM<'_>, postpone: u8, k: Obj) -> TermRes
 }
 
 /// `withSynthesizeLight`'s functor argument `fun x => withSynthesizeLightImp x` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.Term.withSynthesizeLight._redArg._lam_0", erased = [0], via = "Lean.Elab.Term.TermElabM", boxed)]
 pub fn with_synthesize_light_lam_0(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     with_synthesize_light_imp(m, k)
 }
@@ -2069,6 +2173,7 @@ mod with_synthesize_imports {
 
 /// `withSynthesize k postpone` (`[MonadFunctorT TermElabM m]`; the instance is its `monadMap`):
 /// `k` with `withSynthesizeImp · postpone` mapped over it.
+#[lean_obj::lean_export("Lean.Elab.Term.withSynthesize", erased = [0, 1], boxed, red_arg(x2, x3, x4), red_arg_boxed, repr(x4 = u8))]
 pub fn with_synthesize_entry(
     inst: lean_types::init::prelude::MonadFunctorT<Obj, Obj>,
     k: Obj,
@@ -2080,6 +2185,7 @@ pub fn with_synthesize_entry(
 
 /// `withSynthesizeLight k` (`[MonadFunctorT TermElabM m]`): `k` with `withSynthesizeLightImp`
 /// mapped over it.
+#[lean_obj::lean_export("Lean.Elab.Term.withSynthesizeLight", erased = [0, 1], red_arg(x2, x3))]
 pub fn with_synthesize_light_entry(
     inst: lean_types::init::prelude::MonadFunctorT<Obj, Obj>,
     k: Obj,

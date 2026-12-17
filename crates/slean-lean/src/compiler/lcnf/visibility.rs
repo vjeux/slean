@@ -383,6 +383,7 @@ pub mod entries {
     use super::*;
 
     /// `markDeclPublicRec`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.markDeclPublicRec", boxed, repr(x0 = u8, x1 = u8))]
     pub fn mark_decl_public_rec(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -392,6 +393,7 @@ pub mod entries {
         super::mark_decl_public_rec(m, pu, phase as u8, &decl)
     }
     /// `checkMeta`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkMeta", boxed, repr(x0 = u8))]
     pub fn check_meta(m: &mut CompilerM<'_>, pu: Purity, orig_decl: Decl) -> Res<()> {
         super::check_meta(m, pu, &orig_decl)
     }
@@ -412,6 +414,7 @@ lean_obj::import! {
 
 /// `inferVisibility phase : Pass` (src/Lean/Compiler/LCNF/Visibility.lean): its `run` a native
 /// closure of the ported pass function (the pass manager keeps it).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.inferVisibility", boxed, repr(x0 = u8))]
 pub fn infer_visibility(
     phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
 ) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
@@ -428,6 +431,11 @@ pub fn infer_visibility(
 }
 
 /// `inferVisibility._lam_0`, the pass function the closure runs (untyped, as the closure passes it).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.inferVisibility._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn infer_visibility_lam_entry(
     m: &mut CompilerM<'_>,
     phase: u8,
@@ -556,6 +564,11 @@ fn with_exporting_core<T>(
 }
 
 /// `checkTemplateVisibility._lam_0`, the pass function its constant's closure runs (untyped).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.checkTemplateVisibility._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn check_template_visibility_lam_entry(
     m: &mut CompilerM<'_>,
     decls: lean_obj::Obj,
@@ -568,6 +581,7 @@ pub fn check_template_visibility_lam_entry(
 /// `s` with each constant `code` references inserted, in Lean's traversal order (a `let`'s
 /// value before its continuation, a join point's or local function's continuation before its
 /// body, the alternatives in order).
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.collectUsedDecls", boxed, repr(x0 = u8))]
 pub fn collect_used_decls_export(
     _pu: Purity,
     code: Code,
@@ -605,7 +619,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_checktemplatevisibility "Lean.Compiler.LCNF.checkTemplateVisibility" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.checkTemplateVisibility")] pub c_l_lean_compiler_lcnf_checktemplatevisibility "Lean.Compiler.LCNF.checkTemplateVisibility" = {
         let v5_x_1 = obj(p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0());
         let v4_x_1 = s("checkTemplateVisibility");
         let v5_x_2 = f_l_lean_name_mkstr1(v4_x_1.clone());

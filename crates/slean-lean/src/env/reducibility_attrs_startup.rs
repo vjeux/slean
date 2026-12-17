@@ -84,6 +84,11 @@ static CORE_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| shared(CoreState::empty().in
 /// `builtin_initialize reducibilityCoreExt : PersistentEnvExtension … ←
 /// registerPersistentEnvExtension { name := `reducibilityCore, logWrites := true, asyncMode :=
 /// .async .mainEnv, replay? := some …, … }`: its `initFn` (up to v4.35 `.async .asyncEnv`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
@@ -118,6 +123,9 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
 }
 
 /// `addEntryFn := fun s p => s.insert p.1 p.2` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2"
+)]
 pub fn rce_add_entry_l(s: Obj, p: Obj) -> Obj {
     let p = Prod::<Name, Obj>::from_obj(p);
     CoreState::from_obj(s)
@@ -127,6 +135,10 @@ pub fn rce_add_entry_l(s: Obj, p: Obj) -> Obj {
 
 /// `exportEntriesFn s` (`_lam_4`): the entries in `Name.quickLt` order (the map's own order,
 /// `qsort` of its fold).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rce_export_entries_l(s: &Obj) -> Obj {
     let es = CoreState::cast_ref(s).foldl(Vec::new(), |mut a, k, v| {
         a.push(Prod::<Name, Obj>::new(k.clone(), v.clone()).into_obj());
@@ -136,6 +148,10 @@ pub fn rce_export_entries_l(s: &Obj) -> Obj {
 }
 
 /// `exportEntriesFnEx` (`_lam_1`): `exportEntriesFn s` at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rce_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
     let es = rce_export_entries_l(s);
     OLeanEntries::<Obj>::mk(es.clone(), es.clone(), es).into_obj()
@@ -143,6 +159,9 @@ pub fn rce_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
 
 /// `statsFn := fun s => "reducibility attribute core extension" ++ Format.line ++ "number of
 /// local entries: " ++ format s.size` (`_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2"
+)]
 pub fn rce_stats_l(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     static PREFIX: LeanLazy<Format> = LeanLazy::new(|| {
@@ -164,6 +183,10 @@ pub fn rce_stats_l(s: Obj) -> Obj {
 
 /// `replay? := some fun _ newState newItems otherState => newItems.foldl (init := otherState) fun
 /// s k => if let some v := newState.find? k then s.insert k v else s` (`_lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rce_replay_l(_old: &Obj, new_state: &Obj, new_items: Obj, other: Obj) -> Obj {
     let new_state = CoreState::cast_ref(new_state);
     let mut s = CoreState::from_obj(other);
@@ -176,11 +199,21 @@ pub fn rce_replay_l(_old: &Obj, new_state: &Obj, new_items: Obj, other: Obj) -> 
 }
 
 /// `mkInitial := pure {}` (`_lam_5`, given `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rce_mk_initial_l(init: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
 
 /// `addImportedFn := fun _ _ => pure {}` (`_lam_6`, given `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn rce_add_imported_l(init: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
@@ -202,6 +235,11 @@ fn sorted_by_name(mut es: Vec<Obj>) -> LArray<Obj> {
 /// `builtin_initialize reducibilityExtraExt : SimpleScopedEnvExtension … ←
 /// registerSimpleScopedEnvExtension { name := `reducibilityExtra, logWrites := true, entryDecl? :=
 /// some (·.1), initial := {}, addEntry, finalizeImport := fun d => d.switch }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
@@ -220,17 +258,28 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
 }
 
 /// `entryDecl? := some (·.1)` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rxe_entry_decl_l(p: &Obj) -> Obj {
     Prod::<Name, Obj>::cast_ref(p).fst().clone().into_obj()
 }
 
 /// `exportEntry?`'s default (`_lam_1`): `fun _ a => .uniform (some a)`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
+    boxed
+)]
 pub fn rxe_export_entry_l(_env: &Obj, a: Obj) -> Obj {
     let some = lean_types::Option::<Obj>::some(a);
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
 /// `addEntry := fun d (declName, status) => d.insert declName status` (`_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2"
+)]
 pub fn rxe_add_entry_l(d: Obj, p: Obj) -> Obj {
     let p = Prod::<Name, Obj>::from_obj(p);
     SMap::<Name, Obj>::from_obj(d)
@@ -267,11 +316,21 @@ fn register_attr(
 
 /// Every reducibility attribute's default `erase` (`_lam_0` of `irreducible`'s `initFn`, given
 /// the attribute's name): ``throwError m!"Attribute `[{name}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
     crate::env::attributes::throw_cannot_be_erased(m, &Name::from_obj(attr))
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `irreducible, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_irreducible_attr() -> Result<(), IoError> {
     register_attr(
         562565324,
@@ -282,6 +341,11 @@ pub fn init_fn_irreducible_attr() -> Result<(), IoError> {
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `reducible, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.4118757939._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reducible_attr() -> Result<(), IoError> {
     register_attr(
         4118757939,
@@ -292,6 +356,11 @@ pub fn init_fn_reducible_attr() -> Result<(), IoError> {
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `semireducible, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2994861043._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_semireducible_attr() -> Result<(), IoError> {
     register_attr(
         2994861043,
@@ -302,6 +371,11 @@ pub fn init_fn_semireducible_attr() -> Result<(), IoError> {
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `implicit_reducible, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.82891871._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_implicit_reducible_attr() -> Result<(), IoError> {
     register_attr(
         82891871,
@@ -312,6 +386,11 @@ pub fn init_fn_implicit_reducible_attr() -> Result<(), IoError> {
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `instance_reducible, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2104212786._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_instance_reducible_attr() -> Result<(), IoError> {
     register_attr(
         2104212786,

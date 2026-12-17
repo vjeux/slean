@@ -346,6 +346,7 @@ pub mod exports {
     use super::*;
 
     /// `elabConfig` (`declare_config_elab elabConfig SolveByElimConfig`).
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.elabConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -357,6 +358,7 @@ pub mod exports {
     }
 
     /// `elabApplyRulesConfig` (`declare_config_elab elabApplyRulesConfig ApplyRulesConfig`).
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_apply_rules_config(
         t: &mut TacticM<'_>,
         cfg: Syntax,
@@ -378,6 +380,7 @@ pub mod exports {
     }
 
     /// `parseArgs s`: whether `*` appears, the terms `t`, and the terms `-t`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.parseArgs")]
     pub fn parse_args(
         s: lean_types::Option<lean_types::init::prelude::TSyntax>,
     ) -> lean_types::Prod<
@@ -397,6 +400,7 @@ pub mod exports {
     }
 
     /// `parseUsing s`: the identifiers of `using ids,*`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.parseUsing")]
     pub fn parse_using(
         s: lean_types::Option<lean_types::init::prelude::TSyntax>,
     ) -> lean_obj::LArray<lean_types::init::prelude::TSyntax> {
@@ -412,6 +416,7 @@ pub mod exports {
 
     /// `processSyntax cfg only star add remove use goals`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.processSyntax", boxed)]
     pub fn process_syntax(
         m: &mut MetaM<'_>,
         cfg: SolveByElimConfig,
@@ -444,6 +449,7 @@ pub mod exports {
         range = "69:0-79:31",
         selection = "69:4-69:23"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.evalApplyAssumption", boxed)]
     pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_apply_assumption(t, &stx)
@@ -460,6 +466,7 @@ pub mod exports {
         range = "87:0-95:31",
         selection = "87:4-87:18"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.evalApplyRules", boxed)]
     pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_apply_rules(t, &stx)
@@ -472,6 +479,7 @@ pub mod exports {
         range = "98:0-111:31",
         selection = "98:4-98:19"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.SolveByElim.evalSolveByElim", boxed)]
     pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_solve_by_elim(t, &stx)

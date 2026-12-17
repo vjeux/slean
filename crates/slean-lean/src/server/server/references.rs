@@ -33,6 +33,7 @@ pub fn cmp_ref_ident(a: &RefIdent, b: &RefIdent) -> Ordering {
 pub type Decls = TreeMap<LString, DeclInfo>;
 
 /// `Lean.Server.ImportInfo.ofImport i`.
+#[lean_obj::lean_export("Lean.Server.ImportInfo.ofImport")]
 pub fn import_info_of_import(i: lean_types::lean::setup::Import) -> ImportInfo {
     ImportInfo::mk(
         crate::server::support::name_to_string(i.module()),
@@ -43,6 +44,7 @@ pub fn import_info_of_import(i: lean_types::lean::setup::Import) -> ImportInfo {
 }
 
 /// `Lean.Server.collectImports headerStx`: the header's imports, without `Init`.
+#[lean_obj::lean_export("Lean.Server.collectImports")]
 pub fn collect_imports(header_stx: lean_types::init::prelude::TSyntax) -> LArray<ImportInfo> {
     let imports = crate::elab::import::header_to_imports(header_stx, false);
     LArray::from_vec(imports.iter().cloned().map(import_info_of_import).collect())
@@ -50,6 +52,7 @@ pub fn collect_imports(header_stx: lean_types::init::prelude::TSyntax) -> LArray
 
 /// `Lean.Server.RefInfo.addRef i ref`: a binder becomes the definition (when there is none yet),
 /// anything else a usage.
+#[lean_obj::lean_export("Lean.Server.RefInfo.addRef")]
 pub fn ref_info_add_ref(i: RefInfo, r: Reference) -> RefInfo {
     match (i.definition().get().is_some(), r.is_binder()) {
         (false, true) => i.with_definition(LOption::some(r)),
@@ -63,6 +66,7 @@ pub fn ref_info_add_ref(i: RefInfo, r: Reference) -> RefInfo {
 
 /// `Lean.Server.RefInfo.toLspRefInfo i` (`StateT Decls BaseIO`): the locations of the definition
 /// and usages, their parent declarations' ranges collected.
+#[lean_obj::lean_export("Lean.Server.RefInfo.toLspRefInfo", world, boxed)]
 pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, Decls> {
     let mut decls = decls;
     let mut ref_to_location = |r: &Reference| -> RefLocation {
@@ -118,6 +122,7 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
 pub type ModuleRefs = TreeMap<RefIdent, RefInfo>;
 
 /// `Lean.Server.ModuleRefs.addRef self ref`.
+#[lean_obj::lean_export("Lean.Server.ModuleRefs.addRef")]
 pub fn module_refs_add_ref(this: ModuleRefs, r: Reference) -> ModuleRefs {
     let key = r.ident().clone();
     let info = match this.get(cmp_ref_ident, &key) {
@@ -137,6 +142,7 @@ pub type LspModuleRefs = TreeMap<RefIdent, LspRefInfo>;
 
 /// `Lean.Server.ModuleRefs.toLspModuleRefs refs` (BaseIO): the serializable references and their
 /// declarations.
+#[lean_obj::lean_export("Lean.Server.ModuleRefs.toLspModuleRefs", world, boxed)]
 pub fn module_refs_to_lsp_module_refs(refs: ModuleRefs) -> Prod<LspModuleRefs, Decls> {
     let mut out: LspModuleRefs = TreeMap::empty();
     let mut decls: Decls = TreeMap::empty();
@@ -153,6 +159,7 @@ pub fn module_refs_to_lsp_module_refs(refs: ModuleRefs) -> Prod<LspModuleRefs, D
 }
 
 /// `Lean.Lsp.RefInfo.merge a b`: the usages of both, `b`'s definition first.
+#[lean_obj::lean_export("Lean.Lsp.RefInfo.merge")]
 pub fn lsp_ref_info_merge(a: LspRefInfo, b: LspRefInfo) -> LspRefInfo {
     let definition = match b.definition_q().get() {
         Some(d) => LOption::some(d.clone()),
@@ -176,6 +183,7 @@ fn pos_le(a: &Position, b: &Position) -> bool {
 
 /// `Lean.Lsp.RefInfo.findReferenceLocation? self pos includeStop`: the first location (the
 /// definition, then the usages) containing the position.
+#[lean_obj::lean_export("Lean.Lsp.RefInfo.findReferenceLocation?", boxed)]
 pub fn lsp_ref_info_find_reference_location_q(
     this: &LspRefInfo,
     pos: &Position,
@@ -196,6 +204,10 @@ pub fn lsp_ref_info_find_reference_location_q(
 }
 
 /// `findReferenceLocation?.contains range pos`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.References.0.Lean.Lsp.RefInfo.findReferenceLocation?.contains",
+    boxed
+)]
 pub fn lsp_ref_info_find_reference_location_q_contains(
     include_stop: bool,
     range: &Range,
@@ -210,6 +222,7 @@ pub fn lsp_ref_info_find_reference_location_q_contains(
 }
 
 /// `Lean.Lsp.RefInfo.contains self pos includeStop`.
+#[lean_obj::lean_export("Lean.Lsp.RefInfo.contains", boxed)]
 pub fn lsp_ref_info_contains(this: &LspRefInfo, pos: &Position, include_stop: bool) -> bool {
     lsp_ref_info_find_reference_location_q(this, pos, include_stop)
         .get()
@@ -218,6 +231,7 @@ pub fn lsp_ref_info_contains(this: &LspRefInfo, pos: &Position, include_stop: bo
 
 /// `Lean.Lsp.ModuleRefs.findAt self pos includeStop`: the identifiers with a reference at the
 /// position.
+#[lean_obj::lean_export("Lean.Lsp.ModuleRefs.findAt", boxed)]
 pub fn lsp_module_refs_find_at(
     this: LspModuleRefs,
     pos: &Position,
@@ -234,6 +248,7 @@ pub fn lsp_module_refs_find_at(
 
 /// `Lean.Lsp.ModuleRefs.findRange? self pos includeStop`: the first reference range containing
 /// the position.
+#[lean_obj::lean_export("Lean.Lsp.ModuleRefs.findRange?", boxed)]
 pub fn lsp_module_refs_find_range_q(
     this: &LspModuleRefs,
     pos: &Position,
@@ -265,6 +280,7 @@ use lean_types::lean::expr::ExprView;
 use lean_types::lean::server::references::Ilean;
 
 /// `Lean.Server.Ilean.load path` (IO): the parsed .ilean file.
+#[lean_obj::lean_export("Lean.Server.Ilean.load", io, boxed)]
 pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Result<Ilean, IoError> {
     let content = slean_init::system::init::system::io::read_file(path)?;
     let parsed: Result<Ilean, LString> = match crate::data::data::json_parse::parse(content).view()
@@ -296,6 +312,7 @@ pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Resul
 }
 
 /// `Lean.Server.getModuleContainingDecl? env declName`.
+#[lean_obj::lean_export("Lean.Server.getModuleContainingDecl?", boxed)]
 pub fn get_module_containing_decl_q(env: &LeanEnvironment, decl_name: &Name) -> LOption<Name> {
     let Some(idx) = crate::env::environment::get_module_idx_for_q(env, decl_name)
         .get()
@@ -326,6 +343,7 @@ fn const_ident(
 
 /// `Lean.Server.identOf ci i`: the reference identifier of an identifier's info, and whether it
 /// declares it.
+#[lean_obj::lean_export("Lean.Server.identOf", boxed)]
 pub fn ident_of(ci: &ContextInfo, i: Info) -> LOption<Prod<RefIdent, lean_types::Boxed<bool>>> {
     let env = ci.to_command_context_info().env();
     match i.view() {
@@ -387,6 +405,7 @@ pub fn visit_post(
 }
 
 /// `Lean.Server.findReferences text trees`: the references of the original syntax in the trees.
+#[lean_obj::lean_export("Lean.Server.findReferences", boxed)]
 pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Reference> {
     let mut refs: Vec<Reference> = Vec::new();
     for tree in trees.iter() {
@@ -421,6 +440,7 @@ pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Refere
 
 /// `Lean.Server.findModuleRefs text trees localVars allowSimultaneousBinderUse`: the trees'
 /// references, combined and deduplicated, by identifier.
+#[lean_obj::lean_export("Lean.Server.findModuleRefs", boxed)]
 pub fn find_module_refs(
     text: FileMap,
     trees: &LArray<InfoTree>,
@@ -462,6 +482,7 @@ use lean_types::lean::server::references::{
 
 /// `Lean.Server.ModuleImport.collapseIdenticalImports? identicalImports`: the imports of one
 /// module merged (`none` if empty or not all the same module and uri).
+#[lean_obj::lean_export("Lean.Server.ModuleImport.collapseIdenticalImports?", boxed)]
 pub fn module_import_collapse_identical_imports_q(
     identical_imports: &LArray<ModuleImport>,
 ) -> LOption<ModuleImport> {
@@ -487,6 +508,7 @@ pub fn module_import_collapse_identical_imports_q(
 }
 
 /// `collapseIdenticalImports?.collapseMetaKinds a b`.
+#[lean_obj::lean_export("_private.Lean.Server.References.0.Lean.Server.ModuleImport.collapseIdenticalImports?.collapseMetaKinds", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
 pub fn module_import_collapse_identical_imports_q_collapse_meta_kinds(
     a: LeanImportMetaKind,
     b: LeanImportMetaKind,
@@ -502,6 +524,7 @@ pub fn module_import_collapse_identical_imports_q_collapse_meta_kinds(
 
 /// `Lean.Server.DirectImports.convertImportInfos infos` (IO): the imports whose modules resolve
 /// to a document, in order, with an index by module.
+#[lean_obj::lean_export("Lean.Server.DirectImports.convertImportInfos", io, boxed)]
 pub fn direct_imports_convert_import_infos(
     infos: &LArray<ImportInfo>,
 ) -> Result<DirectImports, IoError> {
@@ -545,11 +568,13 @@ fn direct_imports_empty() -> DirectImports {
 }
 
 /// `Lean.Server.TransientWorkerILean.hasRefs i`: setup succeeded for this version.
+#[lean_obj::lean_export("Lean.Server.TransientWorkerILean.hasRefs", boxed)]
 pub fn transient_worker_ilean_has_refs(i: &TransientWorkerILean) -> bool {
     i.is_setup_failure_q().get().is_some_and(|f| !f.get())
 }
 
 /// `Lean.Server.References.addIlean self path ilean` (IO).
+#[lean_obj::lean_export("Lean.Server.References.addIlean", io, boxed)]
 pub fn references_add_ilean(
     this: References,
     path: lean_types::init::system::file_path::FilePath,
@@ -578,6 +603,7 @@ pub fn references_add_ilean(
 }
 
 /// `Lean.Server.References.removeIlean self path`: the .ileans loaded from `path` forgotten.
+#[lean_obj::lean_export("Lean.Server.References.removeIlean", boxed)]
 pub fn references_remove_ilean(
     this: References,
     path: &lean_types::init::system::file_path::FilePath,
@@ -601,6 +627,7 @@ fn insert_worker(this: References, name: Name, w: TransientWorkerILean) -> Refer
 
 /// `Lean.Server.References.updateWorkerSetupInfo self name moduleUri version directImports
 /// isSetupFailure` (IO): the worker's imports and setup status for the version.
+#[lean_obj::lean_export("Lean.Server.References.updateWorkerSetupInfo", io, boxed)]
 pub fn references_update_worker_setup_info(
     this: References,
     name: Name,
@@ -651,6 +678,7 @@ pub fn references_update_worker_setup_info(
 
 /// `Lean.Server.References.updateWorkerRefs self name moduleUri version refs decls` (IO): newer
 /// references replace the worker's, references of the same version are merged.
+#[lean_obj::lean_export("Lean.Server.References.updateWorkerRefs", io, boxed)]
 pub fn references_update_worker_refs(
     this: References,
     name: Name,
@@ -716,6 +744,7 @@ pub fn references_update_worker_refs(
 
 /// `Lean.Server.References.finalizeWorkerRefs self name moduleUri version refs decls` (IO): the
 /// worker's final references for a version at least as new.
+#[lean_obj::lean_export("Lean.Server.References.finalizeWorkerRefs", io, boxed)]
 pub fn references_finalize_worker_refs(
     this: References,
     name: Name,
@@ -754,6 +783,7 @@ pub fn references_finalize_worker_refs(
 }
 
 /// `Lean.Server.References.removeWorkerRefs self name`.
+#[lean_obj::lean_export("Lean.Server.References.removeWorkerRefs", boxed)]
 pub fn references_remove_worker_refs(this: References, name: &Name) -> References {
     let workers = this.workers().clone().erase(quick_cmp, name);
     this.with_workers(workers)
@@ -766,6 +796,7 @@ fn refs_entry(uri: &LString, refs: &LspModuleRefs, decls: &Decls) -> RefsEntry {
 }
 
 /// `Lean.Server.References.allRefs self`: every module's references, the workers' first.
+#[lean_obj::lean_export("Lean.Server.References.allRefs")]
 pub fn references_all_refs(this: References) -> TreeMap<Name, RefsEntry> {
     let ilean_refs =
         this.ileans()
@@ -791,6 +822,7 @@ pub fn references_all_refs(this: References) -> TreeMap<Name, RefsEntry> {
 
 /// `Lean.Server.References.allDirectImports self`: every module's direct imports, the workers'
 /// first.
+#[lean_obj::lean_export("Lean.Server.References.allDirectImports")]
 pub fn references_all_direct_imports(
     this: References,
 ) -> TreeMap<Name, Prod<LString, DirectImports>> {
@@ -818,6 +850,7 @@ pub fn references_all_direct_imports(
 }
 
 /// `Lean.Server.References.getModuleRefs? self mod`.
+#[lean_obj::lean_export("Lean.Server.References.getModuleRefs?", boxed)]
 pub fn references_get_module_refs_q(this: References, r#mod: &Name) -> LOption<RefsEntry> {
     if let Some(w) = this.workers().get(quick_cmp, r#mod)
         && transient_worker_ilean_has_refs(w)
@@ -831,6 +864,7 @@ pub fn references_get_module_refs_q(this: References, r#mod: &Name) -> LOption<R
 }
 
 /// `Lean.Server.References.getDirectImports? self mod`.
+#[lean_obj::lean_export("Lean.Server.References.getDirectImports?", boxed)]
 pub fn references_get_direct_imports_q(this: &References, r#mod: &Name) -> LOption<DirectImports> {
     if let Some(w) = this.workers().get(quick_cmp, r#mod)
         && transient_worker_ilean_has_refs(w)
@@ -844,6 +878,7 @@ pub fn references_get_direct_imports_q(this: &References, r#mod: &Name) -> LOpti
 }
 
 /// `Lean.Server.References.getDecls? self mod`.
+#[lean_obj::lean_export("Lean.Server.References.getDecls?", boxed)]
 pub fn references_get_decls_q(this: &References, r#mod: &Name) -> LOption<Decls> {
     if let Some(w) = this.workers().get(quick_cmp, r#mod)
         && transient_worker_ilean_has_refs(w)
@@ -860,6 +895,7 @@ type RefsFor = Prod<LString, Prod<Name, Prod<LspRefInfo, Decls>>>;
 
 /// `Lean.Server.References.allRefsFor self ident`: the identifier's references in every module
 /// (a local's in its module only).
+#[lean_obj::lean_export("Lean.Server.References.allRefsFor")]
 pub fn references_all_refs_for(this: References, ident: RefIdent) -> LArray<RefsFor> {
     let refs_to_check: Vec<(Name, RefsEntry)> = match ident.view() {
         lean_types::lean::data::lsp::internal::RefIdentView::Const { .. } => {
@@ -894,6 +930,7 @@ pub fn references_all_refs_for(this: References, ident: RefIdent) -> LArray<Refs
 }
 
 /// `Lean.Server.References.findAt self module pos includeStop`.
+#[lean_obj::lean_export("Lean.Server.References.findAt", boxed)]
 pub fn references_find_at(
     this: References,
     module: &Name,
@@ -907,6 +944,7 @@ pub fn references_find_at(
 }
 
 /// `Lean.Server.References.findRange? self module pos includeStop`.
+#[lean_obj::lean_export("Lean.Server.References.findRange?", boxed)]
 pub fn references_find_range_q(
     this: References,
     module: &Name,
@@ -922,6 +960,7 @@ pub fn references_find_range_q(
 use lean_types::lean::server::references::{DocumentRefInfo, MatchedDefinition, ParentDecl};
 
 /// `Lean.Server.References.ParentDecl.ofDecls? ds name`.
+#[lean_obj::lean_export("Lean.Server.References.ParentDecl.ofDecls?", boxed)]
 pub fn parent_decl_of_decls_q(ds: &Decls, name: LString) -> LOption<ParentDecl> {
     match ds.get(cmp_str, &name) {
         Some(d) => LOption::some(ParentDecl::mk(
@@ -952,6 +991,7 @@ fn document_ref_info(
 
 /// `Lean.Server.References.referringTo self ident includeDefinition`: the identifier's
 /// references in every module.
+#[lean_obj::lean_export("Lean.Server.References.referringTo", boxed)]
 pub fn references_referring_to(
     this: References,
     ident: RefIdent,
@@ -973,6 +1013,7 @@ pub fn references_referring_to(
 }
 
 /// `Lean.Server.References.definitionOf? self ident`: the first definition of the identifier.
+#[lean_obj::lean_export("Lean.Server.References.definitionOf?")]
 pub fn references_definition_of_q(this: References, ident: RefIdent) -> LOption<DocumentRefInfo> {
     for e in references_all_refs_for(this, ident).iter() {
         let (module_uri, rest) = e.view();
@@ -989,6 +1030,7 @@ pub fn references_definition_of_q(this: References, ident: RefIdent) -> LOption<
 /// `Lean.Server.References.definitionsMatching self filterMapIdent cancelTk?` (BaseIO): the
 /// constant definitions whose names `filterMapIdent` maps to something (stopping early when
 /// cancelled).
+#[lean_obj::lean_export("Lean.Server.References.definitionsMatching", erased = [0], world, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn references_definitions_matching(
     this: References,
     filter_map_ident: Obj,
@@ -1034,6 +1076,7 @@ pub fn references_definitions_matching(
 }
 
 /// `Lean.Server.References.importedBy self requestedMod`: the modules importing the module.
+#[lean_obj::lean_export("Lean.Server.References.importedBy", boxed)]
 pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<ModuleImport> {
     let mut result = Vec::new();
     for (importer, entry) in
@@ -1077,24 +1120,28 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Lsp.RefInfo.empty`: no definition, no usages.
+#[lean_obj::lean_export("Lean.Lsp.RefInfo.empty")]
 pub fn ref_info_empty() -> lean_types::lean::data::lsp::internal::RefInfo {
     use lean_types::lean::data::lsp::internal::RefInfoApi as _;
     lean_types::lean::data::lsp::internal::RefInfo::mk(LOption::none(), LArray::new())
 }
 
 /// `Lean.Server.RefInfo.empty`: no definition, no usages.
+#[lean_obj::lean_export("Lean.Server.RefInfo.empty")]
 pub fn server_ref_info_empty() -> RefInfo {
     use lean_types::lean::server::references::RefInfoApi as _;
     RefInfo::mk(LOption::none(), LArray::new())
 }
 
 /// `Lean.Server.References.empty`: no loaded or worker ILeans.
+#[lean_obj::lean_export("Lean.Server.References.empty")]
 pub fn references_empty() -> lean_types::lean::server::references::References {
     use lean_types::lean::server::references::ReferencesApi as _;
     lean_types::lean::server::references::References::mk(TreeMap::empty(), TreeMap::empty())
 }
 
 /// `Lean.Server.instEmptyCollectionDirectImports`: `⟨#[], {}⟩`.
+#[lean_obj::lean_export("Lean.Server.instEmptyCollectionDirectImports")]
 pub fn inst_empty_collection_direct_imports()
 -> lean_types::init::core::EmptyCollection<lean_types::lean::server::references::DirectImports> {
     use lean_types::lean::server::references::DirectImportsApi as _;
@@ -1397,6 +1444,7 @@ pub mod combine {
 
     /// `combineIdents trees refs`: identifiers that denote the same binder merged into one, the
     /// others recorded as aliases.
+    #[lean_obj::lean_export("Lean.Server.combineIdents", boxed)]
     pub fn combine_idents(trees: &LArray<InfoTree>, refs: &LArray<Reference>) -> LArray<Reference> {
         let (rbeq, rhash) = lsp_range_ops();
         let range_ops = Instances {
@@ -1488,6 +1536,7 @@ pub mod combine {
 
     /// `dedupReferences refs allowSimultaneousBinderUse`: references with the same identifier and
     /// range merged (their aliases appended), sorted by range.
+    #[lean_obj::lean_export("Lean.Server.dedupReferences", boxed)]
     pub fn dedup_references(
         refs: &LArray<Reference>,
         allow_simultaneous_binder_use: bool,

@@ -278,6 +278,11 @@ pub mod entries {
 
     /// `checkUnivsLinter._lam_0` (`run`'s body under `withSetOptionIn`; its syntax argument is
     /// unused).
+    #[lean_obj::lean_export(
+        "Lean.Linter.CheckUnivs.checkUnivsLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> Result<Obj, Exception> {
         run(m)?;
         Ok(Obj::boxed(0))

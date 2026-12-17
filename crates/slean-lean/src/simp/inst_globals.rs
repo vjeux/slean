@@ -62,6 +62,7 @@ pub mod lams {
 
     /// `instToFormatSimpTheorem._lam_0`: `format s.origin.key ++ f!":{s.priority}" ++ perm`, the
     /// last `":perm"` for a permutation theorem.
+    #[lean_obj::lean_export("Lean.Meta.instToFormatSimpTheorem._lam_0")]
     pub fn to_format_simp_theorem(s: Obj) -> Obj {
         use lean_types::lean::meta::tactic::simp::simp_theorems::{
             SimpTheorem, SimpTheoremApi as _,
@@ -82,6 +83,7 @@ pub mod lams {
     }
 
     /// `Simp.instToFormatSimprocEntry._lam_0`: `format e.declName`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.instToFormatSimprocEntry._lam_0")]
     pub fn to_format_simproc_entry(e: Obj) -> Obj {
         use lean_types::lean::meta::tactic::simp::types::{
             SimprocEntry, SimprocEntryApi as _, SimprocOLeanEntryApi as _,
@@ -91,6 +93,7 @@ pub mod lams {
     }
 
     /// `Simp.instBEqSimprocEntry._lam_0`: `e₁.declName == e₂.declName`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.instBEqSimprocEntry._lam_0", boxed)]
     pub fn beq_simproc_entry(e1: &Obj, e2: &Obj) -> u8 {
         use lean_types::lean::meta::tactic::simp::types::{
             SimprocEntry, SimprocEntryApi as _, SimprocOLeanEntryApi as _,
@@ -102,6 +105,11 @@ pub mod lams {
     }
 
     /// `Simp.instAndThenSimproc._lam_0`: `andThen s₁ (s₂ ()) e`.
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.instAndThenSimproc._lam_0",
+        via = "Lean.Meta.Simp.SimpM",
+        boxed
+    )]
     pub fn and_then_simproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
         Ok(crate::simp::rewrite::exports::and_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
@@ -110,6 +118,11 @@ pub mod lams {
     /// `Simp.instMonadSimpSimpM._lam_0 e` (Simp/Main.lean:290, `MonadSimp SimpM`'s `simp`):
     /// `.rfl` when simp leaves the expression unchanged (`Expr.eqv`), else `.step r.expr (←
     /// r.getProof)`. `MonadSimp.Result.rfl` is the scalar constructor 0, `.step` constructor 1.
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.instMonadSimpSimpM._lam_0",
+        via = "Lean.Meta.Simp.SimpM",
+        boxed
+    )]
     pub fn monad_simp_simp(m: &mut SimpM<'_>, e: Obj) -> R {
         use crate::simp::runtime::SimpOps as _;
         use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
@@ -124,6 +137,11 @@ pub mod lams {
     }
 
     /// `Simp.instAndThenDSimproc._lam_0`: `dandThen s₁ (s₂ ()) e`.
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.instAndThenDSimproc._lam_0",
+        via = "Lean.Meta.Simp.SimpM",
+        boxed
+    )]
     pub fn and_then_dsimproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
         Ok(crate::simp::rewrite::exports::dand_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
@@ -131,31 +149,37 @@ pub mod lams {
 }
 
 /// `instance : ToFormat SimpTheorem`.
+#[lean_obj::lean_export("Lean.Meta.instToFormatSimpTheorem")]
 pub fn inst_to_format_simp_theorem() -> Closure {
     paps::to_format_simp_theorem()
 }
 
 /// `instance : LT Origin`: its only field is a proposition, so the object is the erased `box 0`.
+#[lean_obj::lean_export("Lean.Meta.instLTOrigin")]
 pub fn inst_lt_origin() -> Obj {
     Obj::boxed(0)
 }
 
 /// `instance : ToFormat SimprocEntry`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instToFormatSimprocEntry")]
 pub fn inst_to_format_simproc_entry() -> Closure {
     paps::to_format_simproc_entry()
 }
 
 /// `instance : BEq SimprocEntry`: `beq e₁ e₂ := e₁.declName == e₂.declName`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instBEqSimprocEntry")]
 pub fn inst_beq_simproc_entry() -> Closure {
     paps::beq_simproc_entry()
 }
 
 /// `instance : AndThen Simproc`: `andThen s₁ s₂ := andThen s₁ (s₂ ())`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instAndThenSimproc")]
 pub fn inst_and_then_simproc() -> Closure {
     paps::and_then_simproc()
 }
 
 /// `instance : AndThen DSimproc`: `andThen s₁ s₂ := dandThen s₁ (s₂ ())`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instAndThenDSimproc")]
 pub fn inst_and_then_dsimproc() -> Closure {
     paps::and_then_dsimproc()
 }
@@ -172,11 +196,13 @@ where
 }
 
 /// `instance : ToExpr LinearExpr`: `LinearExpr.toExpr`, the type `Nat.Internal.Linear.Expr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr")]
 pub fn nat_inst_to_expr_linear_expr() -> ToExpr<Obj> {
     to_expr_inst(paps::nat_linear_expr_to_expr(), N_NAT_LINEAR_EXPR.get())
 }
 
 /// `instance : ToExpr LinearCnstr`: `LinearCnstr.toExpr`, the type `Nat.Internal.Linear.ExprCnstr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr")]
 pub fn nat_inst_to_expr_linear_cnstr() -> ToExpr<Obj> {
     to_expr_inst(
         paps::nat_linear_cnstr_to_expr(),
@@ -185,11 +211,13 @@ pub fn nat_inst_to_expr_linear_cnstr() -> ToExpr<Obj> {
 }
 
 /// `instance : ToExpr Int.Internal.Linear.Poly`: `ofPoly`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.instToExprPoly")]
 pub fn int_inst_to_expr_poly() -> ToExpr<Obj> {
     to_expr_inst(paps::int_of_poly(), N_INT_LINEAR_POLY.get())
 }
 
 /// `instance : ToExpr Int.Internal.Linear.Expr`: `ofLinearExpr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.instToExprExpr")]
 pub fn int_inst_to_expr_expr() -> ToExpr<Obj> {
     to_expr_inst(paps::int_of_linear_expr(), N_INT_LINEAR_EXPR.get())
 }

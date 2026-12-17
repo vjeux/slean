@@ -11,6 +11,7 @@ const EXPORTED: u8 = 0;
 
 /// `getOriginalConstKind? env declName`: `privateConstKindsExt.find? (asyncMode := .local) env
 /// declName <|> (env.setExporting false |>.findAsync? declName).map (·.kind)`.
+#[lean_obj::lean_export("Lean.getOriginalConstKind?")]
 pub fn get_original_const_kind_q(
     env: LeanEnvironment,
     decl_name: Name,
@@ -40,6 +41,7 @@ pub fn get_original_const_kind_q(
 
 /// `wasOriginallyDefn env declName`: `getOriginalConstKind? env declName |>.map (· matches
 /// .defn) |>.getD false`.
+#[lean_obj::lean_export("Lean.wasOriginallyDefn", boxed)]
 pub fn was_originally_defn(env: LeanEnvironment, decl_name: Name) -> bool {
     get_original_const_kind_q(env, decl_name)
         .get()
@@ -47,6 +49,7 @@ pub fn was_originally_defn(env: LeanEnvironment, decl_name: Name) -> bool {
 }
 
 /// `wasOriginallyTheorem env declName`: as [`was_originally_defn`], for `.thm`.
+#[lean_obj::lean_export("Lean.wasOriginallyTheorem", boxed)]
 pub fn was_originally_theorem(env: LeanEnvironment, decl_name: Name) -> bool {
     get_original_const_kind_q(env, decl_name)
         .get()

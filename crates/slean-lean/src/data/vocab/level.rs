@@ -19,6 +19,7 @@ fn nat(n: u64) -> Nat {
 }
 
 /// `Nat.imax n m`: 0 when `m` is 0, else `max n m`.
+#[lean_obj::lean_export("Lean.Nat.imax", boxed)]
 pub fn nat_imax(n: &Nat, m: &Nat) -> Nat {
     if m.is_zero() {
         nat(0)
@@ -30,110 +31,141 @@ pub fn nat_imax(n: &Nat, m: &Nat) -> Nat {
 }
 
 /// `Level.Data.hash`: the low 32 bits.
+#[lean_obj::lean_export("Lean.Level.Data.hash", boxed)]
 pub fn data_hash(c: u64) -> u64 {
     c as u32 as u64
 }
 /// `Level.Data.depth`: bits 40 and up.
+#[lean_obj::lean_export("Lean.Level.Data.depth", boxed)]
 pub fn data_depth(c: u64) -> u32 {
     (c >> 40) as u32
 }
 /// `Level.Data.hasMVar`: bit 32.
+#[lean_obj::lean_export("Lean.Level.Data.hasMVar", boxed)]
 pub fn data_has_mvar(c: u64) -> bool {
     (c >> 32) & 1 == 1
 }
 /// `Level.Data.hasParam`: bit 33.
+#[lean_obj::lean_export("Lean.Level.Data.hasParam", boxed)]
 pub fn data_has_param(c: u64) -> bool {
     (c >> 33) & 1 == 1
 }
 /// `Level.hash u`.
+#[lean_obj::lean_export("Lean.Level.hash", boxed)]
 pub fn hash(u: &Level) -> u64 {
     data_hash(u.data())
 }
 /// `Level.depth u`.
+#[lean_obj::lean_export("Lean.Level.depth", boxed)]
 pub fn depth(u: &Level) -> Nat {
     nat(data_depth(u.data()) as u64)
 }
 /// `Level.hasMVar u`.
+#[lean_obj::lean_export("Lean.Level.hasMVar", boxed)]
 pub fn has_mvar(u: &Level) -> bool {
     data_has_mvar(u.data())
 }
 /// `Level.hasParam u`.
+#[lean_obj::lean_export("Lean.Level.hasParam", boxed)]
 pub fn has_param(u: &Level) -> bool {
     data_has_param(u.data())
 }
 /// `Level.hashEx u` (`lean_level_hash`).
+#[lean_obj::lean_export("Lean.Level.hashEx", symbol = "lean_level_hash", boxed)]
 pub fn hash_ex(u: Level) -> u32 {
     u.data() as u32
 }
 /// `Level.hasMVarEx u` (`lean_level_has_mvar`).
+#[lean_obj::lean_export("Lean.Level.hasMVarEx", symbol = "lean_level_has_mvar", boxed)]
 pub fn has_mvar_ex(u: Level) -> bool {
     has_mvar(&u)
 }
 /// `Level.hasParamEx u` (`lean_level_has_param`).
+#[lean_obj::lean_export("Lean.Level.hasParamEx", symbol = "lean_level_has_param", boxed)]
 pub fn has_param_ex(u: Level) -> bool {
     has_param(&u)
 }
 /// `Level.depthEx u` (`lean_level_depth`).
+#[lean_obj::lean_export("Lean.Level.depthEx", symbol = "lean_level_depth", boxed)]
 pub fn depth_ex(u: Level) -> u32 {
     data_depth(u.data())
 }
 
 /// `mkLevelMVar mvarId`.
+#[lean_obj::lean_export("Lean.mkLevelMVar")]
 pub fn mk_level_mvar(m: LevelMVarId) -> Level {
     Level::mvar(m)
 }
 /// `mkLevelParam name`.
+#[lean_obj::lean_export("Lean.mkLevelParam")]
 pub fn mk_level_param(n: Name) -> Level {
     Level::param(n)
 }
 /// `mkLevelSucc u`.
+#[lean_obj::lean_export("Lean.mkLevelSucc")]
 pub fn mk_level_succ(u: Level) -> Level {
     Level::succ(u)
 }
 /// `mkLevelMax u v`.
+#[lean_obj::lean_export("Lean.mkLevelMax")]
 pub fn mk_level_max(u: Level, v: Level) -> Level {
     Level::max(u, v)
 }
 /// `mkLevelIMax u v`.
+#[lean_obj::lean_export("Lean.mkLevelIMax")]
 pub fn mk_level_imax(u: Level, v: Level) -> Level {
     Level::imax(u, v)
 }
 /// `mkLevelZeroEx ()` (`lean_level_mk_zero`).
+#[lean_obj::lean_export(
+    "Lean.mkLevelZeroEx",
+    symbol = "lean_level_mk_zero",
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn mk_level_zero_ex(_u: Obj) -> Level {
     Level::zero()
 }
 
 /// `Level.isZero`.
+#[lean_obj::lean_export("Lean.Level.isZero", boxed)]
 pub fn is_zero(u: &Level) -> bool {
     matches!(u.view(), LevelView::Zero)
 }
 /// `Level.isSucc`.
+#[lean_obj::lean_export("Lean.Level.isSucc", boxed)]
 pub fn is_succ(u: &Level) -> bool {
     matches!(u.view(), LevelView::Succ { .. })
 }
 /// `Level.isMax`.
+#[lean_obj::lean_export("Lean.Level.isMax", boxed)]
 pub fn is_max(u: &Level) -> bool {
     matches!(u.view(), LevelView::Max { .. })
 }
 /// `Level.isIMax`.
+#[lean_obj::lean_export("Lean.Level.isIMax", boxed)]
 pub fn is_imax(u: &Level) -> bool {
     matches!(u.view(), LevelView::Imax { .. })
 }
 /// `Level.isMaxIMax`.
+#[lean_obj::lean_export("Lean.Level.isMaxIMax", boxed)]
 pub fn is_max_imax(u: &Level) -> bool {
     matches!(u.view(), LevelView::Max { .. } | LevelView::Imax { .. })
 }
 /// `Level.isParam`.
+#[lean_obj::lean_export("Lean.Level.isParam", boxed)]
 pub fn is_param(u: &Level) -> bool {
     matches!(u.view(), LevelView::Param { .. })
 }
 /// `Level.isMVar`.
+#[lean_obj::lean_export("Lean.Level.isMVar", boxed)]
 pub fn is_mvar(u: &Level) -> bool {
     matches!(u.view(), LevelView::Mvar { .. })
 }
 /// `Level.mvarId! u`; not a metavariable is the source's `panic!` (Lean/Level.lean:195), returning
 /// `default` (the anonymous id). The entry is held compiled: the fallback must not call the
 /// compiled `mvarId!`, which is this function once held entries are on.
+#[lean_obj::lean_export("Lean.Level.mvarId!", boxed)]
 pub fn mvar_id_bang(u: &Level) -> LevelMVarId {
     match u.view() {
         LevelView::Mvar { a0 } => a0.clone(),
@@ -148,6 +180,7 @@ pub fn mvar_id_bang(u: &Level) -> LevelMVarId {
     }
 }
 /// `Level.isNeverZero`: nonzero for every instantiation.
+#[lean_obj::lean_export("Lean.Level.isNeverZero", boxed)]
 pub fn is_never_zero(u: &Level) -> bool {
     match u.view() {
         LevelView::Succ { .. } => true,
@@ -157,6 +190,7 @@ pub fn is_never_zero(u: &Level) -> bool {
     }
 }
 /// `Level.isAlwaysZero`: zero for every instantiation.
+#[lean_obj::lean_export("Lean.Level.isAlwaysZero", boxed)]
 pub fn is_always_zero(u: &Level) -> bool {
     match u.view() {
         LevelView::Zero => true,
@@ -169,10 +203,12 @@ fn of_u64(n: u64) -> Level {
     (0..n).fold(Level::zero(), |l, _| Level::succ(l))
 }
 /// `Level.ofNat n`.
+#[lean_obj::lean_export("Lean.Level.ofNat", boxed)]
 pub fn of_nat(n: &Nat) -> Level {
     of_u64(n.to_u64().expect("Level.ofNat of a huge number"))
 }
 /// `Nat.toLevel n`.
+#[lean_obj::lean_export("Lean.Nat.toLevel", boxed)]
 pub fn nat_to_level(n: &Nat) -> Level {
     of_nat(n)
 }
@@ -180,14 +216,17 @@ fn add_offset_u(u: Level, n: u64) -> Level {
     (0..n).fold(u, |l, _| Level::succ(l))
 }
 /// `Level.addOffsetAux n u`.
+#[lean_obj::lean_export("Lean.Level.addOffsetAux")]
 pub fn add_offset_aux(n: Nat, u: Level) -> Level {
     add_offset_u(u, n.to_u64().expect("Level.addOffset of a huge number"))
 }
 /// `Level.addOffset u n`.
+#[lean_obj::lean_export("Lean.Level.addOffset")]
 pub fn add_offset(u: Level, n: Nat) -> Level {
     add_offset_aux(n, u)
 }
 /// `Level.isExplicit u`: `succ^k zero`.
+#[lean_obj::lean_export("Lean.Level.isExplicit", boxed)]
 pub fn is_explicit(u: &Level) -> bool {
     match u.view() {
         LevelView::Zero => true,
@@ -212,22 +251,27 @@ fn level_offset(u: &Level) -> &Level {
     u
 }
 /// `Level.getOffsetAux u r`.
+#[lean_obj::lean_export("Lean.Level.getOffsetAux", boxed)]
 pub fn get_offset_aux(u: &Level, r: Nat) -> Nat {
     r.add(&nat(offset(u)))
 }
 /// `Level.getOffset u`: the number of `succ`s on top.
+#[lean_obj::lean_export("Lean.Level.getOffset", boxed)]
 pub fn get_offset(u: &Level) -> Nat {
     nat(offset(u))
 }
 /// `Level.getLevelOffset u`: `u` without its `succ`s.
+#[lean_obj::lean_export("Lean.Level.getLevelOffset", boxed)]
 pub fn get_level_offset(u: &Level) -> Level {
     level_offset(u).clone()
 }
 /// `Level.toNat u`: an explicit level's number.
+#[lean_obj::lean_export("Lean.Level.toNat", boxed)]
 pub fn to_nat(u: &Level) -> LOption<Nat> {
     LOption::from_option(is_zero(level_offset(u)).then(|| nat(offset(u))))
 }
 /// `Level.occurs u v`: `u` is a subterm of `v`.
+#[lean_obj::lean_export("Lean.Level.occurs", boxed)]
 pub fn occurs(u: &Level, v: &Level) -> bool {
     u == v
         || match v.view() {
@@ -250,6 +294,7 @@ fn ctor_to_nat_u(u: &Level) -> u64 {
     }
 }
 /// `Level.ctorToNat u`.
+#[lean_obj::lean_export("Lean.Level.ctorToNat", boxed)]
 pub fn ctor_to_nat(u: &Level) -> Nat {
     nat(ctor_to_nat_u(u))
 }
@@ -291,6 +336,7 @@ fn norm_lt_aux_u(l1: &Level, k1: u64, l2: &Level, k2: u64) -> bool {
     }
 }
 /// `Level.normLtAux l₁ k₁ l₂ k₂`.
+#[lean_obj::lean_export("Lean.Level.normLtAux", boxed)]
 pub fn norm_lt_aux(l1: &Level, k1: Nat, l2: &Level, k2: Nat) -> bool {
     norm_lt_aux_u(
         l1,
@@ -300,10 +346,12 @@ pub fn norm_lt_aux(l1: &Level, k1: Nat, l2: &Level, k2: Nat) -> bool {
     )
 }
 /// `Level.normLt l₁ l₂`: the total order of normalization.
+#[lean_obj::lean_export("Lean.Level.normLt", boxed)]
 pub fn norm_lt(l1: &Level, l2: &Level) -> bool {
     norm_lt_aux_u(l1, 0, l2, 0)
 }
 /// `Level.isAlreadyNormalizedCheap u`.
+#[lean_obj::lean_export("Lean.Level.isAlreadyNormalizedCheap", boxed)]
 pub fn is_already_normalized_cheap(u: &Level) -> bool {
     match u.view() {
         LevelView::Zero | LevelView::Param { .. } | LevelView::Mvar { .. } => true,
@@ -345,6 +393,7 @@ fn acc_max(result: Level, prev: &Level, off: u64) -> Level {
 }
 /// `normalize l`: `max` operands flattened, sorted by `normLt`, subsumed ones dropped, offsets
 /// pushed inside.
+#[lean_obj::lean_export("Lean.Level.normalize", boxed)]
 pub fn normalize(l: &Level) -> Level {
     if is_already_normalized_cheap(l) {
         return l.clone();
@@ -407,6 +456,7 @@ pub fn normalize(l: &Level) -> Level {
     }
 }
 /// `Level.isEquiv u v`.
+#[lean_obj::lean_export("Lean.Level.isEquiv", boxed)]
 pub fn is_equiv(u: &Level, v: &Level) -> bool {
     u == v || normalize(u) == normalize(v)
 }
@@ -420,6 +470,7 @@ fn dec_u(u: &Level) -> Option<Level> {
     }
 }
 /// `Level.dec u`: `u - 1` when it exists.
+#[lean_obj::lean_export("Lean.Level.dec", boxed)]
 pub fn dec(u: &Level) -> LOption<Level> {
     LOption::from_option(dec_u(u))
 }
@@ -451,10 +502,12 @@ fn mk_level_max_core(u: Level, v: Level, else_k: impl FnOnce(Level, Level) -> Le
     }
 }
 /// `mkLevelMax' u v`: `max u v` simplified.
+#[lean_obj::lean_export("Lean.mkLevelMax'")]
 pub fn mk_level_max_prime(u: Level, v: Level) -> Level {
     mk_level_max_core(u, v, Level::max)
 }
 /// `simpLevelMax' u v d`: `max u v` simplified, else `d`.
+#[lean_obj::lean_export("Lean.simpLevelMax'", boxed)]
 pub fn simp_level_max_prime(u: &Level, v: &Level, d: &Level) -> Level {
     mk_level_max_core(u.clone(), v.clone(), |_, _| d.clone())
 }
@@ -470,14 +523,17 @@ fn mk_level_imax_core(u: Level, v: Level, else_k: impl FnOnce(Level, Level) -> L
     }
 }
 /// `mkLevelIMax' u v`: `imax u v` simplified.
+#[lean_obj::lean_export("Lean.mkLevelIMax'")]
 pub fn mk_level_imax_prime(u: Level, v: Level) -> Level {
     mk_level_imax_core(u, v, Level::imax)
 }
 /// `simpLevelIMax' u v d`: `imax u v` simplified, else `d`.
+#[lean_obj::lean_export("Lean.simpLevelIMax'", boxed)]
 pub fn simp_level_imax_prime(u: Level, v: Level, d: &Level) -> Level {
     mk_level_imax_core(u, v, |_, _| d.clone())
 }
 /// `mkNaryMax us`: the right-nested `mkLevelMax'` of `us`.
+#[lean_obj::lean_export("Lean.Level.mkNaryMax")]
 pub fn mk_nary_max(us: List<Level>) -> Level {
     let v: Vec<Level> = us.iter().cloned().collect();
     match v.len() {
@@ -522,6 +578,7 @@ fn subst(u: &Level, s: &dyn Fn(&Name) -> Option<Level>) -> Level {
     }
 }
 /// `Level.substParams u s`.
+#[lean_obj::lean_export("Lean.Level.substParams")]
 pub fn subst_params(u: Level, s: Obj) -> Level {
     let s = Closure::from_obj(s);
     subst(&u, &|n: &Name| {
@@ -532,6 +589,7 @@ pub fn subst_params(u: Level, s: Obj) -> Level {
 }
 /// `Level.substParams.go s u` (private): `substParams`' worker, which other modules' compiled
 /// specializations of `substParams` call directly.
+#[lean_obj::lean_export("_private.Lean.Level.0.Lean.Level.substParams.go")]
 pub fn subst_params_go(s: Obj, u: Level) -> Level {
     subst_params(u, s)
 }
@@ -542,10 +600,12 @@ fn param_subst(ps: &List<Name>, us: &List<Level>, p: &Name) -> Option<Level> {
         .map(|(_, u)| u.clone())
 }
 /// `Level.getParamSubst ps us p`.
+#[lean_obj::lean_export("Lean.Level.getParamSubst", boxed)]
 pub fn get_param_subst(ps: &List<Name>, us: &List<Level>, p: &Name) -> LOption<Level> {
     LOption::from_option(param_subst(ps, us, p))
 }
 /// `Level.instantiateParams u paramNames vs`.
+#[lean_obj::lean_export("Lean.Level.instantiateParams")]
 pub fn instantiate_params(u: Level, ps: List<Name>, vs: List<Level>) -> Level {
     subst(&u, &|n: &Name| param_subst(&ps, &vs, n))
 }
@@ -570,10 +630,12 @@ fn geq_go(u: &Level, v: &Level) -> bool {
     }
 }
 /// `Level.geq u v`: `u ≥ v` for every instantiation (on normal forms; incomplete).
+#[lean_obj::lean_export("Lean.Level.geq", boxed)]
 pub fn geq(u: &Level, v: &Level) -> bool {
     geq_go(&normalize(u), &normalize(v))
 }
 /// `Level.collectMVars u s`.
+#[lean_obj::lean_export("Lean.Level.collectMVars")]
 pub fn collect_mvars(u: Level, s: TreeSet<LevelMVarId>) -> TreeSet<LevelMVarId> {
     fn go(u: &Level, s: TreeSet<LevelMVarId>) -> TreeSet<LevelMVarId> {
         match u.view() {
@@ -598,26 +660,32 @@ fn find(u: &Level, p: &Closure) -> Option<Level> {
     }
 }
 /// `Level.find? u p`: the first subterm (pre-order) satisfying `p`.
+#[lean_obj::lean_export("Lean.Level.find?")]
 pub fn find_q(u: Level, p: Obj) -> LOption<Level> {
     LOption::from_option(find(&u, &Closure::from_obj(p)))
 }
 /// `Level.any u p`.
+#[lean_obj::lean_export("Lean.Level.any", boxed)]
 pub fn any(u: Level, p: Obj) -> bool {
     find(&u, &Closure::from_obj(p)).is_some()
 }
 /// `mkLevelSuccEx` (`lean_level_mk_succ`).
+#[lean_obj::lean_export("Lean.mkLevelSuccEx", symbol = "lean_level_mk_succ")]
 pub fn mk_level_succ_ex(u: Level) -> Level {
     Level::succ(u)
 }
 /// `mkLevelParamEx` (`lean_level_mk_param`).
+#[lean_obj::lean_export("Lean.mkLevelParamEx", symbol = "lean_level_mk_param")]
 pub fn mk_level_param_ex(n: Name) -> Level {
     Level::param(n)
 }
 /// `mkLevelMaxEx` (`lean_level_mk_max`).
+#[lean_obj::lean_export("Lean.mkLevelMaxEx", symbol = "lean_level_mk_max")]
 pub fn mk_level_max_ex(u: Level, v: Level) -> Level {
     Level::max(u, v)
 }
 /// `mkLevelIMaxEx` (`lean_level_mk_imax`).
+#[lean_obj::lean_export("Lean.mkLevelIMaxEx", symbol = "lean_level_mk_imax")]
 pub fn mk_level_imax_ex(u: Level, v: Level) -> Level {
     Level::imax(u, v)
 }
@@ -631,26 +699,31 @@ pub fn mk_level_imax_ex(u: Level, v: Level) -> Level {
 use lean_types::computed;
 
 /// `Level.succ u`.
+#[lean_obj::lean_export("Lean.Level.succ._override")]
 pub fn succ_override(u: Level) -> Level {
     computed::level_succ(u)
 }
 
 /// `Level.max u v`.
+#[lean_obj::lean_export("Lean.Level.max._override")]
 pub fn max_override(a: Level, b: Level) -> Level {
     computed::level_max(a, b)
 }
 
 /// `Level.imax u v`.
+#[lean_obj::lean_export("Lean.Level.imax._override")]
 pub fn imax_override(a: Level, b: Level) -> Level {
     computed::level_imax(a, b)
 }
 
 /// `Level.param name`.
+#[lean_obj::lean_export("Lean.Level.param._override")]
 pub fn param_override(n: Name) -> Level {
     computed::level_param(n)
 }
 
 /// `Level.mvar mvarId`.
+#[lean_obj::lean_export("Lean.Level.mvar._override")]
 pub fn mvar_override(id: LevelMVarId) -> Level {
     computed::level_mvar(id)
 }
@@ -666,6 +739,7 @@ fn level_panic(msg: &str) -> Level {
 
 /// `updateSucc!Impl lvl newLvl` (private, `updateSucc!`'s implementation): `lvl` itself when its
 /// argument is `newLvl` (pointer equality), else `mkLevelSucc newLvl`; a non-successor panics.
+#[lean_obj::lean_export("_private.Lean.Level.0.Lean.Level.updateSucc!Impl", boxed)]
 pub fn update_succ_bang_impl(lvl: &Level, new_lvl: Level) -> Level {
     match lvl.view() {
         LevelView::Succ { a0: l } => {
@@ -683,6 +757,7 @@ pub fn update_succ_bang_impl(lvl: &Level, new_lvl: Level) -> Level {
 
 /// `updateMax!Impl lvl newLhs newRhs`: `simpLevelMax' newLhs newRhs lvl` when both arguments are
 /// unchanged (pointer equality), else `mkLevelMax' newLhs newRhs`; a non-`max` panics.
+#[lean_obj::lean_export("_private.Lean.Level.0.Lean.Level.updateMax!Impl", boxed)]
 pub fn update_max_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Level {
     match lvl.view() {
         LevelView::Max { a0: l, a1: r } => {
@@ -700,6 +775,7 @@ pub fn update_max_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Leve
 
 /// `updateIMax!Impl lvl newLhs newRhs`: `simpLevelIMax' newLhs newRhs lvl` when both arguments
 /// are unchanged (pointer equality), else `mkLevelIMax' newLhs newRhs`; a non-`imax` panics.
+#[lean_obj::lean_export("_private.Lean.Level.0.Lean.Level.updateIMax!Impl", boxed)]
 pub fn update_imax_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Level {
     match lvl.view() {
         LevelView::Imax { a0: l, a1: r } => {
@@ -717,6 +793,7 @@ pub fn update_imax_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Lev
 
 /// `Level.find?.visit p u` (Level.find?'s `let rec`): [`find`], the first subterm in pre-order
 /// satisfying `p`.
+#[lean_obj::lean_export("_private.Lean.Level.0.Lean.Level.find?.visit")]
 pub fn find_q_visit(p: Obj, u: Level) -> LOption<Level> {
     LOption::from_option(find(&u, &Closure::from_obj(p)))
 }
@@ -725,6 +802,7 @@ pub fn find_q_visit(p: Obj, u: Level) -> LOption<Level> {
 /// `mkData 2221 0 false false` (Level.lean:99); every other constructor stores its data word at
 /// scalar offset 0, after its fields. lean-types' `Level::data` calls this symbol for `zero`, so
 /// this must not call it.
+#[lean_obj::lean_export("Lean.Level.data._override", boxed)]
 pub fn data_override(u: &Level) -> u64 {
     computed::level_data(u)
 }
@@ -745,33 +823,35 @@ pub mod lean_consts {
         pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
         pap fn p_l_uint64_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_decEq___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_instbeqdata "Lean.instBEqData" = { obj(p_l_uint64_deceq_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instemptycollectionlmvaridset "Lean.instEmptyCollectionLMVarIdSet" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_instemptycollectionlmvaridset_aux_1 "Lean.instEmptyCollectionLMVarIdSet._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqData")] pub c_l_lean_instbeqdata "Lean.instBEqData" = { obj(p_l_uint64_deceq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet")] pub c_l_lean_instemptycollectionlmvaridset "Lean.instEmptyCollectionLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLMVarIdSet._aux_1")] pub c_l_lean_instemptycollectionlmvaridset_aux_1 "Lean.instEmptyCollectionLMVarIdSet._aux_1" = { boxed(1) } }
     /// `Lean.instInhabitedData`
+    #[lean_obj::lean_export("Lean.instInhabitedData")]
     pub fn c_l_lean_instinhabiteddata() -> u64 {
         0u64
     }
     /// `Lean.instInhabitedData._aux_1`
+    #[lean_obj::lean_export("Lean.instInhabitedData._aux_1")]
     pub fn c_l_lean_instinhabiteddata_aux_1() -> u64 {
         0u64
     }
-    lean_obj::lean_const! { pub c_l_lean_instinhabitedlmvaridset "Lean.instInhabitedLMVarIdSet" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_instinhabitedlmvaridset_aux_1 "Lean.instInhabitedLMVarIdSet._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_instreprdata "Lean.instReprData" = { obj(p_l_lean_instreprdata_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_instreprlmvarid "Lean.instReprLMVarId" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_level_instbeq "Lean.Level.instBEq" = { obj(p_l_lean_level_beq_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_level_insthashable "Lean.Level.instHashable" = { obj(p_l_lean_level_hash_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_level_instquotemkstr1 "Lean.Level.instQuoteMkStr1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet")] pub c_l_lean_instinhabitedlmvaridset "Lean.instInhabitedLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedLMVarIdSet._aux_1")] pub c_l_lean_instinhabitedlmvaridset_aux_1 "Lean.instInhabitedLMVarIdSet._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprData")] pub c_l_lean_instreprdata "Lean.instReprData" = { obj(p_l_lean_instreprdata_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprLMVarId")] pub c_l_lean_instreprlmvarid "Lean.instReprLMVarId" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instBEq")] pub c_l_lean_level_instbeq "Lean.Level.instBEq" = { obj(p_l_lean_level_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instHashable")] pub c_l_lean_level_insthashable "Lean.Level.instHashable" = { obj(p_l_lean_level_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instQuoteMkStr1")] pub c_l_lean_level_instquotemkstr1 "Lean.Level.instQuoteMkStr1" = {
         let v902_x_1 = c_l_lean_level_insttoformat_closed_0();
         obj(p_l_lean_level_instquotemkstr1_lam_1_1(v902_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_level_insttoformat "Lean.Level.instToFormat" = { let v903_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttoformat_lam_1_1(v903_x_1.clone())) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToFormat")] pub c_l_lean_level_insttoformat "Lean.Level.instToFormat" = { let v903_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttoformat_lam_1_1(v903_x_1.clone())) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_level_insttoformat_closed_0 "Lean.Level.instToFormat._closed_0" = { obj(p_l_lean_level_insttoformat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_level_insttostring "Lean.Level.instToString" = { let v904_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttostring_lam_1_1(v904_x_1.clone())) } }
-    lean_obj::lean_const! { pub c_l_lean_level_one "Lean.Level.one" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.instToString")] pub c_l_lean_level_insttostring "Lean.Level.instToString" = { let v904_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttostring_lam_1_1(v904_x_1.clone())) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.one")] pub c_l_lean_level_one "Lean.Level.one" = { c_l_lean_level_one_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_level_one_closed_0 "Lean.Level.one._closed_0" = { let x_1 = boxed(0); f_l_lean_level_succ_override(x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_level_zero_override "Lean.Level.zero._override" = { boxed(0) } }
-    lean_obj::lean_const! { pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
-    lean_obj::lean_const! { pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Level.zero._override")] pub c_l_lean_level_zero_override "Lean.Level.zero._override" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelOne")] pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelZero")] pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
 }

@@ -18,10 +18,12 @@ type NameMap = TreeMap<Name, Obj>;
 type NameSet = TreeSet<Name>;
 
 /// `mkNameMap α`.
+#[lean_obj::lean_export("Lean.mkNameMap", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn mk_name_map() -> Obj {
     NameMap::empty().into_obj()
 }
 /// `NameMap.insert m n a`.
+#[lean_obj::lean_export("Lean.NameMap.insert", erased = [0], red_arg(x1, x2, x3))]
 pub fn name_map_insert(m: Obj, n: Name, a: Obj) -> NameMap {
     NameMap::from_obj(m).insert(quick_cmp, n, a)
 }
@@ -35,10 +37,12 @@ pub fn name_map_insert_as<T: lean_obj::Value>(
     lean_obj::retype(name_map_insert(m, n, a.into_obj()))
 }
 /// `NameMap.contains m n`.
+#[lean_obj::lean_export("Lean.NameMap.contains", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn name_map_contains(m: &Obj, n: &Name) -> bool {
     NameMap::cast_ref(m).contains(quick_cmp, n)
 }
 /// `NameMap.find? m n`.
+#[lean_obj::lean_export("Lean.NameMap.find?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn name_map_find_q(m: &Obj, n: &Name) -> LOption<Obj> {
     LOption::from_option(NameMap::cast_ref(m).get(quick_cmp, n).cloned())
 }
@@ -47,14 +51,17 @@ pub fn name_map_find_q_as<T: lean_obj::Value>(m: &Obj, n: &Name) -> LOption<T> {
     lean_obj::retype(name_map_find_q(m, n))
 }
 /// `NameSet.empty`.
+#[lean_obj::lean_export("Lean.NameSet.empty")]
 pub fn name_set_empty() -> NameSet {
     NameSet::empty()
 }
 /// `NameSet.insert s n`.
+#[lean_obj::lean_export("Lean.NameSet.insert")]
 pub fn name_set_insert(s: NameSet, n: Name) -> NameSet {
     s.insert(quick_cmp, n)
 }
 /// `NameSet.contains s n`.
+#[lean_obj::lean_export("Lean.NameSet.contains", boxed)]
 pub fn name_set_contains(s: &NameSet, n: &Name) -> bool {
     s.contains(quick_cmp, n)
 }
@@ -63,10 +70,12 @@ pub fn name_s_set_empty() -> Obj {
     s_set::empty(&name_beq(), &name_hashable())
 }
 /// `NameSSet.insert s n`.
+#[lean_obj::lean_export("Lean.NameSSet.insert")]
 pub fn name_s_set_insert(s: Obj, n: Name) -> Obj {
     s_set::insert(name_beq(), name_hashable(), s, n.into_obj())
 }
 /// `NameSSet.contains s n`.
+#[lean_obj::lean_export("Lean.NameSSet.contains", boxed)]
 pub fn name_s_set_contains(s: Obj, n: Name) -> bool {
     s_set::contains(name_beq(), name_hashable(), s, n.into_obj())
 }
@@ -75,12 +84,14 @@ pub fn name_hash_set_empty() -> HashSet<Name> {
     HashSet::empty()
 }
 /// `NameHashSet.insert s n`.
+#[lean_obj::lean_export("Lean.NameHashSet.insert")]
 pub fn name_hash_set_insert(s: HashSet<Name>, n: Name) -> HashSet<Name> {
     s.insert(n)
 }
 /// `NameHashSet.contains s n`.
 /// `NameHashSet.filter f s`: `Std.HashSet.filter f s` (its buckets filtered in place; the instances
 /// are the set's, which the filter does not use).
+#[lean_obj::lean_export("Lean.NameHashSet.filter")]
 pub fn name_hash_set_filter(f: Obj, s: HashSet<Name>) -> HashSet<Name> {
     ::lean_obj::retype(
         slean_init::core_data::lean_std::data::hash_set::basic::hash_set_filter(
@@ -94,6 +105,7 @@ pub fn name_hash_set_filter(f: Obj, s: HashSet<Name>) -> HashSet<Name> {
     )
 }
 
+#[lean_obj::lean_export("Lean.NameHashSet.contains", boxed)]
 pub fn name_hash_set_contains(s: &HashSet<Name>, n: &Name) -> bool {
     s.contains(n)
 }
@@ -104,10 +116,12 @@ fn same_scopes(v1: &MacroScopesView, v2: &MacroScopesView) -> bool {
     s1 == s2 && v1.ctx().key_eq(v2.ctx()) && v1.imported().key_eq(v2.imported())
 }
 /// `MacroScopesView.isPrefixOf v₁ v₂`.
+#[lean_obj::lean_export("Lean.MacroScopesView.isPrefixOf", boxed)]
 pub fn macro_scopes_view_is_prefix_of(v1: &MacroScopesView, v2: &MacroScopesView) -> bool {
     is_prefix_of(v1.name(), v2.name()) && same_scopes(v1, v2)
 }
 /// `MacroScopesView.isSuffixOf v₁ v₂`.
+#[lean_obj::lean_export("Lean.MacroScopesView.isSuffixOf", boxed)]
 pub fn macro_scopes_view_is_suffix_of(v1: &MacroScopesView, v2: &MacroScopesView) -> bool {
     is_suffix_of(v1.name(), v2.name()) && same_scopes(v1, v2)
 }
@@ -140,12 +154,14 @@ fn name_hashable() -> lean_types::init::prelude::Hashable<Obj> {
 // ----- Building sets: arrays, unions, filters -----
 
 /// `NameSet.ofArray l`: the names of `l` inserted in order.
+#[lean_obj::lean_export("Lean.NameSet.ofArray", boxed)]
 pub fn name_set_of_array(l: &lean_obj::LArray<Name>) -> NameSet {
     l.iter()
         .fold(NameSet::empty(), |s, n| s.insert(quick_cmp, n.clone()))
 }
 
 /// `NameSet.append s t` (`s.merge t`): `t`'s names added to `s`, keeping `s`'s own.
+#[lean_obj::lean_export("Lean.NameSet.append")]
 pub fn name_set_append(s: NameSet, t: NameSet) -> NameSet {
     t.foldl(s, |acc, n| {
         if acc.contains(quick_cmp, n) {
@@ -157,6 +173,7 @@ pub fn name_set_append(s: NameSet, t: NameSet) -> NameSet {
 }
 
 /// `NameSet.filter f s`: the names of `s` for which the closure `f` holds.
+#[lean_obj::lean_export("Lean.NameSet.filter")]
 pub fn name_set_filter(f: Obj, s: NameSet) -> NameSet {
     let f = lean_obj::closure::Closure::cast_ref(&f);
     s.foldl(NameSet::empty(), |acc, n| {
@@ -169,6 +186,7 @@ pub fn name_set_filter(f: Obj, s: NameSet) -> NameSet {
 }
 
 /// `NameSet.ofList l`: the names of `l` inserted in order.
+#[lean_obj::lean_export("Lean.NameSet.ofList", boxed)]
 pub fn name_set_of_list(l: &lean_types::List<Name>) -> NameSet {
     l.iter()
         .fold(NameSet::empty(), |s, n| s.insert(quick_cmp, n.clone()))
@@ -203,54 +221,71 @@ pub mod insts {
     static HASH_SET_EMPTY: LeanLazy<HashSet<Name>> = LeanLazy::new(HashSet::empty);
 
     /// `NameMap.instEmptyCollection`: the empty tree.
+    #[lean_obj::lean_export("Lean.NameMap.instEmptyCollection", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn name_map_inst_empty_collection() -> lean_types::init::core::EmptyCollection<Obj> {
         Value::from_obj(TreeMap::<Name, Obj>::empty().into_obj())
     }
     /// `NameMap.instInsertProdName`: `insert (n, a) m := m.insert n a`.
+    #[lean_obj::lean_export("Lean.NameMap.instInsertProdName", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn name_map_inst_insert_prod_name() -> lean_types::init::core::Insert<Obj> {
         Value::from_obj(INSERT_PROD.get().clone())
     }
+    #[lean_obj::lean_export("Lean.NameSet.instEmptyCollection")]
     pub fn name_set_inst_empty_collection() -> NameSet {
         NameSet::empty()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instAppend")]
     pub fn name_set_inst_append() -> Obj {
         APPEND.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instUnion")]
     pub fn name_set_inst_union() -> Obj {
         APPEND.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instInsertName")]
     pub fn name_set_inst_insert_name() -> Obj {
         INSERT_NAME.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instInter")]
     pub fn name_set_inst_inter() -> Obj {
         INTER.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instSDiff")]
     pub fn name_set_inst_sdiff() -> Obj {
         SDIFF.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSet.instSingletonName")]
     pub fn name_set_inst_singleton_name() -> Obj {
         SINGLETON.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameSSet.instEmptyCollection")]
+    #[lean_obj::lean_export("Lean.NameSSet.empty")]
     pub fn name_s_set_empty_closed() -> Obj {
         S_SET_EMPTY.get().clone()
     }
+    #[lean_obj::lean_export("Lean.NameHashSet.instEmptyCollection")]
+    #[lean_obj::lean_export("Lean.NameHashSet.empty")]
     pub fn name_hash_set_empty_closed() -> HashSet<Name> {
         HASH_SET_EMPTY.get().clone()
     }
     /// `NameHashSet.instInhabited`: `NameHashSet.empty`'s closed term.
+    #[lean_obj::lean_export("Lean.NameHashSet.instInhabited")]
     pub fn name_hash_set_inst_inhabited() -> HashSet<Name> {
         HASH_SET_EMPTY.get().clone()
     }
     /// `NameSSet.instInhabited`: `NameSSet.empty`'s closed term.
+    #[lean_obj::lean_export("Lean.NameSSet.instInhabited")]
     pub fn name_s_set_inst_inhabited() -> Obj {
         S_SET_EMPTY.get().clone()
     }
     /// `NameSet.instInhabited`: the empty set.
+    #[lean_obj::lean_export("Lean.NameSet.instInhabited")]
     pub fn name_set_inst_inhabited() -> super::NameSet {
         super::name_set_empty()
     }
 
     /// `NameMap.filter f m`: the entries of `m` for which `f` holds, inserted in order.
+    #[lean_obj::lean_export("Lean.NameMap.filter", erased = [0], red_arg(x1, x2))]
     pub fn name_map_filter(f: Obj, m: Obj) -> Obj {
         let f = Closure::cast_ref(&f);
         let m = TreeMap::<Name, Obj>::cast_ref(&m);
@@ -269,10 +304,12 @@ pub mod insts {
         use super::*;
 
         /// `instInsertName._lam_0`: `s.insert n`.
+        #[lean_obj::lean_export("Lean.NameSet.instInsertName._lam_0")]
         pub fn insert_name_lam_0(n: Obj, s: Obj) -> Obj {
             name_set_insert(NameSet::from_obj(s), Name::from_obj(n)).into_obj()
         }
         /// `instInter._lam_0`: `if t.contains n then acc.insert n else acc`.
+        #[lean_obj::lean_export("Lean.NameSet.instInter._lam_0", boxed)]
         pub fn inter_lam_0(t: &Obj, acc: Obj, n: Obj, _unit: Obj) -> Obj {
             let n = Name::from_obj(n);
             if name_set_contains(NameSet::cast_ref(t), &n) {
@@ -282,6 +319,7 @@ pub mod insts {
             }
         }
         /// `instInter._lam_1`: the names of `s` that `t` has, in `s`'s order.
+        #[lean_obj::lean_export("Lean.NameSet.instInter._lam_1")]
         pub fn inter_lam_1(s: Obj, t: Obj) -> Obj {
             let t = NameSet::from_obj(t);
             NameSet::cast_ref(&s)
@@ -295,22 +333,26 @@ pub mod insts {
                 .into_obj()
         }
         /// `instSDiff._lam_0`: `acc.erase n` (at `Name.quickCmp`, the captured comparison).
+        #[lean_obj::lean_export("Lean.NameSet.instSDiff._lam_0")]
         pub fn sdiff_lam_0(_cmp: Obj, acc: Obj, n: Obj, _unit: Obj) -> Obj {
             NameSet::from_obj(acc)
                 .erase(quick_cmp, Name::cast_ref(&n))
                 .into_obj()
         }
         /// `instSDiff._lam_1`: `s` without `t`'s names, erased in `t`'s order.
+        #[lean_obj::lean_export("Lean.NameSet.instSDiff._lam_1")]
         pub fn sdiff_lam_1(s: Obj, t: Obj) -> Obj {
             NameSet::cast_ref(&t)
                 .foldl(NameSet::from_obj(s), |acc, n| acc.erase(quick_cmp, n))
                 .into_obj()
         }
         /// `instSingletonName._lam_0`: `∅.insert n`.
+        #[lean_obj::lean_export("Lean.NameSet.instSingletonName._lam_0")]
         pub fn singleton_lam_0(n: Obj) -> Obj {
             name_set_insert(NameSet::empty(), Name::from_obj(n)).into_obj()
         }
         /// `instInsertProdName._lam_0`: `m.insert p.1 p.2`.
+        #[lean_obj::lean_export("Lean.NameMap.instInsertProdName._redArg._lam_0")]
         pub fn insert_prod_lam_0(p: Obj, m: Obj) -> Obj {
             use lean_types::{Prod, ProdApi};
             let p = Prod::<Name, Obj>::cast_ref(&p);
@@ -346,16 +388,19 @@ pub mod for_in {
     }
 
     /// `NameMap.instForInProdNameOfMonad`: `⟨forIn⟩` over the key-value pairs.
+    #[lean_obj::lean_export("Lean.NameMap.instForInProdNameOfMonad", erased = [0, 1], red_arg(x2))]
     pub fn name_map_inst_for_in(inst_monad: Monad<Obj>) -> lean_types::init::core::ForIn<Obj, Obj> {
         Value::from_obj(
             map_aux_1_pap(Obj::boxed(0), Obj::boxed(0), inst_monad.into_obj()).into_obj(),
         )
     }
     /// `NameMap.instForInProdNameOfMonad`'s `forIn m init f`.
+    #[lean_obj::lean_export("Lean.NameMap.instForInProdNameOfMonad._aux_1", erased = [0, 1, 3], red_arg(x2, x4, x5, x6))]
     pub fn name_map_for_in_aux_1(inst_monad: Monad<Obj>, m: Obj, init: Obj, f: Obj) -> Obj {
         for_in(inst_monad, m, init, map_lam_0_pap(f))
     }
     /// `NameSet.instForInNameOfMonad`: `⟨forIn⟩` over the names.
+    #[lean_obj::lean_export("Lean.NameSet.instForInNameOfMonad", erased = [0], red_arg(x1))]
     pub fn name_set_inst_for_in(
         inst_monad: Monad<Obj>,
     ) -> lean_types::init::core::ForIn<
@@ -365,6 +410,7 @@ pub mod for_in {
         Value::from_obj(set_aux_1_pap(Obj::boxed(0), inst_monad.into_obj()).into_obj())
     }
     /// `NameSet.instForInNameOfMonad`'s `forIn s init f`.
+    #[lean_obj::lean_export("Lean.NameSet.instForInNameOfMonad._aux_1", erased = [0, 2], red_arg(x1, x3, x4, x5))]
     pub fn name_set_for_in_aux_1(
         inst_monad: Monad<Obj>,
         s: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
@@ -379,23 +425,27 @@ pub mod for_in {
         use super::*;
 
         /// `fun k v b => f (k, v) b`.
+        #[lean_obj::lean_export("Lean.NameMap.instForInProdNameOfMonad._aux_1._redArg._lam_0")]
         pub fn map_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(k, v);
             Closure::cast_ref(&f).apply2(p.into_obj(), b)
         }
         /// `fun s => pure s.value`.
+        #[lean_obj::lean_export("Lean.NameMap.instForInProdNameOfMonad._aux_1._redArg._lam_1")]
         pub fn map_lam_1(p: Obj, step: Obj) -> Obj {
             let v = step.ctor().expect("ForInStep").field(0).clone();
             Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
         }
         /// `fun k _ b => f k b`.
+        #[lean_obj::lean_export("Lean.NameSet.instForInNameOfMonad._aux_1._redArg._lam_0")]
         pub fn set_lam_0(f: Obj, k: Obj, _unit: Obj, b: Obj) -> Obj {
             Closure::cast_ref(&f).apply2(k, b)
         }
     }
 
     /// `NameMap.instInhabited`: the empty map.
+    #[lean_obj::lean_export("Lean.NameMap.instInhabited", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn name_map_inst_inhabited() -> lean_types::init::prelude::Inhabited<Obj> {
         use lean_containers::TreeMapExt;
         Value::from_obj(
@@ -411,17 +461,28 @@ pub mod specs {
     use super::*;
 
     /// `Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg t k` (both borrowed).
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg",
+        boxed
+    )]
     pub fn get_q_red_arg(t: &Obj, k: &Obj) -> Obj {
         let m = NameMap::cast_ref(t);
         LOption::from_option(m.get(quick_cmp, Name::cast_ref(k)).cloned()).into_obj()
     }
 
     /// `Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg k t` (both borrowed).
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg",
+        boxed
+    )]
     pub fn contains_red_arg(k: &Obj, t: &Obj) -> u8 {
         NameMap::cast_ref(t).contains(quick_cmp, Name::cast_ref(k)) as u8
     }
 
     /// `Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg k v t`.
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg"
+    )]
     pub fn insert_red_arg(k: Obj, v: Obj, t: Obj) -> Obj {
         NameMap::from_obj(t)
             .insert(quick_cmp, Name::from_obj(k), v)
@@ -436,6 +497,9 @@ pub mod specs {
     }
 
     /// `Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg f t`.
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg"
+    )]
     pub fn filter_red_arg(f: Obj, t: Obj) -> Obj {
         std_impl_filter_red_arg(f, t)
     }

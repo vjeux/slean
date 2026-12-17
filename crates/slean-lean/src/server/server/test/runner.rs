@@ -262,6 +262,7 @@ fn info_popup_normalize_(p: &InfoPopup) -> InfoPopup {
 // The compiled entries of the normalization (`NormalizeM α` = `NormalizeState → α × NormalizeState`).
 
 /// `Client.normalizedRef ref`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.normalizedRef", boxed)]
 pub fn normalized_ref(r: usize, s: NormalizeState) -> Prod<Boxed<usize>, NormalizeState> {
     let mut n = Norm::of(&s);
     let p = normalized_ref_(&mut n, r);
@@ -269,6 +270,7 @@ pub fn normalized_ref(r: usize, s: NormalizeState) -> Prod<Boxed<usize>, Normali
 }
 
 /// `Client.SubexprInfo.normalize i`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.SubexprInfo.normalize")]
 pub fn subexpr_info_normalize(
     i: SubexprInfo,
     s: NormalizeState,
@@ -279,6 +281,7 @@ pub fn subexpr_info_normalize(
 }
 
 /// `Client.Hyp.normalize h`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.Hyp.normalize")]
 pub fn hyp_normalize(h: Hyp, s: NormalizeState) -> Prod<Hyp, NormalizeState> {
     let mut n = Norm::of(&s);
     let r = hyp_normalize_(&mut n, &h);
@@ -286,6 +289,7 @@ pub fn hyp_normalize(h: Hyp, s: NormalizeState) -> Prod<Hyp, NormalizeState> {
 }
 
 /// `Client.InteractiveGoalCore.normalize g`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InteractiveGoalCore.normalize")]
 pub fn interactive_goal_core_normalize(
     g: InteractiveGoalCore,
     s: NormalizeState,
@@ -296,6 +300,7 @@ pub fn interactive_goal_core_normalize(
 }
 
 /// `Client.InteractiveGoal.normalize goal`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InteractiveGoal.normalize")]
 pub fn interactive_goal_normalize(
     g: InteractiveGoal,
     s: NormalizeState,
@@ -306,6 +311,7 @@ pub fn interactive_goal_normalize(
 }
 
 /// `Client.InteractiveGoals.normalize gs`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InteractiveGoals.normalize")]
 pub fn interactive_goals_normalize(
     g: InteractiveGoals,
     s: NormalizeState,
@@ -316,6 +322,7 @@ pub fn interactive_goals_normalize(
 }
 
 /// `Client.InteractiveTermGoal.normalize g`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InteractiveTermGoal.normalize")]
 pub fn interactive_term_goal_normalize(
     g: InteractiveTermGoal,
     s: NormalizeState,
@@ -326,6 +333,7 @@ pub fn interactive_term_goal_normalize(
 }
 
 /// `Client.MsgEmbed.normalize m`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.MsgEmbed.normalize")]
 pub fn msg_embed_normalize(m: MsgEmbed, s: NormalizeState) -> Prod<MsgEmbed, NormalizeState> {
     let mut n = Norm::of(&s);
     let r = msg_embed_normalize_(&mut n, &m);
@@ -333,6 +341,7 @@ pub fn msg_embed_normalize(m: MsgEmbed, s: NormalizeState) -> Prod<MsgEmbed, Nor
 }
 
 /// `Client.HighlightedSubexprInfo.normalize i`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.normalize")]
 pub fn highlighted_subexpr_info_normalize(
     i: HighlightedSubexprInfo,
     s: NormalizeState,
@@ -343,6 +352,7 @@ pub fn highlighted_subexpr_info_normalize(
 }
 
 /// `Client.HighlightedMsgEmbed.normalize m`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.normalize")]
 pub fn highlighted_msg_embed_normalize(
     m: HighlightedMsgEmbed,
     s: NormalizeState,
@@ -353,6 +363,7 @@ pub fn highlighted_msg_embed_normalize(
 }
 
 /// `Client.InfoPopup.normalize p`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InfoPopup.normalize")]
 pub fn info_popup_normalize(p: InfoPopup) -> InfoPopup {
     info_popup_normalize_(&p)
 }
@@ -368,11 +379,13 @@ fn interactive_diagnostic_normalize_(d: &InteractiveDiagnostic) -> InteractiveDi
 }
 
 /// `Client.InteractiveDiagnostic.normalize d`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.InteractiveDiagnostic.normalize")]
 pub fn interactive_diagnostic_normalize(d: InteractiveDiagnostic) -> InteractiveDiagnostic {
     interactive_diagnostic_normalize_(&d)
 }
 
 /// `Client.normalizeInteractiveDiagnostics diags`: normalized, sorted by full range, then text.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.normalizeInteractiveDiagnostics")]
 pub fn normalize_interactive_diagnostics(
     diags: LArray<InteractiveDiagnostic>,
 ) -> LArray<InteractiveDiagnostic> {
@@ -413,6 +426,7 @@ pub fn normalize_interactive_diagnostics(
 }
 
 /// `GetWidgetsResponse.debugJson r`.
+#[lean_obj::lean_export("Lean.Widget.GetWidgetsResponse.debugJson")]
 pub fn get_widgets_response_debug_json(
     r: lean_types::lean::widget::user_widget::GetWidgetsResponse,
 ) -> Json {
@@ -465,6 +479,7 @@ pub fn get_widgets_response_debug_json(
 
 /// `Client.patchUri s`: a `file://` URI of a file under the Lean sources or the tests, made
 /// relative to its deepest `/src/{Init,Lean,Std}/` or `/tests/misc_dir/` component.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.patchUri", io, boxed)]
 pub fn patch_uri(s: LString) -> Result<LString, IoError> {
     let patterns = ["/src/Init/", "/src/Lean/", "/src/Std/", "/tests/misc_dir/"];
     let Some(path) = crate::core::rt::compat::file_uri_to_path_q(&s)
@@ -494,6 +509,7 @@ pub fn patch_uri(s: LString) -> Result<LString, IoError> {
 }
 
 /// `Client.patchUris j`: `patchUri` on every string in `j`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.patchUris", io, boxed)]
 pub fn patch_uris(j: Json) -> Result<Json, IoError> {
     use lean_types::lean::data::json::basic::JsonView;
     match j.view() {
@@ -537,6 +553,7 @@ fn rebuild_scalar(j: &Json) -> Json {
 }
 
 /// `Client.printOutputLn j`: `IO.eprintln (← patchUris j)`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.printOutputLn", io, boxed, types(ret = "()"))]
 pub fn print_output_ln(j: Json) -> Result<Obj, IoError> {
     let j = patch_uris(j)?;
     let inst = crate::lean_globals::lean::data::json::printer::INST_TO_STRING
@@ -1121,6 +1138,7 @@ fn process_sync_(s: &mut St, child: &Child) -> R<()> {
 }
 
 /// `waitForMessage msg`: reads messages until a diagnostic with message `msg` is published.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.waitForMessage", io, boxed)]
 pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
     use lean_types::lean::data::json_rpc::MessageView;
     use lean_types::lean::data::lsp::diagnostics::{
@@ -1966,6 +1984,7 @@ fn process_line_(s: &mut St, child: &Child, line: &str) -> R<()> {
 
 /// `main args`: runs the server (`lean --server`, or `lake serve` with `-p`) on the file and
 /// processes each of its `-- RESET`-separated parts.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.main", io, boxed)]
 pub fn main(args: lean_types::List<LString>) -> R<()> {
     let args: Vec<LString> = args.iter().cloned().collect();
     let is_project = args.first().is_some_and(|a| a.as_str() == "-p");
@@ -2167,10 +2186,10 @@ fn initialize_params() -> lean_types::lean::data::lsp::init_shutdown::Initialize
 // The compiled entries of the `RunnerM` functions (`RunnerState → Child → IO (α × RunnerState)`).
 
 macro_rules! runner_entry {
-    ($($name:ident => $body:ident;)*) => {
+    ($($(#[$name_lean:meta])* $name:ident => $body:ident;)*) => {
         $(
             #[doc = concat!("The compiled entry of `", stringify!($body), "`.")]
-            pub fn $name(s: St, child: &Child) -> R<Prod<Obj, St>> {
+            $(#[$name_lean])* pub fn $name(s: St, child: &Child) -> R<Prod<Obj, St>> {
                 run_entry(s, child, |s, child| $body(s, child).map(|()| Obj::boxed(0)))
             }
         )*
@@ -2207,35 +2226,36 @@ fn skip_line_without_directive_r(s: &mut St, c: &Child) -> R<()> {
 }
 
 runner_entry! {
-    advance_request_no => advance_request_no_r;
-    advance_version_no => advance_version_no_r;
-    set_synced => set_synced_r;
-    set_desynced => set_desynced_r;
-    reset => reset_r;
-    skip_line_with_directive => skip_line_with_directive_r;
-    skip_line_without_directive => skip_line_without_directive_r;
-    process_edit => process_edit_;
-    process_collect_diagnostics => process_collect_diagnostics_;
-    process_wait_for_i_leans => process_wait_for_i_leans_;
-    process_sync => process_sync_;
-    process_wait_for => process_wait_for_;
-    process_code_action => process_code_action_;
-    process_interactive_diagnostics => process_interactive_diagnostics_;
-    process_goals => process_goals_;
-    process_term_goal => process_term_goal_;
-    process_widgets => process_widgets_;
-    process_completion => process_completion_;
-    process_incoming_call_hierarchy => process_incoming_call_hierarchy_;
-    process_outgoing_call_hierarchy => process_outgoing_call_hierarchy_;
-    process_references => process_references_;
-    process_symbols => process_symbols_;
-    process_module_hierarchy_imports => process_module_hierarchy_imports_;
-    process_module_hierarchy_imported_by => process_module_hierarchy_imported_by_;
-    process_inlay_hints => process_inlay_hints_;
-    process_generic_request => process_generic_request_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.advanceRequestNo", io, boxed, red_arg(x0, void), red_arg_boxed)] advance_request_no => advance_request_no_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.advanceVersionNo", io, boxed, red_arg(x0, void), red_arg_boxed)] advance_version_no => advance_version_no_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.setSynced", io, boxed, red_arg(x0, void), red_arg_boxed)] set_synced => set_synced_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.setDesynced", io, boxed, red_arg(x0, void), red_arg_boxed)] set_desynced => set_desynced_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.reset", io, boxed, red_arg(x0, void), red_arg_boxed)] reset => reset_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.skipLineWithDirective", io, boxed, red_arg(x0, void), red_arg_boxed)] skip_line_with_directive => skip_line_with_directive_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.skipLineWithoutDirective", io, boxed, red_arg(x0, void), red_arg_boxed)] skip_line_without_directive => skip_line_without_directive_r;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processEdit", io, boxed)] process_edit => process_edit_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processCollectDiagnostics", io, boxed)] process_collect_diagnostics => process_collect_diagnostics_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processWaitForILeans", io, boxed)] process_wait_for_i_leans => process_wait_for_i_leans_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processSync", io, boxed)] process_sync => process_sync_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processWaitFor", io, boxed)] process_wait_for => process_wait_for_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processCodeAction", io, boxed)] process_code_action => process_code_action_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processInteractiveDiagnostics", io, boxed)] process_interactive_diagnostics => process_interactive_diagnostics_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processGoals", io, boxed)] process_goals => process_goals_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processTermGoal", io, boxed)] process_term_goal => process_term_goal_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processWidgets", io, boxed)] process_widgets => process_widgets_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processCompletion", io, boxed)] process_completion => process_completion_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processIncomingCallHierarchy", io, boxed)] process_incoming_call_hierarchy => process_incoming_call_hierarchy_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processOutgoingCallHierarchy", io, boxed)] process_outgoing_call_hierarchy => process_outgoing_call_hierarchy_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processReferences", io, boxed)] process_references => process_references_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processSymbols", io, boxed)] process_symbols => process_symbols_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processModuleHierarchyImports", io, boxed)] process_module_hierarchy_imports => process_module_hierarchy_imports_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processModuleHierarchyImportedBy", io, boxed)] process_module_hierarchy_imported_by => process_module_hierarchy_imported_by_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processInlayHints", io, boxed)] process_inlay_hints => process_inlay_hints_;
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.processGenericRequest", io, boxed)] process_generic_request => process_generic_request_;
 }
 
 /// `RunnerM.run act init`: `discard <| StateT.run act init`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.RunnerM.run", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn runner_m_run(act: Obj, init: St, child: &Child) -> R<Obj> {
     support::run_io(&act, vec![init.into_obj(), child.clone().into_obj()])
         .map_err(IoError::from_obj)?;
@@ -2243,6 +2263,7 @@ pub fn runner_m_run(act: Obj, init: St, child: &Child) -> R<Obj> {
 }
 
 /// `request method p β`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.request", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7 borrowed, void), red_arg_boxed)]
 pub fn request(
     method: LString,
     to_json: ToJson<Obj>,
@@ -2258,6 +2279,7 @@ pub fn request(
 
 /// `requestWithLoggedResponse method p β logParam`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.Test.Runner.requestWithLoggedResponse", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7, x8, x9 borrowed, void), red_arg_boxed)]
 pub fn request_with_logged_response(
     method: LString,
     to_json: ToJson<Obj>,
@@ -2277,6 +2299,7 @@ pub fn request_with_logged_response(
 
 /// `logResponse method p β logParam`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.Test.Runner.logResponse", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7, x8, x9 borrowed, void), red_arg_boxed)]
 pub fn log_response(
     method: LString,
     to_json: ToJson<Obj>,
@@ -2303,6 +2326,7 @@ pub fn log_response(
 }
 
 /// `rpcRequest method p β`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.rpcRequest", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7 borrowed, void), red_arg_boxed)]
 pub fn rpc_request(
     method: Name,
     to_json: ToJson<Obj>,
@@ -2331,6 +2355,7 @@ fn run_normalize_closure(normalize: &Obj) -> impl Fn(Obj) -> Obj + '_ {
 
 /// `rpcRequestWithLoggedResponse method p β logParam normalize`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.Test.Runner.rpcRequestWithLoggedResponse", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7, x8, x9, x10 borrowed, void), red_arg_boxed)]
 pub fn rpc_request_with_logged_response(
     method: Name,
     to_json: ToJson<Obj>,
@@ -2352,6 +2377,7 @@ pub fn rpc_request_with_logged_response(
 
 /// `logRpcResponse method p β logParam normalize`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.Test.Runner.logRpcResponse", erased = [0, 4], io, boxed, red_arg(x1, x2, x3, x5, x6, x7, x8, x9, x10 borrowed, void), red_arg_boxed)]
 pub fn log_rpc_response(
     method: Name,
     to_json: ToJson<Obj>,
@@ -2373,11 +2399,13 @@ pub fn log_rpc_response(
 }
 
 /// `expandTraces msg`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.expandTraces", io, boxed)]
 pub fn expand_traces(msg: MsgEmbed, s: St, child: &Child) -> R<Prod<MsgEmbed, St>> {
     run_entry(s, child, |s, child| expand_traces_(s, child, &msg))
 }
 
 /// `processDirective ws directive lineNo column`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.processDirective", io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, void), red_arg_boxed)]
 pub fn process_directive(
     _ws: &LString,
     directive: LString,
@@ -2392,6 +2420,7 @@ pub fn process_directive(
 }
 
 /// `processLine line`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.processLine", io, boxed)]
 pub fn process_line(line: LString, s: St, child: &Child) -> R<Prod<Obj, St>> {
     run_entry(s, child, |s, child| {
         process_line_(s, child, line.as_str()).map(|()| Obj::boxed(0))
@@ -2399,12 +2428,18 @@ pub fn process_line(line: LString, s: St, child: &Child) -> R<Prod<Obj, St>> {
 }
 
 /// `Client.NormalizeM.run x s`: `StateT.run' x s`.
+#[lean_obj::lean_export("Lean.Server.Test.Runner.Client.NormalizeM.run", erased = [0], red_arg(x1, x2))]
 pub fn normalize_m_run(x: Obj, s: NormalizeState) -> Obj {
     let out = Closure::from_obj(x).apply1(s.into_obj());
     Prod::<Obj, Obj>::from_obj(out).fst().clone()
 }
 
 /// `waitForMessage.loop msg` (the loop is `waitForMessage` itself).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Runner.0.Lean.Server.Test.Runner.waitForMessage.loop",
+    io,
+    boxed
+)]
 pub fn wait_for_message_loop(msg: LString, child: &Child) -> R<()> {
     wait_for_message(msg, child)
 }
@@ -2450,6 +2485,7 @@ pub mod consts {
     }
 
     /// `Client.instToJsonRpcRef`: `toJson r := Json.mkObj [("__rpcref", toJson r.p)]`.
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instToJsonRpcRef")]
     pub fn inst_to_json_rpc_ref() -> Obj {
         Closure::from_fn(1, |a| {
             // `RpcRef` is a structure of one `USize`: the argument is that `USize`, boxed.
@@ -2470,6 +2506,7 @@ pub mod consts {
     }
 
     /// `Client.instFromJsonRpcRef`: `fromJson? j := return ⟨← j.getObjValAs? USize "__rpcref"⟩`.
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.Client.instFromJsonRpcRef")]
     pub fn inst_from_json_rpc_ref() -> Obj {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
@@ -2508,6 +2545,7 @@ pub mod consts {
 
     /// `instFromJsonPanelWidgetInstance` (a test-only instance): the id, the hash, the props (as
     /// `pure props`) and the range.
+    #[lean_obj::lean_export("Lean.Server.Test.Runner.instFromJsonPanelWidgetInstance")]
     pub fn inst_from_json_panel_widget_instance() -> Obj {
         Closure::from_fn(1, |a| {
             let j = Json::from_obj(a.into_iter().next().expect("the JSON"));

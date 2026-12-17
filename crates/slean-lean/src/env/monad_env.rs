@@ -47,10 +47,12 @@ fn kind_is(env: LeanEnvironment, n: Name, k: ConstantKind) -> bool {
         .is_some_and(|c| c.kind() == k)
 }
 /// `isInductiveCore env declName`.
+#[lean_obj::lean_export("Lean.isInductiveCore", boxed)]
 pub fn is_inductive_core(env: LeanEnvironment, n: Name) -> bool {
     kind_is(env, n, ConstantKind::Induct)
 }
 /// `isRecCore env declName`.
+#[lean_obj::lean_export("Lean.isRecCore", boxed)]
 pub fn is_rec_core(env: LeanEnvironment, n: Name) -> bool {
     kind_is(env, n, ConstantKind::Recursor)
 }
@@ -77,6 +79,7 @@ fn induct_of(v: &ConstantInfoView<'_>) -> Option<InductiveVal> {
     }
 }
 /// `isInductiveCore? env declName`.
+#[lean_obj::lean_export("Lean.isInductiveCore?")]
 pub fn is_inductive_core_q(env: LeanEnvironment, n: Name) -> LOption<InductiveVal> {
     match info_of_kind(env, n, ConstantKind::Induct, induct_of) {
         Ok(v) => LOption::from_option(v),
@@ -105,6 +108,7 @@ fn with_env(
     })
 }
 /// `setEnv env`: `modifyEnv fun _ => env`.
+#[lean_obj::lean_export("Lean.setEnv", erased = [0], red_arg(x1, x2))]
 pub fn set_env(menv: MonadEnv<Obj>, env: LeanEnvironment) -> Obj {
     let f = Closure::from_fn_local(1, move |_| env.clone().into_obj());
     Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
@@ -113,18 +117,21 @@ fn name_cap(c: &[Obj], i: usize) -> Name {
     Name::cast_ref(&c[i]).clone()
 }
 /// `isInductive declName`.
+#[lean_obj::lean_export("Lean.isInductive", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_inductive(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
         bool_obj(is_inductive_core(env, name_cap(c, 0)))
     })
 }
 /// `isRec declName`.
+#[lean_obj::lean_export("Lean.isRec", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_rec(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
         bool_obj(is_rec_core(env, name_cap(c, 0)))
     })
 }
 /// `hasConst constName skipRealize`.
+#[lean_obj::lean_export("Lean.hasConst", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn has_const(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, skip_realize: bool) -> Obj {
     with_env(
         &monad,
@@ -134,6 +141,7 @@ pub fn has_const(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, skip_realize: 
     )
 }
 /// `isInductive? declName`.
+#[lean_obj::lean_export("Lean.isInductive?", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_inductive_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
         is_inductive_core_q(env, name_cap(c, 0)).into_obj()
@@ -173,6 +181,7 @@ fn or_unknown(
     })
 }
 /// `getConstInfo constName`.
+#[lean_obj::lean_export("Lean.getConstInfo", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_info(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -184,6 +193,7 @@ pub fn get_const_info(
     })
 }
 /// `getConstVal constName`.
+#[lean_obj::lean_export("Lean.getConstVal", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_val(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -197,6 +207,7 @@ pub fn get_const_val(
     })
 }
 /// `getAsyncConstInfo constName skipRealize`.
+#[lean_obj::lean_export("Lean.getAsyncConstInfo", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn get_async_const_info(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -236,6 +247,7 @@ fn rec_of(v: &ConstantInfoView<'_>) -> Option<RecursorVal> {
     }
 }
 /// `isDefn? constName`; a kind and info that disagree panic as the original does.
+#[lean_obj::lean_export("Lean.isDefn?", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_defn_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(
         &monad,
@@ -248,6 +260,7 @@ pub fn is_defn_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     )
 }
 /// `isCtor? constName`.
+#[lean_obj::lean_export("Lean.isCtor?", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_ctor_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(
         &monad,
@@ -260,6 +273,7 @@ pub fn is_ctor_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     )
 }
 /// `isRec? constName`.
+#[lean_obj::lean_export("Lean.isRec?", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_rec_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(
         &monad,
@@ -272,6 +286,7 @@ pub fn is_rec_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     )
 }
 /// `mkConstWithLevelParams constName`: the constant at its own universe parameters.
+#[lean_obj::lean_export("Lean.mkConstWithLevelParams", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn mk_const_with_level_params(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -328,10 +343,12 @@ fn match_const_with(
 }
 
 /// `matchConst e failK k`.
+#[lean_obj::lean_export("Lean.matchConst", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn match_const(monad: Monad<Obj>, menv: MonadEnv<Obj>, e: Expr, fail_k: Obj, k: Obj) -> Obj {
     match_const_with(monad, menv, e, fail_k, k, |ci| Some(ci.clone().into_obj()))
 }
 /// `matchConstInduct e failK k`.
+#[lean_obj::lean_export("Lean.matchConstInduct", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn match_const_induct(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -345,6 +362,7 @@ pub fn match_const_induct(
     })
 }
 /// `matchConstCtor e failK k`.
+#[lean_obj::lean_export("Lean.matchConstCtor", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn match_const_ctor(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -358,6 +376,7 @@ pub fn match_const_ctor(
     })
 }
 /// `matchConstRec e failK k`.
+#[lean_obj::lean_export("Lean.matchConstRec", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn match_const_rec(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -403,6 +422,7 @@ fn get_dm(monad: Monad<Obj>, merr: MonadError<Obj>, q: Obj, n: Name, what: &'sta
     })
 }
 /// `getConstInfoDefn constName`.
+#[lean_obj::lean_export("Lean.getConstInfoDefn", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_info_defn(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -413,6 +433,7 @@ pub fn get_const_info_defn(
     get_dm(monad, merr, q, n, "is not a definition")
 }
 /// `getConstInfoInduct constName`.
+#[lean_obj::lean_export("Lean.getConstInfoInduct", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_info_induct(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -423,6 +444,7 @@ pub fn get_const_info_induct(
     get_dm(monad, merr, q, n, "is not an inductive type")
 }
 /// `getConstInfoCtor constName`.
+#[lean_obj::lean_export("Lean.getConstInfoCtor", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_info_ctor(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -433,6 +455,7 @@ pub fn get_const_info_ctor(
     get_dm(monad, merr, q, n, "is not a constructor")
 }
 /// `getConstInfoRec constName`.
+#[lean_obj::lean_export("Lean.getConstInfoRec", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn get_const_info_rec(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -445,6 +468,7 @@ pub fn get_const_info_rec(
 
 /// `isLargeEliminating declName`: whether the recursor takes one more universe parameter than the
 /// inductive type (`false` for a non-inductive).
+#[lean_obj::lean_export("Lean.isLargeEliminating", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn is_large_eliminating(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -483,6 +507,7 @@ pub fn is_large_eliminating(
 
 /// `findModuleOf? declName`: the constant checked to exist (`getConstInfo`), then the module that
 /// defines it (`none` for the current module).
+#[lean_obj::lean_export("Lean.findModuleOf?", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn find_module_of_q(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -529,6 +554,7 @@ lean_obj::import! {
 
 /// `isEnumType declName`: a non-`Prop`, non-recursive, safe inductive type of one type former, no
 /// parameters or indices, and constructors that are all field-less.
+#[lean_obj::lean_export("Lean.isEnumType", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn is_enum_type(monad: Monad<Obj>, menv: MonadEnv<Obj>, merr: MonadError<Obj>, n: Name) -> Obj {
     let d = Dict::new(&monad);
     let ci = get_const_info(monad.clone(), menv.clone(), merr.clone(), n);
@@ -623,6 +649,7 @@ fn try_finally(monad: &Monad<Obj>, fin: &Obj, x: Obj, finalizer: Obj) -> Obj {
 
 /// `withEnv env x`: `x` under `env`, the saved environment restored afterwards (`try setEnv env;
 /// x finally setEnv saved`).
+#[lean_obj::lean_export("Lean.withEnv", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn with_env_entry(
     monad: Monad<Obj>,
     fin: lean_types::init::control::except::MonadFinally<Obj>,
@@ -652,6 +679,7 @@ pub fn with_env_entry(
 }
 
 /// `withoutModifyingEnv x`: `withEnv (← getEnv).unlockAsync x`.
+#[lean_obj::lean_export("Lean.withoutModifyingEnv", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn without_modifying_env(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -674,6 +702,7 @@ pub fn without_modifying_env(
 
 /// `withoutModifyingEnv' x`: `x`'s result and the environment it left, the original environment
 /// restored afterwards.
+#[lean_obj::lean_export("Lean.withoutModifyingEnv'", erased = [0, 4], red_arg(x1, x2, x3, x5))]
 pub fn without_modifying_env_prime(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -757,6 +786,7 @@ fn structure_k(
 
 /// `matchConstStructure e failK k`: `e` a constant naming an inductive type with one
 /// constructor (`k ival us cval`), else `failK ()`.
+#[lean_obj::lean_export("Lean.matchConstStructure", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
 pub fn match_const_structure(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -771,6 +801,7 @@ pub fn match_const_structure(
 
 /// `matchConstNonRecStructure e failK k`: as `matchConstStructure`, the inductive type also
 /// non-recursive with no indices.
+#[lean_obj::lean_export("Lean.matchConstNonRecStructure", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
 pub fn match_const_non_rec_structure(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -831,6 +862,7 @@ fn with_env_opts(
 
 /// `evalConst α constName checkMeta`: `ofExcept <| (← getEnv).evalConst α (← getOptions)
 /// constName checkMeta`.
+#[lean_obj::lean_export("Lean.evalConst", erased = [0, 5], boxed, red_arg(x1, x2, x3, x4, x6, x7), red_arg_boxed)]
 pub fn eval_const_m(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -848,6 +880,7 @@ pub fn eval_const_m(
 
 /// `evalConstCheck α typeName constName`: `ofExcept <| (← getEnv).evalConstCheck α (← getOptions)
 /// typeName constName`.
+#[lean_obj::lean_export("Lean.evalConstCheck", erased = [0, 5], red_arg(x1, x2, x3, x4, x6, x7))]
 pub fn eval_const_check_m(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,

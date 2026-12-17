@@ -88,6 +88,7 @@ fn restore_then_pure(c: &[Obj], a: Obj) -> Obj {
 
 /// `Lean.commitWhenSome? x?`: `x?`, restoring the saved state when it answers `none` or throws
 /// (the exception rethrown).
+#[lean_obj::lean_export("Lean.commitWhenSome?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn commit_when_some_q(
     inst_monad: Monad<Obj>,
     inst_backtrack: MonadBacktrack<Obj>,
@@ -118,6 +119,7 @@ pub fn commit_when_some_q(
 }
 
 /// `Lean.commitWhenSomeNoEx? x?`: `commitWhenSome? x?`, an exception answering `none`.
+#[lean_obj::lean_export("Lean.commitWhenSomeNoEx?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn commit_when_some_no_ex_q(
     inst_monad: Monad<Obj>,
     inst_backtrack: MonadBacktrack<Obj>,
@@ -134,6 +136,7 @@ pub fn commit_when_some_no_ex_q(
 
 /// `Lean.commitWhen x`: `x`, restoring the saved state when it answers `false` or throws (the
 /// exception rethrown).
+#[lean_obj::lean_export("Lean.commitWhen", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn commit_when(
     inst_monad: Monad<Obj>,
     inst_backtrack: MonadBacktrack<Obj>,
@@ -167,6 +170,7 @@ pub fn commit_when(
 }
 
 /// `Lean.commitIfNoEx x`: `x`, restoring the saved state when it throws (the exception rethrown).
+#[lean_obj::lean_export("Lean.commitIfNoEx", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn commit_if_no_ex(
     inst_monad: Monad<Obj>,
     inst_backtrack: MonadBacktrack<Obj>,
@@ -189,6 +193,7 @@ pub fn commit_if_no_ex(
 
 /// `Lean.withoutModifyingState x`: `x`, the saved state restored afterwards (`try x finally
 /// restoreState s`).
+#[lean_obj::lean_export("Lean.withoutModifyingState", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn without_modifying_state(
     inst_monad: Monad<Obj>,
     inst_finally: lean_types::init::control::except::MonadFinally<Obj>,
@@ -219,6 +224,7 @@ pub fn without_modifying_state(
 
 /// `Lean.observing? x`: `some <$> x`, restoring the saved state and answering `none` when it
 /// throws.
+#[lean_obj::lean_export("Lean.observing?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn observing_q(
     inst_monad: Monad<Obj>,
     inst_backtrack: MonadBacktrack<Obj>,
@@ -255,6 +261,7 @@ fn except_t_lift(map: &Obj, x: Obj) -> Obj {
 
 /// `Lean.instMonadBacktrackExceptTOfMonad`: `saveState` and `restoreState` lifted into
 /// `ExceptT ε m` (`ExceptT.lift x = Except.ok <$> x`).
+#[lean_obj::lean_export("Lean.instMonadBacktrackExceptTOfMonad", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn inst_monad_backtrack_except_t_of_monad(
     inst_backtrack: MonadBacktrack<Obj>,
     inst_monad: Monad<Obj>,

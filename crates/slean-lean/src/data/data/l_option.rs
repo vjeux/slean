@@ -7,6 +7,7 @@ use lean_types::prelude::*;
 type LeanOption<T> = lean_types::Option<T>;
 
 /// `LOption.toOption a`: `some a` stays, the others are `none`.
+#[lean_obj::lean_export("Lean.LOption.toOption", erased = [0], red_arg(x1))]
 pub fn to_option(a: LOption<Obj>) -> LeanOption<Obj> {
     match a.view() {
         LOptionView::Some { a0 } => LeanOption::from_option(Some(a0.clone())),
@@ -14,6 +15,7 @@ pub fn to_option(a: LOption<Obj>) -> LeanOption<Obj> {
     }
 }
 /// `Option.toLOption a`.
+#[lean_obj::lean_export("Lean.Option.toLOption", erased = [0], red_arg(x1))]
 pub fn option_to_loption(a: LeanOption<Obj>) -> LOption<Obj> {
     match a.get() {
         Some(x) => LOption::some(x.clone()),
@@ -22,6 +24,7 @@ pub fn option_to_loption(a: LeanOption<Obj>) -> LOption<Obj> {
 }
 
 /// `toLOptionM x` (src/Lean/Data/LOption.lean): `return (← x).toLOption`.
+#[lean_obj::lean_export("Lean.toLOptionM", erased = [0, 1], red_arg(x2, x3))]
 pub fn to_loption_m(inst: lean_types::init::prelude::Monad<Obj>, x: Obj) -> Obj {
     let d = crate::data::monad::Dict::new(&inst);
     d.bind_with(x, vec![d.inst()], |c, b| {
@@ -32,6 +35,7 @@ pub fn to_loption_m(inst: lean_types::init::prelude::Monad<Obj>, x: Obj) -> Obj 
 
 /// `instance [ToString α] : ToString (LOption α)` (src/Lean/Data/LOption.lean): `none`, `undef`
 /// and `(some a)`. A one-field class is its method: the instance is the closure.
+#[lean_obj::lean_export("Lean.instToStringLOption", erased = [0], red_arg(x1))]
 pub fn inst_to_string_l_option(
     inst: lean_types::init::data::to_string::basic::ToString<Obj>,
 ) -> lean_types::init::data::to_string::basic::ToString<LOption<Obj>> {

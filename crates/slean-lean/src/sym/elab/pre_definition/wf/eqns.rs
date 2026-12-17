@@ -71,6 +71,7 @@ pub fn register_eqns_info(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms argsPacker`.
+#[lean_obj::lean_export("Lean.Elab.WF.registerEqnsInfo", boxed)]
 pub fn entry_register_eqns_info(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -175,6 +176,10 @@ pub fn copy_private_unfold_theorem(m: &mut MetaM<'_>, decl_name: Name) -> Res<Op
 }
 
 /// `copyPrivateUnfoldTheorem declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.copyPrivateUnfoldTheorem",
+    boxed
+)]
 pub fn entry_copy_private_unfold_theorem(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -186,6 +191,11 @@ pub fn entry_copy_private_unfold_theorem(
 }
 
 /// `copyPrivateUnfoldTheorem`'s realization (`_lam_0`): `addDecl decl forceExpose`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.copyPrivateUnfoldTheorem._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn copy_unfold_realize_l(
     m: &mut MetaM<'_>,
     decl: lean_obj::Obj,

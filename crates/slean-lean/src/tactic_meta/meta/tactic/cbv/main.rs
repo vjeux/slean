@@ -1032,69 +1032,138 @@ pub mod exports {
     use super::*;
 
     macro_rules! simprocs {
-        ($($f:ident),*) => {$(
-            pub fn $f(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+        ($($(#[$f_lean:meta])* $f:ident),*) => {$(
+            $(#[$f_lean])* pub fn $f(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 crate::tactic_meta::init_ports();
                 super::$f(d, &e)
             }
         )*};
     }
     simprocs!(
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.tryEquations",
+            boxed
+        )]
         try_equations,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.tryUnfold",
+            boxed
+        )]
         try_unfold,
+        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.betaReduce", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
         beta_reduce,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.tryCbvTheorems",
+            boxed
+        )]
         try_cbv_theorems,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleConstApp",
+            boxed
+        )]
         handle_const_app,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleApp",
+            boxed
+        )]
         handle_app,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleOpaqueConst",
+            boxed
+        )]
         handle_opaque_const,
+        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.foldLit", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
         fold_lit,
+        #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.zetaReduce", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
         zeta_reduce,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleProj",
+            boxed
+        )]
         handle_proj,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.simplifyAppFn",
+            boxed
+        )]
         simplify_app_fn,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.handleConst",
+            boxed
+        )]
         handle_const,
+        #[lean_obj::lean_export(
+            "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPreStep",
+            boxed
+        )]
         cbv_pre_step
     );
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.isPartialApp",
+        boxed
+    )]
     pub fn is_partial_app(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
         crate::tactic_meta::init_ports();
         super::is_partial_app(s, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.trySpineCongrArg",
+        boxed
+    )]
     pub fn try_spine_congr_arg(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::try_spine_congr_arg(d, &e, cd)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPre",
+        boxed
+    )]
     pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::cbv_pre(d, simprocs, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPost",
+        boxed
+    )]
     pub fn cbv_post(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::cbv_post(d, simprocs, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.mkCbvMethods"
+    )]
     pub fn mk_cbv_methods(simprocs: CbvSimprocs) -> Methods {
         crate::tactic_meta::init_ports();
         super::mk_cbv_methods(&simprocs)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvCore",
+        boxed
+    )]
     pub fn cbv_core(s: &mut SymM<'_>, e: Expr, config: SimpConfig) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::cbv_core(s, &e, config)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvEntry", boxed)]
     pub fn cbv_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SResult> {
         crate::tactic_meta::init_ports();
         super::cbv_entry(m, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoalCore", boxed)]
     pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
         crate::tactic_meta::init_ports();
         super::cbv_goal_core(s, &mvar_id).map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvHyp", boxed)]
     pub fn cbv_hyp(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1104,11 +1173,13 @@ pub mod exports {
         super::cbv_hyp(m, &mvar_id, &fvar_id).map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoal", boxed)]
     pub fn cbv_goal(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic_meta::init_ports();
         super::cbv_goal(m, &mvar_id).map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvDecideGoal", boxed, types(ret = "()"))]
     pub fn cbv_decide_goal(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<Obj> {
         crate::tactic_meta::init_ports();
         super::cbv_decide_goal(m, &goal).map(|()| Obj::boxed(0))
@@ -1131,11 +1202,13 @@ pub mod option_globals {
     }
 
     /// `cbv.warning : Option Bool` (`defValue := false`).
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbv.warning")]
     pub fn cbv_warning() -> LeanOption<lean_types::Boxed<bool>> {
         LeanOption::mk(name2("cbv", "warning"), lean_types::Boxed::new(false))
     }
 
     /// `cbv.maxSteps : Option Nat` (`defValue := 100_000`).
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbv.maxSteps")]
     pub fn cbv_max_steps() -> LeanOption<Nat> {
         LeanOption::mk(name2("cbv", "maxSteps"), Nat::from_u64(100_000))
     }

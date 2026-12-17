@@ -120,6 +120,7 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
 }
 
 /// `getCongrInfo f`: [`mk_congr_info`], cached by `f`'s address.
+#[lean_obj::lean_export("Lean.Meta.Sym.getCongrInfo", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
     type Cache = PersistentHashMap<ExprPtr, CongrInfo>;
     let key = ExprPtr::mk(f.clone());
@@ -135,12 +136,17 @@ pub fn get_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
 }
 
 /// The C entry of `isFixedPrefix? argKinds`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.isFixedPrefix?",
+    boxed
+)]
 pub fn entry_is_fixed_prefix_q(arg_kinds: &LArray<Boxed<CongrArgKind>>) -> LOption<Nat> {
     let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
     LOption::from_option(is_fixed_prefix_q(&kinds).map(Nat::small))
 }
 
 /// The C entry of `mkCongrInfo f`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
     mk_congr_info(s, &f)
 }
@@ -186,6 +192,9 @@ pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message:
 }
 
 /// `CongrInfo.toMessageData info`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData"
+)]
 pub fn entry_congr_info_to_message_data(info: CongrInfo) -> crate::core::rt::message::MessageData {
     congr_info_to_message_data(&info)
 }
@@ -195,6 +204,9 @@ lean_obj::import! {
 }
 
 /// `instToMessageDataCongrInfo` (private): `⟨CongrInfo.toMessageData⟩`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo"
+)]
 pub fn inst_to_message_data_congr_info() -> lean_obj::Obj {
     lean_obj::Value::into_obj(to_message_data_pap())
 }

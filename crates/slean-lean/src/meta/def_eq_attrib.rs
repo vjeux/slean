@@ -53,6 +53,7 @@ fn no_smart_unfolding(o: Options) -> Options {
 
 /// `isDefEqCareful e1 e2`: without smart unfolding, at default transparency, else at `.all`
 /// (some definitional equalities hold only there, others run out of cycles there).
+#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.isDefEqCareful", boxed)]
 pub fn is_def_eq_careful(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> MetaResult<bool> {
     with_options(m, no_smart_unfolding, &|m| {
         let (a, b) = (e1.clone(), e2.clone());
@@ -90,6 +91,7 @@ fn with_eq_lhs_rhs_core<T>(
 }
 
 /// `withEqLhsRhs type k` (the export: `k` a `MetaM` closure over the two sides).
+#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn with_eq_lhs_rhs(m: &mut MetaM<'_>, ty: Expr, k: Obj) -> MetaResult<Obj> {
     with_eq_lhs_rhs_core(m, ty, |m, lhs, rhs| {
         Closure::cast_ref(&k)
@@ -180,6 +182,7 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
 
 /// `validateDefEqAttr declName`: `declName`'s type must be an equality whose sides are
 /// definitionally equal (`isDefEqCareful`), else the lazily explained error.
+#[lean_obj::lean_export("Lean.validateDefEqAttr", boxed)]
 pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult<()> {
     let act = crate::env::monad_env::get_const_val(
         crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
@@ -252,6 +255,7 @@ fn is_rfl_proof(env: &LeanEnvironment, ty: &Expr, proof: &Expr) -> bool {
 }
 
 /// `isRflProofCore type proof` (the export).
+#[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.isRflProofCore", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn is_rfl_proof_core(core: &mut CoreM<'_>, ty: &Expr, proof: Expr) -> CoreResult<bool> {
     Ok(is_rfl_proof(&core.env(), ty, &proof))
 }
@@ -296,6 +300,7 @@ fn set_tag(m: &mut MetaM<'_>, attr: &TagAttribute, decl: Name) -> MetaResult<()>
 /// `inferDefEqAttr declName`: for a theorem with a `rfl` proof, `@[defeq]` when it holds at
 /// `.implicit` transparency and `@[backward_defeq]` in any case. A theorem that fails the legacy
 /// validation and the strict check gets the legacy error logged.
+#[lean_obj::lean_export("Lean.inferDefEqAttr", boxed)]
 pub fn infer_def_eq_attr(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
     crate::meta::imports::without_exporting(m, |m| {
         let info = crate::core::rt::monad_env::get_const_info(m.inner_mut(), decl_name.clone())?;

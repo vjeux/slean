@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_repr_trivial_structure_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprTrivialStructureInfo_repr___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instReprTrivialStructureInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instReprTrivialStructureInfo")]
 pub fn lean_compiler_lcnf_inst_repr_trivial_structure_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_trivial_structure_info_closure()))

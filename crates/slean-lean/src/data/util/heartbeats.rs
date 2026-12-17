@@ -14,16 +14,19 @@ use lean_types::prelude::*;
 type CoreResult<T> = Result<T, Exception>;
 
 /// `Lean.getMaxHeartbeats` (CoreM).
+#[lean_obj::lean_export("Lean.getMaxHeartbeats", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_max_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     Ok(m.ctx().to_cold().max_heartbeats().clone())
 }
 
 /// `Lean.getInitHeartbeats` (CoreM).
+#[lean_obj::lean_export("Lean.getInitHeartbeats", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_init_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     Ok(m.ctx().to_cold().init_heartbeats().clone())
 }
 
 /// `Lean.getRemainingHeartbeats` (CoreM): the budget left (`max - (now - init)`, truncated).
+#[lean_obj::lean_export("Lean.getRemainingHeartbeats", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_remaining_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     let max = get_max_heartbeats(m)?;
     let now = lean_types::externs::init::system::io::get_num_heartbeats();
@@ -32,6 +35,7 @@ pub fn get_remaining_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
 }
 
 /// `Lean.heartbeatsPercent` (CoreM): the share of the budget used so far, in percent.
+#[lean_obj::lean_export("Lean.heartbeatsPercent", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn heartbeats_percent(m: &mut CoreM<'_>) -> CoreResult<Nat> {
     let now = lean_types::externs::init::system::io::get_num_heartbeats();
     let init = get_init_heartbeats(m)?;
@@ -41,6 +45,7 @@ pub fn heartbeats_percent(m: &mut CoreM<'_>) -> CoreResult<Nat> {
 
 /// `Lean.reportOutOfHeartbeats tac stx threshold` (CoreM): an informational message at `stx`
 /// once `threshold` percent of the budget is used.
+#[lean_obj::lean_export("Lean.reportOutOfHeartbeats", boxed, types(ret = "()"))]
 pub fn report_out_of_heartbeats(
     m: &mut CoreM<'_>,
     tac: Name,
@@ -87,6 +92,7 @@ lean_obj::import! {
 
 /// `Lean.withHeartbeats x` (monad-generic, over the caller's dictionaries): `x` and the heartbeats
 /// it took (`IO.getNumHeartbeats` before and after, through the `MonadLiftT BaseIO m` lift).
+#[lean_obj::lean_export("Lean.withHeartbeats", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn with_heartbeats(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_lift: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,

@@ -637,16 +637,26 @@ pub fn elab_match_syntax(
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepFromSplice",
+        boxed
+    )]
     pub fn get_sep_from_splice(splice: &Syntax) -> LString {
         super::get_sep_from_splice(splice)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepStxFromSplice",
+        boxed
+    )]
     pub fn get_sep_stx_from_splice(splice: &Syntax) -> Syntax {
         super::get_sep_stx_from_splice(splice)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.mkTuple", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn mk_tuple(m: &mut TermM<'_>, es: LArray<Syntax>) -> R<Syntax> {
         let es: Vec<Syntax> = es.iter().cloned().collect();
         Ok(super::mk_tuple(m, &es))
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.resolveSectionVariable", boxed)]
     pub fn resolve_section_variable(
         section_vars: &Obj,
         id: Name,
@@ -654,6 +664,10 @@ pub mod entries {
         super::resolve_section_variable(section_vars, id)
     }
     /// `resolveSectionVariable.loop`: from `id` (with `projs` already split off) up.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.resolveSectionVariable.loop",
+        boxed
+    )]
     pub fn resolve_section_variable_loop(
         section_vars: &Obj,
         extraction_result: &lean_types::init::prelude::MacroScopesView,
@@ -678,15 +692,19 @@ pub mod entries {
             cur = pre;
         }
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.empty")]
     pub fn array_stx_builder_empty() -> ArrayStxBuilder {
         super::array_stx_builder_empty()
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.build")]
     pub fn array_stx_builder_build(b: ArrayStxBuilder) -> TSyntax {
         super::array_stx_builder_build(b)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.push")]
     pub fn array_stx_builder_push(b: ArrayStxBuilder, elem: Syntax) -> ArrayStxBuilder {
         super::array_stx_builder_push(b, elem)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.append")]
     pub fn array_stx_builder_append(
         b: ArrayStxBuilder,
         arr: Syntax,
@@ -694,33 +712,56 @@ pub mod entries {
     ) -> ArrayStxBuilder {
         super::array_stx_builder_append(b, arr, append_name)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.ArrayStxBuilder.mkNode", boxed, red_arg(x0, x1, x6 borrowed, void), red_arg_boxed)]
     pub fn array_stx_builder_mk_node(m: &mut TermM<'_>, b: ArrayStxBuilder, k: Name) -> R<TSyntax> {
         Ok(super::array_stx_builder_mk_node(m, b, &k))
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.tryAddSyntaxNodeKindInfo", boxed)]
     pub fn try_add_syntax_node_kind_info(m: &mut TermM<'_>, stx: Syntax, k: Name) -> R<()> {
         super::try_add_syntax_node_kind_info(m, stx, k)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.addNamedQuotInfo", boxed)]
     pub fn add_named_quot_info(m: &mut TermM<'_>, stx: &Syntax, k: Name) -> R<Name> {
         super::add_named_quot_info(m, stx, k)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.getQuotKind", boxed)]
     pub fn get_quot_kind(m: &mut TermM<'_>, stx: Syntax) -> R<Name> {
         super::get_quot_kind(m, &stx)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.noOpMatchAdaptPats"
+    )]
     pub fn no_op_match_adapt_pats(taken: HeadCheck, alt: Alt) -> Alt {
         super::no_op_match_adapt_pats(&taken, alt)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.adaptRhs",
+        boxed
+    )]
     pub fn adapt_rhs(m: &mut TermM<'_>, f: Obj, alt: Alt) -> R<Alt> {
         super::adapt_rhs(m, &f, alt)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.hasNoErrorIfUnused",
+        boxed
+    )]
     pub fn has_no_error_if_unused(stx: Syntax) -> bool {
         super::has_no_error_if_unused(&stx)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.markRhss",
+        boxed
+    )]
     pub fn mark_rhss(
         m: &mut TermM<'_>,
         rhss: &LArray<TSyntax>,
     ) -> R<Prod<Obj, Prod<HashSet<Nat>, LArray<TSyntax>>>> {
         super::mark_rhss(m, rhss)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.findUsedAlts",
+        boxed
+    )]
     pub fn find_used_alts(
         _m: &mut TermM<'_>,
         stx: Syntax,
@@ -729,6 +770,10 @@ pub mod entries {
         let (stx, used) = super::find_used_alts(stx, alt_idx_map);
         Ok(Prod::new(stx, used))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.checkUnusedAlts",
+        boxed
+    )]
     pub fn check_unused_alts(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -745,6 +790,7 @@ pub mod entries {
         range = "681:29-682:35",
         selection = "681:33-681:48"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.elabMatchSyntax", boxed)]
     pub fn elab_match_syntax(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -759,6 +805,7 @@ pub mod entries {
         range = "684:37-687:31",
         selection = "684:41-684:60"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.elabNoErrorIfUnused", boxed)]
     pub fn elab_no_error_if_unused(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -1598,17 +1645,27 @@ fn quoted_match(q: &Quot, discrs: Vec<Syntax>, alts: Vec<(Vec<Syntax>, Syntax)>)
 pub mod quote_entries {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.quoteSyntax",
+        boxed
+    )]
     pub fn quote_syntax(m: &mut TermM<'_>, stx: Syntax) -> R<TSyntax> {
         super::quote_syntax(m, &stx).map(tsyntax)
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.mkSyntaxQuotation", boxed, red_arg(x0, x1, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_syntax_quotation(m: &mut TermM<'_>, stx: Syntax, kind: Name) -> R<Syntax> {
         Ok(super::mk_syntax_quotation(m, stx, &kind))
     }
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.stxQuot.expand", boxed)]
     pub fn stx_quot_expand(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
         super::stx_quot_expand(m, &stx)
     }
     /// `floatOutAntiquotTerms stx` run from the state `bindLets`: the new state is the `let`
     /// of the last floated term (as a `TermElabM` function), or `bindLets` when none floated.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.floatOutAntiquotTerms",
+        boxed
+    )]
     pub fn float_out_antiquot_terms(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -1708,10 +1765,12 @@ pub mod quote_preresolved_entries {
     use super::*;
 
     /// `instQuotePreresolved._lam_0 f g p`: `quote p`.
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean._lam_0")]
     pub fn lam_0(_f: Obj, _g: Obj, p: Obj) -> Obj {
         super::quote_preresolved(&lean_types::init::prelude::Preresolved::from_obj(p)).into_obj()
     }
     /// The instance: `Quote.mk` of the quoting function.
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instQuotePreresolvedMkStr1_lean")]
     pub fn inst() -> lean_types::init::meta::defs::Quote<lean_types::init::prelude::Preresolved> {
         use lean_types::init::meta::defs::QuoteApi as _;
         lean_types::init::meta::defs::Quote::mk(
@@ -1764,6 +1823,7 @@ pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
 
 /// `instance : Repr MatchResult`'s `reprPrec` (`instReprMatchResult._lam_0`): `covered _ e` shows
 /// its flag, the other two constructors their names.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.instReprMatchResult._lam_0", boxed)]
 pub fn inst_repr_match_result_lam_0(r: &Obj, _prec: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::elab::quotation::{MatchResult, MatchResultView};
@@ -1791,7 +1851,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
         pap fn p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_quotation_commandelab_stx_quot "Lean.Elab.Term.Quotation.commandElab_stx_quot_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.commandElab_stx_quot_")] pub c_l_lean_elab_term_quotation_commandelab_stx_quot "Lean.Elab.Term.Quotation.commandElab_stx_quot_" = {
         let v574_x_1 = s("ident");
         let v574_x_2 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_2();
         let v574_x_3 = s("Parser");
@@ -1812,7 +1872,7 @@ pub mod lean_consts {
         let v577_x_3 = f_l_lean_name_mkstr5(v569_x_5.clone(), v569_x_4.clone(), v569_x_3.clone(), v569_x_2.clone(), v569_x_1.clone());
         ctor(3, [v577_x_3.clone(), v577_x_2.clone(), v577_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_quotation_instreprmatchresult "Lean.Elab.Term.Quotation.instReprMatchResult" = { obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.Quotation.instReprMatchResult")] pub c_l_lean_elab_term_quotation_instreprmatchresult "Lean.Elab.Term.Quotation.instReprMatchResult" = { obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0()) } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_0 "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.floatOutAntiquotTerms._lam_0._closed_0" = {
         s("Lean")
     } }

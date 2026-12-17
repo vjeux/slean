@@ -743,6 +743,7 @@ pub fn throw_apply_error<T>(
 /// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
 pub mod exports {
     /// `reorderGoals mvars newGoals` (private; Mathlib's compiled code calls it).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.reorderGoals", boxed, repr(x1 = u8))]
     pub fn reorder_goals(
         m: &mut MetaM<'_>,
         mvars: lean_obj::LArray<Expr>,
@@ -760,12 +761,14 @@ pub mod exports {
     use lean_types::{Boxed, BoxedApi, Option as LOption, Prod};
 
     /// `isDefEqApply approx a b` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.isDefEqApply", boxed)]
     pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_apply(m, approx, a, b)
     }
 
     /// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private; `α` erased).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn throw_apply_error(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -794,6 +797,7 @@ pub mod exports {
         es.iter().cloned().collect()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getExpectedNumArgsAux", boxed)]
     pub fn get_expected_num_args_aux(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -802,11 +806,13 @@ pub mod exports {
         Ok(Prod::new(Nat::small(n), Boxed::new(b)))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getExpectedNumArgs", boxed)]
     pub fn get_expected_num_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
         Ok(Nat::small(super::get_expected_num_args(m, e)?))
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.synthAppInstances", boxed)]
     pub fn synth_app_instances(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -827,6 +833,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.appendParentTag", boxed)]
     pub fn append_parent_tag(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -837,6 +844,7 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.postprocessAppMVars", boxed)]
     pub fn postprocess_app_mvars(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -857,6 +865,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.apply", boxed)]
     pub fn apply(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -867,6 +876,7 @@ pub mod exports {
         super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.applyConst", boxed)]
     pub fn apply_const(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -876,6 +886,7 @@ pub mod exports {
         super::apply_const(m, &mvar_id, &c, &cfg)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.applyN", boxed)]
     pub fn apply_n(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -886,18 +897,22 @@ pub mod exports {
         super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.splitAnd", boxed)]
     pub fn split_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         split_and_core(m, mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.splitAndCore", boxed)]
     pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         super::split_and_core(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.exfalso", boxed)]
     pub fn exfalso(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::exfalso(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.nthConstructor", boxed)]
     pub fn nth_constructor(
         m: &mut MetaM<'_>,
         name: Name,
@@ -908,18 +923,22 @@ pub mod exports {
         super::nth_constructor(m, &name, &idx, expected.get(), &goal)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.iffOfEq", boxed)]
     pub fn iff_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::iff_of_eq(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.propext", boxed)]
     pub fn propext(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::propext(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.proofIrrelHeq", boxed)]
     pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::proof_irrel_heq(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.subsingletonElim", boxed)]
     pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::subsingleton_elim(m, &mvar_id)
     }

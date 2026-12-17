@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqAuxLemmaKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqAuxLemmaKey")]
 pub fn lean_meta_inst_beq_aux_lemma_key() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_aux_lemma_key_closure()))
@@ -22,15 +23,18 @@ lean_obj::import! {
     pap fn lean_meta_inst_hashable_aux_lemma_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed" / 1;
 }
 /// `Lean.Meta.instHashableAuxLemmaKey`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instHashableAuxLemmaKey")]
 pub fn lean_meta_inst_hashable_aux_lemma_key() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_hashable_aux_lemma_key_closure()))
 }
 /// `Lean.Meta.instInhabitedAuxLemmas.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedAuxLemmas.default")]
 pub fn lean_meta_inst_inhabited_aux_lemmas_default() -> lean_types::lean::meta::tactic::aux_lemma::AuxLemmas {
     <lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedAuxLemmas`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedAuxLemmas")]
 pub fn lean_meta_inst_inhabited_aux_lemmas() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::aux_lemma::AuxLemmas>>::mk(
         <lean_types::lean::meta::tactic::aux_lemma::AuxLemmas as Inhabited>::default_value())

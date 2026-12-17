@@ -50,6 +50,7 @@ fn pure_pass(phase: Phase, k: lean_obj::closure::Closure) -> Pass {
 }
 
 /// `cse phase shouldElimFunDecls occurrence`: [`crate::compiler::lcnf::cse::decl_cse`] on each declaration.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.cse", boxed, repr(x0 = u8))]
 pub fn cse_pass(phase: Phase, should_elim_fun_decls: bool, occurrence: Nat) -> Pass {
     let k = paps::cse_lam(
         Obj::boxed(should_elim_fun_decls as usize),
@@ -61,6 +62,7 @@ pub fn cse_pass(phase: Phase, should_elim_fun_decls: bool, occurrence: Nat) -> P
 
 /// `cse._lam_0 shouldElimFunDecls phase occurrence _`:
 /// `.mkPerDeclaration `cse phase (Decl.cse shouldElimFunDecls) occurrence`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.cse._lam_0", erased = [3], boxed)]
 pub fn cse_lam_0(should_elim_fun_decls: u8, phase: u8, occurrence: Obj) -> Obj {
     let name = crate::compiler::closed!(Name, Name::str(Name::anonymous(), LString::new("cse")));
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
@@ -73,6 +75,7 @@ pub fn cse_lam_0(should_elim_fun_decls: u8, phase: u8, occurrence: Obj) -> Obj {
 }
 
 /// `simp config occurrence phase`: [`crate::compiler::lcnf::simp::decl_simp`] on each declaration.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.simp", boxed, repr(x2 = u8))]
 pub fn simp_pass(
     config: lean_types::lean::compiler::lcnf::simp::config::Config,
     occurrence: Nat,
@@ -88,6 +91,7 @@ pub fn simp_pass(
 }
 
 /// `simp._lam_1 phase run occurrence _`: `.mkPerDeclaration `simp phase run occurrence`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.simp._lam_1", erased = [3], boxed)]
 pub fn simp_lam_1(phase: u8, run: Obj, occurrence: Obj) -> Obj {
     let name = crate::compiler::closed!(Name, Name::str(Name::anonymous(), LString::new("simp")));
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
@@ -100,6 +104,11 @@ pub fn simp_lam_1(phase: u8, run: Obj, occurrence: Obj) -> Obj {
 }
 
 /// `simp._lam_0 config decl`: `Decl.simp decl config`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.simp._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn simp_lam_0(m: &mut CompilerM<'_>, config: Obj, decl: Obj) -> Result<Obj, Exception> {
     crate::compiler::lcnf::simp::decl_simp(m, Value::from_obj(decl), Value::from_obj(config))
         .map(Value::into_obj)
@@ -107,6 +116,7 @@ pub fn simp_lam_0(m: &mut CompilerM<'_>, config: Obj, decl: Obj) -> Result<Obj, 
 
 /// `elimDeadVars phase occurrence`: [`crate::compiler::lcnf::elim_dead::decl_elim_dead_vars`] at the
 /// phase's purity on each declaration.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.elimDeadVars", boxed, repr(x0 = u8))]
 pub fn elim_dead_vars_pass(phase: Phase, occurrence: Nat) -> Pass {
     // `Phase.toPurity`
     let pu = if phase == Phase::Impure {

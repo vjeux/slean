@@ -140,6 +140,7 @@ fn mk_decl(name: Name, t: Expr, params: LArray<Param>, value: Code) -> Decl {
 }
 
 /// `Lean.Compiler.LCNF.addBoxedVersions`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.addBoxedVersions", boxed)]
 pub fn add_boxed_versions(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     let mut out: Vec<Decl> = decls.iter().cloned().collect();
     for d in decls.iter() {
@@ -151,6 +152,10 @@ pub fn add_boxed_versions(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LAr
 }
 
 /// `Lean.Compiler.LCNF.typesEqvForBoxing`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing",
+    boxed
+)]
 pub fn types_eqv_for_boxing(t1: &Expr, t2: &Expr) -> bool {
     expr_is_scalar(t1) == expr_is_scalar(t2) && (!expr_is_scalar(t1) || t1 == t2)
 }
@@ -783,16 +788,25 @@ fn _unused(n: &Name) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.requiresBoxedVersion` (private; owned signature).
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
 pub fn requires_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<bool> {
     Ok(requires_boxed_version(m, &sig))
 }
 
 /// `Lean.Compiler.LCNF.mkBoxedVersion` (private; owned signature).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion",
+    boxed
+)]
 pub fn mk_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<Decl> {
     mk_boxed_version(m, &sig)
 }
 
 /// `Lean.Compiler.LCNF.run` (private, `ExplicitBoxing`; borrowed declarations).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run",
+    boxed
+)]
 pub fn run_entry(m: &mut CompilerM<'_>, decls: &LArray<Decl>) -> Res<LArray<Decl>> {
     run(m, decls.clone())
 }
@@ -803,6 +817,12 @@ crate::static_name! {
 
 /// `builtin_initialize registerTraceClass `Compiler.explicitBoxing (inherited := true)`: its
 /// `initFn` (`ref := decl_name%`, the `initFn`'s own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Compiler", "LCNF", "ExplicitBoxing"],
@@ -815,6 +835,7 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
 
 /// `def explicitBoxing : Pass where phase := .impure; phaseOut := .impure; name :=
 /// `explicitBoxing; run := run` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.explicitBoxing")]
 pub fn explicit_boxing_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi as _};

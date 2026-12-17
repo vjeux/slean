@@ -16,6 +16,7 @@ static_names! {
 }
 
 /// `mkUnsafeCastTo expectedType e`: `unsafeCast (β := expectedType) e`.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.mkUnsafeCastTo", boxed)]
 pub fn mk_unsafe_cast_to(m: &mut MetaM<'_>, expected_type: Expr, e: Expr) -> R<Expr> {
     crate::meta::app_builder::exports::mk_app_opt_m(
         m,
@@ -29,12 +30,14 @@ pub fn mk_unsafe_cast_to(m: &mut MetaM<'_>, expected_type: Expr, e: Expr) -> R<E
 }
 
 /// `isScalarField ctor`: the constructor has no fields.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.isScalarField", boxed)]
 pub fn is_scalar_field(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
     let v = get_const_info_ctor(m, ctor)?;
     Ok(nat_usize(v.num_fields()) == 0)
 }
 
 /// `validateComputedFields`: no computed field's type depends on the value or the indices.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.validateComputedFields", boxed)]
 pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let ctx = m.ctx().clone();
     let val_id = crate::data::vocab::expr::fvar_id_bang(ctx.val());
@@ -70,6 +73,7 @@ pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
 /// `getComputedFieldValue computedField ctorTerm`: the computed field's value on a constructor
 /// application, unfolded (through its well-founded equation when it has one) and reduced until
 /// the constructor term no longer occurs.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.getComputedFieldValue", boxed)]
 pub fn get_computed_field_value(
     m: &mut MetaM<'_>,
     computed_field: Name,
@@ -157,6 +161,7 @@ fn suffix(n: &Name, s: &Name) -> Name {
 
 /// `mkImplType`: the implementation inductive `name._impl`, whose constructors store the computed
 /// fields (except for constructors without fields).
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.mkImplType", boxed)]
 pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
     use lean_types::lean::declaration::{
         ConstantValApi, Constructor, ConstructorApi, Declaration, DeclarationApi, InductiveType,
@@ -285,6 +290,7 @@ fn with_exporting_meta<T>(
 
 /// `overrideConstructors`: each constructor implemented by `ctor._override`, which builds the
 /// `_impl` constructor with the computed field values.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.overrideConstructors", boxed)]
 pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
     use lean_types::lean::declaration::{
         ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionVal, DefinitionValApi,
@@ -399,6 +405,7 @@ fn lambda_f_vars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> R<Expr> {
 
 /// `overrideCasesOn`: `casesOn` implemented by `casesOn._override`, which cases on the `_impl`
 /// type (constructor minors take the computed fields too).
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.overrideCasesOn", boxed)]
 pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     use lean_types::lean::declaration::{
         ConstantValApi, Declaration, DeclarationApi, DefinitionValApi, InductiveValApi,
@@ -554,6 +561,7 @@ static_names! {
 
 /// `overrideComputedFields`: each computed field implemented by `field._override`, which reads the
 /// stored value off the `_impl` constructor (or computes it for constructors without fields).
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.overrideComputedFields", boxed)]
 pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     use crate::core::rt::CoreOps;
     use lean_types::lean::declaration::{
@@ -719,6 +727,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
 
 /// `mkComputedFieldOverrides declName compFields`: the `_impl` type and the overrides of
 /// `casesOn`, the constructors and the computed fields of the inductive `declName`.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.mkComputedFieldOverrides", boxed)]
 pub fn mk_computed_field_overrides(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -833,6 +842,7 @@ fn with_comp_field_vars(
 
 /// `setComputedFields computedFields`: the overrides of each inductive's computed fields (fields
 /// must carry `@[computed_field]`), then the compilation of the overrides.
+#[lean_obj::lean_export("Lean.Elab.ComputedFields.setComputedFields", boxed)]
 pub fn set_computed_fields(
     m: &mut MetaM<'_>,
     computed_fields: LArray<lean_types::Prod<Name, LArray<Name>>>,

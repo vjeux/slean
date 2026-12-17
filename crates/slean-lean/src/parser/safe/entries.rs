@@ -50,6 +50,7 @@ fn opt_syntax(x: &LOption<Syntax>) -> Option<&Syntax> {
 // Lean.Parser.Types
 
 /// `Lean.Parser.adaptCacheableContextFn`.
+#[lean_obj::lean_export("Lean.Parser.adaptCacheableContextFn")]
 pub fn adapt_cacheable_context_fn(
     x0: Obj,
     x1: Obj,
@@ -60,6 +61,7 @@ pub fn adapt_cacheable_context_fn(
 }
 
 /// `Lean.Parser.adaptUncacheableContextFn`.
+#[lean_obj::lean_export("Lean.Parser.adaptUncacheableContextFn")]
 pub fn adapt_uncacheable_context_fn(
     x0: Obj,
     x1: Obj,
@@ -70,36 +72,43 @@ pub fn adapt_uncacheable_context_fn(
 }
 
 /// `Lean.Parser.adaptCacheableContext`.
+#[lean_obj::lean_export("Lean.Parser.adaptCacheableContext")]
 pub fn adapt_cacheable_context(x0: Obj, x1: Parser) -> Parser {
     b::adapt_cacheable_context(cl(x0), x1)
 }
 
 /// `Lean.Parser.Error.merge`.
+#[lean_obj::lean_export("Lean.Parser.Error.merge")]
 pub fn error_merge(x0: Error, x1: Error) -> Error {
     t::error_merge(&x0, &x1)
 }
 
 /// `Lean.Parser.Error.toString`.
+#[lean_obj::lean_export("Lean.Parser.Error.toString")]
 pub fn error_to_string(x0: Error) -> LString {
     LString::new(&t::error_to_string(&x0))
 }
 
 /// `Lean.Parser.FirstTokens.merge`.
+#[lean_obj::lean_export("Lean.Parser.FirstTokens.merge")]
 pub fn first_tokens_merge(x0: FirstTokens, x1: FirstTokens) -> FirstTokens {
     t::first_tokens_merge(&x0, &x1)
 }
 
 /// `Lean.Parser.FirstTokens.seq`.
+#[lean_obj::lean_export("Lean.Parser.FirstTokens.seq")]
 pub fn first_tokens_seq(x0: FirstTokens, x1: FirstTokens) -> FirstTokens {
     t::first_tokens_seq(&x0, &x1)
 }
 
 /// `Lean.Parser.FirstTokens.toOptional`.
+#[lean_obj::lean_export("Lean.Parser.FirstTokens.toOptional")]
 pub fn first_tokens_to_optional(x0: FirstTokens) -> FirstTokens {
     t::first_tokens_to_optional(&x0)
 }
 
 /// `Lean.Parser.FirstTokens.toStr`.
+#[lean_obj::lean_export("Lean.Parser.FirstTokens.toStr", boxed)]
 pub fn first_tokens_to_str(x0: &FirstTokens) -> LString {
     LString::new(&t::first_tokens_to_str(x0))
 }
@@ -109,17 +118,20 @@ fn char_of(c: u32) -> char {
 }
 
 /// `Lean.Parser.getNext input pos`: the character after `pos`.
+#[lean_obj::lean_export("Lean.Parser.getNext", boxed)]
 pub fn get_next(x0: &LString, x1: &PosRaw) -> char {
     let next = slean_rt_std::string::utf8_next(x0, x1.byte_idx());
     char_of(slean_rt_std::string::utf8_get(x0, &next))
 }
 
 /// `Lean.Parser.initCacheForInput`.
+#[lean_obj::lean_export("Lean.Parser.initCacheForInput", boxed)]
 pub fn init_cache_for_input(x0: &LString) -> ParserCache {
     t::init_cache_for_input(x0)
 }
 
 /// `Lean.Parser.InputContext.atEnd`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.atEnd", boxed)]
 pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
     match x1.byte_idx().to_small() {
         Some(i) => t::input_at_end(x0, i),
@@ -128,11 +140,13 @@ pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
 }
 
 /// `Lean.Parser.InputContext.extract`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.extract", boxed)]
 pub fn input_context_extract(x0: &InputContext, x1: &PosRaw, x2: &PosRaw) -> LString {
     slean_rt_std::string::utf8_extract(x0.input_string(), x1.byte_idx(), x2.byte_idx())
 }
 
 /// `Lean.Parser.InputContext.get`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.get", boxed)]
 pub fn input_context_get(x0: &InputContext, x1: &PosRaw) -> char {
     char_of(slean_rt_std::string::utf8_get(
         x0.input_string(),
@@ -141,26 +155,31 @@ pub fn input_context_get(x0: &InputContext, x1: &PosRaw) -> char {
 }
 
 /// `Lean.Parser.InputContext.get'`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.get'", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
 pub fn input_context_get_prime(x0: &InputContext, x1: &PosRaw) -> char {
     input_context_get(x0, x1)
 }
 
 /// `Lean.Parser.InputContext.getNext`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.getNext", boxed)]
 pub fn input_context_get_next(x0: &InputContext, x1: &PosRaw) -> char {
     get_next(x0.input_string(), x1)
 }
 
 /// `Lean.Parser.InputContext.input`: the input up to `endPos`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.input", boxed)]
 pub fn input_context_input(x0: &InputContext) -> LString {
     slean_rt_std::string::utf8_extract(x0.input_string(), &Nat::small(0), x0.end_pos().byte_idx())
 }
 
 /// `Lean.Parser.InputContext.mk input fileName endPos _ fileMap`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.mk", erased = [3], red_arg(x0, x1, x2, x4))]
 pub fn input_context_mk(x0: LString, x1: LString, x2: PosRaw, x4: FileMap) -> InputContext {
     InputContext::mk(x0, x1, x4, x2)
 }
 
 /// `Lean.Parser.InputContext.next`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.next", boxed)]
 pub fn input_context_next(x0: &InputContext, x1: &PosRaw) -> PosRaw {
     PosRaw::mk(slean_rt_std::string::utf8_next(
         x0.input_string(),
@@ -169,11 +188,13 @@ pub fn input_context_next(x0: &InputContext, x1: &PosRaw) -> PosRaw {
 }
 
 /// `Lean.Parser.InputContext.next'`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.next'", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
 pub fn input_context_next_prime(x0: &InputContext, x1: &PosRaw) -> PosRaw {
     input_context_next(x0, x1)
 }
 
 /// `Lean.Parser.InputContext.prev`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.prev", boxed)]
 pub fn input_context_prev(x0: &InputContext, x1: &PosRaw) -> PosRaw {
     PosRaw::mk(slean_rt_std::string::utf8_prev(
         x0.input_string(),
@@ -182,6 +203,7 @@ pub fn input_context_prev(x0: &InputContext, x1: &PosRaw) -> PosRaw {
 }
 
 /// `Lean.Parser.InputContext.substring`.
+#[lean_obj::lean_export("Lean.Parser.InputContext.substring", boxed)]
 pub fn input_context_substring(x0: &InputContext, x1: PosRaw, x2: PosRaw) -> SubstringRaw {
     use lean_types::init::prelude::SubstringRawApi;
     let end = x0.end_pos();
@@ -194,6 +216,7 @@ pub fn input_context_substring(x0: &InputContext, x1: PosRaw, x2: PosRaw) -> Sub
 }
 
 /// `instBEqCacheableParserContext`'s comparison: `forbiddenTks` by pointer first.
+#[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext.unsafe_2", boxed)]
 pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
     x0: &CacheableParserContext,
     x1: &CacheableParserContext,
@@ -239,16 +262,19 @@ pub fn inst_b_eq_parser_cache_key_beq(x0: &ParserCacheKey, x1: &ParserCacheKey) 
 }
 
 /// `Lean.Parser.mkAtom`.
+#[lean_obj::lean_export("Lean.Parser.mkAtom")]
 pub fn mk_atom(x0: SourceInfo, x1: LString) -> Syntax {
     Syntax::atom(x0, x1)
 }
 
 /// `Lean.Parser.mkIdent`.
+#[lean_obj::lean_export("Lean.Parser.mkIdent")]
 pub fn mk_ident(x0: SourceInfo, x1: SubstringRaw, x2: Name) -> Syntax {
     b::mk_ident(x0, x1, x2)
 }
 
 /// `Lean.Parser.ParserContext.setEndPos`.
+#[lean_obj::lean_export("Lean.Parser.ParserContext.setEndPos", erased = [2], red_arg(x0, x1))]
 pub fn parser_context_set_end_pos(x0: ParserContext, x1: PosRaw) -> ParserContext {
     let core = x0.to_parser_context_core().clone();
     let input = core.to_input_context().clone().with_end_pos(x1);
@@ -256,6 +282,7 @@ pub fn parser_context_set_end_pos(x0: ParserContext, x1: PosRaw) -> ParserContex
 }
 
 /// `Lean.Parser.ParserFn.run p ictx pmctx tokens s`.
+#[lean_obj::lean_export("Lean.Parser.ParserFn.run")]
 pub fn parser_fn_run(
     x0: Obj,
     x1: InputContext,
@@ -275,6 +302,7 @@ pub fn parser_fn_run(
 }
 
 /// `Lean.Parser.ParserState.allErrors`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.allErrors")]
 pub fn parser_state_all_errors(x0: ParserState) -> LArray<Prod<PosRaw, Prod<SyntaxStack, Error>>> {
     let mut a = x0.recovered_errors().clone();
     if let Some(e) = x0.error_msg().get() {
@@ -287,21 +315,25 @@ pub fn parser_state_all_errors(x0: ParserState) -> LArray<Prod<PosRaw, Prod<Synt
 }
 
 /// `Lean.Parser.ParserState.hasError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.hasError", boxed)]
 pub fn parser_state_has_error(x0: ParserState) -> bool {
     t::has_error(&x0)
 }
 
 /// `Lean.Parser.ParserState.mkEOIError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkEOIError")]
 pub fn parser_state_mk_eoi_error(x0: ParserState, x1: List<LString>) -> ParserState {
     t::mk_eoi_error(x0, x1)
 }
 
 /// `Lean.Parser.ParserState.mkError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkError")]
 pub fn parser_state_mk_error(x0: ParserState, x1: LString) -> ParserState {
     t::mk_error(x0, x1.as_str())
 }
 
 /// `Lean.Parser.ParserState.mkErrorAt`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkErrorAt", boxed)]
 pub fn parser_state_mk_error_at(
     x0: ParserState,
     x1: LString,
@@ -312,6 +344,7 @@ pub fn parser_state_mk_error_at(
 }
 
 /// `Lean.Parser.ParserState.mkErrorsAt`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkErrorsAt", boxed)]
 pub fn parser_state_mk_errors_at(
     x0: ParserState,
     x1: List<LString>,
@@ -322,16 +355,19 @@ pub fn parser_state_mk_errors_at(
 }
 
 /// `Lean.Parser.ParserState.mkNode`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkNode", boxed)]
 pub fn parser_state_mk_node(x0: ParserState, x1: Name, x2: &Nat) -> ParserState {
     t::mk_node(x0, x1, u(x2))
 }
 
 /// `Lean.Parser.ParserState.mkTrailingNode`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkTrailingNode", boxed)]
 pub fn parser_state_mk_trailing_node(x0: ParserState, x1: Name, x2: &Nat) -> ParserState {
     t::mk_trailing_node(x0, x1, u(x2))
 }
 
 /// `Lean.Parser.ParserState.mkUnexpectedError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkUnexpectedError", boxed)]
 pub fn parser_state_mk_unexpected_error(
     x0: ParserState,
     x1: LString,
@@ -342,6 +378,7 @@ pub fn parser_state_mk_unexpected_error(
 }
 
 /// `Lean.Parser.ParserState.mkUnexpectedErrorAt`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkUnexpectedErrorAt")]
 pub fn parser_state_mk_unexpected_error_at(
     x0: ParserState,
     x1: LString,
@@ -351,6 +388,7 @@ pub fn parser_state_mk_unexpected_error_at(
 }
 
 /// `Lean.Parser.ParserState.mkUnexpectedTokenError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkUnexpectedTokenError")]
 pub fn parser_state_mk_unexpected_token_error(
     x0: ParserState,
     x1: LString,
@@ -360,6 +398,7 @@ pub fn parser_state_mk_unexpected_token_error(
 }
 
 /// `Lean.Parser.ParserState.mkUnexpectedTokenErrors`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mkUnexpectedTokenErrors")]
 pub fn parser_state_mk_unexpected_token_errors(
     x0: ParserState,
     x1: List<LString>,
@@ -369,61 +408,73 @@ pub fn parser_state_mk_unexpected_token_errors(
 }
 
 /// `Lean.Parser.ParserState.next`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.next", boxed)]
 pub fn parser_state_next(x0: ParserState, x1: &ParserContext, x2: &PosRaw) -> ParserState {
     x0.with_pos(input_context_next(t::input_of(x1), x2))
 }
 
 /// `Lean.Parser.ParserState.next'`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.next'", erased = [3], boxed, red_arg(x0, x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn parser_state_next_prime(x0: ParserState, x1: &ParserContext, x2: &PosRaw) -> ParserState {
     parser_state_next(x0, x1, x2)
 }
 
 /// `Lean.Parser.ParserState.popSyntax`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.popSyntax")]
 pub fn parser_state_pop_syntax(x0: ParserState) -> ParserState {
     t::pop_syntax(x0)
 }
 
 /// `Lean.Parser.ParserState.pushSyntax`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.pushSyntax")]
 pub fn parser_state_push_syntax(x0: ParserState, x1: Syntax) -> ParserState {
     t::push_syntax(x0, x1)
 }
 
 /// `Lean.Parser.ParserState.restore`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.restore", boxed)]
 pub fn parser_state_restore(x0: ParserState, x1: &Nat, x2: PosRaw) -> ParserState {
     t::restore(x0, u(x1), p(&x2))
 }
 
 /// `Lean.Parser.ParserState.setCache`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.setCache")]
 pub fn parser_state_set_cache(x0: ParserState, x1: ParserCache) -> ParserState {
     x0.with_cache(x1)
 }
 
 /// `Lean.Parser.ParserState.setError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.setError")]
 pub fn parser_state_set_error(x0: ParserState, x1: Error) -> ParserState {
     t::set_error(x0, x1)
 }
 
 /// `Lean.Parser.ParserState.setPos`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.setPos")]
 pub fn parser_state_set_pos(x0: ParserState, x1: PosRaw) -> ParserState {
     x0.with_pos(x1)
 }
 
 /// `Lean.Parser.ParserState.shrinkStack`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.shrinkStack", boxed)]
 pub fn parser_state_shrink_stack(x0: ParserState, x1: &Nat) -> ParserState {
     t::shrink_stack(x0, u(x1))
 }
 
 /// `Lean.Parser.ParserState.stackSize`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.stackSize", boxed)]
 pub fn parser_state_stack_size(x0: &ParserState) -> Nat {
     Nat::small(t::state_stack_size(x0))
 }
 
 /// `Lean.Parser.ParserState.toErrorMsg`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.toErrorMsg")]
 pub fn parser_state_to_error_msg(x0: InputContext, x1: ParserState) -> LString {
     t::to_error_msg(&x0, &x1)
 }
 
 /// `Lean.Parser.SyntaxNodeKindSet.insert`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxNodeKindSet.insert")]
 pub fn syntax_node_kind_set_insert(
     x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>,
     x1: Name,
@@ -433,46 +484,55 @@ pub fn syntax_node_kind_set_insert(
 }
 
 /// `Lean.Parser.SyntaxStack.back`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.back", boxed)]
 pub fn syntax_stack_back(x0: &SyntaxStack) -> Syntax {
     t::stack_back(x0)
 }
 
 /// `Lean.Parser.SyntaxStack.extract`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.extract", boxed)]
 pub fn syntax_stack_extract(x0: &SyntaxStack, x1: &Nat, x2: &Nat) -> LArray<Syntax> {
     t::stack_extract(x0, u(x1), u(x2))
 }
 
 /// `Lean.Parser.SyntaxStack.get!`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.get!", boxed)]
 pub fn syntax_stack_get(x0: &SyntaxStack, x1: &Nat) -> Syntax {
     t::stack_get(x0, u(x1))
 }
 
 /// `Lean.Parser.SyntaxStack.isEmpty`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.isEmpty", boxed)]
 pub fn syntax_stack_is_empty(x0: &SyntaxStack) -> bool {
     t::stack_size(x0) == 0
 }
 
 /// `Lean.Parser.SyntaxStack.pop`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.pop")]
 pub fn syntax_stack_pop(x0: SyntaxStack) -> SyntaxStack {
     t::stack_pop(x0)
 }
 
 /// `Lean.Parser.SyntaxStack.push`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.push")]
 pub fn syntax_stack_push(x0: SyntaxStack, x1: Syntax) -> SyntaxStack {
     t::stack_push(x0, x1)
 }
 
 /// `Lean.Parser.SyntaxStack.shrink`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.shrink", boxed)]
 pub fn syntax_stack_shrink(x0: SyntaxStack, x1: &Nat) -> SyntaxStack {
     t::stack_shrink(x0, u(x1))
 }
 
 /// `Lean.Parser.SyntaxStack.size`.
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.size", boxed)]
 pub fn syntax_stack_size(x0: &SyntaxStack) -> Nat {
     Nat::small(t::stack_size(x0))
 }
 
 /// `Lean.Parser.SyntaxStack.toSubarray`: `raw.toSubarray drop` (`⟨raw, min drop size, size⟩`).
+#[lean_obj::lean_export("Lean.Parser.SyntaxStack.toSubarray")]
 pub fn syntax_stack_to_subarray(x0: SyntaxStack) -> Obj {
     let size = x0.raw().len();
     let start = u(x0.drop()).min(size);
@@ -498,34 +558,40 @@ pub fn syntax_stack_to_subarray(x0: SyntaxStack) -> Obj {
     lean_src = "Lean/Parser/Types.lean:572",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withCache")]
 pub fn with_cache(x0: Name, x1: Parser) -> Parser {
     b::with_fn(|f| imp::with_cache_fn_pap(x0.into_obj(), f.into_obj()), x1)
 }
 
 /// `Lean.Parser.withCacheFn`.
+#[lean_obj::lean_export("Lean.Parser.withCacheFn")]
 pub fn with_cache_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     let pf = cl(x1);
     t::with_cache_fn(x0, |c, s| t::run(&pf, c, s), &x2, x3)
 }
 
 /// `Lean.Parser.withFn f p`.
+#[lean_obj::lean_export("Lean.Parser.withFn")]
 pub fn with_fn(x0: Obj, x1: Parser) -> Parser {
     let f = cl(x0);
     b::with_fn(|pf| cl(f.apply1(pf.into_obj())), x1)
 }
 
 /// `Lean.Parser.withResetCache p`.
+#[lean_obj::lean_export("Lean.Parser.withResetCache")]
 pub fn with_reset_cache(x0: Parser) -> Parser {
     b::with_fn(|f| imp::with_reset_cache_fn_pap(f.into_obj()), x0)
 }
 
 /// `Lean.Parser.withResetCacheFn`.
+#[lean_obj::lean_export("Lean.Parser.withResetCacheFn")]
 pub fn with_reset_cache_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     let pf = cl(x0);
     t::with_reset_cache_fn(|c, s| t::run(&pf, c, s), &x1, x2)
 }
 
 /// `Lean.Parser.withStackDrop` (private; compiled code inlining `withResetCacheFn` calls it).
+#[lean_obj::lean_export("_private.Lean.Parser.Types.0.Lean.Parser.withStackDrop")]
 pub fn with_stack_drop(x0: Nat, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     let pf = cl(x1);
     t::with_stack_drop_nat(x0, |c, s| t::run(&pf, c, s), &x2, x3)
@@ -535,21 +601,25 @@ pub fn with_stack_drop(x0: Nat, x1: Obj, x2: ParserContext, x3: ParserState) -> 
 // Lean.Parser.Basic: combinators
 
 /// `Lean.Parser.andthen`.
+#[lean_obj::lean_export("Lean.Parser.andthen")]
 pub fn andthen(x0: Parser, x1: Parser) -> Parser {
     b::andthen(&x0, &x1)
 }
 
 /// `Lean.Parser.andthenFn`.
+#[lean_obj::lean_export("Lean.Parser.andthenFn")]
 pub fn andthen_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::andthen_fn(&cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.andthenInfo`.
+#[lean_obj::lean_export("Lean.Parser.andthenInfo")]
 pub fn andthen_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
     b::andthen_info(&x0, &x1)
 }
 
 /// `Lean.Parser.anyOfFn`.
+#[lean_obj::lean_export("Lean.Parser.anyOfFn")]
 pub fn any_of_fn(x0: List<Parser>, x1: ParserContext, x2: ParserState) -> ParserState {
     b::any_of_fn(&x0, &x1, x2)
 }
@@ -565,66 +635,79 @@ pub fn any_of_fn(x0: List<Parser>, x1: ParserContext, x2: ParserState) -> Parser
     lean_src = "Lean/Parser/Basic.lean:308",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.atomic")]
 pub fn atomic(x0: Parser) -> Parser {
     b::atomic(x0)
 }
 
 /// `Lean.Parser.atomicFn`.
+#[lean_obj::lean_export("Lean.Parser.atomicFn")]
 pub fn atomic_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::atomic_fn(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.binNumberFn`.
+#[lean_obj::lean_export("Lean.Parser.binNumberFn", boxed)]
 pub fn bin_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::bin_number_fn(p(&x0), x1, &x2, x3)
 }
 
 /// `Lean.Parser.categoryParser`.
+#[lean_obj::lean_export("Lean.Parser.categoryParser")]
 pub fn category_parser(x0: Name, x1: Nat) -> Parser {
     b::category_parser(x0, x1)
 }
 
 /// `Lean.Parser.categoryParserFn`.
+#[lean_obj::lean_export("Lean.Parser.categoryParserFn")]
 pub fn category_parser_fn(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
     b::category_parser_fn(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.charLitFn`.
+#[lean_obj::lean_export("Lean.Parser.charLitFn")]
 pub fn char_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::char_lit_fn(&x0, x1)
 }
 
 /// `Lean.Parser.charLitFnAux`.
+#[lean_obj::lean_export("Lean.Parser.charLitFnAux")]
 pub fn char_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> ParserState {
     b::char_lit_fn_aux(p(&x0), &x1, x2)
 }
 
 /// `Lean.Parser.checkLhsPrec`.
+#[lean_obj::lean_export("Lean.Parser.checkLhsPrec")]
 pub fn check_lhs_prec(x0: Nat) -> Parser {
     b::check_lhs_prec(x0)
 }
 
 /// `Lean.Parser.checkLhsPrecFn`.
+#[lean_obj::lean_export("Lean.Parser.checkLhsPrecFn", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
 pub fn check_lhs_prec_fn(x0: &Nat, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::check_lhs_prec_fn(x0, x2)
 }
 
 /// `Lean.Parser.checkPrec`.
+#[lean_obj::lean_export("Lean.Parser.checkPrec")]
 pub fn check_prec(x0: Nat) -> Parser {
     b::check_prec(x0)
 }
 
 /// `Lean.Parser.checkPrecFn`.
+#[lean_obj::lean_export("Lean.Parser.checkPrecFn", boxed)]
 pub fn check_prec_fn(x0: &Nat, x1: &ParserContext, x2: ParserState) -> ParserState {
     b::check_prec_fn(x0, x1, x2)
 }
 
 /// `Lean.Parser.checkStackTop`.
+#[lean_obj::lean_export("Lean.Parser.checkStackTop")]
 pub fn check_stack_top(x0: Obj, x1: LString) -> Parser {
     b::check_stack_top(cl(x0), x1)
 }
 
 /// `Lean.Parser.checkStackTopFn`.
+#[lean_obj::lean_export("Lean.Parser.checkStackTopFn", boxed, red_arg(x0, x1, x3))]
 pub fn check_stack_top_fn(
     x0: Obj,
     x1: LString,
@@ -635,26 +718,31 @@ pub fn check_stack_top_fn(
 }
 
 /// `Lean.Parser.checkTailLinebreak`.
+#[lean_obj::lean_export("Lean.Parser.checkTailLinebreak", boxed)]
 pub fn check_tail_linebreak(x0: &Syntax) -> bool {
     b::check_tail_linebreak(x0)
 }
 
 /// `Lean.Parser.checkTailNoWs`.
+#[lean_obj::lean_export("Lean.Parser.checkTailNoWs", boxed)]
 pub fn check_tail_no_ws(x0: &Syntax) -> bool {
     b::check_tail_no_ws(x0)
 }
 
 /// `Lean.Parser.checkTailWs`.
+#[lean_obj::lean_export("Lean.Parser.checkTailWs", boxed)]
 pub fn check_tail_ws(x0: &Syntax) -> bool {
     b::check_tail_ws(x0)
 }
 
 /// `Lean.Parser.chFn`.
+#[lean_obj::lean_export("Lean.Parser.chFn", boxed)]
 pub fn ch_fn(x0: char, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::ch_fn(x0 as u32, x1, &x2, x3)
 }
 
 /// `Lean.Parser.dbgTraceState`.
+#[lean_obj::lean_export("Lean.Parser.dbgTraceState")]
 pub fn dbg_trace_state(x0: LString, x1: Parser) -> Parser {
     b::with_fn(
         |f| imp::dbg_trace_state_fn_pap(x0.into_obj(), f.into_obj()),
@@ -663,21 +751,25 @@ pub fn dbg_trace_state(x0: LString, x1: Parser) -> Parser {
 }
 
 /// `Lean.Parser.dbgTraceStateFn`.
+#[lean_obj::lean_export("Lean.Parser.dbgTraceStateFn")]
 pub fn dbg_trace_state_fn(x0: LString, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::dbg_trace_state_fn(&x0, &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.decimalNumberFn`.
+#[lean_obj::lean_export("Lean.Parser.decimalNumberFn", boxed)]
 pub fn decimal_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::decimal_number_fn(p(&x0), x1, &x2, x3)
 }
 
 /// `Lean.Parser.decQuotDepth`.
+#[lean_obj::lean_export("Lean.Parser.decQuotDepth")]
 pub fn dec_quot_depth(x0: Parser) -> Parser {
     b::dec_quot_depth(x0)
 }
 
 /// `Lean.Parser.eoiFn`.
+#[lean_obj::lean_export("Lean.Parser.eoiFn", boxed)]
 pub fn eoi_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
     b::eoi_fn(x0, x1)
 }
@@ -690,11 +782,13 @@ pub fn eoi_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
     lean_src = "Lean/Parser/Basic.lean:155",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.errorAtSavedPos", boxed)]
 pub fn error_at_saved_pos(x0: LString, x1: bool) -> Parser {
     b::error_at_saved_pos(x0, x1)
 }
 
 /// `Lean.Parser.errorAtSavedPosFn`.
+#[lean_obj::lean_export("Lean.Parser.errorAtSavedPosFn", boxed)]
 pub fn error_at_saved_pos_fn(
     x0: LString,
     x1: bool,
@@ -705,26 +799,31 @@ pub fn error_at_saved_pos_fn(
 }
 
 /// `Lean.Parser.expectTokenFn`.
+#[lean_obj::lean_export("Lean.Parser.expectTokenFn", boxed)]
 pub fn expect_token_fn(x0: &Name, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
     b::expect_token_fn(x0, &x1, &x2, x3)
 }
 
 /// `Lean.Parser.fieldIdxFn`.
+#[lean_obj::lean_export("Lean.Parser.fieldIdxFn")]
 pub fn field_idx_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::field_idx_fn(&x0, x1)
 }
 
 /// `Lean.Parser.finishCommentBlock`.
+#[lean_obj::lean_export("Lean.Parser.finishCommentBlock", boxed)]
 pub fn finish_comment_block(x0: bool, x1: Nat, x2: &ParserContext, x3: ParserState) -> ParserState {
     b::finish_comment_block(x0, u(&x1), x2, x3)
 }
 
 /// `Lean.Parser.hexDigitFn`.
+#[lean_obj::lean_export("Lean.Parser.hexDigitFn", boxed)]
 pub fn hex_digit_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
     b::hex_digit_fn(x0, x1)
 }
 
 /// `Lean.Parser.hexNumberFn`.
+#[lean_obj::lean_export("Lean.Parser.hexNumberFn", boxed)]
 pub fn hex_number_fn(
     x0: PosRaw,
     x1: bool,
@@ -736,16 +835,19 @@ pub fn hex_number_fn(
 }
 
 /// `Lean.Parser.hexnumFn`.
+#[lean_obj::lean_export("Lean.Parser.hexnumFn")]
 pub fn hexnum_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::hexnum_fn(&x0, x1)
 }
 
 /// `Lean.Parser.hygieneInfoFn`.
+#[lean_obj::lean_export("Lean.Parser.hygieneInfoFn", boxed)]
 pub fn hygiene_info_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
     b::hygiene_info_fn(x0, x1)
 }
 
 /// `Lean.Parser.identEq id`: `{ fn := identEqFn id, info := mkAtomicInfo "ident" }`.
+#[lean_obj::lean_export("Lean.Parser.identEq")]
 pub fn ident_eq(x0: Name) -> Parser {
     b::mk_parser(
         b::mk_atomic_info("ident"),
@@ -754,16 +856,19 @@ pub fn ident_eq(x0: Name) -> Parser {
 }
 
 /// `Lean.Parser.identEqFn`.
+#[lean_obj::lean_export("Lean.Parser.identEqFn")]
 pub fn ident_eq_fn(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
     b::ident_eq_fn(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.identFn`.
+#[lean_obj::lean_export("Lean.Parser.identFn")]
 pub fn ident_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::ident_fn(&x0, x1)
 }
 
 /// `Lean.Parser.identFnAux`.
+#[lean_obj::lean_export("Lean.Parser.identFnAux", boxed)]
 pub fn ident_fn_aux(
     x0: PosRaw,
     x1: &LOption<LString>,
@@ -776,11 +881,13 @@ pub fn ident_fn_aux(
 }
 
 /// `Lean.Parser.incQuotDepth`.
+#[lean_obj::lean_export("Lean.Parser.incQuotDepth")]
 pub fn inc_quot_depth(x0: Parser) -> Parser {
     b::inc_quot_depth(x0)
 }
 
 /// `Lean.Parser.indexed`.
+#[lean_obj::lean_export("Lean.Parser.indexed", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4), red_arg_boxed, repr(x4 = u8))]
 pub fn indexed(
     x1: &Obj,
     x2: ParserContext,
@@ -792,26 +899,31 @@ pub fn indexed(
 }
 
 /// `Lean.Parser.invalidLongestMatchParser`.
+#[lean_obj::lean_export("Lean.Parser.invalidLongestMatchParser")]
 pub fn invalid_longest_match_parser(x0: ParserState) -> ParserState {
     b::invalid_longest_match_parser(x0)
 }
 
 /// `Lean.Parser.isIdCont`.
+#[lean_obj::lean_export("Lean.Parser.isIdCont", boxed)]
 pub fn is_id_cont(x0: &ParserContext, x1: &ParserState) -> bool {
     b::is_id_cont(x0, x1)
 }
 
 /// `Lean.Parser.isRawStrLitStart`.
+#[lean_obj::lean_export("Lean.Parser.isRawStrLitStart", boxed)]
 pub fn is_raw_str_lit_start(x0: &ParserContext, x1: PosRaw) -> bool {
     b::is_raw_str_lit_start(x0, p(&x1))
 }
 
 /// `Lean.Parser.leadingNode`.
+#[lean_obj::lean_export("Lean.Parser.leadingNode")]
 pub fn leading_node(x0: Name, x1: Nat, x2: Parser) -> Parser {
     b::leading_node(&x0, &x1, &x2)
 }
 
 /// `Lean.Parser.leadingParser`.
+#[lean_obj::lean_export("Lean.Parser.leadingParser", boxed, repr(x2 = u8))]
 pub fn leading_parser(
     x0: Name,
     x1: PrattParsingTables,
@@ -824,6 +936,7 @@ pub fn leading_parser(
 }
 
 /// `Lean.Parser.leadingParserAux`.
+#[lean_obj::lean_export("Lean.Parser.leadingParserAux", boxed, repr(x2 = u8))]
 pub fn leading_parser_aux(
     x0: Name,
     x1: PrattParsingTables,
@@ -835,6 +948,7 @@ pub fn leading_parser_aux(
 }
 
 /// `Lean.Parser.longestMatchFn`.
+#[lean_obj::lean_export("Lean.Parser.longestMatchFn")]
 pub fn longest_match_fn(
     x0: LOption<Syntax>,
     x1: List<Prod<Parser, Nat>>,
@@ -846,6 +960,7 @@ pub fn longest_match_fn(
 
 /// `Lean.Parser.longestMatchFnAux`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Parser.longestMatchFnAux", boxed)]
 pub fn longest_match_fn_aux(
     x0: LOption<Syntax>,
     x1: &Nat,
@@ -861,12 +976,14 @@ pub fn longest_match_fn_aux(
 }
 
 /// `Lean.Parser.longestMatchMkResult`.
+#[lean_obj::lean_export("Lean.Parser.longestMatchMkResult", boxed)]
 pub fn longest_match_mk_result(x0: &Nat, x1: ParserState) -> ParserState {
     b::longest_match_mk_result(u(x0), x1)
 }
 
 /// `Lean.Parser.longestMatchStep`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Parser.longestMatchStep", boxed)]
 pub fn longest_match_step(
     x0: LOption<Syntax>,
     x1: &Nat,
@@ -902,46 +1019,55 @@ pub fn longest_match_step(
     lean_src = "Lean/Parser/Basic.lean:392",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.lookahead")]
 pub fn lookahead(x0: Parser) -> Parser {
     b::lookahead(x0)
 }
 
 /// `Lean.Parser.lookaheadFn`.
+#[lean_obj::lean_export("Lean.Parser.lookaheadFn")]
 pub fn lookahead_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::lookahead_fn(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.many1Fn`.
+#[lean_obj::lean_export("Lean.Parser.many1Fn")]
 pub fn many1_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::many1_fn(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.many1NoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.many1NoAntiquot")]
 pub fn many1_no_antiquot(x0: Parser) -> Parser {
     b::many1_no_antiquot(x0)
 }
 
 /// `Lean.Parser.many1Unbox`.
+#[lean_obj::lean_export("Lean.Parser.many1Unbox")]
 pub fn many1_unbox(x0: Parser) -> Parser {
     b::many1_unbox(x0)
 }
 
 /// `Lean.Parser.manyAux`.
+#[lean_obj::lean_export("Lean.Parser.manyAux")]
 pub fn many_aux(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::many_aux(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.manyFn`.
+#[lean_obj::lean_export("Lean.Parser.manyFn")]
 pub fn many_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::many_fn(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.manyNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.manyNoAntiquot")]
 pub fn many_no_antiquot(x0: Parser) -> Parser {
     b::many_no_antiquot(&x0)
 }
 
 /// `Lean.Parser.mergeOrElseErrors`.
+#[lean_obj::lean_export("Lean.Parser.mergeOrElseErrors", boxed)]
 pub fn merge_or_else_errors(x0: ParserState, x1: Error, x2: &PosRaw, x3: bool) -> ParserState {
     b::merge_or_else_errors(x0, &x1, p(x2), x3)
 }
@@ -954,6 +1080,7 @@ pub fn merge_or_else_errors(x0: ParserState, x1: Error, x2: &PosRaw, x3: bool) -
     lean_src = "Lean/Parser/Basic.lean:1861",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.mkAntiquot", boxed)]
 pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
     b::mk_antiquot(&x0, &x1, x2, x3)
 }
@@ -964,16 +1091,19 @@ pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1905",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.mkAntiquotSplice")]
 pub fn mk_antiquot_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
     b::mk_antiquot_splice(&x0, &x1, &x2)
 }
 
 /// `Lean.Parser.mkAtomicInfo`.
+#[lean_obj::lean_export("Lean.Parser.mkAtomicInfo")]
 pub fn mk_atomic_info(x0: LString) -> ParserInfo {
     b::mk_atomic_info(x0.as_str())
 }
 
 /// `Lean.Parser.mkIdResult`.
+#[lean_obj::lean_export("Lean.Parser.mkIdResult", boxed)]
 pub fn mk_id_result(
     x0: PosRaw,
     x1: &LOption<LString>,
@@ -986,6 +1116,7 @@ pub fn mk_id_result(
 }
 
 /// `Lean.Parser.mkNodeToken`.
+#[lean_obj::lean_export("Lean.Parser.mkNodeToken", boxed)]
 pub fn mk_node_token(
     x0: Name,
     x1: PosRaw,
@@ -997,6 +1128,7 @@ pub fn mk_node_token(
 }
 
 /// `Lean.Parser.mkTokenAndFixPos`.
+#[lean_obj::lean_export("Lean.Parser.mkTokenAndFixPos", boxed)]
 pub fn mk_token_and_fix_pos(
     x0: PosRaw,
     x1: &LOption<LString>,
@@ -1007,46 +1139,55 @@ pub fn mk_token_and_fix_pos(
 }
 
 /// `Lean.Parser.nameLitFn`.
+#[lean_obj::lean_export("Lean.Parser.nameLitFn")]
 pub fn name_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::name_lit_fn(&x0, x1)
 }
 
 /// `Lean.Parser.node`.
+#[lean_obj::lean_export("Lean.Parser.node")]
 pub fn node(x0: Name, x1: Parser) -> Parser {
     b::node(&x0, &x1)
 }
 
 /// `Lean.Parser.nodeFn`.
+#[lean_obj::lean_export("Lean.Parser.nodeFn")]
 pub fn node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::node_fn(&x0, &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.nodeInfo`.
+#[lean_obj::lean_export("Lean.Parser.nodeInfo")]
 pub fn node_info(x0: Name, x1: ParserInfo) -> ParserInfo {
     b::node_info(&x0, &x1)
 }
 
 /// `Lean.Parser.nodeWithAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.nodeWithAntiquot", boxed)]
 pub fn node_with_antiquot(x0: LString, x1: Name, x2: Parser, x3: bool) -> Parser {
     b::node_with_antiquot(&x0, &x1, &x2, x3)
 }
 
 /// `Lean.Parser.noFirstTokenInfo`.
+#[lean_obj::lean_export("Lean.Parser.noFirstTokenInfo")]
 pub fn no_first_token_info(x0: ParserInfo) -> ParserInfo {
     b::no_first_token_info(&x0)
 }
 
 /// `Lean.Parser.nonReservedSymbol`.
+#[lean_obj::lean_export("Lean.Parser.nonReservedSymbol", boxed)]
 pub fn non_reserved_symbol(x0: LString, x1: bool) -> Parser {
     b::non_reserved_symbol(&x0, x1)
 }
 
 /// `Lean.Parser.nonReservedSymbolFn`.
+#[lean_obj::lean_export("Lean.Parser.nonReservedSymbolFn")]
 pub fn non_reserved_symbol_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::non_reserved_symbol_fn(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.nonReservedSymbolFnAux`.
+#[lean_obj::lean_export("Lean.Parser.nonReservedSymbolFnAux")]
 pub fn non_reserved_symbol_fn_aux(
     x0: LString,
     x1: LString,
@@ -1057,11 +1198,13 @@ pub fn non_reserved_symbol_fn_aux(
 }
 
 /// `Lean.Parser.nonReservedSymbolInfo`.
+#[lean_obj::lean_export("Lean.Parser.nonReservedSymbolInfo", boxed)]
 pub fn non_reserved_symbol_info(x0: LString, x1: bool) -> ParserInfo {
     b::non_reserved_symbol_info(&x0, x1)
 }
 
 /// `Lean.Parser.nonReservedSymbolNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.nonReservedSymbolNoAntiquot", boxed)]
 pub fn non_reserved_symbol_no_antiquot(x0: LString, x1: bool) -> Parser {
     b::non_reserved_symbol_no_antiquot(&x0, x1)
 }
@@ -1075,11 +1218,13 @@ pub fn non_reserved_symbol_no_antiquot(x0: LString, x1: bool) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:408",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.notFollowedBy")]
 pub fn not_followed_by(x0: Parser, x1: LString) -> Parser {
     b::not_followed_by(&x0, x1)
 }
 
 /// `Lean.Parser.notFollowedByFn`.
+#[lean_obj::lean_export("Lean.Parser.notFollowedByFn", boxed)]
 pub fn not_followed_by_fn(
     x0: Obj,
     x1: &LString,
@@ -1090,31 +1235,37 @@ pub fn not_followed_by_fn(
 }
 
 /// `Lean.Parser.numberFnAux`.
+#[lean_obj::lean_export("Lean.Parser.numberFnAux", boxed)]
 pub fn number_fn_aux(x0: bool, x1: ParserContext, x2: ParserState) -> ParserState {
     b::number_fn_aux(x0, &x1, x2)
 }
 
 /// `Lean.Parser.numLitFn`.
+#[lean_obj::lean_export("Lean.Parser.numLitFn")]
 pub fn num_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::num_lit_fn(&x0, x1)
 }
 
 /// `Lean.Parser.octalNumberFn`.
+#[lean_obj::lean_export("Lean.Parser.octalNumberFn", boxed)]
 pub fn octal_number_fn(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::octal_number_fn(p(&x0), x1, &x2, x3)
 }
 
 /// `Lean.Parser.optionalFn`.
+#[lean_obj::lean_export("Lean.Parser.optionalFn")]
 pub fn optional_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     b::optional_fn(&cl(x0), &x1, x2)
 }
 
 /// `Lean.Parser.optionalInfo`.
+#[lean_obj::lean_export("Lean.Parser.optionalInfo")]
 pub fn optional_info(x0: ParserInfo) -> ParserInfo {
     b::optional_info(&x0)
 }
 
 /// `Lean.Parser.optionalNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.optionalNoAntiquot")]
 pub fn optional_no_antiquot(x0: Parser) -> Parser {
     b::optional_no_antiquot(&x0)
 }
@@ -1129,16 +1280,19 @@ pub fn optional_no_antiquot(x0: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:284",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.orelse")]
 pub fn orelse(x0: Parser, x1: Parser) -> Parser {
     b::orelse(&x0, &x1)
 }
 
 /// `Lean.Parser.orelseFn`.
+#[lean_obj::lean_export("Lean.Parser.orelseFn")]
 pub fn orelse_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::orelse_fn(&cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.orelseFnCore`.
+#[lean_obj::lean_export("Lean.Parser.orelseFnCore", boxed, repr(x2 = u8))]
 pub fn orelse_fn_core(
     x0: Obj,
     x1: Obj,
@@ -1150,26 +1304,31 @@ pub fn orelse_fn_core(
 }
 
 /// `Lean.Parser.orelseInfo`.
+#[lean_obj::lean_export("Lean.Parser.orelseInfo")]
 pub fn orelse_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
     b::orelse_info(&x0, &x1)
 }
 
 /// `Lean.Parser.ParserContext.mkEmptySubstringAt`.
+#[lean_obj::lean_export("Lean.Parser.ParserContext.mkEmptySubstringAt", boxed)]
 pub fn parser_context_mk_empty_substring_at(x0: &ParserContext, x1: PosRaw) -> SubstringRaw {
     t::mk_empty_substring_at(t::input_of(x0), p(&x1))
 }
 
 /// `Lean.Parser.ParserState.keepLatest`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.keepLatest", boxed)]
 pub fn parser_state_keep_latest(x0: ParserState, x1: &Nat) -> ParserState {
     b::keep_latest(x0, u(x1))
 }
 
 /// `Lean.Parser.ParserState.keepNewError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.keepNewError", boxed)]
 pub fn parser_state_keep_new_error(x0: ParserState, x1: &Nat) -> ParserState {
     b::keep_new_error(x0, u(x1))
 }
 
 /// `Lean.Parser.ParserState.keepPrevError`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.keepPrevError", boxed)]
 pub fn parser_state_keep_prev_error(
     x0: ParserState,
     x1: &Nat,
@@ -1181,22 +1340,26 @@ pub fn parser_state_keep_prev_error(
 }
 
 /// `Lean.Parser.ParserState.keepTop`: the stack's top kept above its first `startStackSize`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.keepTop", boxed)]
 pub fn parser_state_keep_top(x0: SyntaxStack, x1: &Nat) -> SyntaxStack {
     let node = t::stack_back(&x0);
     t::stack_push(t::stack_shrink(x0, u(x1)), node)
 }
 
 /// `Lean.Parser.ParserState.mergeErrors`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.mergeErrors", boxed)]
 pub fn parser_state_merge_errors(x0: ParserState, x1: &Nat, x2: Error) -> ParserState {
     b::merge_errors(x0, u(x1), &x2)
 }
 
 /// `Lean.Parser.ParserState.replaceLongest`: `s.keepLatest startStackSize`.
+#[lean_obj::lean_export("Lean.Parser.ParserState.replaceLongest", boxed)]
 pub fn parser_state_replace_longest(x0: ParserState, x1: &Nat) -> ParserState {
     b::keep_latest(x0, u(x1))
 }
 
 /// `Lean.Parser.peekToken`.
+#[lean_obj::lean_export("Lean.Parser.peekToken")]
 pub fn peek_token(
     x0: ParserContext,
     x1: ParserState,
@@ -1205,6 +1368,7 @@ pub fn peek_token(
 }
 
 /// `Lean.Parser.peekTokenAux`.
+#[lean_obj::lean_export("Lean.Parser.peekTokenAux")]
 pub fn peek_token_aux(
     x0: ParserContext,
     x1: ParserState,
@@ -1213,6 +1377,7 @@ pub fn peek_token_aux(
 }
 
 /// `Lean.Parser.prattParser`.
+#[lean_obj::lean_export("Lean.Parser.prattParser", boxed, repr(x2 = u8))]
 pub fn pratt_parser(
     x0: Name,
     x1: PrattParsingTables,
@@ -1225,37 +1390,44 @@ pub fn pratt_parser(
 }
 
 /// `Lean.Parser.quotedCharCoreFn`.
+#[lean_obj::lean_export("Lean.Parser.quotedCharCoreFn", boxed)]
 pub fn quoted_char_core_fn(x0: Obj, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     let q = cl(x0);
     b::quoted_char_core_fn(b::CharPred::Lean(&q), x1, &x2, x3)
 }
 
 /// `Lean.Parser.quotedCharFn`.
+#[lean_obj::lean_export("Lean.Parser.quotedCharFn")]
 pub fn quoted_char_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::quoted_char_fn(&x0, x1)
 }
 
 /// `Lean.Parser.quotedStringFn`.
+#[lean_obj::lean_export("Lean.Parser.quotedStringFn")]
 pub fn quoted_string_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::quoted_string_fn(&x0, x1)
 }
 
 /// `Lean.Parser.rawCh`.
+#[lean_obj::lean_export("Lean.Parser.rawCh", boxed)]
 pub fn raw_ch(x0: char, x1: bool) -> Parser {
     b::raw_ch(x0 as u32, x1)
 }
 
 /// `Lean.Parser.rawFn`.
+#[lean_obj::lean_export("Lean.Parser.rawFn", boxed)]
 pub fn raw_fn(x0: Obj, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::raw_fn(&cl(x0), x1, &x2, x3)
 }
 
 /// `Lean.Parser.rawIdentFn`.
+#[lean_obj::lean_export("Lean.Parser.rawIdentFn", boxed)]
 pub fn raw_ident_fn(x0: bool, x1: ParserContext, x2: ParserState) -> ParserState {
     b::raw_ident_fn(x0, &x1, x2)
 }
 
 /// `Lean.Parser.rawStrLitFnAux`.
+#[lean_obj::lean_export("Lean.Parser.rawStrLitFnAux")]
 pub fn raw_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> ParserState {
     b::raw_str_lit_fn_aux(p(&x0), &x1, x2)
 }
@@ -1272,6 +1444,7 @@ pub fn raw_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> Par
     lean_src = "Lean/Parser/Basic.lean:325",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.recover")]
 pub fn recover(x0: Parser, x1: Parser) -> Parser {
     b::recover(&x0, x1)
 }
@@ -1289,16 +1462,19 @@ pub fn recover(x0: Parser, x1: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:349",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.recover'")]
 pub fn recover_prime(x0: Parser, x1: Obj) -> Parser {
     b::recover_prime(&x0, cl(x1))
 }
 
 /// `Lean.Parser.recoverFn`.
+#[lean_obj::lean_export("Lean.Parser.recoverFn")]
 pub fn recover_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::recover_fn(&cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.runLongestMatchParser`.
+#[lean_obj::lean_export("Lean.Parser.runLongestMatchParser")]
 pub fn run_longest_match_parser(
     x0: LOption<Syntax>,
     x1: Nat,
@@ -1310,12 +1486,14 @@ pub fn run_longest_match_parser(
 }
 
 /// `Lean.Parser.satisfyFn`.
+#[lean_obj::lean_export("Lean.Parser.satisfyFn", boxed)]
 pub fn satisfy_fn(x0: Obj, x1: LString, x2: &ParserContext, x3: ParserState) -> ParserState {
     let q = cl(x0);
     b::satisfy_fn(b::CharPred::Lean(&q), &x1, x2, x3)
 }
 
 /// `Lean.Parser.satisfySymbolFn`.
+#[lean_obj::lean_export("Lean.Parser.satisfySymbolFn")]
 pub fn satisfy_symbol_fn(
     x0: Obj,
     x1: List<LString>,
@@ -1327,61 +1505,73 @@ pub fn satisfy_symbol_fn(
 }
 
 /// `Lean.Parser.scientificLitFn`.
+#[lean_obj::lean_export("Lean.Parser.scientificLitFn")]
 pub fn scientific_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::scientific_lit_fn(&x0, x1)
 }
 
 /// `Lean.Parser.sepBy`.
+#[lean_obj::lean_export("Lean.Parser.sepBy", boxed)]
 pub fn sep_by(x0: Parser, x1: LString, x2: Parser, x3: bool) -> Parser {
     b::sep_by(&x0, &x1, &x2, x3)
 }
 
 /// `Lean.Parser.sepBy1`.
+#[lean_obj::lean_export("Lean.Parser.sepBy1", boxed)]
 pub fn sep_by1(x0: Parser, x1: LString, x2: Parser, x3: bool) -> Parser {
     b::sep_by1(&x0, &x1, &x2, x3)
 }
 
 /// `Lean.Parser.sepBy1Fn`.
+#[lean_obj::lean_export("Lean.Parser.sepBy1Fn", boxed)]
 pub fn sep_by1_fn(x0: bool, x1: Obj, x2: Obj, x3: ParserContext, x4: ParserState) -> ParserState {
     b::sep_by1_fn(x0, &cl(x1), &cl(x2), &x3, x4)
 }
 
 /// `Lean.Parser.sepBy1Info`.
+#[lean_obj::lean_export("Lean.Parser.sepBy1Info")]
 pub fn sep_by1_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
     b::sep_by1_info(&x0, &x1)
 }
 
 /// `Lean.Parser.sepBy1NoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.sepBy1NoAntiquot", boxed)]
 pub fn sep_by1_no_antiquot(x0: Parser, x1: Parser, x2: bool) -> Parser {
     b::sep_by1_no_antiquot(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.sepByElemParser`.
+#[lean_obj::lean_export("Lean.Parser.sepByElemParser")]
 pub fn sep_by_elem_parser(x0: Parser, x1: LString) -> Parser {
     b::sep_by_elem_parser(&x0, &x1)
 }
 
 /// `Lean.Parser.sepByFn`.
+#[lean_obj::lean_export("Lean.Parser.sepByFn", boxed)]
 pub fn sep_by_fn(x0: bool, x1: Obj, x2: Obj, x3: ParserContext, x4: ParserState) -> ParserState {
     b::sep_by_fn(x0, &cl(x1), &cl(x2), &x3, x4)
 }
 
 /// `Lean.Parser.sepByInfo`.
+#[lean_obj::lean_export("Lean.Parser.sepByInfo")]
 pub fn sep_by_info(x0: ParserInfo, x1: ParserInfo) -> ParserInfo {
     b::sep_by_info(&x0, &x1)
 }
 
 /// `Lean.Parser.sepByNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.sepByNoAntiquot", boxed)]
 pub fn sep_by_no_antiquot(x0: Parser, x1: Parser, x2: bool) -> Parser {
     b::sep_by_no_antiquot(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.setExpected`.
+#[lean_obj::lean_export("Lean.Parser.setExpected")]
 pub fn set_expected(x0: List<LString>, x1: Parser) -> Parser {
     b::set_expected(x0, x1)
 }
 
 /// `Lean.Parser.setExpectedFn`.
+#[lean_obj::lean_export("Lean.Parser.setExpectedFn")]
 pub fn set_expected_fn(
     x0: List<LString>,
     x1: Obj,
@@ -1392,16 +1582,19 @@ pub fn set_expected_fn(
 }
 
 /// `Lean.Parser.setLhsPrec`.
+#[lean_obj::lean_export("Lean.Parser.setLhsPrec")]
 pub fn set_lhs_prec(x0: Nat) -> Parser {
     b::set_lhs_prec(x0)
 }
 
 /// `Lean.Parser.setLhsPrecFn`.
+#[lean_obj::lean_export("Lean.Parser.setLhsPrecFn", boxed, red_arg(x0, x2))]
 pub fn set_lhs_prec_fn(x0: Nat, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::set_lhs_prec_fn(x0, x2)
 }
 
 /// `Lean.Parser.strAux`.
+#[lean_obj::lean_export("Lean.Parser.strAux", boxed)]
 pub fn str_aux(
     x0: &LString,
     x1: LString,
@@ -1413,51 +1606,61 @@ pub fn str_aux(
 }
 
 /// `Lean.Parser.stringGapFn`.
+#[lean_obj::lean_export("Lean.Parser.stringGapFn", boxed)]
 pub fn string_gap_fn(x0: bool, x1: &ParserContext, x2: ParserState) -> ParserState {
     b::string_gap_fn(x0, x1, x2)
 }
 
 /// `Lean.Parser.strLitFn`.
+#[lean_obj::lean_export("Lean.Parser.strLitFn")]
 pub fn str_lit_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::str_lit_fn(&x0, x1)
 }
 
 /// `Lean.Parser.strLitFnAux`.
+#[lean_obj::lean_export("Lean.Parser.strLitFnAux", boxed)]
 pub fn str_lit_fn_aux(x0: PosRaw, x1: bool, x2: ParserContext, x3: ParserState) -> ParserState {
     b::str_lit_fn_aux(p(&x0), x1, &x2, x3)
 }
 
 /// `Lean.Parser.suppressInsideQuot`.
+#[lean_obj::lean_export("Lean.Parser.suppressInsideQuot")]
 pub fn suppress_inside_quot(x0: Parser) -> Parser {
     b::adapt_cacheable_context(imp::suppress_inside_quot_lam_0_pap(), x0)
 }
 
 /// `Lean.Parser.symbol`.
+#[lean_obj::lean_export("Lean.Parser.symbol")]
 pub fn symbol(x0: LString) -> Parser {
     b::symbol(&x0)
 }
 
 /// `Lean.Parser.symbolFn`.
+#[lean_obj::lean_export("Lean.Parser.symbolFn")]
 pub fn symbol_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::symbol_fn(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.symbolFnAux`.
+#[lean_obj::lean_export("Lean.Parser.symbolFnAux")]
 pub fn symbol_fn_aux(x0: LString, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
     b::symbol_fn_aux(&x0, &x1, &x2, x3)
 }
 
 /// `Lean.Parser.symbolInfo`.
+#[lean_obj::lean_export("Lean.Parser.symbolInfo")]
 pub fn symbol_info(x0: LString) -> ParserInfo {
     b::symbol_info(&x0)
 }
 
 /// `Lean.Parser.symbolNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.symbolNoAntiquot")]
 pub fn symbol_no_antiquot(x0: LString) -> Parser {
     b::symbol_no_antiquot(&x0)
 }
 
 /// `Lean.Parser.takeDigitsFn`.
+#[lean_obj::lean_export("Lean.Parser.takeDigitsFn", boxed)]
 pub fn take_digits_fn(
     x0: Obj,
     x1: LString,
@@ -1470,54 +1673,64 @@ pub fn take_digits_fn(
 }
 
 /// `Lean.Parser.takeUntilFn`.
+#[lean_obj::lean_export("Lean.Parser.takeUntilFn", boxed)]
 pub fn take_until_fn(x0: Obj, x1: &ParserContext, x2: ParserState) -> ParserState {
     let q = cl(x0);
     b::take_until_fn(b::CharPred::Lean(&q), x1, x2)
 }
 
 /// `Lean.Parser.takeWhile1Fn`.
+#[lean_obj::lean_export("Lean.Parser.takeWhile1Fn")]
 pub fn take_while1_fn(x0: Obj, x1: LString, x2: ParserContext, x3: ParserState) -> ParserState {
     let q = cl(x0);
     b::take_while1_fn(b::CharPred::Lean(&q), &x1, &x2, x3)
 }
 
 /// `Lean.Parser.takeWhileFn`.
+#[lean_obj::lean_export("Lean.Parser.takeWhileFn", boxed)]
 pub fn take_while_fn(x0: Obj, x1: &ParserContext, x2: ParserState) -> ParserState {
     let q = cl(x0);
     b::take_while_fn(b::CharPred::Lean(&q), x1, x2)
 }
 
 /// `Lean.Parser.termParser`.
+#[lean_obj::lean_export("Lean.Parser.termParser")]
 pub fn term_parser(x0: Nat) -> Parser {
     b::term_parser(x0)
 }
 
 /// `Lean.Parser.tokenAntiquotFn`.
+#[lean_obj::lean_export("Lean.Parser.tokenAntiquotFn")]
 pub fn token_antiquot_fn(x0: ParserContext, x1: ParserState) -> ParserState {
     b::token_antiquot_fn(&x0, x1)
 }
 
 /// `Lean.Parser.tokenFn`.
+#[lean_obj::lean_export("Lean.Parser.tokenFn")]
 pub fn token_fn(x0: List<LString>, x1: ParserContext, x2: ParserState) -> ParserState {
     b::token_fn(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.TokenMap.insert map k v`.
+#[lean_obj::lean_export("Lean.Parser.TokenMap.insert", erased = [0], red_arg(x1, x2, x3))]
 pub fn token_map_insert(x1: Obj, x2: Name, x3: Obj) -> Obj {
     b::token_map_insert(x1, x2, x3)
 }
 
 /// `Lean.Parser.tokenWithAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.tokenWithAntiquot")]
 pub fn token_with_antiquot(x0: Parser) -> Parser {
     b::token_with_antiquot(x0)
 }
 
 /// `Lean.Parser.trailingLoop`.
+#[lean_obj::lean_export("Lean.Parser.trailingLoop")]
 pub fn trailing_loop(x0: PrattParsingTables, x1: ParserContext, x2: ParserState) -> ParserState {
     b::trailing_loop(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.trailingLoopStep`.
+#[lean_obj::lean_export("Lean.Parser.trailingLoopStep")]
 pub fn trailing_loop_step(
     x0: PrattParsingTables,
     x1: Syntax,
@@ -1529,26 +1742,31 @@ pub fn trailing_loop_step(
 }
 
 /// `Lean.Parser.trailingNode`.
+#[lean_obj::lean_export("Lean.Parser.trailingNode")]
 pub fn trailing_node(x0: Name, x1: Nat, x2: Nat, x3: Parser) -> Parser {
     b::trailing_node(&x0, &x1, &x2, &x3)
 }
 
 /// `Lean.Parser.trailingNodeAux`.
+#[lean_obj::lean_export("Lean.Parser.trailingNodeAux")]
 pub fn trailing_node_aux(x0: Name, x1: Parser) -> Parser {
     b::trailing_node_aux(&x0, &x1)
 }
 
 /// `Lean.Parser.trailingNodeFn`.
+#[lean_obj::lean_export("Lean.Parser.trailingNodeFn")]
 pub fn trailing_node_fn(x0: Name, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::trailing_node_fn(&x0, &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.unicodeSymbol sym asciiSym preserveForPP`.
+#[lean_obj::lean_export("Lean.Parser.unicodeSymbol", boxed, red_arg(x0, x1))]
 pub fn unicode_symbol(x0: LString, x1: LString, _x2: bool) -> Parser {
     b::unicode_symbol(&x0, &x1)
 }
 
 /// `Lean.Parser.unicodeSymbolFn`.
+#[lean_obj::lean_export("Lean.Parser.unicodeSymbolFn")]
 pub fn unicode_symbol_fn(
     x0: LString,
     x1: LString,
@@ -1559,6 +1777,7 @@ pub fn unicode_symbol_fn(
 }
 
 /// `Lean.Parser.unicodeSymbolFnAux`.
+#[lean_obj::lean_export("Lean.Parser.unicodeSymbolFnAux")]
 pub fn unicode_symbol_fn_aux(
     x0: LString,
     x1: LString,
@@ -1570,16 +1789,19 @@ pub fn unicode_symbol_fn_aux(
 }
 
 /// `Lean.Parser.unicodeSymbolInfo`.
+#[lean_obj::lean_export("Lean.Parser.unicodeSymbolInfo")]
 pub fn unicode_symbol_info(x0: LString, x1: LString) -> ParserInfo {
     b::unicode_symbol_info(&x0, &x1)
 }
 
 /// `Lean.Parser.unicodeSymbolNoAntiquot sym asciiSym preserveForPP`.
+#[lean_obj::lean_export("Lean.Parser.unicodeSymbolNoAntiquot", boxed, red_arg(x0, x1))]
 pub fn unicode_symbol_no_antiquot(x0: LString, x1: LString, _x2: bool) -> Parser {
     b::unicode_symbol_no_antiquot(&x0, &x1)
 }
 
 /// `Lean.Parser.whitespace`.
+#[lean_obj::lean_export("Lean.Parser.whitespace")]
 pub fn whitespace(x0: ParserContext, x1: ParserState) -> ParserState {
     b::whitespace(&x0, x1)
 }
@@ -1590,6 +1812,7 @@ pub fn whitespace(x0: ParserContext, x1: ParserState) -> ParserState {
     lean_src = "Lean/Parser/Basic.lean:1884",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withAntiquot")]
 pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot(&x0, &x1)
 }
@@ -1603,11 +1826,13 @@ pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1895",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withAntiquotAcceptLhs")]
 pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot_accept_lhs(&x0, &x1)
 }
 
 /// `Lean.Parser.withAntiquotFn`.
+#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed, repr(x2 = u8))]
 pub fn with_antiquot_fn(
     x0: Obj,
     x1: Obj,
@@ -1636,6 +1861,7 @@ pub(crate) fn with_antiquot_fn_v434(
 }
 
 /// `Lean.Parser.withAntiquotSpliceAndSuffix`.
+#[lean_obj::lean_export("Lean.Parser.withAntiquotSpliceAndSuffix")]
 pub fn with_antiquot_splice_and_suffix(x0: Name, x1: Parser, x2: Parser) -> Parser {
     b::with_antiquot_splice_and_suffix(&x0, &x1, &x2)
 }
@@ -1646,6 +1872,7 @@ pub fn with_antiquot_splice_and_suffix(x0: Name, x1: Parser, x2: Parser) -> Pars
     lean_src = "Lean/Parser/Basic.lean:1922",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withAntiquotSuffixSplice")]
 pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
     b::with_antiquot_suffix_splice(&x0, &x1, &x2)
 }
@@ -1662,6 +1889,7 @@ pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1593",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withForbidden")]
 pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
     b::with_forbidden(x0, x1)
 }
@@ -1676,6 +1904,7 @@ pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1614",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withForbiddens", erased = [2], red_arg(x0, x1))]
 pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
     b::with_forbiddens(x0, x1)
 }
@@ -1690,11 +1919,13 @@ pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1627",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withoutForbidden")]
 pub fn without_forbidden(x0: Parser) -> Parser {
     b::without_forbidden(x0)
 }
 
 /// `Lean.Parser.withoutInfo`.
+#[lean_obj::lean_export("Lean.Parser.withoutInfo")]
 pub fn without_info(x0: Parser) -> Parser {
     b::without_info(&x0)
 }
@@ -1709,6 +1940,7 @@ pub fn without_info(x0: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1583",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withoutPosition")]
 pub fn without_position(x0: Parser) -> Parser {
     b::without_position(x0)
 }
@@ -1731,26 +1963,31 @@ pub fn without_position(x0: Parser) -> Parser {
     lean_src = "Lean/Parser/Basic.lean:1571",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.withPosition")]
 pub fn with_position(x0: Parser) -> Parser {
     b::with_position(x0)
 }
 
 /// `Lean.Parser.withPositionAfterLinebreak`.
+#[lean_obj::lean_export("Lean.Parser.withPositionAfterLinebreak")]
 pub fn with_position_after_linebreak(x0: Parser) -> Parser {
     b::with_position_after_linebreak(x0)
 }
 
 /// `Lean.Parser.withResultOf`.
+#[lean_obj::lean_export("Lean.Parser.withResultOf")]
 pub fn with_result_of(x0: Parser, x1: Obj) -> Parser {
     b::with_result_of(&x0, cl(x1))
 }
 
 /// `Lean.Parser.withResultOfFn`.
+#[lean_obj::lean_export("Lean.Parser.withResultOfFn")]
 pub fn with_result_of_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
     b::with_result_of_fn(&cl(x0), &cl(x1), &x2, x3)
 }
 
 /// `Lean.Parser.withResultOfInfo`.
+#[lean_obj::lean_export("Lean.Parser.withResultOfInfo")]
 pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
     b::with_result_of_info(&x0)
 }
@@ -1767,11 +2004,13 @@ pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
     lean_src = "Lean/Parser/Basic.lean:1493",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkColEq")]
 pub fn check_col_eq(x0: LString) -> Parser {
     b::check_col_eq(x0)
 }
 
 /// `Lean.Parser.checkColEqFn`.
+#[lean_obj::lean_export("Lean.Parser.checkColEqFn")]
 pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::check_col_eq_fn(&x0, &x1, x2)
 }
@@ -1788,11 +2027,13 @@ pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     lean_src = "Lean/Parser/Basic.lean:1512",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkColGe")]
 pub fn check_col_ge(x0: LString) -> Parser {
     b::check_col_ge(x0)
 }
 
 /// `Lean.Parser.checkColGeFn`.
+#[lean_obj::lean_export("Lean.Parser.checkColGeFn")]
 pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::check_col_ge_fn(&x0, &x1, x2)
 }
@@ -1814,11 +2055,13 @@ pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     lean_src = "Lean/Parser/Basic.lean:1537",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkColGt")]
 pub fn check_col_gt(x0: LString) -> Parser {
     b::check_col_gt(x0)
 }
 
 /// `Lean.Parser.checkColGtFn`.
+#[lean_obj::lean_export("Lean.Parser.checkColGtFn")]
 pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::check_col_gt_fn(&x0, &x1, x2)
 }
@@ -1834,11 +2077,13 @@ pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     lean_src = "Lean/Parser/Basic.lean:1555",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkLineEq")]
 pub fn check_line_eq(x0: LString) -> Parser {
     b::check_line_eq(x0)
 }
 
 /// `Lean.Parser.checkLineEqFn`.
+#[lean_obj::lean_export("Lean.Parser.checkLineEqFn")]
 pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
     b::check_line_eq_fn(&x0, &x1, x2)
 }
@@ -1852,11 +2097,13 @@ pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Pars
     lean_src = "Lean/Parser/Basic.lean:1201",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkLinebreakBefore")]
 pub fn check_linebreak_before(x0: LString) -> Parser {
     b::check_linebreak_before(x0)
 }
 
 /// `Lean.Parser.checkLinebreakBeforeFn`.
+#[lean_obj::lean_export("Lean.Parser.checkLinebreakBeforeFn", boxed, red_arg(x0, x2))]
 pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::check_linebreak_before_fn(&x0, x2)
 }
@@ -1873,11 +2120,13 @@ pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserSta
     lean_src = "Lean/Parser/Basic.lean:1221",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkNoWsBefore")]
 pub fn check_no_ws_before(x0: LString) -> Parser {
     b::check_no_ws_before(x0)
 }
 
 /// `Lean.Parser.checkNoWsBeforeFn`.
+#[lean_obj::lean_export("Lean.Parser.checkNoWsBeforeFn", boxed, red_arg(x0, x2))]
 pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::check_no_ws_before_fn(&x0, x2)
 }
@@ -1891,21 +2140,25 @@ pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) 
     lean_src = "Lean/Parser/Basic.lean:1184",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.checkWsBefore")]
 pub fn check_ws_before(x0: LString) -> Parser {
     b::check_ws_before(x0)
 }
 
 /// `Lean.Parser.checkWsBeforeFn`.
+#[lean_obj::lean_export("Lean.Parser.checkWsBeforeFn", boxed, red_arg(x0, x2))]
 pub fn check_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::check_ws_before_fn(&x0, x2)
 }
 
 /// `Lean.Parser.error`.
+#[lean_obj::lean_export("Lean.Parser.error")]
 pub fn error(x0: LString) -> Parser {
     b::error(x0)
 }
 
 /// `Lean.Parser.errorFn`.
+#[lean_obj::lean_export("Lean.Parser.errorFn", boxed, red_arg(x0, x2))]
 pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::error_fn(x0, x2)
 }
@@ -1913,6 +2166,7 @@ pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserStat
 /// `instBEqCacheableParserContext._lam_0 tokBEq a b` (Parser/Types.lean:191): the instance's
 /// closure, which FR46's generated constant applies to `BEq Token`, comparing as
 /// [`inst_b_eq_cacheable_parser_context_unsafe_2`] does (tokens compared as strings).
+#[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext._lam_0", boxed)]
 pub fn inst_b_eq_cacheable_parser_context_lam_0(_tok_beq: Obj, a: Obj, b: Obj) -> u8 {
     inst_b_eq_cacheable_parser_context_unsafe_2(
         CacheableParserContext::cast_ref(&a),
@@ -1921,6 +2175,7 @@ pub fn inst_b_eq_cacheable_parser_context_lam_0(_tok_beq: Obj, a: Obj, b: Obj) -
 }
 
 /// `isHexDigit c` (private, Parser/Basic.lean:893): `0`–`9`, `a`–`f` or `A`–`F`.
+#[lean_obj::lean_export("_private.Lean.Parser.Basic.0.Lean.Parser.isHexDigit", boxed)]
 pub fn is_hex_digit(c: char) -> bool {
     c.is_ascii_hexdigit()
 }
@@ -1942,7 +2197,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDFILEMAP_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedFileMap_default";
     }
-    lean_obj::lean_const! { pub c_l_lean_parser_inputcontext_endpos_valid_autoparam "Lean.Parser.InputContext.endPos_valid._autoParam" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.endPos_valid._autoParam")] pub c_l_lean_parser_inputcontext_endpos_valid_autoparam "Lean.Parser.InputContext.endPos_valid._autoParam" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_0 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_1 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_10 "Lean.Parser.InputContext.endPos_valid._autoParam._closed_10" = { s("simp") } }
@@ -2016,38 +2271,38 @@ pub mod lean_consts {
         let x_1 = s("null");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_inputcontext_mk_auto_1 "Lean.Parser.InputContext.mk._auto_1" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instbeqcacheableparsercontext "Lean.Parser.instBEqCacheableParserContext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.InputContext.mk._auto_1")] pub c_l_lean_parser_inputcontext_mk_auto_1 "Lean.Parser.InputContext.mk._auto_1" = { c_l_lean_parser_inputcontext_endpos_valid_autoparam_closed_30() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext")] pub c_l_lean_parser_instbeqcacheableparsercontext "Lean.Parser.instBEqCacheableParserContext" = {
         let v1433_x_1 = obj(p_l_string_deceq_boxed_0());
         obj(p_l_lean_parser_instbeqcacheableparsercontext_lam_0_boxed_1(v1433_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedinputcontext "Lean.Parser.instInhabitedInputContext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedInputContext")] pub c_l_lean_parser_instinhabitedinputcontext "Lean.Parser.instInhabitedInputContext" = {
         let v1436_x_1 = nat(0);
         let v1436_x_2 = G_L_LEAN_INSTINHABITEDFILEMAP_DEFAULT.get().clone();
         let v1436_x_3 = s("");
         ctor(0, [v1436_x_3.clone(), v1436_x_3.clone(), v1436_x_2.clone(), v1436_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedparser "Lean.Parser.instInhabitedParser" = { c_l_lean_parser_instinhabitedparser_default() } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedparser_default "Lean.Parser.instInhabitedParser.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser")] pub c_l_lean_parser_instinhabitedparser "Lean.Parser.instInhabitedParser" = { c_l_lean_parser_instinhabitedparser_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParser.default")] pub c_l_lean_parser_instinhabitedparser_default "Lean.Parser.instInhabitedParser.default" = {
         let v1437_x_1 = obj(p_l_lean_parser_instinhabitedparserfn_lam_0_boxed_0());
         let v1437_x_2 = c_l_lean_parser_instinhabitedparserinfo_default_closed_2();
         ctor(0, [v1437_x_2.clone(), v1437_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedparserinfo "Lean.Parser.instInhabitedParserInfo" = { c_l_lean_parser_instinhabitedparserinfo_default() } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedparserinfo_default "Lean.Parser.instInhabitedParserInfo.default" = { c_l_lean_parser_instinhabitedparserinfo_default_closed_2() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo")] pub c_l_lean_parser_instinhabitedparserinfo "Lean.Parser.instInhabitedParserInfo" = { c_l_lean_parser_instinhabitedparserinfo_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedParserInfo.default")] pub c_l_lean_parser_instinhabitedparserinfo_default "Lean.Parser.instInhabitedParserInfo.default" = { c_l_lean_parser_instinhabitedparserinfo_default_closed_2() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_instinhabitedparserinfo_default_closed_2 "Lean.Parser.instInhabitedParserInfo.default._closed_2" = {
         let x_1 = boxed(1);
         let x_2 = obj(p_l_lean_parser_instinhabitedparserinfo_default_lam_1_boxed_0());
         let x_3 = obj(p_l_lean_parser_instinhabitedparserinfo_default_lam_0_boxed_0());
         ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_instinhabitedprattparsingtables "Lean.Parser.instInhabitedPrattParsingTables" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.instInhabitedPrattParsingTables")] pub c_l_lean_parser_instinhabitedprattparsingtables "Lean.Parser.instInhabitedPrattParsingTables" = {
         let v1441_x_1 = boxed(0);
         let v1441_x_2 = boxed(1);
         ctor(0, [v1441_x_2.clone(), v1441_x_1.clone(), v1441_x_2.clone(), v1441_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_optionalfn_closed_1 "Lean.Parser.optionalFn._closed_1" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_parser_withforbiddens_auto_1 "Lean.Parser.withForbiddens._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.withForbiddens._auto_1")] pub c_l_lean_parser_withforbiddens_auto_1 "Lean.Parser.withForbiddens._auto_1" = {
         let v1501_x_1 = c_l_lean_parser_withforbiddens_auto_1_closed_3();
         let v1501_x_2 = c_l_lean_parser_optionalfn_closed_1();
         let v1501_x_3 = boxed(2);

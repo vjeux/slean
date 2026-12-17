@@ -172,6 +172,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("ws")]),
@@ -903,6 +908,9 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2`: `fun x => Lean.Parser.notFollowedBy x …`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2"
+)]
 pub fn init_fn_1428529586_2_lam_0(x: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::parser::safe::entries::not_followed_by(
         lean_obj::Value::from_obj(x),

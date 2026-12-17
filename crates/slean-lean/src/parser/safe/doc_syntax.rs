@@ -182,78 +182,97 @@ pub mod entries {
     }
 
     /// `longestBacktickRun`.
+    #[lean_obj::lean_export("Lean.Doc.longestBacktickRun", boxed)]
     pub fn longest_backtick_run(s: &LString) -> Nat {
         Nat::small(super::longest_backtick_run(s.as_str()))
     }
     /// `versoCodeBoundarySpaces`.
+    #[lean_obj::lean_export("Lean.Doc.versoCodeBoundarySpaces", boxed)]
     pub fn verso_code_boundary_spaces(s: LString) -> bool {
         super::verso_code_boundary_spaces(s.as_str())
     }
     /// `unescapeVerso` (private).
+    #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.unescapeVerso", boxed)]
     pub fn unescape_verso(s: &LString) -> LString {
         ls(super::unescape_verso(s.as_str()))
     }
     /// `escapeVersoLinkUrl`.
+    #[lean_obj::lean_export("Lean.Doc.escapeVersoLinkUrl", boxed)]
     pub fn escape_verso_link_url(s: &LString) -> LString {
         ls(super::escape_verso_link_url(s.as_str()))
     }
     /// `escapeVersoImageAlt`.
+    #[lean_obj::lean_export("Lean.Doc.escapeVersoImageAlt", boxed)]
     pub fn escape_verso_image_alt(s: &LString) -> LString {
         ls(super::escape_verso_image_alt(s.as_str()))
     }
     /// `TSyntax.getVersoText`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoText", boxed)]
     pub fn get_verso_text(s: &TSyntax) -> LString {
         ls(super::get_verso_text(s))
     }
     /// `TSyntax.getVersoTextSource`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoTextSource", boxed)]
     pub fn get_verso_text_source(s: &TSyntax) -> LString {
         ls(super::get_verso_text_source(s))
     }
     /// `TSyntax.getVersoRefName`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoRefName", boxed)]
     pub fn get_verso_ref_name(s: &TSyntax) -> LString {
         ls(super::get_verso_ref_name(s))
     }
     /// `TSyntax.getVersoLinkUrl`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoLinkUrl", boxed)]
     pub fn get_verso_link_url(s: &TSyntax) -> LString {
         ls(super::get_verso_link_url(s))
     }
     /// `TSyntax.getVersoLinkRefUrl`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoLinkRefUrl", boxed)]
     pub fn get_verso_link_ref_url(s: &TSyntax) -> LString {
         ls(super::get_verso_link_ref_url(s))
     }
     /// `TSyntax.getVersoImageAlt`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoImageAlt", boxed)]
     pub fn get_verso_image_alt(s: &TSyntax) -> LString {
         ls(super::get_verso_image_alt(s))
     }
     /// `TSyntax.getVersoCodeLine`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoCodeLine", boxed)]
     pub fn get_verso_code_line(s: &TSyntax) -> LString {
         ls(super::get_verso_code_line(s))
     }
     /// `TSyntax.getVersoCode`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoCode", boxed)]
     pub fn get_verso_code(s: &TSyntax) -> LString {
         ls(super::get_verso_code(s))
     }
     /// `TSyntax.getVersoCodeBlock`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoCodeBlock", boxed)]
     pub fn get_verso_code_block(s: &TSyntax) -> LString {
         ls(super::get_verso_code(s))
     }
     /// `TSyntax.getVersoCodeLines`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoCodeLines", boxed)]
     pub fn get_verso_code_lines(s: &TSyntax) -> lean_obj::Obj {
         lean_obj::Value::into_obj(super::code_lines(s))
     }
     /// `TSyntax.getVersoCodeBlockLines`.
+    #[lean_obj::lean_export("Lean.TSyntax.getVersoCodeBlockLines", boxed)]
     pub fn get_verso_code_block_lines(s: &TSyntax) -> lean_obj::Obj {
         lean_obj::Value::into_obj(super::code_lines(s))
     }
     /// `VersoText.view`.
+    #[lean_obj::lean_export("Lean.Doc.VersoText.view", boxed)]
     pub fn verso_text_view(s: &TSyntax) -> LString {
         ls(super::get_verso_text(s))
     }
     /// `VersoCode.view`.
+    #[lean_obj::lean_export("Lean.Doc.VersoCode.view", boxed)]
     pub fn verso_code_view(s: &TSyntax) -> LString {
         ls(super::get_verso_code(s))
     }
     /// `VersoCodeBlock.view`.
+    #[lean_obj::lean_export("Lean.Doc.VersoCodeBlock.view", boxed)]
     pub fn verso_code_block_view(s: &TSyntax) -> LString {
         ls(super::get_verso_code(s))
     }
@@ -265,30 +284,37 @@ pub mod kind_entries {
     use super::*;
 
     /// `VersoRefName.view`: `getVersoRefName`.
+    #[lean_obj::lean_export("Lean.Doc.VersoRefName.view", boxed)]
     pub fn verso_ref_name_view(s: &TSyntax) -> LString {
         LString::new(&get_verso_ref_name(s))
     }
     /// `VersoLinkUrl.view`: `getVersoLinkUrl`.
+    #[lean_obj::lean_export("Lean.Doc.VersoLinkUrl.view", boxed)]
     pub fn verso_link_url_view(s: &TSyntax) -> LString {
         LString::new(&get_verso_link_url(s))
     }
     /// `VersoLinkRefUrl.view`: `getVersoLinkRefUrl`.
+    #[lean_obj::lean_export("Lean.Doc.VersoLinkRefUrl.view", boxed)]
     pub fn verso_link_ref_url_view(s: &TSyntax) -> LString {
         LString::new(&get_verso_link_ref_url(s))
     }
     /// `VersoImageAlt.view`: `getVersoImageAlt`.
+    #[lean_obj::lean_export("Lean.Doc.VersoImageAlt.view", boxed)]
     pub fn verso_image_alt_view(s: &TSyntax) -> LString {
         LString::new(&get_verso_image_alt(s))
     }
     /// `VersoCodeLine.view`: `getVersoCodeLine`.
+    #[lean_obj::lean_export("Lean.Doc.VersoCodeLine.view", boxed)]
     pub fn verso_code_line_view(s: &TSyntax) -> LString {
         LString::new(&get_verso_code_line(s))
     }
     /// `VersoDocument.view`: `getVersoBlocks`.
+    #[lean_obj::lean_export("Lean.Doc.VersoDocument.view", boxed)]
     pub fn verso_document_view(doc: &TSyntax) -> LArray<Syntax> {
         crate::parser::safe::doc_constants::get_verso_blocks(doc)
     }
     /// `VersoDelimiter.view`: `getVersoDelimiter`.
+    #[lean_obj::lean_export("Lean.Doc.VersoDelimiter.view", boxed)]
     pub fn verso_delimiter_view(delim: &TSyntax) -> LString {
         let _ = delim;
 

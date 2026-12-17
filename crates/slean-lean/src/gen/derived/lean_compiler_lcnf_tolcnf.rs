@@ -13,6 +13,9 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey`: the closure over its one method.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey"
+)]
 pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(
         lean_obj::Value::into_obj(
@@ -23,6 +26,9 @@ lean_obj::import! {
     pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey`: the closure over its one method.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey"
+)]
 pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(
         lean_obj::Value::into_obj(

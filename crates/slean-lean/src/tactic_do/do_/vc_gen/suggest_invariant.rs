@@ -1196,6 +1196,7 @@ pub fn suggest_invariant(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.suggestInvariant", boxed)]
     pub fn suggest_invariant(
         t: &mut lean_types::monad::TacticM<'_>,
         vcs: &LArray<MVarId>,
@@ -1206,6 +1207,10 @@ pub mod exports {
         super::suggest_invariant(t, &vcs, &inv).map(TSyntax::mk)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.suggestInvariant.postCondWithMultipleConditions",
+        boxed
+    )]
     pub fn post_cond_with_multiple_conditions(
         m: &mut MetaM<'_>,
         handlers: &LArray<TSyntax>,
@@ -1217,14 +1222,22 @@ pub mod exports {
     }
     use lean_types::{Option as LOption, Prod};
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget.getULiftDownLevel",
+        boxed
+    )]
     pub fn get_ulift_down_level(e: &Expr) -> LOption<Level> {
         LOption::from_option(super::get_ulift_down_level(e))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget.toAssertion"
+    )]
     pub fn to_assertion(lvl: Level, prop: Expr) -> Expr {
         super::to_assertion(&lvl, &prop)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn get_spred_goal_hyps_and_target(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1235,10 +1248,18 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.classifyInvariantUse",
+        boxed
+    )]
     pub fn classify_invariant_use(assertion: &Expr, inv: MVarId) -> ClassifyInvariantUseResult {
         super::classify_invariant_use(assertion, &inv)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.hasEarlyReturn",
+        boxed
+    )]
     pub fn has_early_return(
         m: &mut MetaM<'_>,
         vcs: &LArray<MVarId>,
@@ -1251,26 +1272,47 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkAnd"
+    )]
     pub fn spred_nil_mk_and(lvl: Level, lhs: Expr, rhs: Expr) -> Expr {
         super::spred_nil_mk_and(&lvl, &lhs, &rhs)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkOr"
+    )]
     pub fn spred_nil_mk_or(lvl: Level, lhs: Expr, rhs: Expr) -> Expr {
         super::spred_nil_mk_or(&lvl, &lhs, &rhs)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SuccessPoint.clause"
+    )]
     pub fn success_point_clause(p: SuccessPoint) -> Expr {
         super::success_point_clause(&p)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.duplicateMVar",
+        boxed
+    )]
     pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: MVarId) -> MetaResult<MVarId> {
         super::duplicate_mvar(m, &mv)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.eraseQuoteMacroScopesFromSyntax"
+    )]
     pub fn erase_quote_macro_scopes_from_syntax(stx: Syntax) -> Syntax {
         super::erase_quote_macro_scopes_from_syntax(&stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.eraseQuoteMacroScopesFromTSyntax",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn erase_quote_macro_scopes_from_tsyntax(
         _ks: &lean_types::List<Name>,
         stx: TSyntax,
@@ -1278,6 +1320,10 @@ pub mod exports {
         TSyntax::mk(super::erase_quote_macro_scopes_from_syntax(stx.raw()))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.collectFVarsToRevert",
+        boxed
+    )]
     pub fn collect_fvars_to_revert(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1290,6 +1336,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.revertFVarsInTypeExcept",
+        boxed
+    )]
     pub fn revert_fvars_in_type_except(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1300,6 +1350,10 @@ pub mod exports {
         super::revert_fvars_in_type_except(m, &e, &pred)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.collectInvariantHints",
+        boxed
+    )]
     pub fn collect_invariant_hints(
         m: &mut MetaM<'_>,
         vcs: &LArray<MVarId>,
@@ -1315,10 +1369,16 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.tryHoistPure"
+    )]
     pub fn try_hoist_pure(e: Expr) -> Expr {
         super::try_hoist_pure(&e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.tryHoistPure.go"
+    )]
     pub fn try_hoist_pure_go(e: Expr) -> LOption<Prod<Level, Expr>> {
         LOption::from_option(super::try_hoist_pure_go(&e).map(|(l, e)| Prod::new(l, e)))
     }

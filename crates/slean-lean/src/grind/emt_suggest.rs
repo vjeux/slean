@@ -247,6 +247,7 @@ fn try_modifier(
 /// `mkEMatchTheoremAndSuggest ref declName prios minIndexable isParam`: the first theorem the
 /// modifiers produce, with "Try this" suggestions for the distinct patterns (for a parameter only
 /// under `grind.param.codeAction`).
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheoremAndSuggest", boxed)]
 pub fn mk_ematch_theorem_and_suggest(
     m: &mut MetaM<'_>,
     r: Syntax,
@@ -340,6 +341,7 @@ pub fn mk_ematch_theorem_and_suggest(
 /// isParam`: a definition by its equations; a theorem through the old pattern inference under
 /// `backward.grind.inferPattern`, else through `mkEMatchTheoremAndSuggest`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Extension.addEMatchAttrAndSuggest", boxed, repr(x3 = u8))]
 pub fn extension_add_ematch_attr_and_suggest(
     m: &mut MetaM<'_>,
     ext: lean_obj::Obj,

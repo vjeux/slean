@@ -14,6 +14,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 
 /// `MacroScopesView.equalScope a b`: whether two names come from the same lexical scope (their
 /// scopes, context and imported prefix agree).
+#[lean_obj::lean_export("Lean.MacroScopesView.equalScope", boxed)]
 pub fn macro_scopes_view_equal_scope(a: &MacroScopesView, b: &MacroScopesView) -> bool {
     a.scopes().len() == b.scopes().len()
         && a.scopes()
@@ -26,6 +27,7 @@ pub fn macro_scopes_view_equal_scope(a: &MacroScopesView, b: &MacroScopesView) -
 
 /// `getBetterRef ref macroStack`: `ref`, or when it has no position the first macro expansion
 /// input that has one.
+#[lean_obj::lean_export("Lean.Elab.getBetterRef", boxed)]
 pub fn get_better_ref(r#ref: &Syntax, macro_stack: &List<MacroStackElem>) -> Syntax {
     if slean_init::core_data::init::prelude::syntax_get_pos_q(r#ref, false)
         .get()
@@ -66,6 +68,7 @@ type MacroResult<T> = lean_types::init::prelude::Result<
 
 /// `Syntax.prettyPrint stx`: the reprinted source (trailing whitespace dropped), else the
 /// syntax tree.
+#[lean_obj::lean_export("Lean.Syntax.prettyPrint")]
 pub fn syntax_pretty_print(stx: Syntax) -> Format {
     let unset = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
     match crate::data::vocab::syntax::reprint(unset).get().cloned() {
@@ -80,6 +83,7 @@ pub fn syntax_pretty_print(stx: Syntax) -> Format {
 
 /// `MacroScopesView.format view mainModule`: the name with its macro scopes (the context
 /// omitted when it is the main module).
+#[lean_obj::lean_export("Lean.MacroScopesView.format", boxed)]
 pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Format {
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::init::prelude::NameApi as _;
@@ -103,6 +107,7 @@ pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Fo
 
 /// `mkUnusedBaseName.loop baseName currNamespace idx` (private in Lean): the first
 /// `baseName_idx'` (from `idx` on) not declared in the current namespace.
+#[lean_obj::lean_export("_private.Lean.Elab.Util.0.Lean.Elab.mkUnusedBaseName.loop", boxed)]
 pub fn mk_unused_base_name_loop(
     base_name: Name,
     curr_namespace: Name,
@@ -131,6 +136,7 @@ pub fn mk_unused_base_name_loop(
 
 /// `mkUnusedBaseName baseName`: `baseName`, or `baseName_i` for the first `i` that is not declared
 /// in the current namespace.
+#[lean_obj::lean_export("Lean.Elab.mkUnusedBaseName", boxed)]
 pub fn mk_unused_base_name(
     base_name: Name,
     ctx: &lean_types::init::prelude::Context,
@@ -160,6 +166,7 @@ pub fn mk_unused_base_name(
 }
 
 /// `expandOptNamedPrio stx`: the priority of `(priority := p)`, the default (1000) when absent.
+#[lean_obj::lean_export("Lean.Elab.expandOptNamedPrio", boxed)]
 pub fn expand_opt_named_prio(
     stx: &Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -183,6 +190,7 @@ pub fn expand_opt_named_prio(
 
 /// `checkSyntaxNodeKindAtCurrentNamespaces k`: `k` resolved as a syntax node kind in the current
 /// namespace or one of its parents.
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces", boxed)]
 pub fn check_syntax_node_kind_at_current_namespaces(
     m: &mut lean_types::monad::CoreM<'_>,
     k: Name,
@@ -194,6 +202,7 @@ pub fn check_syntax_node_kind_at_current_namespaces(
 
 /// `syntaxNodeKindOfAttrParam defaultParserNamespace stx`: the syntax node kind an attribute
 /// argument names, in the current namespaces or the default parser namespace.
+#[lean_obj::lean_export("Lean.Elab.syntaxNodeKindOfAttrParam", boxed)]
 pub fn syntax_node_kind_of_attr_param(
     m: &mut lean_types::monad::CoreM<'_>,
     default_parser_namespace: Name,
@@ -230,6 +239,7 @@ pub fn syntax_node_kind_of_attr_param(
 /// `expandMacroImpl? env stx`: the first macro registered for `stx`'s kind that does not throw
 /// `unsupportedSyntax`, with its expansion (under a fresh macro scope) or the exception it threw;
 /// a non-builtin macro that expands is recorded in `expandedMacroDecls`.
+#[lean_obj::lean_export("Lean.Elab.expandMacroImpl?", boxed)]
 pub fn expand_macro_impl_q(
     env: lean_types::lean::environment::LeanEnvironment,
     stx: Syntax,
@@ -303,6 +313,7 @@ static SYNTAX_NAME: lean_obj::LeanLazy<Name> =
 
 /// `evalSyntaxConstantUnsafe env opts constName` (private in Lean): the value of the `Syntax`
 /// constant `constName` (`evalConstCheck`, so a constant of another type is an error).
+#[lean_obj::lean_export("_private.Lean.Elab.Util.0.Lean.Elab.evalSyntaxConstantUnsafe", boxed)]
 pub fn eval_syntax_constant_unsafe(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -312,6 +323,7 @@ pub fn eval_syntax_constant_unsafe(
 }
 
 /// `mkMacroAttributeUnsafe ref`: the `macro` attribute (builtin `builtin_macro`) of `Macro`s.
+#[lean_obj::lean_export("Lean.Elab.mkMacroAttributeUnsafe", io, boxed)]
 pub fn mk_macro_attribute_unsafe(
     r#ref: Name,
 ) -> core::result::Result<
@@ -344,6 +356,11 @@ mod elab_attribute_imports {
 
 /// The `onAdded` of `mkElabAttribute`'s attributes (its `_lam_0`): a builtin elaborator's doc
 /// string and ranges are declared.
+#[lean_obj::lean_export(
+    "Lean.Elab.mkElabAttribute._redArg._lam_0",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mk_elab_attribute_on_added(
     m: &mut lean_types::monad::CoreM<'_>,
     builtin: u8,
@@ -358,6 +375,7 @@ pub fn mk_elab_attribute_on_added(
 
 /// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind attrDeclName` without
 /// its erased type (its `_redArg`): [`mk_elab_attribute`] on raw objects.
+#[lean_obj::lean_export("Lean.Elab.mkElabAttribute._redArg", world, boxed)]
 pub fn mk_elab_attribute_red_arg(
     attr_builtin_name: lean_obj::Obj,
     attr_name: lean_obj::Obj,
@@ -383,6 +401,7 @@ pub fn mk_elab_attribute_red_arg(
 /// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind attrDeclName`: the
 /// keyed attribute of `kind` elaborators (keys resolved by the compiled `evalKey` lambda, as an
 /// `import!` pap).
+#[lean_obj::lean_export("Lean.Elab.mkElabAttribute", erased = [0], io, boxed)]
 pub fn mk_elab_attribute(
     attr_builtin_name: Name,
     attr_name: Name,
@@ -416,6 +435,7 @@ mod logging_paps {
 }
 
 /// `withLogging`'s handler (its `_lam_0`): `logException ex`.
+#[lean_obj::lean_export("Lean.Elab.withLogging._redArg._lam_0")]
 pub fn with_logging_handler(
     inst1: lean_obj::Obj,
     inst2: lean_obj::Obj,
@@ -429,6 +449,7 @@ pub fn with_logging_handler(
 
 /// `withLogging x` without its erased monad (its `_redArg`): `try x catch ex => logException ex`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withLogging._redArg")]
 pub fn with_logging_red_arg(
     inst_monad: lean_obj::Obj,
     inst_log: lean_obj::Obj,
@@ -457,6 +478,7 @@ pub fn with_logging_red_arg(
 }
 
 /// `throwErrorWithNestedErrors`'s per-exception message (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.throwErrorWithNestedErrors._redArg._lam_0")]
 pub fn throw_error_with_nested_errors_nested(
     inst_monad: lean_obj::Obj,
     inst_log: lean_obj::Obj,
@@ -466,6 +488,7 @@ pub fn throw_error_with_nested_errors_nested(
 }
 
 /// `throwErrorWithNestedErrors`'s `throwError "{msg}, errors {toMessageList msgs}"` (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.throwErrorWithNestedErrors._redArg._lam_1")]
 pub fn throw_error_with_nested_errors_throw(
     msg: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -490,6 +513,7 @@ pub fn throw_error_with_nested_errors_throw(
 }
 
 /// `throwErrorWithNestedErrors msg exs` without its erased types (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.throwErrorWithNestedErrors._redArg")]
 pub fn throw_error_with_nested_errors_red_arg(
     inst_error: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -519,6 +543,7 @@ pub fn throw_error_with_nested_errors_red_arg(
 
 /// `adaptMacro x stx` without its erased monad (its `_redArg`): `liftMacroM (x stx)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.adaptMacro._redArg")]
 pub fn adapt_macro_red_arg(
     inst1: lean_obj::Obj,
     inst2: lean_obj::Obj,
@@ -540,6 +565,7 @@ pub fn adapt_macro_red_arg(
 
 /// `withLogging x` (its erased monad dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withLogging", erased = [0])]
 pub fn with_logging_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
@@ -561,6 +587,7 @@ pub fn with_logging_entry(
 }
 
 /// `throwErrorWithNestedErrors msg exs` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.throwErrorWithNestedErrors", erased = [0, 1])]
 pub fn throw_error_with_nested_errors_entry(
     inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -580,6 +607,7 @@ pub fn throw_error_with_nested_errors_entry(
 /// `adaptMacro x stx` (its erased monad dropped; the unused `MonadLiftT IO m` instance too, as the
 /// compiled code drops it).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.adaptMacro", erased = [0], boxed)]
 pub fn adapt_macro_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_macro_adapter: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>,
@@ -617,6 +645,7 @@ mod log_exception_paps {
 }
 
 /// `logException`'s `logError m!"internal exception: {name}"` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.logException._redArg._lam_0")]
 pub fn log_exception_internal(
     inst1: lean_obj::Obj,
     inst2: lean_obj::Obj,
@@ -642,6 +671,7 @@ pub fn log_exception_internal(
 
 /// `logException ex` without its erased monad (its `_redArg`): an error logged at its reference,
 /// an internal exception logged by name unless it is an abort or an interrupt.
+#[lean_obj::lean_export("Lean.Elab.logException._redArg")]
 pub fn log_exception_red_arg(
     inst_monad: lean_obj::Obj,
     inst_log: lean_obj::Obj,
@@ -696,6 +726,7 @@ pub fn log_exception_red_arg(
 }
 
 /// `logException ex` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.logException", erased = [0])]
 pub fn log_exception_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
@@ -723,6 +754,7 @@ mod nested_exception_paps {
 
 /// `nestedExceptionToMessageData`'s `m!"{exPosition.line}:{exPosition.column} {ex.toMessageData}"`
 /// (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg._lam_0", boxed)]
 pub fn nested_exception_with_position(
     ex_pos: &lean_obj::Obj,
     ex: lean_obj::Obj,
@@ -762,6 +794,7 @@ pub fn nested_exception_with_position(
 
 /// `nestedExceptionToMessageData` after `getRefPos` (its `_lam_1`): the exception's message, with
 /// its position in front when it is not at the current reference's.
+#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg._lam_1", boxed)]
 pub fn nested_exception_at_pos(
     ex: lean_obj::Obj,
     to_pure: lean_obj::Obj,
@@ -796,6 +829,7 @@ pub fn nested_exception_at_pos(
 }
 
 /// `nestedExceptionToMessageData ex` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg")]
 pub fn nested_exception_to_message_data_red_arg(
     inst_monad: lean_obj::Obj,
     inst_log: lean_obj::Obj,
@@ -826,6 +860,7 @@ pub fn nested_exception_to_message_data_red_arg(
 }
 
 /// `nestedExceptionToMessageData ex` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData", erased = [0])]
 pub fn nested_exception_to_message_data_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_log: lean_types::lean::log::MonadLog<lean_obj::Obj>,
@@ -861,6 +896,7 @@ fn throw_failed(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_ob
 }
 
 /// `checkSyntaxNodeKind`'s failure (its `_lam_0`): `throwError "failed"`.
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_0")]
 pub fn check_syntax_node_kind_fail(
     inst_monad: lean_obj::Obj,
     inst_error: lean_obj::Obj,
@@ -870,6 +906,7 @@ pub fn check_syntax_node_kind_fail(
 }
 
 /// `checkSyntaxNodeKind`'s private-name check (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_1")]
 pub fn check_syntax_node_kind_private(
     k: lean_obj::Obj,
     fail: lean_obj::Obj,
@@ -887,6 +924,7 @@ pub fn check_syntax_node_kind_private(
 }
 
 /// `checkSyntaxNodeKind`'s `mkPrivateName (← getEnv) k` (its `_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_2", boxed)]
 pub fn check_syntax_node_kind_private_name(
     k: lean_obj::Obj,
     fail: lean_obj::Obj,
@@ -907,6 +945,7 @@ pub fn check_syntax_node_kind_private_name(
 }
 
 /// `checkSyntaxNodeKind`'s `if !(← getEnv).isExporting && !isPrivateName k` (its `_lam_3`).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_3", boxed)]
 pub fn check_syntax_node_kind_try_private(
     fail: lean_obj::Obj,
     k: &lean_obj::Obj,
@@ -931,6 +970,7 @@ pub fn check_syntax_node_kind_try_private(
 
 /// `checkSyntaxNodeKind`'s first check (its `_lam_4`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_4")]
 pub fn check_syntax_node_kind_check(
     k: lean_obj::Obj,
     fail: lean_obj::Obj,
@@ -958,6 +998,7 @@ pub fn check_syntax_node_kind_check(
 
 /// `checkSyntaxNodeKind k` without its erased monad (its `_redArg`): `k` when it is a syntax node
 /// kind, else its private version when that is one, else `throwError "failed"`.
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg")]
 pub fn check_syntax_node_kind_red_arg(
     inst_monad: lean_obj::Obj,
     inst_env: lean_obj::Obj,
@@ -999,6 +1040,7 @@ pub fn check_syntax_node_kind_red_arg(
 }
 
 /// `checkSyntaxNodeKind k` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind", erased = [0])]
 pub fn check_syntax_node_kind_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -1014,6 +1056,7 @@ pub fn check_syntax_node_kind_entry(
 }
 
 /// `checkSyntaxNodeKindAtNamespaces`'s fallback to the parent namespace (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg._lam_0", boxed)]
 pub fn check_syntax_node_kind_at_namespaces_prefix(
     inst_monad: lean_obj::Obj,
     inst_env: lean_obj::Obj,
@@ -1027,6 +1070,7 @@ pub fn check_syntax_node_kind_at_namespaces_prefix(
 
 /// `checkSyntaxNodeKindAtNamespaces k ns` without its erased monad (its `_redArg`): `k` checked
 /// under `ns` and each of its parents (`<|>`), then at the root.
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKindAtNamespaces._redArg")]
 pub fn check_syntax_node_kind_at_namespaces_red_arg(
     inst_monad: lean_obj::Obj,
     inst_env: lean_obj::Obj,
@@ -1066,6 +1110,7 @@ pub fn check_syntax_node_kind_at_namespaces_red_arg(
 }
 
 /// `checkSyntaxNodeKindAtNamespaces k ns` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKindAtNamespaces", erased = [0])]
 pub fn check_syntax_node_kind_at_namespaces_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -1103,6 +1148,7 @@ fn format_line() -> lean_types::lean::message::MessageData {
 
 /// `addMacroStack`'s fold step (its `_lam_0`): `msgData ++ Format.line ++ "while expanding" ++
 /// indentD elem.before`.
+#[lean_obj::lean_export("Lean.Elab.addMacroStack._redArg._lam_0")]
 pub fn add_macro_stack_while_expanding(
     line: lean_obj::Obj,
     msg_data: lean_obj::Obj,
@@ -1125,6 +1171,7 @@ pub fn add_macro_stack_while_expanding(
 
 /// `addMacroStack`'s body after `getOptions` (its `_lam_1`): the macro stack appended when
 /// `pp.macroStack` is set.
+#[lean_obj::lean_export("Lean.Elab.addMacroStack._redArg._lam_1", boxed)]
 pub fn add_macro_stack_add(
     _inst_value_bool: lean_obj::Obj,
     to_pure: lean_obj::Obj,
@@ -1176,6 +1223,7 @@ pub fn add_macro_stack_msg(
 }
 
 /// `addMacroStack msgData macroStack` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.addMacroStack._redArg")]
 pub fn add_macro_stack_red_arg(
     inst_monad: lean_obj::Obj,
     inst_options: lean_obj::Obj,
@@ -1206,6 +1254,7 @@ pub fn add_macro_stack_red_arg(
 }
 
 /// `addMacroStack msgData macroStack` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.addMacroStack", erased = [0])]
 pub fn add_macro_stack_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
@@ -1227,6 +1276,9 @@ mod macro_adapter_paps {
 }
 
 /// The lifted `setNextMacroScope` (its `_lam_0`): `liftM (setNextMacroScope s)`.
+#[lean_obj::lean_export(
+    "Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg._lam_0"
+)]
 pub fn inst_monad_macro_adapter_lift_set_next(
     set_next_macro_scope: lean_obj::Obj,
     lift: lean_obj::Obj,
@@ -1238,6 +1290,7 @@ pub fn inst_monad_macro_adapter_lift_set_next(
 
 /// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation` without its erased monads (its `_redArg`):
 /// the adapter of `m` lifted to `n`.
+#[lean_obj::lean_export("Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg")]
 pub fn inst_monad_macro_adapter_lift_red_arg(
     lift: lean_obj::Obj,
     inst_quotation: lean_obj::Obj,
@@ -1259,6 +1312,7 @@ pub fn inst_monad_macro_adapter_lift_red_arg(
 }
 
 /// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation` (its erased monads dropped).
+#[lean_obj::lean_export("Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation", erased = [0, 1])]
 pub fn inst_monad_macro_adapter_lift_entry(
     lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
     inst_quotation: lean_types::init::prelude::MonadQuotation<lean_obj::Obj>,
@@ -1474,6 +1528,7 @@ mod lift_caps {
 /// is unused, as in Lean's. Its `_redArg` (which `adaptMacro` calls) is this entry, through the
 /// export glue.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.liftMacroM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8, x9, x10, x12))]
 pub fn lift_macro_m_entry(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     adapter: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>,
@@ -1911,6 +1966,11 @@ pub fn mk_elab_attribute_eval_key(
 }
 
 /// The port entry of `mkElabAttribute`'s `evalKey` lambda: [`mk_elab_attribute_eval_key`].
+#[lean_obj::lean_export(
+    "Lean.Elab.mkElabAttribute._redArg._lam_1",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mk_elab_attribute_eval_key_entry(
     m: &mut lean_types::monad::CoreM<'_>,
     parser_namespace: lean_obj::Obj,
@@ -1937,7 +1997,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_0 "Lean.Elab.expandOptNamedPrio._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_1 "Lean.Elab.expandOptNamedPrio._closed_1" = { s("Parser") } }
-    lean_obj::lean_const! { pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkElabAttribute._auto_1")] pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {
         let v404_x_1 = s("decl_name%");
         let v405_x_1 = f_l_lean_mkatom(v404_x_1.clone());
         let v405_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();

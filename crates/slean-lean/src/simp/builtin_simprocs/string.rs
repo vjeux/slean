@@ -102,6 +102,7 @@ pub mod exports {
         keys = "c:HAppend.hAppend:6 c:String:0 c:String:0 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceAppend", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn reduce_append(_m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         Ok(match bin_args(e, N_HAPPEND.get(), 6) {
             Some((a, b)) => {
@@ -116,6 +117,7 @@ pub mod exports {
         keys = "c:String.ofList:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceOfList", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_of_list(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         if !is_app_of_arity(e, N_OF_LIST.get(), 1) {
             return Ok(dcontinue());
@@ -128,6 +130,7 @@ pub mod exports {
         keys = "c:String.toList:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceToList", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_list(_m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         if !is_app_of_arity(e, N_TO_LIST.get(), 1) {
             return Ok(dcontinue());
@@ -143,6 +146,7 @@ pub mod exports {
         keys = "c:String.push:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reducePush", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_push(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         if !is_app_of_arity(e, N_PUSH.get(), 2) {
             return Ok(dcontinue());
@@ -163,6 +167,7 @@ pub mod exports {
         keys = "c:String.singleton:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceSingleton", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_singleton(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         if !is_app_of_arity(e, N_SINGLETON.get(), 1) {
             return Ok(dcontinue());
@@ -180,6 +185,7 @@ pub mod exports {
         keys = "*",
         sets = ""
     )]
+    #[lean_obj::lean_export("String.reduceToSingleton", monad = MetaSimpM, boxed, red_arg(x0, void), red_arg_boxed)]
     pub fn reduce_to_singleton(_m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(s) = from_expr(&e) else {
             return Ok(dcontinue());
@@ -199,6 +205,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceLT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
     }
@@ -208,6 +215,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceLE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
     }
@@ -217,6 +225,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceGT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
     }
@@ -226,6 +235,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceGE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
     }
@@ -235,6 +245,7 @@ pub mod exports {
         keys = "c:Eq:3 c:String:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceEq", monad = MetaSimpM, boxed)]
     pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());
@@ -253,6 +264,7 @@ pub mod exports {
         keys = "c:Not:1 c:Eq:3 c:String:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceNe", monad = MetaSimpM, boxed)]
     pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         let Some((a, b)) = bin_args(&e, N_NE.get(), 3) else {
             return Ok(scontinue());
@@ -268,6 +280,7 @@ pub mod exports {
         keys = "c:BEq.beq:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceBEq", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn reduce_beq(_m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(e, N_BEQ.get(), |a, b| a == b)
     }
@@ -277,6 +290,7 @@ pub mod exports {
         keys = "c:bne:4 c:String:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("String.reduceBNe", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn reduce_bne(_m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(e, N_BNE.get(), |a, b| a != b)
     }

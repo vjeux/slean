@@ -24,6 +24,10 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 
 /// `isNonRecursive preDef`: the value does not mention the definition, read from its summary
 /// (spec 023 FR9).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.isNonRecursive",
+    boxed
+)]
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
     !crate::data::util::fold_consts::summary(pre_def.value()).has_const(|c| name_beq(&n, c))
@@ -31,6 +35,7 @@ pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
 
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
 /// recovery.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.setLevelMVarsAtPreDef")]
 pub fn set_level_mvars_at_pre_def(pre_def: PreDefinition) -> PreDefinition {
     if !crate::data::vocab::expr::has_level_mvar(pre_def.value()) {
         return pre_def;
@@ -58,6 +63,10 @@ fn is_rec_fn_const(e: &Expr, pre_defs: &LArray<PreDefinition>) -> bool {
 
 /// `betaReduceLetRecApps preDefs`: `(fun .. => ..) d` with `d` an application of one of the
 /// functions beta-reduced, so that the recursion modules can eliminate it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.betaReduceLetRecApps",
+    boxed
+)]
 pub fn beta_reduce_let_rec_apps(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -101,6 +110,7 @@ pub fn beta_reduce_let_rec_apps(
 }
 
 /// `shouldUseStructural preDefs`: some function asks for `termination_by structural`.
+#[lean_obj::lean_export("Lean.Elab.shouldUseStructural", boxed)]
 pub fn should_use_structural(pre_defs: &LArray<PreDefinition>) -> bool {
     pre_defs.iter().any(|p| {
         p.termination()
@@ -111,6 +121,7 @@ pub fn should_use_structural(pre_defs: &LArray<PreDefinition>) -> bool {
 }
 
 /// `shouldUsePartialFixpoint preDefs`: some function is a `partial_fixpoint`.
+#[lean_obj::lean_export("Lean.Elab.shouldUsePartialFixpoint", boxed)]
 pub fn should_use_partial_fixpoint(pre_defs: &LArray<PreDefinition>) -> bool {
     pre_defs
         .iter()
@@ -119,6 +130,7 @@ pub fn should_use_partial_fixpoint(pre_defs: &LArray<PreDefinition>) -> bool {
 
 /// `shouldUseWF preDefs`: some function asks for `termination_by` (not structural) or
 /// `decreasing_by`.
+#[lean_obj::lean_export("Lean.Elab.shouldUseWF", boxed)]
 pub fn should_use_wf(pre_defs: &LArray<PreDefinition>) -> bool {
     pre_defs.iter().any(|p| {
         let t = p.termination();
@@ -287,6 +299,10 @@ fn collect_mvars_at_pre_def(
     meta_collect_mvars(m, s, pre_def.r#type().clone())
 }
 
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.getMVarsAtPreDef",
+    boxed
+)]
 pub fn get_mvars_at_pre_def(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
@@ -303,6 +319,10 @@ pub fn get_mvars_at_pre_def(
 
 /// `ensureNoUnassignedLevelMVarsAtPreDef preDef`: lingering universe metavariables reported
 /// (through their error infos, or the first expression exposing one) and set to zero.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.ensureNoUnassignedLevelMVarsAtPreDef",
+    boxed
+)]
 pub fn ensure_no_unassigned_level_mvars_at_pre_def(
     m: &mut TermM<'_>,
     pre_def: PreDefinition,
@@ -368,6 +388,10 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
 
 /// `ensureNoUnassignedMVarsAtPreDef preDef`: unassigned metavariables reported and the value
 /// replaced by `sorry`, or the universe metavariables checked.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.ensureNoUnassignedMVarsAtPreDef",
+    boxed
+)]
 pub fn ensure_no_unassigned_mvars_at_pre_def(
     m: &mut TermM<'_>,
     pre_def: PreDefinition,
@@ -401,6 +425,7 @@ fn constant_val(pre_def: &PreDefinition) -> ConstantVal {
 }
 
 /// `addSorried docCtx preDefs`: the predefinitions not yet declared added with `sorry` values.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addSorried", boxed)]
 pub fn add_sorried(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -438,6 +463,10 @@ pub fn add_sorried(
 
 /// `addAndCompilePartial docCtx preDefs useSorry`: each `partial` function added as an opaque
 /// constant with an inhabitant (or `sorry`) of its type, then its implementation.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addAndCompilePartial",
+    boxed
+)]
 pub fn add_and_compile_partial(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,
@@ -505,6 +534,7 @@ pub fn add_and_compile_partial(
 
 /// `partitionPreDefs preDefs`: the strongly connected components of the call graph, in
 /// `Lean.SCC.scc`'s order.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.partitionPreDefs")]
 pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreDefinition>> {
     let get_pre_def = |n: &Name| -> PreDefinition {
         match pre_defs.iter().find(|p| name_beq(p.decl_name(), n)) {
@@ -645,6 +675,7 @@ fn scc(vertices: &[Name], successors_of: impl Fn(&Name) -> Vec<Name>) -> Vec<Vec
 
 /// `ensureFunIndReservedNamesAvailable preDefs`: the functional induction principles' names are
 /// free.
+#[lean_obj::lean_export("Lean.Elab.ensureFunIndReservedNamesAvailable", boxed)]
 pub fn ensure_fun_ind_reserved_names_available(
     m: &mut MetaM<'_>,
     pre_defs: &LArray<PreDefinition>,
@@ -662,6 +693,7 @@ pub fn ensure_fun_ind_reserved_names_available(
 }
 
 /// `checkTerminationByHints preDefs`: a clique's termination hints are consistent.
+#[lean_obj::lean_export("Lean.Elab.checkTerminationByHints", boxed)]
 pub fn check_termination_by_hints(
     m: &mut CoreM<'_>,
     pre_defs: &LArray<PreDefinition>,
@@ -901,6 +933,7 @@ pub fn check_termination_by_hints(
 }
 
 /// `elabTerminationByHints preDefs`: each `termination_by` elaborated to a measure.
+#[lean_obj::lean_export("Lean.Elab.elabTerminationByHints", boxed)]
 pub fn elab_termination_by_hints(
     m: &mut TermM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -989,6 +1022,7 @@ fn map_error(
 /// `addPreDefinitions docCtx preDefs`: the elaborated definitions of a declaration added to the
 /// environment, clique by clique: non-recursive, `unsafe`, `partial`, or by structural,
 /// well-founded or fixpoint recursion (with `sorry` or as an axiom on failure).
+#[lean_obj::lean_export("Lean.Elab.addPreDefinitions", boxed)]
 pub fn add_pre_definitions(
     m: &mut TermM<'_>,
     doc_ctx: DocCtx,

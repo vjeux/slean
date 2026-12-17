@@ -183,34 +183,42 @@ pub fn is_nat_value(e: &Expr) -> Option<Nat> {
 // ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
+#[lean_obj::lean_export("Lean.Meta.Sym.Offset.inc", boxed)]
 pub fn entry_inc(o: Offset, k: &Nat) -> Offset {
     inc(&o, k)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?")]
 pub fn entry_is_offset_opt(e: Expr) -> Obj {
     LOption::from_option(is_offset_opt(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?'", boxed)]
 pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
     LOption::from_option(is_offset_opt2(decl_name, &p)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset", boxed)]
 pub fn entry_is_offset(e: Expr) -> bool {
     is_offset(&e)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isQuasiOffset", boxed)]
 pub fn entry_is_quasi_offset(p: Expr) -> bool {
     is_quasi_offset(&p)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", boxed)]
 pub fn entry_is_offset2(decl_name: &Name, p: Expr) -> bool {
     is_offset2(decl_name, &p)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.toOffset")]
 pub fn entry_to_offset(e: Expr) -> Offset {
     to_offset(&e)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isNatValue?")]
 pub fn entry_is_nat_value(e: Expr) -> LOption<Nat> {
     LOption::from_option(is_nat_value(&e))
 }

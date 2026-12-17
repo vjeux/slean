@@ -900,6 +900,7 @@ fn process<V: Value>(
 pub mod exports {
 
     /// `DiscrTree.insert d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path gets `v`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn insert_e(
         m: &mut MetaM<'_>,
         beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
@@ -919,6 +920,7 @@ pub mod exports {
 
     /// `Key.arity k`: the key's argument count as Lean's `Nat` (a projection counts its
     /// structure).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.arity", boxed)]
     pub fn key_arity_e(k: &Key) -> Nat {
         match k.view() {
             KeyView::Const { a1, .. } | KeyView::Fvar { a1, .. } => a1.clone(),
@@ -929,6 +931,7 @@ pub mod exports {
     }
     /// `insertIfSpecific d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path, unless it is
     /// `[*]` or `[Eq, *, *, *]`, gets `v`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.insertIfSpecific", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn insert_if_specific(
         m: &mut MetaM<'_>,
         beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
@@ -956,16 +959,19 @@ pub mod exports {
     use super::*;
 
     /// `getMatch d e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getMatch", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_match(m: &mut MetaM<'_>, d: &DiscrTree<Obj>, e: Expr) -> MetaResult<LArray<Obj>> {
         super::get_match(m, d, e)
     }
 
     /// `getUnify d e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getUnify", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_unify(m: &mut MetaM<'_>, d: DiscrTree<Obj>, e: Expr) -> MetaResult<LArray<Obj>> {
         super::get_unify(m, &d, e)
     }
 
     /// `getMatchWithExtra d e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_match_with_extra(
         m: &mut MetaM<'_>,
         d: &DiscrTree<Obj>,
@@ -975,6 +981,7 @@ pub mod exports {
     }
 
     /// `getMatchLiberal d e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getMatchLiberal", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_match_liberal(
         m: &mut MetaM<'_>,
         d: &DiscrTree<Obj>,
@@ -985,17 +992,20 @@ pub mod exports {
     }
 
     /// `getMatchKeyRootFor e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getMatchKeyRootFor", boxed)]
     pub fn get_match_key_root_for(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Prod<Key, Nat>> {
         let (k, n) = super::get_match_key_root_for(m, e)?;
         Ok(Prod::new(k, Nat::small(n)))
     }
 
     /// `mkPath e noIndexAtArgs`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPath", boxed)]
     pub fn mk_path(m: &mut MetaM<'_>, e: Expr, no_index_at_args: bool) -> MetaResult<LArray<Key>> {
         super::mk_path(m, e, no_index_at_args)
     }
 
     /// `mkPathAux root todo keys noIndexAtArgs`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPathAux", boxed)]
     pub fn mk_path_aux(
         m: &mut MetaM<'_>,
         root: bool,
@@ -1015,11 +1025,13 @@ pub mod exports {
     }
 
     /// `reduce e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.reduce", boxed)]
     pub fn reduce(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce(m, e)
     }
 
     /// `reduceDT e root`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.reduceDT", boxed)]
     pub fn reduce_dt(m: &mut MetaM<'_>, e: Expr, root: bool) -> MetaResult<Expr> {
         super::reduce_dt(m, e, root)
     }

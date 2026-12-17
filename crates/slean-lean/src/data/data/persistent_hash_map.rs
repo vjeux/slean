@@ -60,30 +60,37 @@ fn nat_index(i: &Nat) -> usize {
 // ----- Constants and shifts -----
 
 /// `shift`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.shift")]
 pub fn shift() -> usize {
     raw::SHIFT as usize
 }
 /// `branching`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.branching")]
 pub fn branching() -> usize {
     raw::BRANCHING
 }
 /// `maxDepth`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.maxDepth")]
 pub fn max_depth() -> usize {
     raw::MAX_DEPTH
 }
 /// `maxCollisions`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.maxCollisions")]
 pub fn max_collisions() -> Nat {
     Nat::from_u64(raw::MAX_COLLISIONS as u64)
 }
 /// `mul2Shift i shift` (`USize.shiftLeft`: the shift taken modulo 64).
+#[lean_obj::lean_export("Lean.PersistentHashMap.mul2Shift", boxed)]
 pub fn mul2_shift(i: usize, shift: usize) -> usize {
     i.wrapping_shl((shift % usize::BITS as usize) as u32)
 }
 /// `div2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.div2Shift", boxed)]
 pub fn div2_shift(i: usize, shift: usize) -> usize {
     i.wrapping_shr((shift % usize::BITS as usize) as u32)
 }
 /// `mod2Shift i shift`: `i &&& ((1 <<< shift) - 1)`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mod2Shift", boxed)]
 pub fn mod2_shift(i: usize, shift: usize) -> usize {
     i & mul2_shift(1, shift).wrapping_sub(1)
 }
@@ -91,39 +98,48 @@ pub fn mod2_shift(i: usize, shift: usize) -> usize {
 // ----- Nodes -----
 
 /// `mkEmptyEntriesArray`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntriesArray", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn mk_empty_entries_array() -> LArray<Obj> {
     raw::mk_empty_entries_array()
 }
 /// `mkEmptyEntries`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntries", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn mk_empty_entries() -> PNode {
     PNode::from_obj(raw::mk_empty_entries())
 }
 /// `empty`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> PMap {
     PMap::from_obj(raw::mk_empty_entries())
 }
 /// `instance : Inhabited (PersistentHashMap α β) := ⟨{}⟩`: the empty map.
+#[lean_obj::lean_export("Lean.PersistentHashMap.instInhabited", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> PMap {
     empty(beq, hash)
 }
 /// `Node.isEmpty`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Node.isEmpty", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn node_is_empty(n: &PNode) -> bool {
     raw::node_is_empty(n.as_obj())
 }
 /// `isEmpty`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.isEmpty", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn is_empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> bool {
     raw::node_is_empty(m.as_obj())
 }
 /// `mkCollisionNode k₁ v₁ k₂ v₂`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mkCollisionNode", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn mk_collision_node(k1: Obj, v1: Obj, k2: Obj, v2: Obj) -> PNode {
     PNode::from_obj(raw::mk_collision_node(k1, v1, k2, v2))
 }
 /// `getCollisionNodeSize n`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.getCollisionNodeSize", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn get_collision_node_size(n: &Obj) -> Nat {
     let c = n.ctor().expect("a collision node");
     Nat::from_u64(LArray::<Obj>::cast_ref(c.field(0)).len() as u64)
 }
 /// `insertAtCollisionNodeAux n i k v`: `k`'s slot from index `i` on replaced, or `k` appended.
+#[lean_obj::lean_export("Lean.PersistentHashMap.insertAtCollisionNodeAux", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn insert_at_collision_node_aux(beq: BEq<Obj>, n: Obj, i: Nat, k: Obj, v: Obj) -> Obj {
     let ops = Beq(&beq);
     let mut n = n;
@@ -148,10 +164,12 @@ pub fn insert_at_collision_node_aux(beq: BEq<Obj>, n: Obj, i: Nat, k: Obj, v: Ob
     n
 }
 /// `insertAtCollisionNode n k v`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.insertAtCollisionNode", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn insert_at_collision_node(beq: BEq<Obj>, n: Obj, k: Obj, v: Obj) -> Obj {
     raw::insert_at_collision_node(&Beq(&beq), n, k, v)
 }
 /// `isUnaryEntries a i acc`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.isUnaryEntries", erased = [0, 1], boxed, red_arg(x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn is_unary_entries(
     a: &LArray<lean_types::lean::data::persistent_hash_map::Entry<Obj, Obj, PNode>>,
     i: Nat,
@@ -172,6 +190,7 @@ pub fn is_unary_entries(
     acc
 }
 /// `isUnaryNode n`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.isUnaryNode", erased = [0, 1], red_arg(x2))]
 pub fn is_unary_node(n: PNode) -> LOption<Prod<Obj, Obj>> {
     match raw::is_unary_node(n.as_obj()) {
         Some((k, v)) => some(pair(k.clone(), v.clone())),
@@ -182,6 +201,7 @@ pub fn is_unary_node(n: PNode) -> LOption<Prod<Obj, Obj>> {
 // ----- Insertion and removal -----
 
 /// `insertAux n h depth k v`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.insertAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn insert_aux(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -207,10 +227,12 @@ fn insert_obj(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, v: Obj) -> PM
     PMap::from_obj(raw::insert_aux(&ops, m.into_obj(), h, 1, k, v))
 }
 /// `eraseAux n h k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.eraseAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn erase_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj) -> PNode {
     PNode::from_obj(raw::erase_aux(&Beq(&beq), n.into_obj(), h as u64, &k))
 }
 /// `erase m k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.erase", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn erase(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> PMap {
     let ops = ops(&beq, &hash);
     let h = ops.hash(&k);
@@ -224,6 +246,7 @@ fn option_fn(f: Closure) -> impl FnOnce(Option<Obj>) -> Option<Obj> {
     }
 }
 /// `alterAux f n h depth k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.alterAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn alter_aux(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -244,6 +267,7 @@ pub fn alter_aux(
     ))
 }
 /// `alter m k f`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.alter", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn alter(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj, f: Obj) -> PMap {
     let f = Closure::from_obj(f);
     let ops = ops(&beq, &hash);
@@ -258,6 +282,7 @@ fn collision_index(ops: &impl KeyOps, keys: &LArray<Obj>, i: &Nat, k: &Obj) -> O
     (nat_index(i)..keys.len()).find(|&j| ops.eq(k, keys.get(j).unwrap()))
 }
 /// `findAtAux keys vals heq i k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findAtAux", erased = [0, 1, 5], boxed, red_arg(x2, x3 borrowed, x4 borrowed, x6, x7), red_arg_boxed)]
 pub fn find_at_aux(
     beq: BEq<Obj>,
     keys: &LArray<Obj>,
@@ -271,6 +296,7 @@ pub fn find_at_aux(
     }
 }
 /// `findAux n h k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn find_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Obj> {
     match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
         Some((_, v)) => some(v.clone()),
@@ -286,6 +312,7 @@ fn find_q_obj(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, k: Obj) -> LOption<O
     }
 }
 /// `findD m a b₀`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findD", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5, x6 borrowed), red_arg_boxed)]
 pub fn find_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, a: Obj, b0: &Obj) -> Obj {
     let ops = ops(&beq, &hash);
     match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
@@ -294,6 +321,7 @@ pub fn find_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: &PMap, a: Obj, b0: &Obj) ->
     }
 }
 /// `find! m a`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.find!", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6), red_arg_boxed)]
 pub fn find_bang(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -313,6 +341,7 @@ pub fn find_bang(
     }
 }
 /// `findEntryAtAux keys vals heq i k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findEntryAtAux", erased = [0, 1, 5], boxed, red_arg(x2, x3 borrowed, x4 borrowed, x6, x7), red_arg_boxed)]
 pub fn find_entry_at_aux(
     beq: BEq<Obj>,
     keys: &LArray<Obj>,
@@ -329,6 +358,7 @@ pub fn find_entry_at_aux(
     }
 }
 /// `findEntryAux n h k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findEntryAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn find_entry_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Prod<Obj, Obj>> {
     match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
         Some((k, v)) => some(pair(k.clone(), v.clone())),
@@ -336,6 +366,7 @@ pub fn find_entry_aux(beq: BEq<Obj>, n: &PNode, h: usize, k: Obj) -> LOption<Pro
     }
 }
 /// `findEntry? m k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findEntry?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn find_entry_q(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -349,6 +380,7 @@ pub fn find_entry_q(
     }
 }
 /// `findKeyDAtAux keys vals heq i k k₀`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findKeyDAtAux", erased = [0, 1, 5], boxed, red_arg(x2, x3 borrowed, x6, x7, x8 borrowed), red_arg_boxed)]
 pub fn find_key_d_at_aux(
     beq: BEq<Obj>,
     keys: &LArray<Obj>,
@@ -363,6 +395,7 @@ pub fn find_key_d_at_aux(
     }
 }
 /// `findKeyDAux n h k k₀`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findKeyDAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6 borrowed), red_arg_boxed)]
 pub fn find_key_d_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj, k0: &Obj) -> Obj {
     match raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k) {
         Some((k, _)) => k.clone(),
@@ -370,6 +403,7 @@ pub fn find_key_d_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj, k0: &Obj) -> Ob
     }
 }
 /// `findKeyD m a a₀`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.findKeyD", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6 borrowed), red_arg_boxed)]
 pub fn find_key_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, a: Obj, a0: &Obj) -> Obj {
     let ops = ops(&beq, &hash);
     match raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&a), &a) {
@@ -378,6 +412,7 @@ pub fn find_key_d(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, a: Obj, a0: &Obj)
     }
 }
 /// `containsAtAux keys vals heq i k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.containsAtAux", erased = [0, 1, 5], boxed, red_arg(x2, x3 borrowed, x6, x7), red_arg_boxed)]
 pub fn contains_at_aux(
     beq: BEq<Obj>,
     keys: &LArray<Obj>,
@@ -388,10 +423,12 @@ pub fn contains_at_aux(
     collision_index(&Beq(&beq), keys, &i, &k).is_some()
 }
 /// `containsAux n h k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.containsAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn contains_aux(beq: BEq<Obj>, n: PNode, h: usize, k: Obj) -> bool {
     raw::find_entry_aux(&Beq(&beq), n.as_obj(), h as u64, &k).is_some()
 }
 /// `contains m k`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> bool {
     let ops = ops(&beq, &hash);
     raw::find_entry_aux(&ops, m.as_obj(), ops.hash(&k), &k).is_some()
@@ -400,6 +437,7 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: PMap, k: Obj) -> bool {
 // ----- Folds and maps -----
 
 /// `foldl map f init`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.foldl", erased = [0, 1, 2], boxed, red_arg(x5, x6, x7))]
 pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj, init: Obj) -> Obj {
     let f = Closure::from_obj(f);
     raw::foldl(map.as_obj(), init, |acc, k, v| {
@@ -407,6 +445,7 @@ pub fn foldl(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj, init: Ob
     })
 }
 /// `toList m`: the pairs consed in `foldl`'s order (so the last visited comes first).
+#[lean_obj::lean_export("Lean.PersistentHashMap.toList", erased = [0, 1], boxed, red_arg(x4))]
 pub fn to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> List<Prod<Obj, Obj>> {
     raw::foldl(m.as_obj(), List::nil(), |acc, k, v| {
         List::cons(pair(k.clone(), v.clone()), acc)
@@ -479,10 +518,12 @@ fn foldlm_node(d: &Dict, f: Obj, n: &Obj, acc: Obj) -> Obj {
     d.fold_with(item_objs(n), 0, acc, vec![f], step)
 }
 /// `foldlMAux f n acc`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.foldlMAux", erased = [0, 2, 3, 4], red_arg(x1, x5, x6, x7))]
 pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, acc: Obj) -> Obj {
     foldlm_node(&Dict::new(&inst), f, n.as_obj(), acc)
 }
 /// `foldlM map f init`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.foldlM", erased = [0, 2, 3, 4], boxed, red_arg(x1, x7, x8, x9))]
 pub fn foldl_m(
     inst: Monad<Obj>,
     _beq: &BEq<Obj>,
@@ -494,6 +535,7 @@ pub fn foldl_m(
     foldlm_node(&Dict::new(&inst), f, map.as_obj(), init)
 }
 /// `forM map f`: `map.foldlM (fun _ => f) ⟨⟩`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.forM", erased = [0, 2, 3], boxed, red_arg(x1, x6, x7))]
 pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj) -> Obj {
     let g = Closure::from_fn_with(vec![f], 3, |c, mut args| {
         let v = args.pop().unwrap();
@@ -504,6 +546,7 @@ pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap
 }
 
 /// `collectStats n stats depth`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.collectStats", erased = [0, 1], boxed, red_arg(x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn collect_stats(n: &PNode, stats: Stats, depth: Nat) -> Stats {
     let c = n.as_obj().ctor().expect("a node");
     let one = Nat::from_u64(1);
@@ -542,6 +585,7 @@ pub fn collect_stats(n: &PNode, stats: Stats, depth: Nat) -> Stats {
     stats
 }
 /// `stats m`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.stats", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn stats(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> Stats {
     let zero = || Nat::from_u64(0);
     collect_stats(
@@ -551,6 +595,7 @@ pub fn stats(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &PMap) -> Stats {
     )
 }
 /// `Stats.toString s`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Stats.toString")]
 pub fn stats_to_string(s: Stats) -> LString {
     LString::new(&format!(
         "{{ nodes := {}, null := {}, collisions := {}, depth := {}}}",
@@ -565,6 +610,7 @@ pub fn stats_to_string(s: Stats) -> LString {
 
 /// `foldlNewEntriesUnsafe f new old init`: `f` over the entries of `new` whose keys are not in
 /// `old`, in `foldl`'s order, skipping the subtrees `new` shares with `old`.
+#[lean_obj::lean_export("_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8))]
 pub fn foldl_new_entries_unsafe(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -683,6 +729,7 @@ fn map_node(n: &Obj, f: &Closure) -> Obj {
 
 /// `PersistentHashMap.map pm f`: `Id.run <| pm.mapM (pure <| f ·)` (the root is the map itself,
 /// a one-field structure).
+#[lean_obj::lean_export("Lean.PersistentHashMap.map", erased = [0, 1, 2], boxed, red_arg(x5, x6))]
 pub fn map(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> PMap {
     PMap::from_obj(map_node(pm.as_obj(), Closure::cast_ref(&f)))
 }
@@ -723,6 +770,7 @@ fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, acc: Obj, f: Obj) -> Obj 
 
 /// `PersistentHashMap.forIn map init f`: `foldlM` in `ExceptT σ m`, stopping at the first
 /// `.done s` with `s`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.forIn", erased = [0, 1, 2, 3], boxed, red_arg(x6, x7 borrowed, x8, x9), red_arg_boxed)]
 pub fn for_in(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -813,6 +861,7 @@ fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, 
 
 /// `PersistentHashMap.mapM pm f`: `{ root := ← mapMAux f pm.root }`, the values mapped in
 /// order and the map's shape kept.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mapM", erased = [0, 1, 2, 3], boxed, red_arg(x4, x7, x8))]
 pub fn map_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> Obj {
     let mut vals = Vec::new();
     collect_values(pm.as_obj(), &mut vals);
@@ -835,6 +884,7 @@ lean_obj::import! {
 /// values mapped in its order (a collision node's values, an entries node's entries and children
 /// depth first) and the node's shape kept. Compiled code outside Lean core calls it by symbol
 /// (the oracle's refscan with Mathlib's references, Dec 12). Ported by elaborator core.
+#[lean_obj::lean_export("Lean.PersistentHashMap.mapMAux", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn map_m_aux(
     inst: Monad<Obj>,
     f: Obj,
@@ -855,6 +905,7 @@ pub fn map_m_aux(
 
 /// `instance : ForIn m (PersistentHashMap α β) (α × β) := ⟨PersistentHashMap.forIn⟩` (the
 /// one-field class is the native closure of its lambda over the monad).
+#[lean_obj::lean_export("Lean.PersistentHashMap.instForInProdOfMonad", erased = [0, 1, 2], boxed, red_arg(x5))]
 pub fn inst_for_in_prod_of_monad(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -865,6 +916,7 @@ pub fn inst_for_in_prod_of_monad(
 
 /// `instForInProdOfMonad`'s `forIn := fun map init f => PersistentHashMap.forIn map init f`
 /// (its `BEq`/`Hashable` are not consulted).
+#[lean_obj::lean_export("Lean.PersistentHashMap.instForInProdOfMonad._redArg._lam_0", erased = [1], boxed)]
 pub fn inst_for_in_lam_0(inst: Obj, map: &Obj, init: Obj, f: Obj) -> Obj {
     let beq = BEq::<Obj>::from_obj(Obj::boxed(0));
     let hash = Hashable::<Obj>::from_obj(Obj::boxed(0));
@@ -885,6 +937,7 @@ pub fn inst_for_in_lam_0(inst: Obj, map: &Obj, init: Obj, f: Obj) -> Obj {
 // only, which the glue could not infer.
 
 /// `PersistentHashMap.insert` ([`insert_obj`]).
+#[lean_obj::lean_export("Lean.PersistentHashMap.insert", erased = [0, 1], red_arg(x2, x3, x4, x5, x6), types(x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::Hashable<lean_obj::Obj>", x4 = "lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>", x5 = "lean_obj::Obj", x6 = "lean_obj::Obj"))]
 pub fn insert<K: Value, V: Value>(
     beq: BEq<K>,
     hash: Hashable<K>,
@@ -902,6 +955,7 @@ pub fn insert<K: Value, V: Value>(
 }
 
 /// `PersistentHashMap.find?` ([`find_q_obj`]).
+#[lean_obj::lean_export("Lean.PersistentHashMap.find?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed, types(x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::Hashable<lean_obj::Obj>", x4 = "&lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>", x5 = "lean_obj::Obj"))]
 pub fn find_q<K: Value, V: Value>(
     beq: BEq<K>,
     hash: Hashable<K>,
@@ -917,6 +971,7 @@ pub fn find_q<K: Value, V: Value>(
 }
 
 /// `PersistentHashMap.toArray` ([`to_array_obj`]).
+#[lean_obj::lean_export("Lean.PersistentHashMap.toArray", erased = [0, 1], boxed, red_arg(x4), types(x2 = "&lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "&lean_types::init::prelude::Hashable<lean_obj::Obj>", x4 = "lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>"))]
 pub fn to_array<K: Value, V: Value>(
     beq: &BEq<K>,
     hash: &Hashable<K>,
@@ -936,5 +991,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PersistentHashMap.instToStringStats")] pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
 }

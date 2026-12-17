@@ -44,6 +44,11 @@ fn installers(s: &Obj) -> LArray<Obj> {
 /// `builtin_initialize passManagerExt : PersistentEnvExtension Name (Name × PassManager) (List
 /// Name × PassManager) ← registerPersistentEnvExtension {…}`: its `initFn` (`name := decl_name%`,
 /// `asyncMode := .mainOnly`, no replay).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{
@@ -82,16 +87,27 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
 }
 
 /// `exportEntriesFn s := s.1.reverse.toArray` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_0(s: Obj) -> Obj {
     installers(&s).into_obj()
 }
 
 /// `statsFn _ := .nil` (the field's default, `initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_1(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `exportEntriesFnEx _ s := exportEntriesFn s` at every level (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let a = installers(&s);
@@ -100,6 +116,9 @@ pub fn init_fn_lam_2(_env: &Obj, s: Obj) -> Obj {
 
 /// `addEntryFn (installerDeclNames, _) (installerDeclName, managerNew) := (installerDeclName ::
 /// installerDeclNames, managerNew)` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_3(s: Obj, e: Obj) -> Obj {
     let s = Prod::<Obj, Obj>::from_obj(s);
     let e = Prod::<Obj, Obj>::from_obj(e);
@@ -109,6 +128,11 @@ pub fn init_fn_lam_3(s: Obj, e: Obj) -> Obj {
 
 /// `addImportedFn ns := return ([], ← ImportM.runCoreM <| runImportedDecls ns)` (`initFn._lam_4`;
 /// its first argument is the hoisted `[]`): the `EST.Out` the compiled lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_4(nil: Obj, ns: Obj, ctx: &Obj) -> Obj {
     let r = import_m_run_core_m(run_imported_decls(ns).into_obj(), ctx)
         .map(|manager| Prod::<Obj, Obj>::new(nil, manager).into_obj())
@@ -118,6 +142,11 @@ pub fn init_fn_lam_4(nil: Obj, ns: Obj, ctx: &Obj) -> Obj {
 
 /// `mkInitial := return ([], builtinPassManager)` (`initFn._lam_5`, over its hoisted value): the
 /// `EST.Out` the compiled lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_5._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_5(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
@@ -136,6 +165,12 @@ lean_obj::import! {
 /// `builtin_initialize registerBuiltinAttribute { name := `cpass, descr := "compiler passes for
 /// the code generator", add, applicationTime := .afterCompilation }`: its `initFn` (`ref` is the
 /// `initFn`'s own name, `decl_name%`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
@@ -165,6 +200,11 @@ pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
 
 /// The `cpass` attribute's `add declName stx kind` (`initFn._lam_0`, over the attribute's name):
 /// no arguments, a global attribute on a `meta` declaration, then `addPass declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_cpass_lam_0(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -191,6 +231,11 @@ pub fn init_fn_cpass_lam_0(
 
 /// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
 /// (`initFn._lam_1`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Passes.3159741348._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_cpass_lam_1(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,

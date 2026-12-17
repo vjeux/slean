@@ -23,12 +23,14 @@ use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
 /// `CasesTypes.insert s declName eager`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CasesTypes.insert", boxed)]
 pub fn cases_types_insert(s: CasesTypes, decl_name: Name, eager: bool) -> CasesTypes {
     let map = PersistentHashMap::<Name, Boxed<bool>>::from_obj(s.cases_map().clone());
     CasesTypes::mk(map.insert(decl_name, Boxed::new(eager)).into_obj())
 }
 
 /// `SymbolPriorities.insert s declName prio`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.insert")]
 pub fn symbol_priorities_insert(
     s: SymbolPriorities,
     decl_name: Name,
@@ -45,6 +47,7 @@ fn name_set_insert(s: &Obj, n: &Name) -> Obj {
 }
 
 /// `ExtensionState.addEntry s e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.ExtensionState.addEntry")]
 pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState {
     match e.view() {
         EntryView::Cases { decl_name, eager } => {
@@ -91,6 +94,7 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
 }
 
 /// `throwNotMarkedWithGrindAttribute declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.throwNotMarkedWithGrindAttribute", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name) -> Res<Obj> {
     let msg = m!(
         "`",
@@ -130,6 +134,7 @@ fn empty_extension_state() -> ExtensionState {
 
 /// `mkExtension`'s `exportEntry?` (`_lam_0`): an annotation on a private declaration only in the
 /// private part of the `.olean`, others uniformly.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_0", boxed)]
 pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     use lean_types::lean::meta::tactic::grind::extension::{
@@ -168,6 +173,7 @@ pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
 }
 
 /// `mkExtension`'s `finalizeImport` (`_lam_1`): `id`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_1", boxed)]
 pub fn mk_extension_lam_1(s: &Obj) -> Obj {
     s.clone()
 }
@@ -175,6 +181,7 @@ pub fn mk_extension_lam_1(s: &Obj) -> Obj {
 /// `mkExtension name`: the `[grind]` extension registered as a simple scoped environment
 /// extension over `ExtensionState.addEntry` from the empty state, annotations on private
 /// declarations exported privately.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension", io, boxed)]
 pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
     // v4.37's descriptor has `importGlobals`, built as the compiled `mkExtension` builds its default
     // (`addImportedGlobals (pure initial) (fun _ a => pure a) addImportedEntry`): closures over

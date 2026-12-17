@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_async_branch_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAsyncBranch_beq___boxed" / 2;
 }
 /// `Lean.instBEqAsyncBranch`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqAsyncBranch")]
 pub fn lean_inst_beq_async_branch() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_async_branch_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_constant_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstantKind_beq___boxed" / 2;
 }
 /// `Lean.instBEqConstantKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqConstantKind")]
 pub fn lean_inst_beq_constant_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_kind_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_constant_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprConstantKind_repr___boxed" / 2;
 }
 /// `Lean.instReprConstantKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprConstantKind")]
 pub fn lean_inst_repr_constant_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_constant_kind_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_environment_inst_beq_visibility_closure() -> lean_obj::closure::Closure = "l_Lean_Environment_instBEqVisibility_beq___boxed" / 2;
 }
 /// `Lean.Environment.instBEqVisibility`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Environment.instBEqVisibility")]
 pub fn lean_environment_inst_beq_visibility() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::Visibility>>>::mk(
         lean_obj::Value::into_obj(lean_environment_inst_beq_visibility_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_inst_ord_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instOrdOLeanLevel_ord___boxed" / 2;
 }
 /// `Lean.instOrdOLeanLevel`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instOrdOLeanLevel")]
 pub fn lean_inst_ord_olean_level() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
         lean_obj::Value::into_obj(lean_inst_ord_olean_level_closure()))
@@ -58,11 +63,16 @@ lean_obj::import! {
     pap fn lean_inst_repr_olean_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprOLeanLevel_repr___boxed" / 2;
 }
 /// `Lean.instReprOLeanLevel`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprOLeanLevel")]
 pub fn lean_inst_repr_olean_level() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq",
+    boxed
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
         a: &lean_types::lean::environment::RealizeConstKey, b: &lean_types::lean::environment::RealizeConstKey) -> bool {
     BEq::beq(a, b)
@@ -72,11 +82,16 @@ lean_obj::import! {
     pap fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey_beq___boxed" / 2;
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey")]
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key() -> lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> {
     <lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::BEqApi<lean_types::lean::environment::RealizeConstKey>>::mk(
         lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_closure()))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash",
+    boxed
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash(
         x: &lean_types::lean::environment::RealizeConstKey) -> u64 {
     Hashable::hash(x)
@@ -86,12 +101,16 @@ lean_obj::import! {
     pap fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey_hash___boxed" / 1;
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey`: the closure over its one method.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey")]
 pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key() -> lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::HashableApi<lean_types::lean::environment::RealizeConstKey>>::mk(
         lean_obj::Value::into_obj(
         _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure()))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstResult`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33"
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2375967707_hyg_ctx_hyg_33() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -106,6 +125,9 @@ pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2
         "RealizeConstResult"))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstKey`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53"
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2952203382_hyg_ctx_hyg_53() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -120,6 +142,7 @@ pub fn _private_lean_environment_0_lean_environment_inst_impl_lean_environment_2
         "RealizeConstKey"))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstKey`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey")]
 pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const_key() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -134,6 +157,9 @@ pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const
         "RealizeConstKey"))
 }
 /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.Environment.RealizeConstResult`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult"
+)]
 pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const_result() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -148,6 +174,9 @@ pub fn _private_lean_environment_0_lean_environment_inst_type_name_realize_const
         "RealizeConstResult"))
 }
 /// `_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.AsyncConsts`.
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23"
+)]
 pub fn _private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -160,6 +189,7 @@ pub fn _private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hy
         0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("AsyncConsts"))
 }
 /// `_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts`: `deriving TypeName`'s name of `_private.Lean.Environment.0.Lean.AsyncConsts`.
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts")]
 pub fn _private_lean_environment_0_lean_inst_type_name_async_consts() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -172,46 +202,54 @@ pub fn _private_lean_environment_0_lean_inst_type_name_async_consts() -> lean_ty
         0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("AsyncConsts"))
 }
 /// `Lean.instInhabitedEnvExtension`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnvExtension", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_env_extension() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedEnvExtension.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnvExtension.default", erased = [0])]
 pub fn lean_inst_inhabited_env_extension_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedEnvExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnvExtension.default._redArg._lam_0", world, boxed)]
 pub fn lean_inst_inhabited_env_extension_default_red_arg_lam_0() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.instInhabitedOLeanEntries`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedOLeanEntries", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_olean_entries<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone(), x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.instInhabitedOLeanEntries.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedOLeanEntries.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_olean_entries_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone(), x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.instInhabitedVisibilityMap.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedVisibilityMap.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_visibility_map_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone()], 0).finish();
     x_3
 }
 /// `_private.Lean.Environment.0.Lean.instInhabitedVisibilityMap`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instInhabitedVisibilityMap", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn _private_lean_environment_0_lean_inst_inhabited_visibility_map<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_2.clone()], 0).finish();
     x_3
 }
 /// `Lean.OLeanLevel.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.OLeanLevel.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_olean_level_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -225,6 +263,7 @@ pub fn lean_olean_level_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") }
 }
 /// `Lean.instDecidableEqOLeanLevel`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instDecidableEqOLeanLevel", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::environment::OLeanLevel", x1 = "lean_types::lean::environment::OLeanLevel"))]
 pub fn lean_inst_decidable_eq_olean_level<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -242,6 +281,7 @@ pub fn lean_inst_decidable_eq_olean_level<A1: lean_types::BoxedScalar, A2: lean_
     (x_7) != 0
 }
 /// `Lean.instInhabitedEnvExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedEnvExtension.default._redArg", world, boxed)]
 pub fn lean_inst_inhabited_env_extension_default_red_arg() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1.get().clone();
     x_2

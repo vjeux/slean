@@ -93,12 +93,18 @@ fn set_closure_meta(m: &mut CoreM<'_>, decl: &Decl) -> Res<()> {
 }
 
 /// `Lean.IR.setClosureMeta` (private), the exported form.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta",
+    boxed,
+    types(ret = "()")
+)]
 pub fn set_closure_meta_entry(m: &mut CoreM<'_>, decl: Decl) -> Res<Obj> {
     set_closure_meta(m, &decl)?;
     Ok(Obj::boxed(0))
 }
 
 /// `Lean.IR.inferMeta`: the `meta` declarations among `decls` and their closures.
+#[lean_obj::lean_export("Lean.IR.inferMeta", boxed, types(ret = "()"))]
 pub fn infer_meta(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<Obj> {
     if !crate::env::environment::header(&m.env()).is_module() {
         return Ok(Obj::boxed(0));
@@ -122,6 +128,10 @@ pub fn infer_meta(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<Obj> {
 }
 
 /// `Lean.IR.evalCheckMeta` (private, `@[export lean_eval_check_meta]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta",
+    symbol = "lean_eval_check_meta"
+)]
 pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString, Obj> {
     if get_ir_phases(env, decl_name.clone()) == IRPhases::Runtime {
         return Except::error(LString::new(&format!(
@@ -134,6 +144,12 @@ pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString,
 
 /// `builtin_initialize registerTraceClass `compiler.ir.inferMeta`: its `initFn` (`ref :=
 /// decl_name%`, the `initFn`'s own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601923._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::compiler_ir::hygienic_private_name(
         &["Lean", "Compiler", "IR", "Meta"],

@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.3237160090._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_3237160090() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.tactic", false)],
@@ -21,6 +27,12 @@ pub fn init_fn_trace_basic_3237160090() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.778036212._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_778036212() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.tactic.backtrack", false)],
@@ -34,6 +46,12 @@ pub fn init_fn_trace_basic_778036212() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Induction.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.1722949572._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_induction_1722949572() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.cases", false), ("Elab.induction", false)],
@@ -47,6 +65,12 @@ pub fn init_fn_trace_induction_1722949572() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Monotonicity.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.initFn._@.Lean.Elab.Tactic.Monotonicity.67824763._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_monotonicity_67824763() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.Tactic.monotonicity", false)],
@@ -60,6 +84,12 @@ pub fn init_fn_trace_monotonicity_67824763() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/NormCast.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_norm_cast_1508164376() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Tactic.norm_cast", false)],
@@ -73,6 +103,12 @@ pub fn init_fn_trace_norm_cast_1508164376() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Omega/Core.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Omega.Core.0.Lean.Elab.Tactic.Omega.initFn._@.Lean.Elab.Tactic.Omega.Core.3193685152._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("omega", false)],
@@ -95,6 +131,11 @@ pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
     range = "150:0-157:94",
     selection = "156:19-156:33"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.661363189._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -115,12 +156,22 @@ pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
 }
 
 /// `noFallbackAttr`'s `validate := fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._lam_0._@.Lean.Elab.Tactic.Basic.661363189._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_no_fallback_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
 /// `src/Lean/Elab/Tactic/Omega/Frontend.lean`'s `builtin_initialize bitvec_to_nat : SimpExtension
 /// ← registerSimpAttr `bitvec_to_nat "…"`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.initFn._@.Lean.Elab.Tactic.Omega.Frontend.4145254065._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_bitvec_to_nat() -> Result<Obj, IoError> {
     let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
     crate::simp::attr::exports::register_simp_attr(
@@ -152,6 +203,11 @@ lean_obj::import! {
     doc,
     range = "136:0-148:102",
     selection = "147:26-147:45"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.1336121563._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_tactic_elab_attribute() -> Result<Obj, IoError> {
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();

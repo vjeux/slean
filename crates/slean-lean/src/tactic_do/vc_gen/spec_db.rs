@@ -192,6 +192,7 @@ pub fn add_simp_specs(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.addSimpSpecs", boxed)]
     pub fn add_simp_specs(
         m: &mut MetaM<'_>,
         database: VCGenSpecAttrSpecTheorems,
@@ -202,10 +203,12 @@ pub mod exports {
     }
     use lean_types::{Boxed, Option as LOption, Prod};
 
+    #[lean_obj::lean_export("Lean.Meta.Sym.Pattern.shareCommon", boxed)]
     pub fn pattern_share_common(s: &mut SymM<'_>, p: Pattern) -> MetaResult<Pattern> {
         super::pattern_share_common(s, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.instantiate", boxed)]
     pub fn spec_theorem_instantiate(
         m: &mut MetaM<'_>,
         spec_thm: VCGenSpecAttrSpecTheorem,
@@ -226,10 +229,12 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.global?")]
     pub fn spec_theorem_global_q(spec_thm: VCGenSpecAttrSpecTheorem) -> LOption<Name> {
         LOption::from_option(super::spec_theorem_global_q(&spec_thm))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.findSpecs", boxed)]
     pub fn spec_theorems_find_specs(
         s: &mut SymM<'_>,
         database: &VCGenSpecAttrSpecTheorems,

@@ -128,6 +128,7 @@ fn collect(m: &mut CoreM<'_>, s: &mut State, decls: &LArray<Decl>) {
 
 /// `Lean.IR.updateSorryDep`: each declaration's `sorryDep?` (unchanged declarations stay the same
 /// objects).
+#[lean_obj::lean_export("Lean.IR.updateSorryDep", boxed)]
 pub fn update_sorry_dep(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     let mut s = State::default();
     collect(m, &mut s, &decls);

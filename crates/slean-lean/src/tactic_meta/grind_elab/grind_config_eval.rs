@@ -26,31 +26,61 @@ fn eval(m: &mut TermM<'_>, inst: &Obj, c: Obj) -> Result<Obj, Exception> {
 
 /// `elabGrindConfig`'s `evalConfig` (its compiled form is `evalExprWithElab`'s specialization at
 /// `Grind.Config`).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.Tactic.elabGrindConfig.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_grind_config(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_CONFIG.get(), c)
 }
 
 /// `elabGrindConfigInteractive`'s `evalConfig` (`_redArg._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.elabGrindConfigInteractive._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_grind_config_interactive(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_CONFIG_INTERACTIVE.get(), c)
 }
 
 /// `elabCutsatConfig`'s `evalConfig` (`_redArg._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.elabCutsatConfig._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_cutsat_config(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_CUTSAT_CONFIG.get(), c)
 }
 
 /// `elabLinarithConfig`'s `evalConfig` (`_redArg._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.elabLinarithConfig._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_linarith_config(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_LINARITH_CONFIG.get(), c)
 }
 
 /// `elabOrderConfig`'s `evalConfig` (`_redArg._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.elabOrderConfig._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_order_config(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_ORDER_CONFIG.get(), c)
 }
 
 /// `elabGrobnerConfig`'s `evalConfig` (`_redArg._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.elabGrobnerConfig._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn eval_grobner_config(m: &mut TermM<'_>, c: Obj) -> Result<Obj, Exception> {
     eval(m, INST_GROBNER_CONFIG.get(), c)
 }

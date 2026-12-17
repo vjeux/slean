@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_message_severity_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqMessageSeverity_beq___boxed" / 2;
 }
 /// `Lean.instBEqMessageSeverity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqMessageSeverity")]
 pub fn lean_inst_beq_message_severity() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_message_severity_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_message_severity_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonMessageSeverity_fromJson" / 1;
 }
 /// `Lean.instFromJsonMessageSeverity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonMessageSeverity")]
 pub fn lean_inst_from_json_message_severity() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_message_severity_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_inst_to_json_message_severity_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonMessageSeverity_toJson___boxed" / 1;
 }
 /// `Lean.instToJsonMessageSeverity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonMessageSeverity")]
 pub fn lean_inst_to_json_message_severity() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_message_severity_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_inst_from_json_serial_message_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonSerialMessage_fromJson" / 1;
 }
 /// `Lean.instFromJsonSerialMessage`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instFromJsonSerialMessage")]
 pub fn lean_inst_from_json_serial_message() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::SerialMessage> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::SerialMessage> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::message::SerialMessage>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_serial_message_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_inst_to_json_serial_message_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonSerialMessage_toJson" / 1;
 }
 /// `Lean.instToJsonSerialMessage`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instToJsonSerialMessage")]
 pub fn lean_inst_to_json_serial_message() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::SerialMessage> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::SerialMessage> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::message::SerialMessage>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_serial_message_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_trace_result_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqTraceResult_beq___boxed" / 2;
 }
 /// `Lean.instBEqTraceResult`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqTraceResult")]
 pub fn lean_inst_beq_trace_result() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::message::TraceResult>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_trace_result_closure()))
@@ -67,11 +73,13 @@ lean_obj::import! {
     pap fn lean_inst_repr_trace_result_closure() -> lean_obj::closure::Closure = "l_Lean_instReprTraceResult_repr___boxed" / 2;
 }
 /// `Lean.instReprTraceResult`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprTraceResult")]
 pub fn lean_inst_repr_trace_result() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::message::TraceResult>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::message::TraceResult>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::message::TraceResult>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_trace_result_closure()))
 }
 /// `Lean.instInhabitedBaseMessage`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedBaseMessage", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -84,6 +92,7 @@ pub fn lean_inst_inhabited_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_ob
     x_3
 }
 /// `Lean.instInhabitedBaseMessage.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedBaseMessage.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_base_message_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -96,6 +105,7 @@ pub fn lean_inst_inhabited_base_message_default<A2: lean_obj::Value>(x_2: A2) ->
     x_3
 }
 /// `Lean.instFromJsonBaseMessage`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instFromJsonBaseMessage", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>"))]
 pub fn lean_inst_from_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_instfromjsonbasemessage_fromjson_2(lean_obj::Obj::boxed(
@@ -103,6 +113,7 @@ pub fn lean_inst_from_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_ob
     x_3
 }
 /// `Lean.instToJsonBaseMessage`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instToJsonBaseMessage", erased = [0], red_arg(x1), types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
 pub fn lean_inst_to_json_base_message<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_insttojsonbasemessage_tojson_2(lean_obj::Obj::boxed(0),

@@ -52,6 +52,11 @@ fn list_to_array(l: Obj) -> LArray<Obj> {
 /// PostponedCompileDecls (NameMap PostponedCompileDecls) ← registerSimplePersistentEnvExtension
 /// {…}`: its `initFn` (`name := decl_name%`, `asyncMode := .sync`, the replay over
 /// `SimplePersistentEnvExtension.replayOfFilter`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::env_extension::{
@@ -85,6 +90,9 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
 }
 
 /// `addEntryFn s e := e.declNames.foldl (·.insert · e) s` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_0(s: Obj, e: Obj) -> Obj {
     let names = PostponedCompileDecls::cast_ref(&e).decl_names().clone();
     names.iter().fold(s, |s, n| {
@@ -93,23 +101,38 @@ pub fn init_fn_lam_0(s: Obj, e: Obj) -> Obj {
 }
 
 /// `addImportedFn _ := {}` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_1(_imported: &Obj) -> Obj {
     lean_containers::tree_map::raw::empty()
 }
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_2(es: Obj) -> Obj {
     list_to_array(es).into_obj()
 }
 
 /// `exportEntriesFnEx? _ _ es := { exported := #[], server := #[], «private» := es.toArray }`
 /// (`initFn._lam_3`: `leanir` imports the target module privately).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_3(_env: &Obj, _s: &Obj, es: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     OLeanEntries::<LArray<Obj>>::mk(LArray::new(), LArray::new(), list_to_array(es)).into_obj()
 }
 
 /// The replay's filter `fun s e => !e.declNames.any s.contains` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._lam_4._@.Lean.Compiler.LCNF.Main.842986268._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_4(s: &Obj, e: &Obj) -> u8 {
     let names = PostponedCompileDecls::cast_ref(e).decl_names();
     u8::from(
@@ -120,6 +143,12 @@ pub fn init_fn_lam_4(s: &Obj, e: &Obj) -> u8 {
 }
 
 /// `builtin_initialize compileDeclsRef.set main`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Main.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Main.1576105425._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_compile_decls_ref() -> Result<Obj, IoError> {
     let r = lean_obj::monad::LeanRef::<Obj>::new(COMPILE_DECLS_REF.get().clone())
         .expect("compileDeclsRef: an IO.Ref");

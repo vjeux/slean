@@ -458,6 +458,7 @@ pub mod exports {
         LOption::from_option(r.map(|(a, b)| Prod::new(a, b)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpStateful", boxed)]
     pub fn m_specialize_imp_stateful(
         t: &mut TacticM<'_>,
         p: Expr,
@@ -470,6 +471,7 @@ pub mod exports {
         Ok(opt(super::m_specialize_imp_stateful(t, &p, &qr, &arg)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpPure", boxed)]
     pub fn m_specialize_imp_pure(
         t: &mut TacticM<'_>,
         p: Expr,
@@ -482,6 +484,7 @@ pub mod exports {
         Ok(opt(super::m_specialize_imp_pure(t, &p, &qr, &arg)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mSpecializeForall", boxed)]
     pub fn m_specialize_forall(
         t: &mut TacticM<'_>,
         p: Expr,
@@ -499,6 +502,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMSpecialize",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Specialize.lean:87"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMSpecialize", boxed)]
     pub fn elab_m_specialize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_specialize(t, &stx)
@@ -509,6 +513,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMspecializePure",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Specialize.lean:131"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMspecializePure", boxed)]
     pub fn elab_mspecialize_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_mspecialize_pure(t, &stx)

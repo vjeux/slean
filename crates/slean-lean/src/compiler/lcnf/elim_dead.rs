@@ -222,6 +222,7 @@ impl ElimDead {
 }
 
 /// `Lean.Compiler.LCNF.Decl.elimDeadVars`: each code value with a fresh used set.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.elimDeadVars", boxed, repr(x0 = u8))]
 pub fn decl_elim_dead_vars(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
@@ -248,6 +249,7 @@ pub mod entries {
     }
 
     /// `collectLocalDeclsArg s arg`: a variable argument is used; types and erased ones are not.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectLocalDeclsArg", boxed, red_arg(x1, x2), repr(x0 = u8))]
     pub fn collect_local_decls_arg(_pu: Purity, s: TreeSet<FVarId>, arg: Arg) -> TreeSet<FVarId> {
         match arg.view() {
             ArgView::Fvar { fvar_id } => s.insert(fvar_cmp, fvar_id.clone()),
@@ -256,6 +258,7 @@ pub mod entries {
     }
 
     /// `collectLocalDeclsArgs s args`: the arguments in order.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectLocalDeclsArgs", boxed, repr(x0 = u8))]
     pub fn collect_local_decls_args(
         pu: Purity,
         s: TreeSet<FVarId>,
@@ -267,6 +270,7 @@ pub mod entries {
 
     /// `collectLocalDeclsLetValue s e`: the variables `e` reads, a head variable before its
     /// arguments.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectLocalDeclsLetValue", boxed, repr(x0 = u8))]
     pub fn collect_local_decls_let_value(
         pu: Purity,
         s: TreeSet<FVarId>,
@@ -293,6 +297,7 @@ pub mod entries {
     }
 
     /// `LetValue.safeToElim`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.LetValue.safeToElim", boxed, repr(x0 = u8))]
     pub fn let_value_safe_to_elim(pu: Purity, v: &LetValue) -> bool {
         super::safe_to_elim(pu, v)
     }
@@ -317,6 +322,7 @@ pub mod entries {
     }
 
     /// `collectArgM arg`: `modify (collectLocalDeclsArg · arg)`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectArgM", boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn collect_arg_m(
         m: &mut lean_types::monad::ElimDeadM<'_>,
         pu: Purity,
@@ -327,6 +333,7 @@ pub mod entries {
     }
 
     /// `collectLetValueM e`: `modify (collectLocalDeclsLetValue · e)`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectLetValueM", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn collect_let_value_m(
         m: &mut lean_types::monad::ElimDeadM<'_>,
         pu: Purity,
@@ -338,12 +345,14 @@ pub mod entries {
     }
 
     /// `collectFVarM fvarId`: `modify (·.insert fvarId)`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.collectFVarM", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn collect_fvar_m(m: &mut lean_types::monad::ElimDeadM<'_>, fvar_id: FVarId) -> Res<()> {
         m.state().update(|s| s.insert(fvar_cmp, fvar_id));
         Ok(())
     }
 
     /// `visitFunDecl funDecl`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.visitFunDecl", boxed, repr(x0 = u8))]
     pub fn visit_fun_decl(
         m: &mut lean_types::monad::ElimDeadM<'_>,
         pu: Purity,
@@ -353,6 +362,7 @@ pub mod entries {
     }
 
     /// `Code.elimDead code`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.Code.elimDead", boxed, repr(x0 = u8))]
     pub fn code_elim_dead(
         m: &mut lean_types::monad::ElimDeadM<'_>,
         pu: Purity,

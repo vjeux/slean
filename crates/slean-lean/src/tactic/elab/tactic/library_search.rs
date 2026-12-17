@@ -368,6 +368,7 @@ pub mod exports {
         range = "64:0-76:29",
         selection = "64:4-64:18"
     )]
+    #[lean_obj::lean_export("Lean.Elab.LibrarySearch.elabExact?Term", boxed)]
     pub fn elab_exact_q_term(
         t: &mut lean_types::monad::TermM<'_>,
         stx: Syntax,
@@ -384,6 +385,7 @@ pub mod exports {
         range = "51:0-54:33",
         selection = "51:4-51:13"
     )]
+    #[lean_obj::lean_export("Lean.Elab.LibrarySearch.evalExact", boxed)]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_exact(t, &stx)
@@ -396,6 +398,7 @@ pub mod exports {
         range = "58:0-61:34",
         selection = "58:4-58:13"
     )]
+    #[lean_obj::lean_export("Lean.Elab.LibrarySearch.evalApply", boxed)]
     pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_apply(t, &stx)
@@ -411,7 +414,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig "_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig")] pub c_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig "_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig" = {
         let v2041_x_1 = boxed(0);
         let v2048_x_1 = s("LibrarySearchConfig");
         let v2048_x_2 = s("Tactic");

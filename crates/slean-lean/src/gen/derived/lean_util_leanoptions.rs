@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_lean_option_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOption_repr___boxed" / 2;
 }
 /// `Lean.instReprLeanOption`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprLeanOption")]
 pub fn lean_inst_repr_lean_option() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOption> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOption>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_lean_option_closure()))
@@ -22,20 +23,24 @@ lean_obj::import! {
     pap fn lean_inst_repr_lean_option_value_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOptionValue_repr___boxed" / 2;
 }
 /// `Lean.instReprLeanOptionValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprLeanOptionValue")]
 pub fn lean_inst_repr_lean_option_value() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptionValue> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOptionValue>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_lean_option_value_closure()))
 }
 /// `Lean.instInhabitedLeanOptions.default`.
+#[lean_obj::lean_export("Lean.instInhabitedLeanOptions.default")]
 pub fn lean_inst_inhabited_lean_options_default() -> lean_types::lean::util::lean_options::LeanOptions {
     <lean_types::lean::util::lean_options::LeanOptions as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedLeanOptions`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedLeanOptions")]
 pub fn lean_inst_inhabited_lean_options() -> lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::lean_options::LeanOptions>>::mk(
         <lean_types::lean::util::lean_options::LeanOptions as Inhabited>::default_value())
 }
 /// `Lean.instReprLeanOptions.repr`.
+#[lean_obj::lean_export("Lean.instReprLeanOptions.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn lean_inst_repr_lean_options_repr(x: &lean_types::lean::util::lean_options::LeanOptions,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -45,11 +50,16 @@ lean_obj::import! {
     pap fn lean_inst_repr_lean_options_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLeanOptions_repr___boxed" / 2;
 }
 /// `Lean.instReprLeanOptions`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprLeanOptions")]
 pub fn lean_inst_repr_lean_options() -> lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptions> {
     <lean_types::init::data::repr::Repr<lean_types::lean::util::lean_options::LeanOptions> as lean_types::init::data::repr::ReprApi<lean_types::lean::util::lean_options::LeanOptions>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_lean_options_closure()))
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_1._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_inst_repr_lean_options_repr_spec_1_spec_1_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -90,6 +100,11 @@ pub fn prod_repr_at_list_repr_at_lean_inst_repr_lean_options_repr_spec_1_spec_1_
         x_24) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DTreeMap.Internal.Impl.foldrM._at_.Lean.instReprLeanOptions.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.foldrM._at_.Lean.instReprLeanOptions.repr.spec_0",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn std_dtree_map_internal_impl_foldr_m_at_lean_inst_repr_lean_options_repr_spec_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -106,6 +121,10 @@ pub fn std_dtree_map_internal_impl_foldr_m_at_lean_inst_repr_lean_options_repr_s
         x_9.clone(), &x_5); x_10 } 1 => {  x_1 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_2.spec_4.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_2.spec_4.spec_6",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_lean_options_repr_spec_1_spec_2_spec_4_spec_6<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -156,6 +175,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_1.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprLeanOptions.repr.spec_1.spec_1.spec_2.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_inst_repr_lean_options_repr_spec_1_spec_1_spec_2_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

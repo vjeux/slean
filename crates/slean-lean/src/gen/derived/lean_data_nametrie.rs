@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_name_part_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqNamePart_beq___boxed" / 2;
 }
 /// `Lean.instBEqNamePart`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqNamePart")]
 pub fn lean_inst_beq_name_part() -> lean_types::init::prelude::BEq<lean_types::lean::data::name_trie::NamePart> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::name_trie::NamePart> as lean_types::init::prelude::BEqApi<lean_types::lean::data::name_trie::NamePart>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_name_part_closure()))

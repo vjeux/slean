@@ -96,6 +96,7 @@ pub mod entries {
     use super::*;
 
     /// `getOtherDeclBaseType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclBaseType", boxed)]
     pub fn get_other_decl_base_type(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -104,6 +105,7 @@ pub mod entries {
         super::get_other_decl_base_type(m, &decl_name, us)
     }
     /// `getOtherDeclType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclType", boxed)]
     pub fn get_other_decl_type(
         m: &mut CompilerM<'_>,
         decl_name: Name,
@@ -205,6 +207,11 @@ fn cache_insert(m: &mut CoreM<'_>, ext: Obj, k: Name, v: Expr) -> Result<(), Exc
 
 /// `builtin_initialize baseTypeExt : CacheExtension Name Expr ← CacheExtension.register`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.BaseTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.BaseTypes.124699504._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<
     lean_types::lean::compiler::lcnf::compiler_m::CacheExtension<Obj, Obj>,
     lean_types::init::system::io_error::Error,

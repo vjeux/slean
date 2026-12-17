@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedEqnsExtState.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedEqnsExtState.default")]
 pub fn lean_meta_inst_inhabited_eqns_ext_state_default() -> lean_types::lean::meta::eqns::EqnsExtState {
     <lean_types::lean::meta::eqns::EqnsExtState as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedEqnsExtState`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedEqnsExtState")]
 pub fn lean_meta_inst_inhabited_eqns_ext_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::eqns::EqnsExtState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::eqns::EqnsExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::eqns::EqnsExtState>>::mk(
         <lean_types::lean::meta::eqns::EqnsExtState as Inhabited>::default_value())

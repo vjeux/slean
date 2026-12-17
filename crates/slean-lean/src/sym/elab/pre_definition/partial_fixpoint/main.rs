@@ -67,6 +67,10 @@ pub fn mk_mono_pprod(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkMonoPProd hmono₁ hmono₂`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.mkMonoPProd",
+    boxed
+)]
 pub fn entry_mk_mono_pprod(
     m: &mut MetaM<'_>,
     h1: lean_types::Prod<Expr, Expr>,
@@ -136,6 +140,10 @@ pub fn replace_rec_apps(
 }
 
 /// `replaceRecApps recFnNames fixedParamPerms f e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps",
+    boxed
+)]
 pub fn entry_replace_rec_apps(
     m: &mut MetaM<'_>,
     rec_fn_names: LArray<Name>,
@@ -149,6 +157,7 @@ pub fn entry_replace_rec_apps(
 /// `unReplaceRecApps preDefs fixedParamPerms fixedArgs F k`: for error messages, `F`'s body
 /// (`F : fun f => e`, `f` the packed function) with `f` replaced by the user's functions, added
 /// as axioms for the time being, and `k` on it.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.unReplaceRecApps", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn un_replace_rec_apps(
     m: &mut MetaM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,

@@ -933,6 +933,7 @@ fn arg_to_let_value(a: &Arg) -> LetValue {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toMono`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.toMono", boxed)]
 pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut s = ToMono {
         type_params: FxHashSet::default(),
@@ -956,6 +957,11 @@ pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `toMono.run`, `(·.mapM (·.toMono))` (`toMono._lam_0`): each declaration brought to the mono
 /// phase.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.toMono._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn to_mono_lam_0(m: &mut CompilerM<'_>, decls: lean_obj::Obj) -> Res<lean_obj::Obj> {
     use lean_obj::Value;
     let decls = LArray::<Decl>::from_obj(decls);
@@ -972,6 +978,7 @@ lean_obj::import! {
 }
 
 /// `toMono : Pass`: from the base phase to the mono phase, always checked after.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toMono")]
 pub fn to_mono() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

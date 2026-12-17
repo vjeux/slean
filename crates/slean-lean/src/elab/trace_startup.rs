@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/App.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.86049619._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_app_86049619() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -27,6 +33,12 @@ pub fn init_fn_trace_app_86049619() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Binders.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Binders.0.Lean.Elab.Term.initFn._@.Lean.Elab.Binders.415587511._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_binders_415587511() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -44,6 +56,12 @@ pub fn init_fn_trace_binders_415587511() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/BuiltinEvalCommand.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.initFn._@.Lean.Elab.BuiltinEvalCommand.1487900547._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_builtin_eval_command_1487900547() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.eval", false)],
@@ -57,6 +75,12 @@ pub fn init_fn_trace_builtin_eval_command_1487900547() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/ConfigEval/Util.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Util.1975219684._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_util_1975219684() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.ConfigEval", false)],
@@ -70,6 +94,12 @@ pub fn init_fn_trace_util_1975219684() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Declaration.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.initFn._@.Lean.Elab.Declaration.2472336260._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_declaration_2472336260() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.axiom", false)],
@@ -83,6 +113,12 @@ pub fn init_fn_trace_declaration_2472336260() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/DefView.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DefView.0.Lean.Elab.Command.initFn._@.Lean.Elab.DefView.1745620379._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_def_view_1745620379() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition", false)],
@@ -96,6 +132,12 @@ pub fn init_fn_trace_def_view_1745620379() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/DefView.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DefView.0.Lean.Elab.Command.initFn._@.Lean.Elab.DefView.2390142386._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_def_view_2390142386() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.instance.mkInstanceName", false)],
@@ -109,6 +151,12 @@ pub fn init_fn_trace_def_view_2390142386() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Extra.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.initFn._@.Lean.Elab.Extra.2859506122._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_extra_2859506122() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.binop", false), ("Elab.binrel", false)],
@@ -122,6 +170,12 @@ pub fn init_fn_trace_extra_2859506122() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Match.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.initFn._@.Lean.Elab.Match.2183939381._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_match_2183939381() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.match", false)],
@@ -135,6 +189,12 @@ pub fn init_fn_trace_match_2183939381() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/Main.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.Main.3839929778._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_main_3839929778() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -151,6 +211,12 @@ pub fn init_fn_trace_main_3839929778() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/Structural/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Basic.0.initFn._@.Lean.Elab.PreDefinition.Structural.Basic.2093547783._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_2093547783() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition.structural", false)],
@@ -164,6 +230,12 @@ pub fn init_fn_trace_basic_2093547783() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/PreDefinition/WF/Main.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Main.0.Lean.Elab.initFn._@.Lean.Elab.PreDefinition.WF.Main.1197449596._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_main_1197449596() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.definition.wf", false)],
@@ -177,6 +249,12 @@ pub fn init_fn_trace_main_1197449596() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Quotation.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.576365152._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_quotation_576365152() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -195,6 +273,12 @@ pub fn init_fn_trace_quotation_576365152() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/StructInst.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.initFn._@.Lean.Elab.StructInst.3342835160._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_struct_inst_3342835160() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -211,6 +295,12 @@ pub fn init_fn_trace_struct_inst_3342835160() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Syntax.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.initFn._@.Lean.Elab.Syntax.2578068214._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_syntax_2578068214() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.defaultInstance", false)],
@@ -224,6 +314,12 @@ pub fn init_fn_trace_syntax_2578068214() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/SyntheticMVars.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.initFn._@.Lean.Elab.SyntheticMVars.1767111920._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_synthetic_m_vars_1767111920() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.resume", false)],
@@ -237,6 +333,12 @@ pub fn init_fn_trace_synthetic_m_vars_1767111920() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Term.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.2544510742._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_term_2544510742() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -255,6 +357,12 @@ pub fn init_fn_trace_term_2544510742() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Term.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.3314678858._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_term_3314678858() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.implicitForall", false)],
@@ -268,6 +376,12 @@ pub fn init_fn_trace_term_3314678858() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Term/TermElabM.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.803622605._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_term_elab_m_803622605() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.letrec", false)],
@@ -281,6 +395,12 @@ pub fn init_fn_trace_term_elab_m_803622605() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Util.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.2034298159._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_util_2034298159() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -335,6 +455,11 @@ pub fn register_tag_attribute(
     range = "23:0-29:147",
     selection = "28:19-28:46"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.3067922437._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_elab_without_expected_type_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
         "elab_without_expected_type",
@@ -345,6 +470,11 @@ pub fn init_fn_elab_without_expected_type_attr() -> Result<Obj, IoError> {
 }
 
 /// `elabWithoutExpectedTypeAttr`'s `validate := fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._lam_0._@.Lean.Elab.App.3067922437._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_elab_without_expected_type_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj {
     validate_unit()
 }
@@ -360,6 +490,11 @@ pub fn init_fn_elab_without_expected_type_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s
     range = "30:0-40:88",
     selection = "37:19-37:34"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.725559045._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_incremental_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
         "incremental",
@@ -370,18 +505,33 @@ pub fn init_fn_incremental_attr() -> Result<Obj, IoError> {
 }
 
 /// `incrementalAttr`'s `validate := fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.Term.725559045._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_incremental_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj {
     validate_unit()
 }
 
 /// `src/Lean/Elab/Term.lean`'s `builtin_initialize builtinIncrementalElabs : IO.Ref NameSet ←
 /// IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.428335796._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_incremental_elabs() -> Result<Obj, IoError> {
     name_set_ref()
 }
 
 /// `src/Lean/Elab/Term/TermElabM.lean`'s `builtin_initialize derivableRef : IO.Ref NameSet ←
 /// IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.1888513512._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_derivable_ref() -> Result<Obj, IoError> {
     name_set_ref()
 }
@@ -403,6 +553,9 @@ lean_obj::import! {
 }
 
 /// `toArrayFn es := es.toArray` (`Lean.Elab.DeprecatedArg`'s `initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2"
+)]
 pub fn deprecated_arg_to_array(es: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::containers::ListApi as _;
@@ -414,6 +567,11 @@ pub fn deprecated_arg_to_array(es: Obj) -> Obj {
 /// registerSimplePersistentEnvExtension { addEntryFn := addDeprecatedArgEntry, addImportedFn :=
 /// mkStateFromImportedEntries addDeprecatedArgEntry {} }`: its `initFn` (the callbacks the paps
 /// the compiled closed terms build, spec 002 FR26; `mkStateFromImportedEntries` slean-env's).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::containers::OptionApi as _;
@@ -468,6 +626,11 @@ lean_obj::import! {
     range = "643:0-654:100",
     selection = "654:19-654:36"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
     crate::elab::term::term_elab_m::mk_term_elab_attribute_unsafe(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
@@ -496,6 +659,11 @@ pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
     range = "140:0-151:91",
     selection = "151:19-151:33"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
     crate::elab::util::mk_macro_attribute_unsafe(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
@@ -510,6 +678,12 @@ pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/EqUnfold.lean`'s `builtin_initialize registerReservedNameAction fun
 /// name => …`: its `initFn`, the action the pap of the exported `_lam_0` (spec 002 FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_eq_unfold_reserved_name_action() -> Result<Obj, IoError> {
     crate::meta::reserved_name_action::register_reserved_name_action(
         lean_obj::Shared::new(lean_obj::Value::into_obj(
@@ -523,6 +697,11 @@ pub fn init_fn_eq_unfold_reserved_name_action() -> Result<Obj, IoError> {
 /// The `eq_unfold` reserved-name action (`initFn._lam_0`): for `p.eq_unfold`, whether `p` (or
 /// its user name, when private) is a safe definition whose unfold equation `getConstUnfoldEqnFor?`
 /// realizes, on the environment with exporting off.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._lam_0._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn eq_unfold_reserved_name_action(
     m: &mut lean_types::monad::CoreM<'_>,
     name: Obj,
@@ -571,6 +750,12 @@ lean_obj::import! {
     lean_src = "Lean/Elab/MutualDef.lean:21",
     doc
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_expose_attr() -> Result<Obj, IoError> {
     mutual_def_attr(
         2791506682,
@@ -591,6 +776,12 @@ pub fn init_fn_expose_attr() -> Result<Obj, IoError> {
     lean_src = "Lean/Elab/MutualDef.lean:37",
     doc
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_no_expose_attr() -> Result<Obj, IoError> {
     mutual_def_attr(
         4023349454,
@@ -602,6 +793,11 @@ pub fn init_fn_no_expose_attr() -> Result<Obj, IoError> {
 
 /// `MutualDef`'s `expose` attribute `initFn`'s doc string (`@[builtin_doc]`, the
 /// `_regBuiltin….docString_1` entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_expose_attr_doc() -> Result<(), IoError> {
     mutual_def_attr_doc(
         2791506682,
@@ -610,6 +806,11 @@ pub fn init_fn_expose_attr_doc() -> Result<(), IoError> {
 }
 
 /// `MutualDef`'s `no_expose` attribute `initFn`'s doc string: as `expose`'s.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_no_expose_attr_doc() -> Result<(), IoError> {
     mutual_def_attr_doc(
         4023349454,
@@ -658,6 +859,11 @@ fn mutual_def_attr(
 }
 
 /// `expose`'s `add` (`initFn._lam_0`): the attribute is only added when declaring a `def`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn expose_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     _decl: &Obj,
@@ -673,6 +879,11 @@ pub fn expose_attr_add(
 }
 
 /// `no_expose`'s `add` (`initFn._lam_0`): as `expose`'s.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn no_expose_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     _decl: &Obj,
@@ -689,6 +900,11 @@ pub fn no_expose_attr_add(
 
 /// The default `erase` (`expose`'s `initFn._lam_1`, `no_expose`'s too): the attribute cannot be
 /// erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mutual_def_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -708,6 +924,11 @@ lean_obj::import! {
 /// registerSimplePersistentEnvExtension { addImportedFn := fun as => as.foldl
 /// Std.HashSet.insertMany {}, addEntryFn := .insert }`: its `initFn`, the callbacks the paps of
 /// the exported lambdas (spec 002 FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
@@ -744,6 +965,9 @@ type AssertExistsSet = lean_types::lean_std::data::hash_set::basic::HashSet<
 >;
 
 /// `assertExistsExt`'s `toArrayFn es := es.toArray` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._lam_0._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2"
+)]
 pub fn assert_exists_ext_lam_0(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     lean_obj::Value::into_obj(lean_obj::LArray::from_iter(
@@ -753,6 +977,10 @@ pub fn assert_exists_ext_lam_0(es: Obj) -> Obj {
 
 /// `assertExistsExt`'s `addImportedFn := fun as => as.foldl Std.HashSet.insertMany {}`
 /// (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._lam_1._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2",
+    boxed
+)]
 pub fn assert_exists_ext_lam_1(entries: &Obj) -> Obj {
     use lean_containers::HashSetExt as _;
     use lean_obj::Value as _;
@@ -766,6 +994,9 @@ pub fn assert_exists_ext_lam_1(entries: &Obj) -> Obj {
 }
 
 /// `assertExistsExt`'s `addEntryFn := .insert` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.AssertExists.0.Lean.Elab.Command.initFn._lam_2._@.Lean.Elab.AssertExists.2003177635._hygCtx._hyg.2"
+)]
 pub fn assert_exists_ext_lam_2(s: Obj, e: Obj) -> Obj {
     use lean_containers::HashSetExt as _;
     AssertExistsSet::from_obj(s)
@@ -793,6 +1024,11 @@ lean_obj::import! {
     range = "41:0-57:3",
     selection = "51:26-51:43"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
     use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
@@ -815,6 +1051,11 @@ pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
 }
 
 /// `precheckAttribute`'s `evalKey`, the `Def` default (`initFn._lam_0`): `evalIdentKey stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_0._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn precheck_attribute_eval_key(
     m: &mut lean_types::monad::CoreM<'_>,
     _builtin: u8,
@@ -828,6 +1069,11 @@ pub fn precheck_attribute_eval_key(
 }
 
 /// `precheckAttribute`'s `onAdded`, the `Def` default (`initFn._lam_1`): `pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._@.Lean.Elab.Quotation.Precheck.4121763900._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn precheck_attribute_on_added(
     _m: &mut lean_types::monad::CoreM<'_>,
     _builtin: u8,

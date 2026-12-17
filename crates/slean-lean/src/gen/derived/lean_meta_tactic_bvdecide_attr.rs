@@ -10,6 +10,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Elab.Tactic.BVDecide.BVDecideConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_bvdecide_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -22,6 +26,7 @@ pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Elab.Tactic.BVDecide.SolverMode` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr", boxed, ret_repr = u8)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -36,6 +41,11 @@ pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm`: the derived `EvalTerm Lean.Elab.Tactic.BVDecide.SolverMode` (`ensureEvalTerm`), config_eval's term reader over
 /// the type's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm",
+    boxed,
+    types(x0 = "lean_types::init::prelude::TSyntax")
+)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_term_solver_mode_eval_term<S: lean_obj::Value>(
     m: &mut lean_types::monad::TermM<'_>,
     stx: S,
@@ -48,6 +58,12 @@ pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_
     .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_bvdecide_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {
@@ -360,6 +376,12 @@ pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_expr_solver_mode_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value>(x_1: &A1,
         x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6) -> lean_obj::Obj {
@@ -501,6 +523,12 @@ pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj", x11 = "&lean_obj::Obj", x12 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_inst_eval_term_solver_mode_eval_term_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value,

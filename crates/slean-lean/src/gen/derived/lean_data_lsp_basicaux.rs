@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqPosition_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqPosition")]
 pub fn lean_lsp_inst_beq_position() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_position_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPosition_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonPosition")]
 pub fn lean_lsp_inst_from_json_position() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_position_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_hashable_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashablePosition_hash___boxed" / 1;
 }
 /// `Lean.Lsp.instHashablePosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instHashablePosition")]
 pub fn lean_lsp_inst_hashable_position() -> lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::init::prelude::HashableApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_hashable_position_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdPosition_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdPosition")]
 pub fn lean_lsp_inst_ord_position() -> lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::init::data::ord::basic::OrdApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_position_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_repr_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instReprPosition_repr___boxed" / 2;
 }
 /// `Lean.Lsp.instReprPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instReprPosition")]
 pub fn lean_lsp_inst_repr_position() -> lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_repr_position_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_position_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPosition_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonPosition`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonPosition")]
 pub fn lean_lsp_inst_to_json_position() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::basic_aux::Position> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::basic_aux::Position> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::basic_aux::Position>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_position_closure()))
@@ -67,6 +73,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_beq_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqRange_beq___boxed" / 2;
 }
 /// `Lean.Lsp.instBEqRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instBEqRange")]
 pub fn lean_lsp_inst_beq_range() -> lean_types::init::prelude::BEq<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::init::prelude::BEqApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_beq_range_closure()))
@@ -76,6 +83,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRange_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonRange")]
 pub fn lean_lsp_inst_from_json_range() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_range_closure()))
@@ -85,6 +93,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_hashable_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRange_hash___boxed" / 1;
 }
 /// `Lean.Lsp.instHashableRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instHashableRange")]
 pub fn lean_lsp_inst_hashable_range() -> lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::init::prelude::HashableApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_hashable_range_closure()))
@@ -94,6 +103,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_ord_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instOrdRange_ord___boxed" / 2;
 }
 /// `Lean.Lsp.instOrdRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instOrdRange")]
 pub fn lean_lsp_inst_ord_range() -> lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::init::data::ord::basic::OrdApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_ord_range_closure()))
@@ -103,6 +113,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_repr_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instReprRange_repr___boxed" / 2;
 }
 /// `Lean.Lsp.instReprRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instReprRange")]
 pub fn lean_lsp_inst_repr_range() -> lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_repr_range_closure()))
@@ -112,6 +123,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_range_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRange_toJson" / 1;
 }
 /// `Lean.Lsp.instToJsonRange`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Lsp.instToJsonRange")]
 pub fn lean_lsp_inst_to_json_range() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::basic_aux::Range> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::basic_aux::Range> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::basic_aux::Range>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_range_closure()))

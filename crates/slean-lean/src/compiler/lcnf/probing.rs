@@ -45,6 +45,7 @@ fn call_bool(m: &mut CompilerM<'_>, f: &Obj, args: Vec<Obj>) -> Res<bool> {
 }
 
 /// `Probe.map f`: `data.mapM f`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.map", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn map(m: &mut CompilerM<'_>, f: Obj, data: LArray<Obj>) -> Res<LArray<Obj>> {
     let mut out = Vec::with_capacity(data.len());
     for x in data.iter() {
@@ -54,6 +55,7 @@ pub fn map(m: &mut CompilerM<'_>, f: Obj, data: LArray<Obj>) -> Res<LArray<Obj>>
 }
 
 /// `Probe.filter f`: `data.filterM f`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filter", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn filter(m: &mut CompilerM<'_>, f: Obj, data: LArray<Obj>) -> Res<LArray<Obj>> {
     let mut out = Vec::new();
     for x in data.iter() {
@@ -76,6 +78,7 @@ fn qsort(data: Obj, lt: Obj) -> Obj {
 }
 
 /// `Probe.sorted`: `data.qsort (· < ·)`, the `DecidableLT` instance deciding `<`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.sorted", erased = [0], boxed, red_arg(x3, x4, void), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "lean_types::init::prelude::LT<lean_obj::Obj>"))]
 pub fn sorted(
     _m: &mut CompilerM<'_>,
     _inh: &impl Value,
@@ -88,6 +91,7 @@ pub fn sorted(
 
 /// `Probe.sortedBySize pu`: each declaration with its size, by size and then by name. The order
 /// is total on declarations of distinct names, so any sort gives Lean's.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.sortedBySize", boxed, red_arg(x0, x1, void), red_arg_boxed, repr(x0 = u8))]
 pub fn sorted_by_size(
     _m: &mut CompilerM<'_>,
     _pu: Purity,
@@ -127,6 +131,7 @@ pub fn sorted_by_size(
 
 /// `Probe.countUnique`: each distinct value with its number of occurrences, in the order of the
 /// `Std.HashMap` that counts them (its `toArray`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.countUnique", erased = [0], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, types(x1 = "&lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>", x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::Hashable<lean_obj::Obj>"))]
 pub fn count_unique(
     _m: &mut CompilerM<'_>,
     _to_string: &impl Value,
@@ -148,6 +153,7 @@ pub fn count_unique(
 
 /// `Probe.countUniqueSorted`: `countUnique`, sorted by the counts (Lean's `qsort`, whose order
 /// of equal counts this keeps).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.countUniqueSorted", erased = [0], boxed, red_arg(x2, x3, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, types(x1 = "&lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>", x2 = "lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "lean_types::init::prelude::Hashable<lean_obj::Obj>", x4 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn count_unique_sorted(
     m: &mut CompilerM<'_>,
     to_string: &impl Value,
@@ -246,6 +252,7 @@ fn for_codes(decls: &LArray<Decl>, mut f: impl FnMut(&Code)) {
 }
 
 /// `Probe.getLetValues pu`: the values of every `let` of the declarations, in order.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.getLetValues", boxed, repr(x0 = u8))]
 pub fn get_let_values(
     _m: &mut CompilerM<'_>,
     _pu: Purity,
@@ -257,6 +264,7 @@ pub fn get_let_values(
 }
 
 /// `Probe.getJps pu`: every join point of the declarations.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.getJps", boxed, repr(x0 = u8))]
 pub fn get_jps(_m: &mut CompilerM<'_>, _pu: Purity, decls: &LArray<Decl>) -> Res<LArray<FunDecl>> {
     let mut out = Vec::new();
     for_codes(decls, |c| jps(c, &mut out));
@@ -371,44 +379,86 @@ fn filter_by(
 }
 
 macro_rules! filter_by {
-    ($probe:ident, $go:ident, $kind:ident, $doc:literal) => {
+    ($(#[$probe_lean:meta])* $probe:ident, $(#[$go_lean:meta])* $go:ident, $kind:ident, $doc:literal) => {
         #[doc = concat!("`Probe.", $doc, " pu f`: the declarations with code where `f` holds somewhere.")]
-        pub fn $probe(m: &mut CompilerM<'_>, _pu: Purity, f: Obj, decls: &LArray<Decl>) -> Res<LArray<Decl>> {
+        $(#[$probe_lean])* pub fn $probe(m: &mut CompilerM<'_>, _pu: Purity, f: Obj, decls: &LArray<Decl>) -> Res<LArray<Decl>> {
             filter_by(Kind::$kind, &f, decls, m)
         }
 
         #[doc = concat!("`Probe.", $doc, ".go f code`.")]
-        pub fn $go(m: &mut CompilerM<'_>, _pu: Purity, f: Obj, code: Code) -> Res<bool> {
+        $(#[$go_lean])* pub fn $go(m: &mut CompilerM<'_>, _pu: Purity, f: Obj, code: Code) -> Res<bool> {
             go(Kind::$kind, &f, &code, m)
         }
     };
 }
 
-filter_by!(filter_by_let, filter_by_let_go, Let, "filterByLet");
-filter_by!(filter_by_fun, filter_by_fun_go, Fun, "filterByFun");
-filter_by!(filter_by_jp, filter_by_jp_go, Jp, "filterByJp");
 filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByLet", boxed, repr(x0 = u8))]
+    filter_by_let,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByLet.go", boxed, repr(x0 = u8))]
+    filter_by_let_go,
+    Let,
+    "filterByLet"
+);
+filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByFun", boxed, repr(x0 = u8))]
+    filter_by_fun,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByFun.go", boxed, repr(x0 = u8))]
+    filter_by_fun_go,
+    Fun,
+    "filterByFun"
+);
+filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByJp", boxed, repr(x0 = u8))]
+    filter_by_jp,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByJp.go", boxed, repr(x0 = u8))]
+    filter_by_jp_go,
+    Jp,
+    "filterByJp"
+);
+filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByFunDecl", boxed, repr(x0 = u8))]
     filter_by_fun_decl,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByFunDecl.go", boxed, repr(x0 = u8))]
     filter_by_fun_decl_go,
     FunDecl,
     "filterByFunDecl"
 );
-filter_by!(filter_by_cases, filter_by_cases_go, Cases, "filterByCases");
-filter_by!(filter_by_jmp, filter_by_jmp_go, Jmp, "filterByJmp");
 filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByCases", boxed, repr(x0 = u8))]
+    filter_by_cases,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByCases.go", boxed, repr(x0 = u8))]
+    filter_by_cases_go,
+    Cases,
+    "filterByCases"
+);
+filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByJmp", boxed, repr(x0 = u8))]
+    filter_by_jmp,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByJmp.go", boxed, repr(x0 = u8))]
+    filter_by_jmp_go,
+    Jmp,
+    "filterByJmp"
+);
+filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByReturn", boxed, repr(x0 = u8))]
     filter_by_return,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByReturn.go", boxed, repr(x0 = u8))]
     filter_by_return_go,
     Return,
     "filterByReturn"
 );
 filter_by!(
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.filterByUnreach", boxed, repr(x0 = u8))]
     filter_by_unreach,
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.filterByUnreach.go", boxed, repr(x0 = u8))]
     filter_by_unreach_go,
     Unreach,
     "filterByUnreach"
 );
 
 /// `Probe.declNames pu`: the declarations' names.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.declNames", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
 pub fn decl_names(_m: &mut CompilerM<'_>, _pu: Purity, decls: LArray<Decl>) -> Res<LArray<Name>> {
     Ok(LArray::from_vec(
         decls
@@ -419,6 +469,7 @@ pub fn decl_names(_m: &mut CompilerM<'_>, _pu: Purity, decls: LArray<Decl>) -> R
 }
 
 /// `Probe.toString`: each value through the `ToString` instance.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.toString", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(x1 = "lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>"))]
 pub fn to_string(
     _m: &mut CompilerM<'_>,
     inst: impl Value,
@@ -433,11 +484,18 @@ pub fn to_string(
 }
 
 /// `Probe.count`: `#[data.size]`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.count", erased = [0], boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn count(_m: &mut CompilerM<'_>, data: &LArray<Obj>) -> Res<LArray<Nat>> {
     Ok(LArray::from_vec(vec![Nat::from_u64(data.len() as u64)]))
 }
 
 /// `Probe.sum`: `#[data.foldl (· + ·) 0]`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Probe.sum",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn sum(_m: &mut CompilerM<'_>, data: LArray<Nat>) -> Res<LArray<Nat>> {
     Ok(LArray::from_vec(vec![
         data.iter().fold(Nat::from_u64(0), |a, b| a.add(b)),
@@ -462,12 +520,14 @@ fn to_usize(n: &Nat) -> usize {
 }
 
 /// `Probe.tail n`: `data[(data.size - n)...*]`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.tail", erased = [0], boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
 pub fn tail(_m: &mut CompilerM<'_>, n: &Nat, data: LArray<Obj>) -> Res<LArray<Obj>> {
     let lo = data.len().saturating_sub(to_usize(n));
     Ok(extract(&data, lo, data.len()))
 }
 
 /// `Probe.head n`: `data[*...n]`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.head", erased = [0], boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn head(_m: &mut CompilerM<'_>, n: Nat, data: LArray<Obj>) -> Res<LArray<Obj>> {
     Ok(extract(&data, 0, to_usize(&n)))
 }
@@ -480,6 +540,7 @@ lean_obj::import! {
 
 /// `Probe.toPass phase probe`: the pass `probe` at `phase`, which runs the probe on the
 /// declarations, traces its result (`trace[Compiler.probe] s!"{res}"`) and keeps them.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Probe.toPass", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed, repr(x2 = u8), types(x1 = "lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>"))]
 pub fn to_pass(inst: impl Value, phase: Phase, probe: Obj) -> Pass {
     let b = || Obj::boxed(0);
     let run = to_pass_run_pap(probe, b(), inst.into_obj(), b(), b(), b(), b()).into_obj();
@@ -490,6 +551,11 @@ pub fn to_pass(inst: impl Value, phase: Phase, probe: Obj) -> Pass {
 /// `Probe.toPass`'s `run decls`: the probe's result traced under `Compiler.probe` (`s!"{res}"`:
 /// `#` and the list's `toString`), then the declarations unchanged.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Probe.toPass._redArg._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn to_pass_run(
     m: &mut CompilerM<'_>,
     probe: Obj,
@@ -541,6 +607,7 @@ fn push_all<T: Value>(st: &StRef<LArray<T>>, f: impl FnOnce(&mut Vec<T>)) {
 
 /// `getLetValues.go code`: the values of `code`'s `let`s appended to the state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.getLetValues.go", io, boxed, repr(x0 = u8), types(x3 = "&lean_types::lean::compiler::lcnf::compiler_m::Context", x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>", x5 = "&lean_types::lean::core_m::Context", x6 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>"))]
 pub fn get_let_values_go(
     _pu: Purity,
     code: Code,
@@ -556,6 +623,7 @@ pub fn get_let_values_go(
 
 /// `getLetValues.start decls`: `go` on each declaration's code.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.getLetValues.start", io, boxed, repr(x0 = u8), types(x3 = "&lean_types::lean::compiler::lcnf::compiler_m::Context", x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>", x5 = "&lean_types::lean::core_m::Context", x6 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>"))]
 pub fn get_let_values_start(
     _pu: Purity,
     decls: &LArray<Decl>,
@@ -571,6 +639,7 @@ pub fn get_let_values_start(
 
 /// `getJps.go code`: `code`'s join points appended to the state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.getJps.go", io, boxed, repr(x0 = u8), types(x3 = "&lean_types::lean::compiler::lcnf::compiler_m::Context", x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>", x5 = "&lean_types::lean::core_m::Context", x6 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>"))]
 pub fn get_jps_go(
     _pu: Purity,
     code: Code,
@@ -586,6 +655,7 @@ pub fn get_jps_go(
 
 /// `getJps.start decls`: `go` on each declaration's code.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Probing.0.Lean.Compiler.LCNF.Probe.getJps.start", io, boxed, repr(x0 = u8), types(x3 = "&lean_types::lean::compiler::lcnf::compiler_m::Context", x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>", x5 = "&lean_types::lean::core_m::Context", x6 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>"))]
 pub fn get_jps_start(
     _pu: Purity,
     decls: &LArray<Decl>,

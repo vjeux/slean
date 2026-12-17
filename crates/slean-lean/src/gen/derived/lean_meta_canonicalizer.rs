@@ -9,10 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default`.
+#[lean_obj::lean_export("Lean.Meta.Canonicalizer.instInhabitedExprVisited.default")]
 pub fn lean_meta_canonicalizer_inst_inhabited_expr_visited_default() -> lean_types::lean::meta::canonicalizer::ExprVisited {
     <lean_types::lean::meta::canonicalizer::ExprVisited as Inhabited>::default_value()
 }
 /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Canonicalizer.instInhabitedExprVisited")]
 pub fn lean_meta_canonicalizer_inst_inhabited_expr_visited() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::canonicalizer::ExprVisited> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::canonicalizer::ExprVisited> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::canonicalizer::ExprVisited>>::mk(
         <lean_types::lean::meta::canonicalizer::ExprVisited as Inhabited>::default_value())

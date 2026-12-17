@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/Tactic/Do/ProofMode/Cases.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.ProofMode.Cases.0.Lean.Elab.Tactic.Do.ProofMode.initFn._@.Lean.Elab.Tactic.Do.ProofMode.Cases.723085142._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_cases_723085142() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Meta.Tactic.Do.cases", false)],
@@ -21,6 +27,12 @@ pub fn init_fn_trace_cases_723085142() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Do/ProofMode/Specialize.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.ProofMode.Specialize.0.Lean.Elab.Tactic.Do.ProofMode.initFn._@.Lean.Elab.Tactic.Do.ProofMode.Specialize.1458348229._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_specialize_1458348229() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Meta.Tactic.Do.specialize", false)],
@@ -34,6 +46,12 @@ pub fn init_fn_trace_specialize_1458348229() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Do/Spec.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Spec.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.Spec.1517127360._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_spec_1517127360() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.Tactic.Do.spec", false)],
@@ -47,6 +65,12 @@ pub fn init_fn_trace_spec_1517127360() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Do/VCGen/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.4153898153._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_4153898153() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.Tactic.Do.vcgen.split", false)],
@@ -60,6 +84,12 @@ pub fn init_fn_trace_basic_4153898153() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Do/VCGen/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.540456248._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.Tactic.Do.vcgen", false)],
@@ -77,6 +107,11 @@ pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
 /// declName => toFrameProcEntry declName, toOLeanEntry := (·.1), addEntry := fun s (_, fp) =>
 /// s.insert fp }`: its `initFn`, every callback the pap of an exported lambda the compiled closed
 /// terms build (spec 002 FR26), `finalizeImport`/`exportEntry?` the defaults.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -100,12 +135,20 @@ pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
 }
 
 /// `frameProcExt`'s `finalizeImport := id` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_0._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    boxed
+)]
 pub fn frame_proc_ext_lam_0(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `frameProcExt`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every `.olean`
 /// level.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    boxed
+)]
 pub fn frame_proc_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -114,6 +157,9 @@ pub fn frame_proc_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
 }
 
 /// `frameProcExt`'s `addEntry := fun s (_declName, fp) => s.insert fp` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_2._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2"
+)]
 pub fn frame_proc_ext_lam_2(s: Obj, e: Obj) -> Obj {
     use lean_types::ProdApi as _;
     let fp = lean_types::Prod::<Obj, Obj>::from_obj(e).snd().clone();
@@ -125,6 +171,10 @@ pub fn frame_proc_ext_lam_2(s: Obj, e: Obj) -> Obj {
 }
 
 /// `frameProcExt`'s `toOLeanEntry := fun (declName, _) => declName` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_3._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    boxed
+)]
 pub fn frame_proc_ext_lam_3(e: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
@@ -133,6 +183,11 @@ pub fn frame_proc_ext_lam_3(e: &Obj) -> Obj {
 
 /// `frameProcExt`'s `ofOLeanEntry := fun _ declName => toFrameProcEntry declName` (`initFn._lam_4`,
 /// at `ImportM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_4._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn frame_proc_ext_lam_4(_s: &Obj, decl_name: Obj, ctx: &Obj) -> Obj {
     let r = crate::tactic_do::vc_gen::frame_proc_attr::to_frame_proc_entry(
         &lean_types::init::prelude::Name::from_obj(decl_name),
@@ -142,6 +197,11 @@ pub fn frame_proc_ext_lam_4(_s: &Obj, decl_name: Obj, ctx: &Obj) -> Obj {
 }
 
 /// `frameProcExt`'s `mkInitial := return {}` (`initFn._lam_5`, `{}` the closed term's).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_5._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn frame_proc_ext_lam_5(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
@@ -150,6 +210,12 @@ pub fn frame_proc_ext_lam_5(empty: Obj) -> Obj {
 /// { ref := decl_name%, name := `frameproc, descr := "…", applicationTime := .afterCompilation, add
 /// := fun declName _stx kind => addFrameProcAttr declName kind }`: its `initFn` (`ref` its own
 /// name, `erase` the default over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_frameproc_attr() -> Result<Obj, IoError> {
     let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
     let r = hygienic_private_name(
@@ -171,6 +237,11 @@ pub fn init_fn_frameproc_attr() -> Result<Obj, IoError> {
 
 /// `frameproc`'s `add := fun declName _stx kind => addFrameProcAttr declName kind`
 /// (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_0._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn frameproc_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Obj,
@@ -186,6 +257,11 @@ pub fn frameproc_attr_add(
 }
 
 /// `frameproc`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn frameproc_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,

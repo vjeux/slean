@@ -53,16 +53,19 @@ pub fn expand_opt_location(stx: &Syntax) -> Location {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.expandLocation", boxed)]
     pub fn expand_location(stx: &Syntax) -> Location {
         crate::tactic::init_ports();
         super::expand_location(stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.expandOptLocation", boxed)]
     pub fn expand_opt_location(stx: &Syntax) -> Location {
         crate::tactic::init_ports();
         super::expand_opt_location(stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.withLocation", boxed)]
     pub fn with_location(
         t: &mut lean_types::monad::TacticM<'_>,
         loc: &Location,

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource")]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed" / 1;
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource")]
 pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source() -> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure()))

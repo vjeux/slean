@@ -240,6 +240,7 @@ pub mod exports {
 
     /// `instance : Inhabited State where default := {}`: the one-field class is the empty state
     /// (both maps `∅`: `Std.HashMap.Raw.empty`, the key type immaterial for an empty map).
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instInhabitedState")]
     pub fn inst_inhabited_state() -> State {
         use lean_containers::HashMapExt as _;
         let empty = || {
@@ -256,12 +257,14 @@ pub mod exports {
 
     /// `unsafe instance : BEq ExprVisited`'s `beq` (`instBEqExprVisited._lam_0`):
     /// `ptrAddrUnsafe a == ptrAddrUnsafe b` (`ExprVisited` is unboxed to its expression).
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0", boxed)]
     pub fn expr_visited_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
         (a.addr() == b.addr()) as u8
     }
 
     /// `unsafe instance : Hashable ExprVisited`'s `hash` (`instHashableExprVisited._lam_0`):
     /// `USize.toUInt64 (ptrAddrUnsafe a)`.
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0", boxed)]
     pub fn expr_visited_hash(a: &lean_obj::Obj) -> u64 {
         a.addr() as u64
     }
@@ -275,16 +278,19 @@ pub mod exports {
     }
 
     /// `instBEqExprVisited`: `⟨beq⟩`.
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instBEqExprVisited")]
     pub fn inst_beq_expr_visited() -> lean_obj::Obj {
         lean_obj::Value::into_obj(expr_visited_beq_pap())
     }
 
     /// `instHashableExprVisited`: `⟨hash⟩`.
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.instHashableExprVisited")]
     pub fn inst_hashable_expr_visited() -> lean_obj::Obj {
         lean_obj::Value::into_obj(expr_visited_hash_pap())
     }
 
     /// `CanonM.run' x transparency s`.
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.CanonM.run'", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, repr(x2 = u8))]
     pub fn canon_m_run_prime(
         m: &mut crate::meta::basic::MetaM<'_>,
         x: Obj,
@@ -295,9 +301,14 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey",
+        boxed
+    )]
     pub fn mk_key(m: &mut MetaCanonM<'_>, e: Expr) -> R<u64> {
         super::mk_key(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.canon", boxed)]
     pub fn canon(m: &mut MetaCanonM<'_>, e: Expr) -> R<Expr> {
         super::canon(m, &e)
     }

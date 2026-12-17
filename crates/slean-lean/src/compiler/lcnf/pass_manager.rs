@@ -340,14 +340,17 @@ pub mod entries {
     use super::*;
 
     /// `Phase.toNat`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.toNat", boxed, repr(x0 = u8))]
     pub fn phase_to_nat(p: Phase) -> Nat {
         super::phase_to_nat(p)
     }
     /// `PassManager.validate`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.validate", boxed)]
     pub fn validate(m: &mut CoreM<'_>, manager: &PassManager) -> Res<()> {
         super::validate(m, manager)
     }
     /// `PassManager.findOccurrenceBounds`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.findOccurrenceBounds", boxed)]
     pub fn find_occurrence_bounds(
         m: &mut CoreM<'_>,
         target: Name,
@@ -357,46 +360,57 @@ pub mod entries {
         Ok(lean_types::Prod::new(l, h))
     }
     /// `PassInstaller.installAtEnd`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAtEnd", boxed, repr(x0 = u8))]
     pub fn install_at_end(phase: Phase, p: Pass) -> PassInstaller {
         super::install_at_end(phase, p)
     }
     /// `PassInstaller.append`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.append", boxed, repr(x0 = u8))]
     pub fn append(phase: Phase, passes_new: LArray<Pass>) -> PassInstaller {
         super::append(phase, passes_new)
     }
     /// `PassInstaller.withEachOccurrence`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.withEachOccurrence", boxed, repr(x0 = u8))]
     pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
         super::with_each_occurrence(phase, target, f)
     }
     /// `PassInstaller.installAfter`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAfter", boxed, repr(x0 = u8))]
     pub fn install_after(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
         super::install_after(phase, target, p, occurrence)
     }
     /// `PassInstaller.installAfterEach`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installAfterEach", boxed, repr(x0 = u8))]
     pub fn install_after_each(phase: Phase, target: Name, p: Obj) -> PassInstaller {
         super::install_after_each(phase, target, p)
     }
     /// `PassInstaller.installBefore`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installBefore", boxed, repr(x0 = u8))]
     pub fn install_before(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
         super::install_before(phase, target, p, occurrence)
     }
     /// `PassInstaller.installBeforeEachOccurrence`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.installBeforeEachOccurrence", boxed, repr(x0 = u8))]
     pub fn install_before_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
         super::install_before_each_occurrence(phase, target, p)
     }
     /// `PassInstaller.replacePass`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.replacePass", boxed, repr(x0 = u8))]
     pub fn replace_pass(phase: Phase, target: Name, p: Obj, occurrence: Nat) -> PassInstaller {
         super::replace_pass(phase, target, p, occurrence)
     }
     /// `PassInstaller.replaceEachOccurrence`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.replaceEachOccurrence", boxed, repr(x0 = u8))]
     pub fn replace_each_occurrence(phase: Phase, target: Name, p: Obj) -> PassInstaller {
         super::replace_each_occurrence(phase, target, p)
     }
     /// `PassInstaller.run`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.run", boxed)]
     pub fn run(m: &mut CoreM<'_>, manager: PassManager, inst: PassInstaller) -> Res<PassManager> {
         super::run(m, manager, &inst)
     }
     /// `PassInstaller.runFromDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.runFromDecl", boxed)]
     pub fn run_from_decl(
         m: &mut CoreM<'_>,
         manager: PassManager,
@@ -419,6 +433,7 @@ pub mod pass_entries {
 
     /// `Pass.mkPerDeclaration name phase run occurrence`: a pass running `run` on each
     /// declaration, `checkSystem "LCNF compiler"` before each.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.mkPerDeclaration", boxed, repr(x1 = u8))]
     pub fn mk_per_declaration(name: Name, phase: Phase, run: Obj, occurrence: Nat) -> Pass {
         Pass::mk(
             occurrence,
@@ -431,6 +446,7 @@ pub mod pass_entries {
     }
 
     /// `Phase.withPurityCheck pp ip x`: `x h` when `pp.toPurity = ip`, a panic otherwise.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.withPurityCheck", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4), red_arg_boxed, repr(x2 = u8, x3 = u8))]
     pub fn with_purity_check(
         inst: &lean_types::init::prelude::Inhabited<Obj>,
         pp: Phase,
@@ -459,10 +475,12 @@ pub mod phase_order_entries {
     use super::*;
 
     /// `instance : Decidable (p1 < p2) := Nat.decLt p1.toNat p2.toNat`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instDecidableLtPhase", boxed, repr(x0 = u8, x1 = u8))]
     pub fn inst_decidable_lt_phase(p1: Phase, p2: Phase) -> bool {
         (p1 as u8) < (p2 as u8)
     }
     /// `instance : Decidable (p1 ≤ p2) := Nat.decLe p1.toNat p2.toNat`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instDecidableLePhase", boxed, repr(x0 = u8, x1 = u8))]
     pub fn inst_decidable_le_phase(p1: Phase, p2: Phase) -> bool {
         (p1 as u8) <= (p2 as u8)
     }
@@ -479,6 +497,7 @@ pub mod instance_entries {
     }
 
     /// `instance : ToString Phase`'s `toString` (`instToStringPhase._lam_0`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPhase._lam_0", boxed)]
     pub fn to_string_phase_lam_0(p: u8) -> LString {
         LString::new(match p {
             0 => "base",
@@ -488,22 +507,26 @@ pub mod instance_entries {
     }
 
     /// `instance : ToString Phase`: its `toString`'s closure.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPhase")]
     pub fn inst_to_string_phase() -> Obj {
         to_string_phase_lam_0_pap().into_obj()
     }
 
     /// `instance : LT Phase` (a proposition: erased).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instLTPhase")]
     pub fn inst_lt_phase() -> Obj {
         Obj::boxed(0)
     }
 
     /// `instance : LE Phase` (a proposition: erased).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instLEPhase")]
     pub fn inst_le_phase() -> Obj {
         Obj::boxed(0)
     }
 
     /// `instance : Inhabited Pass`: `{ phase := .base, name := default, run := fun decls =>
     /// return decls }` (`occurrence` 0, `phaseOut` `.base`, `shouldAlwaysRunCheck` false).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPass")]
     pub fn inst_inhabited_pass() -> Obj {
         let run = inhabited_pass_lam_0_pap();
         // the scalars (`phase`, `phaseOut`, `shouldAlwaysRunCheck`) are zero
@@ -512,6 +535,10 @@ pub mod instance_entries {
 
     /// `getPassInstallerUnsafe declName` (private): `ofExcept <| (← getEnv).evalConstCheck
     /// PassInstaller (← getOptions) ``PassInstaller declName`, an error thrown with `throwError`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.PassManager.0.Lean.Compiler.LCNF.PassInstaller.getPassInstallerUnsafe",
+        boxed
+    )]
     pub fn get_pass_installer_unsafe(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -539,6 +566,11 @@ pub mod instance_entries {
 }
 
 /// `instance : Inhabited Pass`'s `run := fun decls => return decls` (`instInhabitedPass._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instInhabitedPass._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn inhabited_pass_lam_0(
     _m: &mut lean_types::monad::CompilerM<'_>,
     decls: Obj,
@@ -548,6 +580,11 @@ pub fn inhabited_pass_lam_0(
 
 /// `Pass.mkPerDeclaration._lam_0` (src/Lean/Compiler/LCNF/PassManager.lean): `fun xs => xs.mapM fun
 /// decl => do checkSystem "LCNF compiler"; run decl`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.mkPerDeclaration._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn mk_per_declaration_lam_0(
     m: &mut lean_types::monad::CompilerM<'_>,
     run: Obj,
@@ -574,13 +611,13 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0___boxed" / 4;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller "Lean.Compiler.LCNF.instInhabitedPassInstaller" = { c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default() } }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default "Lean.Compiler.LCNF.instInhabitedPassInstaller.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller "Lean.Compiler.LCNF.instInhabitedPassInstaller" = { c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller.default")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default "Lean.Compiler.LCNF.instInhabitedPassInstaller.default" = {
         let v34_x_1 = obj(p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0());
         let v34_x_2 = 0u8;
         ctor(0, [v34_x_1.clone()], 1).u8(0, v34_x_2).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_pass_phaseinv_autoparam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.phaseInv._autoParam")] pub c_l_lean_compiler_lcnf_pass_phaseinv_autoparam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam" = {
         let v70_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();
         let v69_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();
         let v68_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();

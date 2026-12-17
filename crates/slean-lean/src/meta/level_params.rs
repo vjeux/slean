@@ -197,6 +197,7 @@ pub fn instantiate_core(s: &lean_obj::closure::Closure, e: &Expr) -> Expr {
 pub mod exports {
 
     /// `instantiateLevelParamsCore s e`: `e.replace replaceFn` with the Lean substitution `s`.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsCore", boxed)]
     pub fn instantiate_level_params_core(s: lean_obj::Obj, e: &Expr) -> Expr {
         super::instantiate_core(&lean_obj::closure::Closure::from_obj(s), e)
     }
@@ -205,6 +206,7 @@ pub mod exports {
     use lean_obj::LArray;
 
     /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
     pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
         if ps.iter().next().is_none() || us.iter().next().is_none() {
             return e.clone();
@@ -214,6 +216,7 @@ pub mod exports {
 
     /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared
     /// nodes, which changes no result.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsNoCache")]
     pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
         if ps.iter().next().is_none() || us.iter().next().is_none() {
             return e;
@@ -222,6 +225,7 @@ pub mod exports {
     }
 
     /// `e.instantiateLevelParamsArray ps us`.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsArray", boxed)]
     pub fn instantiate_level_params_array(e: &Expr, ps: LArray<Name>, us: LArray<Level>) -> Expr {
         if ps.is_empty() || us.is_empty() {
             return e.clone();
@@ -233,6 +237,10 @@ pub mod exports {
 
     /// `getParamSubstArray ps us p' i`: the level paired with the first parameter named `p'` at
     /// index `i` or later, while both arrays last.
+    #[lean_obj::lean_export(
+        "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray",
+        boxed
+    )]
     pub fn get_param_subst_array(
         ps: &LArray<Name>,
         us: &LArray<Level>,

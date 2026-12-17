@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_match_inst_beq_alt_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed" / 2;
 }
 /// `Lean.Meta.Match.instBEqAltParamInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Match.instBEqAltParamInfo")]
 pub fn lean_meta_match_inst_beq_alt_param_info() -> lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::r#match::matcher_info::AltParamInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_beq_alt_param_info_closure()))
@@ -22,20 +23,24 @@ lean_obj::import! {
     pap fn lean_meta_match_inst_repr_alt_param_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.Match.instReprAltParamInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprAltParamInfo")]
 pub fn lean_meta_match_inst_repr_alt_param_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::AltParamInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::AltParamInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_alt_param_info_closure()))
 }
 /// `Lean.Meta.Match.instInhabitedDiscrInfo.default`.
+#[lean_obj::lean_export("Lean.Meta.Match.instInhabitedDiscrInfo.default")]
 pub fn lean_meta_match_inst_inhabited_discr_info_default() -> lean_types::lean::meta::r#match::matcher_info::DiscrInfo {
     <lean_types::lean::meta::r#match::matcher_info::DiscrInfo as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedDiscrInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Match.instInhabitedDiscrInfo")]
 pub fn lean_meta_match_inst_inhabited_discr_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>>::mk(
         <lean_types::lean::meta::r#match::matcher_info::DiscrInfo as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instReprDiscrInfo.repr`.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprDiscrInfo.repr", boxed, red_arg(x0))]
 pub fn lean_meta_match_inst_repr_discr_info_repr(x: lean_types::lean::meta::r#match::matcher_info::DiscrInfo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -45,6 +50,7 @@ lean_obj::import! {
     pap fn lean_meta_match_inst_repr_discr_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.Match.instReprDiscrInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprDiscrInfo")]
 pub fn lean_meta_match_inst_repr_discr_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::DiscrInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::DiscrInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_discr_info_closure()))
@@ -54,20 +60,24 @@ lean_obj::import! {
     pap fn lean_meta_match_inst_repr_matcher_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed" / 2;
 }
 /// `Lean.Meta.Match.instReprMatcherInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprMatcherInfo")]
 pub fn lean_meta_match_inst_repr_matcher_info() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_matcher_info_closure()))
 }
 /// `Lean.Meta.Match.instInhabitedOverlaps.default`.
+#[lean_obj::lean_export("Lean.Meta.Match.instInhabitedOverlaps.default")]
 pub fn lean_meta_match_inst_inhabited_overlaps_default() -> lean_types::lean::meta::r#match::matcher_info::Overlaps {
     <lean_types::lean::meta::r#match::matcher_info::Overlaps as Inhabited>::default_value()
 }
 /// `Lean.Meta.Match.instInhabitedOverlaps`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Match.instInhabitedOverlaps")]
 pub fn lean_meta_match_inst_inhabited_overlaps() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::Overlaps>>::mk(
         <lean_types::lean::meta::r#match::matcher_info::Overlaps as Inhabited>::default_value())
 }
 /// `Lean.Meta.Match.instReprOverlaps.repr`.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprOverlaps.repr", boxed, red_arg(x0))]
 pub fn lean_meta_match_inst_repr_overlaps_repr(x: lean_types::lean::meta::r#match::matcher_info::Overlaps,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -77,11 +87,17 @@ lean_obj::import! {
     pap fn lean_meta_match_inst_repr_overlaps_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprOverlaps_repr___boxed" / 2;
 }
 /// `Lean.Meta.Match.instReprOverlaps`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Match.instReprOverlaps")]
 pub fn lean_meta_match_inst_repr_overlaps() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::Overlaps> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::Overlaps> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::Overlaps>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_overlaps_closure()))
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_2",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "usize", x2 = "usize", x3 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldr_munsafe_fold_at_lean_meta_match_inst_repr_overlaps_repr_spec_2<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_types::BoxedScalar, A4: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: A3,
         x_4: A4) -> lean_obj::Obj {
@@ -121,6 +137,10 @@ pub fn _private_init_data_array_basic_0_array_foldr_munsafe_fold_at_lean_meta_ma
         x_1, x_7, x_3, x_9.clone()); x_10 } 1 => {  x_4 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -167,6 +187,11 @@ pub fn prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_
         x_29) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.DHashMap.Internal.AssocList.foldrM._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DHashMap.Internal.AssocList.foldrM._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_1",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn std_dhash_map_internal_assoc_list_foldr_m_at_lean_meta_match_inst_repr_overlaps_repr_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -203,6 +228,10 @@ pub fn std_dhash_map_internal_assoc_list_foldr_m_at_lean_meta_match_inst_repr_ov
         x_6.clone()], 0).finish(); x_8 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5.spec_10`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5.spec_10",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_1_spec_5_spec_10<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -239,6 +268,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_3.spec_7`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_3.spec_7",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_3_spec_7<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -274,6 +307,10 @@ pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_
         "a constructor the case lists") }
 }
 /// `List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -292,6 +329,11 @@ pub fn list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps
         "a new constructor").set_u8(0, x_11); x_12 } }
 }
 /// `Std.DTreeMap.Internal.Impl.foldrM._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.foldrM._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_1",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn std_dtree_map_internal_impl_foldr_m_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_1<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -306,6 +348,10 @@ pub fn std_dtree_map_internal_impl_foldr_m_at_prod_repr_at_list_repr_at_lean_met
         x_7.clone(), &x_4); x_8 } 1 => {  x_1 } _ => unreachable!("a constructor the case lists") }
 }
 /// `Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -325,6 +371,10 @@ pub fn std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_m
         x_2.clone(), x_8.clone(), x_4.clone()); x_9 } } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -348,6 +398,10 @@ pub fn list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7.spec_10`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7.spec_10",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7_spec_10<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

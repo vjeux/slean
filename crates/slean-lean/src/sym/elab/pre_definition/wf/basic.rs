@@ -16,6 +16,7 @@ crate::name! {
 }
 
 /// `applyCleanWfTactic`: `all_goals clean_wf`, unless `debug.rawDecreasingByGoal` is set.
+#[lean_obj::lean_export("Lean.Elab.WF.applyCleanWfTactic", boxed)]
 pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().inner().ctx().clone();

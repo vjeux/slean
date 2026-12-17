@@ -30,6 +30,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn._@.Lean.Parser.Term.Basic.2382944618._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn._@.Lean.Parser.Term.Basic.2382944618._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_structInstFieldDecl_parser")]),
@@ -66,6 +71,11 @@ pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_tactic_parser")]),
@@ -125,6 +135,11 @@ pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Term.Basic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Term.Basic.1911936479._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Basic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Term.Basic.1911936479._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("sepByIndentSemicolon")]),

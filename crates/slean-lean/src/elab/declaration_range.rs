@@ -18,6 +18,7 @@ static INSTANCE: LeanLazy<Name> = LeanLazy::new(|| {
 
 /// `getDeclarationSelectionRef stx`: the syntax whose range is a declaration's selection range,
 /// its name (an instance's optional name, a `declId`, a raw identifier) or else its keyword.
+#[lean_obj::lean_export("Lean.Elab.getDeclarationSelectionRef")]
 pub fn get_declaration_selection_ref(stx: Syntax) -> Syntax {
     if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), INSTANCE.get()) {
         let named = arg(&stx, 3);

@@ -49,6 +49,11 @@ lean_obj::import! {
 /// ns.foldl NameSet.insert acc) ∅, addEntryFn := fun s n => s.insert n, toArrayFn := fun es =>
 /// es.toArray.qsort Name.quickLt }`: its `initFn` (`name := decl_name%`; no
 /// `exportEntriesFnEx?` or `replay?`, `asyncMode := .mainOnly`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
@@ -69,6 +74,10 @@ pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
 }
 
 /// `addImportedFn` (`_lam_0`): every module's names in one set.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_0._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2",
+    boxed
+)]
 pub fn provider_ext_add_imported_l(nss: &Obj) -> Obj {
     let s = LArray::<LArray<Name>>::cast_ref(nss)
         .iter()
@@ -81,6 +90,9 @@ pub fn provider_ext_add_imported_l(nss: &Obj) -> Obj {
 
 /// `toArrayFn := fun es => es.toArray.qsort Name.quickLt` (`_lam_1`; any sort gives Lean's order,
 /// equal names being identical).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_1._@.Lean.Server.CodeActions.Basic.454587247._hygCtx._hyg.2"
+)]
 pub fn provider_ext_to_array_l(es: Obj) -> Obj {
     let mut v: Vec<Name> = lean_types::List::<Name>::from_obj(es)
         .iter()
@@ -94,6 +106,11 @@ pub fn provider_ext_to_array_l(es: Obj) -> Obj {
 
 /// `builtin_initialize let mkAttr (builtin : Bool) (name : Name) := registerBuiltinAttribute {…};
 /// mkAttr true `builtin_code_action_provider; mkAttr false `code_action_provider`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_action_provider_attrs() -> Result<(), IoError> {
     mk_provider_attr(true, name(&["builtin_code_action_provider"]))?;
     mk_provider_attr(false, name(&["code_action_provider"]))
@@ -134,6 +151,11 @@ fn mk_provider_attr(builtin: bool, attr: Name) -> Result<(), IoError> {
 }
 
 /// The attributes' default `erase` (`_lam_0`, given the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_0._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn provider_attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
     crate::env::attributes::throw_cannot_be_erased(m, &Name::from_obj(attr))
 }
@@ -145,6 +167,11 @@ pub fn provider_attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreR
 /// (`addBuiltinCodeActionProvider decl provider`), the other adds the name to
 /// `codeActionProviderExt`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_2._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn provider_attr_add_l(
     m: &mut CoreM<'_>,
     builtin: u8,
@@ -238,6 +265,11 @@ pub fn provider_attr_add_l(
 
 /// `builtin_initialize registerLspRequestHandler "textDocument/codeAction" CodeActionParams (Array
 /// CodeAction) handleCodeAction`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.275661449._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_action_handler() -> Result<(), IoError> {
     crate::server::server::requests::register_lsp_request_handler(
         LString::new("textDocument/codeAction"),
@@ -267,6 +299,11 @@ pub fn init_fn_code_action_handler() -> Result<(), IoError> {
 
 /// `builtin_initialize registerLspRequestHandler "codeAction/resolve" CodeAction CodeAction
 /// handleCodeActionResolve`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._@.Lean.Server.CodeActions.Basic.1161087171._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_code_action_resolve_handler() -> Result<(), IoError> {
     crate::server::server::requests::register_lsp_request_handler(
         LString::new("codeAction/resolve"),

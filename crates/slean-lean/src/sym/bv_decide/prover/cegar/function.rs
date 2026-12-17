@@ -598,11 +598,17 @@ use lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::{
 };
 
 /// `FunModel.Entry.new`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.new"
+)]
 pub fn entry_entry_new(args: LArray<PackedBitVec>, value: PackedBitVec, fun_expr: Expr) -> FnEntry {
     FnEntry::from_obj(entry_new(args, value, fun_expr))
 }
 
 /// `FunModel.Entry.insert`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.insert"
+)]
 pub fn entry_entry_insert(
     entry: FnEntry,
     args: LArray<PackedBitVec>,
@@ -613,6 +619,10 @@ pub fn entry_entry_insert(
 }
 
 /// `FunModel.findConflictWith?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.findConflictWith?",
+    boxed
+)]
 pub fn entry_find_conflict_with(
     model: &FunModel,
     f: &Expr,
@@ -626,6 +636,9 @@ pub fn entry_find_conflict_with(
 }
 
 /// `FunModel.insert`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.insert"
+)]
 pub fn entry_fun_model_insert(
     model: FunModel,
     f: Expr,
@@ -643,6 +656,10 @@ pub fn entry_fun_model_insert(
 }
 
 /// `addFunctionCongruenceLemma`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma",
+    boxed
+)]
 pub fn entry_add_function_congruence_lemma(
     d: &mut CegarM<'_>,
     lhs: Expr,
@@ -654,6 +671,7 @@ pub fn entry_add_function_congruence_lemma(
 }
 
 /// `Cegar.checkUf`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkUf", boxed)]
 pub fn entry_check_uf(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
     check_uf(d, &cex)
 }
@@ -684,6 +702,11 @@ fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec {
 
 /// `addFunctionCongruenceLemma._lam_0 tactic`: `` `(tactic| simp +contextual only [implies_true]) ``
 /// as a tactic sequence, at the current reference (the parser kinds under `Lean.Parser.<tactic>`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn congr_tactic_proof_lam_0(
     m: &mut lean_types::monad::MetaM<'_>,
     tactic: Obj,
@@ -748,6 +771,11 @@ pub fn congr_tactic_proof_lam_0(
 }
 
 /// `addFunctionCongruenceLemma._lam_1 none`: `return none` (no `grind` proof).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn congr_grind_proof_lam_1(
     _m: &mut lean_types::monad::MetaM<'_>,
     none: Obj,

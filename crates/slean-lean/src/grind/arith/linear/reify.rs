@@ -59,51 +59,61 @@ fn same_arg(f: &Expr, inst: &Expr) -> bool {
 }
 
 /// `isAddInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isAddInst", boxed)]
 pub fn is_add_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.add_fn(), inst)
 }
 
 /// `isZeroInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isZeroInst", boxed)]
 pub fn is_zero_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.zero(), inst)
 }
 
 /// `isSMulIntInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isSMulIntInst", boxed)]
 pub fn is_smul_int_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.zsmul_fn(), inst)
 }
 
 /// `isSMulNatInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isSMulNatInst", boxed)]
 pub fn is_smul_nat_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.nsmul_fn(), inst)
 }
 
 /// `isHomoMulInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isHomoMulInst", boxed)]
 pub fn is_homo_mul_inst(s: &Struct, inst: &Expr) -> bool {
     s.homomul_fn_q().get().is_some_and(|f| f.ptr_eq(inst))
 }
 
 /// `isHSMulIntInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isHSMulIntInst", boxed)]
 pub fn is_hsmul_int_inst(s: &Struct, inst: &Expr) -> bool {
     s.zsmul_fn_q().get().is_some_and(|f| same_arg(f, inst))
 }
 
 /// `isHSMulNatInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isHSMulNatInst", boxed)]
 pub fn is_hsmul_nat_inst(s: &Struct, inst: &Expr) -> bool {
     s.nsmul_fn_q().get().is_some_and(|f| same_arg(f, inst))
 }
 
 /// `isSubInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isSubInst", boxed)]
 pub fn is_sub_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.sub_fn(), inst)
 }
 
 /// `isNegInst struct inst`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.isNegInst", boxed)]
 pub fn is_neg_inst(s: &Struct, inst: &Expr) -> bool {
     same_arg(s.neg_fn(), inst)
 }
 
 /// `reportInstIssue e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.reportInstIssue", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn report_inst_issue(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     report_issue(
         g,
@@ -266,6 +276,7 @@ fn go(m: &mut LinearM<'_>, e: Expr) -> Res<LinExpr> {
 
 /// `reify? e skipVar`: `e` as a linear expression; at the top, a non-arithmetic term (or one
 /// with an unexpected instance) is `none` when `skipVar`, else a variable.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.reify?", boxed)]
 pub fn reify_q(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<LOption<LinExpr>> {
     let to_top_var = |m: &mut LinearM<'_>, e: Expr| -> Res<LOption<LinExpr>> {
         if skip_var {
@@ -359,12 +370,19 @@ fn get_type_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `getType?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.getType?"
+)]
 pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
 }
 
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
 /// or `OfNatModule.toQ`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
+    boxed
+)]
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
     let Some(p) = parent.get() else {
         return true;
@@ -398,6 +416,7 @@ fn mark_var(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 
 /// `markVars e`: the variables of an int-module term (multiplication by numerals and scalars
 /// looked through).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.markVars", boxed)]
 pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
     // v4.37's `isIntValue a`/`isNatValue a` are `(getIntValue? a).isSome`/`(getNatValue? a).isSome`
     // (no `if_ge_4_37!` needed).
@@ -465,6 +484,7 @@ pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `internalize e parent?`: linarith's internalization hook.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     if !config(g).linarith() {
         return Ok(());

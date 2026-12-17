@@ -133,6 +133,7 @@ pub mod entries {
     use super::*;
 
     /// `Term.expandOptPrecedence`.
+    #[lean_obj::lean_export("Lean.Elab.Term.expandOptPrecedence", boxed)]
     pub fn expand_opt_precedence(
         stx: &Syntax,
         ctx: &Context,
@@ -143,6 +144,7 @@ pub mod entries {
         m.finish(r)
     }
     /// `strLitToPattern`.
+    #[lean_obj::lean_export("Lean.Elab.Command.strLitToPattern", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
     pub fn str_lit_to_pattern(
         stx: &Syntax,
         ctx: &Context,
@@ -153,18 +155,28 @@ pub mod entries {
         m.finish(r)
     }
     /// `checkRuleKind`.
+    #[lean_obj::lean_export("Lean.Elab.Command.checkRuleKind", boxed)]
     pub fn check_rule_kind(actual: &Name, expected: Name) -> bool {
         super::check_rule_kind(actual, &expected)
     }
     /// `isLocalAttrKind`.
+    #[lean_obj::lean_export("Lean.Elab.Command.isLocalAttrKind", boxed)]
     pub fn is_local_attr_kind(attr_kind: Syntax) -> bool {
         super::is_local_attr_kind(&attr_kind)
     }
     /// `isAtomLikeSyntax` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.isAtomLikeSyntax",
+        boxed
+    )]
     pub fn is_atom_like_syntax(stx: Syntax) -> bool {
         super::is_atom_like_syntax(&stx)
     }
     /// `mkNameFromParserSyntax` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.mkNameFromParserSyntax",
+        boxed
+    )]
     pub fn mk_name_from_parser_syntax(
         cat_name: Name,
         stx: &Syntax,
@@ -407,6 +419,12 @@ pub mod kind_entries {
     use lean_obj::{LArray, Obj, Value};
 
     /// `inferMacroRulesAltKind`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.inferMacroRulesAltKind",
+        boxed,
+        red_arg(x0, void),
+        red_arg_boxed
+    )]
     pub fn infer_macro_rules_alt_kind(
         _m: &mut CommandM<'_>,
         alt: lean_types::init::prelude::TSyntax,
@@ -414,6 +432,7 @@ pub mod kind_entries {
         super::infer_macro_rules_alt_kind(alt.raw())
     }
     /// `expandNoKindMacroRulesAux`.
+    #[lean_obj::lean_export("Lean.Elab.Command.expandNoKindMacroRulesAux", boxed)]
     pub fn expand_no_kind_macro_rules_aux(
         m: &mut CommandM<'_>,
         alts: &LArray<lean_types::init::prelude::TSyntax>,
@@ -1224,6 +1243,7 @@ pub mod pd_entries {
 
     /// `Term.checkLeftRec stx` at `ToParserDescrM`: the context and the trailing-parser state read
     /// from the handle.
+    #[lean_obj::lean_export("Lean.Elab.Term.checkLeftRec", boxed)]
     pub fn check_left_rec(
         m: &mut lean_types::monad::ToParserDescrM<'_>,
         stx: Syntax,
@@ -1246,6 +1266,7 @@ pub mod pd_entries {
     }
 
     /// `Term.toParserDescr`.
+    #[lean_obj::lean_export("Lean.Elab.Term.toParserDescr", boxed)]
     pub fn to_parser_descr(
         m: &mut TermM<'_>,
         stx: Syntax,
@@ -1258,12 +1279,14 @@ pub mod pd_entries {
         ))
     }
     /// `Term.ensureUnaryOutput`.
+    #[lean_obj::lean_export("Lean.Elab.Term.ensureUnaryOutput")]
     pub fn ensure_unary_output(x: Prod<TS, Nat>) -> TS {
         TS::from_obj(
             super::ensure_unary_output((x.fst().raw().clone(), x.snd().clone())).into_obj(),
         )
     }
     /// `Term.addCategoryInfo`.
+    #[lean_obj::lean_export("Lean.Elab.Term.addCategoryInfo", boxed)]
     pub fn add_category_info(
         m: &mut TermM<'_>,
         r: Syntax,
@@ -1272,6 +1295,7 @@ pub mod pd_entries {
         super::add_category_info(m, &r, &cat_name)
     }
     /// `Term.addAliasInfo`.
+    #[lean_obj::lean_export("Lean.Elab.Term.addAliasInfo", boxed)]
     pub fn add_alias_info(
         m: &mut TermM<'_>,
         r: Syntax,
@@ -1741,6 +1765,7 @@ pub mod es_entries {
     use super::*;
 
     /// `elabSyntax`.
+    #[lean_obj::lean_export("Lean.Elab.Command.elabSyntax", boxed)]
     pub fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> {
         super::elab_syntax(m, &stx)
     }
@@ -1756,6 +1781,7 @@ pub mod es_aux_entries {
         decl = "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.elabSyntaxAux",
         lean_src = "Lean/Elab/Syntax.lean:454"
     )]
+    #[lean_obj::lean_export("_private.Lean.Elab.Syntax.0.Lean.Elab.Command.elabSyntaxAux", boxed)]
     pub fn elab_syntax_aux(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
         super::elab_syntax(m, &stx).map(|_| ())
     }
@@ -2060,6 +2086,10 @@ pub mod cat_entries {
     use super::*;
 
     /// `declareSyntaxCatQuotParser` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.declareSyntaxCatQuotParser",
+        boxed
+    )]
     pub fn declare_syntax_cat_quot_parser(
         m: &mut CommandM<'_>,
         cat_name: Name,
@@ -2067,6 +2097,7 @@ pub mod cat_entries {
         super::declare_syntax_cat_quot_parser(m, &cat_name)
     }
     /// `elabDeclareSyntaxCat` (a `CommandElab`).
+    #[lean_obj::lean_export("Lean.Elab.Command.elabDeclareSyntaxCat", boxed)]
     pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         super::elab_declare_syntax_cat(m, stx)
     }
@@ -2207,6 +2238,7 @@ pub mod sa_entries {
     use super::*;
 
     /// `elabSyntaxAbbrev` (a `CommandElab`).
+    #[lean_obj::lean_export("Lean.Elab.Command.elabSyntaxAbbrev", boxed)]
     pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
         super::elab_syntax_abbrev(m, &stx)
     }
@@ -2336,6 +2368,7 @@ pub mod pn_entries {
     use lean_types::lean::parser::extension::ParserResolution;
 
     /// `Term.elabParserName?`.
+    #[lean_obj::lean_export("Lean.Elab.Term.elabParserName?", boxed)]
     pub fn elab_parser_name_q(
         m: &mut TermM<'_>,
         stx: lean_types::init::prelude::TSyntax,
@@ -2343,6 +2376,7 @@ pub mod pn_entries {
         super::elab_parser_name_q(m, stx.raw()).map(lean_types::Option::from_option)
     }
     /// `Term.elabParserName`.
+    #[lean_obj::lean_export("Lean.Elab.Term.elabParserName", boxed)]
     pub fn elab_parser_name(
         m: &mut TermM<'_>,
         stx: lean_types::init::prelude::TSyntax,
@@ -2352,6 +2386,7 @@ pub mod pn_entries {
 }
 
 /// The export of `resolveSyntaxKind` (the name owned).
+#[lean_obj::lean_export("Lean.Elab.Command.resolveSyntaxKind", boxed)]
 pub fn entry_resolve_syntax_kind(m: &mut CommandM<'_>, k: Name) -> Result<Name, Exception> {
     resolve_syntax_kind(m, &k)
 }

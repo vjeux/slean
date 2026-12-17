@@ -71,6 +71,7 @@ fn or_else<T>(
 
 /// `getPatternVarsEx pattern`: syntax-match pattern variables first, then term pattern
 /// variables, whose error wins when both fail.
+#[lean_obj::lean_export("Lean.Elab.Do.getPatternVarsEx", boxed)]
 pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: TSyntax) -> R<LArray<TSyntax>> {
     let p = Syntax::from_obj(pattern.into_obj());
     let p2 = p.clone();
@@ -90,6 +91,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: TSyntax) -> R<LArray<TSyn
 }
 
 /// `getPatternsVarsEx patterns`.
+#[lean_obj::lean_export("Lean.Elab.Do.getPatternsVarsEx", boxed)]
 pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<TSyntax>) -> R<LArray<TSyntax>> {
     let ps = LArray::<Syntax>::cast_ref(patterns.as_obj()).clone();
     let ps2 = ps.clone();
@@ -109,6 +111,7 @@ pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<TSyntax>) -> R<
 }
 
 /// `getLetIdVars letId` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Do.PatternVar.0.Lean.Elab.Do.getLetIdVars", boxed)]
 pub fn get_let_id_vars(m: &mut TermM<'_>, let_id: TSyntax) -> R<LArray<TSyntax>> {
     let stx = Syntax::cast_ref(let_id.as_obj()).clone();
     if is_kind(&stx, &K_LET_ID) {
@@ -139,21 +142,28 @@ pub fn get_let_id_vars(m: &mut TermM<'_>, let_id: TSyntax) -> R<LArray<TSyntax>>
 }
 
 /// `getLetIdDeclVars letIdDecl`: `letIdLhs` (letId, binders, type) adds no node of its own.
+#[lean_obj::lean_export("Lean.Elab.Do.getLetIdDeclVars", boxed)]
 pub fn get_let_id_decl_vars(m: &mut TermM<'_>, let_id_decl: &TSyntax) -> R<LArray<TSyntax>> {
     get_let_id_vars(m, t(arg(Syntax::cast_ref(let_id_decl.as_obj()), 0)))
 }
 
 /// `getLetPatDeclVars letPatDecl`.
+#[lean_obj::lean_export("Lean.Elab.Do.getLetPatDeclVars", boxed)]
 pub fn get_let_pat_decl_vars(m: &mut TermM<'_>, let_pat_decl: &TSyntax) -> R<LArray<TSyntax>> {
     get_pattern_vars_ex(m, t(arg(Syntax::cast_ref(let_pat_decl.as_obj()), 0)))
 }
 
 /// `getLetEqnsDeclVars letEqnsDecl` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.PatternVar.0.Lean.Elab.Do.getLetEqnsDeclVars",
+    boxed
+)]
 pub fn get_let_eqns_decl_vars(m: &mut TermM<'_>, let_eqns_decl: &TSyntax) -> R<LArray<TSyntax>> {
     get_let_id_vars(m, t(arg(Syntax::cast_ref(let_eqns_decl.as_obj()), 0)))
 }
 
 /// `getLetDeclVars letDecl`.
+#[lean_obj::lean_export("Lean.Elab.Do.getLetDeclVars", boxed)]
 pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: TSyntax) -> R<LArray<TSyntax>> {
     let stx = Syntax::cast_ref(let_decl.as_obj()).clone();
     if is_kind(&stx, &K_LET_DECL) {
@@ -187,11 +197,16 @@ pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: TSyntax) -> R<LArray<TSynt
 
 /// `getLetRecDeclVars letRecDecl` (private): docComment, attributes, letDecl, termination
 /// suffix.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.PatternVar.0.Lean.Elab.Do.getLetRecDeclVars",
+    boxed
+)]
 pub fn get_let_rec_decl_vars(m: &mut TermM<'_>, let_rec_decl: &TSyntax) -> R<LArray<TSyntax>> {
     get_let_decl_vars(m, t(arg(Syntax::cast_ref(let_rec_decl.as_obj()), 2)))
 }
 
 /// `getLetRecDeclsVars letRecDecls`.
+#[lean_obj::lean_export("Lean.Elab.Do.getLetRecDeclsVars", boxed)]
 pub fn get_let_rec_decls_vars(m: &mut TermM<'_>, let_rec_decls: TSyntax) -> R<LArray<TSyntax>> {
     let stx = Syntax::cast_ref(let_rec_decls.as_obj()).clone();
     if !is_kind(&stx, &K_LET_REC_DECLS) {
@@ -216,6 +231,12 @@ pub fn get_let_rec_decls_vars(m: &mut TermM<'_>, let_rec_decls: TSyntax) -> R<LA
 
 /// `getExprPatternVarsEx exprPattern`: the variables of a `match_expr` pattern
 /// `$[$var? @]? $_funName:ident $pvars*`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.getExprPatternVarsEx",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn get_expr_pattern_vars_ex(m: &mut TermM<'_>, expr_pattern: TSyntax) -> R<LArray<TSyntax>> {
     let _ = m;
     let stx = Syntax::cast_ref(expr_pattern.as_obj()).clone();

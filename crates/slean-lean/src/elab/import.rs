@@ -929,6 +929,7 @@ fn unreachable<T: Value>(line: u64, col: u64, d: T) -> T {
 }
 
 /// `HeaderSyntax.startPos header := header.raw.getPos?.getD 0`
+#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.startPos", boxed)]
 pub fn header_start_pos(header: &TSyntax) -> PosRaw {
     match slean_init::core_data::init::prelude::syntax_get_pos_q(header.raw(), false).get() {
         Some(p) => p.clone(),
@@ -937,6 +938,7 @@ pub fn header_start_pos(header: &TSyntax) -> PosRaw {
 }
 
 /// `HeaderSyntax.isModule header := !header.raw[0].isNone`
+#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.isModule", boxed)]
 pub fn header_is_module(header: &TSyntax) -> bool {
     !slean_init::core_data::init::meta::defs::syntax_is_none(
         &slean_init::core_data::init::prelude::syntax_get_arg(header.raw(), &nat(0)),
@@ -945,6 +947,7 @@ pub fn header_is_module(header: &TSyntax) -> bool {
 
 /// `HeaderSyntax.imports stx includeInit`: `Init` (also as `meta`) unless `prelude` or not
 /// `includeInit`, then the imports, exported when `public` or outside the module system.
+#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.imports", boxed)]
 pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
     let Some((module_tk, prelude_tk, imports_stx)) = match_header(stx.raw()) else {
         return unreachable(42, 9, LArray::new());
@@ -979,12 +982,14 @@ fn default_import() -> Import {
 }
 
 /// `HeaderSyntax.toModuleHeader stx := { isModule := stx.isModule, imports := stx.imports }`
+#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.toModuleHeader")]
 pub fn header_to_module_header(stx: TSyntax) -> ModuleHeader {
     let is_module = header_is_module(&stx);
     ModuleHeader::mk(header_imports(stx, true), is_module)
 }
 
 /// `headerToImports := @HeaderSyntax.imports`
+#[lean_obj::lean_export("Lean.Elab.headerToImports", boxed)]
 pub fn header_to_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
     header_imports(stx, include_init)
 }
@@ -1019,6 +1024,7 @@ pub fn check_deprecated_imports_v434(
     )
 }
 
+#[lean_obj::lean_export("Lean.Elab.checkDeprecatedImports", boxed)]
 pub fn check_deprecated_imports(
     env: &LeanEnvironment,
     imports: &LArray<Import>,
@@ -1125,6 +1131,7 @@ const OS_FORBIDDEN_NAMES: [&str; 28] = [
 ];
 
 /// `osForbiddenChars : Array Char` (private in Lean)
+#[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars")]
 pub fn os_forbidden_chars() -> LArray<Boxed<u32>> {
     LArray::from_vec(
         OS_FORBIDDEN_CHARS
@@ -1135,12 +1142,14 @@ pub fn os_forbidden_chars() -> LArray<Boxed<u32>> {
 }
 
 /// `osForbiddenNames : Array String` (private in Lean)
+#[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenNames")]
 pub fn os_forbidden_names() -> LArray<LString> {
     LArray::from_vec(OS_FORBIDDEN_NAMES.iter().map(|s| LString::new(s)).collect())
 }
 
 /// `checkComponentPortability comp` (private in Lean): why a module name component is not a
 /// portable file name, if it is not.
+#[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.checkComponentPortability")]
 pub fn check_component_portability(comp: LString) -> LOption<LString> {
     let s = comp.as_str();
     // `comp.toUpper`: `Char.toUpper` changes ASCII letters only.
@@ -1160,6 +1169,10 @@ pub fn check_component_portability(comp: LString) -> LOption<LString> {
 
 /// `checkModuleNamePortability.go` (private in Lean): an error for each component of `name`, from
 /// the last, that is not portable.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Import.0.Lean.Elab.checkModuleNamePortability.go",
+    boxed
+)]
 pub fn check_module_name_portability_go(
     main_module: Name,
     input_ctx: InputContext,
@@ -1203,6 +1216,7 @@ pub fn check_module_name_portability_go(
 }
 
 /// `checkModuleNamePortability mainModule inputCtx startPos messages`
+#[lean_obj::lean_export("Lean.Elab.checkModuleNamePortability", boxed)]
 pub fn check_module_name_portability(
     main_module: Name,
     input_ctx: InputContext,
@@ -1258,6 +1272,7 @@ pub fn process_header_core_v434(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
 pub fn process_header_core(
     start_pos: PosRaw,
     imports: LArray<Import>,
@@ -1333,6 +1348,7 @@ pub fn process_header_core(
 
 /// `processHeader header opts messages inputCtx trustLevel plugins leakEnv mainModule`
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.processHeader", io, boxed)]
 pub fn process_header(
     header: TSyntax,
     opts: Options,
@@ -1366,6 +1382,7 @@ pub fn process_header(
 
 /// `parseImports input fileName?`: the header's imports, the position after it and the parser's
 /// messages.
+#[lean_obj::lean_export("Lean.Elab.parseImports", io, boxed)]
 pub fn parse_imports(
     input: LString,
     file_name: LOption<LString>,
@@ -1403,6 +1420,7 @@ pub fn parse_imports(
 }
 
 /// `printImports input fileName?`: each import's .olean file, one per line.
+#[lean_obj::lean_export("Lean.Elab.printImports", io, boxed, types(ret = "()"))]
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
@@ -1413,6 +1431,7 @@ pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj,
 }
 
 /// `printImportSrcs input fileName?`: each import's source file, one per line.
+#[lean_obj::lean_export("Lean.Elab.printImportSrcs", io, boxed, types(ret = "()"))]
 pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let sp = crate::data::util::path::get_src_search_path()?;
     let deps = parse_imports(input, file_name)?;
@@ -1763,31 +1782,31 @@ mod frozen_import_tests {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_1 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_1")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_1 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_1" = {
         let x_1 = 33u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_2 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_2")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_2 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_2" = {
         let x_1 = 42u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_3 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_3")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_3 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_3" = {
         let x_1 = 63u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_4 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_4" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_4")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_4 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_4" = {
         let x_1 = 124u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_5 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_5" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_5")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_5 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_5" = {
         let x_1 = 34u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_6 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_6" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_6")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_6 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_6" = {
         let x_1 = 62u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_7 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_7" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_7")] pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_7 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_7" = {
         let x_1 = 60u32;
         boxed(x_1 as usize)
     } }

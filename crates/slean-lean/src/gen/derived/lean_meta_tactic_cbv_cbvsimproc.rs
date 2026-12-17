@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase")]
 pub fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed" / 1;
 }
 /// `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase")]
 pub fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed" / 2;
 }
 /// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase")]
 pub fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>>>::mk(
         lean_obj::Value::into_obj(lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_closure()))

@@ -7,25 +7,25 @@ use lean_types::init::system::io_error::Error as IoError;
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_diagnostics = "diagnostics": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.3719377344._hygCtx._hyg.4", io, boxed)] init_fn_diagnostics = "diagnostics": Bool = false,
         "collect diagnostic information";
-    init_fn_diagnostics_threshold = "diagnostics.threshold": Nat = 20,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1504562188._hygCtx._hyg.4", io, boxed)] init_fn_diagnostics_threshold = "diagnostics.threshold": Nat = 20,
         "only diagnostic counters above this threshold are reported by the definitional equality";
-    init_fn_max_heartbeats = "maxHeartbeats": Nat = 200000,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1276945831._hygCtx._hyg.4", io, boxed)] init_fn_max_heartbeats = "maxHeartbeats": Nat = 200000,
         "maximum amount of heartbeats per command. A heartbeat is number of (small) memory allocations (in thousands), 0 means no limit";
-    init_fn_elab_async = "Elab.async": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.2159144449._hygCtx._hyg.4", io, boxed)] init_fn_elab_async = "Elab.async": Bool = false,
         "perform elaboration using multiple threads where possible\n\nThis option defaults to `false` but (when not explicitly set) is overridden to `true` in the Lean language server and cmdline. Metaprogramming users driving elaboration directly via e.g. `Lean.Elab.Command.elabCommandTopLevel` can opt into asynchronous elaboration by setting this option but then are responsible for processing messages and other data not only in the resulting command state but also from async tasks in `Lean.Command.Context.snap?` and `Lean.Command.State.snapshotTasks`.";
-    init_fn_elab_in_server = "Elab.inServer": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.4053927728._hygCtx._hyg.4", io, boxed)] init_fn_elab_in_server = "Elab.inServer": Bool = false,
         "true if elaboration is being run inside the Lean language server\n\nThis option is set by the file worker and should not be modified otherwise.";
-    init_fn_internal_cmdline_snapshots = "internal.cmdlineSnapshots": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.652821380._hygCtx._hyg.4", io, boxed)] init_fn_internal_cmdline_snapshots = "internal.cmdlineSnapshots": Bool = false,
         "reduce information stored in snapshots to the minimum necessary for the cmdline driver: diagnostics per command and final full snapshot";
 }
 
 crate::builtin_options! {
     namespace "Lean.Core";
-    init_fn_debug_module_name_at_timeout = "debug.moduleNameAtTimeout": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.2405441116._hygCtx._hyg.4", io, boxed)] init_fn_debug_module_name_at_timeout = "debug.moduleNameAtTimeout": Bool = true,
         "include module name in deterministic timeout error messages.\nRemark: we set this option to false to increase the stability of our test suite";
-    init_fn_stderr_as_messages = "stderrAsMessages": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.768847207._hygCtx._hyg.4", io, boxed)] init_fn_stderr_as_messages = "stderrAsMessages": Bool = true,
         "(server) capture output to the Lean stderr channel (such as from `dbg_trace`) during elaboration of a command as a diagnostic message";
 }
 
@@ -36,6 +36,12 @@ fn init_fn_name(ns: &[&str], ctx: u64) -> lean_types::init::prelude::Name {
 }
 
 /// `builtin_initialize registerTraceClass `diagnostics`.
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1205073392._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_diagnostics() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[("diagnostics", false)],
@@ -44,6 +50,12 @@ pub fn init_fn_trace_diagnostics() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize registerTraceClass `Kernel` (`namespace Lean.Core`).
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.3777671385._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_kernel() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[("Kernel", false)],
@@ -52,6 +64,12 @@ pub fn init_fn_trace_kernel() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize registerTraceClass `Elab.async; registerTraceClass `Elab.block`.
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.660971656._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_elab_async() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[("Elab.async", false), ("Elab.block", false)],
@@ -69,6 +87,11 @@ lean_obj::import! {
 /// `builtin_initialize compileDeclsRef : IO.Ref (Array Name → Options → CoreM Unit) ← IO.mkRef
 /// (fun _ _ => throwError m!"call to compileDecls with uninitialized compileDeclsRef")` (the
 /// compiler sets the ref at its own initialization).
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1231651494._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_compile_decls_ref() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     Ok(st_mk_ref(compile_decls_uninit_pap().into_obj()))
@@ -76,6 +99,11 @@ pub fn init_fn_compile_decls_ref() -> Result<Obj, IoError> {
 
 /// `compileDeclsRef`'s initial value (`initFn._lam_0`): the error a `compileDecls` before the
 /// compiler's initialization gets.
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.initFn._lam_0._@.Lean.CoreM.1231651494._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_compile_decls_uninit(
     m: &mut lean_types::monad::CoreM<'_>,
     _decl_names: &Obj,

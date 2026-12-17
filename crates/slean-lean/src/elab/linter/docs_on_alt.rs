@@ -169,26 +169,51 @@ pub mod entries {
     use super::*;
 
     /// `getLinterDocsOnAlt` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.getLinterDocsOnAlt",
+        boxed
+    )]
     pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
         super::get_linter_docs_on_alt(o)
     }
     /// `docsOnAlt.isAltAttr`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt.isAltAttr",
+        boxed
+    )]
     pub fn is_alt_attr(stx: Syntax) -> bool {
         super::is_alt_attr(&stx)
     }
     /// `docsOnAlt._lam_0`: an `attribute` command.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_0",
+        boxed
+    )]
     pub fn lam_0(x: Obj) -> u8 {
         is_attribute_cmd(&Syntax::from_obj(x)) as u8
     }
     /// `docsOnAlt._lam_1`: a doc comment.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_1",
+        boxed
+    )]
     pub fn lam_1(x: Obj) -> u8 {
         is_doc_comment(&Syntax::from_obj(x)) as u8
     }
     /// `docsOnAlt._lam_2`: declaration modifiers or a `syntax` command.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_2",
+        boxed
+    )]
     pub fn lam_2(x: Obj) -> u8 {
         is_modifiers(&Syntax::from_obj(x)) as u8
     }
     /// `docsOnAlt._lam_3` (`run`, given the predicates `_lam_0`..`_lam_2`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_3",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_3(
         m: &mut CommandM<'_>,
         _f0: Obj,

@@ -28,12 +28,22 @@ fn mk_ref(v: Obj) -> Result<Obj, IoError> {
 
 /// Attributes.lean:66, `builtin_initialize attributeMapRef : IO.Ref (Std.HashMap Name
 /// AttributeImpl) ← IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.285812513._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_attribute_map_ref() -> Result<Obj, IoError> {
     mk_ref(lean_containers::hash_map::raw::empty(8))
 }
 
 /// Attributes.lean:420, `builtin_initialize attributeImplBuilderTableRef : IO.Ref
 /// AttributeImplBuilderTable ← IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.2990505691._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_attribute_impl_builder_table_ref() -> Result<Obj, IoError> {
     mk_ref(lean_containers::hash_map::raw::empty(8))
 }
@@ -43,6 +53,11 @@ pub fn init_fn_attribute_impl_builder_table_ref() -> Result<Obj, IoError> {
 /// AttributeExtension.addImported, addEntryFn := addAttrEntry, exportEntriesFn := …, statsFn := … }`
 /// (`name := decl_name%`, `asyncMode := .mainOnly`, `exportEntriesFnEx` the default over
 /// `exportEntriesFn`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.3560353829._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
@@ -73,6 +88,11 @@ pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
 }
 
 /// `AttributeExtension.mkInitial` (Attributes.lean:445): `{ map := ← attributeMapRef.get }`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.AttributeExtension.mkInitial",
+    io,
+    boxed
+)]
 pub fn attribute_extension_mk_initial() -> Result<Obj, IoError> {
     let r = crate::lean_globals::lean::attributes::ATTRIBUTE_MAP_REF
         .get()
@@ -95,6 +115,10 @@ fn new_entries_array(s: &Obj) -> Obj {
 
 /// `attributeExtension`'s `exportEntriesFnEx` (`_lam_0`, the default over `exportEntriesFn`): the
 /// same entries at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._lam_0._@.Lean.Attributes.3560353829._hygCtx._hyg.2",
+    boxed
+)]
 pub fn attribute_extension_export_entries_ex(_env: &Obj, s: Obj) -> Obj {
     let es = new_entries_array(&s);
     Obj::new_ctor(0, [es.clone(), es.clone(), es], 0).finish()
@@ -102,6 +126,9 @@ pub fn attribute_extension_export_entries_ex(_env: &Obj, s: Obj) -> Obj {
 
 /// `attributeExtension`'s `statsFn` (`_lam_1`): `format "number of local entries: " ++ format
 /// s.newEntries.length`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._lam_1._@.Lean.Attributes.3560353829._hygCtx._hyg.2"
+)]
 pub fn attribute_extension_stats(s: Obj) -> Obj {
     let n =
         lean_types::List::<Obj>::cast_ref(s.ctor().expect("an AttributeExtensionState").field(0))
@@ -120,6 +147,9 @@ pub fn attribute_extension_stats(s: Obj) -> Obj {
 }
 
 /// `attributeExtension`'s `exportEntriesFn` (`_lam_2`): `s.newEntries.reverse.toArray`.
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2"
+)]
 pub fn attribute_extension_export_entries(s: Obj) -> Obj {
     new_entries_array(&s)
 }

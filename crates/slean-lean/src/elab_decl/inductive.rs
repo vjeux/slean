@@ -15,6 +15,10 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 
 /// `isInductiveFamily numParams indFVar`: the type former has indices.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.isInductiveFamily",
+    boxed
+)]
 pub fn is_inductive_family(m: &mut TermM<'_>, num_params: Nat, ind_f_var: Expr) -> R<bool> {
     let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), ind_f_var)?;
     let (_, xs, _) = term::forall_telescope_reducing_ctx(m.inner_mut(), ty, false, false)?;
@@ -22,11 +26,13 @@ pub fn is_inductive_family(m: &mut TermM<'_>, num_params: Nat, ind_f_var: Expr) 
 }
 
 /// `getArrowBinderNames type`: the binder names of the type's arrows.
+#[lean_obj::lean_export("_private.Lean.Elab.Inductive.0.Lean.Elab.Command.getArrowBinderNames")]
 pub fn get_arrow_binder_names(ty: Expr) -> LArray<Name> {
     get_arrow_binder_names_go(ty, LArray::new())
 }
 
 /// `getArrowBinderNames.go type acc`.
+#[lean_obj::lean_export("_private.Lean.Elab.Inductive.0.Lean.Elab.Command.getArrowBinderNames.go")]
 pub fn get_arrow_binder_names_go(ty: Expr, acc: LArray<Name>) -> LArray<Name> {
     let mut ty = ty;
     let mut acc = acc;
@@ -46,11 +52,19 @@ pub fn get_arrow_binder_names_go(ty: Expr, acc: LArray<Name>) -> LArray<Name> {
 
 /// `replaceArrowBinderNames type newNames`: the binder names with macro scopes replaced by the
 /// new ones.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.replaceArrowBinderNames",
+    boxed
+)]
 pub fn replace_arrow_binder_names(ty: Expr, new_names: &LArray<Name>) -> Expr {
     replace_arrow_binder_names_go(new_names, ty, &nat(0))
 }
 
 /// `replaceArrowBinderNames.go type i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.replaceArrowBinderNames.go",
+    boxed
+)]
 pub fn replace_arrow_binder_names_go(new_names: &LArray<Name>, ty: Expr, i: &Nat) -> Expr {
     let idx = nat_usize(i);
     let Some(new_name) = new_names.get(idx).cloned() else {
@@ -83,6 +97,10 @@ pub fn replace_arrow_binder_names_go(new_names: &LArray<Name>, ty: Expr, i: &Nat
 
 /// `reorderCtorArgs ctorType`: the longest prefix of the result's arguments that are implicit
 /// auto-bound constructor arguments (each depending only on the earlier ones) moved to the front.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.reorderCtorArgs",
+    boxed
+)]
 pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
     let (ctx, as_, ty) = term::forall_telescope_reducing_ctx(m, ctor_type.clone(), false, false)?;
     m.with_ctx(&ctx, |m| {
@@ -153,6 +171,7 @@ static_names! {
 }
 
 /// `elabCtors indFVars params r`: the constructors of one type of the block elaborated.
+#[lean_obj::lean_export("_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors", boxed)]
 pub fn elab_ctors(
     m: &mut TermM<'_>,
     ind_f_vars: LArray<Expr>,
@@ -411,6 +430,10 @@ fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
 /// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or
 /// `class inductive`, coinductive predicate) declaration: header, constructors, computed fields,
 /// deriving clauses and `monotonicity_by`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.inductiveSyntaxToView",
+    boxed
+)]
 pub fn inductive_syntax_to_view(
     m: &mut TermM<'_>,
     modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
@@ -760,6 +783,10 @@ static_names! {
 /// `elabCtors.checkParamOccs indFVars params ctorType`: each occurrence of a type being defined in
 /// `ctorType` gets the declaration's parameters as its leading arguments (a mismatch or a missing
 /// parameter is an error).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors.checkParamOccs",
+    boxed
+)]
 pub fn check_param_occs(
     m: &mut lean_types::monad::MetaM<'_>,
     ind_f_vars: LArray<Expr>,
@@ -869,6 +896,10 @@ fn throw_named_error_at<T>(
 }
 
 /// `elabCtors.throwUnexpectedResultingTypeMismatch resultingType indFVar declName ctorType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors.throwUnexpectedResultingTypeMismatch",
+    boxed
+)]
 pub fn throw_unexpected_resulting_type_mismatch(
     m: &mut TermM<'_>,
     resulting_type: Expr,
@@ -917,6 +948,10 @@ pub fn throw_unexpected_resulting_type_mismatch(
 }
 
 /// `elabCtors.throwUnexpectedResultingTypeNotType resultingType declName ctorType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors.throwUnexpectedResultingTypeNotType",
+    boxed
+)]
 pub fn throw_unexpected_resulting_type_not_type(
     m: &mut TermM<'_>,
     resulting_type: Expr,
@@ -977,6 +1012,7 @@ static DESCR_CHECK_UNIVERSES: lean_obj::LeanLazy<Obj> =
 
 /// `mkInductiveElabDescr isCoinductive`: the `inductive` (or `coinductive`) command's
 /// descriptor; its view from `inductiveSyntaxToView`, its constructors from `elabCtors`.
+#[lean_obj::lean_export("Lean.Elab.Command.mkInductiveElabDescr", boxed)]
 pub fn mk_inductive_elab_descr(
     is_coinductive: bool,
 ) -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
@@ -1002,6 +1038,7 @@ pub fn mk_inductive_elab_descr(
     lean_src = "Lean/Elab/Inductive.lean:346",
     ordinal = "1"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabInductiveCommand")]
 pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(false)
 }
@@ -1012,6 +1049,7 @@ pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::Ind
     decl = "Lean.Elab.Command.elabCoinductiveCommand",
     lean_src = "Lean/Elab/Inductive.lean:349"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabCoinductiveCommand")]
 pub fn elab_coinductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(true)
 }
@@ -1026,6 +1064,11 @@ pub mod descr_entries {
 
     /// `mkInductiveView modifiers stx := do return { view := ← inductiveSyntaxToView modifiers
     /// stx isCoinductive, elabCtors }`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_5",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn lam_5(
         m: &mut TermM<'_>,
         is_coinductive: u8,
@@ -1043,6 +1086,11 @@ pub mod descr_entries {
     }
 
     /// `elabCtors rs r params := do return { ctors := ← elabCtors (rs.map (·.indFVar)) params r }`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_3",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn lam_3(m: &mut TermM<'_>, rs: Obj, r: Obj, params: Obj) -> R<Obj> {
         let rs = LArray::<ElabHeaderResult>::from_obj(rs);
         let ind_fvars: Vec<Expr> = rs.iter().map(|h| h.ind_f_var().clone()).collect();
@@ -1064,11 +1112,21 @@ pub mod descr_entries {
     }
 
     /// `pure x` (`TermElabM`).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_0",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn lam_0(_m: &mut TermM<'_>, x: Obj) -> R<Obj> {
         Ok(x)
     }
 
     /// `fun _ _ _ => pure x` (`TermElabM`).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_1",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn lam_1(
         _m: &mut TermM<'_>,
         x: Obj,
@@ -1080,11 +1138,21 @@ pub mod descr_entries {
     }
 
     /// `pure x` (`StateRefT σ MetaM`).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_2",
+        via = "Lean.Meta.MetaM",
+        boxed
+    )]
     pub fn lam_2(_m: &mut MetaM<'_>, x: Obj, _st: &Obj) -> R<Obj> {
         Ok(x)
     }
 
     /// `fun _ _ => pure x` (`TermElabM`).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.mkInductiveElabDescr._lam_4",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn lam_4(_m: &mut TermM<'_>, x: Obj, _num_params: &Obj, _u: &Obj) -> R<Obj> {
         Ok(x)
     }

@@ -451,6 +451,7 @@ pub fn mk_projections(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.mkProjections", boxed)]
     pub fn mk_projections(
         m: &mut MetaM<'_>,
         n: Name,
@@ -467,11 +468,13 @@ pub mod exports {
     }
 
     /// `Lean.Meta.getStructureName`.
+    #[lean_obj::lean_export("Lean.Meta.getStructureName", boxed)]
     pub fn get_structure_name(m: &mut MetaM<'_>, s: &Expr) -> MetaResult<Name> {
         super::get_structure_name(m, s)
     }
 
     /// `Lean.Meta.etaStruct?`.
+    #[lean_obj::lean_export("Lean.Meta.etaStruct?", boxed)]
     pub fn eta_struct_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -485,6 +488,10 @@ pub mod exports {
 
     /// `etaStruct?.sameParams params1 params2`: the parameters pairwise defeq, at a new metavariable
     /// context depth.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.sameParams",
+        boxed
+    )]
     pub fn eta_struct_same_params(
         m: &mut MetaM<'_>,
         params1: lean_obj::LArray<Expr>,
@@ -499,6 +506,10 @@ pub mod exports {
 
     /// `etaStruct?.getProjectedExpr ctor induct params idx e x?`: the object `e` projects field
     /// `idx` of (a native projection or a projection function), checked against `params` and `x?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Structure.0.Lean.Meta.etaStruct?.getProjectedExpr",
+        boxed
+    )]
     pub fn eta_struct_get_projected_expr(
         m: &mut MetaM<'_>,
         ctor: &Name,
@@ -525,6 +536,7 @@ pub mod exports {
     }
 
     /// `Lean.Meta.etaStructReduce`.
+    #[lean_obj::lean_export("Lean.Meta.etaStructReduce", boxed)]
     pub fn eta_struct_reduce(m: &mut MetaM<'_>, e: Expr, p: lean_obj::Obj) -> MetaResult<Expr> {
         let p = pred(p);
         super::eta_struct_reduce(m, &e, &p)

@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default._lam_3", world, boxed)]
 pub fn lean_meta_simp_inst_inhabited_methods_default_lam_3(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: &lean_obj::Obj,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {
@@ -17,6 +18,7 @@ pub fn lean_meta_simp_inst_inhabited_methods_default_lam_3(x_1: lean_obj::Obj, _
     x_11
 }
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default._lam_0", world, boxed)]
 pub fn lean_meta_simp_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {
@@ -25,6 +27,7 @@ pub fn lean_meta_simp_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj,
     x_11
 }
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_4`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default._lam_4", world, boxed)]
 pub fn lean_meta_simp_inst_inhabited_methods_default_lam_4(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {
@@ -33,6 +36,7 @@ pub fn lean_meta_simp_inst_inhabited_methods_default_lam_4(_x_1: &lean_obj::Obj,
     x_11
 }
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default._lam_1", world, boxed)]
 pub fn lean_meta_simp_inst_inhabited_methods_default_lam_1(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj, _x_3: &lean_obj::Obj,
         _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {
@@ -45,6 +49,7 @@ pub fn lean_meta_simp_inst_inhabited_methods_default_lam_1(x_1: lean_obj::Obj, _
     x_14
 }
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedMethods.default._lam_2", world, boxed)]
 pub fn lean_meta_simp_inst_inhabited_methods_default_lam_2(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
         _x_8: &lean_obj::Obj) -> lean_obj::Obj {

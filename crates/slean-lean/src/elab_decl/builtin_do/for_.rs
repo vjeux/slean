@@ -141,6 +141,7 @@ fn loop_tuple(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<(Expr, Expr)> {
     decl = "Lean.Elab.Do.elabDoFor",
     lean_src = "Lean/Elab/BuiltinDo/For.lean:274"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoFor", boxed)]
 pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
@@ -625,6 +626,7 @@ fn q_item(q: &Q, e: Syntax) -> Syntax {
     decl = "Lean.Elab.Do.expandDoFor",
     lean_src = "Lean/Elab/BuiltinDo/For.lean:24"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.expandDoFor", boxed)]
 pub fn expand_do_for(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1007,6 +1009,7 @@ fn env_contains(m: &DoElabM<'_>, n: &Name) -> bool {
 }
 
 /// `checkPureForIn invClause h? xs α mi` (private): the class the `invariant` clause is stated over.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.checkPureForIn", boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn check_pure_for_in(
     m: &mut DoElabM<'_>,
     inv_clause: &Syntax,
@@ -1040,6 +1043,10 @@ pub fn check_pure_for_in(
 }
 
 /// `assertionLanguage?` (private): the assertion language `WPMonad` computes for the block's monad.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.assertionLanguage?",
+    boxed
+)]
 pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
     let wp = name_of(&["Std", "WP", "WPMonad"]);
     if !env_contains(m, &wp) {
@@ -1088,6 +1095,10 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
 }
 
 /// `checkAssertionBinders ref what binders pred?` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.checkAssertionBinders",
+    boxed
+)]
 pub fn check_assertion_binders(
     m: &mut DoElabM<'_>,
     r: &Syntax,
@@ -1133,6 +1144,10 @@ pub fn check_assertion_binders(
 
 /// `mkAssertionFun binders body pred?` (private): `fun binders => body`, ascribed with the
 /// assertion language's argument types.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkAssertionFun",
+    boxed
+)]
 pub fn mk_assertion_fun(
     m: &mut DoElabM<'_>,
     binders: &lean_obj::Obj,
@@ -1175,6 +1190,7 @@ pub fn mk_assertion_fun(
 
 /// `mkStatePat loopMutVars returnsEarly` (private): the pattern of the state tuple
 /// `[return?, mutVars…, unit?]`.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkStatePat", boxed)]
 pub fn mk_state_pat(
     m: &mut DoElabM<'_>,
     loop_mut_vars: &LArray<MutVar>,
@@ -1214,6 +1230,10 @@ pub fn mk_state_pat(
 }
 
 /// `ForInApp.wrapErasedProjs g e` (private): `let +zeta x := Erased.out x; e` per erased variable.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.wrapErasedProjs",
+    boxed
+)]
 pub fn for_in_app_wrap_erased_projs(m: &mut DoElabM<'_>, g: &ForInApp, e: TSyntax) -> R<TSyntax> {
     let mut e = raw(&e);
     for mv in g.erased_mut_vars().iter() {
@@ -1262,6 +1282,10 @@ pub fn for_in_app_wrap_erased_projs(m: &mut DoElabM<'_>, g: &ForInApp, e: TSynta
 }
 
 /// `ForInApp.mkStateFun g e` (private): `fun statePat => e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.mkStateFun",
+    boxed
+)]
 pub fn for_in_app_mk_state_fun(m: &mut DoElabM<'_>, g: ForInApp, e: TSyntax) -> R<TSyntax> {
     let body = raw(&for_in_app_wrap_erased_projs(m, &g, e)?);
     let q = Q::of_core(dm::core_ctx(m));
@@ -1269,6 +1293,10 @@ pub fn for_in_app_mk_state_fun(m: &mut DoElabM<'_>, g: ForInApp, e: TSyntax) -> 
 }
 
 /// `ForInApp.mkCall g ref gadget annotations` (private): the elaborated gadget application.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.mkCall",
+    boxed
+)]
 pub fn for_in_app_mk_call(
     m: &mut DoElabM<'_>,
     g: ForInApp,
@@ -1323,6 +1351,10 @@ pub fn for_in_app_mk_call(
 }
 
 /// `destructInvariant invClause` (private): the clause's binders and body.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.destructInvariant",
+    boxed
+)]
 pub fn destruct_invariant(
     m: &mut DoElabM<'_>,
     inv_clause: TSyntax,
@@ -1358,6 +1390,10 @@ pub fn destruct_invariant(
 
 /// `mkForInPureWithInvariant g invClause h? α` (private): the loop as a
 /// `forInPureWithInvariant(')` call carrying the `invariant` clause.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInPureWithInvariant",
+    boxed
+)]
 pub fn mk_for_in_pure_with_invariant(
     m: &mut DoElabM<'_>,
     g: ForInApp,
@@ -1408,6 +1444,10 @@ pub fn mk_for_in_pure_with_invariant(
 
 /// `mkForInLoopGadget g inv? dec?` (private): the loop of a `repeat` as the gadget call carrying
 /// its annotations.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInLoopGadget",
+    boxed
+)]
 pub fn mk_for_in_loop_gadget(
     m: &mut DoElabM<'_>,
     g: ForInApp,

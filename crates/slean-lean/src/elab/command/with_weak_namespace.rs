@@ -10,6 +10,10 @@ static ROOT: LeanLazy<Name> =
     LeanLazy::new(|| Name::str(Name::anonymous(), lean_obj::LString::new("_root_")));
 
 /// `resolveNamespaceRelative ns n`: `n` under `ns`, or from the root through a `_root_` prefix.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.resolveNamespaceRelative",
+    boxed
+)]
 pub fn resolve_namespace_relative(ns: &Name, n: Name) -> Name {
     if <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(n.as_obj(), ROOT.get().as_obj())
     {
@@ -72,6 +76,10 @@ fn set_curr_namespace(m: &mut lean_types::monad::CommandM<'_>, ns: Name) {
     decl = "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNamespace",
     lean_src = "Lean/Elab/Command/WithWeakNamespace.lean:34"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNamespace",
+    boxed
+)]
 pub fn elab_with_weak_namespace(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -100,6 +108,11 @@ static WITH_WEAK_NAMESPACE: LeanLazy<Name> = LeanLazy::new(|| {
 static IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| crate::elab::options::name_of(&["ident"]));
 
 /// `withWeakNamespace ns x` for a `CommandElabM` action `x` (an object; its `_redArg`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.withWeakNamespace._redArg",
+    via = "Lean.Elab.Command.CommandElabM",
+    boxed
+)]
 pub fn with_weak_namespace_red_arg(
     m: &mut lean_types::monad::CommandM<'_>,
     ns: lean_obj::Obj,

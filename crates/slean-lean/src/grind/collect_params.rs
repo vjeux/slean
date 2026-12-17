@@ -256,6 +256,7 @@ fn brackets(info: &SourceInfo, params: Vec<Syntax>) -> Syntax {
 
 /// `mkFinishTactic seq extraParams`: `finish only [params]` with the script's parameters and
 /// anchors, then `extraParams`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkFinishTactic", boxed)]
 pub fn mk_finish_tactic(
     m: &mut CoreM<'_>,
     seq: List<TSyntax>,
@@ -308,6 +309,7 @@ fn mk_tac(m: &mut CoreM<'_>, cfg: &Syntax, params: Vec<Syntax>) -> TSyntax {
 
 /// `mkGrindOnlyTactics cfg seq extraParams`: no suggestion for a script with `sorry`; else `grind
 /// only` with every parameter, and a second one without the anchors when there are anchors.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGrindOnlyTactics", boxed)]
 pub fn mk_grind_only_tactics(
     m: &mut CoreM<'_>,
     cfg: TSyntax,

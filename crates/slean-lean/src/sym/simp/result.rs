@@ -18,11 +18,13 @@ name! {
 }
 
 /// `r.isRfl`: `rfl` and not final.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.isRfl", boxed)]
 pub fn result_is_rfl(r: &SResult) -> bool {
     matches!(r.view(), ResultView::Rfl { done: false, .. })
 }
 
 /// `mkEqTrans e₁ e₂ h₁ e₃ h₂`: `Eq.trans h₁ h₂ : e₁ = e₃`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkEqTrans", boxed)]
 pub fn mk_eq_trans(
     s: &mut SymM<'_>,
     e1: Expr,
@@ -66,6 +68,7 @@ pub fn mk_eq_trans_result(
 }
 
 /// `r.markAsDone`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.markAsDone")]
 pub fn result_mark_as_done(r: SResult) -> SResult {
     match r.view() {
         ResultView::Rfl {
@@ -82,6 +85,7 @@ pub fn result_mark_as_done(r: SResult) -> SResult {
 }
 
 /// `r.markAsNotDone`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.markAsNotDone")]
 pub fn result_mark_as_not_done(r: SResult) -> SResult {
     match r.view() {
         ResultView::Rfl {
@@ -98,6 +102,7 @@ pub fn result_mark_as_not_done(r: SResult) -> SResult {
 }
 
 /// `Result.getResultExpr e r`: the simplified term, `e` when unchanged.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.getResultExpr", boxed)]
 pub fn result_get_result_expr(e: &Expr, r: &SResult) -> Expr {
     match r.view() {
         ResultView::Rfl { .. } => e.clone(),
@@ -107,6 +112,7 @@ pub fn result_get_result_expr(e: &Expr, r: &SResult) -> Expr {
 }
 
 /// `mkEqTransResult e₁ e₂ h₁ r₂ cd₁` (the compiled signature's argument forms).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkEqTransResult", boxed)]
 pub fn entry_mk_eq_trans_result(
     s: &mut SymM<'_>,
     e1: Expr,

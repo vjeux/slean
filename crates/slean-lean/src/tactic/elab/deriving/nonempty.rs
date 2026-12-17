@@ -277,6 +277,7 @@ pub fn mk_nonempty_instance_handler(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkNonemptyInstanceHandler", boxed)]
     pub fn mk_nonempty_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_names: &lean_obj::LArray<Name>,
@@ -286,6 +287,10 @@ pub mod exports {
         super::mk_nonempty_instance_handler(c, &names)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Nonempty.0.Lean.Elab.Deriving.mkNonemptyInstance",
+        boxed
+    )]
     pub fn mk_nonempty_instance(
         t: &mut TermM<'_>,
         decl_name: Name,

@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_axiom_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqAxiomVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqAxiomVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqAxiomVal")]
 pub fn lean_inst_beq_axiom_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::AxiomVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::AxiomVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::AxiomVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_axiom_val_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_constant_info_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstantInfo_beq___boxed" / 2;
 }
 /// `Lean.instBEqConstantInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqConstantInfo")]
 pub fn lean_inst_beq_constant_info() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstantInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_info_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_constant_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstantVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqConstantVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqConstantVal")]
 pub fn lean_inst_beq_constant_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstantVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstantVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constant_val_closure()))
@@ -40,6 +43,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_constructor_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstructor_beq___boxed" / 2;
 }
 /// `Lean.instBEqConstructor`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqConstructor")]
 pub fn lean_inst_beq_constructor() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::Constructor> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::Constructor> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::Constructor>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constructor_closure()))
@@ -49,6 +53,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_constructor_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqConstructorVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqConstructorVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqConstructorVal")]
 pub fn lean_inst_beq_constructor_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstructorVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ConstructorVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ConstructorVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_constructor_val_closure()))
@@ -58,6 +63,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_declaration_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDeclaration_beq___boxed" / 2;
 }
 /// `Lean.instBEqDeclaration`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqDeclaration")]
 pub fn lean_inst_beq_declaration() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::Declaration> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::Declaration> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::Declaration>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_declaration_closure()))
@@ -67,6 +73,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_definition_safety_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDefinitionSafety_beq___boxed" / 2;
 }
 /// `Lean.instBEqDefinitionSafety`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqDefinitionSafety")]
 pub fn lean_inst_beq_definition_safety() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_definition_safety_closure()))
@@ -76,6 +83,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_definition_safety_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDefinitionSafety_repr___boxed" / 2;
 }
 /// `Lean.instReprDefinitionSafety`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instReprDefinitionSafety")]
 pub fn lean_inst_repr_definition_safety() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::declaration::DefinitionSafety>>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_definition_safety_closure()))
@@ -85,6 +93,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_definition_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDefinitionVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqDefinitionVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqDefinitionVal")]
 pub fn lean_inst_beq_definition_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::DefinitionVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::DefinitionVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::DefinitionVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_definition_val_closure()))
@@ -94,6 +103,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_inductive_type_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqInductiveType_beq___boxed" / 2;
 }
 /// `Lean.instBEqInductiveType`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqInductiveType")]
 pub fn lean_inst_beq_inductive_type() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveType> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveType> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::InductiveType>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_inductive_type_closure()))
@@ -103,6 +113,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_inductive_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqInductiveVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqInductiveVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqInductiveVal")]
 pub fn lean_inst_beq_inductive_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::InductiveVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::InductiveVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_inductive_val_closure()))
@@ -112,6 +123,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_opaque_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqOpaqueVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqOpaqueVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqOpaqueVal")]
 pub fn lean_inst_beq_opaque_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::OpaqueVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::OpaqueVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::OpaqueVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_opaque_val_closure()))
@@ -121,6 +133,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_quot_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqQuotKind_beq___boxed" / 2;
 }
 /// `Lean.instBEqQuotKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqQuotKind")]
 pub fn lean_inst_beq_quot_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::declaration::QuotKind>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_quot_kind_closure()))
@@ -130,6 +143,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_quot_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqQuotVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqQuotVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqQuotVal")]
 pub fn lean_inst_beq_quot_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::QuotVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::QuotVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::QuotVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_quot_val_closure()))
@@ -139,6 +153,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_recursor_rule_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqRecursorRule_beq___boxed" / 2;
 }
 /// `Lean.instBEqRecursorRule`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqRecursorRule")]
 pub fn lean_inst_beq_recursor_rule() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorRule> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorRule> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::RecursorRule>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_recursor_rule_closure()))
@@ -148,6 +163,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_recursor_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqRecursorVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqRecursorVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqRecursorVal")]
 pub fn lean_inst_beq_recursor_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::RecursorVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::RecursorVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_recursor_val_closure()))
@@ -157,6 +173,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_reducibility_hints_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqReducibilityHints_beq___boxed" / 2;
 }
 /// `Lean.instBEqReducibilityHints`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqReducibilityHints")]
 pub fn lean_inst_beq_reducibility_hints() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::ReducibilityHints> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::ReducibilityHints> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::ReducibilityHints>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_reducibility_hints_closure()))
@@ -166,6 +183,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_theorem_val_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqTheoremVal_beq___boxed" / 2;
 }
 /// `Lean.instBEqTheoremVal`: the closure over its one method.
+#[lean_obj::lean_export("Lean.instBEqTheoremVal")]
 pub fn lean_inst_beq_theorem_val() -> lean_types::init::prelude::BEq<lean_types::lean::declaration::TheoremVal> {
     <lean_types::init::prelude::BEq<lean_types::lean::declaration::TheoremVal> as lean_types::init::prelude::BEqApi<lean_types::lean::declaration::TheoremVal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_theorem_val_closure()))

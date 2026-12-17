@@ -18,16 +18,19 @@ fn rank(r: CheckResult) -> u8 {
 }
 
 /// `CheckResult.lt r₁ r₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CheckResult.lt", boxed, repr(x0 = u8, x1 = u8))]
 pub fn lt(r1: CheckResult, r2: CheckResult) -> bool {
     rank(r1) < rank(r2)
 }
 
 /// `CheckResult.le r₁ r₂`: `r₁ == r₂ || r₁.lt r₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.CheckResult.le", boxed, repr(x0 = u8, x1 = u8))]
 pub fn le(r1: CheckResult, r2: CheckResult) -> bool {
     rank(r1) <= rank(r2)
 }
 
 /// `CheckResult.join r₁ r₂`: the larger of the two.
+#[lean_obj::lean_export("Lean.Meta.Grind.CheckResult.join", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
 pub fn join(r1: CheckResult, r2: CheckResult) -> CheckResult {
     if rank(r1) < rank(r2) { r2 } else { r1 }
 }

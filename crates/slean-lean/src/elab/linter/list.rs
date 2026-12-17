@@ -238,10 +238,16 @@ pub mod entries {
     use super::*;
 
     /// `indexLinter._lam_0` (the linter body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.List.indexLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn index_linter_lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> R<Obj> {
         super::index_linter(m).map(|()| Obj::boxed(0))
     }
     /// `stripBinderName`.
+    #[lean_obj::lean_export("Lean.Linter.List.stripBinderName")]
     pub fn strip_binder_name(s: LString) -> LString {
         LString::new(super::strip_binder_name(s.as_str()))
     }
@@ -255,16 +261,19 @@ pub mod entries {
     }
 
     /// `numericalIndices t`: the syntax and user names of the free variables used as indices.
+    #[lean_obj::lean_export("Lean.Linter.List.numericalIndices")]
     pub fn numerical_indices(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
         to_list(super::collect(&t, INDEX_FNS))
     }
 
     /// `numericalWidths t`: the syntax and user names of the free variables used as widths.
+    #[lean_obj::lean_export("Lean.Linter.List.numericalWidths")]
     pub fn numerical_widths(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
         to_list(super::collect(&t, WIDTH_FNS))
     }
 
     /// `bitVecWidths t`: the syntax and user names of the free variables used as `BitVec` widths.
+    #[lean_obj::lean_export("Lean.Linter.List.bitVecWidths")]
     pub fn bit_vec_widths(t: InfoTree) -> lean_types::List<lean_types::Prod<Syntax, Name>> {
         to_list(super::collect(&t, BITVEC_FNS))
     }
@@ -478,11 +487,17 @@ pub mod list_entries {
     use super::*;
 
     /// `listVariablesLinter._lam_0` (the linter body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.List.listVariablesLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn list_variables_linter_lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> R<Obj> {
         super::list_variables_linter(m).map(|()| Obj::boxed(0))
     }
 
     /// `binders t p` (IO), `p` a compiled predicate.
+    #[lean_obj::lean_export("Lean.Linter.List.binders", io, boxed)]
     pub fn binders(
         t: InfoTree,
         p: Obj,

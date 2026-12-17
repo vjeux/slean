@@ -679,6 +679,7 @@ pub fn wrap_instance(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.getFieldOrigin", boxed)]
     pub fn get_field_origin(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -687,6 +688,10 @@ pub mod exports {
         let (n, fi) = super::get_field_origin(m, &struct_name, &field)?;
         Ok(lean_types::Prod::new(n, fi))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.WrapInstance.0.Lean.Meta.getParentStructType?",
+        boxed
+    )]
     pub fn get_parent_struct_type_q(
         m: &mut MetaM<'_>,
         struct_name: Name,
@@ -697,12 +702,14 @@ pub mod exports {
             super::get_parent_struct_type_q(m, &struct_name, parent, &struct_type)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.etaStructExpand?", boxed)]
     pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::eta_struct_expand_q(
             m, &e,
         )?))
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go", boxed)]
     pub fn go(
         m: &mut MetaM<'_>,
         compile: bool,
@@ -727,6 +734,7 @@ pub mod exports {
             is_eta,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.wrapInstance", boxed)]
     pub fn wrap_instance(
         m: &mut MetaM<'_>,
         inst: Expr,

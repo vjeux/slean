@@ -173,6 +173,7 @@ pub fn lower_lit_value_rs(v: &LitValue) -> (ir::LitVal, ir::IRType) {
 }
 
 /// `Lean.IR.ToIR.lowerLitValue`.
+#[lean_obj::lean_export("Lean.IR.ToIR.lowerLitValue")]
 pub fn lower_lit_value(v: LitValue) -> Prod<ir::LitVal, ir::IRType> {
     let (l, t) = lower_lit_value_rs(&v);
     Prod::new(l, t)
@@ -191,6 +192,7 @@ pub fn lower_ctor_info(i: &CtorInfo) -> ir::CtorInfo {
 }
 
 /// `Lean.IR.ToIR.lowerCtorInfo` (owned argument).
+#[lean_obj::lean_export("Lean.IR.ToIR.lowerCtorInfo")]
 pub fn lower_ctor_info_entry(i: CtorInfo) -> ir::CtorInfo {
     lower_ctor_info(&i)
 }
@@ -458,6 +460,7 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
 }
 
 /// `Lean.IR.toIR`: the IR of impure LCNF declarations, each lowered from a fresh builder.
+#[lean_obj::lean_export("Lean.IR.toIR", boxed)]
 pub fn to_ir(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<LArray<ir::Decl>> {
     let mut ir_decls = Vec::with_capacity(decls.len());
     for decl in decls.iter() {

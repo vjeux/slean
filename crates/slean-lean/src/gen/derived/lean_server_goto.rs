@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_server_inst_beq_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instBEqGoToKind_beq___boxed" / 2;
 }
 /// `Lean.Server.instBEqGoToKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Server.instBEqGoToKind")]
 pub fn lean_server_inst_beq_go_to_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_beq_go_to_kind_closure()))
@@ -22,6 +23,7 @@ lean_obj::import! {
     pap fn lean_server_inst_from_json_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonGoToKind_fromJson" / 1;
 }
 /// `Lean.Server.instFromJsonGoToKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Server.instFromJsonGoToKind")]
 pub fn lean_server_inst_from_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_from_json_go_to_kind_closure()))
@@ -31,6 +33,7 @@ lean_obj::import! {
     pap fn lean_server_inst_to_json_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonGoToKind_toJson___boxed" / 1;
 }
 /// `Lean.Server.instToJsonGoToKind`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Server.instToJsonGoToKind")]
 pub fn lean_server_inst_to_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_to_json_go_to_kind_closure()))

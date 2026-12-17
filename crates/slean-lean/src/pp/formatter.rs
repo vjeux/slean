@@ -562,6 +562,11 @@ pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResu
 }
 
 /// `pushNone.formatter`, `hygieneInfoNoAntiquot.formatter`: `goLeft`.
+#[lean_obj::lean_export(
+    "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3",
+    via = "Lean.PrettyPrinter.FormatterM",
+    boxed
+)]
 pub fn go_left_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     go_left(m);
     unit()
@@ -1008,14 +1013,25 @@ pub mod entries2 {
     use super::*;
 
     /// `throwBacktrack`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.throwBacktrack", erased = [0], boxed, red_arg(void), red_arg_boxed)]
     pub fn throw_backtrack(_m: &mut FormatterM<'_>) -> FResult<Obj> {
         super::throw_backtrack()
     }
     /// `symbolNoAntiquot.formatter`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.symbolNoAntiquot.formatter",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn symbol_no_antiquot_formatter(m: &mut FormatterM<'_>, sym: LString) -> FResult<Obj> {
         super::symbol_no_antiquot_formatter(m, sym)
     }
     /// `nonReservedSymbolNoAntiquot.formatter`: `symbolNoAntiquot.formatter`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.nonReservedSymbolNoAntiquot.formatter",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn non_reserved_symbol_no_antiquot_formatter(
         m: &mut FormatterM<'_>,
         sym: LString,
@@ -1023,10 +1039,20 @@ pub mod entries2 {
         super::symbol_no_antiquot_formatter(m, sym)
     }
     /// `rawCh.formatter`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.rawCh.formatter",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn raw_ch_formatter(m: &mut FormatterM<'_>, ch: char, trailing_ws: bool) -> FResult<Obj> {
         super::raw_ch_formatter(m, ch, trailing_ws)
     }
     /// `unicodeSymbolNoAntiquot.formatter`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.unicodeSymbolNoAntiquot.formatter",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn unicode_symbol_no_antiquot_formatter(
         m: &mut FormatterM<'_>,
         sym: LString,
@@ -1070,6 +1096,7 @@ pub mod entries3 {
     use super::*;
 
     /// `checkKind`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.checkKind", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn check_kind(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
         super::check_kind(m, &k)
     }
@@ -1152,6 +1179,11 @@ pub mod entries4 {
     use super::*;
 
     /// `categoryFormatterCore`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.categoryFormatterCore",
+        boxed,
+        types(ret = "()")
+    )]
     pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
         super::category_formatter_core(m, &cat)
     }
@@ -1243,6 +1275,7 @@ pub mod entries5 {
     use super::*;
 
     /// `format`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.format", boxed)]
     pub fn format(
         m: &mut lean_types::monad::CoreM<'_>,
         formatter: Obj,
@@ -1275,6 +1308,7 @@ pub mod entries6 {
     use super::*;
 
     /// `formatCategory`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.formatCategory", boxed)]
     pub fn format_category(
         m: &mut lean_types::monad::CoreM<'_>,
         cat: Name,
@@ -1283,14 +1317,17 @@ pub mod entries6 {
         super::format_category(m, cat, stx)
     }
     /// `formatTerm`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.formatTerm", boxed)]
     pub fn format_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
         super::format_category(m, name_of(&["term"]), stx)
     }
     /// `formatTactic`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.formatTactic", boxed)]
     pub fn format_tactic(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
         super::format_category(m, name_of(&["tactic"]), stx)
     }
     /// `formatCommand`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.formatCommand", boxed)]
     pub fn format_command(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
         super::format_category(m, name_of(&["command"]), stx)
     }
@@ -1328,10 +1365,12 @@ pub mod entries7 {
     use super::*;
 
     /// `Formatter.fold`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.fold", boxed, types(ret = "()"))]
     pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
         super::fold(m, f, x)
     }
     /// `Formatter.registerAlias`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.registerAlias", io, boxed)]
     pub fn register_alias(
         alias_name: Name,
         v: lean_types::lean::parser::extension::AliasValue<Obj>,
@@ -1351,6 +1390,7 @@ fn neg_nat(n: &Nat) -> Int {
 
 /// `Lean.ppDedent.formatter p` (`src/Lean/Parser/Extra.lean`): `p` indented by minus the
 /// options' indentation.
+#[lean_obj::lean_export("Lean.ppDedent.formatter", boxed, types(ret = "()"))]
 pub fn pp_dedent_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
     let n = {
         use crate::core::rt::core_m::CoreOps as _;
@@ -1360,6 +1400,7 @@ pub fn pp_dedent_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
 }
 
 /// `Lean.ppAllowUngrouped.formatter`: `modify ({ · with mustBeGrouped := false })`.
+#[lean_obj::lean_export("Lean.ppAllowUngrouped.formatter", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn pp_allow_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     m.state().update(|st| st.with_must_be_grouped(false));
     unit()
@@ -1367,6 +1408,7 @@ pub fn pp_allow_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
 
 /// `Lean.ppDedentIfGrouped.formatter p`: `p`, its output nested by minus the indentation unless
 /// it is ungrouped.
+#[lean_obj::lean_export("Lean.ppDedentIfGrouped.formatter", boxed, types(ret = "()"))]
 pub fn pp_dedent_if_grouped_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
     concat(m, p)?;
     let n = {
@@ -1386,6 +1428,7 @@ pub fn pp_dedent_if_grouped_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult
 
 /// `Lean.ppHardLineUnlessUngrouped.formatter`: a line break when ungrouped, else a hard newline
 /// (`ppLine.formatter`).
+#[lean_obj::lean_export("Lean.ppHardLineUnlessUngrouped.formatter", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     if m.with_state(|st| st.is_ungrouped()) {
         push_line(m)
@@ -1416,27 +1459,35 @@ lean_obj::import! {
 
 /// `Formatter.instCoeFormatterAliasValue` (`src/Lean/PrettyPrinter/Formatter.lean`): `coe :=
 /// AliasValue.const`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue")]
 pub fn inst_coe_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_const_pap())
 }
 /// `Formatter.instCoeForallFormatterAliasValue`: `coe := AliasValue.unary`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue")]
 pub fn inst_coe_forall_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_unary_pap())
 }
 /// `Formatter.instCoeForallForallFormatterAliasValue`: `coe := AliasValue.binary`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue")]
 pub fn inst_coe_forall_forall_formatter_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_formatter_binary_pap())
 }
 /// `Parenthesizer.instCoeParenthesizerAliasValue` (`src/Lean/PrettyPrinter/Parenthesizer.lean`):
 /// `coe := AliasValue.const`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue")]
 pub fn inst_coe_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_const_pap())
 }
 /// `Parenthesizer.instCoeForallParenthesizerAliasValue`: `coe := AliasValue.unary`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue")]
 pub fn inst_coe_forall_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_unary_pap())
 }
 /// `Parenthesizer.instCoeForallForallParenthesizerAliasValue`: `coe := AliasValue.binary`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue"
+)]
 pub fn inst_coe_forall_forall_parenthesizer_alias_value() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_parenthesizer_binary_pap())
 }
@@ -1447,14 +1498,28 @@ pub mod alias_lam_entries {
     use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
 
     /// `AliasValue.const p`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._lam_0"
+    )]
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue._lam_0")]
     pub fn alias_const(p: Obj) -> Obj {
         <AliasValue<Obj> as AliasValueApi<Obj>>::r#const(p).into_obj()
     }
     /// `AliasValue.unary p`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue._lam_0"
+    )]
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue._lam_0")]
     pub fn alias_unary(p: Obj) -> Obj {
         <AliasValue<Obj> as AliasValueApi<Obj>>::unary(p).into_obj()
     }
     /// `AliasValue.binary p`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam_0"
+    )]
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue._lam_0"
+    )]
     pub fn alias_binary(p: Obj) -> Obj {
         <AliasValue<Obj> as AliasValueApi<Obj>>::binary(p).into_obj()
     }
@@ -1463,6 +1528,7 @@ pub mod alias_lam_entries {
 /// `Lean.Parser.Command.commentBody.formatter` (src/Lean/Parser/Term.lean, wired from
 /// slean-grammar): the comment's text printed with the whitespace that separates it from the
 /// closing delimiter (its trailing whitespace in the source, else one space), then a line break.
+#[lean_obj::lean_export("Lean.Parser.Command.commentBody.formatter", boxed, types(ret = "()"))]
 pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     let k = ["Lean", "Parser", "Command", "commentBody"]
         .iter()
@@ -1594,6 +1660,7 @@ fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::Mona
 
 /// `OneLine.pretty f width`: `Std.Format.prettyM f width` in `OneLine.M` from `{}`, the final
 /// line with the open tags closed.
+#[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.pretty", boxed)]
 pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
     let m: Obj = slean_init::core_data::init::data::format::basic::pretty_m(
         f,
@@ -1616,6 +1683,7 @@ pub mod entries_or_else {
     use super::*;
 
     /// `FormatterM.orElse p₁ p₂`: `p₂ ()` from `p₁`'s initial state when `p₁` backtracks.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.FormatterM.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn formatter_m_or_else(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
         or_else(
             m,
@@ -1638,6 +1706,7 @@ pub mod entries_or_else {
 
     /// `instOrElseFormatterM`: `⟨FormatterM.orElse⟩` (one closure for every result type, built
     /// once, spec 002 FR16).
+    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseFormatterM", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_or_else_formatter_m() -> Obj {
         INST_OR_ELSE.get().clone()
     }
@@ -1646,11 +1715,16 @@ pub mod entries_or_else {
         lean_obj::LeanLazy::new(|| LString::new(" [...]"));
 
     /// `OneLine.continuation`: `" [...]"`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.continuation")]
     pub fn one_line_continuation() -> LString {
         CONTINUATION.get().clone()
     }
 
     /// `SourceInfo.getExprPos? info` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.SourceInfo.getExprPos?",
+        boxed
+    )]
     pub fn source_info_get_expr_pos(
         info: &lean_types::init::prelude::SourceInfo,
     ) -> lean_types::Option<PosRaw> {
@@ -1664,6 +1738,10 @@ pub mod lam_entries {
 
     /// `identNoAntiquot.formatter`'s `isToken` (in its `Name.toStringWithToken` specialization's
     /// `_lam_0`): `(tokens.find? s).isSome`.
+    #[lean_obj::lean_export(
+        "Lean.Name.toStringWithToken._at_.Lean.PrettyPrinter.Formatter.identNoAntiquot.formatter.spec_0._lam_0",
+        boxed
+    )]
     pub fn ident_is_token(tokens: &Obj, s: &Obj) -> u8 {
         let tokens = lean_types::lean::data::trie::Trie::<Obj>::cast_ref(tokens);
         crate::data::data::trie::find_q(tokens, lean_obj::LString::cast_ref(s))
@@ -1672,6 +1750,11 @@ pub mod lam_entries {
     }
 
     /// `categoryFormatterCore`'s `push f *> goLeft` (its `_lam_1`).
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Formatter.categoryFormatterCore._lam_1",
+        via = "Lean.PrettyPrinter.FormatterM",
+        boxed
+    )]
     pub fn push_go_left(m: &mut FormatterM<'_>, f: Obj) -> FResult<Obj> {
         push(m, Format::from_obj(f))?;
         go_left(m);

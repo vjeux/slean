@@ -131,16 +131,25 @@ fn some<T: Value>(o: Option<T>) -> lean_types::Option<T> {
 }
 
 /// `oneExitPointQuick code`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.Main.0.Lean.Compiler.LCNF.Simp.oneExitPointQuick",
+    boxed
+)]
 pub fn one_exit_point_quick_entry(code: &Code) -> bool {
     super::main::one_exit_point_quick(code)
 }
 
 /// `oneExitPointQuick.go code`: the same walk (the wrapper only starts it).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.Main.0.Lean.Compiler.LCNF.Simp.oneExitPointQuick.go",
+    boxed
+)]
 pub fn one_exit_point_quick_go_entry(code: &Code) -> bool {
     super::main::one_exit_point_quick(code)
 }
 
 /// `Simp.specializePartialApp info`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.specializePartialApp", boxed)]
 pub fn specialize_partial_app(
     m: &mut LcnfSimpM<'_>,
     info: LeanInlineCandidateInfo,
@@ -156,6 +165,7 @@ pub fn specialize_partial_app(
 }
 
 /// `Simp.inlineJp? fvarId args`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.inlineJp?", boxed)]
 pub fn inline_jp_q(
     m: &mut LcnfSimpM<'_>,
     fvar_id: &FVarId,
@@ -165,6 +175,7 @@ pub fn inline_jp_q(
 }
 
 /// `Simp.etaPolyApp? letDecl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.etaPolyApp?", boxed)]
 pub fn eta_poly_app_q(
     m: &mut LcnfSimpM<'_>,
     let_decl: LetDecl,
@@ -173,6 +184,7 @@ pub fn eta_poly_app_q(
 }
 
 /// `Simp.isReturnOf c fvarId`: `c` returns `fvarId` after the substitution.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isReturnOf", boxed, red_arg(x0, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn is_return_of(m: &mut LcnfSimpM<'_>, c: Code, fvar_id: &FVarId) -> Res<bool> {
     with_simp(m, |s, _| {
         Ok(match c.view() {
@@ -186,6 +198,7 @@ pub fn is_return_of(m: &mut LcnfSimpM<'_>, c: Code, fvar_id: &FVarId) -> Res<boo
 }
 
 /// `Simp.elimVar? value`: the variable of `value` when it is a variable without arguments.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.elimVar?", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn elim_var_q(m: &mut LcnfSimpM<'_>, value: &LetValue) -> Res<lean_types::Option<FVarId>> {
     let _ = m;
     Ok(match value.view() {
@@ -197,6 +210,7 @@ pub fn elim_var_q(m: &mut LcnfSimpM<'_>, value: &LetValue) -> Res<lean_types::Op
 }
 
 /// `Simp.inlineApp? letDecl k`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.inlineApp?", boxed)]
 pub fn inline_app_q(
     m: &mut LcnfSimpM<'_>,
     let_decl: LetDecl,
@@ -206,16 +220,19 @@ pub fn inline_app_q(
 }
 
 /// `Simp.simpFunDecl decl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpFunDecl", boxed)]
 pub fn simp_fun_decl(m: &mut LcnfSimpM<'_>, decl: FunDecl) -> Res<FunDecl> {
     with_simp(m, |s, cm| s.simp_fun_decl(cm, &decl))
 }
 
 /// `Simp.simpCasesOnCtor? cases`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpCasesOnCtor?", boxed)]
 pub fn simp_cases_on_ctor_q(m: &mut LcnfSimpM<'_>, cases: Cases) -> Res<lean_types::Option<Code>> {
     with_simp(m, |s, cm| s.simp_cases_on_ctor(cm, &cases)).map(some)
 }
 
 /// `Simp.simp code`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simp", owned_slots = [5], boxed)]
 pub fn simp(m: &mut LcnfSimpM<'_>, code: Code) -> Res<Code> {
     with_simp(m, |s, cm| s.simp(cm, &code))
 }

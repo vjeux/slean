@@ -43,6 +43,7 @@ use lean_types::{Boxed, List, Option as LOption, Prod};
 // Request errors.
 
 /// `Lean.Server.RequestError.methodNotFound method`.
+#[lean_obj::lean_export("Lean.Server.RequestError.methodNotFound", boxed)]
 pub fn request_error_method_not_found(method: &LString) -> RequestError {
     RequestError::mk(
         ErrorCode::MethodNotFound,
@@ -54,16 +55,19 @@ pub fn request_error_method_not_found(method: &LString) -> RequestError {
 }
 
 /// `Lean.Server.RequestError.invalidParams message`.
+#[lean_obj::lean_export("Lean.Server.RequestError.invalidParams")]
 pub fn request_error_invalid_params(message: LString) -> RequestError {
     RequestError::mk(ErrorCode::InvalidParams, message)
 }
 
 /// `Lean.Server.RequestError.internalError message`.
+#[lean_obj::lean_export("Lean.Server.RequestError.internalError")]
 pub fn request_error_internal_error(message: LString) -> RequestError {
     RequestError::mk(ErrorCode::InternalError, message)
 }
 
 /// `Lean.Server.RequestError.ofException e` (IO): an internal error with the exception's message.
+#[lean_obj::lean_export("Lean.Server.RequestError.ofException", io, boxed)]
 pub fn request_error_of_exception(e: Exception) -> Result<RequestError, IoError> {
     let msg = crate::data::vocab::message_format::message_to_string(
         crate::env::exception::to_message_data(e),
@@ -72,17 +76,20 @@ pub fn request_error_of_exception(e: Exception) -> Result<RequestError, IoError>
 }
 
 /// `Lean.Server.RequestError.ofIoError e`: an internal error with `toString e`.
+#[lean_obj::lean_export("Lean.Server.RequestError.ofIoError")]
 pub fn request_error_of_io_error(e: IoError) -> RequestError {
     request_error_internal_error(slean_init::system::init::system::io_error::to_string(e))
 }
 
 /// `Lean.Server.RequestError.toLspResponseError id e`.
+#[lean_obj::lean_export("Lean.Server.RequestError.toLspResponseError", boxed)]
 pub fn request_error_to_lsp_response_error(id: RequestID, e: &RequestError) -> ResponseError<Obj> {
     ResponseError::mk(id, e.code(), e.message().clone(), LOption::none())
 }
 
 /// `Lean.Server.parseRequestParams paramType params`: `fromJson? params`, an `invalidParams`
 /// error naming the parameters on failure.
+#[lean_obj::lean_export("Lean.Server.parseRequestParams", erased = [0], red_arg(x1, x2))]
 pub fn parse_request_params(inst: FromJson<Obj>, params: Json) -> Except<RequestError, Obj> {
     let r = Except::<LString, Obj>::from_obj(
         Closure::from_obj(inst.into_obj()).apply1(params.clone().into_obj()),
@@ -118,16 +125,19 @@ pub(crate) fn run_request(
 }
 
 /// `Lean.Server.RequestM.run act rc` (EIO RequestError): `act rc`.
+#[lean_obj::lean_export("Lean.Server.RequestM.run", erased = [0], io, boxed)]
 pub fn request_m_run(act: Obj, rc: RequestContext) -> Result<Obj, RequestError> {
     run_request(&act, vec![], &rc)
 }
 
 /// `Lean.Server.RequestTask.pure a`: a finished task of `.ok a`.
+#[lean_obj::lean_export("Lean.Server.RequestTask.pure", erased = [0])]
 pub fn request_task_pure(a: Obj) -> Obj {
     server_task::pure(Except::<RequestError, Obj>::ok(a).into_obj()).into_obj()
 }
 
 /// `Lean.Server.RequestM.runInIO x ctx` (IO): errors become `IO.userError`s of their message.
+#[lean_obj::lean_export("Lean.Server.RequestM.runInIO", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn request_m_run_in_io(x: Obj, ctx: RequestContext) -> Result<Obj, IoError> {
     run_request(&x, vec![], &ctx).map_err(|e| IoError::user_error(e.message().clone()))
 }
@@ -148,17 +158,20 @@ fn cont_of(f: Obj, rc: &RequestContext) -> Obj {
 }
 
 /// `Lean.Server.RequestM.asTask t`: `t` run in a dedicated task.
+#[lean_obj::lean_export("Lean.Server.RequestM.asTask", erased = [0], io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn request_m_as_task(t: Obj, rc: &RequestContext) -> Result<Obj, RequestError> {
     Ok(server_task::eio_as_task(eio_of(t, rc)).into_obj())
 }
 
 /// `Lean.Server.RequestM.pureTask t`: `t` run now, its result as a finished task.
+#[lean_obj::lean_export("Lean.Server.RequestM.pureTask", erased = [0], io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn request_m_pure_task(t: Obj, rc: &RequestContext) -> Result<Obj, RequestError> {
     let r = run_request(&t, vec![], rc)?;
     Ok(request_task_pure(r))
 }
 
 /// `Lean.Server.RequestM.mapTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.mapTaskCheap", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_map_task_cheap(
     t: ServerTask<Obj>,
     f: Obj,
@@ -168,6 +181,7 @@ pub fn request_m_map_task_cheap(
 }
 
 /// `Lean.Server.RequestM.mapTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.mapTaskCostly", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_map_task_costly(
     t: ServerTask<Obj>,
     f: Obj,
@@ -177,6 +191,7 @@ pub fn request_m_map_task_costly(
 }
 
 /// `Lean.Server.RequestM.bindTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.bindTaskCheap", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_bind_task_cheap(
     t: ServerTask<Obj>,
     f: Obj,
@@ -186,6 +201,7 @@ pub fn request_m_bind_task_cheap(
 }
 
 /// `Lean.Server.RequestM.bindTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.bindTaskCostly", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_bind_task_costly(
     t: ServerTask<Obj>,
     f: Obj,
@@ -212,6 +228,7 @@ fn on_ok(f: Obj) -> Obj {
 }
 
 /// `Lean.Server.RequestM.mapRequestTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.mapRequestTaskCheap", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_map_request_task_cheap(
     t: Obj,
     f: Obj,
@@ -221,6 +238,7 @@ pub fn request_m_map_request_task_cheap(
 }
 
 /// `Lean.Server.RequestM.mapRequestTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.mapRequestTaskCostly", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_map_request_task_costly(
     t: Obj,
     f: Obj,
@@ -230,6 +248,7 @@ pub fn request_m_map_request_task_costly(
 }
 
 /// `Lean.Server.RequestM.bindRequestTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.bindRequestTaskCheap", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_bind_request_task_cheap(
     t: Obj,
     f: Obj,
@@ -239,6 +258,7 @@ pub fn request_m_bind_request_task_cheap(
 }
 
 /// `Lean.Server.RequestM.bindRequestTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.RequestM.bindRequestTaskCostly", erased = [0, 1], io, boxed, red_arg(x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_bind_request_task_costly(
     t: Obj,
     f: Obj,
@@ -248,6 +268,7 @@ pub fn request_m_bind_request_task_costly(
 }
 
 /// `Lean.Server.RequestM.parseRequestParams paramType params`.
+#[lean_obj::lean_export("Lean.Server.RequestM.parseRequestParams", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn request_m_parse_request_params(
     inst: FromJson<Obj>,
     params: Json,
@@ -262,6 +283,7 @@ pub fn request_m_parse_request_params(
 
 /// `Lean.Server.RequestM.checkCancelled`: `requestCancelled` once cancelled by a
 /// `$/cancelRequest`.
+#[lean_obj::lean_export("Lean.Server.RequestM.checkCancelled", io, boxed, types(ret = "()"))]
 pub fn request_m_check_cancelled(rc: &RequestContext) -> Result<Obj, RequestError> {
     if request_cancellation_token_was_cancelled_by_cancel_request(rc.cancel_tk()) {
         return Err(
@@ -275,6 +297,7 @@ pub fn request_m_check_cancelled(rc: &RequestContext) -> Result<Obj, RequestErro
 
 /// `Lean.Server.RequestM.waitFindSnapAux notFoundX x r`: `x snap` for a found snapshot,
 /// `notFoundX` without one, the task's error as an internal error.
+#[lean_obj::lean_export("Lean.Server.RequestM.waitFindSnapAux", erased = [0], io, boxed, red_arg(x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn request_m_wait_find_snap_aux(
     not_found_x: Obj,
     x: Obj,
@@ -314,6 +337,7 @@ fn wait_find_snap_aux_cont(not_found_x: Obj, x: Obj) -> Obj {
 
 /// `Lean.Server.RequestM.withWaitFindSnap doc p notFoundX x`: a task waiting for the first
 /// snapshot satisfying `p`, then running `x` on it (or `notFoundX`).
+#[lean_obj::lean_export("Lean.Server.RequestM.withWaitFindSnap", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, void), red_arg_boxed)]
 pub fn request_m_with_wait_find_snap(
     doc: EditableDocument,
     p: Obj,
@@ -332,6 +356,7 @@ pub fn request_m_with_wait_find_snap(
 }
 
 /// `Lean.Server.RequestM.bindWaitFindSnap doc p notFoundX x`.
+#[lean_obj::lean_export("Lean.Server.RequestM.bindWaitFindSnap", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, void), red_arg_boxed)]
 pub fn request_m_bind_wait_find_snap(
     doc: EditableDocument,
     p: Obj,
@@ -361,6 +386,7 @@ impl<A: Value, B: Value> CastList for lean_types::lean::server::async_list::Asyn
 
 /// `Lean.Server.RequestM.withWaitFindSnapAtPos lspPos f`: `f` on the snapshot containing
 /// `lspPos`, an `invalidParams` error when there is none.
+#[lean_obj::lean_export("Lean.Server.RequestM.withWaitFindSnapAtPos", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn request_m_with_wait_find_snap_at_pos(
     lsp_pos: LspPosition,
     f: Obj,
@@ -408,6 +434,7 @@ fn lift_exception_result(r: Result<Obj, Exception>) -> Result<Obj, RequestError>
 
 /// `Lean.Server.RequestM.runCommandElabM snap c`: `c` (a `RequestT CommandElabM`) on the
 /// snapshot's command state.
+#[lean_obj::lean_export("Lean.Server.RequestM.runCommandElabM", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn request_m_run_command_elab_m(
     snap: Snapshot,
     c: Obj,
@@ -418,6 +445,7 @@ pub fn request_m_run_command_elab_m(
 }
 
 /// `Lean.Server.RequestM.runCoreM snap c`.
+#[lean_obj::lean_export("Lean.Server.RequestM.runCoreM", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn request_m_run_core_m(
     snap: Snapshot,
     c: Obj,
@@ -428,6 +456,7 @@ pub fn request_m_run_core_m(
 }
 
 /// `Lean.Server.RequestM.runTermElabM snap c`.
+#[lean_obj::lean_export("Lean.Server.RequestM.runTermElabM", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn request_m_run_term_elab_m(
     snap: Snapshot,
     c: Obj,
@@ -442,6 +471,7 @@ pub fn request_m_run_term_elab_m(
 
 /// `Lean.Server.SerializedLspResponse.toSerializedMessage id r`: the JSON-RPC response object,
 /// its result the serialized response.
+#[lean_obj::lean_export("Lean.Server.SerializedLspResponse.toSerializedMessage", boxed)]
 pub fn serialized_lsp_response_to_serialized_message(
     id: RequestID,
     r: &SerializedLspResponse,
@@ -516,6 +546,7 @@ fn stateful_request_handlers_ref() -> LeanRef<PersistentHashMap<LString, Statefu
 }
 
 /// `Lean.Server.lookupLspRequestHandler method` (IO).
+#[lean_obj::lean_export("Lean.Server.lookupLspRequestHandler", io, boxed)]
 pub fn lookup_lsp_request_handler(method: &LString) -> Result<LOption<RequestHandler>, IoError> {
     Ok(LOption::from_option(string_map_find(
         &request_handlers_ref().get(),
@@ -524,11 +555,13 @@ pub fn lookup_lsp_request_handler(method: &LString) -> Result<LOption<RequestHan
 }
 
 /// `Lean.Server.isStatefulLspRequestMethod method` (BaseIO).
+#[lean_obj::lean_export("Lean.Server.isStatefulLspRequestMethod", world, boxed)]
 pub fn is_stateful_lsp_request_method(method: &LString) -> bool {
     string_map_find(&stateful_request_handlers_ref().get(), method).is_some()
 }
 
 /// `Lean.Server.lookupStatefulLspRequestHandler method` (BaseIO).
+#[lean_obj::lean_export("Lean.Server.lookupStatefulLspRequestHandler", world, boxed)]
 pub fn lookup_stateful_lsp_request_handler(method: &LString) -> LOption<StatefulRequestHandler> {
     LOption::from_option(string_map_find(
         &stateful_request_handlers_ref().get(),
@@ -538,6 +571,7 @@ pub fn lookup_stateful_lsp_request_handler(method: &LString) -> LOption<Stateful
 
 /// `Lean.Server.partialLspRequestHandlerMethods` (IO): `(method, refreshMethod,
 /// refreshIntervalMs)` of each partial stateful handler, in the table's order.
+#[lean_obj::lean_export("Lean.Server.partialLspRequestHandlerMethods", io, boxed)]
 pub fn partial_lsp_request_handler_methods()
 -> Result<LArray<Prod<LString, Prod<LString, Nat>>>, IoError> {
     let m = stateful_request_handlers_ref().get();
@@ -564,6 +598,7 @@ pub fn partial_lsp_request_handler_methods()
 
 /// `Lean.Server.handleOnDidChange p`: every stateful handler's `onDidChange`, in the table's
 /// order.
+#[lean_obj::lean_export("Lean.Server.handleOnDidChange", io, boxed, types(ret = "()"))]
 pub fn handle_on_did_change(
     p: DidChangeTextDocumentParams,
     rc: &RequestContext,
@@ -587,6 +622,7 @@ fn unknown_in_worker(method: &LString) -> RequestError {
 
 /// `Lean.Server.handleLspRequest method params`: the request's task, by its (stateful or plain)
 /// handler.
+#[lean_obj::lean_export("Lean.Server.handleLspRequest", io, boxed)]
 pub fn handle_lsp_request(
     method: &LString,
     params: Json,
@@ -607,6 +643,7 @@ pub fn handle_lsp_request(
 }
 
 /// `Lean.Server.routeLspRequest method params` (IO): the document a request is about.
+#[lean_obj::lean_export("Lean.Server.routeLspRequest", io, boxed)]
 pub fn route_lsp_request(
     method: &LString,
     params: Json,
@@ -697,6 +734,7 @@ fn map_ok_cheap(t: Obj, f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
 
 /// `Lean.Server.registerLspRequestHandler method paramType respType handler serialize?` (IO):
 /// adds the handler to the table, at initialization only.
+#[lean_obj::lean_export("Lean.Server.registerLspRequestHandler", erased = [1, 4], io, boxed, red_arg(x0, x2, x3, x5, x6, x7, void), red_arg_boxed, types(ret = "()"))]
 pub fn register_lsp_request_handler(
     method: LString,
     from_json: FromJson<Obj>,
@@ -756,6 +794,7 @@ pub fn register_lsp_request_handler(
 
 /// `Lean.Server.chainLspRequestHandler method paramType respType handler` (IO): a handler run
 /// after the method's current one, on its parsed response.
+#[lean_obj::lean_export("Lean.Server.chainLspRequestHandler", erased = [1, 3], io, boxed, red_arg(x0, x2, x4, x5, x6, void), red_arg_boxed, types(ret = "()"))]
 pub fn chain_lsp_request_handler(
     method: LString,
     from_json_param: FromJson<Obj>,
@@ -857,6 +896,7 @@ pub fn chain_lsp_request_handler(
 }
 
 /// `Lean.Server.getState! method state stateType` (RequestM).
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Server.getState!", erased = [2], io, boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_state_bang(
     method: &LString,
     state: &Obj,
@@ -873,6 +913,7 @@ pub fn get_state_bang(
 }
 
 /// `Lean.Server.getIOState! method state stateType` (IO).
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Server.getIOState!", erased = [2], io, boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_io_state_bang(
     method: &LString,
     state: &Obj,
@@ -900,6 +941,7 @@ fn atomically_request<R>(
 /// stateType initState handler onDidChange` (IO): replaces the method's stateful handler; its
 /// requests and edits run one after the other on the handler's state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Server.overrideStatefulLspRequestHandler", erased = [2, 5, 7], io, boxed, red_arg(x0, x1, x3, x4, x6, x8, x9, x10, x11, void), red_arg_boxed, types(ret = "()"))]
 pub fn override_stateful_lsp_request_handler(
     method: LString,
     completeness: RequestHandlerCompleteness,
@@ -1127,6 +1169,7 @@ pub fn override_stateful_lsp_request_handler(
 /// `Lean.Server.registerStatefulLspRequestHandler method completeness …` (IO): as
 /// `overrideStatefulLspRequestHandler`, refusing a method with a plain handler.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Server.registerStatefulLspRequestHandler", erased = [2, 5, 7], io, boxed, red_arg(x0, x1, x3, x4, x6, x8, x9, x10, x11, void), red_arg_boxed, types(ret = "()"))]
 pub fn register_stateful_lsp_request_handler(
     method: LString,
     completeness: RequestHandlerCompleteness,
@@ -1160,6 +1203,7 @@ pub fn register_stateful_lsp_request_handler(
 /// `Lean.Server.registerCompleteStatefulLspRequestHandler method … handler onDidChange` (IO):
 /// every response complete.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.registerCompleteStatefulLspRequestHandler", erased = [1, 4, 6], io, boxed, red_arg(x0, x2, x3, x5, x7, x8, x9, x10, void), red_arg_boxed, types(ret = "()"))]
 pub fn register_complete_stateful_lsp_request_handler(
     method: LString,
     from_json: FromJson<Obj>,
@@ -1203,6 +1247,7 @@ pub fn register_complete_stateful_lsp_request_handler(
 /// `Lean.Server.registerPartialStatefulLspRequestHandler method refreshMethod refreshIntervalMs …`
 /// (IO).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.registerPartialStatefulLspRequestHandler", erased = [3, 6, 8], io, boxed, red_arg(x0, x1, x2, x4, x5, x7, x9, x10, x11, x12, void), red_arg_boxed, types(ret = "()"))]
 pub fn register_partial_stateful_lsp_request_handler(
     method: LString,
     refresh_method: LString,
@@ -1230,6 +1275,7 @@ pub fn register_partial_stateful_lsp_request_handler(
 
 /// `Lean.Server.RequestM.sendServerRequest paramType responseType method param`: a task of the
 /// client's parsed response.
+#[lean_obj::lean_export("Lean.Server.RequestM.sendServerRequest", erased = [0, 2], io, boxed, red_arg(x1, x3, x5, x6, x7 borrowed, void), red_arg_boxed)]
 pub fn request_m_send_server_request(
     to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
     from_json: FromJson<Obj>,
@@ -1285,6 +1331,7 @@ pub fn request_m_send_server_request(
 /// `Lean.Server.chainStatefulLspRequestHandler method paramType respType stateType handler
 /// onDidChange` (IO): a stateful handler run on the method's current one's response and state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Server.chainStatefulLspRequestHandler", erased = [1, 5, 8], io, boxed, red_arg(x0, x2, x3, x4, x6, x7, x9, x10, x11, void), red_arg_boxed, types(ret = "()"))]
 pub fn chain_stateful_lsp_request_handler(
     method: LString,
     from_json_param: FromJson<Obj>,
@@ -1408,16 +1455,19 @@ pub fn chain_stateful_lsp_request_handler(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Server.RequestError.fileChanged`.
+#[lean_obj::lean_export("Lean.Server.RequestError.fileChanged")]
 pub fn request_error_file_changed() -> RequestError {
     RequestError::mk(ErrorCode::ContentModified, LString::new("File changed."))
 }
 
 /// `Lean.Server.RequestError.requestCancelled`.
+#[lean_obj::lean_export("Lean.Server.RequestError.requestCancelled")]
 pub fn request_error_request_cancelled() -> RequestError {
     RequestError::mk(ErrorCode::RequestCancelled, LString::new(""))
 }
 
 /// `Lean.Server.RequestError.rpcNeedsReconnect`.
+#[lean_obj::lean_export("Lean.Server.RequestError.rpcNeedsReconnect")]
 pub fn request_error_rpc_needs_reconnect() -> RequestError {
     RequestError::mk(
         ErrorCode::RpcNeedsReconnect,
@@ -1440,6 +1490,7 @@ fn monad_lift_instance(
 }
 
 /// `Lean.Server.instMonadLiftIORequestM`: an I/O error becomes `RequestError.ofIoError`.
+#[lean_obj::lean_export("Lean.Server.instMonadLiftIORequestM")]
 pub fn inst_monad_lift_io_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, _rc| {
         decode_est_out(Closure::from_obj(x).apply1(Obj::boxed(0)))
@@ -1449,6 +1500,7 @@ pub fn inst_monad_lift_io_request_m() -> lean_types::init::prelude::MonadLift<Ob
 
 /// `Lean.Server.instMonadLiftEIOExceptionRequestM`: an exception becomes
 /// `RequestError.ofException`.
+#[lean_obj::lean_export("Lean.Server.instMonadLiftEIOExceptionRequestM")]
 pub fn inst_monad_lift_eio_exception_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, _rc| {
         decode_est_out(Closure::from_obj(x).apply1(Obj::boxed(0))).map_err(|e| {
@@ -1462,6 +1514,7 @@ pub fn inst_monad_lift_eio_exception_request_m() -> lean_types::init::prelude::M
 
 /// `Lean.Server.instMonadLiftCancellableMRequestM`: the action under the request's cancellation
 /// token; a cancellation becomes `RequestError.requestCancelled`.
+#[lean_obj::lean_export("Lean.Server.instMonadLiftCancellableMRequestM")]
 pub fn inst_monad_lift_cancellable_m_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, rc| {
         let r = Closure::from_obj(x).apply2(rc.cancel_tk().clone().into_obj(), Obj::boxed(0));
@@ -1479,17 +1532,20 @@ pub fn inst_monad_lift_cancellable_m_request_m() -> lean_types::init::prelude::M
 // reach: raw objects, as the compiled forms take and return them.
 
 /// `Lean.Server.RequestM.run._redArg act rc`: its `EST.Out` cell.
+#[lean_obj::lean_export("Lean.Server.RequestM.run._redArg", world, boxed)]
 pub fn request_m_run_red_arg(act: Obj, rc: Obj) -> Obj {
     est_out(request_m_run(act, RequestContext::from_obj(rc)).map_err(Value::into_obj))
 }
 
 /// `Lean.Server.RequestTask.pure._redArg`.
+#[lean_obj::lean_export("Lean.Server.RequestTask.pure._redArg")]
 pub fn request_task_pure_red_arg(a: Obj) -> Obj {
     request_task_pure(a)
 }
 
 /// `Lean.Server.RequestM.readDoc` (monad-generic): `do let rc ← readThe RequestContext; return
 /// rc.doc` over the caller's `Monad` dictionary.
+#[lean_obj::lean_export("Lean.Server.RequestM.readDoc", erased = [0], red_arg(x1, x2))]
 pub fn request_m_read_doc(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_reader: lean_types::init::prelude::MonadReaderOf<Obj>,

@@ -25,6 +25,7 @@ name! {
 
 /// `toLinearExpr e generation`: `e` as a linear expression; other terms become variables
 /// (internalized first when new).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toLinearExpr", boxed)]
 pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExpr> {
     let to_var = |g: &mut GoalM<'_>, e: &Expr| -> Res<LinExpr> {
         let e = crate::sym::sym_m::share_common(sym(g), e.clone())?;

@@ -1092,6 +1092,7 @@ where
 }
 
 /// `MetavarContext.elimMVarDeps xs e preserveOrder` (an `MkBindingM` action).
+#[lean_obj::lean_export("Lean.MetavarContext.elimMVarDeps", boxed)]
 pub fn mctx_elim_mvar_deps(
     xs: &LArray<Expr>,
     e: Expr,
@@ -1110,6 +1111,7 @@ pub fn mctx_elim_mvar_deps(
     )
 }
 /// `MetavarContext.revert xs mvarId preserveOrder`.
+#[lean_obj::lean_export("Lean.MetavarContext.revert", boxed)]
 pub fn mctx_revert(
     xs: &LArray<Expr>,
     m: MVarId,
@@ -1133,6 +1135,7 @@ pub fn mctx_revert(
 /// `MetavarContext.mkBinding isLambda xs e usedOnly usedLetOnly etaReduce generalizeNondepLet
 /// binderInfoForMVars`: the metavariables among `xs` are the ones abstracted.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.MetavarContext.mkBinding", boxed, repr(x7 = u8))]
 pub fn mctx_mk_binding(
     is_lambda: bool,
     xs: &LArray<Expr>,
@@ -1185,6 +1188,7 @@ fn abstracted(ctx: &lean_types::lean::metavar_context::MkBindingContext) -> &Tre
 }
 
 /// `MkBinding.elimMVarDeps xs e`.
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.elimMVarDeps", boxed)]
 pub fn mk_binding_elim_mvar_deps(
     xs: &LArray<Expr>,
     e: Expr,
@@ -1204,6 +1208,7 @@ pub fn mk_binding_elim_mvar_deps(
 }
 
 /// `MkBinding.collectForwardDeps lctx toRevert generalizeNondepLet`.
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.collectForwardDeps", boxed)]
 pub fn mk_binding_collect_forward_deps(
     lctx: LocalContext,
     to_revert: LArray<Expr>,
@@ -1227,6 +1232,7 @@ pub fn mk_binding_collect_forward_deps(
 }
 
 /// `MkBinding.preserveOrder`: the context's flag.
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.preserveOrder", boxed)]
 pub fn mk_binding_preserve_order(
     ctx: &lean_types::lean::metavar_context::MkBindingContext,
     s: MkBindingState,
@@ -1237,6 +1243,7 @@ pub fn mk_binding_preserve_order(
 }
 
 /// `MkBinding.revert xs mvarId`.
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.revert", boxed)]
 pub fn mk_binding_revert(
     xs: &LArray<Expr>,
     m: MVarId,
@@ -1260,6 +1267,7 @@ pub fn mk_binding_revert(
 
 /// `MkBinding.abstractRange xs i e`: `e` with its metavariables' dependencies on `xs` eliminated,
 /// then `xs[:i]` abstracted.
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.abstractRange", boxed)]
 pub fn mk_binding_abstract_range(
     xs: &LArray<Expr>,
     i: &Nat,
@@ -1282,6 +1290,7 @@ pub fn mk_binding_abstract_range(
 
 /// `MkBinding.mkBinding isLambda lctx xs e usedOnly usedLetOnly etaReduce generalizeNondepLet`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.MetavarContext.MkBinding.mkBinding", boxed)]
 pub fn mk_binding_mk_binding(
     is_lambda: bool,
     lctx: LocalContext,
@@ -1320,6 +1329,7 @@ pub fn mk_binding_mk_binding(
 /// `MetavarContext.mkLambda xs e usedOnly usedLetOnly etaReduce generalizeNondepLet
 /// binderInfoForMVars`: `mkBinding (isLambda := true) …`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.MetavarContext.mkLambda", boxed, repr(x6 = u8))]
 pub fn mctx_mk_lambda(
     xs: &LArray<Expr>,
     e: Expr,
@@ -1348,6 +1358,7 @@ pub fn mctx_mk_lambda(
 /// `MetavarContext.mkForall xs e usedOnly usedLetOnly generalizeNondepLet binderInfoForMVars`:
 /// `mkBinding (isLambda := false) … (etaReduce := false) …`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.MetavarContext.mkForall", boxed, repr(x5 = u8))]
 pub fn mctx_mk_forall(
     xs: &LArray<Expr>,
     e: Expr,
@@ -1374,6 +1385,7 @@ pub fn mctx_mk_forall(
 
 /// `MetavarContext.abstractRange e n xs`: `MkBinding.abstractRange xs n e` with
 /// `{ preserveOrder := false, quotContext := ctx.quotContext }`.
+#[lean_obj::lean_export("Lean.MetavarContext.abstractRange", boxed)]
 pub fn mctx_abstract_range(
     e: Expr,
     n: &Nat,
@@ -1396,6 +1408,7 @@ pub fn mctx_abstract_range(
 /// `MetavarContext.collectForwardDeps toRevert preserveOrder generalizeNondepLet`:
 /// `MkBinding.collectForwardDeps ctx.lctx toRevert generalizeNondepLet` with
 /// `{ preserveOrder, quotContext := ctx.quotContext }`.
+#[lean_obj::lean_export("Lean.MetavarContext.collectForwardDeps", boxed)]
 pub fn mctx_collect_forward_deps(
     to_revert: LArray<Expr>,
     preserve_order: bool,
@@ -1426,6 +1439,10 @@ pub mod helpers {
 
     /// `MkBinding.visit xs e` (private; lean-derive's `elim` calls it): `e` unchanged without
     /// metavariables, else `elim xs e` through the state's cache (`checkCache`).
+    #[lean_obj::lean_export(
+        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit",
+        boxed
+    )]
     pub fn visit_entry(
         xs: &LArray<Expr>,
         e: Expr,
@@ -1437,6 +1454,10 @@ pub mod helpers {
     }
 
     /// `MkBinding.elimApp xs f args` (private; lean-derive's `elim` calls it).
+    #[lean_obj::lean_export(
+        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp",
+        boxed
+    )]
     pub fn elim_app_entry(
         xs: &LArray<Expr>,
         f: Expr,
@@ -1451,6 +1472,7 @@ pub mod helpers {
 
     /// `MkBinding.mkAuxMVarType lctx xs kind e usedLetOnly` (private; Mathlib's compiled code
     /// calls it).
+    #[lean_obj::lean_export("_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType", boxed, repr(x2 = u8))]
     pub fn mk_aux_mvar_type_entry(
         lctx: LocalContext,
         xs: &LArray<Expr>,
@@ -1467,12 +1489,17 @@ pub mod helpers {
     }
 
     /// `getInScope lctx xs` (both borrowed): the free variables of `xs` the context declares.
+    #[lean_obj::lean_export(
+        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope",
+        boxed
+    )]
     pub fn get_in_scope_entry(lctx: &LocalContext, xs: &LArray<Expr>) -> LArray<Expr> {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         LArray::from_vec(super::get_in_scope(lctx, &xs))
     }
 
     /// `mkMVarApp lctx mvar xs kind` (`xs` borrowed).
+    #[lean_obj::lean_export("_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp", boxed, repr(x3 = u8))]
     pub fn mk_mvar_app_entry(
         lctx: LocalContext,
         mvar: Expr,
@@ -1485,6 +1512,10 @@ pub mod helpers {
 
     /// `mkFreshBinderName (n := `x)`: the state's next macro scope, then
     /// `addMacroScope (← read).mainModule n fresh` (the context's `quotContext`).
+    #[lean_obj::lean_export(
+        "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName",
+        boxed
+    )]
     pub fn mk_fresh_binder_name_entry(
         n: Name,
         ctx: &lean_types::lean::metavar_context::MkBindingContext,

@@ -4,13 +4,19 @@
 
 crate::builtin_options! {
     namespace "Lean.Meta";
-    init_fn_debug_terminal_tactics_as_sorry = "debug.terminalTacticsAsSorry": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.2566314605._hygCtx._hyg.4", io, boxed)] init_fn_debug_terminal_tactics_as_sorry = "debug.terminalTacticsAsSorry": Bool = false,
         "when enabled, terminal tactics such as `grind` and `omega` are replaced with `sorry`. Useful for debugging and fixing bootstrapping issues";
-    init_fn_tactic_skip_assigned_instances = "tactic.skipAssignedInstances": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.3824588779._hygCtx._hyg.4", io, boxed)] init_fn_tactic_skip_assigned_instances = "tactic.skipAssignedInstances": Bool = true,
         "in the `rw` and `simp` tactics, if an instance implicit argument is assigned, do not try to synthesize instance.";
 }
 
 /// `builtin_initialize registerTraceClass `Meta.Tactic` (`namespace Lean.Meta`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Util.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Util.1901113268._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_tactic_trace_class()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(

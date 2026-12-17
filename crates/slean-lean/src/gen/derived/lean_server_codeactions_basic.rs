@@ -13,6 +13,7 @@ lean_obj::import! {
     pap fn lean_server_inst_from_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonCodeActionResolveData_fromJson" / 1;
 }
 /// `Lean.Server.instFromJsonCodeActionResolveData`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Server.instFromJsonCodeActionResolveData")]
 pub fn lean_server_inst_from_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::server::code_actions::basic::CodeActionResolveData>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_from_json_code_action_resolve_data_closure()))
@@ -22,15 +23,23 @@ lean_obj::import! {
     pap fn lean_server_inst_to_json_code_action_resolve_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonCodeActionResolveData_toJson" / 1;
 }
 /// `Lean.Server.instToJsonCodeActionResolveData`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Server.instToJsonCodeActionResolveData")]
 pub fn lean_server_inst_to_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::server::code_actions::basic::CodeActionResolveData> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::server::code_actions::basic::CodeActionResolveData>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_to_json_code_action_resolve_data_closure()))
 }
 /// `Lean.Server.instInhabitedCodeActionProvider`, from its IR.
+#[lean_obj::lean_export("Lean.Server.instInhabitedCodeActionProvider")]
 pub fn lean_server_inst_inhabited_code_action_provider() -> lean_obj::Obj {
     K_L_LEAN_SERVER_INSTINHABITEDCODEACTIONPROVIDER.get().clone()
 }
 /// `Lean.Server.instInhabitedCodeActionProvider._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Server.instInhabitedCodeActionProvider._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj")
+)]
 pub fn lean_server_inst_inhabited_code_action_provider_lam_0<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value>(_x_1: &A1, _x_2: &A2, _x_3: &A3) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT.get().clone();

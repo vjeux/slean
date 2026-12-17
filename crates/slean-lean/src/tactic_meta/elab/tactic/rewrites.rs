@@ -322,6 +322,7 @@ pub mod exports {
         range = "29:0-67:70",
         selection = "29:4-29:13"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Rewrites.evalExact", boxed)]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_exact(t, &stx)
     }

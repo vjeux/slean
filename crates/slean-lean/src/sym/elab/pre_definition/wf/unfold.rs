@@ -190,11 +190,19 @@ pub fn split_match_or_cases_on(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `rwFixEq mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq",
+    boxed
+)]
 pub fn entry_rw_fix_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     rw_fix_eq(m, &mvar_id)
 }
 
 /// `isForallMotive matcherApp`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.isForallMotive",
+    boxed
+)]
 pub fn entry_is_forall_motive(
     m: &mut MetaM<'_>,
     matcher_app: MatcherApp,
@@ -206,6 +214,10 @@ pub fn entry_is_forall_motive(
 }
 
 /// `splitMatchOrCasesOn mvarId e matcherInfo`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn",
+    boxed
+)]
 pub fn entry_split_match_or_cases_on(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -263,6 +275,7 @@ fn add_unfold_theorem(
 
 /// `mkBinaryUnfoldEq preDef unaryPreDefName`: the unfolding theorem of a function of the clique,
 /// a specialization (by defeq) of the unary (or binary) function's.
+#[lean_obj::lean_export("Lean.Elab.WF.mkBinaryUnfoldEq", boxed)]
 pub fn mk_binary_unfold_eq(
     m: &mut MetaM<'_>,
     pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -371,6 +384,7 @@ pub(crate) fn without_exporting_meta<R>(
 /// `mkUnfoldEq preDef unaryPreDefName wfPreprocessProof`: the unfolding theorem `f.eq_def` of the
 /// unary (or only) function, through the preprocessing's proof, `WellFounded.fix_eq` and the
 /// matcher-pushing simp of `mkUnfoldProof`.
+#[lean_obj::lean_export("Lean.Elab.WF.mkUnfoldEq", boxed)]
 pub fn mk_unfold_eq(
     m: &mut MetaM<'_>,
     pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -498,6 +512,10 @@ fn with_local_decl_d<R>(
 /// `mkMatchArgPusher matcherName matcherInfo`: the (realized, private) theorem pushing an extra
 /// argument `fun y h => f y` of the matcher's alternatives through the match, `matcherName` with
 /// suffix `_arg_pusher`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher",
+    boxed
+)]
 pub fn mk_match_arg_pusher(
     m: &mut MetaM<'_>,
     matcher_name: Name,
@@ -838,6 +856,10 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
 }
 
 /// `mkUnfoldProof`, as exported.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkUnfoldProof",
+    boxed
+)]
 pub fn entry_mk_unfold_proof(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     mk_unfold_proof(m, &decl_name, &mvar_id)
 }
@@ -870,6 +892,10 @@ pub mod simprocs {
         lean_src = "Lean/Elab/PreDefinition/WF/Unfold.lean:167",
         keys = "*",
         sets = ""
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg",
+        boxed
     )]
     pub fn matcher_push_arg(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         use lean_types::init::meta_types::TransparencyMode;

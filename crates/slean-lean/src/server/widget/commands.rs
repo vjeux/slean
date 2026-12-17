@@ -79,6 +79,10 @@ fn mk_const(n: Name) -> Expr {
 /// `elabWidgetInstanceSpecAux mod props`: `{ id := $(quote mod.getId), javascriptHash :=
 /// (ToModule.toModule $mod).javascriptHash, props := Server.RpcEncodable.rpcEncode $props }`
 /// elaborated as a `WidgetInstance`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Commands.0.Lean.Widget.elabWidgetInstanceSpecAux",
+    boxed
+)]
 pub fn elab_widget_instance_spec_aux(m: &mut TermM<'_>, md: TSyntax, props: TSyntax) -> R<Expr> {
     let q = crate::elab::syntax::term_quot(m);
     let md = Syntax::from_obj(md.into_obj());
@@ -133,6 +137,7 @@ pub fn elab_widget_instance_spec_aux(m: &mut TermM<'_>, md: TSyntax, props: TSyn
 
 /// `Lean.Widget.elabWidgetInstanceSpec`: `$mod` (with props ``(Json.mkObj [])) or `$mod with
 /// $props`.
+#[lean_obj::lean_export("Lean.Widget.elabWidgetInstanceSpec", boxed)]
 pub fn elab_widget_instance_spec(m: &mut TermM<'_>, stx: TSyntax) -> R<Expr> {
     let stx = Syntax::from_obj(stx.into_obj());
     if !kind_is(&stx, &widget("widgetInstanceSpec")) {
@@ -277,6 +282,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
 }
 
 /// `Lean.Widget.elabShowPanelWidgetsCmd`: `show_panel_widgets [$ws,*]`, each spec in order.
+#[lean_obj::lean_export("Lean.Widget.elabShowPanelWidgetsCmd", boxed)]
 pub fn elab_show_panel_widgets_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     if !kind_is(&stx, &widget("showPanelWidgetsCmd")) {
         return Err(unsupported());
@@ -297,6 +303,7 @@ pub fn elab_show_panel_widgets_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 
 /// `Lean.Widget.elabWidgetCmd`: `#widget $s`, the instance saved as panel widget info at the
 /// command.
+#[lean_obj::lean_export("Lean.Widget.elabWidgetCmd", boxed)]
 pub fn elab_widget_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     if !kind_is(&stx, &widget("widgetCmd")) {
         return Err(unsupported());
@@ -338,7 +345,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_widget_addwidgetspec "Lean.Widget.addWidgetSpec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.addWidgetSpec")] pub c_l_lean_widget_addwidgetspec "Lean.Widget.addWidgetSpec" = {
         let v1798_x_1 = c_l_lean_widget_widgetinstancespec();
         let v1796_x_1 = s("attrKind");
         let v1796_x_2 = s("Term");
@@ -356,7 +363,7 @@ pub mod lean_consts {
         ctor(9, [v1799_x_3.clone(), v1799_x_2.clone(), v1799_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_widget_addwidgetspec_closed_0 "Lean.Widget.addWidgetSpec._closed_0" = { s("addWidgetSpec") } }
-    lean_obj::lean_const! { pub c_l_lean_widget_erasewidgetspec "Lean.Widget.eraseWidgetSpec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.eraseWidgetSpec")] pub c_l_lean_widget_erasewidgetspec "Lean.Widget.eraseWidgetSpec" = {
         let v1805_x_1 = c_l_lean_widget_widgetinstancespec_closed_8();
         let v1804_x_1 = s("-");
         let v1805_x_2 = ctor(5, [v1804_x_1.clone()], 0).finish();
@@ -370,7 +377,7 @@ pub mod lean_consts {
         ctor(9, [v1806_x_3.clone(), v1806_x_2.clone(), v1806_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_widget_erasewidgetspec_closed_0 "Lean.Widget.eraseWidgetSpec._closed_0" = { s("eraseWidgetSpec") } }
-    lean_obj::lean_const! { pub c_l_lean_widget_showpanelwidgetscmd "Lean.Widget.showPanelWidgetsCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.showPanelWidgetsCmd")] pub c_l_lean_widget_showpanelwidgetscmd "Lean.Widget.showPanelWidgetsCmd" = {
         let v1863_x_1 = s("]");
         let v1864_x_1 = ctor(5, [v1863_x_1.clone()], 0).finish();
         let v1871_x_1 = 0u8;
@@ -397,7 +404,7 @@ pub mod lean_consts {
         ctor(3, [v1865_x_3.clone(), v1865_x_2.clone(), v1865_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_widget_showpanelwidgetscmd_closed_6 "Lean.Widget.showPanelWidgetsCmd._closed_6" = { s(", ") } }
-    lean_obj::lean_const! { pub c_l_lean_widget_showwidgetspec "Lean.Widget.showWidgetSpec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.showWidgetSpec")] pub c_l_lean_widget_showwidgetspec "Lean.Widget.showWidgetSpec" = {
         let v1876_x_1 = c_l_lean_widget_erasewidgetspec();
         let v1876_x_2 = c_l_lean_widget_addwidgetspec();
         let v1875_x_1 = s("orelse");
@@ -411,7 +418,7 @@ pub mod lean_consts {
         ctor(9, [v1877_x_3.clone(), v1877_x_2.clone(), v1877_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_widget_showwidgetspec_closed_0 "Lean.Widget.showWidgetSpec._closed_0" = { s("showWidgetSpec") } }
-    lean_obj::lean_const! { pub c_l_lean_widget_widgetcmd "Lean.Widget.widgetCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.widgetCmd")] pub c_l_lean_widget_widgetcmd "Lean.Widget.widgetCmd" = {
         let v1882_x_1 = c_l_lean_widget_widgetinstancespec();
         let v1881_x_1 = s("#widget ");
         let v1882_x_2 = ctor(5, [v1881_x_1.clone()], 0).finish();
@@ -424,7 +431,7 @@ pub mod lean_consts {
         let v1883_x_3 = f_l_lean_name_mkstr3(v1879_x_3.clone(), v1879_x_2.clone(), v1879_x_1.clone());
         ctor(3, [v1883_x_3.clone(), v1883_x_2.clone(), v1883_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_widgetinstancespec "Lean.Widget.widgetInstanceSpec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.widgetInstanceSpec")] pub c_l_lean_widget_widgetinstancespec "Lean.Widget.widgetInstanceSpec" = {
         let v1889_x_1 = nat(0);
         let v1888_x_1 = s("term");
         let v1889_x_2 = f_l_lean_name_mkstr1(v1888_x_1.clone());

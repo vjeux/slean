@@ -118,9 +118,11 @@ pub fn has_assignable_mvar(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.hasAssignableLevelMVar", boxed)]
     pub fn has_assignable_level_mvar(m: &mut MetaM<'_>, l: Level) -> R<bool> {
         super::has_assignable_level_mvar(m, &l)
     }
+    #[lean_obj::lean_export("Lean.Meta.hasAssignableMVar", boxed)]
     pub fn has_assignable_mvar(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::has_assignable_mvar(m, &e)
     }

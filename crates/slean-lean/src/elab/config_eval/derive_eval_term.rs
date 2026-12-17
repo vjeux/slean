@@ -250,6 +250,10 @@ pub mod entries {
     use lean_types::Prod;
 
     /// `resolveAtomicNameForConstNamespace` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveAtomicNameForConstNamespace",
+        boxed
+    )]
     pub fn resolve_atomic_name_for_const_namespace(
         m: &mut TermM<'_>,
         c: Name,
@@ -258,6 +262,10 @@ pub mod entries {
         super::resolve_atomic_name_for_const_namespace(m, &c, id.raw())
     }
     /// `resolveDottedAtomicNameForConstNamespace` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveDottedAtomicNameForConstNamespace",
+        boxed
+    )]
     pub fn resolve_dotted_atomic_name_for_const_namespace(
         m: &mut TermM<'_>,
         c: Name,
@@ -267,6 +275,7 @@ pub mod entries {
         super::resolve_dotted_atomic_name_for_const_namespace(m, &c, id.raw(), id.raw())
     }
     /// `EvalTerm.withSimpleEvalStx` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_simple_eval_stx(
         m: &mut TermM<'_>,
         ind_type_name: Name,
@@ -287,6 +296,7 @@ pub mod entries {
         Ok(Prod::new(v, e))
     }
     /// `EvalTerm.checkExpectedNumberOfArguments`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.checkExpectedNumberOfArguments", boxed)]
     pub fn check_expected_number_of_arguments(
         m: &mut TermM<'_>,
         ctor: Name,
@@ -833,6 +843,7 @@ fn ensure_eval_term_cmd(
 /// `ensureEvalTerm vis? kind cmdRef typeRef type`: derives the `EvalTerm` instances `type`
 /// needs (`withClassInstDeps`), each a `partial def` evaluating constructor applications and its
 /// `instance`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ensureEvalTerm", boxed)]
 pub fn ensure_eval_term(
     m: &mut lean_types::monad::CommandM<'_>,
     vis_q: lean_types::Option<lean_types::init::prelude::TSyntax>,

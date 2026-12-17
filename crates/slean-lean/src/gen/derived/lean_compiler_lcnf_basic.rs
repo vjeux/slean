@@ -9,15 +9,18 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedAlt.default_1`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_alt_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Alt {
     <lean_types::lean::compiler::lcnf::basic::Alt as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases.default_1`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::Cases {
     <lean_types::lean::compiler::lcnf::basic::Cases as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCode.default_1`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Code {
     <lean_types::lean::compiler::lcnf::basic::Code as Inhabited>::default_value()
 }
@@ -26,6 +29,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_beq_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqCtorInfo_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instBEqCtorInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqCtorInfo")]
 pub fn lean_compiler_lcnf_inst_beq_ctor_info() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ctor_info_closure()))
@@ -35,6 +39,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_hashable_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.instHashableCtorInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableCtorInfo")]
 pub fn lean_compiler_lcnf_inst_hashable_ctor_info() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_ctor_info_closure()))
@@ -44,11 +49,13 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_repr_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprCtorInfo_repr___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instReprCtorInfo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instReprCtorInfo")]
 pub fn lean_compiler_lcnf_inst_repr_ctor_info() -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_ctor_info_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::FunDecl {
     <lean_types::lean::compiler::lcnf::basic::FunDecl as Inhabited>::default_value()
@@ -58,6 +65,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_beq_lit_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instBEqLitValue_beq___boxed" / 2;
 }
 /// `Lean.Compiler.LCNF.instBEqLitValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqLitValue")]
 pub fn lean_compiler_lcnf_inst_beq_lit_value() -> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LitValue> {
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_lit_value_closure()))
@@ -67,6 +75,7 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_hashable_lit_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.instHashableLitValue`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableLitValue")]
 pub fn lean_compiler_lcnf_inst_hashable_lit_value() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_lit_value_closure()))
@@ -76,71 +85,85 @@ lean_obj::import! {
     pap fn lean_compiler_lcnf_inst_hashable_purity_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed" / 1;
 }
 /// `Lean.Compiler.LCNF.instHashablePurity`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashablePurity")]
 pub fn lean_compiler_lcnf_inst_hashable_purity() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_purity_closure()))
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cases<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCASES_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedParam`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedParam", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_param<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDPARAM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedLetDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_let_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDLETDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDeclValue", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_decl_value<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDDECLVALUE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedSignature`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSignature", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_signature<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDSIGNATURE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedLetValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetValue", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_let_value<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDLETVALUE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedCode`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCODE_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedAlt`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_alt<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDALT_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedCodeDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCodeDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCODEDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedArg", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_arg<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDFUNDECL_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.CodeDecl.inc.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.inc.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_inc_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -193,6 +216,7 @@ pub fn lean_compiler_lcnf_code_decl_inc_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.fap.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.fap.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_fap_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -201,6 +225,7 @@ pub fn lean_compiler_lcnf_let_value_fap_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.ctorElim", erased = [1, 4], boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::Code", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(_x_1: A1,
         _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -209,6 +234,7 @@ pub fn lean_compiler_lcnf_code_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::
     x_7
 }
 /// `Lean.Compiler.LCNF.Arg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.ctorElim", erased = [1, 4], boxed, red_arg(x3, x5), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::Arg", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_arg_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(_x_1: A1,
         _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -224,6 +250,7 @@ pub fn lean_compiler_lcnf_arg_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::V
     x_7
 }
 /// `Lean.Compiler.LCNF.LetValue.isShared.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.isShared.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_is_shared_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -232,6 +259,7 @@ pub fn lean_compiler_lcnf_let_value_is_shared_elim<A1, A3: lean_obj::Value, A5: 
     x_6
 }
 /// `Lean.Compiler.LCNF.DeclValue.code.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.code.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::DeclValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_decl_value_code_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -246,6 +274,7 @@ pub fn lean_compiler_lcnf_decl_value_code_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.Arg.fvar.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.fvar.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Arg", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_arg_fvar_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -261,6 +290,7 @@ pub fn lean_compiler_lcnf_arg_fvar_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.inc.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.inc.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_inc_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -269,6 +299,7 @@ pub fn lean_compiler_lcnf_code_inc_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.ctorElim", erased = [1, 4], boxed, red_arg(x3, x5), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(_x_1: A1,
         _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -321,6 +352,7 @@ pub fn lean_compiler_lcnf_code_decl_ctor_elim<A1, A3: lean_obj::Value, A4: lean_
     x_7
 }
 /// `Lean.Compiler.LCNF.LetValue.ctor.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.ctor.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_ctor_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -329,6 +361,7 @@ pub fn lean_compiler_lcnf_let_value_ctor_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.uproj.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.uproj.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_uproj_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -337,6 +370,7 @@ pub fn lean_compiler_lcnf_let_value_uproj_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.sset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.sset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_sset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -389,6 +423,7 @@ pub fn lean_compiler_lcnf_code_decl_sset_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.jp.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.jp.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_jp_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -397,6 +432,7 @@ pub fn lean_compiler_lcnf_code_jp_elim<A1, A3: lean_obj::Value, A5: lean_obj::Va
     x_6
 }
 /// `Lean.Compiler.LCNF.DeclValue.extern.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.extern.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::DeclValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_decl_value_extern_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -411,6 +447,7 @@ pub fn lean_compiler_lcnf_decl_value_extern_elim<A1, A3: lean_obj::Value, A5: le
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.proj.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.proj.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_proj_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -419,6 +456,7 @@ pub fn lean_compiler_lcnf_let_value_proj_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.unreach.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.unreach.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_unreach_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -427,6 +465,7 @@ pub fn lean_compiler_lcnf_code_unreach_elim<A1, A3: lean_obj::Value, A5: lean_ob
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.box.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.box.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_box_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -435,6 +474,7 @@ pub fn lean_compiler_lcnf_let_value_box_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.ctorElim", erased = [1, 4], boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::LetValue", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_ctor_elim_1<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(
         _x_1: A1, _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -443,6 +483,7 @@ pub fn lean_compiler_lcnf_let_value_ctor_elim_1<A1, A3: lean_obj::Value, A4: lea
     x_7
 }
 /// `Lean.Compiler.LCNF.CodeDecl.uset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.uset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_uset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -495,6 +536,7 @@ pub fn lean_compiler_lcnf_code_decl_uset_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.lit.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.lit.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_lit_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -503,6 +545,7 @@ pub fn lean_compiler_lcnf_let_value_lit_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.fun.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.fun.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_fun_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -555,6 +598,7 @@ pub fn lean_compiler_lcnf_code_decl_fun_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.sproj.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.sproj.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_sproj_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -563,6 +607,7 @@ pub fn lean_compiler_lcnf_let_value_sproj_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.dec.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.dec.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_dec_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -571,6 +616,7 @@ pub fn lean_compiler_lcnf_code_dec_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.jmp.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.jmp.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_jmp_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -579,6 +625,7 @@ pub fn lean_compiler_lcnf_code_jmp_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.let.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.let.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_let_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -631,6 +678,7 @@ pub fn lean_compiler_lcnf_code_decl_let_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.fvar.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.fvar.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_fvar_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -639,6 +687,7 @@ pub fn lean_compiler_lcnf_let_value_fvar_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.cases.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.cases.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_cases_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -647,6 +696,7 @@ pub fn lean_compiler_lcnf_code_cases_elim<A1, A3: lean_obj::Value, A5: lean_obj:
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.dec.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.dec.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_dec_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -699,6 +749,7 @@ pub fn lean_compiler_lcnf_code_decl_dec_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.erased.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.erased.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_erased_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -707,6 +758,7 @@ pub fn lean_compiler_lcnf_let_value_erased_elim<A1, A3: lean_obj::Value, A5: lea
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.reset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.reset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_reset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -715,6 +767,7 @@ pub fn lean_compiler_lcnf_let_value_reset_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.reuse.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.reuse.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_reuse_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -723,6 +776,7 @@ pub fn lean_compiler_lcnf_let_value_reuse_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.const.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.const.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_const_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -731,6 +785,7 @@ pub fn lean_compiler_lcnf_let_value_const_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.Alt.alt.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.alt.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Alt", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_alt_alt_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -752,6 +807,7 @@ pub fn lean_compiler_lcnf_alt_alt_elim<A1, A3: lean_obj::Value, A5: lean_obj::Va
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.unbox.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.unbox.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_unbox_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -760,6 +816,7 @@ pub fn lean_compiler_lcnf_let_value_unbox_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.oset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.oset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_oset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -812,6 +869,7 @@ pub fn lean_compiler_lcnf_code_decl_oset_elim<A1, A3: lean_obj::Value, A5: lean_
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.return.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.return.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_return_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -820,6 +878,7 @@ pub fn lean_compiler_lcnf_code_return_elim<A1, A3: lean_obj::Value, A5: lean_obj
     x_6
 }
 /// `Lean.Compiler.LCNF.Alt.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.ctorElim", erased = [1, 4], boxed, red_arg(x3, x5), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::Alt", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_alt_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(_x_1: A1,
         _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -841,6 +900,7 @@ pub fn lean_compiler_lcnf_alt_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::V
     x_7
 }
 /// `Lean.Compiler.LCNF.Arg.erased.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.erased.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Arg", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_arg_erased_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -856,6 +916,7 @@ pub fn lean_compiler_lcnf_arg_erased_elim<A1, A3: lean_obj::Value, A5: lean_obj:
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.setTag.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.setTag.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_set_tag_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -908,6 +969,7 @@ pub fn lean_compiler_lcnf_code_decl_set_tag_elim<A1, A3: lean_obj::Value, A5: le
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.let.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.let.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_let_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -916,6 +978,7 @@ pub fn lean_compiler_lcnf_code_let_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.del.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.del.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_del_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -968,6 +1031,7 @@ pub fn lean_compiler_lcnf_code_decl_del_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.uset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.uset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_uset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -976,6 +1040,7 @@ pub fn lean_compiler_lcnf_code_uset_elim<A1, A3: lean_obj::Value, A5: lean_obj::
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.fun.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.fun.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_fun_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -984,6 +1049,7 @@ pub fn lean_compiler_lcnf_code_fun_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.del.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.del.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_del_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -992,6 +1058,7 @@ pub fn lean_compiler_lcnf_code_del_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.sset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.sset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_sset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1000,6 +1067,7 @@ pub fn lean_compiler_lcnf_code_sset_elim<A1, A3: lean_obj::Value, A5: lean_obj::
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.oproj.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.oproj.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_oproj_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1008,6 +1076,7 @@ pub fn lean_compiler_lcnf_let_value_oproj_elim<A1, A3: lean_obj::Value, A5: lean
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.oset.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.oset.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_oset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1016,6 +1085,7 @@ pub fn lean_compiler_lcnf_code_oset_elim<A1, A3: lean_obj::Value, A5: lean_obj::
     x_6
 }
 /// `Lean.Compiler.LCNF.Code.setTag.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.setTag.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Code", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_set_tag_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1024,6 +1094,7 @@ pub fn lean_compiler_lcnf_code_set_tag_elim<A1, A3: lean_obj::Value, A5: lean_ob
     x_6
 }
 /// `Lean.Compiler.LCNF.DeclValue.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.ctorElim", erased = [1, 4], boxed, red_arg(x3, x5), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "&lean_obj::Nat", x3 = "lean_types::lean::compiler::lcnf::basic::DeclValue", x5 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_decl_value_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(
         _x_1: A1, _x_3: &A3, x_4: A4, x_6: A6) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
@@ -1038,6 +1109,7 @@ pub fn lean_compiler_lcnf_decl_value_ctor_elim<A1, A3: lean_obj::Value, A4: lean
     x_7
 }
 /// `Lean.Compiler.LCNF.CodeDecl.jp.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.jp.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::CodeDecl", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_code_decl_jp_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1090,6 +1162,7 @@ pub fn lean_compiler_lcnf_code_decl_jp_elim<A1, A3: lean_obj::Value, A5: lean_ob
     x_6
 }
 /// `Lean.Compiler.LCNF.Alt.default.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.default.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Alt", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_alt_default_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1111,6 +1184,7 @@ pub fn lean_compiler_lcnf_alt_default_elim<A1, A3: lean_obj::Value, A5: lean_obj
     x_6
 }
 /// `Lean.Compiler.LCNF.Alt.ctorAlt.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.ctorAlt.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Alt", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_alt_ctor_alt_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1132,6 +1206,7 @@ pub fn lean_compiler_lcnf_alt_ctor_alt_elim<A1, A3: lean_obj::Value, A5: lean_ob
     x_6
 }
 /// `Lean.Compiler.LCNF.LetValue.pap.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.pap.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::LetValue", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_let_value_pap_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1140,6 +1215,7 @@ pub fn lean_compiler_lcnf_let_value_pap_elim<A1, A3: lean_obj::Value, A5: lean_o
     x_6
 }
 /// `Lean.Compiler.LCNF.Arg.type.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.type.elim", erased = [1, 3], boxed, red_arg(x2, x4), repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x2 = "lean_types::lean::compiler::lcnf::basic::Arg", x4 = "lean_obj::Obj"))]
 pub fn lean_compiler_lcnf_arg_type_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
@@ -1155,6 +1231,7 @@ pub fn lean_compiler_lcnf_arg_type_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     x_6
 }
 /// `Lean.Compiler.LCNF.instBEqArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqArg", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_arg<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1162,6 +1239,7 @@ pub fn lean_compiler_lcnf_inst_beq_arg<A1: lean_types::BoxedScalar>(x_1: A1) -> 
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_decl<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1169,6 +1247,7 @@ pub fn lean_compiler_lcnf_inst_beq_decl<A1: lean_types::BoxedScalar>(x_1: A1) ->
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqDecl.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqDecl.beq", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "&lean_types::lean::compiler::lcnf::basic::Decl", x2 = "&lean_types::lean::compiler::lcnf::basic::Decl"))]
 pub fn lean_compiler_lcnf_inst_beq_decl_beq<A1: lean_types::BoxedScalar, A2: lean_obj::Value, A3: lean_obj::Value>(
         x_1: A1, x_2: &A2, x_3: &A3) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -1219,6 +1298,7 @@ pub fn lean_compiler_lcnf_inst_beq_decl_beq<A1: lean_types::BoxedScalar, A2: lea
         "a constructor the case lists") }) != 0
 }
 /// `Lean.Compiler.LCNF.instBEqDeclValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqDeclValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_decl_value<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1227,6 +1307,7 @@ pub fn lean_compiler_lcnf_inst_beq_decl_value<A1: lean_types::BoxedScalar>(x_1: 
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqDeclValue.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqDeclValue.beq", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "&lean_types::lean::compiler::lcnf::basic::DeclValue", x2 = "&lean_types::lean::compiler::lcnf::basic::DeclValue"))]
 pub fn lean_compiler_lcnf_inst_beq_decl_value_beq<A1: lean_types::BoxedScalar, A2: lean_obj::Value, A3: lean_obj::Value>(
         x_1: A1, x_2: &A2, x_3: &A3) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -1244,6 +1325,7 @@ pub fn lean_compiler_lcnf_inst_beq_decl_value_beq<A1: lean_types::BoxedScalar, A
         x_11 } } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Compiler.LCNF.instBEqLetDecl`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqLetDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_let_decl<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1251,6 +1333,7 @@ pub fn lean_compiler_lcnf_inst_beq_let_decl<A1: lean_types::BoxedScalar>(x_1: A1
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqLetValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqLetValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_let_value<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1259,6 +1342,7 @@ pub fn lean_compiler_lcnf_inst_beq_let_value<A1: lean_types::BoxedScalar>(x_1: A
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqParam`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqParam", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_param<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1266,6 +1350,7 @@ pub fn lean_compiler_lcnf_inst_beq_param<A1: lean_types::BoxedScalar>(x_1: A1) -
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqSignature`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqSignature", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_beq_signature<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1274,6 +1359,11 @@ pub fn lean_compiler_lcnf_inst_beq_signature<A1: lean_types::BoxedScalar>(x_1: A
     x_3
 }
 /// `Lean.Compiler.LCNF.instBEqSignature.beq._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instBEqSignature.beq._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lean_compiler_lcnf_inst_beq_signature_beq_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -1352,6 +1442,7 @@ pub fn lean_compiler_lcnf_inst_beq_signature_beq_red_arg<A1: lean_obj::Value, A2
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Compiler.LCNF.instDecidableEqPurity`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instDecidableEqPurity", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity", x1 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_decidable_eq_purity<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
@@ -1369,6 +1460,7 @@ pub fn lean_compiler_lcnf_inst_decidable_eq_purity<A1: lean_types::BoxedScalar, 
     (x_7) != 0
 }
 /// `Lean.Compiler.LCNF.instHashableArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableArg", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_hashable_arg<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1377,6 +1469,7 @@ pub fn lean_compiler_lcnf_inst_hashable_arg<A1: lean_types::BoxedScalar>(x_1: A1
     x_3
 }
 /// `Lean.Compiler.LCNF.instHashableLetValue`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableLetValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_hashable_let_value<A1: lean_types::BoxedScalar>(x_1: A1) -> lean_obj::Obj {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
@@ -1385,6 +1478,10 @@ pub fn lean_compiler_lcnf_inst_hashable_let_value<A1: lean_types::BoxedScalar>(x
     x_3
 }
 /// `Lean.Compiler.LCNF.Code.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Code.ctorElim._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lean_compiler_lcnf_code_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1453,6 +1550,10 @@ pub fn lean_compiler_lcnf_code_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_o
         vec![x_56.clone(), x_57.clone()]); x_58 } }
 }
 /// `Lean.Compiler.LCNF.LetValue.ctorElim._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.LetValue.ctorElim._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lean_compiler_lcnf_let_value_ctor_elim_red_arg<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -1511,6 +1612,11 @@ pub fn lean_compiler_lcnf_let_value_ctor_elim_red_arg<A1: lean_obj::Value, A2: l
         vec![x_42.clone(), x_43.clone(), lean_obj::Obj::boxed(0)]); x_44 } }
 }
 /// `Array.isEqvAux._at_._private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqAlt.spec_4._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_._private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqAlt.spec_4._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eq_alt_spec_4_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -1596,6 +1702,11 @@ pub fn array_is_eqv_aux_at_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.beq._at_.Lean.Compiler.LCNF.instBEqSignature.beq.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.beq._at_.Lean.Compiler.LCNF.instBEqSignature.beq.spec_0",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn list_beq_at_lean_compiler_lcnf_inst_beq_signature_beq_spec_0<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

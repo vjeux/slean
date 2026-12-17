@@ -34,6 +34,7 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 }
 
 /// `ofPoly p`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofPoly")]
 pub fn of_poly(p: Poly) -> Expr {
     poly_expr(&p)
 }
@@ -49,6 +50,7 @@ fn poly_expr(p: &Poly) -> Expr {
 }
 
 /// `ofLinExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofLinExpr")]
 pub fn of_lin_expr(e: LinExpr) -> Expr {
     lin_expr(&e)
 }
@@ -85,6 +87,7 @@ fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
 }
 
 /// `Linear.instToExprPoly`: `{ toExpr := ofPoly, toTypeExpr := mkConst ``Poly }`, built once.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instToExprPoly")]
 pub fn inst_to_expr_poly() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(
@@ -97,6 +100,7 @@ pub fn inst_to_expr_poly() -> lean_obj::Obj {
 
 /// `Linear.instToExprExpr`: `{ toExpr := ofLinExpr, toTypeExpr := mkConst ``Linarith.Expr }`,
 /// built once.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instToExprExpr")]
 pub fn inst_to_expr_expr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(

@@ -163,6 +163,7 @@ pub fn rename_inaccessibles(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.renameInaccessibles", boxed)]
     pub fn rename_inaccessibles(t: &mut TermM<'_>, mvar_id: MVarId, hs: Obj) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         let hs: Vec<Syntax> = LArray::<Syntax>::from_obj(hs).iter().cloned().collect();

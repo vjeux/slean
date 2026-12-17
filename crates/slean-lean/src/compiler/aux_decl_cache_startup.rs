@@ -10,6 +10,11 @@ use lean_types::lean::compiler::lcnf::compiler_m::CacheExtension;
 
 /// `builtin_initialize auxDeclCacheExt : CacheExtension AuxDeclCacheKey Name ←
 /// CacheExtension.register`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.AuxDeclCache.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.AuxDeclCache.612039165._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_aux_decl_cache_ext() -> Result<CacheExtension<Obj, Obj>, IoError> {
     crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_register(
         lean_types::init::prelude::BEq::from_obj(

@@ -122,6 +122,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalShow",
         lean_src = "Lean/Elab/Tactic/Show.lean:68"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalShow", boxed)]
     pub fn eval_show(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_show(t, &stx)

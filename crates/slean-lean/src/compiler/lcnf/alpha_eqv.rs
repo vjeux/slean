@@ -484,6 +484,7 @@ pub(crate) fn code_alpha_eqv(c1: &Code, c2: &Code) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.Code.alphaEqv`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.alphaEqv", boxed, repr(x0 = u8))]
 pub fn code_alpha_eqv_entry(
     _pu: lean_types::lean::compiler::lcnf::basic::Purity,
     c1: Code,
@@ -503,43 +504,51 @@ pub mod entries {
     }
 
     /// `eqvFVar`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvFVar", boxed)]
     pub fn eqv_fvar(f1: &FVarId, f2: &FVarId, ctx: &Obj) -> u8 {
         lean(ctx).fvar(f1, f2) as u8
     }
 
     /// `eqvType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvType", boxed)]
     pub fn eqv_type(e1: &Expr, e2: &Expr, ctx: &Obj) -> u8 {
         lean(ctx).ty(e1, e2) as u8
     }
 
     /// `eqvTypes`: same sizes and pairwise `eqvType`, in order, stopping at the first difference.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvTypes", boxed)]
     pub fn eqv_types(es1: &LArray<Expr>, es2: LArray<Expr>, ctx: &Obj) -> u8 {
         let e = lean(ctx);
         (es1.len() == es2.len() && es1.iter().zip(es2.iter()).all(|(a, b)| e.ty(a, b))) as u8
     }
 
     /// `eqvArg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvArg", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn eqv_arg(_pu: Purity, a1: &Arg, a2: &Arg, ctx: &Obj) -> u8 {
         lean(ctx).arg(a1, a2) as u8
     }
 
     /// `eqvArgs`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvArgs", boxed, repr(x0 = u8))]
     pub fn eqv_args(_pu: Purity, as1: &LArray<Arg>, as2: LArray<Arg>, ctx: &Obj) -> u8 {
         lean(ctx).args(as1, &as2) as u8
     }
 
     /// `eqvLetValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvLetValue", boxed, repr(x0 = u8))]
     pub fn eqv_let_value(_pu: Purity, e1: &LetValue, e2: LetValue, ctx: &Obj) -> u8 {
         lean(ctx).let_value(e1, &e2) as u8
     }
 
     /// `withFVar f1 f2 x`: `x` run on the map with `f2 ↦ f1`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.withFVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed), red_arg_boxed)]
     pub fn with_fvar(f1: FVarId, f2: FVarId, x: Obj, ctx: &Obj) -> Obj {
         let m = TreeMap::<FVarId, FVarId>::from_obj(ctx.clone()).insert(fvar_cmp, f2, f1);
         Closure::from_obj(x).apply1(m.into_obj())
     }
 
     /// `withParams ps1 ps2 x`: `false` for different sizes, else its `go 0`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.withParams", boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn with_params(
         pu: Purity,
         ps1: &LArray<Param>,
@@ -555,6 +564,7 @@ pub mod entries {
 
     /// `withParams.go i`: the parameters from `i` on pairwise `eqvType`-equivalent, each pair
     /// identified for the rest, then `x`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.AlphaEqv.0.Lean.Compiler.LCNF.AlphaEqv.withParams.go", erased = [4], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x5, x6), red_arg_boxed, repr(x0 = u8))]
     pub fn with_params_go(
         _pu: Purity,
         ps1: &LArray<Param>,
@@ -583,16 +593,19 @@ pub mod entries {
     }
 
     /// `sortAlts`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.sortAlts", boxed, red_arg(x1), repr(x0 = u8))]
     pub fn sort_alts(_pu: Purity, alts: LArray<Alt>) -> LArray<Alt> {
         LArray::from_vec(super::sort_alts(&alts))
     }
 
     /// `eqvAlts`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvAlts", boxed, repr(x0 = u8))]
     pub fn eqv_alts(_pu: Purity, alts1: LArray<Alt>, alts2: LArray<Alt>, ctx: &Obj) -> u8 {
         lean(ctx).alts(&alts1, &alts2) as u8
     }
 
     /// `eqv`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqv", boxed, repr(x0 = u8))]
     pub fn eqv(_pu: Purity, c1: Code, c2: Code, ctx: Obj) -> u8 {
         lean(&ctx).code(&c1, &c2) as u8
     }

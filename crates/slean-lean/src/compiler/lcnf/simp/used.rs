@@ -162,40 +162,48 @@ pub fn attach_code_decls_go(
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedFVar", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mark_used_fvar(s: &mut LcnfSimpM<'_>, fvar_id: FVarId) -> Res<()> {
         super::mark_used_fvar(s, &fvar_id);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedArg", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mark_used_arg(s: &mut LcnfSimpM<'_>, arg: Arg) -> Res<()> {
         super::mark_used_arg(s, &arg);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedLetValue", boxed)]
     pub fn mark_used_let_value(s: &mut LcnfSimpM<'_>, e: LetValue) -> Res<()> {
         super::mark_used_let_value(s, &e);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedLetDecl", boxed)]
     pub fn mark_used_let_decl(s: &mut LcnfSimpM<'_>, decl: LetDecl) -> Res<()> {
         super::mark_used_let_decl(s, &decl);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedCode", boxed)]
     pub fn mark_used_code(s: &mut LcnfSimpM<'_>, code: Code) -> Res<()> {
         super::mark_used_code(s, &code);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markUsedFunDecl", boxed)]
     pub fn mark_used_fun_decl(s: &mut LcnfSimpM<'_>, decl: FunDecl) -> Res<()> {
         super::mark_used_fun_decl(s, &decl);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isUsed", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_used(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) -> Res<bool> {
         Ok(super::is_used(s, fvar_id))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.attachCodeDecls", boxed)]
     pub fn attach_code_decls(
         s: &mut LcnfSimpM<'_>,
         decls: &LArray<CodeDecl>,
@@ -204,6 +212,10 @@ pub mod entries {
         super::attach_code_decls(s, decls, code)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.Used.0.Lean.Compiler.LCNF.Simp.attachCodeDecls.go",
+        boxed
+    )]
     pub fn attach_code_decls_go(
         s: &mut LcnfSimpM<'_>,
         decls: &LArray<CodeDecl>,

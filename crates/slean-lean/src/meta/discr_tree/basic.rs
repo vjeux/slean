@@ -480,6 +480,7 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 pub mod exports {
 
     /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
         Value::from_obj(
             lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new()).into_obj(),
@@ -537,6 +538,7 @@ pub mod exports {
     }
     /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own
     /// line, the whole grouped.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.format", erased = [0], red_arg(x1, x2))]
     pub fn format_e(
         tofmt: lean_types::init::data::format::basic::ToFormat<Obj>,
         d: DiscrTree<Obj>,
@@ -558,6 +560,7 @@ pub mod exports {
     }
 
     /// `keysAsPattern keys`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.keysAsPattern", boxed)]
     pub fn keys_as_pattern(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         keys: LArray<Key>,
@@ -567,26 +570,31 @@ pub mod exports {
     }
 
     /// `DiscrTree.instInhabited`: `⟨{}⟩` (the empty tree).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabited", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_types::init::prelude::Inhabited::mk(super::empty())
     }
 
     /// `Key.format k`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.format")]
     pub fn key_format(k: Key) -> lean_types::init::data::format::basic::Format {
         super::key_format(&k)
     }
 
     /// `mkNoindexAnnotation e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkNoindexAnnotation")]
     pub fn mk_noindex_annotation(e: Expr) -> Expr {
         super::mk_noindex_annotation(e)
     }
 
     /// `DiscrTree.empty` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn empty() -> DiscrTree<Obj> {
         super::empty()
     }
     /// `DiscrTree.insertKeyValue d keys v` with `[BEq α]`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.insertKeyValue", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn insert_key_value(
         beq: lean_types::init::prelude::BEq<Obj>,
         d: DiscrTree<Obj>,
@@ -596,10 +604,12 @@ pub mod exports {
         super::insert_key_value(beq.into_obj(), d, &keys, v)
     }
     /// `createNodes keys v i`.
+    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
     pub fn create_nodes(keys: &LArray<Key>, v: Obj, i: &lean_obj::Nat) -> Trie<Obj> {
         super::create_nodes(keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
     }
     /// `insertAux keys v i t` with `[BEq α]`.
+    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn insert_aux(
         beq: lean_types::init::prelude::BEq<Obj>,
         keys: LArray<Key>,
@@ -618,6 +628,7 @@ pub mod exports {
         )
     }
     /// `insertVal vs v` with `[BEq α]`.
+    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertVal", erased = [0], red_arg(x1, x2, x3))]
     pub fn insert_val(
         beq: lean_types::init::prelude::BEq<Obj>,
         vs: LArray<Obj>,
@@ -630,11 +641,13 @@ pub mod exports {
     use super::*;
 
     /// `Key.lt a b`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
     pub fn lt(a: &Key, b: &Key) -> bool {
         key_lt(a, b)
     }
 
     /// `hasNoindexAnnotation e`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.hasNoindexAnnotation", boxed)]
     pub fn has_noindex_annotation(e: &Expr) -> bool {
         super::has_noindex_annotation(e)
     }

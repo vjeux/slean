@@ -109,10 +109,15 @@ pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<A
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addDefaultAlt", boxed)]
     pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
         super::add_default_alt(s, alts)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.DefaultAlt.0.Lean.Compiler.LCNF.Simp.addDefaultAlt.chooseRootAlt",
+        boxed
+    )]
     pub fn choose_root_alt(
         s: &mut LcnfSimpM<'_>,
         alts: &LArray<Alt>,
@@ -123,6 +128,10 @@ pub mod entries {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.DefaultAlt.0.Lean.Compiler.LCNF.Simp.addDefaultAlt.chooseRootIdx",
+        boxed
+    )]
     pub fn choose_root_idx(
         s: &mut LcnfSimpM<'_>,
         alts: &LArray<Alt>,
@@ -132,6 +141,10 @@ pub mod entries {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.DefaultAlt.0.Lean.Compiler.LCNF.Simp.addDefaultAlt.hasNoUsedParams",
+        boxed
+    )]
     pub fn has_no_used_params(s: &mut LcnfSimpM<'_>, alt: &Alt) -> Res<bool> {
         Ok(super::has_no_used_params(s, alt))
     }

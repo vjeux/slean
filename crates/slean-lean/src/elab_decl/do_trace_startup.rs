@@ -8,6 +8,12 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `src/Lean/Elab/Do/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1048975768._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_1048975768() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.do.match", false)],
@@ -21,6 +27,12 @@ pub fn init_fn_trace_basic_1048975768() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Do/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.14640500._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_14640500() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.do", false)],
@@ -34,6 +46,12 @@ pub fn init_fn_trace_basic_14640500() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Do/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.2778424898._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
     register_trace_classes(
         &[("Elab.do.step", false)],
@@ -64,6 +82,11 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
     range = "975:0-989:102",
     selection = "989:19-989:38"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.3836101110._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
     crate::elab_decl::do_::basic::mk_do_elem_elab_attribute_unsafe(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
@@ -87,6 +110,11 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
     doc,
     range = "119:0-127:39",
     selection = "126:19-126:43"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_control_info_elem_attribute() -> Result<Obj, IoError> {
     crate::elab_decl::do_::infer_control_info::mk_control_info_elem_attribute_unsafe(

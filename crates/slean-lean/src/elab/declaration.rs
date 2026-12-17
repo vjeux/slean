@@ -54,6 +54,10 @@ static PREAMBLE_KINDS: LeanLazy<LArray<Name>> = LeanLazy::new(|| {
 });
 
 /// `isNamedDecl stx`: a declaration that always has a name.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isNamedDecl",
+    boxed
+)]
 pub fn is_named_decl(stx: Syntax) -> bool {
     is_named_decl_ref(&stx)
 }
@@ -67,6 +71,10 @@ fn is_named_decl_ref(stx: &Syntax) -> bool {
 }
 
 /// `isInstanceDecl stx`: an `instance` declaration.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isInstanceDecl",
+    boxed
+)]
 pub fn is_instance_decl(stx: Syntax) -> bool {
     is_instance_decl_ref(&stx)
 }
@@ -77,6 +85,7 @@ fn is_instance_decl_ref(stx: &Syntax) -> bool {
 }
 
 /// `getDeclName? stx`: the declared name, if the declaration has one.
+#[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.getDeclName?")]
 pub fn get_decl_name_q(stx: Syntax) -> LOption<Name> {
     let stx = &stx;
     if is_named_decl_ref(stx) {
@@ -96,6 +105,10 @@ pub fn get_decl_name_q(stx: Syntax) -> LOption<Name> {
 }
 
 /// `isMutualDefLike stx`: every element of the `mutual` block is definition-like.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isMutualDefLike",
+    boxed
+)]
 pub fn is_mutual_def_like(stx: &Syntax) -> bool {
     slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1))
         .iter()
@@ -103,12 +116,17 @@ pub fn is_mutual_def_like(stx: &Syntax) -> bool {
 }
 
 /// `isMutualPreambleCommand stx`: a command allowed before the declarations of a `mutual` block.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isMutualPreambleCommand",
+    boxed
+)]
 pub fn is_mutual_preamble_command(stx: Syntax) -> bool {
     let k = kind(&stx);
     PREAMBLE_KINDS.get().iter().any(|n| name_beq(&k, n))
 }
 
 /// `splitMutualPreamble elems`: the preamble commands and the rest, when there are both.
+#[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.splitMutualPreamble")]
 pub fn split_mutual_preamble(
     elems: LArray<Syntax>,
 ) -> LOption<Prod<LArray<Syntax>, LArray<Syntax>>> {
@@ -116,6 +134,9 @@ pub fn split_mutual_preamble(
 }
 
 /// `splitMutualPreamble.loop elems i`: the split at the first non-preamble command from `i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.splitMutualPreamble.loop"
+)]
 pub fn split_mutual_preamble_loop(
     elems: LArray<Syntax>,
     i: Nat,
@@ -141,6 +162,10 @@ pub fn split_mutual_preamble_loop(
 }
 
 /// `findCommonPrefix.findCommon as bs`: the common leading components, appended.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.findCommonPrefix.findCommon",
+    boxed
+)]
 pub fn find_common_prefix_find_common(r#as: List<Name>, bs: &List<Name>) -> Name {
     let a: Vec<Name> = r#as.iter().cloned().collect();
     let b: Vec<Name> = bs.iter().cloned().collect();
@@ -168,6 +193,7 @@ fn is_anonymous(n: &Name) -> bool {
 }
 
 /// `findCommonPrefix.go n ns`: the common prefix of `n` and every name of `ns`.
+#[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.findCommonPrefix.go")]
 pub fn find_common_prefix_go(n: Name, ns: List<Name>) -> Name {
     let mut n = n;
     for n2 in ns.iter() {
@@ -180,6 +206,7 @@ pub fn find_common_prefix_go(n: Name, ns: List<Name>) -> Name {
 }
 
 /// `findCommonPrefix ns`: the common namespace of the names.
+#[lean_obj::lean_export("Lean.Elab.Command.findCommonPrefix")]
 pub fn find_common_prefix(ns: List<Name>) -> Name {
     let v: Vec<Name> = ns.iter().cloned().collect();
     match v.split_first() {
@@ -207,6 +234,7 @@ fn assertion_panic(decl: &str, line: u64, col: u64, msg: &str) -> Syntax {
 
 /// `setDeclIdName declId nameNew`: the declaration identifier with its name replaced (keeping the
 /// head position and any universe parameters).
+#[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName")]
 pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
     use lean_types::ProdApi;
     let id = crate::elab::decl_modifiers::expand_decl_id_core(&decl_id)
@@ -234,6 +262,7 @@ pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
 }
 
 /// `setDeclName stx name`: the declaration with its name replaced (nameless instances unchanged).
+#[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName")]
 pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
     use slean_init::core_data::init::syntax::syntax_set_arg as set_arg;
     let n = |i: u64| Nat::from_u64(i);
@@ -271,6 +300,7 @@ pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
 
 /// `elabAxiom modifiers stx`: `axiom c : type`: the axiom added (with its attributes, doc string
 /// and info).
+#[lean_obj::lean_export("Lean.Elab.Command.elabAxiom", boxed)]
 pub fn elab_axiom(
     m: &mut lean_types::monad::CommandM<'_>,
     modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
@@ -619,6 +649,7 @@ fn elab_axiom_main(
     lean_src = "Lean/Elab/Declaration.lean:340",
     ordinal = "1"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabMutual", boxed)]
 pub fn elab_mutual(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -712,6 +743,10 @@ fn ensure_valid_namespace_r(
 }
 
 /// `ensureValidNamespace name`: no `_root_` component and no numeric part.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.ensureValidNamespace",
+    boxed
+)]
 pub fn ensure_valid_namespace(
     name: Name,
     ctx: &MacroContext,
@@ -728,6 +763,10 @@ static ROOT: LeanLazy<Name> = LeanLazy::new(|| crate::elab::options::name_of(&["
 
 /// `expandDeclNamespace? stx`: for `def Foo.Bla.f …`, the namespace `Foo.Bla` and the declaration
 /// renamed `f` (none for a name under `_root_` or without a namespace).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.expandDeclNamespace?",
+    boxed
+)]
 pub fn expand_decl_namespace_q(
     stx: Syntax,
     ctx: &MacroContext,
@@ -781,6 +820,7 @@ static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
     range = "196:0-203:34",
     selection = "196:4-196:31"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.expandNamespacedDeclaration", boxed)]
 pub fn expand_namespaced_declaration(
     stx: Syntax,
     ctx: &MacroContext,
@@ -840,6 +880,7 @@ static SECTION_HEADER_KIND: LeanLazy<Name> =
     range = "330:0-337:74",
     selection = "330:4-330:24"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.expandMutualPreamble", boxed)]
 pub fn expand_mutual_preamble(
     stx: Syntax,
     ctx: &MacroContext,
@@ -897,6 +938,7 @@ static DECLARATION_KIND: LeanLazy<Name> =
     range = "313:0-327:26",
     selection = "313:4-313:23"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.expandMutualElement", boxed)]
 pub fn expand_mutual_element(
     stx: Syntax,
     ctx: &MacroContext,
@@ -964,6 +1006,7 @@ pub fn expand_mutual_element(
     range = "295:0-310:38",
     selection = "295:4-295:25"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.expandMutualNamespace", boxed)]
 pub fn expand_mutual_namespace(
     stx: Syntax,
     ctx: &MacroContext,
@@ -1072,6 +1115,7 @@ pub fn expand_mutual_namespace(
     lean_src = "Lean/Elab/Declaration.lean:206",
     ordinal = "1"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabDeclaration", boxed)]
 pub fn elab_declaration(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -1187,6 +1231,7 @@ fn elab_declaration_body(
     range = "351:36-383:39",
     selection = "351:40-351:48"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabAttr", boxed)]
 pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &Syntax,
@@ -1540,6 +1585,7 @@ fn init_modifiers(stx: &Syntax) -> Option<InitModifiers> {
     decl = "Lean.Elab.Command.elabInitialize",
     lean_src = "Lean/Elab/Declaration.lean:342"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabInitialize", boxed)]
 pub fn elab_initialize(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

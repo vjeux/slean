@@ -258,11 +258,13 @@ pub mod entries {
     use super::*;
 
     /// `normLevelParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.normLevelParams")]
     pub fn norm_level_params(e: Expr) -> lean_types::Prod<Expr, lean_types::List<Name>> {
         let (e, ns) = super::norm_level_params(&e);
         lean_types::Prod::new(e, lean_types::List::from_vec(ns))
     }
     /// `NormLevelParam.normLevel`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.NormLevelParam.normLevel")]
     pub fn norm_level(
         u: Level,
         s: lean_types::lean::compiler::lcnf::level::State,
@@ -270,42 +272,52 @@ pub mod entries {
         run_norm(s, |st| super::norm_level(st, &u))
     }
     /// `NormLevelParam.normExpr`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.NormLevelParam.normExpr")]
     pub fn norm_expr(e: Expr, s: lean_types::lean::compiler::lcnf::level::State) -> lean_obj::Obj {
         run_norm(s, |st| super::norm_expr(st, &e))
     }
     /// `Decl.setLevelParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.setLevelParams")]
     pub fn decl_set_level_params(decl: Decl) -> Decl {
         super::decl_set_level_params(decl)
     }
     /// `CollectLevelParams.visitType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitType")]
     pub fn visit_type(ty: Expr, s: CState) -> CState {
         super::visit_type(&ty, s)
     }
     /// `CollectLevelParams.visitArg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArg")]
     pub fn visit_arg(a: Arg, s: CState) -> CState {
         super::visit_arg(&a, s)
     }
     /// `CollectLevelParams.visitArgs`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArgs", boxed)]
     pub fn visit_args(args: &LArray<Arg>, s: CState) -> CState {
         super::visit_args(args, s)
     }
     /// `CollectLevelParams.visitLetValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitLetValue")]
     pub fn visit_let_value(e: LetValue, s: CState) -> CState {
         super::visit_let_value(&e, s)
     }
     /// `CollectLevelParams.visitParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitParam")]
     pub fn visit_param(p: Param, s: CState) -> CState {
         super::visit_type(p.r#type(), s)
     }
     /// `CollectLevelParams.visitParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitParams", boxed)]
     pub fn visit_params(ps: &LArray<Param>, s: CState) -> CState {
         super::visit_params(ps, s)
     }
     /// `CollectLevelParams.visitDeclValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitDeclValue")]
     pub fn visit_decl_value(v: DeclValue, s: CState) -> CState {
         super::visit_decl_value(&v, s)
     }
     /// `CollectLevelParams.visitAlt`: a constructor alternative's parameters, then its code.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitAlt")]
     pub fn visit_alt(alt: lean_types::lean::compiler::lcnf::basic::Alt, s: CState) -> CState {
         match alt.view() {
             AltView::Alt { params, code, .. } => {
@@ -316,6 +328,7 @@ pub mod entries {
         }
     }
     /// `CollectLevelParams.visitAlts`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitAlts", boxed)]
     pub fn visit_alts(
         alts: &LArray<lean_types::lean::compiler::lcnf::basic::Alt>,
         s: CState,
@@ -323,6 +336,7 @@ pub mod entries {
         alts.iter().fold(s, |s, alt| visit_alt(alt.clone(), s))
     }
     /// `CollectLevelParams.visitCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitCode")]
     pub fn visit_code(c: Code, s: CState) -> CState {
         super::visit_code(&c, s)
     }

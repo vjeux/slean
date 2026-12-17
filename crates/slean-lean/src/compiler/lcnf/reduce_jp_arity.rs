@@ -140,6 +140,7 @@ fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &
 }
 
 /// `Lean.Compiler.LCNF.Decl.reduceJpArity`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.reduceJpArity", boxed)]
 pub fn decl_reduce_jp_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
@@ -170,6 +171,7 @@ pub mod entries {
 
     /// `reduceJpArity phase`: `phase.withPurityCheck .pure fun h =>
     /// .mkPerDeclaration `reduceJpArity phase (h ▸ Decl.reduceJpArity)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.reduceJpArity", boxed, repr(x0 = u8))]
     pub fn reduce_jp_arity(phase: lean_types::lean::compiler::lcnf::compiler_m::Phase) -> Pass {
         let k = paps::reduce_lam(lean_obj::Obj::boxed(phase as usize));
         ::lean_obj::retype(
@@ -186,6 +188,7 @@ pub mod entries {
     }
 
     /// `reduceJpArity._lam_0 phase _`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.reduceJpArity._lam_0", erased = [1], boxed)]
     pub fn reduce_lam_0(phase: u8) -> lean_obj::Obj {
         let name = crate::compiler::closed!(
             lean_types::init::prelude::Name,
@@ -206,6 +209,7 @@ pub mod entries {
 
 /// `ReduceJpArity.reduce code` at Lean's ABI (`ReduceM`'s handle): the reader's masks copied
 /// into the walk's map.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ReduceJpArity.reduce", boxed)]
 pub fn reduce_entry(r: &mut lean_types::monad::ReduceJpArityM<'_>, code: Code) -> Res<Code> {
     use lean_containers::tree_map::TreeMapExt;
     let mut masks: FxHashMap<FKey, Vec<bool>> =

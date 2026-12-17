@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedScopedEnvExtension`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedScopedEnvExtension", erased = [0, 2, 3], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_scoped_env_extension<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_5: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -29,6 +30,7 @@ pub fn lean_inst_inhabited_scoped_env_extension<A2: lean_obj::Value>(x_2: A2) ->
     x_5
 }
 /// `Lean.instInhabitedScopedEnvExtension.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedScopedEnvExtension.default", erased = [0, 1, 2], types(x3 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_inst_inhabited_scoped_env_extension_default<A4: lean_obj::Value>(x_4: A4) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
     let x_5: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
@@ -49,17 +51,24 @@ pub fn lean_inst_inhabited_scoped_env_extension_default<A4: lean_obj::Value>(x_4
     x_5
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedScopedEnvExtension.default._redArg._lam_1", boxed)]
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_1(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___LAM__1___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedScopedEnvExtension.default._redArg._lam_2", boxed)]
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_2(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._lam_4`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_4",
+    world,
+    boxed
+)]
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_4(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___LAM__0___CLOSED__1.get().clone();
@@ -67,31 +76,40 @@ pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_4(_x_1: &lea
     x_5
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedScopedEnvExtension.default._redArg._lam_0", boxed)]
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_0(x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
 }
 /// `Lean.ScopedEnvExtension.instInhabitedStateStack`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.instInhabitedStateStack", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
 pub fn lean_scoped_env_extension_inst_inhabited_state_stack() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSTATESTACK_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.ScopedEnvExtension.instInhabitedStateStack.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.instInhabitedStateStack.default", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
 pub fn lean_scoped_env_extension_inst_inhabited_state_stack_default() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSTATESTACK_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.ScopedEnvExtension.instInhabitedScopedEntries`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.instInhabitedScopedEntries", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSCOPEDENTRIES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.ScopedEnvExtension.instInhabitedScopedEntries.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.instInhabitedScopedEntries.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_scoped_env_extension_inst_inhabited_scoped_entries_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDSCOPEDENTRIES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instInhabitedScopedEnvExtension.default._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_inst_inhabited_scoped_env_extension_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = K_L_LEAN_SCOPEDENVEXTENSION_INSTINHABITEDDESCR___REDARG___CLOSED__0.get().clone();

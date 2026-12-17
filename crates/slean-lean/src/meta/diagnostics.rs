@@ -372,12 +372,14 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
 pub mod exports {
 
     /// `DiagSummary.isEmpty s`: no data.
+    #[lean_obj::lean_export("Lean.Meta.DiagSummary.isEmpty", boxed)]
     pub fn diag_summary_is_empty(s: &lean_types::lean::meta::diagnostics::DiagSummary) -> bool {
         use lean_types::lean::meta::diagnostics::DiagSummaryApi as _;
         s.data().is_empty()
     }
 
     /// `mkDiagSynthPendingFailure failures`.
+    #[lean_obj::lean_export("Lean.Meta.mkDiagSynthPendingFailure", boxed)]
     pub fn mk_diag_synth_pending_failure(
         _m: &mut MetaM<'_>,
         failures: &lean_obj::Obj,
@@ -388,6 +390,7 @@ pub mod exports {
     /// `collectAboveThreshold counters threshold p lt`: the entries above the threshold that `p`
     /// keeps, by decreasing count, ties ordered by `lt` (a total order, so the result does not
     /// depend on the sort).
+    #[lean_obj::lean_export("Lean.Meta.collectAboveThreshold", erased = [0], boxed, red_arg(x3 borrowed, x4, x5, x6), red_arg_boxed)]
     pub fn collect_above_threshold_e(
         _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
         _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
@@ -433,6 +436,7 @@ pub mod exports {
     }
     /// `subCounters newCounters oldCounters`: each new count minus the old one (Nat subtraction),
     /// or as is when the key is new, inserted in `newCounters`' order.
+    #[lean_obj::lean_export("Lean.Meta.subCounters", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4), red_arg_boxed)]
     pub fn sub_counters(
         beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
         hashable: lean_types::init::prelude::Hashable<lean_obj::Obj>,
@@ -459,9 +463,11 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.reportDiag", boxed)]
     pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
         super::report_diag(m)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDiagSummaryForUnfolded", boxed)]
     pub fn mk_diag_summary_for_unfolded(
         m: &mut MetaM<'_>,
         c: &lean_obj::Obj,
@@ -469,16 +475,19 @@ pub mod exports {
     ) -> R<DiagSummary> {
         super::mk_diag_summary_for_unfolded(m, counters(c), instances)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDiagSummaryForUnfoldedReducible", boxed)]
     pub fn mk_diag_summary_for_unfolded_reducible(
         m: &mut MetaM<'_>,
         c: &lean_obj::Obj,
     ) -> R<DiagSummary> {
         super::mk_diag_summary_for_unfolded_reducible(m, counters(c))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDiagSummaryForUsedInstances", boxed)]
     pub fn mk_diag_summary_for_used_instances(m: &mut MetaM<'_>) -> R<DiagSummary> {
         let c = counters(m.state().diag().instance_counter()).clone();
         super::mk_diag_summary(m, C_TYPE_CLASS.get(), &c, vec![], |_, _| true)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkDiagSummary", boxed)]
     pub fn mk_diag_summary(
         m: &mut MetaM<'_>,
         cls: Name,
@@ -493,6 +502,7 @@ pub mod exports {
                 == Some(1)
         })
     }
+    #[lean_obj::lean_export("Lean.Meta.appendSection", boxed)]
     pub fn append_section(
         msgs: LArray<MessageData>,
         cls: Name,

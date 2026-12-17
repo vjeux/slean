@@ -7,6 +7,7 @@ type LOption<T> = lean_types::Option<T>;
 
 /// `levenshtein str1 str2 cutoff`: `none` when the distance certainly exceeds `cutoff` (the
 /// lengths differ by more, or a whole row exceeds it), else the distance.
+#[lean_obj::lean_export("Lean.EditDistance.levenshtein", boxed)]
 pub fn levenshtein(str1: &LString, str2: &LString, cutoff: &Nat) -> LOption<Nat> {
     let cutoff = cutoff.to_u64().unwrap_or(u64::MAX);
     let (a, b): (Vec<char>, Vec<char>) = (

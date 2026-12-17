@@ -5,7 +5,7 @@
 // src/Lean/Elab/DocString/Builtin/Postponed.lean
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_linter_doc_deferred = "linter.doc.deferred": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4", io, boxed)] init_fn_linter_doc_deferred = "linter.doc.deferred": Bool = true,
         "if true, run the deferred checks recorded while elaborating Verso docstrings";
 }
 
@@ -13,12 +13,17 @@ crate::builtin_options! {
 crate::builtin_options! {
     namespace "Lean.Doc";
     private "Lean.Elab.DocString";
-    init_fn_doc_verso_suggestions = "doc.verso.suggestions": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2573617544._hygCtx._hyg.4", io, boxed)] init_fn_doc_verso_suggestions = "doc.verso.suggestions": Bool = true,
         "whether to provide suggestions for code elements";
 }
 
 /// `src/Lean/Elab/DocString/Builtin/Postponed.lean`'s `builtin_initialize builtinHandlers : IO.Ref
 /// (NameMap DeferredCheckHandler) ← IO.mkRef {}`: its `initFn` (`{}` is `Std.TreeMap`'s leaf).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3985216099._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_handlers_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let empty = lean_containers::tree_map::raw::empty();
@@ -51,6 +56,11 @@ lean_obj::import! {
 /// `deferredCheckExt`'s `initFn`: the descriptor as the compiled code builds it (`mkInitial` and
 /// `addImportedFn` close over `#[]`, `addEntryFn` is `Array.push`, `exportEntriesFnEx` and `statsFn`
 /// the defaults), registered.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_deferred_check_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<
         lean_types::lean::doc_string::deferred_check::DeferredCheck,
@@ -92,27 +102,49 @@ pub fn init_fn_deferred_check_ext() -> Result<
 }
 
 /// `exportEntriesFn := id`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_0._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    boxed
+)]
 pub fn deferred_check_ext_lam_0(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// `exportEntriesFnEx`, the default from `exportEntriesFn`: the same entries at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_1._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    boxed
+)]
 pub fn deferred_check_ext_lam_1(_env: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     OLeanEntries::<lean_obj::Obj>::mk(s.clone(), s.clone(), s).into_obj()
 }
 
 /// `statsFn`, the default `fun _ => .nil`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_2._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    boxed
+)]
 pub fn deferred_check_ext_lam_2(_s: &lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `mkInitial := pure #[]` (the `#[]` closed over).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_3._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn deferred_check_ext_lam_3(empty: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
 /// `addImportedFn := fun _ => pure #[]` (the `#[]` closed over; the `ImportM` context unused).
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_4._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn deferred_check_ext_lam_4(
     empty: lean_obj::Obj,
     _entries: &lean_obj::Obj,

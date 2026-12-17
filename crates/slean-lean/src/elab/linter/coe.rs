@@ -108,6 +108,11 @@ pub mod entries {
     use super::*;
 
     /// `coeLinter._lam_0` (`run`; its syntax argument is unused).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Coe.coeLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> Result<Obj, Exception> {
         run(m)?;
         Ok(Obj::boxed(0))
@@ -117,6 +122,7 @@ pub mod entries {
 /// `shouldWarnOnDeprecatedCoercions : m Bool` (src/Lean/Linter/Coe.lean): `return (←
 /// getOptions).get linter.deprecatedCoercions.name true` (`MonadOptions m`'s instance is its
 /// `getOptions` action).
+#[lean_obj::lean_export("Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions", erased = [0], red_arg(x1, x2))]
 pub fn should_warn_on_deprecated_coercions(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     get_options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,

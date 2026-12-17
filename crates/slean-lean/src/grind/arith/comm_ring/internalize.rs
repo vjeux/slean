@@ -129,6 +129,9 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
 }
 
 /// The export of `getType?` (the term owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?"
+)]
 pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     get_type_q(&e)
 }
@@ -146,6 +149,10 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
 }
 
 /// The export of `isForbiddenParent`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent",
+    boxed
+)]
 pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
     is_forbidden_parent(&parent)
 }
@@ -159,12 +166,20 @@ pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
 }
 
 /// The export of `isIneqParent`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
+    boxed
+)]
 pub fn entry_is_ineq_parent(parent: LOption<Expr>) -> bool {
     is_ineq_parent(&parent)
 }
 
 /// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or
 /// `-OfNat.ofNat _ n _` with `n ≠ 0` and the ring's `Neg` instance).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.toInt?",
+    boxed
+)]
 pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
     let e = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(goal(m)), e)?;
     if let Some(a) = match_app(&e, NEG.get(), 3) {
@@ -199,6 +214,10 @@ pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
 }
 
 /// `isInvInst inst` (private): `inst` is the field's `Inv` instance.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isInvInst",
+    boxed
+)]
 pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
     if get_comm_ring(m)?.field_inst_q().get().is_none() {
         return Ok(false);
@@ -209,6 +228,7 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
 
 /// `pushInvFact expected proof` (private): a fact about a numeral inverse asserted without
 /// preprocessing (the normalizer would rewrite `k * k⁻¹ = 1` to `True`).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.pushInvFact", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> {
     let expected = pre(goal(m), expected)?;
     let h = mk_expected_prop_hint(proof, expected.clone());
@@ -217,6 +237,10 @@ pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> 
 
 /// `processInv e inst a` (private): for `e = a⁻¹`, `a * a⁻¹ = 1` when `a` is a numeral, otherwise
 /// `if a = 0 then a⁻¹ = 0 else a * a⁻¹ = 1`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processInv",
+    boxed
+)]
 pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> {
     if !is_inv_inst(m, inst)? {
         return Ok(());
@@ -317,6 +341,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
 /// `PowIdentity α p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processPowIdentityVars",
+    boxed
+)]
 pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     let pi_opt = get_comm_ring(m)?.pow_identity_inst_q().get().cloned();
     let Some(pi) = pi_opt else {
@@ -375,6 +403,10 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
 }
 
 /// `internalizeInv e` (private): `true` when `e` is a term `a⁻¹`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.internalizeInv",
+    boxed
+)]
 pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     let e2 = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
     let Some(a) = match_app(&e2, INV.get(), 3) else {
@@ -389,6 +421,7 @@ pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `internalize e parent?`: the ring solver's internalization hook.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     // v4.37 holds CommRing's ports and its solver extension's registration (ports-compat.txt), so
     // this port does not run there (no `if_ge_4_37!` dispatch needed).

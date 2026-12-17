@@ -43,6 +43,7 @@ pub fn hash_name(n: &Name) -> u64 {
 }
 
 /// `mix a b`: `mixHash` that ignores a `0` side.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Anchor.0.Lean.Meta.Grind.mix", boxed)]
 pub fn mix(a: u64, b: u64) -> u64 {
     if a == 0 {
         b
@@ -59,6 +60,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 
 /// `getAnchor e`: `e`'s anchor, cached in the grind state. From v4.37, `0` when anchors are
 /// disabled (`Context.anchors`).
+#[lean_obj::lean_export("Lean.Meta.Grind.getAnchor", boxed)]
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     get_anchor_core(g, e)
 }
@@ -177,6 +179,7 @@ fn nat_hash(n: &Nat) -> u64 {
 }
 
 /// `anchorRef.matches anchor`: the anchor starts with the reference's prefix.
+#[lean_obj::lean_export("Lean.Meta.Grind.AnchorRef.matches", boxed)]
 pub fn anchor_ref_matches(anchor_ref: &AnchorRef, anchor: u64) -> bool {
     let digits = anchor_ref.num_digits().to_u64().unwrap_or(0);
     // `UInt64` arithmetic: `64 - numDigits.toUInt64*4` wraps, and `>>>` shifts modulo 64.
@@ -185,16 +188,22 @@ pub fn anchor_ref_matches(anchor_ref: &AnchorRef, anchor: u64) -> bool {
 }
 
 /// `SplitInfo.getAnchor s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.getAnchor", boxed)]
 pub fn split_info_get_anchor(g: &mut GrindM<'_>, s: &SplitInfo) -> Res<u64> {
     get_anchor(g, crate::grind::split_info::split_info_get_expr(s))
 }
 
 /// `hashName`'s C entry signature (`n` owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Anchor.0.Lean.Meta.Grind.hashName",
+    boxed
+)]
 pub fn entry_hash_name(n: Name) -> u64 {
     hash_name(&n)
 }
 
 /// `instHasAnchorExprWithAnchor`'s lambda (`Anchor.lean`): `fun e => e.anchor`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorExprWithAnchor._lam_0", boxed)]
 pub fn inst_has_anchor_expr_with_anchor_lam(e: &lean_obj::Obj) -> u64 {
     use lean_types::lean::meta::tactic::grind::anchor::{ExprWithAnchor, ExprWithAnchorApi};
     ExprWithAnchor::cast_ref(e).anchor()
@@ -207,6 +216,7 @@ mod anchor_paps {
 }
 
 /// `instHasAnchorExprWithAnchor` (a one-field class: its closure), built once.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorExprWithAnchor")]
 pub fn inst_has_anchor_expr_with_anchor() -> lean_obj::Obj {
     use lean_obj::Value;
     static V: lean_obj::LeanLazy<lean_obj::Obj> =

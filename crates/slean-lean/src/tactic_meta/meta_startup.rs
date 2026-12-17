@@ -19,13 +19,18 @@ macro_rules! if_cbv_ver {
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "FunInd"];
     namespace [];
-    init_fn_meta_fun_ind = 922168289: "Meta.FunInd", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.FunInd.0.initFn._@.Lean.Meta.Tactic.FunInd.922168289._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_fun_ind = 922168289: "Meta.FunInd", false;
 }
 
 // ---- Extensions (their descriptors and initial states are global, so built `Shared`) ----
 
 /// `builtin_initialize auxLemmasExt : EnvExtension AuxLemmas ← registerEnvExtension (pure {})
 /// (asyncMode := .local)` (Lean.Meta.Tactic.AuxLemma): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.AuxLemma.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.AuxLemma.830486828._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_aux_lemmas_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -42,6 +47,11 @@ if_cbv_ver! {
 /// `builtin_initialize cbvTheoremsLookup : EnvExtension CbvTheoremsLookupState ←
 /// registerEnvExtension (pure {}) (asyncMode := .local)` (Lean.Meta.Tactic.Cbv.TheoremsLookup, a
 /// private declaration): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.TheoremsLookup.3695032707._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cbv_theorems_lookup()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -66,6 +76,11 @@ pub fn init_fn_cbv_theorems_lookup()
 /// registerSimpleScopedEnvExtension { addEntry := fun { tree, erased } thm => { tree :=
 /// tree.insertKeyValue thm.keys thm, erased := erased.erase thm.declName }, initial := {} }`
 /// (Lean.Meta.Tactic.Ext): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Ext.0.Lean.Meta.Ext.initFn._@.Lean.Meta.Tactic.Ext.3056382534._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::PersistentHashSetExt as _;
     use lean_obj::Value as _;
@@ -116,6 +131,11 @@ if_cbv_ver! {
 /// `builtin_initialize cbvOpaqueExt : CbvOpaqueExtension ← registerSimpleScopedEnvExtension {
 /// name := `cbvOpaqueExt, initial := {}, addEntry := fun s n => s.insert n }`
 /// (Lean.Meta.Tactic.Cbv.Opaque; a `Std.HashSet Name`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.1973793274._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cbv_opaque_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_containers::HashSetExt as _;
@@ -140,6 +160,11 @@ if_cbv_ver! {
 /// `cbvEvalExt, initial := {}, addEntry := CbvEvalState.addEntry, exportEntry? := … }`
 /// (Lean.Meta.Tactic.Cbv.CbvEvalExt): its `initFn`. An entry exports at every level, a private
 /// theorem's privately only, a theorem with no declaration at none.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2896192001._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -182,6 +207,12 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 /// FunInd's `builtin_initialize` of `registerReservedNamePredicate isFunInductName`,
 /// `registerReservedNamePredicate isFunCasesName` (both entries) and the action deriving the
 /// `induct`/`fun_cases` principles of a safe definition: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4256658486._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_fun_ind_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(is_fun_induct_name_pap())?;
@@ -243,6 +274,11 @@ fn scoped_add_core(
 if_cbv_ver! {
 /// Cbv.Opaque's `cbv_opaque` attribute's `add` (`_lam_0`): a reducible declaration refused, else
 /// `cbvOpaqueExt.add declName kind`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_opaque_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_obj::Obj,
@@ -280,6 +316,11 @@ pub fn cbv_opaque_attr_add(
 if_cbv_ver! {
 /// Cbv.Opaque's `cbv_opaque` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration erased from `cbvOpaqueExt`'s state.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_opaque_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: &lean_obj::Obj,
@@ -313,6 +354,12 @@ pub fn cbv_opaque_attr_erase(
 if_cbv_ver! {
 /// Cbv.Opaque's `builtin_initialize registerBuiltinAttribute { ref := `cbvOpaqueAttr, name :=
 /// `cbv_opaque, … }` (after compilation): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.Opaque.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Opaque.2610012288._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cbv_opaque_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     register_builtin_attribute(
@@ -339,6 +386,11 @@ if_cbv_ver! {
 /// Cbv.CbvEvalExt's `cbv_eval` attribute's `add` (`_lam_0`; a hoisted constant first): the
 /// theorem's `cbv` rule (`inv` when `stx[1]` is present) built at `MetaM.run`, then
 /// `cbvEvalExt.add entry kind`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_eval_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -367,6 +419,11 @@ pub fn cbv_eval_attr_add(
 if_cbv_ver! {
 /// Cbv.CbvEvalExt's `cbv_eval` attribute's `erase` (`_lam_2`; a hoisted constant first): the
 /// declaration's rules erased from `cbvEvalExt`'s state, or a warning when it has none.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._lam_2._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_eval_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: &lean_obj::Obj,
@@ -407,6 +464,12 @@ pub fn cbv_eval_attr_erase(
 if_cbv_ver! {
 /// Cbv.CbvEvalExt's `builtin_initialize registerBuiltinAttribute { ref := `cbvEvalAttr, name :=
 /// `cbv_eval, … }` (after compilation): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvEvalExt.2146700013._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cbv_eval_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_attribute(
         crate::core::rt::names::name(&["cbvEvalAttr"]),
@@ -443,6 +506,11 @@ lean_obj::import! {
 if_cbv_ver! {
 /// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocDeclsRef : IO.Ref BuiltinCbvSimprocs ←
 /// IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.404265556._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_cbv_simproc_decls_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::HashMapExt as _;
@@ -465,6 +533,11 @@ pub fn init_fn_builtin_cbv_simproc_decls_ref()
 if_cbv_ver! {
 /// Cbv.CbvSimproc's `builtin_initialize builtinCbvSimprocsRef : IO.Ref CbvSimprocs ← IO.mkRef {}`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1269018163._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_cbv_simprocs_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(
@@ -527,6 +600,11 @@ if_cbv_ver! {
 /// addImportedFn, addEntryFn, exportEntriesFn }`: its `initFn`. The initial and imported states
 /// take the builtin keys from `builtinCbvSimprocDeclsRef`; a module exports its new entries sorted
 /// by `CbvSimprocDecl.lt` (`Name.quickLt`), the same at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.2237200659._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cbv_simproc_decl_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::PersistentHashMapExt as _;
@@ -621,6 +699,11 @@ if_cbv_ver! {
 /// registerScopedEnvExtension { name := `cbvSimprocExt, mkInitial := builtinCbvSimprocsRef.get,
 /// ofOLeanEntry := fun _ => toCbvSimprocEntry, toOLeanEntry := (·.toCbvSimprocOLeanEntry),
 /// addEntry := fun s e => s.addCore e.keys e.declName e.phase e.proc }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.1354732816._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_cbv_simproc_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -701,6 +784,12 @@ if_cbv_ver! {
 /// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name := `cbvSimprocAttr, add :=
 /// addCbvSimprocAttr, erase := eraseCbvSimprocAttr, … }` (after compilation): its `initFn`. Both
 /// closures are the ported functions' symbols (the lambdas eta-reduce).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.735115364._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cbv_simproc_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -761,6 +850,11 @@ fn add_builtin_cbv_simproc(
 if_cbv_ver! {
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `add` (`_lam_0`): `addBuiltinCbvSimproc declName
 /// stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_0._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_simproc_builtin_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_obj::Obj,
@@ -781,6 +875,11 @@ pub fn cbv_simproc_builtin_attr_add(
 if_cbv_ver! {
 /// Cbv.CbvSimproc's `cbvSimprocBuiltinAttr`'s `erase` (`_lam_1`): `throwError "Not implemented
 /// yet, [-builtin_cbv_simproc]"`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._lam_1._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cbv_simproc_builtin_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -799,6 +898,12 @@ pub fn cbv_simproc_builtin_attr_erase(
 if_cbv_ver! {
 /// Cbv.CbvSimproc's `builtin_initialize registerBuiltinAttribute { name :=
 /// `cbvSimprocBuiltinAttr, … }` (after compilation): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.CbvSimproc.3124561870._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cbv_simproc_builtin_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -831,6 +936,11 @@ lean_obj::import! {
 // spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
 if_cbv_ver! {
 /// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.addBuiltinCbvSimproc",
+    boxed,
+    types(ret = "()")
+)]
 pub fn add_builtin_cbv_simproc_entry(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_types::init::prelude::Name,

@@ -13,6 +13,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::{Option as LOption, OptionApi};
 
 /// `elabDoIdDecl x xType? rhs k kind`: `rhs`, its result bound to `x : xType` while `k` runs.
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoIdDecl", boxed, repr(x4 = u8))]
 pub fn elab_do_id_decl(
     m: &mut DoElabM<'_>,
     x: TSyntax,

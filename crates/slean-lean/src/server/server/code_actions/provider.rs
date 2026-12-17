@@ -477,6 +477,7 @@ pub mod exports {
         decl = "Lean.CodeAction.holeCodeActionProvider",
         lean_src = "Lean/Server/CodeActions/Provider.lean:34"
     )]
+    #[lean_obj::lean_export("Lean.CodeAction.holeCodeActionProvider", io, boxed)]
     pub fn hole_code_action_provider(
         params: CodeActionParams,
         snap: Snapshot,
@@ -493,6 +494,7 @@ pub mod exports {
         decl = "Lean.CodeAction.cmdCodeActionProvider",
         lean_src = "Lean/Server/CodeActions/Provider.lean:173"
     )]
+    #[lean_obj::lean_export("Lean.CodeAction.cmdCodeActionProvider", io, boxed)]
     pub fn cmd_code_action_provider(
         params: CodeActionParams,
         snap: Snapshot,
@@ -513,6 +515,10 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.visit",
+        boxed
+    )]
     pub fn visit(
         range: &Range,
         stx: &Syntax,
@@ -520,9 +526,16 @@ pub mod exports {
     ) -> LOption<lean_types::Boxed<bool>> {
         LOption::from_option(super::visit(range, stx, prev.get()).map(lean_types::Boxed::new))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.merge",
+        boxed
+    )]
     pub fn merge(r1: &LOption<FindTacticResult>, r2: &FindTacticResult) -> FindTacticResult {
         super::merge(r1.get(), r2)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.findTactic?.go"
+    )]
     pub fn go(
         preferred: Obj,
         range: Range,
@@ -535,10 +548,12 @@ pub mod exports {
             super::go(&p, &range, &stack, &stx, prev.get()).map(LOption::from_option),
         )
     }
+    #[lean_obj::lean_export("Lean.CodeAction.findTactic?")]
     pub fn find_tactic_q(preferred: Obj, range: Range, root: Syntax) -> LOption<FindTacticResult> {
         let p = pred(&preferred);
         LOption::from_option(super::find_tactic_q(&p, &range, &root))
     }
+    #[lean_obj::lean_export("Lean.CodeAction.findInfoTree?", boxed)]
     pub fn find_info_tree_q(
         kind: &Name,
         tgt_range: &Range,
