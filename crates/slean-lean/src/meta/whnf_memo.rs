@@ -26,11 +26,10 @@
 //! a `maxRecDepth` error.
 //!
 //! Without a heartbeat limit (`maxHeartbeats` 0), or under one while at least an eighth of it is
-//! left (`SLEAN_TUNE=whnf-memo-limited=0`: only without one): a replayed count is the recorded
-//! call's, which an allocation-counted rerun need not match, so near the limit real work decides
-//! where it is hit. A term is recorded only once it was seen making at least
-//! `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux` (`SLEAN_TUNE`, default 8): a cheaper call costs less
-//! than its entry.
+//! left: a replayed count is the recorded call's, which an allocation-counted rerun need not
+//! match, so near the limit real work decides where it is hit. A term is recorded only once it was
+//! seen making at least `whnf-memo-min-work` entries into `whnf` and `isExprDefEqAux`
+//! (`SLEAN_TUNE`, default 8): a cheaper call costs less than its entry.
 //! Entries per thread: two generations of `CAP / 2`, a hit in the old one moving to the young one.
 //! `SLEAN_LOG=whnf-memo` reports each thread's counts.
 
@@ -650,18 +649,13 @@ fn replayable(a: &Snap, b: &Snap, writes: &[u32; 6], logged: &[u32; 6]) -> bool 
 }
 
 /// Whether the call runs without a heartbeat limit (`maxHeartbeats` 0), or with at least an eighth
-/// of its limit left (unless `SLEAN_TUNE=whnf-memo-limited=0`): below that, real work decides where
-/// the limit is hit.
+/// of its limit left: below that, real work decides where the limit is hit.
 fn unlimited(m: &MetaM<'_>) -> bool {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().ctx().to_cold();
     let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
     if max == 0 {
         return true;
-    }
-    static LIMITED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !*LIMITED.get_or_init(|| slean_config::tune::<u64>("whnf-memo-limited") != Some(0)) {
-        return false;
     }
     let init = cold.init_heartbeats().to_u64().unwrap_or(0);
     let used = crate::meta::exact_index::heartbeats().saturating_sub(init);

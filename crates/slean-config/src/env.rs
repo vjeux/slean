@@ -398,14 +398,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The fewest `whnf` and `isDefEq` entries a call on terms with free variables must make (its own included) for the replay memos to record it (default 8; spec 027 FR12, FR13).",
     ),
     e(
-        "aux-def-memo",
-        "0: no per-thread memo of `isAuxDef` for imported constants, which whnfCore asks of every definition at an application's head (default 1: the memo; spec 027 FR14).",
-    ),
-    e(
-        "whnf-memo-limited",
-        "0: the whnf and isDefEq replay memos run only without a heartbeat limit (default 1: under a limit too, while an eighth of it is left; spec 027 FR12).",
-    ),
-    e(
         "cache-max-gb",
         "The caches' total budget in GiB (default 25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
