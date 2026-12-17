@@ -2,14 +2,15 @@
 //! from), looked up through that object's GNU hash table (spec 002 FR22): what
 //! `dlsym(RTLD_DEFAULT, name)` does for a symbol the object defines, without the
 //! error handling scaffold `dlsym` sets up around each lookup (`_dlerror_run`,
-//! `_dl_catch_exception`). The ports' initializers resolve the compiled originals
-//! (`slean_lean_<symbol>`) by name, about 17,000 of them per process (`import Lean`, Dec 11:
-//! 12,615 `original_global`, 4,206 `set_original_global`, 460 `original_addr` calls), which
-//! `dlsym` made about 1.6% of a no-image `import Lean`'s instructions.
+//! `_dl_catch_exception`). The ports' initializers resolve their init functions by name
+//! (`port::resolve`), the image loader its slots and closures' functions, and the interpreter the
+//! symbols it binds; with `dlsym` the start-up's lookups were about 1.6% of a no-image
+//! `import Lean`'s instructions (Dec 11, when each start-up also looked up ~17,000 compiled
+//! originals, since deleted).
 //!
 //! The table is found once, from the `PT_DYNAMIC` segment of the object this code is in: the
 //! executable, or the shared library slean runs from when another program links it (reverse FFI,
-//! spec 035 FR10), whose originals are its own and not the executable's. It is used only where
+//! spec 035 FR10), whose ports are its own and not the executable's. It is used only where
 //! it finds what `dlsym` finds for a symbol every slean binary exports. A name the table lacks,
 //! or an object without a GNU hash table, is the caller's to look up with `dlsym`
 //! ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table, no `dl_iterate_phdr`) [`lookup`] finds

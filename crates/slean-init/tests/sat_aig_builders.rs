@@ -7,11 +7,8 @@
 //! (`$LEAN_SYSROOT`, skipped without it) runs every program in one `lean --run`;
 //! `SLEAN_INIT_CASES=N` runs N programs.
 //!
-//! The AIG's cache map hashes and compares nodes through `Decl`'s derived instances, which stay
-//! compiled (spec 002 FR17) and are not linked into this test: it defines them over `Decl Nat`
-//! (a hash of its own: hash-consing finds the same nodes under any hash).
-// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
-#![cfg(not(slean_non_default_abi))]
+//! The AIG's cache map hashes and compares nodes through `Decl`'s derived instances, ported over
+//! the atoms' instances (lean-types' `derive_hand`, spec 002 FR17).
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
@@ -86,69 +83,6 @@ def main (args : List String) : IO Unit := do
     if line.isEmpty then continue
     out.putStrLn ((run line).getD "bad")
 "#;
-
-use slean_rt::lean::{
-    lean_ctor_get, lean_dec, lean_is_scalar, lean_obj_tag, lean_object, lean_unbox,
-};
-
-/// A `Decl Nat` of this test as (constructor, fields): its atoms and fanins are small numbers.
-///
-/// # Safety
-/// `d` is a live `Decl Nat`.
-unsafe fn decl_key(d: *mut lean_object) -> (u32, usize, usize) {
-    if lean_is_scalar(d) {
-        return (0, 0, 0);
-    }
-    // SAFETY: a constructor object of `Decl` (atom: one field, gate: two).
-    unsafe {
-        match lean_obj_tag(d) {
-            1 => (1, lean_unbox(lean_ctor_get(d, 0)), 0),
-            tag => (
-                tag,
-                lean_unbox(lean_ctor_get(d, 0)),
-                lean_unbox(lean_ctor_get(d, 1)),
-            ),
-        }
-    }
-}
-
-/// The compiled `instHashableDecl.hash` the export glue forwards to, for this test's `Decl Nat`s (any
-/// hash finds the same nodes), its
-/// arguments owned as compiled code passes them.
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_lean_l_Std_Sat_AIG_instHashableDecl_hash(
-    _erased: *mut lean_object,
-    inst: *mut lean_object,
-    decl: *mut lean_object,
-) -> u64 {
-    // SAFETY: owned, live arguments.
-    unsafe {
-        let (tag, a, b) = decl_key(decl);
-        lean_dec(inst);
-        lean_dec(decl);
-        (u64::from(tag) << 56)
-            ^ (a as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
-            ^ (b as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9)
-    }
-}
-
-/// The compiled `instDecidableEqDecl.decEq` the export glue forwards to, for this test's `Decl Nat`s.
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_lean_l_Std_Sat_AIG_instDecidableEqDecl_decEq(
-    _erased: *mut lean_object,
-    inst: *mut lean_object,
-    a: *mut lean_object,
-    b: *mut lean_object,
-) -> u8 {
-    // SAFETY: owned, live arguments.
-    unsafe {
-        let eq = decl_key(a) == decl_key(b);
-        lean_dec(inst);
-        lean_dec(a);
-        lean_dec(b);
-        u8::from(eq)
-    }
-}
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {

@@ -6,8 +6,6 @@
 //! without it) prints the same expressions in one `lean --run`. The objects are built here by their
 //! constructors' layouts: lean-types' constructors would call Std's compiled `_override`s, which
 //! this test binary does not link (their cached hash is not printed).
-// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
-#![cfg(not(slean_non_default_abi))]
 
 use lean_obj::{Nat, Obj, Value};
 use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{

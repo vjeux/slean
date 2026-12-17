@@ -38,13 +38,14 @@ fn lookup_agrees_with_dlsym() {
 
 /// spec 002 FR22: with the executable's table there (`has_table`, its `main` found where `dlsym`
 /// finds it), a name the table lacks is one `dlsym` lacks too, which is what lets a lookup of
-/// the executable's own symbols (an original) stop at the table's miss.
+/// the executable's own symbols stop at the table's miss (slean-ir's `set_own_symbols_lack`, which
+/// slean-ir-capi installs).
 #[test]
 fn a_table_miss_is_a_dlsym_miss() {
     use lean_obj::dynsym::{dlsym_addr, has_table, lookup};
     assert!(has_table(), "the test binary exports main (build.rs)");
     for name in [
-        c"slean_lean_l_Lean_no_such_original",
+        c"l_Lean_slean_dynsym_no_such_port",
         c"slean_dynsym_no_such_symbol_anywhere",
     ] {
         assert_eq!(lookup(name.to_bytes()), None, "{name:?}");

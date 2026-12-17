@@ -4,8 +4,6 @@
 //! over three words). Stock Lean (`$LEAN_SYSROOT`, skipped without it) prints each expression's
 //! `hash` in one `lean --run`; the Rust ports build the same expressions, whose `hashCode` word
 //! (scalar offset 0) must be the same.
-// spec 036 FR4: the sat ports are built for Lean v4.36 only (src/sat/mod.rs).
-#![cfg(not(slean_non_default_abi))]
 
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::BitVec;

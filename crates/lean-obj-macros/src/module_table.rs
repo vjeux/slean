@@ -158,9 +158,7 @@ impl Table {
                     initializers #rt, #mt, #init;
                     imports [ #(#imports)* ];
                     phases runtime [#(#runtime),*] meta [#(#meta),*];
-                    forward [];
                     #extern_boxed
-                    aliases [];
                     globals [#globals];
                     scalar_globals [#scalar_globals];
                     init_steps runtime [#steps] meta [#meta_steps];

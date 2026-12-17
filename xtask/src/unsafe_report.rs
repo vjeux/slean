@@ -278,7 +278,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // original the all-Rust binary lacks. (DEC-15: the IR-compiled originals and B0's resolver, which
     // port::static_initialize_original, port::original, port::resolve and b0_resolve called by
     // address, are deleted: -4.)
-    ("slean-leanobj", 21),
+    // 21 -> 7 (Dec 17, IR, spec 002 FR28/FR30): the compiled originals' machinery deleted
+    // (port::original/original_cached/original_global/set_original_global and the `original!`
+    // and `forward!` macros, module_init!'s alias and global sharing, the no-op initializer).
+    ("slean-leanobj", 7),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
     // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
     // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path

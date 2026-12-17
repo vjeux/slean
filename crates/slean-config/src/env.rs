@@ -166,10 +166,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each generated import slot's outcome: the Rust entry, none, or a signature that differs.",
     ),
     e(
-        "originals",
-        "Each compiled original (`slean_lean_<symbol>`) looked up at run time.",
-    ),
-    e(
         "nbe-stats",
         "The fast kernel's operation counts for the run (non-zero in `nbe-stats` feature builds).",
     ),

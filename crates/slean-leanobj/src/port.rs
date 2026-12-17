@@ -1,85 +1,24 @@
 //! The plumbing of the Rust port's entry points: every ported module is always in use (the port
 //! switch and the cross-checks against the compiled originals were deleted with the hybrid build,
-//! PLAN Phase 1 #4, Dec 13).
+//! PLAN Phase 1 #4, Dec 13), and no build links a compiled original (spec 002 FR30).
 //!
-//! The compiled originals that stay linked (Init's, Std's and Lake's, whose compiled callers read
-//! the ported modules' globals) are still resolved by name: [`set_original_global`] shares a
-//! port's value with them, and [`original`] and [`original_global`] reach them (spec 002 FR22).
+//! A module's initializers ([`module_init!`]) run its init steps, which reach their init
+//! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
+//! any crate of the binary can define.
 
 use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
-/// With `SLEAN_LOG=originals=<file>`, appends each symbol looked up at run time (a compiled
-/// original, `slean_lean_<symbol>`) to the file, one per line (spec 007 FR4): the originals a run reaches. Each lookup site
-/// resolves once.
-fn log_original(name: &[u8]) {
-    static LOG: OnceLock<Option<slean_config::LogTarget>> = OnceLock::new();
-    if let Some(t) = LOG.get_or_init(|| slean_config::log("originals")) {
-        t.write(&format!("{}\n", String::from_utf8_lossy(name)));
-    }
-}
-
-/// `slean_lean_<symbol>`, the name of a compiled original.
-fn original_name(symbol: &str) -> Vec<u8> {
-    let mut name = Vec::with_capacity(11 + symbol.len());
-    name.extend_from_slice(b"slean_lean_");
-    name.extend_from_slice(symbol.as_bytes());
-    name
-}
-
 /// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
-/// `dlsym`'s; null when neither has it. The lookup is logged for `SLEAN_LOG=originals`.
+/// `dlsym`'s; null when neither has it.
 fn find_symbol(name: &[u8]) -> *mut c_void {
-    log_original(name);
     if let Some(a) = lean_obj::dynsym::lookup(name) {
         return a as *mut c_void;
     }
     // RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
     lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
-}
-
-/// The address of a compiled original (`name` is `slean_lean_<symbol>`), as [`find_symbol`],
-/// except that a name the executable's GNU hash table lacks is not asked of `dlsym` again when
-/// that table is there (spec 002 FR22): an original can only be the executable's own symbol. The
-/// all-Rust binary has none of Lean's, so nearly all of the ~17,000 lookups a process makes miss,
-/// and each `dlsym` miss walked every loaded object (perf-sat: about 3% of an empty file's
-/// startup).
-fn find_original(name: &[u8]) -> *mut c_void {
-    log_original(name);
-    if let Some(a) = lean_obj::dynsym::lookup(name) {
-        return a as *mut c_void;
-    }
-    if lean_obj::dynsym::has_table() {
-        return std::ptr::null_mut();
-    }
-    lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
-}
-
-/// The compiled Lean original of a ported entry point (`slean_lean_<symbol>`). Aborts when the
-/// binary lacks it.
-///
-/// # Safety
-/// `F` must be the `extern "C"` function pointer type of the symbol.
-pub unsafe fn original<F: Copy>(symbol: &str) -> F {
-    assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
-    let p = find_original(&original_name(symbol));
-    if p.is_null() {
-        // A binary with no compiled original (the all-Rust binary, spec 040 FR36): an initializer
-        // is a no-op (spec 002 FR30: nothing is compiled from IR).
-        if is_module_initializer(symbol) {
-            let f: extern "C" fn(u8) -> *mut lean_object = noop_initializer;
-            // SAFETY: the caller asks for an initializer, of type `extern "C" fn(u8) -> O`.
-            return unsafe {
-                std::mem::transmute_copy::<extern "C" fn(u8) -> *mut lean_object, F>(&f)
-            };
-        }
-        eprintln!("slean: slean_lean_{symbol} is not linked");
-        std::process::abort();
-    }
-    // SAFETY: a found symbol is a function of type `F` (the caller's contract).
-    unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
 /// The function `name` of the running executable, by its exact symbol. Aborts when the binary
@@ -98,158 +37,32 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
-/// The address of the compiled Lean original `slean_lean_<symbol>` (a function or a global).
-/// Aborts when the binary lacks it.
-///
-/// # Safety
-/// Only resolves a symbol; using the address is the caller's business.
-pub unsafe fn original_addr(symbol: &str) -> usize {
-    original_addr_if_linked(symbol).unwrap_or_else(|| {
-        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-        std::process::abort();
-    })
-}
-
-/// The value of an exported global of the original module (`slean_lean_<symbol>`), for ports
-/// that copy the original's globals after its initializers ran. Aborts when it is missing.
-///
-/// # Safety
-/// `T` must be the global's type.
-pub unsafe fn original_global_value<T: Copy>(symbol: &str) -> T {
-    unsafe { *(original_addr(symbol) as *const T) }
-}
-
-/// [`original`], resolved once per call site: `original!(F, "l_sym")` is the compiled Lean
-/// original of `l_sym` as a function pointer of type `F`.
-#[macro_export]
-macro_rules! original {
-    ($ty:ty, $sym:expr) => {{
-        static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-        // SAFETY: resolving only.
-        let p = *P.get_or_init(|| unsafe { $crate::port::original_addr($sym) });
-        // SAFETY: `$ty` is the symbol's `extern "C"` function pointer type.
-        unsafe { std::mem::transmute::<usize, $ty>(p) }
-    }};
-}
-
-/// Entry points of a port that still forward to the compiled original, one per line:
-/// `forward! { fn l_sym(a0: *mut lean_object, a1: u8) -> *mut lean_object; ... }`. Defines
-/// each as a `#[no_mangle]` C function calling the original (resolved once), and `FORWARDED`,
-/// their number, for the port's status (`real = required - FORWARDED`).
-#[macro_export]
-macro_rules! forward {
-    ($( fn $name:ident ( $($a:ident : $t:ty),* ) -> $r:ty ; )*) => {
-        $(
-            #[unsafe(no_mangle)]
-            pub unsafe extern "C" fn $name($($a: $t),*) -> $r {
-                type F = unsafe extern "C" fn($($t),*) -> $r;
-                // SAFETY: same signature as the original.
-                unsafe { $crate::original!(F, stringify!($name))($($a),*) }
-            }
-        )*
-        /// The entry points that still forward to the original.
-        pub const FORWARDED: usize = 0 $(+ { let _ = stringify!($name); 1 })*;
-        /// The forwarders, referenced from the binary so the linker keeps them.
-        pub fn forwarders() -> Vec<*const ()> {
-            vec![$($name as *const ()),*]
-        }
-    };
-}
-
-/// [`original`], looked up once and kept in `cell` (one per entry point, see [`entry!`]).
-///
-/// # Safety
-/// As [`original`].
-pub unsafe fn original_cached<F: Copy>(cell: &std::sync::atomic::AtomicUsize, symbol: &str) -> F {
-    let mut p = cell.load(Ordering::Relaxed);
-    // SAFETY: the caller's contract (`F` is the original's function type); the cell caches the
-    // resolved address.
-    unsafe {
-        if p == 0 {
-            p = original::<usize>(symbol);
-            cell.store(p, Ordering::Relaxed);
-        }
-        std::mem::transmute_copy::<usize, F>(&p)
-    }
-}
-
-/// The value of a ported module's global in the compiled Lean original (`slean_lean_<symbol>`,
-/// a `lean_object*` variable), for a disabled port, whose original initializer sets the
-/// original's globals rather than the port's. Aborts when the binary lacks it.
-pub fn original_global(symbol: &str) -> *mut lean_object {
-    let p = find_original(&original_name(symbol));
-    if p.is_null() {
-        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-        std::process::abort();
-    }
-    // SAFETY: the symbol is a `lean_object*` variable of the executable.
-    unsafe { *(p as *const *mut lean_object) }
-}
-
 /// The three initializers of a ported module, as Lean's compiler emits them:
 /// `runtime_initialize_<M>` (once: the runtime module, the imports' runtime initializers, then
 /// `runtime`), `meta_initialize_<M>` (once: `meta`), and `initialize_<M>` (once: the imports'
 /// initializers, then the module's runtime and meta initializers). Each step stops at the first
-/// error, whose IO result it returns. The runtime initializer first points each of the `aliases`
-/// (`SyncPtr` globals of static objects) at the original's object, so that objects built by the
-/// port and by compiled code share one identity, as in Lean, where there is one copy (sharing is
-/// visible in .olean files); after the initializers ran, the listed `globals` are shared into
-/// the originals that stay linked ([`set_original_global`]).
+/// error, whose IO result it returns. The `phases` are Lean's `emitInitFn`'s: the runtime
+/// initializer runs the non-`meta` imports' runtime initializers, the comptime one the `meta`
+/// imports' runtime initializers; the combined initializer (`imports`) runs every import's.
 ///
 /// ```ignore
 /// slean_leanobj::module_init! {
 ///     module: MODULE,
 ///     names: runtime_initialize_Lean_Runtime, meta_initialize_Lean_Runtime, initialize_Lean_Runtime;
 ///     imports: [Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude];
-///     globals: [l_Lean_maxSmallNat];
+///     phases: runtime [runtime_initialize_Init_Prelude], meta [];
 ///     runtime: |builtin| { unsafe { l_Lean_maxSmallNat = ...; lean_mark_persistent(...) }; None };
 ///     meta: |builtin| None;
 /// }
 /// ```
-/// `runtime` and `meta` return `None` on success or `Some(error IO result)`. Scalar globals the
-/// initializer sets (`uint8_t l_M_flag`, say) go in the optional `scalar_globals: [l_M_flag: u8];`
-/// after `globals`, shared the same way.
+/// `runtime` and `meta` return `None` on success or `Some(error IO result)`.
 #[macro_export]
 macro_rules! module_init {
-    // Without `phases`, the runtime initializer runs every import's runtime initializer and the
-    // comptime one none.
-    (
-        module: $module:expr,
-        names: $rt:ident, $meta:ident, $init:ident;
-        imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
-        globals: $globals:tt;
-        $(scalar_globals: $sg:tt;)?
-        $(ported_globals: $pg:tt;)?
-        aliases: $aliases:tt;
-        runtime: $runtime:expr;
-        meta: $meta_body:expr;
-    ) => {
-        $crate::module_init! {
-            module: $module,
-            names: $rt, $meta, $init;
-            imports: [$($imp: $imp_rt, $imp_init),*];
-            phases: runtime [$($imp_rt),*], meta [];
-            globals: $globals;
-            $(scalar_globals: $sg;)?
-            $(ported_globals: $pg;)?
-            aliases: $aliases;
-            runtime: $runtime;
-            meta: $meta_body;
-        }
-    };
-    // `phases`, as Lean's `emitInitFn`: the runtime initializer runs the non-`meta` imports'
-    // runtime initializers, the comptime one the `meta` imports' runtime initializers; the
-    // combined initializer (`imports`) runs every import's.
     (
         module: $module:expr,
         names: $rt:ident, $meta:ident, $init:ident;
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
         phases: runtime [$($rimp:ident),* $(,)?], meta [$($mimp:ident),* $(,)?];
-        globals: [$($g:ident),* $(,)?];
-        $(scalar_globals: [$($sg:ident: $st:ty),* $(,)?];)?
-        // Constants a port defines (export!'s `global`): set by the port's body (spec 016 FR13).
-        $(ported_globals: [$($pg:ident),* $(,)?];)?
-        aliases: [$($alias:ident),* $(,)?];
         runtime: $runtime:expr;
         meta: $meta_body:expr;
     ) => {
@@ -281,31 +94,6 @@ macro_rules! module_init {
             pub static mut DEFERRED: bool = false;
         }
 
-        #[allow(unused_variables)]
-        // SAFETY: initialization runs once, before Lean code reads these aliases; each becomes the
-        // address of the original's own global (`original_global`), which lives for the process.
-        unsafe fn __alias_statics() {
-            $(
-                unsafe { $alias = $crate::statics::SyncPtr($crate::port::original_global(stringify!($alias))) };
-            )*
-        }
-
-        #[allow(unused_variables)]
-        unsafe fn __share_globals() {
-            $(
-                // SAFETY: each global is read after this module's initializer set it
-                // (initialization is single-threaded).
-                $crate::port::set_original_global(stringify!($g), unsafe { $g });
-            )*
-            $($(
-                // The all-Rust binary has no original to share into (spec 040 FR36).
-                if let Some(p) = $crate::port::original_addr_if_linked(stringify!($sg)) {
-                    // SAFETY: the original's variable, of the global's type `$st`.
-                    unsafe { *(p as *mut $st) = $sg };
-                }
-            )*)?
-        }
-
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $rt(builtin: u8) -> *mut $crate::__lean::lean_object {
             use $crate::__lean::*;
@@ -313,8 +101,6 @@ macro_rules! module_init {
             // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
             // compiled initializer it replaces.
             unsafe {
-                // Static objects the port shares with the original (one identity for both).
-                __alias_statics();
                 if __module_init::RUNTIME {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
@@ -349,7 +135,6 @@ macro_rules! module_init {
                 if let Some(err) = body(builtin) {
                     return err;
                 }
-                __share_globals();
                 lean_io_result_mk_ok(lean_box(0))
             }
         }
@@ -375,7 +160,6 @@ macro_rules! module_init {
                 if let Some(err) = body(builtin) {
                     return err;
                 }
-                __share_globals();
                 lean_io_result_mk_ok(lean_box(0))
             }
         }
@@ -385,7 +169,7 @@ macro_rules! module_init {
             use $crate::__lean::*;
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
-            // compiled initializer it replaces; the originals called as `Init` have that C
+            // compiled initializer it replaces; the initializers called as `Init` have that C
             // signature.
             unsafe {
                 if __module_init::INIT {
@@ -418,45 +202,6 @@ macro_rules! module_init {
             }
         }
     };
-}
-
-/// Copies a ported module's global into the compiled Lean original's (`slean_lean_<symbol>`,
-/// found by `lookup`), so that compiled code reading the original's global (Init's, Std's and
-/// Lake's, which stay linked) sees the state the port's initializer created (the same `IO.Ref`s,
-/// ...). Returns whether
-/// the original exists: the all-Rust binary links none, and then there is nothing to share
-/// (spec 040 FR36).
-fn share_global_with(
-    symbol: &str,
-    value: *mut lean_object,
-    lookup: impl FnOnce(&[u8]) -> *mut c_void,
-) -> bool {
-    let p = lookup(&original_name(symbol));
-    if p.is_null() {
-        return false;
-    }
-    // SAFETY: a found `slean_lean_<symbol>` is the original's `lean_object*` variable (the
-    // lookup's contract).
-    unsafe { *(p as *mut *mut lean_object) = value };
-    true
-}
-
-/// Sets a ported module's global in the compiled Lean original (`slean_lean_<symbol>`) to the
-/// port's value (see [`share_global_with`]); a binary without the original (the all-Rust
-/// binary) skips it.
-pub fn set_original_global(symbol: &str, value: *mut lean_object) {
-    // The name is built once, without `format!` or a `CString` (every ported module's initializer
-    // shares its globals: about 5% of `lean`'s instructions on an empty file went to formatting
-    // the names twice).
-    share_global_with(symbol, value, find_original);
-}
-
-/// The address of the compiled original's global `slean_lean_<symbol>`, or `None` when the
-/// binary lacks it (the all-Rust binary, spec 040 FR36): the executable's GNU hash table, else
-/// `dlsym` (spec 002 FR22).
-pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
-    let p = find_original(&original_name(symbol));
-    (!p.is_null()).then_some(p as usize)
 }
 
 /// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
@@ -494,20 +239,12 @@ pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
 
 #[cfg(test)]
 mod module_init_tests {
-    // Compiles `module_init!` with every optional section (the initializers are not run here:
-    // they need the compiled originals).
-    #[unsafe(no_mangle)]
-    pub static mut l_Slean_Test_flag: u8 = 0;
-    #[unsafe(no_mangle)]
-    pub static mut l_Slean_Test_obj: *mut slean_rt::lean::lean_object = std::ptr::null_mut();
-
+    // Compiles `module_init!` (the initializers are not run here).
     crate::module_init! {
         module: "Slean.Test",
         names: runtime_initialize_Slean_Test, meta_initialize_Slean_Test, initialize_Slean_Test;
         imports: [];
-        globals: [l_Slean_Test_obj];
-        scalar_globals: [l_Slean_Test_flag: u8];
-        aliases: [];
+        phases: runtime [], meta [];
         runtime: |_| None;
         meta: |_| None;
     }
@@ -518,64 +255,6 @@ mod module_init_tests {
             runtime_initialize_Slean_Test as *const (),
             initialize_Slean_Test as *const (),
         ];
-    }
-}
-
-#[cfg(test)]
-mod share_globals_tests {
-    use super::{lean_object, original_addr_if_linked, set_original_global, share_global_with};
-
-    /// spec 040 FR36: a module initializer shares the port's globals into the compiled
-    /// originals only where they exist. A missing original (the all-Rust binary links none) is
-    /// skipped instead of aborting the start-up; an existing one still gets the port's value.
-    #[test]
-    fn shared_globals_skip_a_missing_original() {
-        // Never dereferenced: only stored and compared.
-        let v = 0x2a1 as *mut lean_object;
-        assert!(!share_global_with("l_Slean_missing", v, |_| {
-            std::ptr::null_mut()
-        }));
-        // The positive control: the original's variable is found and gets the value.
-        let mut original: *mut lean_object = std::ptr::null_mut();
-        let found = share_global_with("l_Slean_present", v, |name| {
-            assert_eq!(name, b"slean_lean_l_Slean_present");
-            (&raw mut original).cast()
-        });
-        assert!(found);
-        assert_eq!(original, v);
-        // Through dlsym: nothing defines this symbol, and both return instead of aborting.
-        set_original_global("l_Slean_no_such_global_anywhere", v);
-        assert_eq!(
-            original_addr_if_linked("l_Slean_no_such_global_anywhere"),
-            None
-        );
-    }
-}
-
-/// Whether `symbol` is a module initializer (`initialize_<M>`, `runtime_initialize_<M>`,
-/// `meta_initialize_<M>`).
-fn is_module_initializer(symbol: &str) -> bool {
-    symbol.starts_with("initialize_")
-        || symbol.starts_with("runtime_initialize_")
-        || symbol.starts_with("meta_initialize_")
-}
-
-/// spec 002 FR30: the initializer of a module whose compiled original the binary lacks (the all-Rust
-/// binary, spec 040 FR36): an `IO` success.
-extern "C" fn noop_initializer(_builtin: u8) -> *mut lean_object {
-    // SAFETY: allocating the result object, as any initializer does.
-    unsafe { crate::__lean::lean_io_result_mk_ok(crate::__lean::lean_box(0)) }
-}
-
-#[cfg(test)]
-mod initializer_tests {
-    /// spec 002 FR30: a module initializer an all-Rust binary lacks is recognized by its name (and
-    /// only those).
-    #[test]
-    fn initializers_are_recognized_by_name() {
-        assert!(super::is_module_initializer("runtime_initialize_Std_Time"));
-        assert!(super::is_module_initializer("initialize_Init_Prelude"));
-        assert!(!super::is_module_initializer("l_Std_initialize"));
     }
 }
 

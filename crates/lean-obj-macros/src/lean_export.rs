@@ -26,7 +26,7 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     } else {
         // The slot's entry, in the binary's link section (spec 016 FR26): an attributed function
         // has no module table to join.
-        let (tokens, _symbols, reg) = expand_port(&port, false)?;
+        let (tokens, _symbols, reg) = expand_port(&port)?;
         let entry = reg.map(|e| quote!(::lean_obj::lean_export_entry!(__LEAN_EXPORT_ENTRY = #e);));
         quote! {
             #tokens
