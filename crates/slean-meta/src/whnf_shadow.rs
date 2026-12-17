@@ -956,13 +956,18 @@ impl ReduceCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(e, &mut args);
+        let f = chk.st.app_head(e);
         let TExprView::Const(c, _) = chk.st.expr_view(f) else {
             return Ok(None);
         };
         let facts = const_facts(chk, c);
+        let args = |chk: &slean_kernel::Checker<'_, Self>| {
+            let mut args = Vec::new();
+            chk.st.app_spine(e, &mut args);
+            args
+        };
         if let Some(info) = &facts.matcher {
+            let args = args(chk);
             return reduce_matcher(chk, f, &args, info);
         }
         if facts.aux_recursor {
@@ -974,10 +979,12 @@ impl ReduceCtx for MetaCtx {
         match &*info {
             slean_term::decl::ConstantInfo::Rec(rv) => {
                 let rv = rv.clone();
+                let args = args(chk);
                 reduce_rec(chk, c, e, &rv, &args)
             }
             slean_term::decl::ConstantInfo::Quot(q) => {
                 let kind = q.kind;
+                let args = args(chk);
                 reduce_quot_rec(chk, kind, &args)
             }
             _ => Ok(None),
@@ -994,11 +1001,11 @@ impl ReduceCtx for MetaCtx {
         e: ExprId,
     ) -> slean_kernel::R<slean_kernel::ctx::Delta> {
         use slean_kernel::ctx::Delta;
-        let mut args = Vec::new();
-        let f = chk.st.app_spine(e, &mut args);
+        let f = chk.st.app_head(e);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
             return Ok(Delta::Kernel);
         };
+        let has_args = f != e;
         let Some(info) = chk.find_or_load_const(c) else {
             return Ok(Delta::Kernel);
         };
@@ -1012,7 +1019,7 @@ impl ReduceCtx for MetaCtx {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
             // `implicit`) unfolds when its instance reduces to a constructor.
             use crate::basic::TransparencyMode as T;
-            if !args.is_empty() && matches!(chk.ctx.transparency, T::Instances | T::Implicit) {
+            if has_args && matches!(chk.ctx.transparency, T::Instances | T::Implicit) {
                 return Ok(match unfold_proj_inst(chk, e, c)? {
                     Some(r) => Delta::To(r),
                     None => Delta::Stop,
@@ -1025,17 +1032,19 @@ impl ReduceCtx for MetaCtx {
         }
         let facts = const_facts(chk, c);
         if !chk.ctx.smart_unfolding {
-            return unfold_default(chk, e, &facts, &args);
+            return unfold_default(chk, e, &facts, has_args);
         }
         let Some((params, value)) = &facts.sunfold else {
             if facts.matcher.is_some() {
                 return Ok(Delta::Stop);
             }
-            return unfold_default(chk, e, &facts, &args);
+            return unfold_default(chk, e, &facts, has_args);
         };
-        if args.is_empty() {
+        if !has_args {
             return Ok(Delta::Stop);
         }
+        let mut args = Vec::new();
+        chk.st.app_spine(e, &mut args);
         // `deltaBetaDefinition fAuxInfo fLvls e.getAppRevArgs (preserveMData := true)`: the
         // `_sunfold` body at these levels, decoded once for the session.
         let known = chk.ctx.sunfold_values.borrow().get(&(c, ls)).copied();
@@ -1539,11 +1548,11 @@ fn unfold_default(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     e: ExprId,
     facts: &ConstFacts,
-    args: &[ExprId],
+    has_args: bool,
 ) -> slean_kernel::R<slean_kernel::ctx::Delta> {
     use crate::basic::TransparencyMode as T;
     use slean_kernel::ctx::Delta;
-    if args.is_empty()
+    if !has_args
         || !chk.ctx.reducible_class_field
         || chk.ctx.transparency != T::Reducible
         || !facts.class_projection
