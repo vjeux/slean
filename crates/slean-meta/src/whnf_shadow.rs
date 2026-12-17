@@ -282,6 +282,8 @@ struct MetaCtx {
     unfold: RefCell<FxHashMap<NameId, bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
+    /// Whether a constant is a class (`isClass`), for the session.
+    classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels ([`reduce_matcher`]).
     matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>>,
     /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
@@ -417,8 +419,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        if let Some(&b) = chk.ctx.classes.borrow().get(&c) {
+            return b;
+        }
         let n = chk.ctx.name_obj(&chk.st, c);
-        slean_env::class::is_class(chk.ctx.env.clone(), &n)
+        let b = slean_env::class::is_class(chk.ctx.env.clone(), &n);
+        chk.ctx.classes.borrow_mut().insert(c, b);
+        b
     }
 
     fn synth_pending(
@@ -1962,6 +1969,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         fun_infos: RefCell::new(FxHashMap::default()),
         infer_memo: RefCell::new(FxHashMap::default()),
         matchers: RefCell::new(FxHashMap::default()),
+        classes: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
         synth: None,
     }
@@ -2118,6 +2126,7 @@ struct GlueSession {
     >,
     infer_memo: FxHashMap<(u32, ExprId), ExprId>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
+    classes: FxHashMap<NameId, bool>,
     env: usize,
 }
 
@@ -2130,6 +2139,7 @@ impl GlueSession {
             fun_infos: std::mem::take(&mut *chk.ctx.fun_infos.borrow_mut()),
             infer_memo: std::mem::take(&mut *chk.ctx.infer_memo.borrow_mut()),
             matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
+            classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
         }
     }
@@ -2141,6 +2151,7 @@ impl GlueSession {
         *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
         *chk.ctx.infer_memo.borrow_mut() = self.infer_memo;
         *chk.ctx.matchers.borrow_mut() = self.matchers;
+        *chk.ctx.classes.borrow_mut() = self.classes;
     }
 }
 
