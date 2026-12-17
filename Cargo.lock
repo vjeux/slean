@@ -2016,6 +2016,7 @@ dependencies = [
  "slean-version",
  "syn",
  "tar",
+ "toml",
  "wait4",
 ]
 

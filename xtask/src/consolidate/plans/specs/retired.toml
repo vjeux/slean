@@ -1,0 +1,17 @@
+# Specs retired by the consolidation: their directories are deleted and citations of them
+# become bare mentions of `redirect` (spec-map.tsv lists each). `pending = true` entries wait
+# for the code they describe to go: `cargo xtask consolidate specs --include-pending` retires them.
+
+[[retire]]
+number = 39
+why = """A measurement record, not a contract: its one FR is a review rule on how scaling changes
+are measured, its decisions record profiles and experiments that didn't land. Parallelism within a
+file is Lean's own Elab.async, held to the reference by spec 023 (slean-lean) FR1."""
+redirect = 23
+
+[[retire]]
+number = 42
+why = """The server's fork-server and zygote workers: deleted with `worker_zygote.rs` and
+`fork_serve.rs` (spec 011 env-loader FR32 records the single-process loader that replaces them)."""
+redirect = 11
+pending = true

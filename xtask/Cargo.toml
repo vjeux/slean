@@ -20,6 +20,8 @@ slean-ir = { path = "../crates/slean-ir" }
 slean-hash = { path = "../crates/slean-hash" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+# `cargo xtask consolidate`: the consolidation plans (porting/consolidation/*.toml).
+toml = { workspace = true }
 slean-db = { path = "../crates/slean-db" }
 # `cargo xtask cdn` (spec 037): the CDN index and its entries.
 slean-cdn = { path = "../crates/slean-cdn" }

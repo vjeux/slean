@@ -66,7 +66,7 @@ pub fn specs_section() -> Result<String, String> {
 /// The unsafe-code table: every crate's `unsafe` blocks and functions against its tier and
 /// budget.
 pub fn unsafe_section() -> Result<String, String> {
-    let mut crates: Vec<String> = std::fs::read_dir(repo_root().join("crates"))
+    let mut crates: Vec<String> = crate::util::read_crate_dirs(&repo_root())
         .map_err(|e| e.to_string())?
         .flatten()
         .filter(|e| e.path().join("src").is_dir())
@@ -99,7 +99,7 @@ pub fn unsafe_section() -> Result<String, String> {
         total_blocks += blocks;
         total_fns += fns;
         let forbid = crate::unsafe_report::FORBID.contains(&c.as_str())
-            || std::fs::read_to_string(repo_root().join("crates").join(c).join("src/lib.rs"))
+            || std::fs::read_to_string(crate::util::crate_dir(&repo_root(), c).join("src/lib.rs"))
                 .is_ok_and(|t| t.contains("#![forbid(unsafe_code)]"));
         let (tier, budget) = if let Some(b) = tier1.get(c.as_str()) {
             ("1", Some(*b as u64))

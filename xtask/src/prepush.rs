@@ -138,7 +138,7 @@ pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
 /// Each Lean module an `export!` block swaps, with the crates whose generated exports hold one.
 pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
     let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for d in dirs.flatten() {
@@ -286,7 +286,7 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
     for f in files {
         let mut parts = f.split('/');
         let pkg = match (parts.next(), parts.next()) {
-            (Some("crates"), Some(name)) => name.to_string(),
+            (Some("crates" | "engines" | "ports"), Some(name)) => name.to_string(),
             (Some("xtask"), _) => "xtask".to_string(),
             _ => continue,
         };

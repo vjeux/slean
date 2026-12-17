@@ -9,7 +9,7 @@ use std::path::Path;
 /// lean-calls), outside the export glue's own forwarder, alias and global lists.
 pub(crate) fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = crate::util::crate_roots(&root);
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -90,7 +90,7 @@ fn symbols_named_in(text: &str, glue: bool, out: &mut BTreeSet<String>) {
 /// The function symbols the generated exports define (`fn l_…(` in their port blocks).
 pub(crate) fn glue_functions(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for dir in dirs.flatten() {
@@ -189,7 +189,7 @@ fn references(text: &str) -> BTreeSet<String> {
 /// swapped modules' initializers.
 pub(crate) fn rust_provided(root: &Path) -> BTreeSet<String> {
     let mut out = glue_functions(root);
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for dir in dirs.flatten() {

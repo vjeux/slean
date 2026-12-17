@@ -989,6 +989,8 @@ fn build(args: &Args) -> Result<(), String> {
             "--porcelain",
             "--",
             "crates",
+            "engines",
+            "ports",
             "Cargo.toml",
             "Cargo.lock",
         ],

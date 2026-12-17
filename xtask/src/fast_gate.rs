@@ -65,7 +65,7 @@ pub enum Tier {
 
 /// The crate a repository path belongs to (`crates/<name>/…`), or `xtask`.
 fn crate_of(p: &str) -> Option<&str> {
-    if let Some(rest) = p.strip_prefix("crates/") {
+    if let Some(rest) = crate::util::strip_crate_root(&p) {
         return rest.split('/').next();
     }
     if p.starts_with("xtask/") {
@@ -301,7 +301,7 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
     let rest: Vec<&String> = rest
         .into_iter()
         .filter(|c| {
-            let dir = root.join("crates").join(c.as_str());
+            let dir = crate::util::crate_dir(&root, c.as_str());
             // spec 006 FR11: a crate the commits delete (merged into another) has no tests left.
             if !dir.join("Cargo.toml").is_file() {
                 println!("gate unit tests: {c} skipped: the crate is gone");
@@ -648,7 +648,7 @@ mod unlinked_tests {
     fn unit_tests_skipped_for_main_are_real_crates_with_reasons() {
         let root = crate::util::repo_root();
         for (c, why) in super::UNIT_TESTS_UNLINKED {
-            assert!(root.join("crates").join(c).is_dir(), "{c}");
+            assert!(crate::util::crate_dir(&root, c).is_dir(), "{c}");
             assert!(!why.is_empty());
         }
     }

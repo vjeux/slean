@@ -1,0 +1,129 @@
+consolidate crates: 53 workspace crates (xtask included) → 29 crates (3 deleted first)
+
+| crate | class | dir | root | merged members (module) | Rust lines |
+|---|---|---|---|---|---|
+| slean-base | engine | engines/slean-base | slean-version | slean-config (config), slean-hash (hash), slean-panic (panic) | 2442 |
+| slean-rt-core | engine | engines/slean-rt-core | slean-rt-core | slean-coverage (coverage) | 33899 |
+| slean-rt | engine | engines/slean-rt | slean-rt-std | lean-containers (containers), slean-rt () | 5268 |
+| slean-rt-static | engine | engines/slean-rt-static | slean-rt-static | – | 9 |
+| lean-abi | engine | engines/lean-abi | lean-export-abi | lean-layout (layout) | 3263 |
+| lean-obj | engine | engines/lean-obj | lean-obj | – | 8614 |
+| lean-obj-macros | engine | engines/lean-obj-macros | lean-obj-macros | lean-derive (derive), slean-rt-macros (rt) | 8690 |
+| slean-driver | engine | engines/slean-driver | slean-driver | – | 10149 |
+| slean-cli | engine | engines/slean-cli | slean-cli | – | 36 |
+| slean-install | tool | engines/slean-install | slean-install | – | 548 |
+| slean-olean | engine | engines/slean-olean | slean-olean | slean-leantar (leantar), slean-ndjson (ndjson) | 21684 |
+| slean-db | engine | engines/slean-db | slean-db | slean-cdn (cdn), slean-snapshot-client (snapshot_client) | 17089 |
+| slean-image | engine | engines/slean-image | slean-image | – | 8634 |
+| slean-record | engine | engines/slean-record | slean-record | – | 2353 |
+| slean-term | engine | engines/slean-term | slean-term | – | 8854 |
+| slean-kernel | engine | engines/slean-kernel | slean-kernel | slean-kcheck (kcheck) | 20871 |
+| slean-ir | engine | engines/slean-ir | slean-ir | slean-leanc (leanc) | 21601 |
+| slean-omega | engine | engines/slean-omega | slean-omega | – | 1062 |
+| slean-sat | engine | engines/slean-sat | slean-sat | – | 5111 |
+| slean-cadical | engine | engines/slean-cadical | slean-cadical | – | 1674 |
+| slean-oracle | tool | engines/slean-oracle | slean-oracle | – | 16309 |
+| slean-fuzz | tool | engines/slean-fuzz | slean-fuzz | – | 911 |
+| lean-types | port | ports/lean-types | lean-types | – | 69444 |
+| slean-init | port | ports/slean-init | slean-init | slean-sat-lean (sat_lean) | 71533 |
+| slean-leanobj | port | ports/slean-leanobj | slean-leanobj | – | 5922 |
+| slean-lean | port | ports/slean-lean | slean-lean | slean-kernel-lean (kernel_lean) | 1089138 |
+| slean-olean-abi | port | ports/slean-olean-abi | slean-olean-abi | – | 4069 |
+| slean-lake | port | ports/slean-lake | slean-lake | slean-leanexport (leanexport) | 124009 |
+| slean-frontend | port | ports/slean-frontend | slean-frontend | slean-leanchecker (leanchecker), slean-leanir (leanir) | 3624 |
+
+collapsed graph: acyclic; dependency order:
+  lean-abi ← –
+  lean-obj-macros ← lean-abi
+  slean-base ← –
+  slean-rt-core ← lean-obj-macros, slean-base
+  lean-obj ← lean-obj-macros, slean-base, slean-rt-core
+  lean-types ← lean-obj, lean-obj-macros, slean-base, slean-rt-core
+  slean-cadical ← lean-obj, slean-rt-core
+  slean-term ← slean-base
+  slean-olean ← slean-base, slean-term
+  slean-db ← slean-base, slean-olean, slean-term
+  slean-record ← lean-obj, lean-types, slean-base
+  slean-rt ← lean-obj, lean-types, slean-base, slean-rt-core
+  slean-leanobj ← lean-obj, lean-types, slean-base, slean-record, slean-rt
+  slean-sat ← –
+  slean-init ← lean-obj, lean-types, slean-base, slean-leanobj, slean-rt, slean-sat
+  slean-kernel ← slean-base, slean-db, slean-olean, slean-rt-core, slean-term
+  slean-omega ← slean-base
+  slean-lean ← lean-obj, lean-types, slean-base, slean-cadical, slean-db, slean-init, slean-kernel, slean-leanobj, slean-olean, slean-omega, slean-record, slean-rt, slean-sat, slean-term
+  slean-ir ← lean-obj, lean-types, slean-base, slean-db, slean-lean, slean-olean
+  slean-olean-abi ← lean-obj, slean-base, slean-lean, slean-leanobj, slean-olean, slean-record, slean-rt
+  slean-image ← lean-obj, slean-base, slean-ir, slean-olean, slean-olean-abi, slean-rt
+  slean-lake ← lean-obj, lean-obj-macros, lean-types, slean-base, slean-db, slean-init, slean-ir, slean-lean, slean-leanobj, slean-olean, slean-olean-abi, slean-rt, slean-rt-core
+  slean-frontend ← lean-obj, lean-types, slean-base, slean-db, slean-image, slean-init, slean-ir, slean-kernel, slean-lake, slean-lean, slean-leanobj, slean-olean, slean-olean-abi, slean-rt, slean-rt-core, slean-term
+  slean-driver ← lean-obj, lean-types, slean-base, slean-cadical, slean-db, slean-frontend, slean-image, slean-init, slean-ir, slean-kernel, slean-lake, slean-lean, slean-leanobj, slean-olean, slean-olean-abi, slean-record, slean-rt, slean-rt-core, slean-term
+  slean-cli ← lean-obj-macros, slean-base, slean-driver, slean-kernel, slean-rt
+  slean-fuzz ← lean-obj, lean-types, slean-db, slean-driver, slean-image, slean-lean, slean-olean, slean-olean-abi, slean-term
+  slean-install ← slean-db
+  slean-oracle ← slean-db, slean-olean
+  slean-rt-static ← slean-rt
+  xtask ← lean-abi, slean-base, slean-db, slean-install, slean-ir, slean-olean, slean-oracle, slean-term
+
+path rewrites (23 rules):
+  slean_rt::slean_rt_std:: → slean_rt::  (7 sites in 7 files)
+  slean_version:: → slean_base::  (254 sites in 89 files)
+  slean_config:: → slean_base::config::  (236 sites in 77 files)
+  slean_hash:: → slean_base::hash::  (52 sites in 31 files)
+  slean_panic:: → slean_base::panic::  (11 sites in 8 files)
+  slean_coverage:: → slean_rt_core::coverage::  (0 sites in 0 files)
+  slean_rt_std:: → slean_rt::  (120 sites in 65 files)
+  lean_containers:: → slean_rt::containers::  (2070 sites in 646 files)
+  lean_export_abi:: → lean_abi::  (30 sites in 6 files)
+  lean_layout:: → lean_abi::layout::  (22 sites in 4 files)
+  lean_derive:: → lean_obj_macros::  (1840 sites in 396 files)
+  slean_rt_macros:: → lean_obj_macros::  (1 sites in 1 files)
+  slean_leantar:: → slean_olean::leantar::  (5 sites in 2 files)
+  slean_ndjson:: → slean_olean::ndjson::  (117 sites in 23 files)
+  slean_cdn:: → slean_db::cdn::  (89 sites in 13 files)
+  slean_snapshot_client:: → slean_db::snapshot_client::  (7 sites in 4 files)
+  slean_kcheck:: → slean_kernel::kcheck::  (15 sites in 8 files)
+  slean_leanc:: → slean_ir::leanc::  (5 sites in 4 files)
+  slean_sat_lean:: → slean_init::sat_lean::  (3 sites in 3 files)
+  slean_kernel_lean:: → slean_lean::kernel_lean::  (10 sites in 4 files)
+  slean_leanexport:: → slean_lake::leanexport::  (8 sites in 6 files)
+  slean_leanchecker:: → slean_frontend::leanchecker::  (3 sites in 2 files)
+  slean_leanir:: → slean_frontend::leanir::  (1 sites in 1 files)
+
+manual steps:
+  - `slean-rt`: `slean-rt` is absorbed: its lib.rs items (re-exports) join the root's lib.rs
+  - `lean-obj-macros`: `lean-derive`'s `#[proc_macro*]` entry points move into the root `lib.rs` (a proc-macro crate exports from its root only), as wrappers of its module
+  - `lean-obj-macros`: `slean-rt-macros`'s `#[proc_macro*]` entry points move into the root `lib.rs` (a proc-macro crate exports from its root only), as wrappers of its module
+  - `slean-kernel`: `slean-kcheck`'s binaries ["slean-kcheck"] become `[[bin]]` targets of `slean-kernel`
+  - `slean-ir`: `slean-leanc`'s binaries ["leanc"] become `[[bin]]` targets of `slean-ir`
+  - `slean-init`: build scripts of `slean-init`, `slean-sat-lean` to merge into one
+  - `slean-frontend`: build scripts of `slean-frontend`, `slean-leanir` to merge into one
+
+notes:
+  - `lean-types` depends on `lean-glue`, which is deleted first: that edge must be gone by then
+  - `slean-driver` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-frontend` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-frontend`: feature `asan` = {"memcheck", "slean-rt/asan"} (from slean-leanchecker, slean-leanir)
+  - `slean-frontend`: feature `coverage` = {"dep:slean-coverage"} (from slean-leanchecker, slean-leanir)
+  - `slean-frontend`: feature `memcheck` = {"slean-ir/memcheck", "slean-rt/memcheck", "slean-runtime"} (from slean-leanchecker, slean-leanir)
+  - `slean-frontend`: feature `slean-runtime` = {"slean-rt/lean-lib"} (from slean-frontend, slean-leanchecker, slean-leanir)
+  - `slean-init` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-ir` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lake` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lake`: feature `asan` = {"memcheck", "slean-rt/asan"} (from slean-lake, slean-leanexport)
+  - `slean-lake`: feature `coverage` = {"dep:slean-coverage"} (from slean-lake, slean-leanexport)
+  - `slean-lake`: feature `memcheck` = {"slean-ir/memcheck", "slean-rt/memcheck", "slean-runtime"} (from slean-lake, slean-leanexport)
+  - `slean-lake`: feature `slean-runtime` = {"slean-rt/lean-lib"} (from slean-lake, slean-leanexport)
+  - `slean-lake`: the build scripts of `slean-lake`, `slean-leanexport` are identical: one is kept
+  - `slean-lean` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lean` depends on `lean-glue`, which is deleted first: that edge must be gone by then
+  - `slean-leanchecker` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanexport` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanir` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanobj` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-rt`: feature `abi` = {"slean-rt-core/abi"} (from slean-rt-std, slean-rt)
+  - `slean-rt`: feature `lean_4_33` = {"slean-rt-core/lean_4_33", "slean-version/lean_4_33"} (from slean-rt-std, slean-rt)
+  - `slean-rt`: feature `lean_4_34` = {"slean-rt-core/lean_4_34", "slean-version/lean_4_34"} (from slean-rt-std, slean-rt)
+  - `slean-rt`: feature `lean_4_35` = {"slean-rt-core/lean_4_35", "slean-version/lean_4_35"} (from slean-rt-std, slean-rt)
+  - `slean-rt`: feature `lean_4_36` = {"slean-rt-core/lean_4_36", "slean-version/lean_4_36"} (from slean-rt-std, slean-rt)
+  - `slean-rt`: feature `lean_4_37` = {"slean-rt-core/lean_4_37", "slean-version/lean_4_37"} (from slean-rt-std, slean-rt)
+  - `xtask` depends on `lean-abi-gen`, which is deleted first: that edge must be gone by then

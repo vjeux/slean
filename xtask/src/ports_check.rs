@@ -18,7 +18,7 @@ pub const USAGE: &str = "  ports-check [--check-objects [--lean-c DIR]]
 /// The `#[no_mangle]` functions and statics of hand-written Rust (outside gen/).
 fn no_mangle_items(root: &Path) -> BTreeSet<String> {
     let mut files = vec![];
-    crate::util::walk(&root.join("crates"), &mut files);
+    crate::util::walk_crates(&root, &mut files);
     let mut out = BTreeSet::new();
     for f in files
         .iter()
@@ -123,7 +123,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // active line wins, silently undoing the hold (compiler-ir's 7edc7bca: five start-up-hot
     // Parser.Basic lambdas went active through generated constants, +356 M instructions).
     let mut overridden = vec![];
-    if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+    if let Ok(dirs) = crate::util::read_crate_dirs(&root) {
         let mut dirs: Vec<PathBuf> = dirs.flatten().map(|d| d.path()).collect();
         dirs.sort();
         for d in dirs {
@@ -157,7 +157,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 016 FR66: a move keeps its declarations' version rules and generated states.
     let mut ports = std::collections::BTreeMap::new();
     let mut compat = std::collections::BTreeMap::new();
-    if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+    if let Ok(dirs) = crate::util::read_crate_dirs(&root) {
         for d in dirs.flatten().map(|d| d.path()) {
             let krate = d
                 .file_name()
@@ -514,7 +514,7 @@ mod tests {
 /// swapped module's three initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_`).
 fn glue_forwards_and_initializers(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for d in dirs.flatten() {
@@ -733,7 +733,7 @@ pub fn c_symbol(name: &str) -> String {
 /// DenoteExpr's dead denoteIneq kept Linear.Util's getLeFn live).
 pub(crate) fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
     let mut out = std::collections::HashSet::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for d in dirs.flatten() {

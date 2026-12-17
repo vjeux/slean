@@ -1,0 +1,226 @@
+# spec 040 absorbs spec 041 (sources [40, 41], numbers kept): differential checking against stock
+# Lean, from single test files to real packages built end to end.
+#
+# Drafted Dec 16-17 2026 for vjeux's consolidation (Dec 16 22:33 PT), checked against
+# crates/slean-oracle, xtask/src (oracle, corpus/, batch_check, nightly, link_check, originals,
+# refscan, remaining, port_context, perf_ports, rust_bisect, perf_bisect, byname, core_modules) and
+# the build (xtask slean links no compiled Lean; the port switches are deleted) at origin/main.
+#
+# What changed and why, in short:
+# - Dropped as Phase-1 porting machinery (the port is done, main links pure Rust, lean-abi-gen,
+#   lean-calls, lean-glue and src/gen/ are deleted): FR13 port progress, FR21/FR24 port and port-cost
+#   bisection (SLEAN_RUST), FR25 port-context, FR26 remaining, FR27 link-check, FR28 originals,
+#   FR30 perf-ports, FR33 refscan marks, FR36 start-up gap, FR37 pap arities, FR38 symbol owners,
+#   FR41 self-delegating ports, FR43 all-Rust stubs, FR46 tests switching ports off; and FR12,
+#   coverage selection, whose build instrumented Lean's generated C, which the binary no longer has.
+# - Absorbed from spec 004 (its plan drops them with redirects here): 004 FR4 (cache keys) into
+#   FR7, 004 FR5 (same paths) into FR4, 004 FR11 (heartbeat reports, deferred list) into FR8,
+#   004 DEC-2 into DEC-4.
+# - Edited: FR29 (no link-check or --rust-bisect), FR40 (no port machinery, export! glue or
+#   originals), FR42 (no coverage selection), DEC-3 (no coverage, no check mode), 041 FR8 (corpus
+#   bisect replays a differing module; Rust ports cannot be switched off, so it ends at commits).
+# - Spec 041 (perf-corpus-lake) is kept whole otherwise, FR18-FR23 included, appended after FR63.
+#   Its "Timing as spec 005 says" becomes "spec 004" through the tool's bare-mention rewrite.
+#
+# Conventions (as xtask/src/consolidate/specs.rs applies them): an edit's `find` matches the
+# entry's whole text, its bullet (title included) and its Verification row, and occurs once there;
+# edits marked "row" change the Verification cell. Strings are TOML literal strings ('''...''').
+
+[spec]
+number = 40
+slug = "oracle-and-corpus"
+title = "The oracle and the corpus"
+owner = "oracle, perf-corpus-lake"
+status = "Active"
+sources = [40, 41]
+renumber = false
+builds_on = [1, 4, 31]
+intent = '''
+Every compatibility claim about slean goes through the oracle, which runs stock Lean (spec 001's
+reference, used only as an external test reference) next to slean and compares what a user sees.
+`cargo xtask oracle <corpus>` checks single items: Lean's own tests by their own scripts,
+lean-bench, the Kernel Arena, Mathlib's modules and export, slean's own regression tests.
+`cargo xtask corpus` builds pinned public packages end to end, once with each toolchain from one
+prepared tree, and compares exit codes, Lake's messages, every file the build writes, and the time
+and memory each build takes.
+
+The verdicts have to be right. The oracle checks that the reference passes first, compares exactly
+and normalizes only what Lean itself makes vary, measures Lean's run-to-run variation instead of
+guessing it, never reuses a stale or failed result, never lets an item pass without slean having
+run, counts a crash as a failure, and fails a run that checked nothing.
+'''
+
+# ---------------------------------------------------------------------------------------------
+# Drops (spec 040)
+# ---------------------------------------------------------------------------------------------
+
+[[spec.drop]]
+id = "040 FR12"
+why = "Coverage selection read the functions a coverage build recorded; slean-coverage instrumented Lean's generated C (-fsanitize-coverage), which the binary no longer holds, and nothing instruments the Rust, so `oracle coverage` has nothing to index."
+
+[[spec.drop]]
+id = "040 FR13"
+why = "Phase-1: the share of Lean's implementation ported; the port is done, and slean-cli's build writes an empty ported.txt for `slean --slean-ported`."
+
+[[spec.drop]]
+id = "040 FR21"
+why = "Phase-1: bisected Rust ports by switching groups off with SLEAN_RUST, which is deleted; every toolchain is all-Rust. corpus bisect's module replay stays in 041 FR8."
+
+[[spec.drop]]
+id = "040 FR24"
+why = "Phase-1: measured each port's instruction cost with SLEAN_RUST=<ports>, which is deleted; `corpus bench` itself stays in 041 FR10."
+redirect = "041 FR10"
+
+[[spec.drop]]
+id = "040 FR25"
+why = "Phase-1 porting aid: the export signatures abi-gen generated for ports.txt entries and the lean-calls callees of a module to port (lean-abi-gen and lean-calls deleted)."
+
+[[spec.drop]]
+id = "040 FR26"
+why = "Phase-1: the Lean code left to port, counted from ports.txt; the port is done."
+
+[[spec.drop]]
+id = "040 FR27"
+why = "Phase-1: linked slean without Lean's compiled implementation to list what the port still needed from it; main links no compiled Lean at all (spec 002 FR28/FR29)."
+
+[[spec.drop]]
+id = "040 FR28"
+why = "Phase-1: counted the compiled originals the export! glue's forwarders reached; the glue under src/gen/ is deleted and no original is linked."
+
+[[spec.drop]]
+id = "040 FR30"
+why = "Phase-1: ports.txt entries held off for performance until the finish line; the finish line is crossed and ports.txt goes with lean-abi-gen."
+
+[[spec.drop]]
+id = "040 FR33"
+why = "Phase-1: evidence (`# unreferenced` marks in ports.txt) that a declaration left in compiled Lean was dead; no compiled Lean is linked."
+
+[[spec.drop]]
+id = "040 FR36"
+why = "Phase-1: what the all-Rust start-up still needed from the compiled originals; main starts all-Rust."
+
+[[spec.drop]]
+id = "040 FR37"
+why = "Phase-1: arities of hand-written pap items over compiled Lean's C symbols (lean-calls)."
+
+[[spec.drop]]
+id = "040 FR38"
+why = "Phase-1: the finish line's unresolved symbols per owner."
+
+[[spec.drop]]
+id = "040 FR41"
+why = "Phase-1: a port calling compiled Lean through lean_calls or import! (both deleted) into its own export."
+
+[[spec.drop]]
+id = "040 FR43"
+why = "Phase-1: the stubs and forwarders of link-check's all-Rust relink (FR27, dropped)."
+
+[[spec.drop]]
+id = "040 FR46"
+why = "Phase-1: left out the tests that switch ports off with SLEAN_RUST on an all-Rust link; the switch is deleted and every link is all-Rust."
+
+# ---------------------------------------------------------------------------------------------
+# FR4 takes 004 FR5 (equal-length paths); FR7 takes 004 FR4 (the key's parts); FR8 takes
+# 004 FR11 (heartbeat reports and the deferred list)
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "040 FR4"
+why = "004 FR5 moves here (dropped there with a redirect)"
+find = '''the latter agreeing with the test suite's own normalization.'''
+replace = '''the latter agreeing with the test suite's own normalization. The reference and slean MUST run at equal-length paths, substituted before bytes are compared, since .olean files embed absolute paths.'''
+
+[[spec.edit]] # row
+id = "040 FR4"
+why = "004 FR5's test"
+find = '''`urls`; `diff`'''
+replace = '''`urls`; `diff`; `byte_comparison_is_path_independent`'''
+
+[[spec.edit]]
+id = "040 FR7"
+why = "004 FR4 moves here (dropped there with a redirect): the key's parts; its tests are already this row's"
+find = '''A cached result MUST be reused only under a key covering every input (spec 004 FR4); results of runs that timed out MUST NOT be cached.'''
+replace = '''A cached result MUST be reused only under a key covering every input: the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version, so that changing how items run changes the key; results of runs that timed out MUST NOT be cached.'''
+
+[[spec.edit]]
+id = "040 FR8"
+why = "004 FR11 moves here (dropped there with a redirect); heartbeat parity waits for spec 001 FR5's phase, not for the port"
+find = '''; for heartbeats the comparison is reported, not failed, until after the port (spec 004 FR11).'''
+replace = '''. Heartbeats are reported, never failed, until spec 001 FR5's heartbeat phase (spec 001 DEC-4): per file and in aggregate, the reference-stable commands where slean charges more or less than the reference, and the share of exact commands. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.'''
+
+[[spec.edit]] # row
+id = "040 FR8"
+why = "004 FR11's tests of the deferred list"
+find = '''`a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `oracle heartbeats`'''
+replace = '''`a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `deferred_heartbeat_items_do_not_block`; `deferred_heartbeat_items_cover_other_lean_versions`; `oracle heartbeats`'''
+
+# ---------------------------------------------------------------------------------------------
+# FR29, FR40, FR42: no link-check, --rust-bisect, port machinery, export! glue or coverage selection
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "040 FR29"
+why = "link-check is dropped (FR27)"
+find = ''' `link-check --run-tests` runs in its own work directory.'''
+replace = ""
+
+[[spec.edit]]
+id = "040 FR29"
+why = "the oracle's --rust-bisect went with the compiled originals"
+find = ''', and a `--rust-bisect` parent takes no lock: its configurations run in work directories of their own, sharing sources and caches.'''
+replace = "."
+
+[[spec.edit]]
+id = "040 FR40"
+why = "the port machinery's lookups (slean-leanobj's port.rs) go with the swap glue"
+find = ''', the port machinery's `original`/`resolve`/`original_global`/`set_original_global`/`original_addr(_if_linked)`/`eval_constant`/`local_symbols`'''
+replace = ""
+
+[[spec.edit]]
+id = "040 FR40"
+why = "the typed originals modules are generated glue under src/gen/ (deleted)"
+find = ''', and calls into the typed `originals` modules, through any path'''
+replace = ''', through any path'''
+
+[[spec.edit]]
+id = "040 FR40"
+why = "export! inputs are the generated glue's (deleted)"
+find = '''a literal, an `export!` input, or a builtin attribute'''
+replace = '''a literal or a builtin attribute'''
+
+[[spec.edit]]
+id = "040 FR40"
+why = "no compiled Lean is linked: what remains by name is dlsym/dlopen, lean-obj's dynsym, slean-ir's natives and the builtin registry"
+find = '''(the coordinator, Dec 12: one exhaustive list of the calls from Rust into compiled Lean)'''
+replace = '''(the coordinator, Dec 12: one exhaustive list of what slean reaches by name)'''
+
+[[spec.edit]] # row
+id = "040 FR40"
+why = "test the export! glue and the originals, both deleted"
+find = '''`export_inputs`; `originals_through_aliases_imports_and_macros`; '''
+replace = ""
+
+# ---------------------------------------------------------------------------------------------
+# Decisions: DEC-3 without coverage and check mode; DEC-4 takes 004 DEC-2
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "040 DEC-3"
+why = "coverage selection (FR12) and check mode are gone"
+find = '''; coverage fails when no test wrote coverage; the landing gate fails when check mode logged no checked process.'''
+replace = "."
+
+[[spec.edit]]
+id = "040 DEC-4"
+why = "004 DEC-2 moves here (dropped there with a redirect)"
+find = '''without failing items on them. Dec 8, 2026.'''
+replace = '''without failing items on them. A test whose only difference from the reference is a heartbeat count or a timeout is listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as declined, "deferred: heartbeat"; a listed test that fails for another reason still fails, and one that passes is reported for removal from the list. Dec 8, 2026.'''
+
+# ---------------------------------------------------------------------------------------------
+# Spec 041 (appended after FR63 and DEC-4): FR8's port search is gone with SLEAN_RUST
+# ---------------------------------------------------------------------------------------------
+
+
+[[spec.drop]]
+id = "041 FR8"
+why = "retired on main Dec 16 2026: `corpus bisect` is deleted (it switched ports off with SLEAN_RUST)"

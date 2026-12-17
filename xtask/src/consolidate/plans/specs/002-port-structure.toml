@@ -1,0 +1,397 @@
+# Spec 002 trimmed to the final layout: the all-Rust port, its crates in engines/ and ports/
+# (xtask/src/consolidate/plans/crates.toml), no Phase-1 structure (hybrid link, originals, generated
+# glue, ports.txt, src/gen/). Numbers kept (renumber = false); the crate layout is FR33.
+
+[spec]
+number = 2
+slug = "port-structure"
+title = "Structure of the Rust port"
+sources = [2]
+renumber = false
+intent = """
+Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, compiler, Lake, server) is ported to Rust as a faithful port that mirrors Lean's modules, so it can be reviewed against Lean line by line and kept up to date release by release; the code of `Init` and `Std` that Rust calls is ported with it. The `slean` binary is Rust alone: no compiled Lean code (C or `.ir`) of Lean's own is linked or run. Code that Lean's compiler builds from user files (Mathlib, packages, plugins) still calls into it, so the data and symbols such code can see keep Lean's layout and ABI. The workspace's crates are split into version-independent engine crates (`engines/`) and the crates ported per Lean version (`ports/`). The design record is [PORT-DESIGN.md](../../PORT-DESIGN.md).
+"""
+terms = """
+- **Fixed data**: a type whose fields or constructors compiled Lean code (what Lean's compiler builds from user files: just-in-time and ahead-of-time code, plugins) builds, reads or matches on.
+- **Fixed symbol**: a symbol compiled Lean code references, including `___boxed`, `_redArg` forms, private helpers reached through specializations, and the globals holding constants.
+- **Engine state**: data that never escapes to Lean code.
+- **Engine crate**: a crate under `engines/`, the same on every `lean-<minor>` branch (`xtask sync-engines` propagates it, spec 036 FR8).
+- **Port crate**: a crate under `ports/`, edited on each `lean-<minor>` branch for its Lean version.
+"""
+
+# ---- dropped: Phase-1 structure ----
+
+[[spec.drop]]
+id = "002 FR4"
+why = "whole-module swaps of compiled modules: no compiled module of Lean's is linked (FR28, FR29, FR30)"
+redirect = "002 FR28"
+
+[[spec.drop]]
+id = "002 FR8"
+why = "porting order by profile share: the port is complete; nothing is ported subsystem by subsystem any more"
+
+[[spec.drop]]
+id = "002 FR9"
+why = "ported definitions binding for compiled callers of the same module (weakened originals): no original is linked (FR28)"
+redirect = "002 FR3"
+
+[[spec.drop]]
+id = "002 FR15"
+why = "the #pragma weak compile of modules whose functions Rust replaces: zero Lean-generated C (FR29)"
+
+[[spec.drop]]
+id = "002 DEC-3"
+why = "porting by profile share (FR8, dropped)"
+
+[[spec.drop]]
+id = "002 DEC-5"
+why = "superseded by DEC-14"
+redirect = "002 DEC-14"
+
+[[spec.drop]]
+id = "002 DEC-7"
+why = "pilots before porting at scale: history"
+
+[[spec.drop]]
+id = "002 DEC-8"
+why = "weakened originals under slean_lean_<sym> aliases: no original is linked (FR28)"
+
+# ---- edits: current state, current crates ----
+
+[[spec.edit]]
+id = "002 FR2"
+find = '''Rust code MUST reach it only through the generated views.'''
+replace = '''Rust code MUST reach it only through lean-types' views (`#[lean_struct]`, `#[lean_enum]`), which `xtask abi-verify` checks against Lean's compiled IR.'''
+why = "the generated views (lean-types/src/gen/) are deleted"
+
+[[spec.edit]]
+id = "002 FR2"
+find = '''`xtask abi-gen`; `xtask abi-selftest`'''
+replace = '''`xtask abi-verify`; `xtask abi-selftest`'''
+why = "xtask abi-gen goes with lean-abi-gen"
+
+[[spec.edit]]
+id = "002 FR3"
+find = '''`xtask abi-gen`; `xtask abi-selftest`; `oracle slean-tests`'''
+replace = '''`xtask abi-verify`; `xtask abi-selftest`; `oracle slean-tests`'''
+why = "xtask abi-gen goes with lean-abi-gen"
+
+[[spec.edit]]
+id = "002 FR5"
+find = '''`xtask abi-gen`; `oracle lean-tests`'''
+replace = '''`oracle lean-tests`'''
+why = "xtask abi-gen goes with lean-abi-gen"
+
+[[spec.edit]]
+id = "002 FR7"
+find = '''Spec 003 FR1 and FR3 enforce the mechanical part: generated code is safe or macro-only glue.'''
+replace = '''Spec 003 FR1 enforces the mechanical part: every crate outside the audited core forbids unsafe code.'''
+why = "spec 003 FR3 (generated glue files) is dropped"
+
+[[spec.edit]]
+id = "002 FR16"
+find = '''the values of slean-env's global ports'''
+replace = '''the values of the environment's global ports'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''attached to the generated types.'''
+replace = '''attached to the type's `#[lean_struct]`/`#[lean_enum]` definition in lean-types (`#[derive(LeanBEq, LeanHashable, LeanRepr, LeanToJson, LeanFromJson, LeanInhabited, LeanOrd, LeanDecidableEq)]`).'''
+why = "the generated types and src/gen/derived/ are deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''They MUST NOT be ported by hand: `cargo xtask abi-gen --safe` (run by gen-check before every landing) MUST fail on a hand-written ports.txt entry, active or pending, that names a derived instance function (`<namespace>.inst<Class><Type>.<method>`), its instance object or its `Inhabited` default, naming each such entry and its crate.'''
+replace = '''They MUST NOT be ported by hand.'''
+why = "abi-gen --safe, gen-check and ports.txt are deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''slean-init once a lane ports the module, FR29, on its own runtime'''
+replace = '''slean-init (FR29), on its own runtime'''
+why = "every Init and Std module Rust calls is ported"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''; a structure over a generic parent is not flattened and stays compiled.'''
+replace = '''.'''
+why = "nothing stays compiled (FR28)"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' A module with no hand-written entry is claimed by `# owns: <module>` in the crate's ports.txt. A derived default is translated from its kernel value: definitions unfold, a recursor on a constructor reduces, `ite`, `dite` and `cond` take the branch their decided condition picks, and a `Task` field is a finished task (`Task.pure`). A default whose kernel value has no Rust translation (its value holds closures, or reduces through a recursor or a platform's path) and whose declaration is nullary is left out and named, with its instance object, in the crate's derived-left-out.txt: spec 016 FR46 generates its closed term, whose closures are over its compiled lambdas `<default>._lam_N`, and lean-derive writes each lambda whose IR is straight-line (constructors, literals, boxed scalars, constants and parameters, returned) as a derived entry, building a closed term it reads from that term's own IR.'''
+replace = ""
+why = "ports.txt, the kernel-value translation and derived-left-out.txt are lean-abi-gen's derived pass, deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''(slean-elab's engine), in its module's crate when that crate depends on slean-elab.'''
+replace = '''(slean-lean's engine, FR20).'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' The derived instance of a parametric type, and a default that takes its structure's parameters, are functions: lean-derive writes them from their IR when it is straight-line (the closed terms and nullary auxiliary declarations they read built from theirs, other auxiliary declarations' calls inlined, closures over compiled functions), as derived entries.'''
+replace = ""
+why = "IR translation of derived instances (lean-abi-gen), deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' A derived `Inhabited` instance of a mutual block or over a type with value parameters (LCNF's `Code (pu : Purity)`), and the compiler's eliminators (`T.ctorElim`, `T.<c>.elim`: a `case` on the tag applying the minor premise to the fields), are written from their IR the same way, a `case` included.'''
+replace = ""
+why = "IR translation of derived instances (lean-abi-gen), deleted; eliminators are FR18's"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' The IR translation calls another declaration's compiled function through its C symbol with the IR signature, and reads a `case` default alternative's fields through the one layout its constructors share.'''
+replace = ""
+why = "IR translation of derived instances (lean-abi-gen), deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' The reset/reuse expansion translates too: `isShared` as the object's exclusivity, join points as closures applied by `jmp`, `set`/`setTag` through an in-place update of an exclusive constructor (a copy of a shared one), `reset`/`reuse` as a fresh allocation.'''
+replace = ""
+why = "IR translation of derived instances (lean-abi-gen), deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''Every other derived instance is written from its IR too: a parametric one over its parameters' instances, an enumeration's `DecidableEq` and the `T.ofNat` its handler writes, and their `_redArg`, lambda and specialization forms; a derived instance is'''
+replace = '''A derived instance is'''
+why = "IR translation of derived instances (lean-abi-gen), deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' There an auxiliary declaration that does not inline (a recursive one) is called through its C symbol, a runtime primitive compiled code reaches only through `lean.h` (`Nat.decEq`, `String.decEq`, `mixHash`, `Array.size`, `getObjTagNat`, ...) has its Rust form, an update of a value a join point captured updates its own copy, and a reused cell's scalar writes start past its own object fields; a cell several types' constructors of that tag could be reused for keeps its own layout, checked against theirs. `declare_config_elab`'s `EvalExpr`/`EvalTerm` methods in a crate without slean-elab's config engine are written the same way.'''
+replace = ""
+why = "IR translation of derived instances (lean-abi-gen), deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' Each crate's derived functions are written one file per Lean module, `src/gen/derived/<module>.rs`, under a `mod.rs` that declares and re-exports them (the `derived::f` paths are unchanged) and holds the crate-level statics: an edit to one module's instances recompiles that file alone.'''
+replace = ""
+why = "src/gen/derived/ is deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' `counted_reads_and_rollback_match_the_copies_they_replace` (lean-abi-gen);'''
+replace = ''' `an_enumeration_s_instances_export_as_abi_gen_wrote_them`, `overrides_and_parametric_types` (lean-export-abi: the functions #[derive(Lean..)] writes for a type, generic over the porting crate's runtime);'''
+why = "lean-abi-gen's tests go with it; the derive's own tests instead"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' `a_dropped_entrys_function_is_removed` (xtask); `an_auxiliary_entry_names_its_declaration_s_module` (xtask); `derived_code_is_written_one_file_per_module` (xtask); lean-abi-gen `a_failed_closed_term_keeps_the_callees_recorded_before_it`; lean-abi-gen `ports_ir_suffix`; `fr17_hand_ported_derived_instances_are_refused` (with positive controls); lean-abi-gen `closure_returning_an_error_of_a_closed_term`, `closure_building_a_structure_with_a_scalar` and `closure_with_a_call_is_refused` (a closure default's lambdas from their IR, the closed terms they read built from theirs, a body with a call refused); `parametric_instance_with_a_closure_field` (an erased parameter dropped, a nullary auxiliary declaration built once, a closure over a lambda's boxed version);'''
+replace = ""
+why = "tests of lean-abi-gen and xtask abi-gen, deleted with them"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' `eliminator_cases_on_the_tag` (a case on the tag, a scalar field boxed, the callee renamed apart);'''
+replace = ""
+why = "a lean-abi-gen test"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' `closure_calling_a_compiled_function` (a borrowed, an owned and an erased argument); `join_points_and_the_reuse_expansion` (a join point closure, the exclusive branch's in-place update, the shared branch's fresh constructor);'''
+replace = ""
+why = "lean-abi-gen tests"
+
+[[spec.edit]]
+id = "002 FR17"
+find = ''' `xtask abi-gen --safe` (gen-check);'''
+replace = ""
+why = "abi-gen and gen-check are deleted"
+
+[[spec.edit]]
+id = "002 FR17"
+find = '''tests/lean/elab/derived_*.lean against the reference'''
+replace = '''`oracle slean-tests` on tests/lean/elab/derived_*.lean against the reference'''
+why = "name the corpus that runs those files"
+
+[[spec.edit]]
+id = "002 FR18"
+find = '''MUST be exported by a Rust derive macro (`#[derive(LeanInductive)]`) attached to the type's Rust definition:'''
+replace = '''MUST be exported by the derive macros on the type's `#[lean_enum]` definition in lean-types (`#[derive(Lean..)]`, unless `#[lean(skip(Elim))]` leaves them to another crate):'''
+why = "there is no #[derive(LeanInductive)]; lean-export-abi's derived list writes the eliminators"
+
+[[spec.edit]]
+id = "002 FR18"
+find = '''their export wrappers take the ABI (erased and borrowed parameters) from the IR signature, like every port's glue (FR2).'''
+replace = '''their exports take the IR signature's ABI (erased and borrowed parameters), which `xtask abi-verify` checks (FR2).'''
+why = "the generated glue is deleted"
+
+[[spec.edit]]
+id = "002 FR18"
+find = '''`review: ctorElim/elim exports come from #[derive(LeanInductive)], none hand-ported`; the derive's tests applying each export to sample constructors against compiled Lean;'''
+replace = '''`review: ctorElim/elim exports come from the derive macros on #[lean_enum] definitions, none hand-ported`; `an_inductive_s_eliminators_apply_the_continuation_to_its_fields` (lean-export-abi);'''
+why = "name the derive's test"
+
+[[spec.edit]]
+id = "002 FR19"
+find = '''xtask `builtin_registrations_are_read_from_init_entry_names`, `fr19_attributes_print_what_the_entries_register`'''
+replace = '''xtask `fr19_attributes_print_what_the_entries_register`'''
+why = "a test of xtask abi_gen.rs, deleted with abi-gen"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''(slean-elab's `config_eval::engine`)'''
+replace = '''(slean-lean's `config_eval::engine`)'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''lean-abi-gen's derive_attrs attaches the derive to the `S` of every'''
+replace = '''the derive is attached to the view of the `S` of every'''
+why = "lean-abi-gen's derive_attrs is deleted"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''and marks `config_unsupported` a type Lean's deriving handler rejects.'''
+replace = '''and `config_unsupported` marks a type Lean's deriving handler rejects.'''
+why = "follows the edit above"
+
+[[spec.edit]]
+id = "002 FR20"
+find = ''' A structure with a field type the implementation does not cover (an instance written by hand outside Instances.lean) keeps its compiled elaborator until the implementation covers it.'''
+replace = ""
+why = "no compiled elaborator is linked (FR28)"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''`oracle lean-tests` | review, integration; `oracle slean-tests` (tests/lean/elab/simp_config_elab.lean'''
+replace = '''`oracle lean-tests`; `oracle slean-tests` (tests/lean/elab/simp_config_elab.lean'''
+why = "the row had a stray Level column in the middle"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''elabBVDecideConfig in slean-sym through slean-core's hook to the engine'''
+replace = '''elabBVDecideConfig through the engine'''
+why = "Phase-1 crate names"
+
+[[spec.edit]]
+id = "002 FR20"
+find = '''`cargo xtask tactic-selftest` (crates/slean-tactic/tests/lean/bv_decide_config_switch.lean: the engine registered at start-up) |'''
+replace = '''`xtask tactic-selftest` (crates/slean-lean/tests/tactic/lean/bv_decide_config_switch.lean: the engine registered at start-up) | review, integration |'''
+why = "an entry spec-check resolves; slean-tactic is slean-lean; SLEAN_RUST is gone"
+
+[[spec.edit]]
+id = "002 FR21"
+find = '''(Init's, Std's and Lake's compiled modules, and code Lean's compiler builds from user files)'''
+replace = '''(code Lean's compiler builds from user files: just-in-time and ahead-of-time code, plugins)'''
+why = "Init's, Std's and Lake's compiled modules are not linked (FR28, FR29)"
+
+[[spec.edit]]
+id = "002 FR22"
+find = '''**FR22 — Originals resolve without `dlsym`.**'''
+replace = '''**FR22 — slean's own symbols resolve without `dlsym`.**'''
+why = "no original is linked (FR28); the lookup serves slean's own symbols"
+
+[[spec.edit]]
+id = "002 FR22"
+find = '''The compiled originals a port resolves by name at run time (`slean_lean_<symbol>`: `original_global`, `set_original_global`, `original_addr`, `original`, `resolve`) MUST be found'''
+replace = '''The symbols slean resolves by name in its own object at run time (an import image's code and data, spec 011; the builtin registry's parser globals, FR19; the interpreter's natives, spec 015 FR34) MUST be found'''
+why = "no original is linked (FR28)"
+
+[[spec.edit]]
+id = "002 FR22"
+find = ''', and, for the names `resolve` takes, when the table lacks the name; an original (`slean_lean_<symbol>`) the table lacks is not asked of `dlsym` again, since it can only be that object's own symbol (the all-Rust binary has none of Lean's: nearly all of a process's ~17,000 lookups miss); the lookup lives in lean-obj behind a safe API (`lean_obj::dynsym`); each lookup is still logged under `SLEAN_LOG=originals` (spec 040 FR27).'''
+replace = '''; the lookup lives in lean-obj behind a safe API (`lean_obj::dynsym`).'''
+why = "the originals' lookups go with the generated glue"
+
+[[spec.edit]]
+id = "002 FR22"
+find = '''whose swapped Init modules find their originals in the library, not in the program)'''
+replace = '''which finds its own symbols in the library, not in the program)'''
+why = "no module is swapped"
+
+[[spec.edit]]
+id = "002 FR24"
+find = '''named in ports.txt by the compiled initFn's hygienic name'''
+replace = '''exported (`#[lean_export]`) under the compiled initFn's hygienic name'''
+why = "ports.txt is deleted"
+
+[[spec.edit]]
+id = "002 FR24"
+find = '''Options go through slean-data's typed'''
+replace = '''Options go through slean-lean's typed'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "002 FR24"
+find = '''Trace-class blocks go through slean-core's `rt::trace::register_trace_classes`. A ported initFn stays pending until its module's init! gate (spec 004 FR3).'''
+replace = '''Trace-class blocks go through slean-lean's `rt::trace::register_trace_classes`.'''
+why = "Phase-1 crate name; no port is pending behind an init! gate in the all-Rust binary"
+
+[[spec.edit]]
+id = "002 FR24"
+find = '''`xtask abi-gen --exports` (each ports.txt name resolves to a compiled initFn)'''
+replace = '''`xtask abi-verify` (each exported initFn's name is a compiled initFn's)'''
+why = "abi-gen and ports.txt are deleted"
+
+[[spec.edit]]
+id = "002 FR28"
+find = '''`cargo xtask slean` (and `cargo xtask stdlib`) MUST link'''
+replace = '''`cargo xtask slean` MUST link'''
+why = "there is no xtask stdlib"
+
+[[spec.edit]]
+id = "002 FR29"
+find = '''`init_and_std_modules_forward_to_their_originals`, `lean_calls_name_the_symbols_rust_calls` (xtask abi_gen); '''
+replace = ""
+why = "tests of xtask abi_gen.rs, deleted with abi-gen"
+
+[[spec.edit]]
+id = "002 FR29"
+find = '''review: slean-init's ports swap their modules through `xtask slean` (its stdlib step) like a Lean module's; `oracle lean-tests --landing-gate` (0 failures, spec 004 FR2) on that build;'''
+replace = '''`oracle lean-tests --landing-gate` (0 failures, spec 004 FR2) on the default build;'''
+why = "no module is swapped"
+
+[[spec.edit]]
+id = "002 FR29"
+find = '''; `empty_init_modules_are_flattened_in_order` (xtask)'''
+replace = ""
+why = "a test of xtask abi_gen.rs, deleted with abi-gen"
+
+[[spec.edit]]
+id = "002 FR32"
+find = '''**FR32 — Single `crates/slean-lean` port crate mirroring upstream `src/Lean/` (DEC-17; Delete-to-Close).** *(review)* All 20 `Lean.*` port crates (`slean-core`, `slean-env`, `slean-data`, `slean-parser`, `slean-grammar`, `slean-pp`, `slean-meta`, `slean-meta-match`, `slean-simp`, `slean-tactic`, `slean-tactic-meta`, `slean-tactic-do`, `slean-grind`, `slean-sym`, `slean-elab`, `slean-elab-decl`, `slean-doc`, `slean-server`, `slean-compiler`, `slean-compiler-ir`) MUST be consolidated into ONE `crates/slean-lean` crate with submodules matching upstream `src/Lean/`, keeping version-independent engine crates (`slean-rt-core`, `slean-term`, `slean-kernel`, `slean-olean`, `slean-db`, `slean-image`, `slean-sat`, `slean-omega`, `slean-ir`), `slean-init`, and `slean-lake` separate (spec 036 FR3). Every cross-module call inside `slean-lean` MUST be a direct Rust call (`crate::...`) rather than an indirect `lean-calls` C-ABI hop. Once consolidated and rewritten mechanically, the 20 absorbed crates, `crates/lean-calls`, all `direct-calls.txt` files, `crates/lean-abi-gen/calls*.txt`, and `abi-gen --calls` MUST be deleted cleanly (spec 006 FR11).'''
+replace = '''**FR32 — One crate for Lean's port (DEC-17).** *(review)* Lean's `src/Lean/` MUST be ported as one crate, `slean-lean` (`ports/slean-lean`), whose modules mirror upstream `src/Lean/` (FR1), beside the engine crates and the other port crates (FR33). Every call between its modules MUST be a direct Rust call (`crate::...`), never a C-ABI hop.'''
+why = "the consolidation is done; the 20 Phase-1 crates, lean-calls and direct-calls.txt are gone"
+
+[[spec.edit]]
+id = "002 FR32"
+find = '''`review: all 20 Lean port crates consolidated into crates/slean-lean with zero lean-calls crate and zero direct-calls.txt files`; `oracle lean-tests`'''
+replace = '''`review: Lean's port is one crate whose modules mirror src/Lean/ and call each other directly`; `oracle lean-tests`'''
+why = "current state"
+
+[[spec.edit]]
+id = "002 DEC-9"
+find = '''Other optimization opportunities remain in perf/OPPORTUNITIES.md for after the all-Rust finish line (DEC-3).'''
+replace = '''Other optimization opportunities remain in perf/OPPORTUNITIES.md for after the all-Rust finish line.'''
+why = "DEC-3 is dropped"
+
+[[spec.edit]]
+id = "002 DEC-12"
+find = '''attached by derive_attrs to the structures of the `EvalConfigItem` constants and their field types, emitting the static descriptor the engine reads; until it lands only Init's structures (`Try.Config`, `DecideConfig`) use the engine'''
+replace = '''attached to the views of the structures of the `EvalConfigItem` constants and their field types, emitting the static descriptor the engine reads'''
+why = "lean-abi-gen's derive_attrs is deleted; the derive has landed"
+
+[[spec.edit]]
+id = "002 DEC-14"
+find = '''Their declarations stay Lean, as DEC-5 says: proofs and Mathlib refer to them by name, so `Init`'s and `Std`'s sources are still elaborated (later by slean itself, from Lean's release sources fetched by version, not checked in)'''
+replace = '''Their declarations stay Lean: proofs and Mathlib refer to them by name, so `Init`'s and `Std`'s sources are still elaborated (by slean itself, from Lean's sources vendored in `stdlib/`, spec 036 FR7)'''
+why = "DEC-5 is dropped; the default version's sources are vendored"
+
+[[spec.edit]]
+id = "002 DEC-17"
+find = '''dependency cycles (`slean-sym ↔ slean-elab`, `slean-core ↔ slean-env`, `slean-parser ↔ slean-grammar`, etc.)'''
+replace = '''dependency cycles'''
+why = "Phase-1 crate names"
+
+# ---- added: the crate layout (FR33: the first add after FR32) ----
+
+[[spec.add]]
+title = "Crate layout"
+text = "The workspace's crates MUST live in `engines/` (version-independent: propagated verbatim across `lean-<minor>` branches by `xtask sync-engines`, spec 036 FR8) and `ports/` (edited on each `lean-<minor>` branch for its Lean version: `lean-types`, `slean-init`, `slean-leanobj`, `slean-lean`, `slean-lake`, `slean-frontend`). Every crate MUST have one class (engine, port or tool, as `xtask sync-engines` lists them: a crate edited per Lean version never shares a crate with one propagated verbatim), proc-macro code MUST share a crate only with proc-macro code, and the crates' dependency graph MUST be acyclic."
+verification = "`every_workspace_crate_is_classified` (every workspace crate is an engine, port or tool crate); `xtask sync-engines`"
+level = "unit"

@@ -49,7 +49,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         features.push(None);
     }
     let root = repo_root();
-    let src = root.join("crates").join(&krate).join("src");
+    let src = crate::util::crate_dir(&root, &krate).join("src");
     if !src.is_dir() {
         return Err(format!("dead-code: {} is not a directory", src.display()));
     }

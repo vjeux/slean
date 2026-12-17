@@ -1,0 +1,31 @@
+# Spec 015 kept as it is (Draft): Phase-1 crate names and the cold tail refreshed.
+
+[spec]
+number = 15
+slug = "interpreter-jit-aot"
+sources = [15]
+renumber = false
+
+[[spec.edit]]
+id = "015 FR3"
+find = '''`cargo xtask core-selftest`, `abi-selftest` and `tactic-selftest`'''
+replace = '''`xtask core-selftest`, `xtask abi-selftest` and `xtask tactic-selftest`'''
+why = "Verification entries spec-check resolves"
+
+[[spec.edit]]
+id = "015 FR21"
+find = '''slean's `lake` and `slean-build` MAY run the library natively'''
+replace = '''slean's `lake` MAY run the library natively'''
+why = "slean-build is deleted (spec 031 FR84)"
+
+[[spec.edit]]
+id = "015 FR25"
+find = '''the landing gate on a `--cold-tail` toolchain compiled with'''
+replace = '''the landing gate on a toolchain compiled with'''
+why = "there is no cold-tail toolchain (spec 002 FR30)"
+
+[[spec.edit]]
+id = "015 FR31"
+find = '''which slean-compiler-ir's `init_attr::ensure_interpreter_ready` calls after a restore'''
+replace = '''which slean-lean's `init_attr::ensure_interpreter_ready` calls after a restore'''
+why = "Phase-1 crate name (the compiler IR port is slean-lean's compiler_ir)"

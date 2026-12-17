@@ -1,0 +1,104 @@
+consolidate crates: 53 workspace crates (xtask included) → 32 crates (3 deleted first)
+
+| crate | class | dir | root | merged members (module) | Rust lines |
+|---|---|---|---|---|---|
+| slean-rt | engine | engines/slean-rt | slean-rt | slean-leanobj (leanobj), slean-panic (panic), slean-rt-core (rt_core), slean-rt-static (rt_static), slean-rt-std (rt_std) | 41195 |
+| slean-rt-macros | engine | engines/slean-rt-macros | slean-rt-macros | – | 168 |
+| lean-obj | engine | engines/lean-obj | lean-obj | lean-containers (containers), lean-export-abi (export_abi), lean-layout (layout) | 15712 |
+| lean-obj-macros | engine | engines/lean-obj-macros | lean-obj-macros | lean-derive (derive) | 8522 |
+| slean-driver | engine | engines/slean-driver | slean-driver | slean-frontend (frontend), slean-leanc (leanc), slean-leanchecker (leanchecker), slean-leanexport (leanexport), slean-leanir (leanir), slean-snapshot-client (snapshot_client) | 17946 |
+| slean-cli | engine | engines/slean-cli | slean-cli | – | 36 |
+| slean-install | tool | engines/slean-install | slean-install | – | 548 |
+| slean-olean | engine | engines/slean-olean | slean-olean | slean-hash (hash), slean-olean-abi (olean_abi) | 16005 |
+| slean-db | engine | engines/slean-db | slean-db | – | 13887 |
+| slean-image | engine | engines/slean-image | slean-image | – | 8634 |
+| slean-leantar | engine | engines/slean-leantar | slean-leantar | – | 3794 |
+| slean-cdn | engine | engines/slean-cdn | slean-cdn | – | 2016 |
+| slean-ndjson | engine | engines/slean-ndjson | slean-ndjson | – | 6119 |
+| slean-record | engine | engines/slean-record | slean-record | – | 2353 |
+| slean-config | engine | engines/slean-config | slean-config | – | 1588 |
+| slean-version | engine | engines/slean-version | slean-version | – | 604 |
+| slean-term | engine | engines/slean-term | slean-term | – | 8854 |
+| slean-kernel | engine | engines/slean-kernel | slean-kernel | – | 19207 |
+| slean-kernel-lean | engine | engines/slean-kernel-lean | slean-kernel-lean | – | 8899 |
+| slean-kcheck | engine | engines/slean-kcheck | slean-kcheck | – | 1664 |
+| slean-ir | engine | engines/slean-ir | slean-ir | – | 20974 |
+| slean-omega | engine | engines/slean-omega | slean-omega | – | 1062 |
+| slean-sat | engine | engines/slean-sat | slean-sat | – | 5111 |
+| slean-cadical | engine | engines/slean-cadical | slean-cadical | – | 1674 |
+| slean-sat-lean | engine | engines/slean-sat-lean | slean-sat-lean | – | 582 |
+| slean-oracle | tool | engines/slean-oracle | slean-oracle | – | 16309 |
+| slean-fuzz | tool | engines/slean-fuzz | slean-fuzz | – | 911 |
+| slean-coverage | engine | engines/slean-coverage | slean-coverage | – | 153 |
+| slean-init | port | ports/slean-init | slean-init | – | 70951 |
+| slean-lean | port | ports/slean-lean | slean-lean | – | 1080239 |
+| slean-lake | port | ports/slean-lake | slean-lake | – | 121649 |
+| lean-types | port | ports/lean-types | lean-types | – | 69444 |
+
+collapsed graph: NOT acyclic
+
+path rewrites (17 rules):
+  slean_leanobj:: → slean_rt::leanobj::  (805 sites in 254 files)
+  slean_panic:: → slean_rt::panic::  (11 sites in 8 files)
+  slean_rt_core:: → slean_rt::rt_core::  (61 sites in 27 files)
+  slean_rt_static:: → slean_rt::rt_static::  (0 sites in 0 files)
+  slean_rt_std:: → slean_rt::rt_std::  (120 sites in 65 files)
+  lean_containers:: → lean_obj::containers::  (2070 sites in 646 files)
+  lean_export_abi:: → lean_obj::export_abi::  (30 sites in 6 files)
+  lean_layout:: → lean_obj::layout::  (22 sites in 4 files)
+  lean_derive:: → lean_obj_macros::  (1840 sites in 396 files)
+  slean_frontend:: → slean_driver::frontend::  (19 sites in 6 files)
+  slean_leanc:: → slean_driver::leanc::  (5 sites in 4 files)
+  slean_leanchecker:: → slean_driver::leanchecker::  (3 sites in 2 files)
+  slean_leanexport:: → slean_driver::leanexport::  (8 sites in 6 files)
+  slean_leanir:: → slean_driver::leanir::  (1 sites in 1 files)
+  slean_snapshot_client:: → slean_driver::snapshot_client::  (7 sites in 4 files)
+  slean_hash:: → slean_olean::hash::  (52 sites in 31 files)
+  slean_olean_abi:: → slean_olean::olean_abi::  (111 sites in 20 files)
+
+manual steps:
+  - `lean-obj-macros`: `lean-derive`'s `#[proc_macro*]` entry points move into the root `lib.rs` (a proc-macro crate exports from its root only), as wrappers of its module
+  - `slean-driver`: build scripts of `slean-driver`, `slean-frontend`, `slean-leanexport`, `slean-leanir` to merge into one
+  - `slean-driver`: `slean-leanc`'s binaries ["leanc"] become `[[bin]]` targets of `slean-driver`
+
+notes:
+  - `lean-types` depends on `lean-glue`, which is deleted first: that edge must be gone by then
+  - `slean-driver` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-driver`: feature `asan` = {"memcheck", "slean-lake/asan", "slean-rt/asan"} (from slean-driver, slean-leanchecker, slean-leanexport, slean-leanir)
+  - `slean-driver`: feature `coverage` = {"dep:slean-coverage", "slean-lake/coverage"} (from slean-driver, slean-leanchecker, slean-leanexport, slean-leanir)
+  - `slean-driver`: feature `memcheck` = {"slean-ir/memcheck", "slean-lake/memcheck", "slean-rt/memcheck", "slean-runtime"} (from slean-driver, slean-leanchecker, slean-leanexport, slean-leanir)
+  - `slean-driver`: feature `slean-runtime` = {"slean-lake/slean-runtime", "slean-rt/lean-lib"} (from slean-driver, slean-frontend, slean-leanchecker, slean-leanexport, slean-leanir)
+  - `slean-frontend` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-init` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-ir` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lake` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lean` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-lean` depends on `lean-glue`, which is deleted first: that edge must be gone by then
+  - `slean-leanchecker` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanexport` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanir` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-leanobj` depends on `lean-calls`, which is deleted first: that edge must be gone by then
+  - `slean-rt`: feature `abi` = {} (from slean-rt, slean-rt-core, slean-rt-static, slean-rt-std)
+  - `slean-rt`: feature `asan` = {"memcheck"} (from slean-rt, slean-rt-core, slean-rt-static)
+  - `slean-rt`: feature `lean-lib` = {"abi"} (from slean-rt, slean-rt-core, slean-rt-static)
+  - `slean-rt`: feature `lean_4_33` = {"slean-version/lean_4_33"} (from slean-rt, slean-rt-core, slean-rt-std)
+  - `slean-rt`: feature `lean_4_34` = {"slean-version/lean_4_34"} (from slean-rt, slean-rt-core, slean-rt-std)
+  - `slean-rt`: feature `lean_4_35` = {"slean-version/lean_4_35"} (from slean-rt, slean-rt-core, slean-rt-std)
+  - `slean-rt`: feature `lean_4_36` = {"slean-version/lean_4_36"} (from slean-rt, slean-rt-core, slean-rt-std)
+  - `slean-rt`: feature `lean_4_37` = {"slean-version/lean_4_37"} (from slean-rt, slean-rt-core, slean-rt-std)
+  - `slean-rt`: feature `memcheck` = {"abi"} (from slean-rt, slean-rt-core, slean-rt-static)
+  - `xtask` depends on `lean-abi-gen`, which is deleted first: that edge must be gone by then
+
+errors:
+  - `slean-driver` (engine) takes `slean-frontend`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-driver` (engine) takes `slean-leanchecker`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-driver` (engine) takes `slean-leanexport`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-driver` (engine) takes `slean-leanir`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-kernel-lean` (engine) takes `slean-kernel-lean`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-olean` (engine) takes `slean-olean-abi`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-rt` (engine) takes `slean-leanobj`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - `slean-rt`: `slean-rt-static` is a staticlib crate; merging it changes what it links
+  - `slean-sat-lean` (engine) takes `slean-sat-lean`, a port crate (sync-engines, spec 036 FR8): a crate is either propagated verbatim across lean-<minor> branches or edited on each
+  - cycle between `lean-obj`, `lean-obj-macros`, `lean-types`, `slean-cadical`, `slean-db`, `slean-init`, `slean-kernel`, `slean-kernel-lean`, `slean-lean`, `slean-ndjson`, `slean-olean`, `slean-omega`, `slean-record`, `slean-rt`, `slean-sat-lean`, `slean-term`: lean-obj → lean-obj-macros, lean-derive → lean-export-abi
+  - cycle between `slean-driver`, `slean-lake`: slean-driver → slean-lake, slean-lake → slean-leanexport
+error: the plan has 11 error(s)

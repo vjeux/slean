@@ -976,7 +976,7 @@ pub fn with_direct_calls(
     root: &Path,
     out_crate: &str,
 ) -> BTreeMap<String, Callee> {
-    let deps = std::fs::read_to_string(root.join("crates").join(out_crate).join("Cargo.toml"))
+    let deps = std::fs::read_to_string(crate::util::crate_dir(&root, out_crate).join("Cargo.toml"))
         .map(|t| crate::direct_calls::workspace_deps(&t))
         .unwrap_or_default();
     let own = out_crate.replace('-', "_");
@@ -1053,7 +1053,7 @@ pub fn out_crate(out: Option<&Path>) -> String {
             .components()
             .map(|c| c.as_os_str().to_string_lossy().to_string());
         while let Some(c) = it.next() {
-            if c == "crates" {
+            if c == "crates" || c == "engines" || c == "ports" {
                 return it.next();
             }
         }

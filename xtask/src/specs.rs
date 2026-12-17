@@ -12,7 +12,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  spec-check [--json]
+pub const USAGE: &str = "  spec-check [--json] [--root DIR]
       Check specs/ as specs/README.md says (\"The check\"): directories, headers, statuses (Draft
       or Active), requirement and decision numbers unique within a spec, Active specs'
       Verification entries resolving to Rust tests or doctests, xtask subcommands, oracle corpora
@@ -464,7 +464,7 @@ impl Resolver {
 /// The Rust sources of the repository (crates/ and xtask/, no build output).
 fn rust_files(root: &Path) -> Vec<PathBuf> {
     let mut files = vec![];
-    for d in ["crates", "xtask"] {
+    for d in ["crates", "engines", "ports", "xtask"] {
         walk(&root.join(d), &mut files);
     }
     files.retain(|p| {
@@ -753,9 +753,13 @@ fn read_specs(root: &Path, errors: &mut Vec<String>) -> Vec<Spec> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &[])?;
-    args.check(&["json"])?;
-    let root = repo_root();
+    let args = Args::parse(args, &["root"])?;
+    args.check(&["json", "root"])?;
+    // `--root`: another checkout of the repository (the consolidation's trial tree).
+    let root = args
+        .value("root")
+        .map(PathBuf::from)
+        .unwrap_or_else(repo_root);
     let mut errors = vec![];
     let specs = read_specs(&root, &mut errors);
     // What entries resolve to.

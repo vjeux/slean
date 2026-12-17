@@ -360,7 +360,7 @@ pub fn check(root: &Path) -> Result<(), String> {
 /// Every `.rs` file under `root/crates`, sorted.
 fn rust_files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = crate::util::crate_roots(&root);
     while let Some(d) = stack.pop() {
         let Ok(rd) = std::fs::read_dir(&d) else {
             continue;
@@ -417,8 +417,7 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
-        let krate = rel
-            .strip_prefix("crates/")
+        let krate = crate::util::strip_crate_root(&rel)
             .and_then(|r| r.split('/').next())
             .unwrap_or("")
             .to_string();
@@ -1355,7 +1354,7 @@ fn crate_of(root: &Path, path: &Path) -> String {
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/");
-    rel.strip_prefix("crates/")
+    crate::util::strip_crate_root(&rel)
         .and_then(|r| r.split('/').next())
         .unwrap_or("")
         .to_string()
@@ -1756,7 +1755,7 @@ pub const KIND_MUTUAL: &str = "mutual: Rust recursion through the C symbol";
 /// the export! port blocks.
 fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)> {
     let mut out = std::collections::BTreeMap::new();
-    let Ok(rd) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(rd) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for e in rd.flatten() {
@@ -1953,7 +1952,7 @@ fn fn_body<'a>(code: &'a str, name: &str) -> Option<(usize, &'a str)> {
 
 /// The source file of a crate-relative module path's items.
 fn module_file(root: &Path, krate: &str, segs: &[&str]) -> Option<PathBuf> {
-    let src = root.join("crates").join(krate).join("src");
+    let src = crate::util::crate_dir(&root, krate).join("src");
     if segs.is_empty() {
         return Some(src.join("lib.rs")).filter(|p| p.is_file());
     }

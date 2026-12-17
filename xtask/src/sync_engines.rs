@@ -137,7 +137,7 @@ pub fn classify_paths<S: AsRef<str>>(paths: &[S]) -> Result<CommitKind, String> 
             });
             continue;
         }
-        let Some(rest) = p.strip_prefix("crates/") else {
+        let Some(rest) = crate::util::strip_crate_root(&p) else {
             continue;
         };
         let Some((krate, _)) = rest.split_once('/') else {
@@ -351,7 +351,7 @@ mod tests {
     /// PORT_CRATES, or TOOL_CRATES so no crate is ever silently missed or double-classified.
     #[test]
     fn every_workspace_crate_is_classified() {
-        let root = crate::util::repo_root().join("crates");
+        let root = crate::util::repo_root();
         let mut seen = BTreeSet::new();
         for group in [ENGINE_CRATES, PORT_CRATES, TOOL_CRATES] {
             for &c in group {
@@ -362,7 +362,7 @@ mod tests {
             }
         }
         let mut missing = Vec::new();
-        for entry in std::fs::read_dir(&root).expect("crates dir") {
+        for entry in crate::util::read_crate_dirs(&root).expect("crates dir") {
             let entry = entry.expect("entry");
             if !entry.path().join("Cargo.toml").is_file() {
                 continue;
@@ -546,7 +546,7 @@ mod tests {
             .parent()
             .expect("workspace root");
         for krate in PORT_CRATES {
-            let dir = root.join("crates").join(krate);
+            let dir = crate::util::crate_dir(&root, krate);
             assert!(
                 !dir.join("ports-compat.txt").exists(),
                 "crates/{krate}/ports-compat.txt must be deleted (spec 036 FR9)"

@@ -11,6 +11,7 @@ mod catch_check;
 mod cdn;
 mod ci_watch;
 mod compiler_diff;
+mod consolidate;
 mod core_modules;
 mod core_selftest;
 mod corpus;
@@ -112,6 +113,7 @@ fn usage() -> String {
         EXTERNS_USAGE,
         oracle::USAGE,
         corpus::USAGE,
+        consolidate::USAGE,
         perf::USAGE,
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
@@ -205,6 +207,7 @@ fn main() {
         Some("externs") => externs::run(args),
         Some("oracle") => oracle::run(args),
         Some("corpus") => corpus::run(args),
+        Some("consolidate") => consolidate::run(args),
         Some("perf") => perf::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),

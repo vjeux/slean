@@ -1,0 +1,87 @@
+# Spec 036 kept as it is (Draft): Phase-1 crate names, the deleted generator (abi-gen) and the
+# deleted generated crates (lean-glue, lean-calls) refreshed; the engine/port split named by the
+# engines/ and ports/ directories (spec 002's crate layout).
+
+[spec]
+number = 36
+slug = "multi-version-compat"
+sources = [36]
+renumber = false
+
+[[spec.edit]]
+id = "036 intent"
+find = ''', native Lake `slean-build`,'''
+replace = ''','''
+why = "slean-build is deleted; Lake is a port crate (ports/slean-lake)"
+
+[[spec.edit]]
+id = "036 intent"
+find = '''every branch's version-pinned Lean port crates (`slean-elab`, `slean-meta`, `slean-tactic`, `slean-grind`, `slean-sym`, `slean-simp`, `slean-parser`, `slean-pp`, `slean-init`, `lean-types`)'''
+replace = '''every branch's version-pinned Lean port crates (the crates under `ports/`: `lean-types`, `slean-init`, `slean-lean`, `slean-lake`, `slean-frontend`)'''
+why = "Phase-1 crate names"
+
+[[spec.edit]]
+id = "036 terms"
+find = '''(`slean-rt-core`, `slean-rt-std`, `slean-term`, `slean-kernel`, `slean-olean`, `slean-db`, `slean-image`, `slean-cdn`, `slean-ndjson`, `slean-sat`, `slean-cadical`, `slean-omega`, `slean-ir`, `slean-build`, and native-arena Meta core)'''
+replace = '''(the crates under `engines/`, and native-arena Meta core)'''
+why = "slean-build is deleted; the collapse merges several of the listed crates"
+
+[[spec.edit]]
+id = "036 terms"
+find = '''Lean-version-pinned crates mirroring a specific Lean release's elaborator, tactics, parser, pretty-printer, stdlib (`slean-init`), and generated type views (`lean-types`, `lean-glue`, `lean-calls`).'''
+replace = '''Lean-version-pinned crates mirroring a specific Lean release's elaborator, tactics, parser, pretty-printer, Lake, stdlib (`slean-init`) and type views (`lean-types`): the crates under `ports/`.'''
+why = "lean-glue and lean-calls are deleted; the views are no longer generated"
+
+[[spec.edit]]
+id = "036 FR2"
+find = '''**FR2 — Version-parameterized generation, drift detection, and builds.** `cargo xtask abi-gen`, `cargo xtask port-drift`, and `cargo xtask slean` MUST support'''
+replace = '''**FR2 — Version-parameterized drift detection and builds.** `cargo xtask port-drift` and `cargo xtask slean` MUST support'''
+why = "abi-gen is deleted"
+
+[[spec.edit]]
+id = "036 FR2"
+find = ''' and regenerates `lean-types`/`lean-glue`/`lean-calls` cleanly in place for that branch's Lean version.'''
+replace = ''' for that branch's Lean version.'''
+why = "nothing is generated: lean-glue and lean-calls are deleted, lean-types' views are written as #[lean_struct]/#[lean_enum]"
+
+[[spec.edit]]
+id = "036 FR2"
+find = '''`xtask abi-gen`; `type_db_and_calls_load_from_slean_store_without_oleans`; '''
+replace = '''`xtask port-drift`; '''
+why = "abi-gen and its tests are deleted"
+
+[[spec.edit]]
+id = "036 FR3"
+find = '''(`slean-cli`, `slean-driver`, `slean-db`, `slean-image`, `slean-cdn`, `slean-term`, `slean-kernel`, `slean-olean`, `slean-ndjson`, `slean-ir`, `slean-sat`, `slean-cadical`, `slean-omega`, `slean-rt-core`, `slean-rt-std`, and native-arena Meta core)'''
+replace = '''(the crates under `engines/`, and native-arena Meta core)'''
+why = "the collapse merges several of the listed crates; the split is the directory"
+
+[[spec.edit]]
+id = "036 FR4"
+find = '''`slean-meta-bridge`, '''
+replace = ""
+why = "no such crate"
+
+[[spec.edit]]
+id = "036 FR4"
+find = '''`init_aliases_link_as_each_linker_reads_them`; '''
+replace = ""
+why = "no such test"
+
+[[spec.edit]]
+id = "036 FR4"
+find = '''`EnvExtension.logWrites`, a v4.36 field'''
+replace = '''EnvExtension.logWrites, a v4.36 field'''
+why = "a field, not a Verification entry"
+
+[[spec.edit]]
+id = "036 FR9"
+find = '''`crates/lean-calls/compat/`, `crates/lean-glue/src/compat_*.rs`, '''
+replace = ""
+why = "lean-calls and lean-glue are deleted"
+
+[[spec.edit]]
+id = "036 DEC-1"
+find = ''', native Lake `slean-build`,'''
+replace = ''','''
+why = "slean-build is deleted; Lake is a port crate"

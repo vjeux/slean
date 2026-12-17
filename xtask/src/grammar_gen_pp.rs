@@ -850,10 +850,7 @@ macro_rules! pp_strs {
 /// parenthesizers run as their closures).
 pub fn with_direct_module(text: String, out_crate: &str) -> String {
     let deps = std::fs::read_to_string(
-        crate::util::repo_root()
-            .join("crates")
-            .join(out_crate)
-            .join("Cargo.toml"),
+        crate::util::crate_dir(&crate::util::repo_root(), out_crate).join("Cargo.toml"),
     )
     .map(|t| crate::direct_calls::workspace_deps(&t))
     .unwrap_or_default();

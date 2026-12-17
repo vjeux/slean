@@ -133,7 +133,12 @@ fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
 /// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
-    git(root, &["clean", "-fdq", "--", "crates", "xtask", "specs"])?;
+    git(
+        root,
+        &[
+            "clean", "-fdq", "--", "crates", "engines", "ports", "xtask", "specs",
+        ],
+    )?;
     let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
     if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
         return Ok(false);

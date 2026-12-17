@@ -52,7 +52,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
     };
     // spec 016 FR67: a crate's port list is in its sources (its attributes and lean_ports! table);
     // a `derived ::module` line's entries are in that module's file (spec 016 FR69).
-    let mut attributed: Vec<String> = std::fs::read_dir(root.join("crates"))
+    let mut attributed: Vec<String> = crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -153,7 +153,7 @@ pub fn grammar_outputs(root: &Path) -> Vec<(String, String, String)> {
         }
     }
     let mut files = Vec::new();
-    for c in std::fs::read_dir(root.join("crates"))
+    for c in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -449,14 +449,14 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
     let crates: std::collections::BTreeSet<&str> = touched
         .iter()
         .filter_map(|p| {
-            let (c, file) = p.strip_prefix("crates/")?.split_once('/')?;
+            let (c, file) = crate::util::strip_crate_root(&p)?.split_once('/')?;
             // spec 016 FR67: an attributed crate's ports are in its sources.
-            let attributed = crate::lean_export::is_attributed(&root.join("crates").join(c))
+            let attributed = crate::lean_export::is_attributed(&crate::util::crate_dir(&root, c))
                 && file.starts_with("src/")
                 && file.ends_with(".rs");
             (file == "src/gen/exports.rs" || attributed).then_some(c)
         })
-        .filter(|c| crate::lean_export::is_attributed(&root.join("crates").join(c)))
+        .filter(|c| crate::lean_export::is_attributed(&crate::util::crate_dir(&root, c)))
         .collect();
     // `--all` (no paths) and generator changes regenerate every crate; otherwise the named crates,
     // or none: the fingerprints then confirm every crate's exports in a second.

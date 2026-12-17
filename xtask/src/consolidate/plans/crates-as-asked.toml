@@ -1,0 +1,202 @@
+# The crate collapse as the coordinator first listed it (Dec 16 22:33), kept to show why
+# crates.toml differs: `cargo xtask consolidate crates --plan xtask/src/consolidate/plans/crates-as-asked.toml`
+# reports its cycles and class mixes.
+
+delete = ["lean-abi-gen", "lean-calls", "lean-glue"]
+
+[[target]]
+name = "slean-rt"
+dir = "engines/slean-rt"
+class = "engine"
+root = "slean-rt"
+members = { slean-rt-core = "rt_core", slean-rt-std = "rt_std", slean-rt-static = "rt_static", slean-leanobj = "leanobj", slean-panic = "panic" }
+
+[[target]]
+name = "slean-rt-macros"
+dir = "engines/slean-rt-macros"
+class = "engine"
+root = "slean-rt-macros"
+
+[[target]]
+name = "lean-obj"
+dir = "engines/lean-obj"
+class = "engine"
+root = "lean-obj"
+members = { lean-containers = "containers", lean-layout = "layout", lean-export-abi = "export_abi" }
+
+[[target]]
+name = "lean-obj-macros"
+dir = "engines/lean-obj-macros"
+class = "engine"
+root = "lean-obj-macros"
+members = { lean-derive = "derive" }
+
+[[target]]
+name = "slean-driver"
+dir = "engines/slean-driver"
+class = "engine"
+root = "slean-driver"
+members = { slean-frontend = "frontend", slean-leanc = "leanc", slean-leanchecker = "leanchecker", slean-leanexport = "leanexport", slean-leanir = "leanir", slean-snapshot-client = "snapshot_client" }
+
+[[target]]
+name = "slean-cli"
+dir = "engines/slean-cli"
+class = "engine"
+root = "slean-cli"
+
+[[target]]
+name = "slean-install"
+dir = "engines/slean-install"
+class = "tool"
+root = "slean-install"
+
+[[target]]
+name = "slean-olean"
+dir = "engines/slean-olean"
+class = "engine"
+root = "slean-olean"
+members = { slean-olean-abi = "olean_abi", slean-hash = "hash" }
+
+[[target]]
+name = "slean-db"
+dir = "engines/slean-db"
+class = "engine"
+root = "slean-db"
+
+[[target]]
+name = "slean-image"
+dir = "engines/slean-image"
+class = "engine"
+root = "slean-image"
+
+[[target]]
+name = "slean-leantar"
+dir = "engines/slean-leantar"
+class = "engine"
+root = "slean-leantar"
+
+[[target]]
+name = "slean-cdn"
+dir = "engines/slean-cdn"
+class = "engine"
+root = "slean-cdn"
+
+[[target]]
+name = "slean-ndjson"
+dir = "engines/slean-ndjson"
+class = "engine"
+root = "slean-ndjson"
+
+[[target]]
+name = "slean-record"
+dir = "engines/slean-record"
+class = "engine"
+root = "slean-record"
+
+[[target]]
+name = "slean-config"
+dir = "engines/slean-config"
+class = "engine"
+root = "slean-config"
+
+[[target]]
+name = "slean-version"
+dir = "engines/slean-version"
+class = "engine"
+root = "slean-version"
+
+[[target]]
+name = "slean-term"
+dir = "engines/slean-term"
+class = "engine"
+root = "slean-term"
+
+[[target]]
+name = "slean-kernel"
+dir = "engines/slean-kernel"
+class = "engine"
+root = "slean-kernel"
+
+[[target]]
+name = "slean-kernel-lean"
+dir = "engines/slean-kernel-lean"
+class = "engine"
+root = "slean-kernel-lean"
+
+[[target]]
+name = "slean-kcheck"
+dir = "engines/slean-kcheck"
+class = "engine"
+root = "slean-kcheck"
+
+[[target]]
+name = "slean-ir"
+dir = "engines/slean-ir"
+class = "engine"
+root = "slean-ir"
+
+[[target]]
+name = "slean-omega"
+dir = "engines/slean-omega"
+class = "engine"
+root = "slean-omega"
+
+[[target]]
+name = "slean-sat"
+dir = "engines/slean-sat"
+class = "engine"
+root = "slean-sat"
+
+[[target]]
+name = "slean-cadical"
+dir = "engines/slean-cadical"
+class = "engine"
+root = "slean-cadical"
+
+[[target]]
+name = "slean-sat-lean"
+dir = "engines/slean-sat-lean"
+class = "engine"
+root = "slean-sat-lean"
+
+[[target]]
+name = "slean-oracle"
+dir = "engines/slean-oracle"
+class = "tool"
+root = "slean-oracle"
+
+[[target]]
+name = "slean-fuzz"
+dir = "engines/slean-fuzz"
+class = "tool"
+root = "slean-fuzz"
+
+[[target]]
+name = "slean-coverage"
+dir = "engines/slean-coverage"
+class = "engine"
+root = "slean-coverage"
+
+[[target]]
+name = "slean-init"
+dir = "ports/slean-init"
+class = "port"
+root = "slean-init"
+
+[[target]]
+name = "slean-lean"
+dir = "ports/slean-lean"
+class = "port"
+root = "slean-lean"
+
+[[target]]
+name = "slean-lake"
+dir = "ports/slean-lake"
+class = "port"
+root = "slean-lake"
+
+[[target]]
+name = "lean-types"
+dir = "ports/lean-types"
+class = "port"
+root = "lean-types"

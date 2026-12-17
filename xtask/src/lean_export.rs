@@ -195,10 +195,7 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
     let Some((krate, module)) = segs.split_first() else {
         return Err(format!("derived {path}: not a module path"));
     };
-    let src = root
-        .join("crates")
-        .join(krate.replace('_', "-"))
-        .join("src");
+    let src = crate::util::crate_dir(&root, krate.replace('_', "-")).join("src");
     let rel = module
         .iter()
         .map(|s| s.trim_start_matches("r#"))
@@ -632,7 +629,7 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
     let Some((_, module)) = rest.split_last() else {
         return Err(format!("{path}: not a function's path"));
     };
-    let dir = root.join("crates").join(krate.replace('_', "-"));
+    let dir = crate::util::crate_dir(&root, krate.replace('_', "-"));
     let src = dir.join("src");
     let local = rest.join("::");
     for k in (0..=module.len()).rev() {
@@ -682,7 +679,7 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
 /// own crate's port list leaves them out.
 fn claimed_by_others(root: &Path, krate: &str) -> std::collections::HashSet<String> {
     let mut out = std::collections::HashSet::new();
-    let Ok(rd) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(rd) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for e in rd.flatten() {
@@ -1346,7 +1343,7 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
 pub(crate) fn check_derived_unique(root: &Path) -> Result<(), String> {
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
     let mut errors = Vec::new();
-    for e in std::fs::read_dir(root.join("crates"))
+    for e in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -1399,7 +1396,7 @@ pub(crate) fn check_derived_unique(root: &Path) -> Result<(), String> {
 /// inputs of the generators that read port lists (spec 016 FR69).
 pub(crate) fn derived_inputs(root: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    for e in std::fs::read_dir(root.join("crates"))
+    for e in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -2413,7 +2410,7 @@ pub(crate) fn check_imports(
     use slean_ir::types::IrType;
     let mut sites = Vec::new();
     let mut errors = Vec::new();
-    let mut crates: Vec<PathBuf> = std::fs::read_dir(root.join("crates"))
+    let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
         .map_err(|e| e.to_string())?
         .flatten()
         .map(|e| e.path())

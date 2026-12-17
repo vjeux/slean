@@ -649,7 +649,12 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<bool, (usize, String)> {
     git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
     // Untracked leftovers of an interrupted attempt (a regeneration killed midway) go too, so the
     // union starts from main exactly (Dec 11: a dirty tree failed every later push's rebase).
-    let _ = git(dir, &["clean", "-fdq", "--", "crates", "xtask", "specs"]);
+    let _ = git(
+        dir,
+        &[
+            "clean", "-fdq", "--", "crates", "engines", "ports", "xtask", "specs",
+        ],
+    );
     for (i, b) in set.iter().enumerate() {
         let head = git(dir, &["rev-parse", "HEAD"])
             .map_err(e)?
@@ -862,17 +867,20 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         );
         println!("lander: the regeneration failed");
         let _ = git(dir, &["checkout", "-q", "-f", "--", "."]);
-        let _ = git(dir, &["clean", "-fdq", "--", "crates"]);
+        let _ = git(dir, &["clean", "-fdq", "--", "crates", "engines", "ports"]);
         pre_fail = Some(msg);
     }
     if pre_fail.is_none() && (gen_ok || drift) {
-        let changed = git(dir, &["status", "--porcelain", "--", "crates"])
-            .map(|r| r.1)
-            .unwrap_or_default();
+        let changed = git(
+            dir,
+            &["status", "--porcelain", "--", "crates", "engines", "ports"],
+        )
+        .map(|r| r.1)
+        .unwrap_or_default();
         if !changed.trim().is_empty() {
             // New generated files (a crate's first constants.rs) as well as changed ones.
             let _ = git(dir, &["add", "-u"]);
-            let _ = git(dir, &["add", "-A", "--", "crates"]);
+            let _ = git(dir, &["add", "-A", "--", "crates", "engines", "ports"]);
             let _ = git(
                 dir,
                 &[
@@ -1476,7 +1484,7 @@ pub fn sides_disjoint(
 /// crate's Cargo.toml; whether any file changed.
 fn dedupe_manifests(dir: &Path) -> bool {
     let mut changed = false;
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
+    let Ok(rd) = crate::util::read_crate_dirs(&dir) else {
         return false;
     };
     for e in rd.flatten() {

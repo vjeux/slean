@@ -1,0 +1,271 @@
+# The crate collapse: 51 crates → 29 (lean-abi-gen, lean-calls and lean-glue deleted first),
+# split into engines/ (version-independent: propagated verbatim across lean-<minor> branches by
+# `xtask sync-engines`) and ports/ (edited on each lean-<minor> branch). Checked by
+# `cargo xtask consolidate crates`: every crate covered once, the collapsed graph acyclic, one
+# class per crate, proc-macro crates only together. Where this differs from the first list
+# (crates-as-asked.toml), the `why` says which cycle or class mix the first list had.
+
+delete = ["lean-abi-gen", "lean-calls", "lean-glue"]
+
+# Build scripts made redundant by the text rules at the end.
+remove = ["ports/slean-frontend/build_leanir.rs"]
+
+# slean-olean-abi's only version-dependent code reads slean-version's constants: an engine since
+# 99ce3ce2e took slean-lean out of its dependencies. Its slean-leanobj dependency serves only
+# tests/expr_data.rs.
+[reclassify]
+slean-olean-abi = "engine"
+
+[dev_only]
+slean-olean-abi = ["slean-leanobj"]
+
+# ---- engines/ ----
+
+[[target]]
+name = "slean-base"
+dir = "engines/slean-base"
+class = "engine"
+root = "slean-version"
+members = { slean-config = "config", slean-hash = "hash", slean-panic = "panic" }
+why = """The leaf crates every other crate uses (no dependencies of their own): the Lean-version
+features and macros (root: `slean_version::` paths become `slean_base::`), configuration, Lean's
+hashes, panics. slean-hash could not go into slean-olean (first list):
+slean-term → slean-hash, slean-olean → slean-term would make a cycle."""
+
+[[target]]
+name = "slean-rt-core"
+dir = "engines/slean-rt-core"
+class = "engine"
+root = "slean-rt-core"
+why = """The tier-1 core (allocator, object headers, closures, thunks, tasks): the runtime's `unsafe`
+(SAFETY.md). It can't merge with slean-rt-std (first list): slean-rt-std
+→ lean-obj → slean-rt-core, and slean-rt-std → lean-types → slean-rt-core, would be cycles."""
+
+[[target]]
+name = "slean-rt"
+dir = "engines/slean-rt"
+class = "engine"
+root = "slean-rt-std"
+members = { slean-rt = "", lean-containers = "containers" }
+why = """The runtime written on lean-obj's safe API (root: slean-rt-std; slean-rt's re-export of
+slean-rt-core moves into its lib.rs) and the persistent containers over lean-types. Both sit above
+lean-obj and lean-types, so they can't merge into slean-rt-core or lean-obj (first list: cycles)."""
+
+[[target]]
+name = "slean-rt-static"
+dir = "engines/slean-rt-static"
+class = "engine"
+root = "slean-rt-static"
+why = """A `staticlib` crate of its own, so slean-rt stays an rlib (spec 004 FR28)."""
+
+[[target]]
+name = "lean-abi"
+dir = "engines/lean-abi"
+class = "engine"
+root = "lean-export-abi"
+members = { lean-layout = "layout" }
+why = """The C ABI descriptions (export signatures, object layouts) the proc-macros and xtask
+read at build time. They can't go into lean-obj (first list): lean-obj → lean-obj-macros →
+lean-export-abi would be a cycle."""
+
+[[target]]
+name = "lean-obj"
+dir = "engines/lean-obj"
+class = "engine"
+root = "lean-obj"
+
+[[target]]
+name = "lean-obj-macros"
+dir = "engines/lean-obj-macros"
+class = "engine"
+root = "lean-obj-macros"
+members = { lean-derive = "derive", slean-rt-macros = "rt" }
+why = """Every proc-macro crate in one: #[lean_export], #[lean_struct]/#[lean_enum], the
+derive(Lean*) and derive(LakeConfig) derives, the runtime's macros."""
+
+[[target]]
+name = "slean-driver"
+dir = "engines/slean-driver"
+class = "engine"
+root = "slean-driver"
+why = """The `slean`/`lean`/`lake` driver. The port tools (slean-frontend, slean-leanchecker,
+slean-leanexport, slean-leanir) are edited per Lean version, so they form ports/slean-frontend
+instead (first list: class mix). slean-leanc goes into slean-ir: in slean-driver,
+slean-frontend → slean-leanc and slean-driver → slean-frontend would be a cycle."""
+
+[[target]]
+name = "slean-cli"
+dir = "engines/slean-cli"
+class = "engine"
+root = "slean-cli"
+
+[[target]]
+name = "slean-install"
+dir = "engines/slean-install"
+class = "tool"
+root = "slean-install"
+
+[[target]]
+name = "slean-olean"
+dir = "engines/slean-olean"
+class = "engine"
+root = "slean-olean"
+members = { slean-ndjson = "ndjson", slean-leantar = "leantar" }
+why = """The storage formats: .olean/.slean, the NDJSON export format, the .ltar archives.
+slean-olean-abi stays a crate of its own (it would bring slean-rt, lean-obj and slean-record to
+every user of slean-olean)."""
+
+[[target]]
+name = "slean-db"
+dir = "engines/slean-db"
+class = "engine"
+root = "slean-db"
+members = { slean-cdn = "cdn", slean-snapshot-client = "snapshot_client" }
+why = """The content-addressed store, its CDN, and the snapshot client that reads it (xtask uses
+the client: inside slean-driver it would make xtask build the whole driver)."""
+
+[[target]]
+name = "slean-image"
+dir = "engines/slean-image"
+class = "engine"
+root = "slean-image"
+
+[[target]]
+name = "slean-record"
+dir = "engines/slean-record"
+class = "engine"
+root = "slean-record"
+
+[[target]]
+name = "slean-term"
+dir = "engines/slean-term"
+class = "engine"
+root = "slean-term"
+
+[[target]]
+name = "slean-kernel"
+dir = "engines/slean-kernel"
+class = "engine"
+root = "slean-kernel"
+members = { slean-kcheck = "kcheck" }
+why = """The fast kernel and `kcheck`, the checker that runs it over exported environments."""
+
+[[target]]
+name = "slean-ir"
+dir = "engines/slean-ir"
+class = "engine"
+root = "slean-ir"
+members = { slean-leanc = "leanc" }
+why = """The IR interpreter, JIT and AOT backends, and `leanc`, the C compiler wrapper (a candidate
+for deletion under zero C)."""
+
+[[target]]
+name = "slean-omega"
+dir = "engines/slean-omega"
+class = "engine"
+root = "slean-omega"
+
+[[target]]
+name = "slean-sat"
+dir = "engines/slean-sat"
+class = "engine"
+root = "slean-sat"
+why = """The LRAT checker. CaDiCaL's bindings (unsafe FFI) stay a crate of their own: slean-sat
+forbids `unsafe`."""
+
+[[target]]
+name = "slean-cadical"
+dir = "engines/slean-cadical"
+class = "engine"
+root = "slean-cadical"
+why = """CaDiCaL's bindings: C++ FFI through cxx, with `unsafe`."""
+
+[[target]]
+name = "slean-oracle"
+dir = "engines/slean-oracle"
+class = "tool"
+root = "slean-oracle"
+
+[[target]]
+name = "slean-fuzz"
+dir = "engines/slean-fuzz"
+class = "tool"
+root = "slean-fuzz"
+
+# ---- ports/ ----
+
+[[target]]
+name = "lean-types"
+dir = "ports/lean-types"
+class = "port"
+root = "lean-types"
+
+[[target]]
+name = "slean-init"
+dir = "ports/slean-init"
+class = "port"
+root = "slean-init"
+members = { slean-sat-lean = "sat_lean" }
+why = """Init and Std, with bv_decide's Lean side."""
+
+[[target]]
+name = "slean-leanobj"
+dir = "ports/slean-leanobj"
+class = "port"
+root = "slean-leanobj"
+why = """The Lean object bridge (with `unsafe`, so not inside a forbid-unsafe crate). It can't go
+into slean-rt (first list): it is a port, and slean-leanobj → lean-obj → slean-rt-core would be a
+cycle."""
+
+[[target]]
+name = "slean-lean"
+dir = "ports/slean-lean"
+class = "port"
+root = "slean-lean"
+members = { slean-kernel-lean = "kernel_lean" }
+why = """The Lean port, with the fast kernel's bridge to Lean's Environment (only slean-lean and
+slean-frontend use it)."""
+
+[[target]]
+name = "slean-olean-abi"
+dir = "engines/slean-olean-abi"
+class = "engine"
+root = "slean-olean-abi"
+why = """Lean's compacted-region externs on slean-olean's compactor. Since 99ce3ce2e (Dec 17) it
+no longer depends on slean-lean, and its only version-specific code reads slean-version's
+constants, as engines do: an engine crate of its own (slean-leanobj moves to its tests, the only
+user). Not inside slean-olean: it brings slean-rt, lean-obj and slean-record, which xtask,
+slean-db and slean-kcheck don't need."""
+
+[[target]]
+name = "slean-lake"
+dir = "ports/slean-lake"
+class = "port"
+root = "slean-lake"
+members = { slean-leanexport = "leanexport" }
+why = """Lake, with the environment exporter it runs (only slean-lake and slean-driver use it)."""
+
+[[target]]
+name = "slean-frontend"
+dir = "ports/slean-frontend"
+class = "port"
+root = "slean-frontend"
+members = { slean-leanchecker = "leanchecker", slean-leanir = "leanir" }
+why = """The port tools behind the driver: `lean` itself, leanchecker, the IR tool. The exporter
+is slean-lake's (slean-lake → slean-leanexport, slean-leanchecker → slean-lake: together with
+leanchecker it would be a cycle)."""
+
+# ---- path rewrites that change shape (applied before the generated ones) ----
+
+[[rewrite]]
+from = "slean_rt::slean_rt_std::"
+to = "slean_rt::"
+
+# ---- after the moves ----
+
+# slean-leanir's build script set `slean_leanir_linked` under the same condition as
+# slean-frontend's `slean_linked`: one cfg, one build script.
+[[text]]
+path = "ports/slean-frontend/src/leanir/"
+find = "slean_leanir_linked"
+replace = "slean_linked"

@@ -2114,15 +2114,15 @@ mod tests {
     /// every crate past slean-rt); slean-rt-static builds the runtime's archive instead.
     #[test]
     fn no_crate_depends_on_a_static_or_dynamic_library_crate() {
-        let crates = crate::util::repo_root().join("crates");
-        let manifests: Vec<(String, String)> = std::fs::read_dir(&crates)
-            .unwrap()
-            .flatten()
-            .filter_map(|d| {
-                let toml = std::fs::read_to_string(d.path().join("Cargo.toml")).ok()?;
-                Some((d.file_name().to_string_lossy().to_string(), toml))
-            })
-            .collect();
+        let manifests: Vec<(String, String)> =
+            crate::util::read_crate_dirs(&crate::util::repo_root())
+                .unwrap()
+                .flatten()
+                .filter_map(|d| {
+                    let toml = std::fs::read_to_string(d.path().join("Cargo.toml")).ok()?;
+                    Some((d.file_name().to_string_lossy().to_string(), toml))
+                })
+                .collect();
         let libraries: Vec<&String> = manifests
             .iter()
             .filter(|(_, toml)| {
@@ -2307,10 +2307,7 @@ mod tests {
     #[test]
     fn build_scripts_watch_only_paths() {
         for c in ["slean-cli"] {
-            let path = crate::util::repo_root()
-                .join("crates")
-                .join(c)
-                .join("build.rs");
+            let path = crate::util::crate_dir(&crate::util::repo_root(), c).join("build.rs");
             let text = std::fs::read_to_string(&path).unwrap();
             for line in text.lines().filter(|l| l.contains("ends_with(\".a\")")) {
                 assert!(
