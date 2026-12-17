@@ -34,6 +34,10 @@ pub(crate) fn exports_of(macro_name: Tokens, args: Tokens, item: Tokens) -> syn:
             });
         }
     }
+    // Their instantiation over a crate's runtime, for the crate that swaps the module.
+    if let Some(m) = lean_export_abi::derived::instantiation(&item)? {
+        out.extend(m);
+    }
     Ok(out)
 }
 

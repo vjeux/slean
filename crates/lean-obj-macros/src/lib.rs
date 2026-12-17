@@ -393,11 +393,12 @@ pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
 /// ::krate::path::f; }`, the lines of a crate's port list that name no function of its own (a
 /// module swapped whole, a module owned, a declaration no compiled code references, another
 /// crate's `#[lean_export]` function of a module this crate swaps), read by xtask; expands to
-/// nothing.
+/// the instantiations of the derived items it lists (`derived ::lean_types::<m>::{"Lean.T"}`,
+/// spec 016 FR69).
 #[proc_macro]
 pub fn lean_ports(input: TokenStream) -> TokenStream {
-    match syn::parse::<lean_export::PortsTable>(input) {
-        Ok(_) => TokenStream::new(),
+    match syn::parse::<lean_export::PortsTable>(input).and_then(|t| t.expand()) {
+        Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }
 }

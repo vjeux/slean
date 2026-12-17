@@ -81,6 +81,9 @@ pub struct Overrides {
     pub no_inst: Vec<String>,
     pub skip: Vec<String>,
     pub extra: Vec<(String, usize)>,
+    /// `extra(C = [u8, ..])`: the C types of those leading parameters (an object when not given),
+    /// which the crate's instantiation of the functions takes them as.
+    pub extra_tys: Vec<(String, Vec<syn::Type>)>,
 }
 
 /// The keys of the export options (lean-obj-macros keeps them from lean-derive).
@@ -120,8 +123,23 @@ impl Overrides {
                         match k.to_string().as_str() {
                             "extra" => {
                                 c.parse::<Token![=]>()?;
-                                let n = c.parse::<syn::LitInt>()?.base10_parse()?;
-                                o.extra.push((class, n));
+                                if c.peek(syn::token::Bracket) {
+                                    let l;
+                                    syn::bracketed!(l in c);
+                                    let tys: Vec<syn::Type> = syn::punctuated::Punctuated::<
+                                        syn::Type,
+                                        Token![,],
+                                    >::parse_terminated(
+                                        &l
+                                    )?
+                                    .into_iter()
+                                    .collect();
+                                    o.extra.push((class.clone(), tys.len()));
+                                    o.extra_tys.push((class, tys));
+                                } else {
+                                    let n = c.parse::<syn::LitInt>()?.base10_parse()?;
+                                    o.extra.push((class, n));
+                                }
                             }
                             "inst" | "decl" => {
                                 c.parse::<Token![=]>()?;
@@ -153,6 +171,193 @@ impl Overrides {
     fn named(v: &[(String, String)], class: &str) -> Option<String> {
         v.iter().find(|(c, _)| c == class).map(|(_, n)| n.clone())
     }
+}
+
+/// spec 016 FR69: the runtime a crate instantiates derived functions over, from that crate (the
+/// one that swaps the module): slean-init's and slean-lean's own, every other crate's slean-lean's.
+pub fn runtime_of(krate: &str) -> &'static str {
+    match krate {
+        "slean-init" => "crate::derive_rt::Rt",
+        "slean-lean" => "crate::data::derive_rt::Rt",
+        _ => "::slean_lean::data::derive_rt::Rt",
+    }
+}
+
+/// spec 016 FR67, FR69: the name of the macro that instantiates the derived functions of the
+/// item of Lean type `lean` in a crate (`__lean_derived_l_Lean_BaseMessage`), exported at
+/// lean-types' root: unique, as the declarations' C symbols are.
+pub fn instantiation_name(lean: &str) -> String {
+    format!("__lean_derived_{}", crate::mangle(lean))
+}
+
+/// The item's Lean type name, as its `#[lean_struct("..")]`/`#[lean_enum("..")]` gives it.
+pub fn item_lean_name(item: &syn::Item) -> Option<String> {
+    let attrs = match item {
+        syn::Item::Struct(s) => &s.attrs,
+        syn::Item::Enum(e) => &e.attrs,
+        _ => return None,
+    };
+    let a = attrs.iter().find(|a| {
+        a.path()
+            .segments
+            .last()
+            .is_some_and(|s| s.ident == "lean_struct" || s.ident == "lean_enum")
+    })?;
+    a.parse_args::<ItemHead>().ok().map(|h| h.lean)
+}
+
+/// `tokens` with every `name` not under a path (`Foo`, not `x::Foo`) as `$crate $(:: $m)+ :: Foo`:
+/// the item's own type, named in another crate.
+fn qualified(tokens: TokenStream, name: &Ident) -> TokenStream {
+    use proc_macro2::{Delimiter, Group, TokenTree};
+    let mut out = TokenStream::new();
+    let mut after_colon = false;
+    for t in tokens {
+        match t {
+            TokenTree::Ident(i) if i == *name && !after_colon => {
+                out.extend(quote!($crate $(:: $m)+ :: #i));
+                after_colon = false;
+            }
+            TokenTree::Group(g) => {
+                let inner = qualified(g.stream(), name);
+                let mut ng = Group::new(g.delimiter(), inner);
+                ng.set_span(g.span());
+                out.extend([TokenTree::Group(ng)]);
+                after_colon = g.delimiter() == Delimiter::None && after_colon;
+            }
+            TokenTree::Punct(p) => {
+                after_colon = p.as_char() == ':';
+                out.extend([TokenTree::Punct(p)]);
+            }
+            other => {
+                after_colon = false;
+                out.extend([other]);
+            }
+        }
+    }
+    out
+}
+
+/// spec 016 FR67, FR69: the macro instantiating the item's derived functions in the crate that
+/// swaps its module, `macro_rules! __lean_derived_<..> { ($rt:path, $($m:ident)::+) => { .. } }`
+/// (`#[macro_export]`): for each [`DerivedKind::Fn`], a `#[lean_export(..)]` function of the
+/// same name over the runtime `$rt`, calling the item module's (`$crate::<m>::<f>::<$rt, ..>`),
+/// its C ABI the export's [`DerivedExport::args`]. A generic parameter becomes the C type its
+/// bound stands for: an enumeration's index, an object (borrowed when the parameter is), or
+/// `extra(C = [..])`'s type of a leading parameter. `None` for an item with no derived function.
+pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
+    let Some(lean) = item_lean_name(item) else {
+        return Ok(None);
+    };
+    let (ident, attrs, repr) = match item {
+        syn::Item::Struct(s) => (&s.ident, &s.attrs, None),
+        syn::Item::Enum(e) => {
+            let unit = e
+                .variants
+                .iter()
+                .all(|v| matches!(v.fields, syn::Fields::Unit));
+            let n = e.variants.len();
+            let r = (unit && n > 0).then(|| if n <= 1 << 8 { quote!(u8) } else { quote!(u16) });
+            (&e.ident, &e.attrs, r)
+        }
+        _ => return Ok(None),
+    };
+    let o = Overrides::read(attrs)?;
+    let extra_tys: Vec<syn::Type> = o
+        .extra_tys
+        .iter()
+        .map(|(_, t)| t.clone())
+        .max_by_key(|t| t.len())
+        .unwrap_or_default();
+    let mut fns = TokenStream::new();
+    for e in exports(item)? {
+        let DerivedKind::Fn { rust, extra } = &e.kind else {
+            continue;
+        };
+        // Each generic parameter's bound.
+        let bounds: std::collections::HashMap<String, String> = e
+            .sig
+            .generics
+            .type_params()
+            .map(|p| {
+                let b = p
+                    .bounds
+                    .iter()
+                    .map(|b| quote!(#b).to_string())
+                    .collect::<String>();
+                (p.ident.to_string(), b.replace(' ', ""))
+            })
+            .collect();
+        let concrete = |t: &syn::Type, pos: usize| -> TokenStream {
+            let (borrow, inner) = match t {
+                syn::Type::Reference(r) => (true, &*r.elem),
+                t => (false, t),
+            };
+            let generic = match inner {
+                syn::Type::Path(p) if p.qself.is_none() => p
+                    .path
+                    .get_ident()
+                    .map(|i| i.to_string())
+                    .filter(|i| bounds.contains_key(i)),
+                _ => None,
+            };
+            let base = match generic {
+                Some(g) if g.starts_with('P') && pos < extra_tys.len() => {
+                    let t = &extra_tys[pos];
+                    quote!(#t)
+                }
+                Some(g) if bounds[&g].contains("BoxedScalar") => {
+                    repr.clone().unwrap_or_else(|| quote!(u8))
+                }
+                Some(_) => quote!(::lean_obj::Obj),
+                None => qualified(quote!(#inner), ident),
+            };
+            if borrow { quote!(&#base) } else { base }
+        };
+        let mut params = Vec::new();
+        let mut args = Vec::new();
+        for (pos, input) in e.sig.inputs.iter().enumerate() {
+            let syn::FnArg::Typed(pt) = input else {
+                continue;
+            };
+            let pat = &pt.pat;
+            let ty = concrete(&pt.ty, pos);
+            params.push(quote!(#pat: #ty));
+            args.push(quote!(#pat));
+        }
+        let ret = match &e.sig.output {
+            syn::ReturnType::Default => TokenStream::new(),
+            syn::ReturnType::Type(_, t) => {
+                let t = qualified(quote!(#t), ident);
+                quote!(-> #t)
+            }
+        };
+        let attr: TokenStream = e
+            .args
+            .render()
+            .parse()
+            .map_err(|_| syn::Error::new_spanned(ident, "the export's arguments"))?;
+        let unders = (0..*extra).map(|_| quote!(_));
+        let doc = &e.doc;
+        fns.extend(quote! {
+            #[doc = #doc]
+            #[::lean_obj::lean_export(#attr)]
+            pub fn #rust(#(#params),*) #ret {
+                $crate $(:: $m)+ :: #rust ::<$rt, #(#unders),*>(#(#args),*)
+            }
+        });
+    }
+    if fns.is_empty() {
+        return Ok(None);
+    }
+    let name = format_ident!("{}", instantiation_name(&lean));
+    Ok(Some(quote! {
+        #[doc(hidden)]
+        #[macro_export]
+        macro_rules! #name {
+            ($rt:path, $($m:ident)::+) => { #fns };
+        }
+    }))
 }
 
 /// The parts of `#[lean_struct("Lean.Name", ..)]`/`#[lean_enum(..)]` this module reads.
@@ -1360,6 +1565,59 @@ mod tests {
     /// spec 016 FR69: an object's comparison borrows its arguments; the overrides name the
     /// instance and change how a method takes its value; a parametric type's method takes its type
     /// parameters' instances first and runs at their `Via`s, its instance staying abi-gen's.
+    /// spec 016 FR67, FR69: an item's derived functions instantiated in the crate that swaps its
+    /// module: a `#[macro_export]` macro named after the type, one `#[lean_export]` function per
+    /// function, typed as the C ABI takes it (the item's own type qualified, a raw parameter an
+    /// index or an object, `extra(C = [..])`'s types), calling the item's over the runtime.
+    #[test]
+    fn an_item_s_instantiation_macro_wraps_its_functions() {
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lean.MessageSeverity")]
+            #[derive(LeanBEq, LeanInhabited)]
+            #[lean(default = MessageSeverity::Information)]
+            pub enum MessageSeverity { Information, Warning, Error }
+        };
+        let m = instantiation(&item)
+            .unwrap()
+            .unwrap()
+            .to_string()
+            .replace(' ', "");
+        assert!(
+            m.contains(
+                "macro_rules!__lean_derived_l_Lean_MessageSeverity{($rt:path,$($m:ident)::+)=>"
+            ),
+            "{m}"
+        );
+        assert!(
+            m.contains("#[::lean_obj::lean_export(\"Lean.instBEqMessageSeverity.beq\",boxed,repr(x0=u8,x1=u8))]pubfnlean_inst_beq_message_severity_beq(a:$crate$(::$m)+::MessageSeverity,b:$crate$(::$m)+::MessageSeverity)->bool{$crate$(::$m)+::lean_inst_beq_message_severity_beq::<$rt,>(a,b)}"),
+            "{m}"
+        );
+        assert!(
+            m.contains("pubfnlean_inst_inhabited_message_severity_default()->u8{"),
+            "{m}"
+        );
+        // A raw parameter (Lake's), and an extra one of a given type.
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lake.JobAction")]
+            #[derive(LeanBEq)]
+            #[lean(extra(BEq = [u8]))]
+            pub enum JobAction { Unknown, Replay }
+        };
+        let m = instantiation(&item)
+            .unwrap()
+            .unwrap()
+            .to_string()
+            .replace(' ', "");
+        assert!(
+            m.contains("pubfnlake_inst_beq_job_action_beq(_p0:u8,a:u8,b:u8)->bool"),
+            "{m}"
+        );
+        assert_eq!(
+            instantiation_name("Lean.BaseMessage"),
+            "__lean_derived_l_Lean_BaseMessage"
+        );
+    }
+
     /// spec 016 FR69: a private type's derived `Inhabited` instance is private, its default
     /// public (`deriving Inhabited`'s naming), whatever `inst(..)` names the default by.
     #[test]
