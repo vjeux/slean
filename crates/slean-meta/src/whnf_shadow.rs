@@ -277,9 +277,11 @@ struct MetaCtx {
     /// `backward.whnf.reducibleClassField`: at `reducible`, a class field unfolded goes on
     /// through its instance's projection (`unfoldDefault`).
     reducible_class_field: bool,
-    /// The checker's constant names as Lean's, and the answers, by name.
+    /// The checker's constant names as Lean's.
     names: RefCell<FxHashMap<NameId, Name>>,
-    unfold: RefCell<FxHashMap<NameId, bool>>,
+    /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
+    /// session.
+    unfold: RefCell<FxHashMap<(u8, bool, NameId), bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
     /// What reduction asks of a constant's environment entries, for the session
@@ -303,7 +305,7 @@ struct MetaCtx {
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
-    cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
+    cache_sets: FxHashMap<u32, slean_kernel::Caches>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
 }
@@ -867,7 +869,8 @@ impl ReduceCtx for MetaCtx {
             return self.transparency == crate::basic::TransparencyMode::All;
         }
         let n = c.name();
-        if let Some(&b) = self.unfold.borrow().get(&n) {
+        let key = (self.transparency as u8, self.at_matcher, n);
+        if let Some(&b) = self.unfold.borrow().get(&key) {
             return b;
         }
         let name = self.name_obj(st, n);
@@ -877,7 +880,7 @@ impl ReduceCtx for MetaCtx {
             self.at_matcher,
             &name,
         );
-        self.unfold.borrow_mut().insert(n, b);
+        self.unfold.borrow_mut().insert(key, b);
         b
     }
 
@@ -2159,10 +2162,9 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
     if from == to {
         return;
     }
-    let (mut caches, unfold) = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
+    let mut caches = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
     chk.swap_caches(&mut caches);
-    let parked = std::mem::replace(&mut *chk.ctx.unfold.borrow_mut(), unfold);
-    chk.ctx.cache_sets.insert(from, (caches, parked));
+    chk.ctx.cache_sets.insert(from, caches);
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
@@ -2178,6 +2180,7 @@ struct GlueSession {
     infer_memo: FxHashMap<(u32, ExprId), ExprId>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     classes: FxHashMap<NameId, bool>,
+    unfold: FxHashMap<(u8, bool, NameId), bool>,
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     env: usize,
@@ -2193,6 +2196,7 @@ impl GlueSession {
             infer_memo: std::mem::take(&mut *chk.ctx.infer_memo.borrow_mut()),
             matchers: std::mem::take(&mut *chk.ctx.matchers.borrow_mut()),
             classes: std::mem::take(&mut *chk.ctx.classes.borrow_mut()),
+            unfold: std::mem::take(&mut *chk.ctx.unfold.borrow_mut()),
             facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
             env: chk.ctx.env.as_obj().addr(),
@@ -2207,6 +2211,7 @@ impl GlueSession {
         *chk.ctx.infer_memo.borrow_mut() = self.infer_memo;
         *chk.ctx.matchers.borrow_mut() = self.matchers;
         *chk.ctx.classes.borrow_mut() = self.classes;
+        *chk.ctx.unfold.borrow_mut() = self.unfold;
         *chk.ctx.facts.borrow_mut() = self.facts;
         *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
     }
