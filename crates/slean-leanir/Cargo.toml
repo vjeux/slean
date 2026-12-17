@@ -14,7 +14,6 @@ path = "src/lib.rs"
 slean-init = { path = "../slean-init" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-lean = { path = "../slean-lean" }
 # The C emitter (`Lean.Compiler.LCNF.EmitC`, compiler-ir's port in slean-compiler).

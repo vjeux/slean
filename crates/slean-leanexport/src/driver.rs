@@ -12,7 +12,7 @@ use lean_types::prelude::*;
 /// `Syntax.decodeNameLit ("`" ++ s) |>.get!`.
 fn decode_name(s: &LString) -> Name {
     let lit = LString::new(&format!("`{}", s.as_str()));
-    match lean_calls::init::meta::defs::decode_name_lit(lit)
+    match slean_init::core_data::init::meta::defs::syntax_decode_name_lit(lit)
         .get()
         .cloned()
     {

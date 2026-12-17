@@ -145,7 +145,7 @@ fn not_found(c: &Name, s: State, line: u32, col: u32) -> Result<State, IoError> 
     if s.ignore_missing() {
         return Ok(s);
     }
-    let n = lean_calls::init::data::to_string::name::to_string(c.clone(), true);
+    let n = slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true);
     panic_at(
         line,
         col,

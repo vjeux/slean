@@ -10,7 +10,6 @@
 //! contexts and stub declarations) is the few audited blocks left.
 use std::sync::{Arc, OnceLock, RwLock};
 
-use lean_calls::init::prelude as lprelude;
 use lean_obj::ffi::{as_raw, into_raw};
 use lean_obj::{LString, Nat, Obj as LObj, Value};
 use lean_types::init::prelude::Name as LName;
@@ -87,8 +86,12 @@ fn lean_name_from(base: LName, comps: &[Comp]) -> LName {
         // Lean's constructors compute the cached hash.
         for c in comps {
             o = match c {
-                Comp::Str(s) => lprelude::mk_str(o, LString::new(s)),
-                Comp::Num(i) => lprelude::mk_num(o, Nat::small(*i as usize)),
+                Comp::Str(s) => {
+                    slean_init::core_data::init::prelude::name_mk_str(o, LString::new(s))
+                }
+                Comp::Num(i) => {
+                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::small(*i as usize))
+                }
             };
         }
         if !o.as_obj().is_scalar() {
@@ -699,7 +702,10 @@ fn with_lean_env<R>(env: Obj, opts: Obj, decl: FnId, f: impl FnOnce(&Interp) -> 
 /// `Name.str .anonymous s` built as C++'s `name(char const *)` does: `ir_interpreter.cpp` builds
 /// such names (for `main`), and what they allocate counts in heartbeats.
 fn cpp_name(s: &str) -> LName {
-    lprelude::mk_str(Value::from_obj(LObj::boxed(0)), LString::new(s))
+    slean_init::core_data::init::prelude::name_mk_str(
+        Value::from_obj(LObj::boxed(0)),
+        LString::new(s),
+    )
 }
 
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :

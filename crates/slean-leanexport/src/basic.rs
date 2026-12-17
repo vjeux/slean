@@ -221,7 +221,7 @@ pub fn remove_m_data(e: Expr, _ctx: &Context, s: State) -> M<Expr> {
 /// `panic! msg` (the message is printed; the caller returns the default value).
 pub(crate) fn lean_panic(msg: &str) {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(msg));
 }
 
 lean_obj::global! {
@@ -255,7 +255,7 @@ fn print_entry(j: Json, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
         INST_TO_STRING_STRING.get().clone(),
     );
-    lean_calls::init::system::io::println::<LString>(inst, line)?;
+    slean_init::system::init::system::io::println(inst, ::lean_obj::retype(line))?;
     Ok(())
 }
 
@@ -330,7 +330,7 @@ pub(crate) fn print_with(f: impl FnOnce(&mut Vec<u8>)) -> Result<(), IoError> {
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
         INST_TO_STRING_STRING.get().clone(),
     );
-    lean_calls::init::system::io::print::<LString>(inst, s)?;
+    slean_init::system::init::system::io::print(inst, ::lean_obj::retype(s))?;
     Ok(())
 }
 
@@ -717,7 +717,7 @@ pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
         INST_TO_STRING_STRING.get().clone(),
     );
-    lean_calls::init::system::io::println::<LString>(inst, line)?;
+    slean_init::system::init::system::io::println(inst, ::lean_obj::retype(line))?;
     Ok(())
 }
 
@@ -754,11 +754,14 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
         .entries()
         .iter()
         .map(|p| {
-            let k = lean_calls::init::data::to_string::name::to_string(p.fst().clone(), true);
+            let k = slean_init::core_data::init::data::to_string::name::name_to_string(
+                p.fst().clone(),
+                true,
+            );
             let f = ::lean_types::lean::data::kv_map::lean_inst_repr_data_value_repr::<
                 ::slean_lean::data::derive_rt::Rt,
             >(p.snd().clone(), &zero);
-            let v = lean_calls::init::data::format::basic::pretty(
+            let v = slean_init::core_data::init::data::format::basic::pretty(
                 f,
                 &width,
                 zero.clone(),
@@ -784,11 +787,19 @@ pub fn export_metadata() -> Json {
     let lean_meta = mk_obj(vec![
         (
             "version",
-            Json::str(lean_calls::init::meta::defs::VERSION_STRING.get().clone()),
+            Json::str(
+                slean_init::lean_globals::init::meta::defs::VERSION_STRING
+                    .get()
+                    .clone(),
+            ),
         ),
         (
             "githash",
-            Json::str(lean_calls::init::meta::defs::GITHASH.get().clone()),
+            Json::str(
+                slean_init::lean_globals::init::meta::defs::GITHASH
+                    .get()
+                    .clone(),
+            ),
         ),
     ]);
     let exporter_meta = mk_obj(vec![("name", s("lean4export")), ("version", s("3.1.0"))]);
@@ -806,8 +817,12 @@ pub fn export_metadata() -> Json {
 /// `dumpMetadata`.
 #[lean_obj::lean_export("LeanExport.dumpMetadata", io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
-    let githash = lean_calls::init::meta::defs::GITHASH.get().clone();
+    let version = slean_init::lean_globals::init::meta::defs::VERSION_STRING
+        .get()
+        .clone();
+    let githash = slean_init::lean_globals::init::meta::defs::GITHASH
+        .get()
+        .clone();
     print_with(|o| slean_ndjson::write::meta(o, version.as_str(), githash.as_str()))?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }

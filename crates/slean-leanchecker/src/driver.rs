@@ -66,7 +66,7 @@ fn path_str(p: &FilePath) -> String {
 
 /// `toString n` for a name (`Name.toString`, escaped).
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -79,13 +79,19 @@ fn string_inst() -> lean_types::init::data::to_string::basic::ToString<LString> 
 
 /// `IO.println s`.
 fn io_println(s: &str) -> Result<(), IoError> {
-    lean_calls::init::system::io::println::<LString>(string_inst(), LString::new(s))?;
+    slean_init::system::init::system::io::println(
+        ::lean_obj::retype(string_inst()),
+        ::lean_obj::retype(LString::new(s)),
+    )?;
     Ok(())
 }
 
 /// `IO.eprintln s`.
 fn io_eprintln(s: &str) -> Result<(), IoError> {
-    lean_calls::init::system::io::eprintln::<LString>(string_inst(), LString::new(s))?;
+    slean_init::system::init::system::io::eprintln(
+        ::lean_obj::retype(string_inst()),
+        ::lean_obj::retype(LString::new(s)),
+    )?;
     Ok(())
 }
 
@@ -106,13 +112,13 @@ fn import_of(module: Name) -> Import {
 /// into the environment of its imports.
 pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let m_file = slean_lean::data::util::path::find_olean(module.clone())?;
-    let parts = if !lean_calls::init::system::io::path_exists(&m_file) {
+    let parts = if !slean_init::system::init::system::io::path_exists(&m_file) {
         // spec 038 FR3: a module held natively (its directory's store, its own `.slean`) has no
         // `.olean`: its parts are read as `lean`'s imports read them (the same error when it is
         // not held at all).
         slean_lean::env::module_data::read_module_data_parts_of_mod(module.clone())?
     } else {
-        if !lean_calls::init::system::io::path_exists(&m_file) {
+        if !slean_init::system::init::system::io::path_exists(&m_file) {
             return Err(user_error(format!(
                 "object file '{}' of module {} does not exist",
                 path_str(&m_file),
@@ -124,13 +130,13 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
             m_file.clone(),
             lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_SERVER),
         );
-        if lean_calls::init::system::io::path_exists(&s_file) {
+        if slean_init::system::init::system::io::path_exists(&s_file) {
             fnames.push(s_file);
             let p_file = slean_lean::env::module_data::adjust_file_name(
                 m_file.clone(),
                 lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
             );
-            if lean_calls::init::system::io::path_exists(&p_file) {
+            if slean_init::system::init::system::io::path_exists(&p_file) {
                 fnames.push(p_file);
             }
         }
@@ -241,7 +247,9 @@ pub fn get_current_module() -> Result<Name, IoError> {
         Some(manifest) => {
             // `Manifest.name`: its first field.
             let name = Name::cast_ref(manifest.ctor().expect("a Lake.Manifest").field(0)).clone();
-            Ok(lean_calls::init::meta::defs::capitalize(name))
+            Ok(slean_init::core_data::init::meta::defs::name_capitalize(
+                name,
+            ))
         }
     }
 }
@@ -265,8 +273,9 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
 
     // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
     // reference resolved only against the compiled LeanExport object)
-    let export_env =
-        slean_leanexport::parse::parse_stream(lean_calls::init::system::io::of_handle(handle))?;
+    let export_env = slean_leanexport::parse::parse_stream(
+        slean_init::system::init::system::io::of_handle(handle),
+    )?;
     let env = slean_lean::env::environment::mk_empty_environment(0)?;
     let mut kernel_env = slean_lean::env::environment::to_kernel_env(env);
     let orig_const_map: HashMap<Name, ConstantInfo> = {
@@ -293,7 +302,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     match accepted {
         Ok(k) => kernel_env = k,
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             println(
                 &format!("Lean default kernel rejects the solution: {}", msg.as_str()),
                 silent,
@@ -331,7 +340,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
     match post_check() {
         Ok(()) => Ok(0),
         Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_init::system::init::system::io_error::to_string(e);
             println(
                 &format!("Quotient post-check rejects the solution: {}", msg.as_str()),
                 silent,
@@ -351,7 +360,7 @@ fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
                 .map_err(Value::into_obj),
         )
     });
-    lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), lean_obj::Nat::small(0))
+    slean_init::system::init::system::io::io_as_task(act.into_obj(), lean_obj::Nat::small(0))
 }
 
 /// spec 014 FR16: the targets checked on the fast kernel
@@ -439,7 +448,7 @@ pub fn check_olean(
     } else {
         let mut v = Vec::with_capacity(args.len());
         for arg in args {
-            let m = lean_calls::init::meta::defs::string_to_name(LString::new(arg));
+            let m = slean_init::core_data::init::meta::defs::string_to_name(LString::new(arg));
             if matches!(m.view(), lean_types::init::prelude::NameView::Anonymous) {
                 return Err(user_error(format!("Could not resolve module: {arg}")));
             }

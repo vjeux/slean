@@ -9,11 +9,12 @@ repository.workspace = true
 [dependencies]
 slean-version = { path = "../slean-version" }
 slean-lean = { path = "../slean-lean" }
+# The Init ports it calls directly (spec 016 FR55).
+slean-init = { path = "../slean-init" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-panic = { path = "../slean-panic" }

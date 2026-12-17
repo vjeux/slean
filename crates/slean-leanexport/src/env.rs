@@ -138,8 +138,12 @@ pub fn dump_env(
     // state's maps, which nothing reads meanwhile, start empty.
     crate::visited::with_session(|| {
         let s = init_state_go(&env, &cli_options, session_state());
-        let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
-        let githash = lean_calls::init::meta::defs::GITHASH.get().clone();
+        let version = slean_init::lean_globals::init::meta::defs::VERSION_STRING
+            .get()
+            .clone();
+        let githash = slean_init::lean_globals::init::meta::defs::GITHASH
+            .get()
+            .clone();
         crate::basic::print_with(|o| {
             slean_ndjson::write::meta(o, version.as_str(), githash.as_str())
         })?;

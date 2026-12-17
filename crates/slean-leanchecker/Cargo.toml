@@ -13,9 +13,10 @@ slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-lean = { path = "../slean-lean" }
+# The Init ports it calls directly (spec 016 FR55).
+slean-init = { path = "../slean-init" }
 slean-panic = { path = "../slean-panic" }
 # The rest of slean's ports, which the driver's code calls (imports, the kernel's replay).
 slean-frontend = { path = "../slean-frontend" }

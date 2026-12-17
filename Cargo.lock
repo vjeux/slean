@@ -1213,7 +1213,6 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
@@ -1305,13 +1304,13 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "cranelift-object",
- "lean-calls",
  "lean-obj",
  "lean-types",
  "object",
  "slean-config",
  "slean-db",
  "slean-hash",
+ "slean-init",
  "slean-lean",
  "slean-olean",
  "slean-panic",
@@ -1444,7 +1443,6 @@ dependencies = [
 name = "slean-leanchecker"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
@@ -1453,6 +1451,7 @@ dependencies = [
  "slean-config",
  "slean-db",
  "slean-frontend",
+ "slean-init",
  "slean-ir",
  "slean-kcheck",
  "slean-kernel",
@@ -1472,10 +1471,10 @@ dependencies = [
 name = "slean-leanexport"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-init",
  "slean-ir",
  "slean-lean",
  "slean-leanobj",
@@ -1489,7 +1488,6 @@ dependencies = [
 name = "slean-leanir"
 version = "0.0.0"
 dependencies = [
- "lean-calls",
  "lean-containers",
  "lean-obj",
  "lean-types",
