@@ -245,6 +245,20 @@ impl ToJson for Trace {
     }
 }
 
+/// `ToJson`/`FromJson ResolvableCompletionItemData` (Lean/Data/Lsp/LanguageFeatures.lean,
+/// hand-written: an array `[uri, line, character, cPos?, id?]`), the runtime's port.
+use crate::lean::data::lsp::language_features::ResolvableCompletionItemData;
+impl ToJson for ResolvableCompletionItemData {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        R::resolvable_completion_item_data_to_json(lean_obj::Value::as_obj(self))
+    }
+}
+impl FromJson for ResolvableCompletionItemData {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        R::resolvable_completion_item_data_from_json(j).map(lean_obj::Value::from_obj)
+    }
+}
+
 /// Lean/Data/Lsp/Basic.lean: `| MarkupKind.plaintext => str "plaintext" | MarkupKind.markdown => str "markdown"`.
 use crate::lean::data::lsp::basic::MarkupKind;
 impl ToJson for MarkupKind {

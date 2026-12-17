@@ -51,6 +51,11 @@ pub trait JsonRt {
     fn string_hash_set_to_array(s: &lean_obj::Obj) -> Vec<LString>;
     /// `Std.HashSet.ofArray xs` of `String`s: each inserted (`insertIfNew`) into `∅`.
     fn string_hash_set_of_array(xs: Vec<LString>) -> lean_obj::Obj;
+    /// `toJson d` of a `Lean.Lsp.ResolvableCompletionItemData` (hand-written in
+    /// Lean/Data/Lsp/LanguageFeatures.lean: `[uri, line, character, cPos?, id?]`).
+    fn resolvable_completion_item_data_to_json(d: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.ResolvableCompletionItemData`: the item.
+    fn resolvable_completion_item_data_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
     /// `toJson m` of a `Lean.Lsp.ModuleRefs` (`instToJsonModuleRefs`, hand-written in
     /// Lean/Data/Lsp/Internal.lean: keyed by each identifier's compressed JSON).
     fn module_refs_to_json(m: &lean_obj::Obj) -> Json;

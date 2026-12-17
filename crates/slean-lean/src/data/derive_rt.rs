@@ -118,6 +118,25 @@ impl JsonRt for Rt {
                 )
             })
     }
+    fn resolvable_completion_item_data_to_json(d: &lean_obj::Obj) -> Json {
+        Json::from_obj(
+            crate::data::data::lsp_language_features::to_json_resolvable_completion_item_data(
+                d.clone(),
+            ),
+        )
+    }
+    fn resolvable_completion_item_data_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        // Its first argument (`Inhabited Json`'s default, for `elems[i]!`) goes unread.
+        let r = crate::data::data::lsp_language_features::from_json_resolvable_completion_item_data(
+            &lean_obj::Obj::boxed(0),
+            j.clone().into_obj(),
+        );
+        match lean_types::init::prelude::Except::<LString, lean_obj::Obj>::from_obj(r).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!("an Except"),
+        }
+    }
     fn module_refs_to_json(m: &lean_obj::Obj) -> Json {
         crate::data::data::lsp::ilean_json::module_refs_to_json(m)
     }

@@ -99,6 +99,11 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean_std::data::hash_set::basic::HashSet",
         &["ToJson", "FromJson"],
     ),
+    // Hand-written in Lean/Data/Lsp/LanguageFeatures.lean, the runtime's port.
+    (
+        "lean::data::lsp::language_features::ResolvableCompletionItemData",
+        &["ToJson", "FromJson"],
+    ),
     // Their `Dynamic`'s type name (Lean/DocString/Extension.lean).
     ("lean::doc_string::extension::ElabInline", &["Repr"]),
     ("lean::doc_string::extension::ElabBlock", &["Repr"]),

@@ -451,8 +451,17 @@ pub struct RenameParams {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.ResolvableCompletionItem")]
-#[derive(LeanHashable, LeanInhabited)]
+#[derive(LeanHashable, LeanInhabited, LeanToJson, LeanFromJson)]
 #[lean(default = <ResolvableCompletionItem as ResolvableCompletionItemApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::basic::MarkupContent> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<CompletionItemKind>> as crate::OptionApi<_>>::none(), <crate::Option<InsertReplaceEdit> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<ResolvableCompletionItemData> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<CompletionItemTag>> as crate::OptionApi<_>>::none()))]
+#[lean(field = "label", get = label, ty = lean_obj::LString)]
+#[lean(field = "detail?", get = detail_q, ty = crate::Option<lean_obj::LString>)]
+#[lean(field = "documentation?", get = documentation_q, ty = crate::Option<crate::lean::data::lsp::basic::MarkupContent>)]
+#[lean(field = "kind?", get = kind_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>>)]
+#[lean(field = "textEdit?", get = text_edit_q, ty = crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit>)]
+#[lean(field = "sortText?", get = sort_text_q, ty = crate::Option<lean_obj::LString>)]
+#[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::lsp::language_features::ResolvableCompletionItemData>)]
+#[lean(field = "tags?", get = tags_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>>)]
+#[lean(mk = <crate::lean::data::lsp::language_features::ResolvableCompletionItem as crate::lean::data::lsp::language_features::ResolvableCompletionItemApi>::mk(label, detail_q, documentation_q, kind_q, text_edit_q, sort_text_q, data_q, tags_q))]
 pub struct ResolvableCompletionItem {
     label: lean_obj::LString,
     #[lean("detail?")]
@@ -483,6 +492,10 @@ pub struct ResolvableCompletionItemData {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.ResolvableCompletionList")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "isIncomplete", get = is_incomplete, ty = bool)]
+#[lean(field = "items", get = items, ty = lean_obj::LArray<crate::lean::data::lsp::language_features::ResolvableCompletionItem>)]
+#[lean(mk = <crate::lean::data::lsp::language_features::ResolvableCompletionList as crate::lean::data::lsp::language_features::ResolvableCompletionListApi>::mk(is_incomplete, items))]
 pub struct ResolvableCompletionList {
     is_incomplete: bool,
     items: lean_obj::LArray<ResolvableCompletionItem>,
