@@ -89,6 +89,26 @@ pub(crate) struct SynthMemo {
     nested_env: usize,
 }
 
+impl SynthMemo {
+    /// What holds for a question with the erased instances `erased` in the environment `env` (by
+    /// address): hidden answers stay while the erased set is the same; `getUnify`'s and
+    /// `getInstances`' candidates and nested answers while the environment is (another can make
+    /// a constant reducible, which changes the keys).
+    fn refresh(&mut self, erased: &Obj, env: usize) {
+        if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
+            self.hidden.clear();
+            self.instances.clear();
+            self.erased = Some(erased.clone());
+        }
+        if self.nested_env != env {
+            self.nested.clear();
+            self.unify.clear();
+            self.instances.clear();
+            self.nested_env = env;
+        }
+    }
+}
+
 thread_local! {
     static SYNTH_MEMO: std::cell::RefCell<Option<SynthMemo>> = const { std::cell::RefCell::new(None) };
 }
@@ -798,16 +818,7 @@ pub(crate) fn shadow(
                     .filter(|_| kept)
                     .unwrap_or_default();
                 let erased = state(chk).erased.clone();
-                if memo.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
-                    memo.hidden.clear();
-                    memo.instances.clear();
-                    memo.erased = Some(erased);
-                }
-                let env_addr = chk.ctx.env.as_obj().addr();
-                if memo.nested_env != env_addr {
-                    memo.nested.clear();
-                    memo.nested_env = env_addr;
-                }
+                memo.refresh(&erased, chk.ctx.env.as_obj().addr());
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -1321,16 +1332,7 @@ pub(crate) fn synth_pending_outside(
         let mut memo = SYNTH_MEMO
             .with(|x| x.borrow_mut().take())
             .unwrap_or_default();
-        if memo.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
-            memo.hidden.clear();
-            memo.instances.clear();
-            memo.erased = Some(erased.clone());
-        }
-        let env_addr = env.as_obj().addr();
-        if memo.nested_env != env_addr {
-            memo.nested.clear();
-            memo.nested_env = env_addr;
-        }
+        memo.refresh(&erased, env.as_obj().addr());
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,
