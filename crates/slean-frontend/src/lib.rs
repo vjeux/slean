@@ -67,10 +67,13 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
     None
 }
 
-/// The C entry points of the IR interpreter that `slean` links: slean-ir's, in place of Lean's
-/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
+/// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's
+/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link; every path
+/// that runs Lean code calls this first, so it also installs what slean-ir asks of them (spec 004
+/// FR36: the environment factory's setup, the executable's symbol lookups).
 pub fn interpreter_entry_points() -> [*const (); 7] {
-    slean_ir::capi::entry_points()
+    slean_ir_capi::install();
+    slean_ir_capi::entry_points()
 }
 
 /// `lean_compacted_region_read`, `_save` and `_free`: slean-olean-abi's, in place of Lean's

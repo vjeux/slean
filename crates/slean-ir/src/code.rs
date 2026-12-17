@@ -77,31 +77,33 @@ impl std::hash::Hasher for FxHasher {
 pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
 pub type FxSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
 
-/// How many times regions were released in this process (spec 003 FR17): with `capi`, the
-/// unmappings of Lean's imported regions that `Environment.freeRegions` counts
-/// (`lean_containers::regions::generation`); without it, the process holds no object of a region
-/// and the count moves only in slean-ir's own tests (`note_regions_released`).
+/// How many times regions were released in this process (spec 003 FR17): with the C entry points
+/// installed (slean-ir-capi, [`set_regions_generation`]), the unmappings of Lean's imported regions
+/// that `Environment.freeRegions` counts (`lean_containers::regions::generation`); without them,
+/// the process holds no object of a region and the count moves only in slean-ir's own tests
+/// (`note_regions_released`).
 pub fn regions_generation() -> u64 {
-    #[cfg(feature = "capi")]
-    {
-        lean_containers::regions::generation()
-    }
-    #[cfg(not(feature = "capi"))]
-    {
-        RELEASED_WITHOUT_CAPI.load(std::sync::atomic::Ordering::Acquire)
+    match REGIONS_GENERATION.get() {
+        Some(generation) => generation(),
+        None => RELEASED_HERE.load(std::sync::atomic::Ordering::Acquire),
     }
 }
 
-#[cfg(not(feature = "capi"))]
-static RELEASED_WITHOUT_CAPI: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The count of released regions of the process's Lean environments (slean-ir-capi's, over
+/// lean-containers: spec 004 FR36, slean-ir depends on neither).
+static REGIONS_GENERATION: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
+
+/// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
+pub fn set_regions_generation(generation: fn() -> u64) {
+    let _ = REGIONS_GENERATION.set(generation);
+}
+
+static RELEASED_HERE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Counts a release of regions, as `Environment.freeRegions` does, for slean-ir's tests.
 #[cfg(test)]
 pub(crate) fn note_regions_released() {
-    #[cfg(feature = "capi")]
-    lean_containers::regions::note_freed();
-    #[cfg(not(feature = "capi"))]
-    RELEASED_WITHOUT_CAPI.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
 }
 
 /// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their

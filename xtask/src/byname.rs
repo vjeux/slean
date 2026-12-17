@@ -125,6 +125,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, AOT)",
     ),
     (
+        "crates/slean-ir-capi/src/lib.rs",
+        "dynsym::lookup",
+        "spec 004 FR36: the executable-symbol check slean-ir-capi registers into slean-ir (`abi::set_own_symbols_lack`), a wrapper: the name is its caller's (slean-ir's `surely_not_native`, a native declaration's symbol)",
+    ),
+    (
         "crates/slean-ir/src/interp.rs",
         "lookup_symbol",
         "the IR interpreter: the C symbol of a declaration it calls natively (its IR's extern/native name, or the mangled name of a compiled declaration: any declaration of the loaded modules)",
@@ -165,7 +170,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",
     ),
     (
-        "crates/slean-ir/src/capi.rs",
+        "crates/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
         "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
     ),

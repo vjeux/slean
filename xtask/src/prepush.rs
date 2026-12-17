@@ -970,4 +970,19 @@ mod tests {
         assert!(!deps("slean-lean"));
         assert!(deps("slean-driver"));
     }
+
+    /// spec 004 FR36: slean-ir depends on neither slean-lean nor lean-obj (no feature of its turns
+    /// them on), so its dependents never wait for the Lean crate; slean-ir-capi, its C entry
+    /// points, does (positive control).
+    #[test]
+    fn slean_ir_does_not_wait_for_the_lean_crate() {
+        let manifest = |c: &str| {
+            std::fs::read_to_string(crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")))
+                .unwrap()
+        };
+        let names = |m: &str, dep: &str| m.lines().any(|l| l.trim_start().starts_with(dep));
+        let ir = manifest("slean-ir");
+        assert!(!names(&ir, "slean-lean =") && !names(&ir, "lean-obj ="));
+        assert!(names(&manifest("slean-ir-capi"), "slean-lean ="));
+    }
 }

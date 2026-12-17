@@ -2195,12 +2195,23 @@ pub fn set_lean_env_factory(f: LeanEnvFactory) {
 
 /// spec 015 FR28: sets the factory of environments over Lean's own environment objects if no C entry
 /// point did yet: a stub closure restored with an import image, or made by compiled code, can be
-/// the process's first evaluation (a macro expanded by `-Dinterpreter.prefer_native=false`).
+/// the process's first evaluation (a macro expanded by `-Dinterpreter.prefer_native=false`). The
+/// setup is the C entry points' (slean-ir-capi's `init`), registered by that crate
+/// ([`set_lean_env_factory_init`]; spec 004 FR36).
 pub fn ensure_lean_env_factory() {
-    if LEAN_ENV_FACTORY.get().is_none() {
-        #[cfg(feature = "capi")]
-        crate::capi::init();
+    if LEAN_ENV_FACTORY.get().is_none()
+        && let Some(init) = LEAN_ENV_FACTORY_INIT.get()
+    {
+        init();
     }
+}
+
+/// The C entry points' setup, which sets the factory ([`ensure_lean_env_factory`]).
+static LEAN_ENV_FACTORY_INIT: OnceLock<fn()> = OnceLock::new();
+
+/// Registers [`LEAN_ENV_FACTORY_INIT`] (slean-ir-capi's `install`).
+pub fn set_lean_env_factory_init(init: fn()) {
+    let _ = LEAN_ENV_FACTORY_INIT.set(init);
 }
 
 /// Whether the factory of environments over Lean's own environment objects is set.
@@ -2333,8 +2344,8 @@ mod env_factory_tests {
     /// spec 015 FR31: a stub closure restored with an import image can be the process's first
     /// evaluation (olean/db's control, Dec 15: the hit skipped the initializers that bind the
     /// runtime, and the first restored closure panicked): the stub entry binds the runtime before
-    /// any runtime call. Checked in the source, as the capi entries are (test binaries cannot link
-    /// them).
+    /// any runtime call. Checked in the source (test binaries cannot link slean-ir-capi's entries,
+    /// which need the Lean crate).
     #[test]
     fn the_stub_entry_binds_the_runtime_first() {
         let src = include_str!("interp.rs");
@@ -2342,7 +2353,7 @@ mod env_factory_tests {
         let bind = body.find("abi::load_process()").expect("the binding");
         assert!(bind < body.find("abi::lean_dec(").expect("a release"));
         assert!(bind < body.find("stub_code(").expect("the code"));
-        let capi = include_str!("capi.rs");
+        let capi = include_str!("../../slean-ir-capi/src/lib.rs");
         let ready = &capi[capi.find("fn slean_ir_ensure_ready").expect("the hook")..];
         assert!(ready[..ready.find("\n}").expect("its end")].contains("init();"));
         let set = &src[src
@@ -2360,20 +2371,24 @@ mod env_factory_tests {
 
     /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory
     /// before reading it (elaborator core's `xtask bootstrap`: a macro expanded through such a
-    /// closure before any C entry point panicked, Dec 15). The C entry points live behind the
-    /// `capi` feature, which test binaries cannot link, so this checks the order in the source;
-    /// the bootstrap's library build runs it.
+    /// closure before any C entry point panicked, Dec 15): `env_from_closure` ensures the factory
+    /// first, and ensuring it runs the setup the C entry points registered (spec 004 FR36:
+    /// slean-ir-capi's `init`, which sets it) when none is set (positive control: the factory is
+    /// set afterwards).
     #[test]
     fn closures_set_the_factory_before_reading_it() {
         let src = include_str!("interp.rs");
         let body = &src[src.find("fn env_from_closure").expect("env_from_closure")..];
         let read = body.find(".get()").expect("the factory read");
         assert!(body[..read].contains("ensure_lean_env_factory();"));
-        let ensure = &src[src
-            .find("pub fn ensure_lean_env_factory")
-            .expect("the setter")..];
-        let end = ensure.find("\n}\n").expect("its end");
-        assert!(ensure[..end].contains("crate::capi::init();"));
+        fn setup() {
+            super::set_lean_env_factory(|_, _| {
+                unreachable!("no stub closure over a Lean environment")
+            });
+        }
+        super::set_lean_env_factory_init(setup);
+        super::ensure_lean_env_factory();
+        assert!(super::lean_env_factory_set());
     }
 }
 

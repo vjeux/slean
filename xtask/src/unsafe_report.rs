@@ -310,7 +310,14 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // persistent, as run_init does.
     // +1 (perf-daemon, Dec 15, vjeux's unsafe cleanup): abi::initialize_runtime_module, the safe
     // call of the idempotent runtime initialization, which was slean-build's one block.
-    ("slean-ir", 97),
+    // -16 (runtime, Dec 17, spec 004 FR36): the C entry points (capi.rs) move to slean-ir-capi
+    // with their 16 blocks.
+    ("slean-ir", 81),
+    // spec 004 FR36 (Dec 17, runtime, coordinator-approved build-perf lever): slean-ir's C entry
+    // points (lean_eval_const, lean_run_init, ...), moved out of slean-ir with their 16 blocks
+    // unchanged: their arguments and results, closure contexts and stub declarations (tier 1:
+    // JIT/AOT execution).
+    ("slean-ir-capi", 16),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

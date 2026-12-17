@@ -16,12 +16,14 @@ use lean_types::init::prelude::Name as LName;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 
-use crate::abi::{self, Obj};
-use crate::code::{ByAddr, Code, FnId, FxMap, intern, name_of};
-use crate::decode::{Decoder, LiveObj};
-use crate::interp::{self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter};
-use crate::name::{Comp, Name};
 use lean_types::prelude::*;
+use slean_ir::abi::{self, Obj};
+use slean_ir::code::{ByAddr, Code, FnId, FxMap, intern, name_of};
+use slean_ir::decode::{Decoder, LiveObj};
+use slean_ir::interp::{
+    self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter,
+};
+use slean_ir::name::{Comp, Name};
 
 /// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
 fn raw<T: Value>(v: &T) -> Obj {
@@ -68,7 +70,7 @@ fn name_obj(f: FnId) -> LName {
         .len()
         .checked_sub(1)
         .filter(|&k| k > 0)
-        .and_then(|k| crate::code::interned(&Name::from_comps(comps[..k].to_vec())))
+        .and_then(|k| slean_ir::code::interned(&Name::from_comps(comps[..k].to_vec())))
         .and_then(|p| c.read().unwrap().get(&p).map(|h| h.0.clone()));
     let n = match parent {
         Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
@@ -220,13 +222,13 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
         .map_err(|e| e.to_string())?;
     let r = Held(d.clone());
     let decl_name = sig.name.clone();
-    let source: crate::code::BodySource = Box::new(move || {
+    let source: slean_ir::code::BodySource = Box::new(move || {
         // The whole `Held` (`Send`), not its field.
         let r = &r;
         let decl = Decoder::new()
             .decl(LiveObj(raw(&r.0)), Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&decl)
+        slean_ir::code::compile_body(&decl)
     });
     Code::lazy(
         sig.name,
@@ -341,10 +343,10 @@ impl LeanEnv {
                 &m.idx,
             );
         let module_name = name_of(name_id(m.name.as_obj()));
-        let init = crate::name::module_init_fn_name(
+        let init = slean_ir::name::module_init_fn_name(
             &module_name,
             pkg.get().map(|p| p.as_str()),
-            crate::name::IrPhases::All,
+            slean_ir::name::IrPhases::All,
         );
         (module_name, init)
     }
@@ -478,10 +480,10 @@ impl Env for LeanEnv {
             }
             None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
         };
-        let stem = f.mangle(&crate::name::package_symbol_prefix(
+        let stem = f.mangle(&slean_ir::name::package_symbol_prefix(
             pkg.get().map(|p| p.as_str()),
         ));
-        let boxed = boxed.then(|| crate::name::mangled_boxed_name(&stem));
+        let boxed = boxed.then(|| slean_ir::name::mangled_boxed_name(&stem));
         (stem, boxed)
     }
 
@@ -517,10 +519,10 @@ impl Env for LeanEnv {
         b
     }
 
-    fn native_module(&self, f: &Name) -> Option<crate::probe::NativeModule> {
+    fn native_module(&self, f: &Name) -> Option<slean_ir::probe::NativeModule> {
         let (_, module) = self.imported_module(f)?;
         let (module, init_symbol) = self.module_init_symbol(&module);
-        Some(crate::probe::NativeModule {
+        Some(slean_ir::probe::NativeModule {
             has_native: !abi::lookup_symbol(&init_symbol).is_null(),
             module,
             init_symbol,
@@ -624,21 +626,21 @@ impl Env for LeanEnv {
         )
     }
 
-    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &slean_ir::interp::KnownCodes) {
         // The environment of the interpreter running `code`, which the compiled code's handle
         // keeps for every thread that runs the code: its counts must be atomic, or two threads
         // updating them at once lose updates and free it early.
-        crate::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
+        slean_ir::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
         // The wrapper calls the extern's C function only: the copy is the compiler's.
-        crate::jit::compile_extern_boxed(Arc::new(self.shared_copy()), code)
+        slean_ir::jit::compile_extern_boxed(Arc::new(self.shared_copy()), code)
     }
 
     fn stock_links(&self, f: &Name) -> bool {
         self.imported_module(f).is_some_and(|(_, m)| {
-            crate::interp::stock_library_module(&self.module_init_symbol(&m).0)
+            slean_ir::interp::stock_library_module(&self.module_init_symbol(&m).0)
         })
     }
 
@@ -647,8 +649,8 @@ impl Env for LeanEnv {
     }
 }
 
-impl crate::jit::JitEnv for LeanEnv {
-    fn decl(&self, f: &Name) -> Option<Arc<crate::types::Decl>> {
+impl slean_ir::jit::JitEnv for LeanEnv {
+    fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         // spec 015 FR10: the declarations of the module being elaborated are read from its
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
@@ -665,8 +667,8 @@ impl crate::jit::JitEnv for LeanEnv {
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
 /// their regions are released: [`ByAddr`]).
-fn decoded_decl(d: &LObj) -> Option<Arc<crate::types::Decl>> {
-    static CACHE: OnceLock<RwLock<ByAddr<Arc<crate::types::Decl>>>> = OnceLock::new();
+fn decoded_decl(d: &LObj) -> Option<Arc<slean_ir::types::Decl>> {
+    static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
@@ -685,12 +687,26 @@ fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {
     Arc::new(unsafe { LeanEnv::new(env, opts) })
 }
 
-pub(crate) fn init() {
+fn init() {
     static INIT: OnceLock<()> = OnceLock::new();
     INIT.get_or_init(|| {
         abi::load_process().expect("the Lean runtime symbols of this process");
         interp::set_lean_env_factory(make_lean_env);
     });
+}
+
+/// spec 004 FR36: registers what slean-ir asks of these entry points, which live in this crate so
+/// that slean-ir never depends on the Lean crate (slean-frontend calls this before any Lean code
+/// runs, from `interpreter_entry_points`): the setup a stub closure over one of Lean's
+/// environments runs first when no entry point did yet (spec 015 FR28), how many times regions
+/// were released (spec 003 FR17, lean-containers'), and whether the executable's own symbol table
+/// surely lacks a symbol (lean-obj's `dynsym`).
+pub fn install() {
+    interp::set_lean_env_factory_init(init);
+    abi::set_own_symbols_lack(|name| {
+        lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
+    });
+    slean_ir::code::set_regions_generation(lean_containers::regions::generation);
 }
 
 /// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment objects
@@ -867,7 +883,7 @@ lean_run_init!(_world: Obj);
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
     // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
-    crate::jit::aot::ensure_loaded();
+    slean_ir::jit::aot::ensure_loaded();
     // SAFETY: a valid borrowed string (Lean's C++ entry point's signature); the symbol is a
     // module initializer `lean_object *(uint8_t)` returning an owned IO result.
     unsafe {
@@ -900,9 +916,9 @@ pub fn entry_points() -> [*const (); 7] {
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
         // Called by object code (`--aot` libraries) only.
-        crate::interp::slean_ir_throw as *const (),
-        crate::jit::aot::slean_aot_resolve as *const (),
-        crate::interp::slean_ir_rt_stack_escape as *const (),
+        slean_ir::interp::slean_ir_throw as *const (),
+        slean_ir::jit::aot::slean_aot_resolve as *const (),
+        slean_ir::interp::slean_ir_rt_stack_escape as *const (),
     ]
 }
 
