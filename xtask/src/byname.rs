@@ -14,7 +14,8 @@
 //!   enumerated; one whose name is computed is listed apart, with its expression, unless it is a
 //!   reviewed site of [`DYNAMIC`] (the wrappers whose names come from their callers, the IR
 //!   interpreter and JIT, user dynlibs);
-//! - the names the generated glue passes to those APIs, read from each `src/gen/exports.rs`'s
+//! - the names the glue passes to those APIs, read from the module-initializer tables (spec 016
+//!   FR67, [`scan_module_init`]) and from each hand-written block's
 //!   `export!` inputs: `forward` entries (`original!`), port symbols (`original_cached`, when
 //!   the port is switched off or checked), `globals`/`aliases`/`scalar_globals` and global ports
 //!   (`original_global`, `set_original_global`, `original_addr(_if_linked)`), initializers (the
@@ -436,12 +437,9 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
             scan_module_init(&krate, &rel, &text, &mut rows);
             continue;
         }
-        // The `export!` inputs: the generated glue, and hand-written blocks (self-tests, natives).
+        // The `export!` inputs: hand-written blocks (self-tests, natives).
         if text.contains("lean_obj::export!") {
             scan_exports(&krate, &rel, &text, &mut rows);
-            if rel.ends_with("/src/gen/exports.rs") {
-                continue;
-            }
         }
         // Proc-macro templates take their names from the macro inputs (the export! inputs read
         // above), and so do macro_rules! templates (`stringify!($x)`): both skipped.
@@ -938,8 +936,7 @@ fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
     }
 }
 
-/// The names a generated `src/gen/exports.rs` hands to the by-name APIs, from its `export!`
-/// inputs.
+/// The names an `export!` block hands to the by-name APIs, from its inputs.
 fn scan_exports(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
     let mut inside = false;
     let mut pending = false;
@@ -1308,7 +1305,7 @@ lean_obj::export! {
 }
 "#;
         let mut rows = Vec::new();
-        scan_exports("c", "crates/c/src/gen/exports.rs", text, &mut rows);
+        scan_exports("c", "crates/c/src/selftest.rs", text, &mut rows);
         let names: BTreeSet<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
         for n in [
             "initialize_Lean_M",
@@ -1883,40 +1880,6 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
             for s in [mangle::symbol(decl), mangle::boxed_symbol(decl)] {
                 out.entry(s)
                     .or_insert_with(|| (krate.clone(), path.clone()));
-            }
-        }
-        // The exact symbols of the glue's port blocks (switched on or pending).
-        if let Ok(glue) = std::fs::read_to_string(e.path().join("src/gen/exports.rs")) {
-            let mut cur: Option<String> = None;
-            for raw in glue.lines() {
-                let l = raw.trim();
-                if let Some(r) = l.strip_prefix("port \"") {
-                    cur = r.split_once("= ").map(|(_, p)| {
-                        let p = p.trim().trim_end_matches('{').trim();
-                        p.strip_prefix("crate::").unwrap_or(p).to_string()
-                    });
-                } else if l == "}" {
-                    cur = None;
-                } else if let Some(p) = &cur {
-                    let sym = fn_symbol(l)
-                        .or_else(|| {
-                            l.strip_prefix("boxed ")
-                                .map(|r| r.trim_end_matches(';').trim().to_string())
-                        })
-                        .or_else(|| {
-                            l.strip_prefix("red_arg ").map(|r| {
-                                r.split('(')
-                                    .next()
-                                    .unwrap_or(r)
-                                    .trim()
-                                    .trim_end_matches(';')
-                                    .to_string()
-                            })
-                        });
-                    if let Some(s) = sym {
-                        out.insert(s, (krate.clone(), p.clone()));
-                    }
-                }
             }
         }
         // spec 016 FR67: an attributed crate's port entries are its functions' attributes.

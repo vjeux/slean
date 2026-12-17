@@ -115,9 +115,9 @@ pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, 
     Ok(graph)
 }
 
-/// The Lean modules two crates swap (an `export!` block for the same `module` in two crates'
-/// `src/gen/exports.rs`): each defines the module's exports, so a binary holding both fails to
-/// link. An error names each such module and its crates (spec 004 FR15).
+/// The Lean modules two crates swap (an entry for the same module in two crates'
+/// module-initializer tables, spec 016 FR67): each defines the module's exports, so a binary
+/// holding both fails to link. An error names each such module and its crates (spec 004 FR15).
 pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
     let swaps = module_swaps(root);
     let twice: Vec<String> = swaps
@@ -129,34 +129,25 @@ pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "Lean modules swapped by two crates (their exports would be defined twice): {}; keep each module's entries in one crate's ports.txt",
+            "Lean modules swapped by two crates (their exports would be defined twice): {}; keep each module's entry in one crate's src/module_init.rs",
             twice.join("; ")
         ))
     }
 }
 
-/// Each Lean module an `export!` block swaps, with the crates whose generated exports hold one.
+/// Each Lean module a crate's module-initializer table swaps, with the crates whose table holds
+/// it.
 pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
     let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
-            continue;
-        };
         let name = d.file_name().to_string_lossy().to_string();
-        for l in text.lines() {
-            if let Some(m) = l
-                .trim()
-                .strip_prefix("module ")
-                .and_then(|r| r.split_once('"'))
-                .and_then(|(_, r)| r.split_once('"'))
-            {
-                let v = out.entry(m.0.to_string()).or_default();
-                if !v.contains(&name) {
-                    v.push(name.clone());
-                }
+        for e in crate::module_init::tables_of(&d.path()) {
+            let v = out.entry(e.module).or_default();
+            if !v.contains(&name) {
+                v.push(name.clone());
             }
         }
     }
@@ -775,24 +766,31 @@ mod tests {
         );
     }
 
-    /// spec 004 FR15: a Lean module swapped by two crates (an export! block for it in both
-    /// crates' generated exports) is refused, naming the module and the crates.
+    /// spec 004 FR15: a Lean module swapped by two crates (an entry for it in both crates'
+    /// module-initializer tables) is refused, naming the module and the crates.
     #[test]
     fn a_module_swapped_by_two_crates_is_refused() {
         let dir = std::env::temp_dir().join(format!("slean-swaps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        let table = |modules: &[&str]| {
+            let entries: String = modules
+                .iter()
+                .map(|m| format!("    \"{m}\" {{}}\n"))
+                .collect();
+            format!("lean_obj::lean_module_init! {{\n{entries}}}\n")
+        };
         for (c, m) in [("a", "Lean.M"), ("b", "Lean.N")] {
-            std::fs::create_dir_all(dir.join(format!("crates/{c}/src/gen"))).unwrap();
+            std::fs::create_dir_all(dir.join(format!("crates/{c}/src"))).unwrap();
             std::fs::write(
-                dir.join(format!("crates/{c}/src/gen/exports.rs")),
-                format!("lean_obj::export! {{\n    module x = \"{m}\";\n}}\n"),
+                dir.join(format!("crates/{c}/src/module_init.rs")),
+                table(&[m]),
             )
             .unwrap();
         }
         assert!(check_unique_swaps(&dir).is_ok());
         std::fs::write(
-            dir.join("crates/b/src/gen/exports.rs"),
-            "lean_obj::export! {\n    module x = \"Lean.N\";\n}\nlean_obj::export! {\n    module y = \"Lean.M\";\n}\n",
+            dir.join("crates/b/src/module_init.rs"),
+            table(&["Lean.N", "Lean.M"]),
         )
         .unwrap();
         let e = check_unique_swaps(&dir).unwrap_err();
@@ -843,16 +841,16 @@ mod tests {
         );
         assert!(why(&["Cargo.lock"], &["crates/a/src/y.rs"]).is_some());
         assert!(why(&["crates/d/Cargo.toml"], &["crates/a/src/y.rs"]).is_some());
-        // Two porters' batches: their own ports.txt and exports.rs, unrelated crates.
+        // Two porters' batches: their own sources and tables, unrelated crates.
         assert_eq!(
             why(
                 &[
-                    "crates/slean-lean/ports.txt",
-                    "crates/slean-lean/src/gen/exports.rs"
+                    "crates/slean-lean/src/meta/x.rs",
+                    "crates/slean-lean/src/module_init.rs"
                 ],
                 &[
-                    "crates/slean-lake/ports.txt",
-                    "crates/slean-lake/src/gen/exports.rs"
+                    "crates/slean-lake/src/build/y.rs",
+                    "crates/slean-lake/src/module_init.rs"
                 ]
             ),
             None

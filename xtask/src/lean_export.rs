@@ -104,21 +104,24 @@ impl CrateSource {
     }
 }
 
-/// Whether `dir` is a ported crate: its ports are attributes, its module tables generated
-/// exports or its module-initializer table (spec 016 FR67).
+/// Whether `dir` is a ported crate: its ports are attributes and its module initializers one
+/// `lean_module_init!` table (spec 016 FR67).
 pub(crate) fn is_attributed(dir: &Path) -> bool {
-    dir.join("src").join("gen").join("exports.rs").exists()
-        || dir.join(crate::module_init::FILE).exists()
+    dir.join(crate::module_init::FILE).exists()
 }
 
 /// A ported crate for other modules' tests: `src/lib.rs` as given (its attributes and table are
-/// its port list), and an empty generated exports file.
+/// its port list), and an empty module-initializer table.
 #[cfg(test)]
 pub(crate) fn attributed_crate_for_test(dir: &Path, lib: &str) {
-    std::fs::create_dir_all(dir.join("src").join("gen")).unwrap();
-    std::fs::write(dir.join("src").join("gen").join("exports.rs"), "").unwrap();
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join(crate::module_init::FILE), EMPTY_TABLE_FOR_TEST).unwrap();
     std::fs::write(dir.join("src").join("lib.rs"), lib).unwrap();
 }
+
+/// An empty module-initializer table, which marks a test's crate as ported.
+#[cfg(test)]
+pub(crate) const EMPTY_TABLE_FOR_TEST: &str = "lean_obj::lean_module_init! {}\n";
 
 /// `dir`'s port list as written: the text read from its attributes and port table (the writers
 /// of a generated section read this); not found for a crate without ports.
@@ -395,10 +398,10 @@ fn path_attr_modules(src: &Path, files: &[PathBuf]) -> HashMap<PathBuf, String> 
 }
 
 /// The module a source file (relative to `src/`) defines, as a path from the crate root; `None`
-/// for the generated exports, which hold no port.
+/// for the generated `lean_globals.rs`, which holds no port, and the binaries.
 fn module_of(rel: &Path) -> Option<String> {
     let s = rel.to_string_lossy().replace('\\', "/");
-    if s == "gen/exports.rs" || s == "gen/lean_globals.rs" || s.starts_with("bin/") {
+    if s == "gen/lean_globals.rs" || s.starts_with("bin/") {
         return None;
     }
     let s = s.strip_suffix(".rs")?;
@@ -1295,8 +1298,8 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let mut out = CrateSource::default();
     for f in files {
         let rel = f.strip_prefix(&src).unwrap_or(&f);
-        // A file `module_of` leaves out (the generated exports, `lean_globals.rs`) stays out
-        // when a `#[path]` declares it (`#[path = "gen/exports.rs"] mod exports;`).
+        // A file `module_of` leaves out (`lean_globals.rs`) stays out when a `#[path]` declares
+        // it (`#[path = "gen/lean_globals.rs"] mod lean_globals;`).
         let Some(module) = module_of(rel).map(|m| path_mods.get(&f).cloned().unwrap_or(m)) else {
             continue;
         };
@@ -2790,7 +2793,7 @@ mod tests {
 
     /// spec 016 FR67: a macro invocation carrying a `#[lean_export]` the scanner cannot read (its
     /// macro unknown or unreadable, its tokens no items) is an error, not a port list silently
-    /// short of its ports; a generated exports file `#[path]` declares stays unscanned.
+    /// short of its ports; a generated `lean_globals.rs` that `#[path]` declares stays unscanned.
     #[test]
     fn an_unreadable_invocation_of_a_port_is_an_error() {
         let root = std::env::temp_dir().join(format!("lean-unread-{}", std::process::id()));
@@ -2798,12 +2801,12 @@ mod tests {
         std::fs::create_dir_all(src.join("gen")).unwrap();
         std::fs::write(
             src.join("lib.rs"),
-            "#[path = \"gen/exports.rs\"]\nmod exports;\nunknown! { #[lean_obj::lean_export(\"A.f\")] f => g }\n",
+            "#[path = \"gen/lean_globals.rs\"]\nmod lean_globals;\nunknown! { #[lean_obj::lean_export(\"A.f\")] f => g }\n",
         )
         .unwrap();
         std::fs::write(
-            src.join("gen/exports.rs"),
-            "lean_obj::export! { keep [l_lean_export_x]; }\n",
+            src.join("gen/lean_globals.rs"),
+            "#[lean_obj::lean_export(\"A.g\")]\npub fn g() -> u8 { 0 }\n",
         )
         .unwrap();
         let e = scan(&root.join("crates/c"))
@@ -2812,7 +2815,7 @@ mod tests {
         assert!(e.contains("`unknown!` carries #[lean_export]"), "{e}");
         std::fs::write(
             src.join("lib.rs"),
-            "#[path = \"gen/exports.rs\"]\nmod exports;\n",
+            "#[path = \"gen/lean_globals.rs\"]\nmod lean_globals;\n",
         )
         .unwrap();
         assert!(scan(&root.join("crates/c")).unwrap().fns.is_empty());
@@ -2988,7 +2991,7 @@ mod tests {
         let a = root.join("crates/a/src");
         let b = root.join("crates/b/src");
         std::fs::create_dir_all(a.join("m")).unwrap();
-        std::fs::create_dir_all(b.join("gen")).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
         std::fs::write(
             a.join("lib.rs"),
             "pub mod m;\n#[lean_obj::lean_export(\"A.own\")]\npub fn own(n: Name) -> Name { n }\n",
@@ -3004,7 +3007,7 @@ mod tests {
             "lean_obj::lean_ports! {\n    export \"X.f\" = ::a::m::f;\n}\n",
         )
         .unwrap();
-        std::fs::write(b.join("gen/exports.rs"), "").unwrap();
+        std::fs::write(b.join("module_init.rs"), EMPTY_TABLE_FOR_TEST).unwrap();
         let sb = scan(&root.join("crates/b")).unwrap();
         let t = render_text(&sb);
         assert!(t.contains("X.f = ::a::m::f\n"), "{t}");
@@ -3117,8 +3120,8 @@ mod tests {
         )
         .unwrap();
         let c = root.join("crates/c");
-        std::fs::create_dir_all(c.join("src/gen")).unwrap();
-        std::fs::write(c.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::create_dir_all(c.join("src")).unwrap();
+        std::fs::write(c.join("src/module_init.rs"), EMPTY_TABLE_FOR_TEST).unwrap();
         std::fs::write(
             c.join("src/lib.rs"),
             "lean_obj::lean_ports! {\n    derived ::lean_types::lean::message::{\"Lean.MessageSeverity\"};\n}\n",
@@ -3176,8 +3179,8 @@ mod tests {
         );
         // A second crate listing the same item.
         let d = root.join("crates/d");
-        std::fs::create_dir_all(d.join("src/gen")).unwrap();
-        std::fs::write(d.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::write(d.join("src/module_init.rs"), EMPTY_TABLE_FOR_TEST).unwrap();
         std::fs::write(
             d.join("src/lib.rs"),
             std::fs::read_to_string(c.join("src/lib.rs")).unwrap(),
@@ -3238,8 +3241,8 @@ mod tests {
     fn the_generators_read_an_attributed_crates_port_list() {
         let root = std::env::temp_dir().join(format!("lean-plist-{}", std::process::id()));
         let dir = root.join("crates/c");
-        std::fs::create_dir_all(dir.join("src/gen")).unwrap();
-        std::fs::write(dir.join("src/gen/exports.rs"), "").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/module_init.rs"), EMPTY_TABLE_FOR_TEST).unwrap();
         std::fs::write(
             dir.join("src/lib.rs"),
             "#[lean_obj::lean_export(\"Lean.f\")]\npub fn f(x: u8) -> u8 { x }\n",

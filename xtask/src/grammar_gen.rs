@@ -1744,6 +1744,7 @@ mod tests {
              pub fn own(m: &mut FormatterM<'_>, x: &Obj, n: Nat) -> Result<(), Exception> {\n    todo!()\n}\n\
              #[lean_obj::lean_export(\"A.both\")]\npub fn both() {}\n",
         );
+        std::fs::create_dir_all(root.join("crates/out/src/gen")).unwrap();
         std::fs::write(
             root.join("crates/out/src/gen/lean_globals.rs"),
             "pub mod lean {\n    pub mod parser {\n        lean_obj::own_global! {\n            /// `Lean.Parser.maxPrec`\n            pub static MAX_PREC: Nat = crate::exports::p::l_Lean_Parser_maxPrec;\n        }\n    }\n}\n",
