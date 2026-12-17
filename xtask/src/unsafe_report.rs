@@ -629,7 +629,10 @@ fn check_tier1() -> Result<(), String> {
     errors.extend(tier1_doc_errors(&doc, TIER1_BUDGETS));
     for &(c, budget) in TIER1_BUDGETS {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         files.sort();
         let mut blocks = 0;
         for f in files {
@@ -651,7 +654,10 @@ fn check_tier1() -> Result<(), String> {
     }
     for &(c, budget) in PENDING_BUDGETS {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         let mut blocks = 0;
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -664,7 +670,7 @@ fn check_tier1() -> Result<(), String> {
         }
     }
     for c in FORBID {
-        let roots = crate_roots(&Path::new("crates").join(c));
+        let roots = crate_roots(&crate::util::crate_dir(std::path::Path::new("."), c));
         if roots.is_empty() {
             errors.push(format!("crates/{c}: a tier-3 crate with no crate root"));
         }
@@ -679,7 +685,7 @@ fn check_tier1() -> Result<(), String> {
             }
         }
     }
-    let mut dirs: Vec<String> = std::fs::read_dir("crates")
+    let mut dirs: Vec<String> = crate::util::read_crate_dirs(std::path::Path::new("."))
         .map_err(|e| format!("crates: {e}"))?
         .flatten()
         .filter(|e| e.path().join("Cargo.toml").exists())
@@ -698,7 +704,10 @@ fn check_tier1() -> Result<(), String> {
     }
     for c in GLUE {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
             for (l, why) in glue_violations(&text) {
@@ -739,7 +748,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut per_file: Vec<(String, Counts)> = Vec::new();
     for c in &crates {
         let mut files = Vec::new();
-        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        rust_files(
+            &crate::util::crate_dir(std::path::Path::new("."), c).join("src"),
+            &mut files,
+        );
         files.sort();
         for f in files {
             let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;

@@ -284,7 +284,7 @@ pub(crate) fn compat_status(
 /// Skips `derived::*`, the closed constants (`…::lean_consts::*`, spec 016 FR70), and `= module`.
 fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
     let mut out = BTreeMap::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+    let Ok(dirs) = crate::util::read_crate_dirs(&root) else {
         return out;
     };
     for d in dirs.flatten() {
@@ -362,7 +362,7 @@ impl RustIndex {
         let mut files = HashMap::new();
         let mut crate_files: HashMap<String, Vec<PathBuf>> = HashMap::new();
         let mut call_sites: HashMap<String, Vec<(String, PathBuf, String)>> = HashMap::new();
-        let mut stack = vec![root.join("crates")];
+        let mut stack = crate::util::crate_roots(&root);
         while let Some(dir) = stack.pop() {
             let Ok(rd) = std::fs::read_dir(&dir) else {
                 continue;
@@ -378,8 +378,9 @@ impl RustIndex {
                     && let Ok(t) = std::fs::read_to_string(&p)
                 {
                     let krate = p
-                        .strip_prefix(root.join("crates"))
+                        .strip_prefix(root)
                         .ok()
+                        .and_then(|r| r.strip_prefix(r.components().next()?).ok())
                         .and_then(|r| r.components().next())
                         .map(|c| c.as_os_str().to_string_lossy().into_owned())
                         .unwrap_or_default();
@@ -465,7 +466,7 @@ impl RustIndex {
             .copied()
             .filter(|s| *s != "exports")
             .collect();
-        let src = root.join("crates").join(krate).join("src");
+        let src = crate::util::crate_dir(&root, krate).join("src");
         let mut try_paths = Vec::new();
         if !mod_segs.is_empty() {
             let rel = mod_segs.join("/");
@@ -585,7 +586,7 @@ impl RustIndex {
     /// True if `path` is excluded from compilation on `minor` by a module-level `slean_version`
     /// gate in `lib.rs` / `mod.rs` or at the top of `path`.
     fn module_excluded_on(&self, root: &Path, krate: &str, path: &Path, minor: LeanMinor) -> bool {
-        let src = root.join("crates").join(krate).join("src");
+        let src = crate::util::crate_dir(&root, krate).join("src");
         let gates = crate::version_gates::module_gates(path, &src);
         !crate::version_gates::compiled_for(&gates, minor.minor() as u32)
     }
@@ -745,7 +746,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let rust_idx = RustIndex::build(&root);
     let mut compat_by_crate: HashMap<String, Vec<(String, String, CompatRule)>> = HashMap::new();
     for krate in ports.keys() {
-        let p = root.join("crates").join(krate).join("ports-compat.txt");
+        let p = crate::util::crate_dir(&root, krate).join("ports-compat.txt");
         if let Ok(t) = std::fs::read_to_string(&p) {
             compat_by_crate.insert(krate.clone(), parse_compat_rules(&t));
         }

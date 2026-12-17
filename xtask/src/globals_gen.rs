@@ -56,7 +56,7 @@ pub fn storage(
     abi_dir: Option<&std::path::Path>,
 ) -> BTreeMap<String, (String, String)> {
     let mut out = BTreeMap::new();
-    let mut dirs: Vec<String> = std::fs::read_dir(root.join("crates"))
+    let mut dirs: Vec<String> = crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()
@@ -65,7 +65,7 @@ pub fn storage(
     dirs.sort();
     for krate in dirs {
         let file = match abi_dir {
-            None => root.join("crates").join(&krate).join("src/gen/exports.rs"),
+            None => crate::util::crate_dir(&root, &krate).join("src/gen/exports.rs"),
             Some(d) => d.join("exports").join(format!("{krate}.rs")),
         };
         let Ok(text) = std::fs::read_to_string(&file) else {
@@ -269,7 +269,7 @@ pub fn readers_of(text: &str) -> Vec<(String, String, String)> {
 /// (the crate directory, the path below its `lean_globals` with `r#` kept, the declaration).
 pub fn readers(root: &std::path::Path) -> BTreeMap<String, (String, String, String)> {
     let mut out = BTreeMap::new();
-    for e in std::fs::read_dir(root.join("crates"))
+    for e in crate::util::read_crate_dirs(&root)
         .into_iter()
         .flatten()
         .flatten()

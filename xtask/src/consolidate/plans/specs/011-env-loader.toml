@@ -1,0 +1,124 @@
+# spec 011 refreshed as the environment loader (sources [11], numbers kept).
+#
+# Drafted Dec 16 2026 for vjeux's consolidation (Dec 16 22:33 PT). No requirement is dropped: every
+# FR of 011 still holds (checked against slean-image, slean-lean/src/elab/import.rs and
+# slean-lean/src/env), except the parts edited below. Every Verification entry resolves today
+# (a #[test] by that name, `xtask images-aot-check`, `xtask ide-smoke`, `oracle lean-bench`), and
+# none lives in lean-abi-gen, lean-calls, lean-glue or a src/gen/ directory.
+#
+# Conventions: an edit's `find` occurs exactly once in its FR (requirement bullet and Verification
+# row together); edits marked "row" change the FR's Verification cell, so the tool must apply an
+# FR's edits to its Verification row as well as to its bullet. Strings are TOML literal strings
+# ('''...'''), so backslashes and apostrophes are kept as written.
+
+[spec]
+number = 11
+slug = "env-loader"
+title = "The environment loader"
+owner = "runtime"
+status = "Active"
+sources = [11]
+renumber = false
+builds_on = [1, 10, 17]
+intent = '''
+Every persistent import (`lean`, the language server, `slean repl`, `slean verify-batch`, the workers of `lake build`) goes through one environment loader, slean-lean's `import_modules_with_image` (`SLEAN_LOG=env-loader` says how it served each import). It serves an import from the first tier that has it:
+
+1. the imports this process made already, kept frozen; an import whose first modules one of them holds extends it in memory (FR31);
+2. an import image (slean-image): the environment an identical import saved, mapped back in milliseconds, or the image of the largest subset of its modules, extended with the others (FR29);
+3. a cold import: each module's regions mapped from the region cache, a `.slean` file or store, or its `.olean` files, every region validated before it is read (spec 017).
+
+An image never changes what a file does: a hit gives the environment a fresh import would build, a run whose environment could differ misses, and an image is sealed, validated data. The other requirements keep images useful on busy machines: keys that survive copies and hard links, saves off the import's critical path, one saver per key, and a bounded directory.
+'''
+terms = '''
+- **Key**: the digest an import's image is filed under: the imports, options, trust level, import flags, imported module names, every imported region (a region read in place by the digest of its bytes, a region cache entry by its path, each with its mapping), the slean binary and the loaded libraries.
+- **Pre-key**: what a key holds that is known before the import walks its modules: the imports, options, trust level, flags, Lake's artifacts, the search path, and the binary and its libraries by identity.
+- **Hit, miss, reject**: a lookup that maps an image back; finds none; finds one but cannot use it.
+- **Base**: a cached image whose modules are a subset of an import's, which the import extends with the others.
+- **Native library**: a shared library that can hold compiled modules: an ahead-of-time library (`slean build --aot`), a `loadDynlib` library or a plugin.
+'''
+
+# ---- FR19: crate names (slean-env merged into slean-lean; run_init_decl lives in slean-lean) ----
+
+[[spec.edit]]
+id = "011 FR19"
+find = '''slean-ir's `run_init_decl`'''
+replace = '''slean-lean's `run_init_decl`'''
+
+[[spec.edit]]
+id = "011 FR19"
+find = '''(slean-env: `slean-env.lazy-import`, the lazy-import marks and pure scoped extensions' names of the extensions an `[init]` declaration registers, and `slean-env.parallel-import`, its pure extensions;'''
+replace = '''(slean-lean's two: the lazy-import marks and pure scoped extensions' names of the extensions an `[init]` declaration registers, and its pure extensions;'''
+
+[[spec.edit]] # row
+id = "011 FR19"
+find = '''(slean-env src/lazy_import.rs)'''
+replace = '''(slean-lean src/env/lazy_import.rs)'''
+
+[[spec.edit]] # row
+id = "011 FR19"
+find = '''(slean-env src/parallel_import.rs)'''
+replace = '''(slean-lean src/env/parallel_import.rs)'''
+
+# ---- FR29: the >200-module save threshold of DEC-3 is not implemented (slean-image's save_follows
+# saves on FR12's recurrence alone; no delta threshold anywhere): the FR states what holds. ----
+
+[[spec.edit]]
+id = "011 FR29"
+find = '''using subset-base lookup and >200-module delta threshold (DEC-3)'''
+replace = '''with subset-base lookup (DEC-3)'''
+
+[[spec.edit]]
+id = "011 FR29"
+find = '''`SLEAN_TUNE=image-max-bytes` MUST default to `2 GiB` (down from `20 GiB`).'''
+replace = '''`SLEAN_TUNE=image-max-bytes` MUST default to `2 GiB` (the images' share of `SLEAN_TUNE=cache-max-gb`, spec 007 FR9).'''
+
+[[spec.edit]]
+id = "011 FR29"
+find = '''A new base image MUST be saved to disk only when `|D| > 200` modules AND that closure has been seen at least twice (one-offs and small leaf edits `|D| ≤ 200` write nothing to disk), with LRU eviction keeping `~/.cache/slean/images/` under `2 GiB`.'''
+replace = '''An image is saved only when its key recurs (FR12), and LRU eviction keeps `~/.cache/slean/images/` under the budget (FR7).'''
+
+[[spec.edit]] # row
+id = "011 FR29"
+find = '''`review: default 2 GiB LRU cap, subset-base lookup, and >200-module / 2-hit threshold verified by slean-image unit tests`'''
+replace = '''`review: default 2 GiB LRU cap and subset-base lookup, verified by slean-image unit tests`'''
+
+# ---- FR31: the function is slean-lean's extend_import (no extend_environment exists) ----
+
+[[spec.edit]]
+id = "011 FR31"
+find = '''Incremental `extend_environment(base_env, delta_modules)` sharing the base's `SMap` Stage 1 (DEC-3)'''
+replace = '''Incremental `extend_import` sharing the base's `SMap` Stage 1 (DEC-3)'''
+
+[[spec.edit]]
+id = "011 FR31"
+find = '''Extending a cached base `Environment` with `delta_modules` MUST share `base_env`'s Stage 1 maps'''
+replace = '''Extending a cached base `Environment` with the import's other modules (slean-lean's `extend_import`) MUST share the base's Stage 1 maps'''
+
+[[spec.edit]] # row
+id = "011 FR31"
+find = '''`review: extend_environment(base_env, delta) shares Stage 1 frozen base and agrees with cold finalize_import across oracle lean-tests`'''
+replace = '''`review: extend_import shares the base's Stage 1 maps and agrees with a cold finalize_import across oracle lean-tests`'''
+
+# ---- FR32: the loader as it is (no type named EnvLoader; lake build's workers use it, spec 031
+# FR66). The deletion clause is vjeux's DEC-3 decision and still pending: repl/fork_serve.rs,
+# worker_zygote.rs and verify-batch's one worker per header group exist today. ----
+
+[[spec.edit]]
+id = "011 FR32"
+find = '''One unified 3-tier `EnvLoader` replacing duplicate zygote and per-header subprocess workarounds (DEC-3; Delete-to-Close)'''
+replace = '''One three-tier environment loader (DEC-3)'''
+
+[[spec.edit]]
+id = "011 FR32"
+find = '''`lean`, `slean verify-batch`, `slean repl --serve`, `lean --server` (LSP), and (subject to `industry20` wall+RSS benchmark win) `lake build` workers MUST all load environments through ONE unified `EnvLoader`: Tier 1 in-memory content-addressed prefix tree (structural sharing via FR31), Tier 2 disk subset-base `slean-image` (FR29), Tier 3 cold `.slean` import.'''
+replace = '''`lean`, `slean verify-batch`, `slean repl --serve`, `lean --server` (LSP) and the workers of `lake build` (spec 031 FR66) MUST all load environments through ONE environment loader (slean-lean's `import_modules_with_image`; `SLEAN_LOG=env-loader` logs how it served each import): Tier 1 the imports the process made, kept frozen, an import whose first modules one of them holds extending it in memory (FR31); Tier 2 import images, the identical import's or a subset base (FR29); Tier 3 a cold import of the modules' `.slean` or `.olean` files.'''
+
+[[spec.edit]]
+id = "011 FR32"
+find = '''Once `verify-batch`, `repl --serve`, and LSP run on `EnvLoader`, the duplicate'''
+replace = '''Once `verify-batch`, `repl --serve` and the language server share its imports in one process, the duplicate'''
+
+[[spec.edit]] # row
+id = "011 FR32"
+find = '''and the LSP zygote (imports through Tier 1) share one EnvLoader;'''
+replace = '''and the language server's zygote (imports through Tier 1) share the one environment loader;'''

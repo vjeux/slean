@@ -2549,7 +2549,7 @@ fn findings_in(root: &Path) -> Result<Vec<Finding>, String> {
     let mut files: Vec<(String, PathBuf)> = Vec::new();
     for c in INDEXED {
         let mut fs = Vec::new();
-        rust_files(&root.join("crates").join(c).join("src"), &mut fs);
+        rust_files(&crate::util::crate_dir(&root, c).join("src"), &mut fs);
         fs.sort();
         files.extend(fs.into_iter().map(|p| (c.to_string(), p)));
     }
@@ -2559,7 +2559,7 @@ fn findings_in(root: &Path) -> Result<Vec<Finding>, String> {
             let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
             let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", p.display()))?;
             let rel = p
-                .strip_prefix(root.join("crates").join(c).join("src"))
+                .strip_prefix(crate::util::crate_dir(&root, c).join("src"))
                 .unwrap_or(p);
             Ok(index_file(c, rel, &file))
         })

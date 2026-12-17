@@ -1,0 +1,58 @@
+# Spec 010 with spec 009 (panics) folded in: 010 keeps its numbers (FR1–FR40, DEC-1–DEC-2); 009's
+# kept requirements follow as FR41–FR44 and its decisions as DEC-3–DEC-4.
+
+[spec]
+number = 10
+slug = "runtime"
+title = "The runtime: object model, allocator, panics and debug mode"
+owner = "runtime, frontend"
+sources = [10, 9]
+renumber = false
+intent = """
+`slean-rt` and `slean-rt-core` are Lean v4.36.0's runtime (`src/runtime`) in Rust: objects and reference counting, the allocator, closures, thunks, tasks, bignums, strings, arrays and IO. They are binary-compatible with Lean's `lean.h`, so the code Lean's compiler builds (Mathlib's native code, packages, plugins, slean-ir's just-in-time and ahead-of-time code) runs on them, and C and Rust share one heap. Compiled Lean code can't tell the difference: arithmetic, printing and allocation behave as in Lean, and heartbeats follow spec 001 FR5. Only SAFETY.md's tier-1 core (allocator, headers, layouts, closure application, thunks, tasks, libuv edges) is `unsafe`; the rest is written on lean-obj's safe API ([plan.md](plan.md)).
+
+The runtime has a debug mode (`cargo xtask slean --memcheck`) that turns memory errors into reports: use-after-free, double frees and writes after free, in Lean objects and in Rust's own heap blocks. This is the check spec 003 FR10 runs on every landed batch.
+
+A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frames (the runtime then dies with `failed to initiate panic, error 5` and the message is lost), so every panic is reported with what is needed to route the bug, then ends the process deliberately; only code that catches panics on purpose sees them unwind.
+"""
+
+[[spec.drop]]
+id = "009 FR5"
+why = "duplicate of spec 015 FR29: an interpreter error returns to its catch as a value, and with no catch it ends the process as an uncaught C++ exception does"
+redirect = "015 FR29"
+
+[[spec.edit]]
+id = "010 FR20"
+find = '''(slean-lake's and slean-compiler-ir's unit tests, linked with slean-init)'''
+replace = '''(slean-lake's and slean-lean's unit tests, linked with slean-init)'''
+why = "Phase-1 crate name (the compiler IR port is slean-lean's compiler_ir)"
+
+[[spec.edit]]
+id = "010 FR24"
+find = '''slean-env's realization entry'''
+replace = '''slean-lean's realization entry'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "010 FR25"
+find = '''that compiled Init or Std code calls as an extern'''
+replace = '''that an `@[extern]` of Init or Std names'''
+why = "no compiled Init or Std code is linked (spec 002 FR29)"
+
+[[spec.edit]]
+id = "010 FR25"
+find = '''Object code compiled from the IR (`cargo xtask cold-tail`) calls them by name; Lean's C build inlined them.'''
+replace = '''The code slean-ir compiles from the IR (just in time and in ahead-of-time libraries) calls them by name; Lean's C build inlined them.'''
+why = "the cold tail is deleted (spec 002 FR30); slean-ir's code is what calls them"
+
+[[spec.edit]]
+id = "010 FR25"
+find = '''; `xtask slean --cold-tail` (the binary links Init and Std compiled from their IR with no undefined lean_ symbol)'''
+replace = ""
+why = "`--cold-tail` is refused (spec 002 FR30)"
+
+[[spec.edit]]
+id = "010 DEC-1"
+find = '''Compiled Lean code (Lean's library, Mathlib's native code, plugins) is C written against `lean.h`.'''
+replace = '''Compiled Lean code (Mathlib's native code, packages, plugins) is C written against `lean.h`.'''
+why = "Lean's own library is Rust (spec 002 FR28, FR29)"

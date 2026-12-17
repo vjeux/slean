@@ -1,0 +1,13 @@
+# Spec 032 kept as it is: the server's Phase-1 crate path refreshed.
+
+[spec]
+number = 32
+slug = "proof-state-snapshots"
+sources = [32]
+renumber = false
+
+[[spec.edit]]
+id = "032 intent"
+find = '''The code is `crates/slean-server/src/snapshot_rpc` (server)'''
+replace = '''The code is slean-lean's `server::snapshot_rpc` (server)'''
+why = "Phase-1 crate (slean-server is slean-lean's server module)"

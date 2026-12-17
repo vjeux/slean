@@ -1,0 +1,20 @@
+# Spec 035 with spec 037 (the CDN) folded in: 035 keeps its numbers (FR1–FR12, DEC-1–DEC-9); 037's
+# requirements follow as FR13–FR21, its decisions as DEC-10–DEC-17, its open question as OQ1.
+
+[spec]
+number = 35
+slug = "release-and-distribution"
+title = "Releases and distribution: toolchain archives and the `.slean` CDN"
+sources = [35, 37]
+renumber = false
+intent = """
+Lean users install and switch toolchains through `elan`. slean publishes immutable tags `v4.36.0-slean.<major>.<minor>.<patch>` as GitHub Releases on `vjeux/slean` (`--repo` overrides it): a user names a release by its full tag, `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, which says which Lean and which slean they get, and nothing slean publishes or documents names an unversioned `stable` (vjeux, Dec 13: "It doesn't show which version this is about"). Archives are built and verified by `cargo xtask release`, on our own machines or in the hand-run `release` workflow, and published only from our machines.
+
+Building Mathlib's `.olean` files takes hours, and most Reservoir packages have no cache of their own. slean stores a whole closure of modules as one pointer-free `.slean` file, byte-identical when hydrated (spec 018's value store) and about 3.4 times smaller than generic compression. The CDN (`vjeux/slean-cdn`) publishes such files for Lean core, tagged Mathlib releases and popular Reservoir packages, a new revision as a delta paying only for changed modules, and `lake build` fetches the one verified file a project's dependencies need instead of building them. Publishing is driven from our own machines, as releases are.
+"""
+
+[[spec.edit]]
+id = "035 DEC-7"
+find = ''', and generates that version's interface (`abi-gen … --lean-version`, spec 036 FR2).'''
+replace = '''.'''
+why = "abi-gen is deleted; nothing is generated per version"

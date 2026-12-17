@@ -1,0 +1,674 @@
+# The Lean port (crate slean-lean): specs 023 (kept numbers), 021, 020, 022, 025, 024 and 019,
+# plus the Meta core's port requirements moved from spec 027 (re-added at the end).
+#
+# Edits on an FR id are meant for the FR's whole entry: its bullet (title included) and its
+# Verification row. Each `find` occurs once in that entry. A `redirect` names a source (pre-merge)
+# id.
+#
+# Expected numbering (023 keeps FR1-FR10 minus FR4; the others are appended in `sources` order):
+#   021 FR1-FR23 -> FR11-FR33;  020 FR1,2,3,5,6,7,9 -> FR34-FR40;
+#   022 FR1-FR10 -> FR41-FR50, FR13,14,15 -> FR51-FR53;  025 FR1,2,3,4,9 -> FR54-FR58;
+#   024 FR1-FR5 -> FR59-FR63, FR8 -> FR64, FR10-FR13 -> FR65-FR68;
+#   019 FR1,2,3 -> FR69-FR71, FR5-FR9 -> FR72-FR76;
+#   adds (moved from 027, no source id the tool can redirect to): 027 FR1 -> FR77, FR2 -> FR78,
+#   FR3 -> FR79, FR4 -> FR80, FR5 -> FR81, FR16 -> FR82.
+#   DECs: 023 DEC-1 -> DEC-1; 021 DEC-1,2 -> DEC-2,3; 020 DEC-1,2 -> DEC-4,5; 022 DEC-1 -> DEC-6;
+#   025 DEC-2 -> DEC-7; 024 DEC-1,2 -> DEC-8,9; 019 DEC-1 -> DEC-10. No open question is kept.
+# 022 FR16 moves the other way: re-added in 027-meta-arena (expected 027 FR17).
+
+[spec]
+number = 23
+slug = "slean-lean"
+title = "Lean's implementation in Rust"
+owner = "elaborator core, frontend, tactics, runtime, IR, kernel"
+status = "Active"
+sources = [23, 21, 20, 22, 25, 24, 19]
+renumber = false
+builds_on = [1, 2, 3]
+intent = """
+slean-lean is Lean's own implementation in Rust: the parser and pretty printer, the elaborator and
+command driver, `Lean.Meta` (type inference, normalization, unification, type class resolution),
+the tactic framework and built-in tactics, `grind` and `Sym`, and the compiler (LCNF, IR, the C
+emitter), with the monad runtime they run on. Each Lean file is ported line for line into safe
+Rust over Lean's objects (lean-obj, lean-types), so the user and Mathlib code slean compiles and
+runs (tactics, macros, elaborators, `#eval`, compiler passes) calls it through Lean's API exactly
+as it would call Lean's own code.
+
+A user sees what Lean v4.36.0 shows (spec 001): the same messages, info trees and snapshot order,
+declarations and module files, traces and profiler categories, type class answers in Lean's order,
+tactic fallbacks and error recovery, `Syntax` and formatting, and the compiler's exact output.
+Speed may differ; outcomes may not. Where a port takes a shortcut Lean's code does not (a memo, a
+summary, a skipped walk), its requirement states why nothing observable changes. The Meta core's
+memos, saved indexes and native engines beyond a faithful port are spec 027.
+"""
+terms = """
+- **Port**: the Rust function slean-lean runs for a Lean definition, written from that definition's source.
+- **Handle**: the Rust value for one monad's implicit arguments: per layer a borrowed context and a borrowed state cell (`ST.Ref`), over the inner layer's handle.
+- **Guard**: a value holding a layer's state taken out of its cell, putting it back when dropped.
+- **Meta core function**: a function of `Lean.Meta.InferType`, `Lean.Meta.WHNF`, `Lean.Meta.GetUnfoldableConst`, `Lean.Meta.Basic`, `Lean.Meta.ExprDefEq` or `Lean.Meta.LevelDefEq`.
+- **Query**: one call of `synthInstance?`, `synthInstance`, `trySynthInstance`, `synthInstanceCore?` or `synthPending` on a type.
+- **Answer order**: the order in which the tabled search tries instances and propagates answers; it decides which instance wins when several apply.
+- **Alternative**: one macro or tactic elaborator registered for a syntax kind (`macroAttribute`, `tacticElabAttribute`).
+- **Error exception**: `Exception.error`. **Internal exception**: `Exception.internal id`, among them `unsupportedSyntax`, `abortTactic`, `postpone`, interrupts. **Runtime exception**: the maximum heartbeats and maximum recursion depth errors (`Exception.isRuntime`).
+- **Restore with info**: `Tactic.SavedState.restore s (restoreInfo := true)`; without info: `restoreInfo := false`.
+- **Generic export**: the exported symbol of a monad-generic definition, taking instance dictionaries (`l_Lean_Meta_repeat_x27___redArg`), whose port builds its result as a value of the unknown monad.
+- **Address-keyed map**: a container keyed by an object's address (`ExprPtr`, `EMatchTheoremPtr`, pointer-equality caches). Its layout and iteration order depend on where each run allocates.
+- **Solver data**: the values grind's solvers compute with whose types are defined in `Init` (`Int.Internal.Linear.Poly`, `Lean.Grind.CommRing.Poly`, `Lean.Grind.AC.Seq`, …): proofs reflect on them, so the kernel evaluates them.
+- **Combinator**: a function that builds or runs parsers (`andthen`, `orelse`, `many`, `symbol`, `leadingNode`, the Pratt loop), defined in `Parser.Types`, `Parser.Basic` and `Parser.Extra`.
+- **Grammar definition**: a declaration whose value is a parser built from combinators, such as `Lean.Parser.Term.paren`, together with its formatter and parenthesizer.
+- **Command driver**: `Lean.Language.Lean.process` and its parts (header processing, command parsing, `doElab`), and `Lean.Elab.Frontend`.
+- **LCNF objects**: `Decl`, `Code`, `LetDecl`, `FunDecl`, `Param`, `Alt`, `Arg`, `LetValue` and the other values of `Lean/Compiler/LCNF/Basic.lean`, read and built through lean-types' views.
+- **Pass-internal state**: data a compiler pass builds and drops itself (Simp's state, the analyses of JoinPoints and ElimDeadBranches, Specialize's caches), never stored nor passed to Lean code.
+"""
+
+# ---------------------------------------------------------------------------------------------
+# Drops
+# ---------------------------------------------------------------------------------------------
+
+# 023 — the elaborator and command driver
+[[spec.drop]]
+id = "023 FR4"
+why = "done: the Rust command driver (elab/language/lean/main.rs) opens and closes slean-record's command frames itself, and lean-patches no longer exist; the recording's contract is spec 030"
+
+[[spec.drop]]
+id = "023 OQ1"
+why = "the order of porting: the port is finished (spec 002 FR28)"
+
+# 021 — the monad runtime
+[[spec.drop]]
+id = "021 DEC-3"
+why = "which crate holds the shared layer: moot since every port crate merged into slean-lean; FR15 says where the layer lives"
+
+# 020 — type class resolution
+[[spec.drop]]
+id = "020 FR4"
+why = "merged into the general profiler-category rule, which now names typeclass inference with the query's head constant (its only verification was a TODO)"
+redirect = "022 FR13"
+
+[[spec.drop]]
+id = "020 FR8"
+why = "restates spec 001 FR5 and FR7 here (synthInstance.maxHeartbeats stops a search where Lean's stops it); merged into the heartbeat rule, which now cites the synthInstance.maxHeartbeats tests"
+redirect = "023 FR5"
+
+[[spec.drop]]
+id = "020 OQ1"
+why = "answered by spec 001 DEC-9 (Dec 16): internal ?m.N/_uniq.N counter parity is not required, so candidates' universe metavariables may be created lazily"
+
+# 022 — the tactic framework
+[[spec.drop]]
+id = "022 FR12"
+why = "covered by spec 002 FR19: built-in registrations are attributes on the ported functions, registered at startup in Lean's order with Lean's keys, doc strings and declaration ranges (its own verification was a TODO)"
+redirect = "002 FR19"
+
+[[spec.drop]]
+id = "022 FR16"
+why = "moved to spec 027 (meta-arena): re-added there as \"Exact candidate rejection in simp\" (a fast path that skips the unifier, not a rule of the faithful port)"
+
+[[spec.drop]]
+id = "022 DEC-3"
+why = "restates spec 001 FR5 (023 FR5 here) and 021 FR10's closed constants (LeanLazy); its init-line rule was ports.txt machinery"
+
+# 025 — grind and Sym
+[[spec.drop]]
+id = "025 FR5"
+why = "check mode is gone (spec 004 FR27); the code citing it describes state cells check mode restored because their address-keyed maps differ between runs"
+redirect = "025 FR4"
+
+[[spec.drop]]
+id = "025 FR6"
+why = "check mode is gone (spec 004 FR27); its test (interrupted_results_are_recognized) no longer exists"
+
+[[spec.drop]]
+id = "025 FR7"
+why = "a landing procedure of the port (check mode's positive controls per batch): the port is finished and check mode is gone (spec 004 FR27)"
+
+[[spec.drop]]
+id = "025 FR8"
+why = "no Rust-native e-graph exists (the flat-table experiment was parked on measurement) and Lean.Elab.Tactic.Grind is Rust already (spec 002 FR28); a native grind is spec 027's Step 4"
+
+[[spec.drop]]
+id = "025 FR10"
+why = "merged into the general initializer rule, which covers every ported module"
+redirect = "024 FR8"
+
+[[spec.drop]]
+id = "025 FR11"
+why = "merged into the general profiler-category rule, which now names grind's and Sym's categories and cites their test"
+redirect = "022 FR13"
+
+[[spec.drop]]
+id = "025 DEC-1"
+why = "check mode's bar (which states are compared, which restored): check mode is gone (spec 004 FR27); the bar is FR1 and FR2"
+
+[[spec.drop]]
+id = "025 DEC-3"
+why = "check mode is gone (spec 004 FR27)"
+
+# 024 — the parser
+[[spec.drop]]
+id = "024 FR6"
+why = "SLEAN_RUST switches are gone (spec 004 FR27)"
+
+[[spec.drop]]
+id = "024 FR7"
+why = "slean-lean as a whole is tier 3 under #![forbid(unsafe_code)], checked by unsafe-report (023 FR3)"
+redirect = "023 FR3"
+
+[[spec.drop]]
+id = "024 FR9"
+why = "check mode is gone (spec 004 FR27)"
+
+# 019 — the compiler
+[[spec.drop]]
+id = "019 FR4"
+why = "export! entries in ports.txt switched by SLEAN_RUST and compared by SLEAN_RUST_CHECK: Phase-1 machinery, gone (spec 004 FR27, spec 016 FR67)"
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 023
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "023 FR1"
+find = """With the elaborator's ports switched on, Lean's tests and lean-bench MUST give the reference's outcomes (messages, verdicts, declarations, `.olean` bytes), in plain mode and in check mode (spec 004 FR2)."""
+replace = """Lean's tests and lean-bench MUST give the reference's outcomes (spec 001): messages, verdicts, declarations and module files."""
+
+[[spec.edit]]
+id = "023 FR3"
+find = """Each Lean file of the area MUST become one Rust file"""
+replace = """Each Lean file slean-lean ports MUST become one Rust file"""
+
+[[spec.edit]]
+id = "023 FR3"
+find = """cargo xtask unsafe-report --check (slean-elab is on its forbid list); `review: slean-elab file and function mapping`"""
+replace = """`xtask unsafe-report --check` (slean-lean is on its forbid list); `review: slean-lean file and function mapping`"""
+
+[[spec.edit]]
+id = "023 FR5"
+find = """`oracle heartbeats` (report-only until the heartbeat phase)"""
+replace = """`oracle heartbeats` (report-only until the heartbeat phase); `oracle lean-tests` (the maxHeartbeats and synthInstance.maxHeartbeats tests: a runaway loop or search stops where Lean's does)"""
+
+[[spec.edit]]
+id = "023 FR6"
+find = """With the elaborator's ports switched on, an input the reference elaborates"""
+replace = """An input the reference elaborates"""
+
+[[spec.edit]]
+id = "023 FR6"
+find = """(the exported entry points, their check-mode wrapper, the ported dispatch)"""
+replace = """(the exported entry points and the ported dispatch)"""
+
+[[spec.edit]]
+id = "023 FR8"
+find = """slean-elab `info_tree::batch::tests::batch_guards_and_full_info_override`"""
+replace = """slean-lean `info_tree::batch::tests::batch_guards_and_full_info_override`"""
+
+[[spec.edit]]
+id = "023 FR8"
+find = """slean-elab `linter::info_summary"""
+replace = """slean-lean `linter::info_summary"""
+
+[[spec.edit]]
+id = "023 FR9"
+find = """slean-data's `fold_consts::summary`"""
+replace = """slean-lean's `data::util::fold_consts::summary`"""
+
+[[spec.edit]]
+id = "023 DEC-1"
+find = """Pilot: Lean.Elab.InfoTree.Main"""
+replace = """Monad-generic code is one trait per monad class"""
+
+[[spec.edit]]
+id = "023 DEC-1"
+find = """, and monadic exports are checked with their state cells. InfoTree.Main is the pilot."""
+replace = """."""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 021
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "021 FR9"
+find = """`oracle lean-tests --rust-check Lean.Meta.SynthInstance` (tests/elab/366.lean"""
+replace = """`oracle lean-tests` (tests/elab/366.lean"""
+
+[[spec.edit]]
+id = "021 FR10"
+find = """Heartbeats MUST follow spec 001 FR5 (DEC-4)."""
+replace = """Heartbeats MUST follow spec 001 FR5 and spec 001 DEC-4."""
+
+[[spec.edit]]
+id = "021 FR13"
+find = """slean-core's `rt::monad_env::throw_error`"""
+replace = """slean-lean's `core::rt::monad_env::throw_error`"""
+
+[[spec.edit]]
+id = "021 FR13"
+find = """slean-env's `exception` module serves"""
+replace = """slean-lean's `env::exception` module serves"""
+
+[[spec.edit]]
+id = "021 FR13"
+find = """No crate MUST define its own."""
+replace = """Other code MUST NOT define its own."""
+
+[[spec.edit]]
+id = "021 FR13"
+find = """`review: no crate defines its own throwError`"""
+replace = """`review: no module defines its own throwError`"""
+
+[[spec.edit]]
+id = "021 FR14"
+find = """`slean_elab::util::MacroLiftM`"""
+replace = """`slean_lean::elab::util::MacroLiftM`"""
+
+[[spec.edit]]
+id = "021 FR15"
+find = """in `slean_core::rt` (`log`, `monad_env`, `defaults`, `names`)"""
+replace = """in `slean_lean::core::rt` (`log`, `monad_env`, `defaults`, `names`)"""
+
+[[spec.edit]]
+id = "021 FR15"
+find = """which live in `slean_env::exception`"""
+replace = """which live in `slean_lean::env::exception`"""
+
+[[spec.edit]]
+id = "021 FR15"
+find = """and MUST NOT call a compiled specialization of the generic declaration"""
+replace = """and MUST NOT call a specialization of the generic declaration"""
+
+[[spec.edit]]
+id = "021 FR15"
+find = """`review: no local copy of a shared helper outside slean-core/slean-env, and no Rust naming a compiled logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list | review, CI |"""
+replace = """`review: no local copy of a shared helper outside slean-lean's core::rt and env::exception, and no Rust naming a logAt/throwError/getConstInfo specialization`; the oracle's hourly copy list | review |"""
+
+[[spec.edit]]
+id = "021 FR17"
+find = """crates/slean-core/tests/lean/log_at_reads_monad_options_field_0.lean"""
+replace = """crates/slean-lean/tests/core/lean/log_at_reads_monad_options_field_0.lean"""
+
+[[spec.edit]]
+id = "021 FR18"
+find = """crates/slean-core/tests/lean/defaults_match_the_compiled_closed_constants.lean"""
+replace = """crates/slean-lean/tests/core/lean/defaults_match_the_compiled_closed_constants.lean"""
+
+[[spec.edit]]
+id = "021 FR20"
+find = """in slean-env MUST be Lean's"""
+replace = """in slean-lean's `env::extra_mod_uses` MUST be Lean's"""
+
+[[spec.edit]]
+id = "021 FR21"
+find = """CoreM's asynchronous helpers without the original."""
+replace = """CoreM's asynchronous helpers."""
+
+[[spec.edit]]
+id = "021 FR21"
+find = """MUST run in Rust as Lean/CoreM.lean does: the all-Rust binary has no compiled original to delegate to."""
+replace = """MUST run as Lean/CoreM.lean does."""
+
+[[spec.edit]]
+id = "021 FR22"
+find = """instantiateValueLevelParams' error without the original."""
+replace = """instantiateValueLevelParams' error."""
+
+[[spec.edit]]
+id = "021 FR22"
+find = """ from Rust: through `lean_calls` it bound back to the port itself once its entry is on (the all-Rust binary)."""
+replace = """."""
+
+[[spec.edit]]
+id = "021 DEC-1"
+find = """Handles are generic over the generated context types"""
+replace = """Handles are generic over the context types"""
+
+[[spec.edit]]
+id = "021 DEC-1"
+find = """(`lean-obj`), which the generated views depend on,"""
+replace = """(`lean-obj`), which lean-types' views depend on,"""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 020
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "020 FR5"
+find = """`mvar_id_hash_of_anonymous`; """
+replace = ""
+
+[[spec.edit]]
+id = "020 FR5"
+find = """`oracle lean-tests` (9077, hashmap-implicits) | unit, integration |"""
+replace = """`oracle lean-tests` (9077, hashmap-implicits) | integration |"""
+
+[[spec.edit]]
+id = "020 FR9"
+find = """`oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean) (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366; a Key.hash that changes the star key's hash changes no output (insertion and lookup agree)"""
+replace = """`oracle lean-tests` (the discrTree, simp, instance, class, synth, grind and unification tests; sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366); `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean)"""
+
+[[spec.edit]]
+id = "020 DEC-2"
+find = """each held to FR1–FR7"""
+replace = """each held to FR1, FR2, FR3, FR6 and FR7"""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 022
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "022 FR2"
+find = """restore with info between alternatives, `throwUnsupportedSyntax`, `[no_fallback]`, aborts recorded"""
+replace = """restore with info between alternatives, throwUnsupportedSyntax, [no_fallback], aborts recorded"""
+
+[[spec.edit]]
+id = "022 FR6"
+find = """runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`; tests/lean/tactic/interrupts.lean: no catch flavour, `observing?` or `first` catches an interrupt)"""
+replace = """runtime exceptions passing try … catch, tryCatchRuntimeEx; tests/lean/tactic/interrupts.lean: no catch flavour, observing? or first catches an interrupt)"""
+
+[[spec.edit]]
+id = "022 FR6"
+find = """(crates/slean-tactic/tests/lean/tactic_ops.lean: slean's TacticOps catch flavours, `orElse` and `observing` side by side"""
+replace = """(crates/slean-lean/tests/tactic/lean/tactic_ops.lean: slean's TacticOps catch flavours, orElse and observing side by side"""
+
+[[spec.edit]]
+id = "022 FR8"
+find = """(tests/lean/tactic/recovery.lean: `·`, `case`, `{ }`, `all_goals`, `any_goals`, `first` and orelse without recovery)"""
+replace = """(tests/lean/tactic/recovery.lean: ·, case, { }, all_goals, any_goals, first and orelse without recovery)"""
+
+[[spec.edit]]
+id = "022 FR9"
+find = """library_search_trace.lean: `Tactic.librarySearch` nodes"""
+replace = """library_search_trace.lean: Tactic.librarySearch nodes"""
+
+[[spec.edit]]
+id = "022 FR9"
+find = """message order across snapshots, `Elab.step` traces, info trees"""
+replace = """message order across snapshots, Elab.step traces, info trees"""
+
+[[spec.edit]]
+id = "022 FR9"
+find = """; TODO: `oracle edits` on tactic proofs"""
+replace = ""
+
+[[spec.edit]]
+id = "022 FR10"
+find = """`xtask tactic-selftest` (crates/slean-tactic/tests/lean/repeat.lean: `repeat'Core`, `repeat'`, `repeat1'` in `MetaM`, `TacticM` and `StateT Nat MetaM` with a user `MonadBacktrack`, side by side with the compiled originals)"""
+replace = """`xtask tactic-selftest` (crates/slean-lean/tests/tactic/lean/repeat.lean: repeat'Core, repeat' and repeat1' in MetaM, TacticM and StateT Nat MetaM with a user MonadBacktrack, each called on the caller's dictionaries and through its generic export); `xtask elab-decl-selftest` (crates/slean-lean/tests/elab_decl/lean/*_generic.lean: the generic helpers of the declaration elaborators and of the delaborator's SubExpr, the same way)"""
+
+[[spec.edit]]
+id = "022 FR13"
+find = """A ported tactic function MUST run under the `profileitM` categories its original runs under (`librarySearch` for `exact?`/`apply?`'s search)"""
+replace = """A ported function MUST run under the `profileitM` categories its original runs under (`librarySearch` for `exact?`/`apply?`'s search, `typeclass inference` for `synthInstance?` with the query's head constant as the declaration, grind's and `Sym`'s categories)"""
+
+[[spec.edit]]
+id = "022 FR13"
+find = """rather than to the enclosing `tactic execution`"""
+replace = """rather than to an enclosing category"""
+
+[[spec.edit]]
+id = "022 FR13"
+find = """`oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: `exact?` under `-Dprofiler=true` reports the `librarySearch` category)"""
+replace = """`oracle slean-tests` (tests/lean/tactic/library_search_profiler.lean: exact? under -Dprofiler=true reports the librarySearch category; tests/lean/tactic/grind_profiler_categories.lean: grind's and Sym's categories, grind mark subsingleton included)"""
+
+[[spec.edit]]
+id = "022 FR14"
+find = """(tests/lean/tactic/injections_depth.lean: `injections` past a hypothesis that exceeds the maximum depth, closed by `tryAssumption`)"""
+replace = """(tests/lean/tactic/injections_depth.lean: injections past a hypothesis that exceeds the maximum depth, closed by tryAssumption)"""
+
+[[spec.edit]]
+id = "022 FR15"
+find = """(tests/lean/tactic/cleanup_shared_dag.lean: `MVarId.cleanup` on a goal"""
+replace = """(tests/lean/tactic/cleanup_shared_dag.lean: MVarId.cleanup on a goal"""
+
+[[spec.edit]]
+id = "022 DEC-1"
+find = """ Check mode cannot compare them either: their results are unrun monadic values, closures that differ in identity between the two implementations."""
+replace = ""
+
+[[spec.edit]]
+id = "022 DEC-1"
+find = """calls the port's generic symbols and the replaced originals (`slean_lean_<symbol>`) side by side"""
+replace = """(and `elab-decl-selftest`) calls each port on the caller's dictionaries and through its generic export, side by side"""
+
+[[spec.edit]]
+id = "022 DEC-1"
+find = """ A sabotaged port fails the harness (34 comparisons for one changed message)."""
+replace = ""
+
+[[spec.edit]]
+id = "022 DEC-1"
+find = """; check mode (meaningless on closures)."""
+replace = """."""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 025
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "025 FR1"
+find = """(spec 001 FR1, FR6)"""
+replace = """(spec 001 FR1 and spec 001 FR6)"""
+
+[[spec.edit]]
+id = "025 FR2"
+find = """`slean-tests` (tests/lean/tactic/grind_param_fresh_names.lean)"""
+replace = """`oracle slean-tests` (tests/lean/tactic/grind_param_fresh_names.lean)"""
+
+[[spec.edit]]
+id = "025 FR3"
+find = """(read and built through lean-types' generated views)"""
+replace = """(read and built through lean-types' views)"""
+
+[[spec.edit]]
+id = "025 FR3"
+find = """`xtask abi-gen`; `xtask abi-selftest`; `oracle lean-tests` | unit, integration |"""
+replace = """`oracle lean-tests` (the grind, lia and cutsat tests, whose proofs by reflection the kernel evaluates); `oracle mathlib-modules` | integration, corpus |"""
+
+[[spec.edit]]
+id = "025 FR4"
+find = """No result, message or proof MAY depend on the layout or iteration order of an address-keyed map. Every such map of a ported module MUST be listed in crates/slean-grind/ADDRESS-KEYS.md with the traversals of it that reach results, and a traversal that reaches results MUST be order-independent or follow Lean's order."""
+replace = """A port's results, messages and proofs MUST NOT depend on the layout or iteration order of an address-keyed map: a traversal of one that reaches results MUST be order-independent or follow Lean's order."""
+
+[[spec.edit]]
+id = "025 FR4"
+find = """`review: ADDRESS-KEYS.md lists every address-keyed map of each ported module, checked at landing`; `oracle lean-tests` | review, integration |"""
+replace = """`oracle lean-tests`; `oracle mathlib-modules` | integration, corpus |"""
+
+[[spec.edit]]
+id = "025 DEC-2"
+find = """ (the e-graph's tables and queues) may become Rust-native (FR8)."""
+replace = """ (such as the e-graph's tables and queues) may become Rust-native."""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 024
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "024 FR2"
+find = """through lean-types' generated views"""
+replace = """through lean-types' views"""
+
+[[spec.edit]]
+id = "024 FR2"
+find = """`review: parser state types come from lean_types::lean::parser::types` (slean-parser src/safe) | review |"""
+replace = """`oracle lean-tests` (user parsers and syntax extensions, whose compiled code reads the parser state); `oracle mathlib-modules` | integration, corpus |"""
+
+[[spec.edit]]
+id = "024 FR4"
+find = """ Until a module is generated this way it MUST stay compiled."""
+replace = ""
+
+[[spec.edit]]
+id = "024 FR4"
+find = """`cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names`, `formatters_become_handle_calls_and_closures` (xtask; `grammar-gen --emit-pp` writes the parser modules' formatters and parenthesizers into slean-grammar's src/gen_pp); Lean.Parser.Level generated into slean-grammar (`#![forbid(unsafe_code)]`), its constants exported through export!'s `global` form and levelParser through a port entry: `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated parsers' infos and the syntax each parses, read from outside the module); the built-in grammar modules Extra, Attr, Do, Syntax, Tactic and Module.Syntax generated the same way and switched on (point-free definitions eta-expanded from their types, compiled Lean's borrowed parameters taken by reference in `_entry` functions): `oracle lean-tests --landing-gate`; Term.Basic, Term and Command generated but off (`# pending` in ports.txt) until the constants their initializers compute that no generated definition covers are ported, which init! would otherwise run in slean-ir's interpreter; TODO: the module's own registrations reach the generated values (init!), formatters and parenthesizers generated (import!'s `pap`)"""
+replace = """`xtask grammar-gen` (reads each grammar definition from its .olean through the Decoder, never the IR; --emit-pp writes the modules' formatters and parenthesizers); `grammar_terms_become_safe_calls`; `signatures_and_names`; `formatters_become_handle_calls_and_closures`; `oracle slean-tests` (tests/lean/parser/level_grammar.lean: the generated Level parsers' infos and the syntax each parses, read from outside the module); `oracle lean-tests --landing-gate` (the built-in grammar modules, generated)"""
+
+[[spec.edit]]
+id = "024 FR5"
+find = """priorities in order, after `import Lean`)"""
+replace = """priorities in order, after import Lean)"""
+
+[[spec.edit]]
+id = "024 FR10"
+find = """(`slean-pp`: `Lean.PrettyPrinter.Formatter`"""
+replace = """(`Lean.PrettyPrinter.Formatter`"""
+
+[[spec.edit]]
+id = "024 FR10"
+find = """ Their functions that trace (`checkKind`, `symbolNoAntiquot`, `categoryFormatterCore`, `maybeParenthesize`, `format`, `parenthesize`), `parseToken` and the category parenthesizers stay compiled until traces are ported."""
+replace = ""
+
+[[spec.edit]]
+id = "024 FR10"
+find = """`oracle lean-tests --landing-gate`; `oracle lean-tests`"""
+replace = """`oracle lean-tests` (the formatter, parenthesizer and pretty-printer tests)"""
+
+[[spec.edit]]
+id = "024 FR11"
+find = """a registration under `withImporting` succeeds"""
+replace = """a registration under withImporting succeeds"""
+
+[[spec.edit]]
+id = "024 FR12"
+find = """(slean-parser tests/safe_units.rs: while `p` runs, the object `f` captured has only the test's references)"""
+replace = """(slean-lean tests/parser_safe_units.rs: while p runs, the object f captured has only the test's references)"""
+
+[[spec.edit]]
+id = "024 FR13"
+find = """xtask `grammar_gen_pp::wrap_tests::long_lines_break_outside_literals`; gen-check (the printers regenerate as committed); `cargo check --workspace`; the landing gate's formatter and parenthesizer tests"""
+replace = """`grammar_gen_pp::wrap_tests::long_lines_break_outside_literals`; `xtask gen-check` (the printers regenerate as committed); `ci check` (the expansions compile); `oracle lean-tests --landing-gate` (the formatter and parenthesizer tests)"""
+
+[[spec.edit]]
+id = "024 DEC-2"
+find = """ Later on Dec 8, with export!'s module glue (spec 016; spec 002 DEC-8), a swapped module's own compiled initializers set the globals no port computes, and a port sets those it ports (export!'s `global` form)."""
+replace = ""
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 019
+# ---------------------------------------------------------------------------------------------
+
+[[spec.edit]]
+id = "019 FR1"
+find = """MUST be byte-identical to Lean's, with ports on (spec 001 FR3). A batch's landing gate compiles"""
+replace = """MUST be Lean's: the `.ir` and `.c` files byte for byte, the `.olean` files as spec 001 FR3 compares them. `cargo xtask compiler-diff` compiles"""
+
+[[spec.edit]]
+id = "019 FR1"
+find = """in `crates/slean-compiler/tests/diff` with both compilers and compares every file they write (`cargo xtask compiler-diff`)."""
+replace = """in `crates/slean-lean/tests/compiler/diff` with both compilers and compares every file they write."""
+
+[[spec.edit]]
+id = "019 FR1"
+find = """(control: `ReduceArityHygiene.lean` differs on a build whose `_redArg` name skips `Name.append`'s macro scopes; `LambdaLiftingNameReset.lean` on a build"""
+replace = """(control: ReduceArityHygiene.lean differs on a build whose _redArg name skips Name.append's macro scopes; LambdaLiftingNameReset.lean on a build"""
+
+[[spec.edit]]
+id = "019 FR1"
+find = """simp_big_nat_cases.lean: a `casesOn` of a `Nat` literal"""
+replace = """simp_big_nat_cases.lean: a casesOn of a Nat literal"""
+
+[[spec.edit]]
+id = "019 FR2"
+find = """`xtask compiler-diff` (sharing shows in `.olean` bytes); slean-compiler-ir `var_jp_maps_collect_every_binding` (mkVarJPMaps's maps, join point bodies and case alternatives included); `oracle lean-tests`"""
+replace = """`xtask compiler-diff` (sharing shows in the bytes of the files it compares); `var_jp_maps_collect_every_binding` (mkVarJPMaps's maps, join point bodies and case alternatives included); `oracle lean-tests`"""
+
+[[spec.edit]]
+id = "019 FR3"
+find = """`xtask compiler-diff`; slean-tests `tests/lean/compiler/simp_inline_info_traces.lean` (FunDeclInfoMap.format, in `Std.HashMap.toList` order)"""
+replace = """`xtask compiler-diff`; `oracle slean-tests` (tests/lean/compiler/simp_inline_info_traces.lean: FunDeclInfoMap.format, in Std.HashMap.toList order)"""
+
+[[spec.edit]]
+id = "019 FR5"
+find = """slean-tests `tests/lean/compiler/generated_data_heavy.lean` (a 4,000-entry list literal: 11.8 s and 4.8 GB before, 4.1 s and 0.5 GB after, the reference 3.9 s and 0.7 GB), `tests/lean/compiler/join_point_chain.lean` (600 join points under a growing scope, output as the reference's); lean-bench `core/generated-data-heavy`"""
+replace = """`oracle slean-tests` (tests/lean/compiler/generated_data_heavy.lean: a 4,000-entry list literal, 11.8 s and 4.8 GB before, 4.1 s and 0.5 GB after, the reference 3.9 s and 0.7 GB; tests/lean/compiler/join_point_chain.lean: 600 join points under a growing scope, output as the reference's); `oracle lean-bench` (core/generated-data-heavy)"""
+
+[[spec.edit]]
+id = "019 FR6"
+find = """slean-compiler `mirror_map_builds_leans_map` (a mirror and the Lean map after 5000 inserts and erases over 300 keys, across the expansions; control: an `expand` that moves each bucket from its tail fails it); slean-tests `tests/lean/compiler/lctx_store_user_pass.lean` (a pass the file installs reads the state's `lctx` mid-pipeline and finds every binder; a parameter another one makes before `saveBase` is there after it); `xtask compiler-diff`"""
+replace = """`mirror_map_builds_leans_map` (a mirror and the Lean map after 5000 inserts and erases over 300 keys, across the expansions; control: an expand that moves each bucket from its tail fails it); `oracle slean-tests` (tests/lean/compiler/lctx_store_user_pass.lean: a pass the file installs reads the state's lctx mid-pipeline and finds every binder; a parameter another one makes before saveBase is there after it); `xtask compiler-diff`"""
+
+[[spec.edit]]
+id = "019 FR7"
+find = """They MUST be slean-compiler-ir's natives (`llvm_natives`, through `ports.txt`), so that Rust callers (slean-server's `EmitLLVM`) call them directly and a binary without libLean links them."""
+replace = """They MUST be slean-lean's natives (`compiler_ir`'s `llvm_natives`), which Rust callers (the server's `EmitLLVM`) call directly."""
+
+[[spec.edit]]
+id = "019 FR7"
+find = """slean-compiler-ir `a_binding_aborts_as_leans_release_does` and `a_binding_in_leans_shell_exits_as_leans_release_does` (each reruns its test binary as a child that calls `createContext`: stderr byte for byte and `SIGABRT` or exit code 1, as v4.36.0's release binary on `#eval Lean.LLVM.createContext` or a compiled program, and on `lean --run` or `lean --bc`); `xtask direct-calls --check` (slean-server's `EmitLLVM` and `llvm_bindings` call the natives, not lean-calls) | unit, integration |"""
+replace = """`a_binding_aborts_as_leans_release_does`; `a_binding_in_leans_shell_exits_as_leans_release_does` (each reruns its test binary as a child that calls createContext: stderr byte for byte and SIGABRT or exit code 1, as v4.36.0's release binary on #eval Lean.LLVM.createContext or a compiled program, and on lean --run or lean --bc) | unit |"""
+
+[[spec.edit]]
+id = "019 FR8"
+find = """slean-compiler `an_empty_mirror_builds_leans_map_by_inserts`, `mirror_map_builds_leans_map`;"""
+replace = """`an_empty_mirror_builds_leans_map_by_inserts`; `mirror_map_builds_leans_map`;"""
+
+[[spec.edit]]
+id = "019 FR9"
+find = """(`slean_env::module_data::ir_decl_hashes`, spec 017 FR27)"""
+replace = """(`slean_lean::env::module_data::ir_decl_hashes`, spec 017 FR27)"""
+
+[[spec.edit]]
+id = "019 FR9"
+find = """slean-compiler-ir `a_search_by_hashes_finds_what_find_at_sorted_finds`"""
+replace = """`a_search_by_hashes_finds_what_find_at_sorted_finds`"""
+
+[[spec.edit]]
+id = "019 FR9"
+find = """; `.ir` pages resident on an `import Mathlib` image hit, before and after (manual)"""
+replace = """; .ir pages resident on an import Mathlib image hit, before and after (manual)"""
+
+[[spec.edit]]
+id = "019 DEC-1"
+find = """, and would convert at every pass while the port is partial."""
+replace = """."""
+
+# ---------------------------------------------------------------------------------------------
+# Adds: the Meta core's port requirements, moved from spec 027 (027 FR1–FR5, FR16)
+# ---------------------------------------------------------------------------------------------
+
+# was 027 FR1
+[[spec.add]]
+title = "Meta core results"
+text = """Every Meta core function MUST return Lean's result: the same expression or level, the same metavariable and universe assignments, the same postponed universe constraints, the same fresh names consumed, and the same exception (`isDefEqStuck` included) where Lean throws one."""
+verification = """`oracle lean-tests` (the whnf, defeq, unification, tc, universe, matcher and projection tests); `oracle slean-tests` (tests/lean/meta/shared_terms_issue16928.lean: types with deeply shared subterms, each walked once, the messages and the module the reference's)"""
+level = "integration"
+review = false
+
+# was 027 FR2
+[[spec.add]]
+title = "Meta caches as Lean's"
+text = """The `inferType`, `whnf` and definitional equality caches MUST be read and written as Lean does: the same keys (the configuration key, assigned metavariables instantiated in transient keys), the transient and permanent tiers chosen by Lean's rule, and nothing cached when Lean caches nothing (a result computed while constraints were postponed)."""
+verification = """`oracle lean-tests` (results that depend on what earlier calls cached); `oracle mathlib-modules`"""
+level = "integration, corpus"
+review = false
+
+# was 027 FR3
+[[spec.add]]
+title = "Meta traces node for node"
+text = """With `trace.Meta.isDefEq` (and its sub-classes), `trace.Meta.isLevelDefEq`, `trace.Meta.debug` or the other Meta core trace classes, slean MUST print Lean's trace tree: the same nodes, nesting, messages (arrays printed as lists, `[a, b]`), and success markers (a `Bool` node is a success when it returns `true`, a failure when it returns `false`)."""
+verification = """`oracle lean-tests` (etaReducedMvarAssignments, isDefEqCheckAssignmentBug and the other trace.Meta.isDefEq tests); `oracle tc-unifier-traces`"""
+level = "integration"
+review = false
+
+# was 027 FR4
+[[spec.add]]
+title = "MetaM's message context"
+text = """An error a Meta core function throws MUST carry the message context MetaM's `addMessageContext` attaches (the environment, the metavariable context, the local context and the options), as Lean's MetaM code does, never a CoreM one with empty metavariable and local contexts. For example, `mkConstWithFreshMVarLevels` on a constant the environment does not have throws MetaM's unknown-constant error."""
+verification = """`oracle slean-tests` (tests/lean/meta/unknown_constant_context.lean); `oracle lean-tests` (ppMVars)"""
+level = "integration"
+review = false
+
+# was 027 FR5
+[[spec.add]]
+title = "`match_expr` as Lean compiles it"
+text = """Ported code whose Lean source matches with `match_expr` or `let_expr` MUST match as Lean's compiled form does (`Lean/Elab/MatchExpr.lean`): `Expr.cleanupAnnotations` on the discriminant and on every function prefix of its application spine (`Expr.appFnCleanup`), the arguments taken as they are, and the head constant after exactly the pattern's arguments. A `match_expr`/`let_expr` `do` element (`meta := true`, the default; `Lean/Elab/BuiltinDo/MatchExpr.lean`) matches `instantiateMVarsIfMVarApp` of its discriminant, and so does each nested `match_expr` on a pattern variable (`match_expr α with | Nat`): an elaborated relation can keep its type as an assigned metavariable (`slean_lean::meta::offset::instantiate_mvars_if_mvar_app`). A plain `match e with | .app f a` and `Expr.isConstOf` stay plain. The shared matcher is crates/slean-lean/src/meta/expr_match.rs (`safe::spine`, `safe::app_of`, `safe::app_args`, `safe::app_args_m`; `sym` re-exports it), over the ports of `Expr.cleanupAnnotations` and `Expr.appFnCleanup`."""
+verification = """`oracle slean-tests` (tests/lean/meta/match_expr_annotations.lean: mdata, optParam and outParam discriminants, an annotated function prefix and an annotated argument, through ported let_expr/match_expr recognizers; tests/lean/tactic/omega_let_mvar_type.lean: omega's pushNot on a tactic let whose relation keeps its type as an assigned metavariable)"""
+level = "integration"
+review = false
+
+# was 027 FR16
+[[spec.add]]
+title = "A projection's index is a natural number of any size"
+text = """`inferType` of an `Expr.proj` (`inferProjType`) MUST take its index as the `Nat` it is: one past the structure's fields, a machine word or not, fails with "invalid projection" showing the index as written, never a panic. `whnfCore` and `whnf` (`projectCore?`) MUST leave a projection whose index is past the constructor's fields as it is: an index past a machine word may not wrap onto a parameter."""
+verification = """`oracle slean-tests` (tests/lean/meta/proj_index_big.lean: inferType and printing of a projection of a two-field structure at indices 1, 2, 2^63-1, 2^63, 2^64-1, 2^64 and 2^128, and whnf and whnfCore of Prod.mk's projections at 0, 1, 2 and around 2^64; output equal to reference Lean's)"""
+level = "integration"
+review = false

@@ -1,0 +1,397 @@
+# specs 017, 018 and 038 collapsed into one spec: 017-storage-and-format.
+#
+# Drafted Dec 16 2026 for vjeux's consolidation (Dec 16 22:33 PT). 017 keeps its FR and DEC
+# numbers (FR1-FR29, DEC-1, DEC-2); 018's kept entries are appended, then 038's.
+#
+# Checked against crates/ and xtask/ at origin/main: every kept FR still holds, and every
+# Verification entry of the result resolves (each test name is a #[test] fn in slean-olean,
+# slean-olean-abi, slean-db, slean-term, slean-image, slean-config, slean-cdn, slean-lake,
+# slean-rt-core, lean-obj, lean-containers, slean-lean/src/env or xtask/src/release.rs; the xtask
+# commands are main.rs arms; the oracle corpora exist: lean-tests, slean-tests, mathlib-modules).
+# None of them lives in lean-abi-gen, lean-calls, lean-glue or a src/gen/ directory.
+#
+# Conventions:
+# - `redirect` names a surviving entry by its source id ("038 FR1": the tool maps it through
+#   spec-map.tsv), like `id`.
+# - An edit's `find` occurs exactly once in its entry (an FR's bullet and Verification row
+#   together, or a DEC). Edits marked "row" change the FR's Verification cell, so the tool must
+#   apply an FR's edits to its Verification row as well as to its bullet. Most of 038's rows held
+#   prose in backticks (`.olean`, `lib/lean`, `SLEAN_OLEAN=1`, ...), harmless in a Draft spec and
+#   unresolvable entries in an Active one: the row edits take those backticks off.
+# - Replacement texts avoid short references to another entry of their source (`FR7`, `DEC-2`), so
+#   that nothing depends on whether the tool renumbers those before or after applying edits.
+# - Strings are TOML literal strings ('''...'''): backslashes and apostrophes are kept as written.
+
+[spec]
+number = 17
+slug = "storage-and-format"
+title = "Storage and format: module files, .slean, the database and the environment"
+owner = "olean/db"
+status = "Active"
+sources = [17, 18, 38]
+renumber = false
+plans = "drop"
+intent = '''
+Everything slean imports or writes is stored through this spec:
+
+- **Lean's module files** (`.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig`): slean writes the bytes Lean writes and reads them as Lean does, validating every region before it reads it, so an imported file never runs code.
+- **`.slean`**, slean's own pointer-free, content-addressed format and the default of every slean tool: a module's own `M.slean`, a directory's `.store.slean` holding a library (a release's Lean core, a package fetched from the CDN), delta stores over a base. `--olean` or `SLEAN_OLEAN=1` reads and writes `.olean` files instead, for stock Lean and the oracle.
+- **The region cache**: a store's modules decoded once per machine into regions that every process maps and shares.
+- **The database** (slean-db): a closure's interfaces, proofs, indexes and content fingerprints; and the proof-term cache, which serves a theorem's kernel-checked proof to later builds.
+- **The environment** these load into (Lean.Environment and its extensions, ported in slean-lean) and the Rust twins of Lean's containers (lean-containers).
+
+Whatever the storage, the result is Lean's: a file slean writes is the file Lean writes, an import gives the environment Lean's `importModules` builds, and a container a twin updates is the one Lean's own code builds, because the Lean code slean runs reads the same objects.
+'''
+terms = '''
+- **Module files**: Lean's files of one module, `.olean`, `.olean.server`, `.olean.private`, `.ir` and `.ir.sig`, each holding compacted regions of Lean objects.
+- **Region**: one module file's compacted objects, mapped at its base address and validated before any of its bytes are read.
+- **`.slean` file, store**: slean's native format, a pointer-free value store of modules: a module's own `M.slean` (the local profile: raw sections, packed), a directory's `.store.slean` holding a library (shipped stores: zstd frames), a delta store over a base store.
+- **Native mode, `.olean` compatibility mode**: native mode, the default of every slean tool, reads and writes `.slean` and writes no `.olean`; `--olean`, `SLEAN_OLEAN=1` or an explicit `.olean` path reads and writes Lean's `.olean` files byte for byte, for stock Lean and the oracle, and a module held only natively (a release's Lean core) is still read from its store.
+- **Region cache**: the machine-local, content-addressed cache that a store's modules are decoded into once (`~/.cache/slean/regions/<module content id>/.slean-regions`), then mapped by every process.
+- **Database**: slean-db's file for one closure: its term store, constant records, indexes, fingerprints and proof tier.
+- **Closure**: the modules a set of roots imports, transitively; one database per closure.
+- **Environment**: what a file's import list resolves to: module order, constants, extension entries and indexes.
+- **Fingerprint**: a 128-bit hash, serialization version 1 (`fp::FP_VERSION`, the tables of DATABASE.md "Fingerprints").
+- **Interface**: a constant's name, kind, universe parameters, type and, for exposed definitions, value and hints; a theorem's proof is never part of it.
+- **Twin**: a Rust implementation of a Lean container operation that works on Lean's own objects (lean-containers).
+- **Bit-compatible**: the same objects, constructor for constructor and field for field, as Lean's compiled code builds from the same inputs.
+'''
+
+# =================================== from 017 ===================================
+
+# The slean-tests files the old free-text note under 017's Verification table listed, moved into
+# the rows they verify (the note belongs to no entry).
+[[spec.edit]] # row
+id = "017 FR4"
+find = '''`oracle slean-tests`'''
+replace = '''`oracle slean-tests` (tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean, postprocess_traces_builtins.lean and postprocess_traces_command.lean)'''
+
+[[spec.edit]] # row
+id = "017 FR5"
+find = '''`oracle slean-tests`'''
+replace = '''`oracle slean-tests` (tests/lean/env/import_phases.lean)'''
+
+[[spec.edit]] # row
+id = "017 FR7"
+find = '''`oracle slean-tests`'''
+replace = '''`oracle slean-tests` (tests/lean/env/extension_autoparams.lean: every extension registration written without its name)'''
+
+# No compiled original exists any more (the hybrid build and its port switches are gone): the
+# ports are the only implementation, so "without the original" is history.
+[[spec.edit]]
+id = "017 FR7"
+find = '''every global its compiled original's initializers set'''
+replace = '''every global Lean's initializers of the module set'''
+
+[[spec.edit]]
+id = "017 FR11"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR11"
+find = ''': the all-Rust binary has no compiled original to fall back to, and `finalizePersistentExtensions`'''
+replace = ''': `finalizePersistentExtensions`'''
+
+[[spec.edit]]
+id = "017 FR12"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR13"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR14"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR15"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR15"
+find = ''': the traces and the profiler no longer send it to the compiled original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR16"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR17"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR18"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR19"
+find = ''' without the original.'''
+replace = '''.'''
+
+[[spec.edit]]
+id = "017 FR20"
+find = ''' without the original.'''
+replace = '''.'''
+
+# lean-abi-gen (and its --ir mode) is deleted.
+[[spec.edit]] # row
+id = "017 FR19"
+find = '''`review: each panic path's message, position and default read from the compiled IR (abi-gen --ir); panics are not output-compared because the runtime prints a binary-specific backtrace`'''
+replace = '''`review: each panic path's message, position and default are the ones Lean v4.36.0's compiled code gives; panics are not output-compared because the runtime prints a binary-specific backtrace`'''
+
+# slean-env was merged into slean-lean (crates/slean-lean/src/env/lazy_import.rs).
+[[spec.edit]] # row
+id = "017 FR23"
+find = '''slean-env `lazy_import_mode`'''
+replace = '''slean-lean `lazy_import_mode`'''
+
+[[spec.edit]]
+id = "017 DEC-1"
+find = '''so the compiled Lean code that still reads them (most of the elaborator) sees no difference, and check mode can compare the port with the original call by call.'''
+replace = '''so the Lean code slean compiles and runs beside the ports (user metaprograms and tactics, through slean-ir) reads them as Lean's own.'''
+
+# =================================== from 018 ===================================
+
+[[spec.drop]]
+id = "018 FR9"
+why = "Dead: imports through a database's import tables (SLEAN_DB, PARTS, PART_PATHS, PART_HASHES, MODULE_NAMES) were removed Dec 14 2026 (format 7 has no import tables); the FR was only a retirement note. Native stores and their region cache serve every import."
+redirect = "038 FR1"
+
+[[spec.edit]]
+id = "018 FR13"
+find = '''the compactor's output being well formed by construction). Hydrating a `SLEAN_DB` database's files onto the module search path (`SLEAN_DB_BASE`, `SLEAN_DB_HYDRATE`, `SLEAN_HYDRATED_CACHE`) was retired Dec 14 2026 with FR9: native stores fill the region cache instead.'''
+replace = '''the compactor's output being well formed by construction).'''
+
+[[spec.drop]]
+id = "018 DEC-4"
+why = "Duplicate of 038 DEC-1: the same vjeux decision (Dec 13 2026, the same quote) that .slean is the default format of every slean tool, with .olean behind --olean / SLEAN_OLEAN=1."
+redirect = "038 DEC-1"
+
+# =================================== from 038 ===================================
+
+# ---- FR1 (lean reads and writes .slean) ----
+
+[[spec.edit]]
+id = "038 FR1"
+find = '''such as `slean-core.slean` and CDN delta stores'''
+replace = '''such as a directory's `.store.slean` and CDN delta stores'''
+
+[[spec.edit]] # row
+id = "038 FR1"
+find = '''(the writer: `lean -o M.slean` writes one one-module value store whose files, rebuilt, are what `lean -o M.olean` writes, byte for byte, for a `module` file and a plain one; `SLEAN_OLEAN=1` writes the `.olean` files)'''
+replace = '''(the writer: lean -o M.slean writes one one-module value store whose files, rebuilt, are what lean -o M.olean writes, byte for byte, for a module file and a plain one; SLEAN_OLEAN=1 writes the .olean files)'''
+
+[[spec.edit]] # row
+id = "038 FR1"
+find = '''(the reader: modules held in their own `.slean` files and in a directory's `.store.slean` imported through the region cache, filled then mapped, and in memory, printing what their `.olean` files give; a module whose root resolves to a package directory holding only Lake files, read from another directory's store; no `.olean` written beside them)'''
+replace = '''(the reader: modules held in their own .slean files and in a directory's .store.slean imported through the region cache, filled then mapped, and in memory, printing what their .olean files give; a module whose root resolves to a package directory holding only Lake files, read from another directory's store; no .olean written beside them)'''
+
+[[spec.edit]] # row
+id = "038 FR1"
+find = '''a module's own `.slean` under the local profile, every section raw, round-trips)'''
+replace = '''a module's own .slean under the local profile, every section raw, round-trips)'''
+
+[[spec.edit]] # row
+id = "038 FR1"
+find = '''over its `.olean` files: the same `.olean`, `.olean.server` and `.olean.private` bytes, the same messages and exit codes; 300 of 300 files on Dec 14 2026)'''
+replace = '''over its .olean files: the same .olean, .olean.server and .olean.private bytes, the same messages and exit codes)'''
+
+[[spec.edit]] # row
+id = "038 FR1"
+find = '''the same results as with its `.olean` core, 4,557 of 4,563 items passing with each on Dec 14 2026, the same two failing)'''
+replace = '''the same results as with its .olean core)'''
+
+# ---- FR2 (zero hydration; Lake and the CDN build natively) ----
+
+[[spec.edit]]
+id = "038 FR2"
+find = '''A slean release archive's `lib/lean` ships `slean-core.slean` directly with no `.olean` hydration at install or first run.'''
+replace = '''A slean release archive's `lib/lean` ships the Lean core as one store, `lib/lean/.store.slean`, with no `.olean` hydration at install or first run.'''
+
+[[spec.edit]]
+id = "038 FR2"
+find = '''`lake build` and `slean-build` MUST plan'''
+replace = '''`lake build` (slean-lake) MUST plan'''
+
+[[spec.edit]]
+id = "038 FR2"
+find = '''(slean-rt-core's virtual file hook, set by slean-env)'''
+replace = '''(slean-rt-core's virtual file hook, set by slean-lean)'''
+
+[[spec.edit]] # row: an unresolvable manual run, dropped
+id = "038 FR2"
+find = '''served at their stock paths: their bytes, size and time); the store-only toolchain run of `IO.FS.realPath`, `pathExists` and `readModuleData` on `findOLean` paths (olean/db, Dec 15);'''
+replace = '''served at their stock paths: their bytes, size and time);'''
+
+[[spec.edit]] # row
+id = "038 FR2"
+find = '''(a module's content id is the same in its own `.slean`, in a shipped file and in a store of many: Lake's trace hash)'''
+replace = '''(a module's content id is the same in its own .slean, in a shipped file and in a store of many: Lake's trace hash)'''
+
+[[spec.edit]] # row
+id = "038 FR2"
+find = '''becomes a package's `lib/lean/.store.slean`, its Lake files where Lake wrote them'''
+replace = '''becomes a package's lib/lean/.store.slean, its Lake files where Lake wrote them'''
+
+[[spec.edit]] # row
+id = "038 FR2"
+find = '''(a release built with `--core-store` ships its Lean core as `lib/lean/.store.slean`, and after the smoke's runs, `lean`, `lake`, `leanchecker` and the bootstrapper's install among them, its `lib/lean` holds no `.olean`; the bootstrapper fills the region cache with every module of the Lean core, after which `lean` on `import Lean` writes none'''
+replace = '''(a release built with --core-store, the release workflow's default, ships its Lean core as lib/lean/.store.slean, and after the smoke's runs, lean, lake, leanchecker and the bootstrapper's install among them, its lib/lean holds no .olean; the bootstrapper fills the region cache with every module of the Lean core, after which lean on import Lean writes none'''
+
+[[spec.edit]] # row: the tests live in slean-lake (src/slean_files.rs, src/build/native_slean.rs)
+id = "038 FR2"
+find = '''slean-build `slean_files::tests::native_mode_is_the_default_and_yields_to_olean`, `slean_files::tests::native_mode_needs_a_slean_toolchain`, `slean_files::tests::part_hashes_are_read_from_traces_naming_the_module`'''
+replace = '''slean-lake `native_mode_is_the_default_and_yields_to_olean`, `native_mode_needs_a_slean_toolchain`, `part_hashes_are_read_from_traces_naming_the_module`'''
+
+[[spec.edit]] # row
+id = "038 FR2"
+find = '''(Lake's native mode, the default: each module built as its own `.slean` and no `.olean`, the build's report and every trace as with `.olean` files, its content id beside them, a no-op replaying, a proof-only edit rebuilding what the `.olean` build rebuilds, `SLEAN_OLEAN=1` and `lake build --olean` writing `.olean` files, a failing rebuild leaving no `.slean` of the module natively and through Lake's own build (step 15, tests/pkg/ver_clash); Lake's own build, slean-lake's, writing `.slean` files as well and finding them built, a module's artifact archive holding and restoring its `.slean`, traces in Lake's old format accepted with --no-build, a postponed module's IR kept as leanir's files beside its `.slean` and read from them by an importer's leanir)'''
+replace = '''(Lake's native mode, the default: each module built as its own .slean and no .olean, the build's report and every trace as with .olean files, its content id beside them, a no-op replaying, a proof-only edit rebuilding what the .olean build rebuilds, SLEAN_OLEAN=1 and lake build --olean writing .olean files, a failing rebuild leaving no .slean of the module natively and through Lake's own build (step 15, tests/pkg/ver_clash); Lake's own build, slean-lake's, writing .slean files as well and finding them built, a module's artifact archive holding and restoring its .slean, traces in Lake's old format accepted with --no-build, a postponed module's IR kept as leanir's files beside its .slean and read from them by an importer's leanir)'''
+
+[[spec.edit]] # row
+id = "038 FR2"
+find = '''(native mode: the CDN object installed as the dependency's `.store.slean`, no `.olean` hydrated, only the rest built, then a no-op fetching and building nothing)'''
+replace = '''(native mode: the CDN object installed as the dependency's .store.slean, no .olean hydrated, only the rest built, then a no-op fetching and building nothing)'''
+
+[[spec.edit]] # row: the dated by-hand measurement dropped
+id = "038 FR2"
+find = '''(tests/lake, tests/pkg, native mode by default, spec 040 FR53's items with SLEAN_OLEAN=1): 139 of 139 pass, no build output differing (Dec 13); by hand on Dec 13, a fresh consumer of Mathlib v4.36.0 on the f6.3 channel: the object installed as mathlib's `.store.slean`, 9,135 modules, no module `.olean` (only Lake's `lakefile.olean` configuration caches), the first build 40.8 s with lake's peak RSS 1.34 GB, a no-op 1.44 s'''
+replace = '''(tests/lake, tests/pkg, native mode by default, spec 040 FR53's items with SLEAN_OLEAN=1: no build output differing)'''
+
+# ---- FR3 (every rebuilt tool speaks .slean) ----
+
+[[spec.edit]] # row
+id = "038 FR3"
+find = '''(`leanchecker` replays a module from its own `.slean` alone and from a directory's `.store.slean`)'''
+replace = '''(leanchecker replays a module from its own .slean alone and from a directory's .store.slean)'''
+
+[[spec.edit]] # row
+id = "038 FR3"
+find = '''(the Rust readers of module files, kcheck, `slean-db` and `slean export`: modules from a store and from their own `.slean`, mapped from the region cache, their files the `.olean` files byte for byte)'''
+replace = '''(the Rust readers of module files, kcheck, slean-db and slean export: modules from a store and from their own .slean, mapped from the region cache, their files the .olean files byte for byte)'''
+
+[[spec.edit]] # row
+id = "038 FR3"
+find = '''(`leanexport` exports the modules of a store, no `.olean` file beside them, as it exports their `.olean` files)'''
+replace = '''(leanexport exports the modules of a store, no .olean file beside them, as it exports their .olean files)'''
+
+# leanir is covered by lake-slean-check's postponed-IR step; the REPL's .slean pickles
+# (slean-driver repl/pickle.rs) have no test: xtask repl's pickles suite writes .olean names.
+[[spec.edit]] # row
+id = "038 FR3"
+find = '''TODO: `leanir` and `repl` pickle tests over `.slean` inputs and outputs with zero `.olean` files present'''
+replace = '''`xtask lake-slean-check` (leanir: a postponed module's IR kept as leanir's files beside its .slean and read from them by an importer's leanir); the REPL's .slean pickles have no test of their own yet'''
+
+# ---- FR4 (proof-lazy imports) ----
+
+[[spec.edit]] # row
+id = "038 FR4"
+find = '''(a release's `import Lean` from its image: none walked, at most one in a hundred relocated)'''
+replace = '''(a release's import Lean from its image: none walked, at most one in a hundred relocated)'''
+
+[[spec.edit]] # row
+id = "038 FR4"
+find = '''(its warm import's `region-reads`: none walked'''
+replace = '''(its warm import's region-reads: none walked'''
+
+[[spec.edit]] # row
+id = "038 FR4"
+find = '''imported from its own `.slean` through the region cache: a warm run'''
+replace = '''imported from its own .slean through the region cache: a warm run'''
+
+[[spec.edit]] # row
+id = "038 FR4"
+find = '''the residency read by `SLEAN_LOG=region-stats` from `/proc/self/smaps`)'''
+replace = '''the residency read by SLEAN_LOG=region-stats from /proc/self/smaps)'''
+
+# ---- FR5 ----
+
+[[spec.drop]]
+id = "038 FR5"
+why = "Not implemented: import images are still sealed compacted regions (slean-image, spec 011 FR6, FR11) keyed by region digests and paths; slean-image does not use the .slean container or content ids, no code cites the FR, and its only verification was TODO. Whether the plan stands is vjeux's call (038 DEC-1 names slean-image among the tools moving to .slean)."
+
+# ---- FR6 (the proof-term cache) ----
+
+[[spec.edit]] # row: the test file is an oracle slean-tests item
+id = "038 FR6"
+find = '''`tests/lean/elab/proof_cache_fr6.lean` (DEC-3's local tier: a child `lean` run with the cache off, storing, served from it, from damaged entries, from swapped entries (refused: an entry's checksum covers its key), after a lemma it names was deprecated, and after an edit to a definition a cached proof unfolds (the kernel rejects that proof); every run prints and writes to its `.olean` and `.ilean` what the run with the cache off does)'''
+replace = '''`oracle slean-tests` (tests/lean/elab/proof_cache_fr6.lean, the local tier: a child lean run with the cache off, storing, served from it, from damaged entries, from swapped entries (refused: an entry's checksum covers its key), after a lemma it names was deprecated, and after an edit to a definition a cached proof unfolds (the kernel rejects that proof); every run prints and writes to its .olean and .ilean what the run with the cache off does)'''
+
+[[spec.edit]] # row: the selftest moved to slean-lean; the lean-tests landing gate runs it
+id = "038 FR6"
+find = '''`crates/slean-elab/tests/lean/proof_cache_default.lean` (selftest: on by default in `$XDG_CACHE_HOME/slean/proofs`, off with `SLEAN_PROOF_CACHE=0`/`off`/`false` and `--no-proof-cache`, moved by `SLEAN_PROOF_CACHE=<dir>`, off without failing on an unwritable directory, a hit per theorem appended to the file `SLEAN_LOG=proof-cache=<absolute path>` names, kept within `SLEAN_TUNE=proof-cache-max-gb` at half its entries' size, nothing stored under a `SLEAN_TUNE=proof-cache-min-ms` its bodies elaborate faster than, a theorem under an auto-bound section universe served, a proof naming a deprecated lemma not stored, a theorem served after an edit elsewhere that shares its statement's objects differently, entries stored with `internal.cmdlineSnapshots` off serving a run with it on)'''
+replace = '''`oracle lean-tests` (its landing gate's selftests run crates/slean-lean/tests/elab/lean/proof_cache_default.lean: on by default in $XDG_CACHE_HOME/slean/proofs, off with SLEAN_PROOF_CACHE=0/off/false and --no-proof-cache, moved by SLEAN_PROOF_CACHE=<dir>, off without failing on an unwritable directory, a hit per theorem appended to the file SLEAN_LOG=proof-cache=<absolute path> names, kept within SLEAN_TUNE=proof-cache-max-gb at half its entries' size, nothing stored under a SLEAN_TUNE=proof-cache-min-ms its bodies elaborate faster than, a theorem under an auto-bound section universe served, a proof naming a deprecated lemma not stored, a theorem served after an edit elsewhere that shares its statement's objects differently, entries stored with internal.cmdlineSnapshots off serving a run with it on)'''
+
+[[spec.edit]] # row
+id = "038 FR6"
+find = '''`tests/lean/elab/proof_cache_fr6.lean` also holds a proof unfolding a definition its statement names, whose module bytes a hit keeps, and a `doc.verso` module whose theorem's docstring names variables after its body's, whose three parts a cached run keeps'''
+replace = '''tests/lean/elab/proof_cache_fr6.lean also holds a proof unfolding a definition its statement names, whose module bytes a hit keeps, and a doc.verso module whose theorem's docstring names variables after its body's, whose three parts a cached run keeps'''
+
+[[spec.edit]] # row
+id = "038 FR6"
+find = '''served alone and elaborated for `allTactics` and `infotree`, every answer'''
+replace = '''served alone and elaborated for allTactics and infotree, every answer'''
+
+[[spec.edit]] # row
+id = "038 FR6"
+find = '''(`-DstderrAsMessages=false -Dexperimental.module=true`): every test passes with bodies served (15 on Dec 15)'''
+replace = '''(-DstderrAsMessages=false -Dexperimental.module=true): every test passes with bodies served'''
+
+[[spec.edit]] # row: the shipped tier has its test (slean-db tests/values.rs)
+id = "038 FR6"
+find = '''TODO: the shipped `.slean` tier'''
+replace = '''`a_slean_file_stores_proof_term_cache_entries` (the shipped tier: a module's .slean stores the entries its elaboration stored, in a raw section of its own, found in place by key, its content id independent of them)'''
+
+# ---- FR7 (the region cache) ----
+
+# The bound defaults to the regions' share of the caches' budget (slean-config lru::SHARES:
+# 51/100 of SLEAN_TUNE=cache-max-gb, 12.75 of the default 25 GiB), not 32.
+[[spec.edit]]
+id = "038 FR7"
+find = '''`SLEAN_TUNE=region-cache-max-gb` GiB (default 32)'''
+replace = '''`SLEAN_TUNE=region-cache-max-gb` GiB (default: the region cache's share of `SLEAN_TUNE=cache-max-gb`, spec 007 FR9)'''
+
+[[spec.edit]] # row
+id = "038 FR7"
+find = '''xtask `slean-native-check` (a native `lake build` writes no archive; `lake build --olean` leaves'''
+replace = '''`xtask slean-native-check` (a native lake build writes no archive; lake build --olean leaves'''
+
+[[spec.edit]] # row
+id = "038 FR7"
+find = '''(the first `import Lean` of a fresh install, which fills the region cache'''
+replace = '''(the first import Lean of a fresh install, which fills the region cache'''
+
+# ---- DEC-3 (the proof-term cache's defaults) ----
+
+# The bound defaults to the proof terms' share of the caches' budget (12/100: 3 of the default
+# 25 GiB; slean-lean's proof_cache max_bytes falls back to lru::budget("proofs")), not 8.
+[[spec.edit]]
+id = "038 DEC-3"
+find = '''(a decimal; default 8; 0 sets no bound)'''
+replace = '''(a decimal; default: the proof cache's share of `SLEAN_TUNE=cache-max-gb`, spec 007 FR9; 0 sets no bound)'''
+
+# vjeux, Dec 15 2026 (recorded in 038 FR6): the language server and the REPL read the cache.
+[[spec.edit]]
+id = "038 DEC-3"
+find = ''', and the language server (`Elab.inServer`) keep it off (preserving tactic `InfoTree`s for editor Infoview and strict parity checks), as do runs without `Elab.async`.'''
+replace = ''' keep it off (strict parity checks), as do runs without `Elab.async`; the language server (`Elab.inServer`) and the REPL only read it (vjeux, Dec 15, 2026), a served body elaborated again the first time a request needs its info trees.'''
+
+[[spec.edit]]
+id = "038 DEC-3"
+find = '''(and why LSP and strict parity runs keep it off)'''
+replace = '''(and why strict parity runs keep it off, and why the language server elaborates a served body again once a request needs its info trees)'''
+
+[[spec.edit]] # row: the language server scenarios as spec-check resolves them (038 was Draft)
+id = "038 FR6"
+find = '''`cargo xtask lsp-replay --versions tests/lsp-edits` with `--env SLEAN_PROOF_CACHE=<dir>` and `--env SLEAN_TUNE=proof-cache-min-ms=0`'''
+replace = '''`xtask lsp-replay --versions tests/lsp-edits` with --env SLEAN_PROOF_CACHE=<dir> and --env SLEAN_TUNE=proof-cache-min-ms=0'''

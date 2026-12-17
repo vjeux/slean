@@ -1,0 +1,191 @@
+# 013-exact-kernel folds into 014-fast-kernel as 014-kernel (xtask/src/consolidate/plans/README.md).
+# 014 keeps its FR and DEC numbers. 013's kept entries are appended after them, which should give
+# 013 FR4, FR5, FR9 -> 014 FR39, FR40, FR41 and 013 DEC-1, DEC-2, DEC-5, DEC-6 -> 014 DEC-16,
+# DEC-17, DEC-18, DEC-19. Neither spec has open questions. A `redirect` names a source
+# (pre-merge) id. An `edit` may match an entry's heading as well as its text (013 DEC-1's title).
+
+[spec]
+number = 14
+slug = "kernel"
+title = "The kernel"
+owner = "kernel"
+status = "Active"
+sources = [14, 13]
+renumber = false
+builds_on = [1, 2, 4, 5, 10]
+intent = """
+slean-kernel decides every declaration slean checks: `slean check` on lean4export exports,
+`.olean` closures and slean-db databases (`slean-kcheck` is that check alone, for benchmarks),
+`leanchecker`, and every `addDecl`, `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` of the
+elaborator. It has two checkers: the evaluation-based kernel (normalization by evaluation over
+hash-consed values), which does most of the work, and a port of Lean's type checker, which takes
+inductive blocks, the quotient package, `diagnostics`, the kernel queries and what the other
+declines, and reports every rejection with the exception Lean's kernel raises.
+
+It exists to be fast: the target is to beat every checker of the Lean kernel arena, in
+instructions and wall time, on the arena's Mathlib export and the lean-bench exports. Speed never
+buys a different verdict: the arena's tests get their expected outcomes, lean-bench and Mathlib
+are accepted, verdicts do not depend on the thread count, a resource limit gives a decline (never
+an accept or a reject), and every speedup is measured. In `lean`, checks run ahead on worker
+threads but stand in only for identical checks, and cancellation and recursion limits act as in
+Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lean's.
+"""
+terms = """
+- **Verdict**: accept, reject (the kernel found an error), or decline (slean could not decide within a resource limit; never presented as accept or reject).
+- **Arena**: leanprover/lean-kernel-arena's test corpus, run by `cargo xtask oracle arena`, with the outcome each test expects.
+- **Export reader**: `slean-ndjson`'s reader, which builds the term store a check runs on.
+- **Tick**: one count of the kernel's deterministic-timeout counter, the per-thread counter of Lean's `runtime/interrupt.cpp` that Lean's kernel advances in `check_system`, once for each `whnf_core`, `infer_type_core` and `is_def_eq_core`; `maxHeartbeats` (in thousands) limits it.
+- **Heartbeat**: one small allocation, as `IO.getNumHeartbeats` counts them; a command's heartbeats include the kernel's allocations.
+"""
+
+# ---------------------------------------------------------------------------------------------
+# Drops
+
+[[spec.drop]]
+id = "013 FR1"
+why = "Retired placeholder: the port of Lean's C++ kernel it governed is deleted (013 DEC-6); slean-kernel's verdicts are 014 FR15's and its exceptions 014 FR31's."
+redirect = "014 FR15"
+
+[[spec.drop]]
+id = "013 FR2"
+why = "Counted ticks at the deleted C++ kernel port's `check_system` points. slean-kernel's port counts Lean's kernel's ticks itself (one for each whnf_core, infer_type_core and is_def_eq_core) and reports the deterministic timeout past the limit: 014 FR31. slean-kernel-lean's `interrupt::check_system`/`check_heartbeat` have no caller left."
+redirect = "014 FR31"
+
+[[spec.drop]]
+id = "013 FR3"
+why = "Duplicate of 014 FR31: slean-kernel's port counts Lean's kernel's recursion depth and keeps its stack check, both reported as deepRecursion."
+redirect = "014 FR31"
+
+[[spec.drop]]
+id = "013 FR6"
+why = "Retired placeholder: no libstdc++ container order is left to follow once the C++ kernel port was deleted (013 DEC-6)."
+
+[[spec.drop]]
+id = "013 FR7"
+why = "No longer holds: the C++ kernel port that checked the token at `check_interrupted` is deleted, and slean-kernel's port never polls it. What holds is 014 FR15: a check entered after cancellation is reported `interrupted`, and the evaluation-based kernel stops at its next poll of the token."
+redirect = "014 FR15"
+
+[[spec.drop]]
+id = "013 FR8"
+why = "Retired placeholder (parity before landing, held by the deleted port). Kernel parity on Lean's tests is 014 FR15's (`oracle lean-tests`, the census), and nothing is required before a merge (spec 004 DEC-7)."
+redirect = "014 FR15"
+
+[[spec.drop]]
+id = "013 DEC-3"
+why = "Parity before landing went with 013 FR8 (spec 004 DEC-7: no test before a merge; the post-merge suites hold the kernel to the reference), and its heartbeat corpus contradicts 013 FR4 (no heartbeat parity)."
+
+[[spec.drop]]
+id = "013 DEC-4"
+why = "Superseded by 013 DEC-6: SLEAN_KERNEL=ref and the exact-heartbeat mode are deleted."
+redirect = "013 DEC-6"
+
+[[spec.drop]]
+id = "014 DEC-12"
+why = "Superseded by 014 DEC-15: the deferred index holds the leaves alone."
+redirect = "014 DEC-15"
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 014
+
+[[spec.edit]]
+id = "014 FR8"
+find = "(the kernel on `addDecl` keeps one store per thread, spec 014 FR15)"
+replace = "(the kernel on `addDecl` keeps one store for each check running at once, spec 014 FR15)"
+
+[[spec.edit]]
+id = "014 FR15"
+find = "the only kernel since Dec 15, 2026 (spec 013 DEC-6)"
+replace = "the only kernel (spec 013 DEC-6)"
+
+[[spec.edit]]
+id = "014 FR16"
+find = "Always (since Dec 13, 2026: on the oracle's olean corpus"
+replace = "Always (on the oracle's olean corpus"
+
+[[spec.edit]]
+id = "014 FR18"
+find = "(a native Meta core, Step 3 P2)"
+replace = "(Meta's own reduction)"
+
+[[spec.edit]]
+id = "014 FR30"
+find = "a region open when a derived rule (FR22) is made is kept"
+replace = "a region open when a derived rule (`nbe::derive`) is made is kept"
+
+[[spec.edit]]
+id = "014 FR31"
+find = "The port MUST count Lean's kernel's heartbeats as it does"
+replace = "The port MUST count Lean's kernel's ticks as it does"
+
+[[spec.edit]]
+id = "014 DEC-4"
+find = "Builds that link Lean's or slean's runtime keep their own allocators."
+replace = "The default `slean` build, which links slean's runtime, keeps the runtime's allocator."
+
+[[spec.edit]]
+id = "014 DEC-13"
+find = "the arena's one timeout (OQ1, settled Dec 12)"
+replace = "the arena's one timeout"
+
+[[spec.edit]]
+id = "014 DEC-13"
+find = "a projection of its data fields is not a term."
+replace = "a projection of its data fields is not a term. Dec 12, 2026."
+
+[[spec.edit]]
+id = "014 DEC-14"
+find = "Opt-in per spec 001 FR8 until the oracle shows the reference's outcomes with it on."
+replace = "On by default: on the oracle's olean corpus it gives the reference's outcomes (FR16; spec 001 FR8)."
+
+[[spec.edit]]
+id = "014 DEC-15"
+find = "The deferred index (DEC-12) indexes only the store's leaves"
+replace = "The deferred expression index (DEC-5) indexes only the store's leaves"
+
+# ---------------------------------------------------------------------------------------------
+# Edits: 013 (kept: FR4, FR5, FR9, DEC-1, DEC-2, DEC-5, DEC-6)
+
+[[spec.edit]]
+id = "013 FR4"
+find = "Default `lean` MUST NOT be held to stock kernel heartbeat counts or exact kernel heartbeat-timeout boundaries (DEC-1, spec 040 FR45). *(The exact-heartbeat mode, `SLEAN_KERNEL=ref`, is retired with the port, DEC-6.)*"
+replace = "`lean` MUST NOT be held to stock kernel heartbeat counts or exact kernel heartbeat-timeout boundaries (DEC-1, spec 040 FR45)."
+
+[[spec.edit]]
+id = "013 FR5"
+find = "inline `(sync := true)` tasks included (lean-patches/0060's hook). Without that patch it MUST fall back to resetting when a checking entry point's cancellation token changes."
+replace = "inline `(sync := true)` tasks included: slean's runtime runs the reset the kernel registers at start-up wherever it resets its own heartbeat (`slean_rt::init::reset_heartbeat`, `set_kernel_reset_hook`)."
+
+[[spec.edit]]
+id = "013 FR9"
+find = "(always on since Dec 16, 2026, the off switch deleted: Lean's tests"
+replace = "(always on: Lean's tests"
+
+[[spec.edit]]
+id = "013 DEC-1"
+find = "Fast NbE kernel is the default for `lean`; `slean-kernel-lean` serves fallback and `SLEAN_KERNEL=ref` (fallback and `SLEAN_KERNEL=ref` superseded by DEC-6)"
+replace = "No kernel heartbeat parity in `lean`"
+
+[[spec.edit]]
+id = "013 DEC-1"
+find = "Default `lean` checks declarations with the fast NbE kernel (`slean-kernel`, spec 014) with cancellation and runaway-step guards, without matching stock kernel heartbeat counts or exact heartbeat-timeout boundaries. `slean-kernel-lean` remains as the silent replay fallback for exact rejection error messages and unsupported cases, and under explicit `SLEAN_KERNEL=ref` when exact kernel heartbeat parity is requested."
+replace = "`lean` checks declarations with slean-kernel's evaluation-based kernel, with cancellation and runaway-step guards, without matching stock kernel heartbeat counts or exact heartbeat-timeout boundaries (FR4); its rejections are reported as Lean's kernel reports them (spec 014 FR31)."
+
+[[spec.edit]]
+id = "013 DEC-2"
+find = "Lean's task manager resets the C++ tick counter when a task starts on a thread, which Rust code cannot observe."
+replace = "Lean's task manager resets the kernel's tick counter when a task starts on a thread, and slean-kernel-lean, which keeps the counter, sits above the runtime that starts the tasks."
+
+[[spec.edit]]
+id = "013 DEC-2"
+find = "so lean-patches/0060 makes `reset_heartbeat` call a weak hook that the port defines, and the token rule remains only as the fallback without the patch."
+replace = "so slean's runtime calls, from its own `reset_heartbeat`, the reset the kernel registers at start-up (`slean_rt::init::set_kernel_reset_hook`)."
+
+[[spec.edit]]
+id = "013 DEC-2"
+find = "Rejected: counting tasks from Rust (tasks started by compiled C code are invisible)."
+replace = "Rejected: resetting on cancellation-token changes alone (above)."
+
+[[spec.edit]]
+id = "013 DEC-6"
+find = "together with the exact-heartbeat mode that `SLEAN_KERNEL=ref` kept (FR4)."
+replace = "together with the exact-heartbeat mode that `SLEAN_KERNEL=ref` kept: `lean` is not held to stock kernel heartbeats (FR4)."

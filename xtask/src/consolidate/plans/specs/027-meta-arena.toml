@@ -1,0 +1,91 @@
+# Meta's fast paths and the native arena (Steps 3–4): spec 027 (kept numbers), minus the Meta
+# core's port requirements (moved to spec 023, slean-lean), plus simp's exact candidate rejection
+# (moved from 022 FR16).
+#
+# 027 FR6–FR15 keep their numbers and text: every Verification entry resolves today (tests in
+# crates/slean-lean/src/meta/exact_index.rs, oracle corpora) and none names a Phase-1 crate.
+# Expected numbering: the add (was 022 FR16) -> 027 FR17 (027's highest was FR16); the decision
+# -> DEC-2 (027's highest was DEC-1). 027 FR1-FR5 and FR16 -> 023 FR77-FR82 (re-added there).
+
+[spec]
+number = 27
+slug = "meta-arena"
+title = "Meta's fast paths and the native arena"
+owner = "perf-meta"
+status = "Active"
+sources = [27]
+renumber = false
+builds_on = [1, 3, 14, 23]
+intent = """
+The Meta core (spec 023: `whnf`, `isDefEq`, `inferType`, discrimination trees, type class
+resolution) is where proof-heavy elaboration spends most of its time. This spec holds what makes it
+faster than a faithful port without changing what a user sees: replay memos of `whnf` and `isDefEq`
+on terms with free variables, memos of pure queries (`evalNat`, `unfoldNestedDIte`, `isAuxDef`),
+simp's exact rejection of candidates that cannot unify, and library search's saved indexes and
+slices. Each gives what the skipped work gives, replays its effects (fresh names, cache writes,
+heartbeats), and is the default only once the oracle shows identical outcomes with it over Lean's
+tests, lean-bench and every Mathlib module (spec 001 FR8).
+
+It is also where Steps 3 and 4 land (the decision log): the Meta core's hot paths, then `simp`,
+`omega` and `grind`, as native engines on slean-term's hash-consed terms with a rollback
+metavariable context, synced with Lean's objects where user code reads them. On `main` they run as
+shadows that redo `whnfCore`, `whnf` and `isDefEq` on the kernel's reference checker and only
+measure (FR15); an engine replaces the Lean-object path one entry point at a time once its shadow
+agrees everywhere, keeping every outcome but not Lean's `?m.N`/`_uniq.N` numbering (spec 001 DEC-9).
+"""
+terms = """
+- **Meta core function**: a function of `Lean.Meta.InferType`, `Lean.Meta.WHNF`, `Lean.Meta.GetUnfoldableConst`, `Lean.Meta.Basic`, `Lean.Meta.ExprDefEq` or `Lean.Meta.LevelDefEq`, as slean-lean ports it (spec 023).
+- **Memo**: a per-thread record of a call's answer that a later call with the same inputs returns instead of recomputing, replaying the effects the recorded call had.
+- **Shadow**: a second computation of a call by another engine, after the real one, whose answer is compared and counted, never returned.
+- **Native arena**: slean-term's store of hash-consed terms (`ExprId`: structural equality is equality of ids), with a frozen base for imported constants and a per-thread overlay for the rest.
+- **Library-search index**: the tree of imported candidates that `exact?`, `apply?` and `rw?` search (`findImportMatches`, `createImportedDiscrTree`); a **slice** is what its tasks push for one imported module.
+"""
+
+# ---------------------------------------------------------------------------------------------
+# Drops: the Meta core's port requirements move to spec 023 (slean-lean), re-added there under
+# the titles named below; they hold the faithful port to Lean's behavior, not a fast path.
+# ---------------------------------------------------------------------------------------------
+
+[[spec.drop]]
+id = "027 FR1"
+why = "moved to spec 023 (slean-lean): re-added there as \"Meta core results\""
+
+[[spec.drop]]
+id = "027 FR2"
+why = "moved to spec 023 (slean-lean): re-added there as \"Meta caches as Lean's\" (verification without the gone check mode's state digests)"
+
+[[spec.drop]]
+id = "027 FR3"
+why = "moved to spec 023 (slean-lean): re-added there as \"Meta traces node for node\""
+
+[[spec.drop]]
+id = "027 FR4"
+why = "moved to spec 023 (slean-lean): re-added there as \"MetaM's message context\" (verification without the gone --rust-check)"
+
+[[spec.drop]]
+id = "027 FR5"
+why = "moved to spec 023 (slean-lean): re-added there as \"`match_expr` as Lean compiles it\" (paths now in crates/slean-lean)"
+
+[[spec.drop]]
+id = "027 FR16"
+why = "moved to spec 023 (slean-lean): re-added there as \"A projection's index is a natural number of any size\""
+
+[[spec.drop]]
+id = "027 DEC-1"
+why = "the port's batch-by-batch landing in plain and check mode: the port is finished and check mode is gone (spec 004 FR27); the fast paths' bar is spec 001 FR8"
+
+# ---------------------------------------------------------------------------------------------
+# Adds
+# ---------------------------------------------------------------------------------------------
+
+# was 022 FR16
+[[spec.add]]
+title = "Exact candidate rejection in simp"
+text = """On Lean v4.36, simp skips the unifier for a candidate theorem whose left-hand side provably fails to unify with the term, and only then: the skipped `isDefEq` would have failed, and the walk that proves it MUST make the calls with effects that the failure would have made (`getFunInfoNArgs`, `inferType`), in the same order, so that the name generator, the metavariable context and every output are unchanged. The walk follows `isDefEqArgs`'s order over the head's `FunInfo` and decides only on rigid heads (local variables without a value, axioms, inductive types, constructors, opaque constants and definitions that the transparency does not unfold, literals); it leaves to the unifier proof irrelevance, unit eta, structure eta, literal encodings, projection functions, matchers, binders, metavariables outside the pattern, unification hints and any step whose effects it does not model. A walk that does not reject MUST leave no trace: the unifier then runs from the state before the walk. A rejected candidate charges a fixed 4 heartbeats (DIFFERENCES.md). It is on by default since full strict Mathlib passes with it on and in shadow mode (both run, every wrong rejection logged) found none, 8,713/8,713 modules each (Dec 16)."""
+verification = """`oracle slean-tests` (tests/lean/simp/simp_arena_rejects.lean: local hypotheses with closed left-hand sides, non-linear patterns, the names of metavariables minted afterwards, and proofs, a unit-like type, a literal against a constructor, a reducible definition and structure eta left to the unifier); `oracle mathlib-modules` (full strict passes with the rejection on, every output the reference's: Mathlib.Algebra.Group.Prod, Mathlib.Logic.Equiv.Basic, Mathlib.Order.Hom.Basic and Mathlib.Data.Finsupp.Basic caught a walk that did not reject leaving behind the names its getFunInfo calls minted)"""
+level = "integration, corpus"
+review = false
+
+[[spec.add_decision]]
+title = "Steps 3–4: native Meta and tactic engines on slean-term"
+text = """vjeux, Dec 14 2026 (relayed by the coordinator), approved the five-step architecture plan ("Okay now we are talking. Can you create a proper plan for the 5 steps."). Step 3 moves the Meta core's hot paths (`whnf`, `isDefEq`, `inferType`, `instantiateMVars`, discrimination trees and type class resolution) onto slean-term's hash-consed terms, with a metavariable and local context indexed by id that roll back through an undo trail instead of copying persistent maps at every `saveState`; Step 4 moves `simp`, `omega` and `grind` onto the same arena. Why: memory management is a third of the elaborator's cycles on Lean's objects (ELABORATOR.md, section 1), and the kernel's arena (spec 014) showed what flat terms gain. Lean's objects stay authoritative at the boundary (perf-meta's design, Dec 14): snapshots and user tactics hold `Meta.State` objects and restore them in any order, and compiled user code reads metavariable-context fields by projection, so an engine syncs with those objects when a call enters, decodes terms lazily, and writes back only what the call changed. Each engine runs first as a shadow that only measures (FR15), then replaces the Lean-object path one entry point at a time (`whnfCore`, `whnf`, `isDefEq`, `inferType`, `instantiateMVars`, then discrimination trees and type class resolution) once its shadow agrees on Lean's tests, lean-bench and Mathlib (spec 001 FR8). Rejected: a native-authoritative metavariable context, which would have to be materialized at every read user code makes. Dec 14, 2026."""

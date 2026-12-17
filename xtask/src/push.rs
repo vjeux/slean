@@ -565,10 +565,7 @@ pub fn rebase_collect(
 pub fn regen_args(args: &[String], files: &[String]) -> Vec<String> {
     let crates: Vec<&str> = files
         .iter()
-        .filter_map(|f| {
-            f.strip_prefix("crates/")?
-                .strip_suffix("/src/gen/exports.rs")
-        })
+        .filter_map(|f| crate::util::strip_crate_root(&f)?.strip_suffix("/src/gen/exports.rs"))
         .collect();
     if !args.iter().any(|a| a == "--exports") || crates.is_empty() {
         return args.to_vec();
@@ -1895,7 +1892,7 @@ mod tests {
             assert!(ok, "git {args:?}: {out}");
         };
         let krate = |name: &str| {
-            let d = base.join("crates").join(name);
+            let d = crate::util::crate_dir(&base, name);
             std::fs::create_dir_all(d.join("src")).unwrap();
             std::fs::write(
                 d.join("Cargo.toml"),

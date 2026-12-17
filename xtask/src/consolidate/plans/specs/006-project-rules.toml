@@ -1,0 +1,26 @@
+# Spec 006 kept as it is: Phase-1 crate names refreshed in DEC-4. Nothing added for the
+# consolidation tool (a one-off migration tool, deleted after it runs).
+
+[spec]
+number = 6
+slug = "project-rules"
+sources = [6]
+renumber = false
+
+[[spec.edit]]
+id = "006 DEC-4"
+find = '''`perf-daemon` (`slean-build` resident daemon, CLI routing, `B2` reuse and proof cache)'''
+replace = '''`perf-daemon` (resident daemon, CLI routing, `B2` reuse and proof cache)'''
+why = "Phase-1 crate name (slean-build is deleted)"
+
+[[spec.edit]]
+id = "006 DEC-4"
+find = '''`perf-meta` (algorithmic fixes in already-ported Meta/Grind/PP crates)'''
+replace = '''`perf-meta` (algorithmic fixes in already-ported Meta/Grind/PP code)'''
+why = "one slean-lean crate now"
+
+[[spec.edit]]
+id = "006 DEC-4"
+find = '''`perf-snapshot` (`slean-server` `FileWorker` proof-state snapshotting RPC)'''
+replace = '''`perf-snapshot` (the language server's `FileWorker` proof-state snapshotting RPC)'''
+why = "Phase-1 crate name"

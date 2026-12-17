@@ -1,0 +1,59 @@
+# Spec 028 kept as it is: its retired requirements and the decisions of deleted features dropped,
+# stale switches and the hybrid wording refreshed.
+
+[spec]
+number = 28
+slug = "sat"
+sources = [28]
+renumber = false
+
+[[spec.drop]]
+id = "028 FR6"
+why = "retired Dec 16: the solver portfolio is deleted (DEC-8)"
+redirect = "028 FR2"
+
+[[spec.drop]]
+id = "028 FR8"
+why = "retired Dec 16: the answer cache is deleted (DEC-8)"
+
+[[spec.drop]]
+id = "028 DEC-2"
+why = "Std modules swapped with their originals kept linked (STD_REPLACED, slean_lean_<symbol>): no compiled Std code is linked (spec 002 FR29)"
+
+[[spec.drop]]
+id = "028 DEC-4"
+why = "the portfolio's design: the portfolio is deleted (DEC-8)"
+
+[[spec.drop]]
+id = "028 DEC-6"
+why = "the answer cache's design: the cache is deleted (DEC-8)"
+
+[[spec.edit]]
+id = "028 intent"
+find = '''`slean-sat-lean` replaces the compiled `Std` symbols with them (spec 002 DEC-5)'''
+replace = '''`slean-sat-lean` calls them from Rust's ports of `Std`'s functions (spec 002 FR29)'''
+why = "no compiled Std symbol is linked; spec 002 DEC-5 is dropped"
+
+[[spec.edit]]
+id = "028 DEC-5"
+find = '''(`SLEAN_SAT_INPROCESS` then, `SLEAN_OFF=sat-inprocess` to turn it off since Dec 14) '''
+replace = ""
+why = "the switches are deleted (DEC-8)"
+
+[[spec.edit]]
+id = "028 DEC-5"
+find = ''', and `SLEAN_OFF=sat-inprocess` switches it back on'''
+replace = ""
+why = "the switch is deleted (DEC-8)"
+
+[[spec.edit]]
+id = "028 DEC-5"
+find = ''' The portfolio (FR6) stays opt-in: its proofs depend on timing.'''
+replace = ""
+why = "the portfolio is deleted (DEC-8)"
+
+[[spec.edit]]
+id = "028 DEC-8"
+find = '''and the opt-in portfolio and answer cache (FR6, FR8: `SLEAN_TUNE=sat-portfolio`, `sat-cache`, nothing used them) are deleted.'''
+replace = '''and the opt-in portfolio and answer cache (`SLEAN_TUNE=sat-portfolio`, `sat-cache`, nothing used them) are deleted.'''
+why = "FR6 and FR8 are dropped"

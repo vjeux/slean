@@ -29,7 +29,9 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 /// The number of `SLEAN_*` names found; an error naming each unlisted one.
 pub fn check(root: &Path) -> Result<usize, String> {
     let mut files = vec![];
-    collect(&root.join("crates"), &mut files);
+    for r in crate::util::crate_roots(&root) {
+        collect(&r, &mut files);
+    }
     files.sort();
     let mut errors = vec![];
     let mut found = 0;
@@ -44,7 +46,7 @@ pub fn check(root: &Path) -> Result<usize, String> {
     }
     // FR10: the retired names, everywhere they could still be set.
     let mut all = vec![];
-    for dir in ["crates", "xtask/src", "tests"] {
+    for dir in ["crates", "engines", "ports", "xtask/src", "tests"] {
         collect_all(&root.join(dir), &mut all);
     }
     all.sort();
@@ -82,7 +84,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
             if name == "tests" || name == "benches" || name == "target" || name.starts_with('.') {
                 continue;
             }
-            if p.parent() == Some(dir) && dir.ends_with("crates") && TOOL_CRATES.contains(&&*name) {
+            if p.parent() == Some(dir)
+                && (dir.ends_with("crates") || dir.ends_with("engines") || dir.ends_with("ports"))
+                && TOOL_CRATES.contains(&&*name)
+            {
                 continue;
             }
             collect(&p, out);

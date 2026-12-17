@@ -1,0 +1,14 @@
+# 036 was rewritten on main Dec 17 (DEC-4: pure branches, zero version parameters, slean-version
+# deleted): the consolidation only refreshes a Phase-1 crate name in a decision.
+
+[spec]
+number = 36
+slug = "multi-version-compat"
+sources = [36]
+renumber = false
+
+[[spec.edit]]
+id = "036 DEC-1"
+find = '''native Lake `slean-build`,'''
+replace = '''native Lake (`slean-lake`),'''
+why = "slean-build is slean-lake"

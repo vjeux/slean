@@ -1,0 +1,58 @@
+# Spec 003 kept as it is (Draft): the generated-glue requirement and the finished transition rules
+# dropped, Phase-1 crate names refreshed.
+
+[spec]
+number = 3
+slug = "memory-safety"
+sources = [3]
+renumber = false
+
+[[spec.drop]]
+id = "003 FR3"
+why = "tier-2 glue files: the glue crates (lean-glue, lean-calls) and every src/gen/ directory are deleted; the glue is now what the tier-1 macros expand to"
+
+[[spec.drop]]
+id = "003 DEC-3"
+why = "transition rules: every crate is migrated (unsafe-report's PENDING_BUDGETS is empty since Dec 13); slean-coverage merges into slean-base (xtask/src/consolidate/plans/crates.toml)"
+
+[[spec.edit]]
+id = "003 terms"
+find = '''- **Tier 2 (glue)**: generated files that connect Rust to compiled Lean: exports, calls into compiled code, globals, closure trampolines.'''
+replace = '''- **Tier 2 (glue)**: the C entries the tier-1 macros (`#[lean_export]`, `import!`, `global!`, `lean_const!`) expand to on ordinary Rust items: exports, calls into compiled code, globals, closure trampolines.'''
+why = "the generated glue files are deleted"
+
+[[spec.edit]]
+id = "003 terms"
+find = '''- **Tier 3**: every other crate, ported code and generated views included.'''
+replace = '''- **Tier 3**: every other crate, ported code and lean-types' views included.'''
+why = "the generated views are deleted"
+
+[[spec.edit]]
+id = "003 FR17"
+find = '''which forgets them when slean-env's `freeRegions` has counted an unmapping since (the `leanchecker --fresh` SIGSEGV, Dec 13: slean-pp's resolver facts released'''
+replace = '''which forgets them when the environment's `freeRegions` has counted an unmapping since (the `leanchecker --fresh` SIGSEGV, Dec 13: the pretty printer's resolver facts released'''
+why = "Phase-1 crate names"
+
+[[spec.edit]]
+id = "003 FR17"
+find = '''(slean-pp resolver facts, slean-env memos (the id memos, `resolveGlobalName`'s scope memo), slean-compiler imported entries)'''
+replace = '''(the pretty printer's resolver facts, the environment's memos (the id memos, `resolveGlobalName`'s scope memo), the compiler's imported entries)'''
+why = "Phase-1 crate names"
+
+[[spec.edit]]
+id = "003 DEC-2"
+find = ''' The generated initializer translations are deleted as their modules move to export!.'''
+replace = ""
+why = "done; the generated initializers are gone"
+
+[[spec.edit]]
+id = "003 DEC-2"
+find = "\n\nModule initialization: a module's own compiled initializer runs and, under spec 002 DEC-8, registers the Rust exports and fills the Rust statics. The exception is a module with ported constants (export!'s `global` form). Its compiled initializer would register the original's value before the Rust value is stored, so its initialization runs through slean's interpreter (init!), which stores the Rust value before the registrations read it (spec 016). For other modules, init! is deferred, and it MUST exist before any module's compiled object leaves the binary. A startup test checks that every module's Rust exports are the registered ones, and it fails for a module whose compiled initializer is removed. The deferral is an execution decision taken under vjeux's delegation of execution details, not his decision. Dec 8, 2026."
+replace = ""
+why = "compiled module initializers: no compiled module of Lean's is linked (spec 002 FR28)"
+
+[[spec.edit]]
+id = "003 DEC-4"
+find = '''with budgets lowered in every commit: `slean-lake`, `slean-meta` and `slean-grind` (already at 0 hand-written blocks), then `slean-core` (107 blocks), `slean-frontend` (94, keeping only `dynlib` if needed), `slean-kernel-lean` (175), and `slean-leanobj` (261, deleting dead legacy code and moving any genuinely needed tier-1 primitive behind `lean-obj` with a `SAFETY:` comment and reviewed budget). Also check `slean-record`, `slean-cli`, `slean-build` and `slean-export` for any trivially removable blocks.'''
+replace = '''with budgets lowered in every commit: the Lean port (`slean-lean`), `slean-lake`, `slean-frontend` (keeping only `dynlib` if needed), `slean-kernel-lean` and `slean-leanobj` (deleting dead legacy code and moving any genuinely needed tier-1 primitive behind `lean-obj` with a `SAFETY:` comment and reviewed budget), with `slean-record` and `slean-cli` checked for any trivially removable blocks.'''
+why = "Phase-1 crate names (slean-meta, slean-grind, slean-core, slean-build, slean-export)"

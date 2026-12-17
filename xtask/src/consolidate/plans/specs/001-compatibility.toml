@@ -1,0 +1,24 @@
+# Spec 001 kept as it is: a superseded decision dropped, Phase-1 crate names refreshed.
+
+[spec]
+number = 1
+slug = "compatibility"
+sources = [1]
+renumber = false
+
+[[spec.drop]]
+id = "001 DEC-3"
+why = "superseded by DEC-7 (theorem proofs may differ by default, within guardrails)"
+redirect = "001 DEC-7"
+
+[[spec.edit]]
+id = "001 FR11"
+find = '''the error paths of slean-data's Expr, Syntax and Lean.Util.Path ports'''
+replace = '''the error paths of slean-lean's Expr, Syntax and Lean.Util.Path ports'''
+why = "Phase-1 crate name"
+
+[[spec.edit]]
+id = "001 DEC-9"
+find = '''Requiring `slean-meta-arena` (native `isDefEq`, `SynthInstance`, `DiscrTree`)'''
+replace = '''Requiring slean's native Meta engines (`isDefEq`, `SynthInstance`, `DiscrTree`)'''
+why = "no crate of that name"

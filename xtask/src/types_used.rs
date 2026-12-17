@@ -254,7 +254,8 @@ pub fn named_in(text: &str, prefix: &str, views: &Views) -> FxHashSet<String> {
 /// aside, which name every type), xtask included.
 pub fn named_in_workspace(root: &Path, views: &Views) -> Result<FxHashSet<String>, String> {
     let mut out = FxHashSet::default();
-    let mut stack = vec![root.join("crates"), root.join("xtask")];
+    let mut stack = crate::util::crate_roots(&root);
+    stack.push(root.join("xtask"));
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -290,7 +291,8 @@ pub fn named_in_workspace(root: &Path, views: &Views) -> Result<FxHashSet<String
 /// lean-types' generated views and prelude aside; sorted.
 pub fn withs_in_workspace(root: &Path) -> Result<Vec<String>, String> {
     let mut out: FxHashSet<String> = FxHashSet::default();
-    let mut stack = vec![root.join("crates"), root.join("xtask")];
+    let mut stack = crate::util::crate_roots(&root);
+    stack.push(root.join("xtask"));
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
