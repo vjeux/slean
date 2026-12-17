@@ -212,6 +212,26 @@ pub fn decline<T>(why: &'static str) -> R<T> {
     }))
 }
 
+/// The message of Meta's `isDefEqStuck` exception ([`throw_stuck`]).
+pub const STUCK: &str = "isDefEqStuck";
+
+/// `Meta.throwIsDefEqStuck`: definitional equality is stuck on a metavariable under
+/// `isDefEqStuckEx` (type class resolution). It unwinds like a decline and is caught where Meta
+/// catches it ([`is_stuck`]): `isDefEqApp`'s fallback, `trySynthInstance`.
+pub fn throw_stuck<T>() -> R<T> {
+    trace(|| "STUCK".to_string());
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: STUCK.to_string(),
+        detail: None,
+    }))
+}
+
+/// Whether `e` is Meta's `isDefEqStuck` exception ([`throw_stuck`]).
+pub fn is_stuck(e: &KernelError) -> bool {
+    e.failure == Failure::Decline && e.msg == STUCK
+}
+
 /// An unassigned expression metavariable of a question.
 #[derive(Clone, Debug)]
 pub struct MVarDecl {
@@ -657,8 +677,9 @@ pub trait ArenaCtx: ReduceCtx {
         i: u32,
     ) -> Option<NameId>;
 
-    /// Whether `c` is an auxiliary parent projection (`getAuxParentProjectionInfo?`).
-    fn is_aux_parent_projection(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+    /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
+    /// it is a class.
+    fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
 
     /// `f` at default transparency (`checkTypesAndAssign` compares types there).
     fn at_default<T>(

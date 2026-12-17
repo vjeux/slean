@@ -335,7 +335,7 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
     }
     if !(has_assignable(chk, lhs) || has_assignable(chk, rhs)) {
         if chk.ctx.config().is_def_eq_stuck_ex && (is_mvar(chk, lhs) || is_mvar(chk, rhs)) {
-            return decline("isLevelDefEq: stuck (isDefEqStuckEx)");
+            return crate::throw_stuck();
         }
         return Ok(false);
     }

@@ -501,11 +501,22 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         Some(chk.ctx.name_id(&mut chk.st, &pf))
     }
 
-    fn is_aux_parent_projection(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+    fn aux_parent_projection_info(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<(u32, bool)> {
+        use lean_types::lean::proj_fns::AuxParentProjectionInfoApi as _;
         let n = chk.ctx.name_obj(&chk.st, c);
-        slean_core::proj_fns::get_aux_parent_projection_info_q(chk.ctx.env.clone(), n)
+        let i = slean_core::proj_fns::get_aux_parent_projection_info_q(chk.ctx.env.clone(), n)
             .get()
-            .is_some()
+            .cloned()?;
+        Some((
+            i.num_params()
+                .to_u64()
+                .unwrap_or(u64::MAX)
+                .min(u32::MAX as u64) as u32,
+            i.from_class(),
+        ))
     }
 }
 

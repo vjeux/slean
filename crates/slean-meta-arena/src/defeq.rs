@@ -388,7 +388,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
             LB::False => Ok(LB::False),
             LB::Undef => {
                 if chk.ctx.config().is_def_eq_stuck_ex {
-                    return decline("isDefEqQuickOther: stuck (isDefEqStuckEx)");
+                    return crate::throw_stuck();
                 }
                 Ok(LB::False)
             }
@@ -680,10 +680,26 @@ fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         when_undef!(is_def_eq_late_special_cases(chk, t, s)?);
         return is_def_eq_on_failure(chk, t, s);
     }
-    if is_def_eq_on_failure(chk, t, s)? {
+    // An `isDefEqStuck` on failure is deferred: the late special cases may still answer.
+    let saved = chk.ctx.mctx().snapshot();
+    let r = match is_def_eq_on_failure(chk, t, s) {
+        Ok(b) => Some(b),
+        Err(e) if crate::is_stuck(&e) => {
+            chk.ctx.mctx_mut().restore(&saved);
+            None
+        }
+        Err(e) => return Err(e),
+    };
+    if r == Some(true) {
         return Ok(true);
     }
-    Ok(is_def_eq_late_special_cases(chk, t, s)? == LB::True)
+    if is_def_eq_late_special_cases(chk, t, s)? == LB::True {
+        return Ok(true);
+    }
+    if r.is_none() {
+        return crate::throw_stuck();
+    }
+    Ok(false)
 }
 
 /// `isDefEqLateSpecialCases t s`
@@ -843,10 +859,15 @@ fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
                                 return Ok(None);
                             }
                             let Some(pi) = C::projection_info(chk, c) else {
-                                if C::is_aux_parent_projection(chk, c) {
-                                    return decline(
-                                        "getStuckMVar?: an auxiliary parent projection",
-                                    );
+                                // An auxiliary parent projection (diamond inheritance, not
+                                // registered as a projection): stuck when its instance is.
+                                if let Some((num_params, from_class)) =
+                                    C::aux_parent_projection_info(chk, c)
+                                    && from_class
+                                    && let Some(&major) = args.get(num_params as usize)
+                                {
+                                    let w = chk.whnf(major)?;
+                                    return get_stuck_mvar(chk, w);
                                 }
                                 return Ok(None);
                             };
@@ -931,14 +952,15 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
         if C::synth_pending(chk, m)? {
             return Ok(Some(crate::inst(chk, e)));
         }
+        // A metavariable of an outer level stuck: type class resolution aborts.
         if chk.ctx.config().is_def_eq_stuck_ex
             && chk
                 .ctx
                 .mctx()
                 .decl(m)
-                .is_some_and(|d| chk.ctx.mctx().read_only(d))
+                .is_some_and(|d| d.depth < chk.ctx.mctx().depth)
         {
-            return decline("isDefEqOnFailure: stuck (isDefEqStuckEx)");
+            return crate::throw_stuck();
         }
     }
     Ok(None)
