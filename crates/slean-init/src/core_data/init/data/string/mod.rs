@@ -7,6 +7,7 @@ pub mod defs;
 pub mod extra;
 pub mod find_pos;
 pub mod iterate;
+pub mod lossy;
 pub mod modify;
 pub mod order_instances;
 pub mod pattern;

@@ -858,9 +858,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     } else {
         slean_init::system::init::system::io::read_bin_file(&file_path(file_name.clone()))?
     };
-    let contents = lean_obj::LString::new(&String::from_utf8_lossy(
+    // `String.fromUTF8Lossy`: an invalid byte and the continuation bytes after it become one `�`
+    // (spec 002 FR29; Rust's `from_utf8_lossy` replaced each maximal invalid subpart).
+    let contents = slean_init::core_data::init::data::string::lossy::from_utf8_lossy(
         lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice(),
-    ));
+    );
     if opts.only_deps() {
         crate::elab::import::print_imports(contents, some(file_name))?;
         return Ok(0);

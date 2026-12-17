@@ -4400,3 +4400,20 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
     };
     assert_eq!((cmp(1, 2), cmp(2, 2), cmp(3, 2)), (0, 1, 2));
 }
+
+/// spec 002 FR29: `String.fromUTF8Lossy` on its docstring's examples: an invalid byte and the
+/// continuation bytes right after it become one `�` (a surrogate's three bytes one `�`, where
+/// Rust's `from_utf8_lossy` gives three).
+#[test]
+fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
+    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy_str as lossy;
+    assert_eq!(lossy(&[0x4C, 0xE2, 0x88, 0x83, 0x4E]), "L∃N");
+    assert_eq!(lossy(&[0x61, 0xFF, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0xE2, 0x88, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0xED, 0xA0, 0x80, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0x80, 0x80, 0x80, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0xFF, 0xFF]), "\u{FFFD}\u{FFFD}");
+    assert_eq!(lossy(&[0xE2, 0x41]), "\u{FFFD}A");
+    assert_eq!(lossy(&[0x61, 0xE2, 0x88]), "a\u{FFFD}");
+    assert_eq!(lossy(b""), "");
+}
