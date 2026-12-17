@@ -329,8 +329,9 @@ pub struct MVarDecl {
     /// `isSubPrefixOf` compares), by code: a foreign variable's index (without
     /// [`FOREIGN_FVAR`]), a variable of the checker's with [`LOCAL_FVAR`].
     pub lctx: std::rc::Rc<[u32]>,
-    /// The same as a set: the ones a value may mention.
-    pub scope: FxHashSet<u32>,
+    /// The same as a set: the ones a value may mention (shared by the metavariables of one local
+    /// context).
+    pub scope: std::rc::Rc<FxHashSet<u32>>,
     /// Its kind.
     pub kind: MVarKind,
     /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
@@ -617,7 +618,7 @@ impl MCtx {
         let term = st.mk_mvar(n);
         self.mvar_counter += 1;
         self.by_term.insert(term, self.mvars.len());
-        let scope = lctx.iter().copied().collect();
+        let scope = std::rc::Rc::new(lctx.iter().copied().collect());
         self.mvars.push(MVarDecl {
             term,
             ty,

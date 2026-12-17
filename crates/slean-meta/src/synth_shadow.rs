@@ -646,8 +646,7 @@ pub(crate) fn shadow(
                 let mut ids = Vec::new();
                 let mut user_names = FxHashMap::default();
                 for i in std::mem::take(&mut dec.mvars) {
-                    let mlctx = dec.lctx_list(&mut chk.st, &i.lctx);
-                    let mscope = mlctx.iter().copied().collect();
+                    let (mlctx, mscope) = dec.lctx_scope(&mut chk.st, &i.lctx);
                     if let Some(d) = crate::meta_basic::mctx_find_decl(&before, &i.id) {
                         use lean_types::lean::metavar_context::MetavarDeclApi as _;
                         let un = chk.ctx.name_id(&mut chk.st, d.user_name());

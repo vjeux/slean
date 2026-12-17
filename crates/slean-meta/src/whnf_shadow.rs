@@ -370,7 +370,7 @@ struct MetaCtx {
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
-    cache_sets: FxHashMap<u32, slean_kernel::Caches>,
+    cache_sets: Vec<(u32, slean_kernel::Caches)>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
 }
@@ -2348,7 +2348,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
-        cache_sets: FxHashMap::default(),
+        cache_sets: Vec::new(),
         synth: None,
     }
 }
@@ -2519,9 +2519,14 @@ fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u3
     if from == to {
         return;
     }
-    let mut caches = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
+    // A few sets at most: a list.
+    let sets = &mut chk.ctx.cache_sets;
+    let mut caches = match sets.iter().position(|(k, _)| *k == to) {
+        Some(i) => sets.swap_remove(i).1,
+        None => Default::default(),
+    };
     chk.swap_caches(&mut caches);
-    chk.ctx.cache_sets.insert(from, caches);
+    chk.ctx.cache_sets.push((from, caches));
 }
 
 /// What the checker and the context loaded in one question that the next one may keep while the
@@ -2673,8 +2678,7 @@ fn shadow_question_on(
     let mut decls = Vec::with_capacity(dec.mvars.len());
     let mut ids = Vec::with_capacity(dec.mvars.len());
     for i in std::mem::take(&mut dec.mvars) {
-        let lctx = dec.lctx_list(&mut chk.st, &i.lctx);
-        let scope = lctx.iter().copied().collect();
+        let (lctx, scope) = dec.lctx_scope(&mut chk.st, &i.lctx);
         decls.push(slean_meta_arena::MVarDecl {
             term: i.term,
             ty: i.ty,
@@ -3302,6 +3306,8 @@ struct Dec {
     lmvar_ids: FxHashMap<NameId, lean_types::lean::level::LevelMVarId>,
     /// Local contexts (by address): their free variables in order.
     lctx_lists: FxHashMap<usize, (Obj, std::rc::Rc<[u32]>)>,
+    /// The same as sets ([`slean_meta_arena::MVarDecl::scope`]), by the lists' addresses.
+    lctx_scopes: FxHashMap<usize, std::rc::Rc<slean_meta_arena::FxHashSet<u32>>>,
     /// The objects decoded, kept alive: the records above are by address.
     roots: Vec<Obj>,
     /// Universe parameters replaced while decoding (a definition's value at its levels).
@@ -3357,6 +3363,7 @@ impl Dec {
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),
+            lctx_scopes: FxHashMap::default(),
             roots: Vec::new(),
             lsubst: Vec::new(),
             mctx: None,
@@ -3533,6 +3540,25 @@ impl Dec {
         self.lctx_lists
             .insert(lctx.as_obj().addr(), (lctx.as_obj().clone(), l.clone()));
         l
+    }
+
+    /// [`Dec::lctx_list`] and the same as a set, made once per local context.
+    pub(crate) fn lctx_scope(
+        &mut self,
+        st: &mut Local<'_>,
+        lctx: &lean_types::lean::local_context::LocalContext,
+    ) -> (
+        std::rc::Rc<[u32]>,
+        std::rc::Rc<slean_meta_arena::FxHashSet<u32>>,
+    ) {
+        let l = self.lctx_list(st, lctx);
+        let key = l.as_ptr() as usize;
+        let s = self
+            .lctx_scopes
+            .entry(key)
+            .or_insert_with(|| std::rc::Rc::new(l.iter().copied().collect()))
+            .clone();
+        (l, s)
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
