@@ -2323,6 +2323,19 @@ fn import_runs<'a>(
     ]
 }
 
+/// spec 035 FR5: a failing smoke step's error `e`, followed by the lines of the steps that `passed`
+/// before it (the barred ones with their measured user time and memory), so that a failure still
+/// shows what passed and by how much.
+fn with_passed(passed: &[String], e: String) -> String {
+    if passed.is_empty() {
+        return e;
+    }
+    format!(
+        "{e}\nthe steps that passed before it:\n{}",
+        passed.join("\n")
+    )
+}
+
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
@@ -2568,91 +2581,100 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ),
     ]);
     let mut out = Vec::new();
-    for (label, program, args, cwd, expect, env, bar) in steps {
-        let t0 = Instant::now();
-        let mut cmd = Command::new(&program);
-        cmd.args(&args)
-            .current_dir(cwd)
-            .env_clear()
-            .env("PATH", &path)
-            .env("HOME", &home)
-            .env("TMPDIR", &tmp);
-        if cfg!(windows) {
-            if let Ok(sr) = std::env::var("SystemRoot") {
-                cmd.env("SystemRoot", sr);
+    // A failing step's error is followed by the steps that passed before it, the barred ones with
+    // their measured user time and memory (the Windows dry run of Dec 17 failed at its image save
+    // and showed nothing of its cold fill's).
+    let ran = (|| -> Result<(), String> {
+        for (label, program, args, cwd, expect, env, bar) in steps {
+            let t0 = Instant::now();
+            let mut cmd = Command::new(&program);
+            cmd.args(&args)
+                .current_dir(cwd)
+                .env_clear()
+                .env("PATH", &path)
+                .env("HOME", &home)
+                .env("TMPDIR", &tmp);
+            if cfg!(windows) {
+                if let Ok(sr) = std::env::var("SystemRoot") {
+                    cmd.env("SystemRoot", sr);
+                }
+                cmd.env("USERPROFILE", &home)
+                    .env("LOCALAPPDATA", &home)
+                    .env("TEMP", &tmp)
+                    .env("TMP", &tmp);
             }
-            cmd.env("USERPROFILE", &home)
-                .env("LOCALAPPDATA", &home)
-                .env("TEMP", &tmp)
-                .env("TMP", &tmp);
-        }
-        cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = crate::util::own_process_group(&mut cmd)
-            .spawn()
-            .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
-        let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-        let reader = std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = se.read_to_string(&mut s);
-            s
-        });
-        // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
-        // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
-        // held the smoke until it was killed by hand).
-        let pid = child.id() as i32;
-        let (done, wait_done) = std::sync::mpsc::channel::<()>();
-        let watchdog = std::thread::spawn(move || {
-            let expired = matches!(
-                wait_done.recv_timeout(Duration::from_secs(900)),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            );
-            if expired {
-                slean_oracle::process::kill_group(pid);
+            cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
+            let mut child = crate::util::own_process_group(&mut cmd)
+                .spawn()
+                .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
+            let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+            let reader = std::thread::spawn(move || {
+                let mut s = String::new();
+                let _ = se.read_to_string(&mut s);
+                s
+            });
+            // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
+            // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
+            // held the smoke until it was killed by hand).
+            let pid = child.id() as i32;
+            let (done, wait_done) = std::sync::mpsc::channel::<()>();
+            let watchdog = std::thread::spawn(move || {
+                let expired = matches!(
+                    wait_done.recv_timeout(Duration::from_secs(900)),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                );
+                if expired {
+                    slean_oracle::process::kill_group(pid);
+                }
+                expired
+            });
+            let mut stdout = String::new();
+            let _ = so.read_to_string(&mut stdout);
+            // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
+            // process's own, `lean` running none).
+            let (reaped, user_s, rss_mb) = {
+                use wait4::Wait4;
+                match child.wait4() {
+                    Ok(r) => (
+                        Ok(r.status),
+                        r.rusage.utime.as_secs_f64(),
+                        r.rusage.maxrss >> 20,
+                    ),
+                    Err(e) => (Err(e), 0.0, 0),
+                }
+            };
+            let _ = done.send(());
+            let timed_out = watchdog.join().unwrap_or(false);
+            let stderr = reader.join().unwrap_or_default();
+            if timed_out {
+                return Err(format!(
+                    "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
+                ));
             }
-            expired
-        });
-        let mut stdout = String::new();
-        let _ = so.read_to_string(&mut stdout);
-        // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
-        // process's own, `lean` running none).
-        let (reaped, user_s, rss_mb) = {
-            use wait4::Wait4;
-            match child.wait4() {
-                Ok(r) => (
-                    Ok(r.status),
-                    r.rusage.utime.as_secs_f64(),
-                    r.rusage.maxrss >> 20,
-                ),
-                Err(e) => (Err(e), 0.0, 0),
+            let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
+            let missing: Vec<&String> = expect
+                .iter()
+                .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
+                .collect();
+            if !st.success() || !missing.is_empty() || stdout.contains("error:") {
+                return Err(format!(
+                    "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+                ));
             }
-        };
-        let _ = done.send(());
-        let timed_out = watchdog.join().unwrap_or(false);
-        let stderr = reader.join().unwrap_or_default();
-        if timed_out {
-            return Err(format!(
-                "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            ));
+            // spec 038 FR4: an import from its image reads the Lean core's regions in place.
+            if bar.is_some() && label.ends_with("from its import image)") {
+                region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
+            }
+            let secs = t0.elapsed().as_secs_f64();
+            out.push(match bar {
+                None => format!("ok: {label} ({secs:.1} s)"),
+                Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
+            });
         }
-        let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
-        let missing: Vec<&String> = expect
-            .iter()
-            .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
-            .collect();
-        if !st.success() || !missing.is_empty() || stdout.contains("error:") {
-            return Err(format!(
-                "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            ));
-        }
-        // spec 038 FR4: an import from its image reads the Lean core's regions in place.
-        if bar.is_some() && label.ends_with("from its import image)") {
-            region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
-        }
-        let secs = t0.elapsed().as_secs_f64();
-        out.push(match bar {
-            None => format!("ok: {label} ({secs:.1} s)"),
-            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
-        });
+        Ok(())
+    })();
+    if let Err(e) = ran {
+        return Err(with_passed(&out, e));
     }
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
     if !olean.is_file() {
@@ -4067,6 +4089,25 @@ mod tests {
             // Only Unix limits the cold fill's open files, through a shell.
             assert_eq!(runs[0].1 == Path::new("/bin/sh"), unix);
         }
+    }
+
+    /// spec 035 FR5: a smoke failure is followed by the steps that passed before it, with their
+    /// measured numbers (Windows, Dec 17: its image save failed and its cold fill's user time and
+    /// memory were nowhere in the log); a failure of the first step is reported alone.
+    #[test]
+    fn a_failing_smoke_step_shows_the_steps_that_passed_before_it() {
+        let passed = vec![
+            "ok: lean --version (0.3 s)".to_string(),
+            "ok: lean ImportLean.lean (a cold cache) (30.0 s; 41.2 s user, 1800 MiB peak, ...)"
+                .to_string(),
+        ];
+        let e = with_passed(&passed, "smoke `save`: missing [\"save \"]".into());
+        assert!(e.starts_with("smoke `save`: missing"), "{e}");
+        assert!(
+            e.ends_with(&format!("before it:\n{}", passed.join("\n"))),
+            "{e}"
+        );
+        assert_eq!(with_passed(&[], "first".into()), "first");
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
