@@ -178,6 +178,17 @@ pub fn ensure_in(minor: LeanMinor, cache_root: &Path, refresh: bool) -> Result<P
     ensure_from(pin, cache_root, Path::new("curl"), refresh)
 }
 
+/// Like [`ensure_in`], for an exact Lean patch release tag (e.g. `"4.33.0"`, `"4.34.0"`;
+/// spec 036 FR7, DEC-3).
+pub fn ensure_release_in(
+    version: &str,
+    cache_root: &Path,
+    refresh: bool,
+) -> Result<PathBuf, String> {
+    let pin = slean_version::source_tarball_for(version)?;
+    ensure_from(pin, cache_root, Path::new("curl"), refresh)
+}
+
 /// Core implementation parameterized by `SourceTarball` and `curl` binary (for offline tests).
 fn ensure_from(
     pin: SourceTarball,
@@ -434,9 +445,10 @@ fn sha256_file(path: &Path) -> Result<String, String> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["lean-version", "cache-dir"])?;
     args.check(&["lean-version", "cache-dir", "refresh"])?;
-    let minor = match args.value("lean-version") {
-        Some(v) => LeanMinor::parse(v)?,
-        None => LeanMinor::V4_36,
+    let raw_version = args.value("lean-version");
+    let pin = match raw_version {
+        Some(v) => slean_version::source_tarball_for(v)?,
+        None => LeanMinor::V4_36.source_tarball(),
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),
@@ -444,10 +456,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     // The default version's sources are the repository's own; --cache-dir or --refresh fetches its
     // tarball still (to check `stdlib/` against it).
-    let dir = if minor.is_default() && args.value("cache-dir").is_none() && !args.has("refresh") {
+    let dir = if pin.version == LeanMinor::V4_36.release_str()
+        && args.value("cache-dir").is_none()
+        && !args.has("refresh")
+    {
         vendored()?
     } else {
-        ensure_in(minor, &cache_root, args.has("refresh"))?
+        ensure_release_in(pin.version, &cache_root, args.has("refresh"))?
     };
     println!("{}", dir.display());
     Ok(())
