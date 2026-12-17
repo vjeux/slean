@@ -574,3 +574,7 @@ pub fn inline_attrs_validate(
         _ => Ok(Obj::boxed(0)),
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "attrs_startup/derived.rs"]
+pub mod derived;

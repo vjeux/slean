@@ -898,3 +898,7 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
     });
     Ok(lean_obj::LArray::from_vec(names))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "phase_ext/derived.rs"]
+pub mod derived;

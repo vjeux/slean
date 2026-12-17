@@ -3223,3 +3223,7 @@ pub mod lean_consts {
         obj(p_l_lean_elab_do_insttomessagedatamutvar_lam_0_2(x_36.clone(), x_37.clone()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

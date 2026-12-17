@@ -531,3 +531,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65", module = "Lean.Meta.FunInfo")] pub c_private_lean_meta_funinfo_0_lean_meta_instimpl_lean_meta_funinfo_117766202_hygctx_hyg_65 "_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey", module = "Lean.Meta.FunInfo")] pub c_private_lean_meta_funinfo_0_lean_meta_insttypenamefuninfoenvcachekey "_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fun_info/derived.rs"]
+pub mod derived;

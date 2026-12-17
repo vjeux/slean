@@ -2333,3 +2333,7 @@ pub fn entry_unsat_proof_collect_dec_vars(
 pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
     Ok(m.ctx().ring_ctx().clone())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "proof/derived.rs"]
+pub mod derived;

@@ -7,10 +7,6 @@
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]
 
-/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived/mod.rs"]
-pub mod derived;
-
 pub mod basic;
 pub mod constant;
 pub mod driver;

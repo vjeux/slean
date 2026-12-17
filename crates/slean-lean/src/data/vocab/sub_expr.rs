@@ -388,3 +388,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instToString", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_insttostring "Lean.SubExpr.Pos.instToString" = { c_l_lean_subexpr_pos_insttostring_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_pos_insttostring_closed_0 "Lean.SubExpr.Pos.instToString._closed_0" = { obj(p_l_lean_subexpr_pos_tostring_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "sub_expr/derived.rs"]
+pub mod derived;

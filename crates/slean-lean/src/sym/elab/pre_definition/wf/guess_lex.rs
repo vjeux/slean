@@ -2633,3 +2633,7 @@ pub fn entry_solve_go_generic(
 ) -> lean_obj::Obj {
     solve_go(inst.into_obj(), measures, calls, acc)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "guess_lex/derived.rs"]
+pub mod derived;

@@ -2747,3 +2747,7 @@ pub fn cache_write_outputs(
         overwrite,
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "cache/derived.rs"]
+pub mod derived;

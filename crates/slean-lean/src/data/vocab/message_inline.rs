@@ -1064,3 +1064,7 @@ pub mod subarray_inst {
         }
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "message_inline/derived.rs"]
+pub mod derived;

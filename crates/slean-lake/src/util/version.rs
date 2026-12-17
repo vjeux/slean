@@ -1475,3 +1475,7 @@ pub fn toolchain_ver_to_string_override(x: &lean_obj::Obj) -> lean_obj::LString 
     use lean_obj::Value as _;
     lean_obj::LString::cast_ref(x.ctor().expect("a ToolchainVer").field(0)).clone()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "version/derived.rs"]
+pub mod derived;

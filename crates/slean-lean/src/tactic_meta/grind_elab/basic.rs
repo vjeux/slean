@@ -1843,3 +1843,7 @@ pub mod lean_consts {
         obj(p_l_statereft_x27_lift_boxed_3(boxed(0), boxed(0), boxed(0)))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

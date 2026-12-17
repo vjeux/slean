@@ -1211,3 +1211,7 @@ pub fn apply_homo_q(g: &mut GoalM<'_>, e: Expr) -> Res<lean_types::Option<Prod<E
         _ => Ok(lean_types::Option::none()),
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "homomorphism/derived.rs"]
+pub mod derived;

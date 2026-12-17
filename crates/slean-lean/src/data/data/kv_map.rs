@@ -668,3 +668,7 @@ pub mod lean_consts {
         ctor(0, [v858_x_2.clone(), v858_x_1.clone()], 0).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "kv_map/derived.rs"]
+pub mod derived;

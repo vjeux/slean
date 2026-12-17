@@ -131,3 +131,7 @@ pub mod lean_consts {
         obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v485_x_2.clone(), v485_x_1.clone()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

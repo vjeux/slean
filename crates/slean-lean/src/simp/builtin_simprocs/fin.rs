@@ -650,3 +650,7 @@ pub mod exports {
         Ok(TransformStep::done(to_expr(&n.sub(&one()), v.sub(&one()))))
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fin/derived.rs"]
+pub mod derived;

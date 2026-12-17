@@ -55,3 +55,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.instToStringError", module = "Std.Internal.Parsec.Basic")] pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

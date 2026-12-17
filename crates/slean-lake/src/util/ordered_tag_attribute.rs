@@ -392,3 +392,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_2 "Lake.registerOrderedTagAttribute._auto_1._closed_2" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_lake_registerorderedtagattribute_auto_1_closed_5 "Lake.registerOrderedTagAttribute._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "ordered_tag_attribute/derived.rs"]
+pub mod derived;

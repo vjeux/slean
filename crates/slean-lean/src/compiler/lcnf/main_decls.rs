@@ -1028,3 +1028,7 @@ pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) ->
         .fold(map, |m, n| m.erase(lean_containers::name::quick_cmp, n))
         .into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "main_decls/derived.rs"]
+pub mod derived;

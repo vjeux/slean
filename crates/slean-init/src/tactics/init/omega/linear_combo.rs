@@ -120,3 +120,7 @@ pub mod lean_consts {
         obj(p_l_lean_omega_linearcombo_insttostring_lam_1_1(v1338_x_1.clone()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "linear_combo/derived.rs"]
+pub mod derived;

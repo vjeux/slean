@@ -970,12 +970,18 @@ fn to_json_array(inst: Obj) -> ToJson<Obj> {
 
 /// `FromJson (TaggedText α)` at the element instance `inst`.
 fn from_json_tagged_text(inst: Obj) -> Obj {
-    crate::derived::lean_widget_inst_from_json_tagged_text::<Obj>(Value::from_obj(inst)).into_obj()
+    crate::server::widget::tagged_text::derived::lean_widget_inst_from_json_tagged_text::<Obj>(
+        Value::from_obj(inst),
+    )
+    .into_obj()
 }
 
 /// `ToJson (TaggedText α)` at the element instance `inst`.
 fn to_json_tagged_text(inst: Obj) -> Obj {
-    crate::derived::lean_widget_inst_to_json_tagged_text::<Obj>(Value::from_obj(inst)).into_obj()
+    crate::server::widget::tagged_text::derived::lean_widget_inst_to_json_tagged_text::<Obj>(
+        Value::from_obj(inst),
+    )
+    .into_obj()
 }
 
 static LAZY_TRACE_CHILDREN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
@@ -2588,3 +2594,7 @@ pub mod consts {
         .into_obj()
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "runner/derived.rs"]
+pub mod derived;

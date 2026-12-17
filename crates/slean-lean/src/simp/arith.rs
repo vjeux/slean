@@ -226,7 +226,7 @@ impl Atoms {
     fn new() -> Self {
         Atoms {
             var_map: ::lean_obj::retype(
-                crate::derived::lean_meta_inst_inhabited_kexpr_map_default(),
+                crate::meta::k_expr_map::derived::lean_meta_inst_inhabited_kexpr_map_default(),
             ),
             vars: Vec::new(),
         }
@@ -1328,7 +1328,9 @@ pub mod int {
         use lean_obj::monad::MonadHandle as _;
         use lean_types::lean::meta::tactic::simp::arith::int::basic::{State, StateApi as _};
         let init = State::mk(
-            ::lean_obj::retype(crate::derived::lean_meta_inst_inhabited_kexpr_map_default()),
+            ::lean_obj::retype(
+                crate::meta::k_expr_map::derived::lean_meta_inst_inhabited_kexpr_map_default(),
+            ),
             LArray::new(),
         );
         let (r, s) = lean_obj::monad::StateLayer::run(init, m.reborrow(), |tl| {
@@ -2086,3 +2088,7 @@ pub fn entry_int_expr_apply_perm_go(
 ) -> lean_types::init::data::int::linear::Expr {
     int_expr_apply_perm(perm, &e)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "arith/derived.rs"]
+pub mod derived;

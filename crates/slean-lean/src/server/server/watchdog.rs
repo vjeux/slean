@@ -4614,3 +4614,7 @@ fn start_worker_zygote(worker_path: &str) -> Option<String> {
 fn start_worker_zygote(_worker_path: &str) -> Option<String> {
     None
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "watchdog/derived.rs"]
+pub mod derived;

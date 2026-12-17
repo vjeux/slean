@@ -4637,3 +4637,7 @@ pub mod lean_consts {
         ctor(0, [x_52.clone(), x_50.clone()], 0).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "norm/derived.rs"]
+pub mod derived;

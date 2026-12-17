@@ -174,3 +174,7 @@ pub fn poly_to_poly_q(p: Poly, invs: List<Prod<Nat, Nat>>, ainvs: List<Prod<Nat,
             .fold(q0, |q, xc| q_subst_inv(q, xc.fst(), xc.snd())),
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "field_solver/derived.rs"]
+pub mod derived;

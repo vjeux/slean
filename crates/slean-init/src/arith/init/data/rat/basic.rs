@@ -456,3 +456,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Rat.normalize._auto_1", module = "Init.Data.Rat.Basic")] pub c_l_rat_normalize_auto_1 "Rat.normalize._auto_1" = { c_l_rat_den_nz_autoparam_closed_26() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Rat.reduced._autoParam", module = "Init.Data.Rat.Basic")] pub c_l_rat_reduced_autoparam "Rat.reduced._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

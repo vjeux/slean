@@ -294,6 +294,10 @@ pub fn roots_inst_config_field(name: Name) -> Obj {
 #[lean_obj::lean_export("Lake.LeanLibConfig.instEmptyCollection")]
 pub fn inst_empty_collection(name: Name) -> lean_types::init::core::EmptyCollection<Obj> {
     lean_types::init::core::EmptyCollection::from_obj(
-        crate::derived::lake_inst_inhabited_lean_lib_config_default(name),
+        crate::config::lean_lib_config::derived::lake_inst_inhabited_lean_lib_config_default(name),
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "lean_lib_config/derived.rs"]
+pub mod derived;

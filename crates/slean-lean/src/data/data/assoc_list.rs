@@ -203,3 +203,7 @@ pub fn list_to_assoc_list(es: &List<Prod<Obj, Obj>>) -> AList {
         .collect();
     AList::from_obj(rebuild(ps, nil()))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "assoc_list/derived.rs"]
+pub mod derived;

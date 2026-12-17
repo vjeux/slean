@@ -2425,3 +2425,7 @@ pub mod lean_consts {
         boxed(x_1 as usize)
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "defs/derived.rs"]
+pub mod derived;

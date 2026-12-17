@@ -176,3 +176,7 @@ pub fn register_lam_0(match_eqns: Obj, match_decl_name: Obj, s: Obj) -> Obj {
     )
     .into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "match_eqs_ext/derived.rs"]
+pub mod derived;

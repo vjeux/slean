@@ -45,3 +45,7 @@ pub mod lean_consts {
         f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "script/derived.rs"]
+pub mod derived;

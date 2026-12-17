@@ -5287,3 +5287,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "doc_string/derived.rs"]
+pub mod derived;

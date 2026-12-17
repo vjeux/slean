@@ -383,7 +383,8 @@ package_inst_config_field! {
 )]
 pub fn inst_empty_collection(_p: &Name, _n: &Name) -> lean_types::init::core::EmptyCollection<Obj> {
     lean_types::init::core::EmptyCollection::from_obj(
-        crate::derived::lake_inst_inhabited_package_config_default_red_arg(),
+        crate::config::package_config::derived::lake_inst_inhabited_package_config_default_red_arg(
+        ),
     )
 }
 
@@ -565,3 +566,7 @@ pub mod package_config_lams {
         Obj::boxed(0)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "package_config/derived.rs"]
+pub mod derived;

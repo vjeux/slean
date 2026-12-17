@@ -762,3 +762,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "def_view/derived.rs"]
+pub mod derived;

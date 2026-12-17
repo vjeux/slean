@@ -1512,3 +1512,7 @@ pub fn perm_forall_telescope_impl_as<T: lean_obj::Value>(
 ) -> Result<T, lean_types::lean::exception::Exception> {
     perm_forall_telescope_impl(m, perm, ty, k).map(T::from_obj)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fixed_params/derived.rs"]
+pub mod derived;

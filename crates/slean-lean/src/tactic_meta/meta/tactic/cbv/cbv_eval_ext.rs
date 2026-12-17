@@ -278,3 +278,7 @@ pub mod exports {
         matches!(e.view(), ExprView::Bvar { .. }) || e.has_expr_mvar()
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "cbv_eval_ext/derived.rs"]
+pub mod derived;

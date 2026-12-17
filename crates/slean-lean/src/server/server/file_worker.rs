@@ -2894,11 +2894,12 @@ pub mod setup {
             traces,
             true,
         );
-        let meta_snap_inst = crate::derived::lean_language_inst_inhabited_snapshot_task(
-            crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
-                .get()
-                .clone(),
-        );
+        let meta_snap_inst =
+            crate::elab::language::basic::derived::lean_language_inst_inhabited_snapshot_task(
+                crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
+                    .get()
+                    .clone(),
+            );
         HeaderProcessedSnapshot::mk(
             snap,
             Value::from_obj(meta_snap_inst.into_obj()),

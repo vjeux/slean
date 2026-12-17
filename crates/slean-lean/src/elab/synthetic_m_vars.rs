@@ -2196,3 +2196,7 @@ pub fn with_synthesize_light_entry(
     let f = with_synthesize_imports::with_synthesize_light_lam_0_pap();
     Closure::cast_ref(inst.as_obj()).apply3(Obj::boxed(0), f.into_obj(), k)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "synthetic_m_vars/derived.rs"]
+pub mod derived;

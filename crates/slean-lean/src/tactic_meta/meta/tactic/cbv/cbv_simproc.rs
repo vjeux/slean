@@ -824,3 +824,7 @@ pub fn inst_to_format_cbv_simproc_entry() -> Obj {
     })
     .into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "cbv_simproc/derived.rs"]
+pub mod derived;

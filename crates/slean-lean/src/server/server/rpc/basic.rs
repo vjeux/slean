@@ -591,3 +591,7 @@ pub fn rpc_store_ref_boxed_const_1() -> Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<usize>::new(0))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

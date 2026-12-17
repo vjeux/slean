@@ -3838,3 +3838,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1", module = "Lake.CLI.Main")] pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "main/derived.rs"]
+pub mod derived;

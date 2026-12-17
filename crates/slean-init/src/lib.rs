@@ -58,9 +58,6 @@
 #![forbid(unsafe_code)]
 
 pub mod derive_rt;
-/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived/mod.rs"]
-pub mod derived;
 
 pub mod arith;
 pub mod builtins;
@@ -283,3 +280,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::time::zoned::time_zone::{"Std.Time.TimeZone", "Std.Time.TimeZone.Offset"} in "Std.Time.Zoned.TimeZone";
     derived ::lean_types::lean_std::time::zoned::zone_rules::{"Std.Time.TimeZone.LocalTimeType", "Std.Time.TimeZone.StdWall", "Std.Time.TimeZone.Transition", "Std.Time.TimeZone.UTLocal", "Std.Time.TimeZone.ZoneRules"} in "Std.Time.Zoned.ZoneRules";
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "derived.rs"]
+pub mod derived;

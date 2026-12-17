@@ -620,3 +620,7 @@ pub fn fuzzy_match_score_q_boxed_const_1() -> lean_obj::Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(1.0))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fuzzy_matching/derived.rs"]
+pub mod derived;

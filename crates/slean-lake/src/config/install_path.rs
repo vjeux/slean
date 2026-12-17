@@ -1049,3 +1049,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lake_leanexe_closed_0 "Lake.leanExe._closed_0" = { s("lean") } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "install_path/derived.rs"]
+pub mod derived;

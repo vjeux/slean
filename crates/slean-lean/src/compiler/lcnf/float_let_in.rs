@@ -934,3 +934,7 @@ pub mod decision_entries {
         Ok(())
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "float_let_in/derived.rs"]
+pub mod derived;

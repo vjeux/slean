@@ -861,3 +861,7 @@ pub fn run_with(lean: LString, args: LArray<LString>, test: Obj) -> IoResult<Obj
     let r = lean_obj::closure::Closure::cast_ref(&test).apply2(proc_.into_obj(), Obj::boxed(0));
     lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "lsp_ipc/derived.rs"]
+pub mod derived;

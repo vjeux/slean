@@ -138,3 +138,7 @@ pub fn get_aux_parent_projection_info_q(
         EXPORTED,
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "proj_fns/derived.rs"]
+pub mod derived;

@@ -317,3 +317,7 @@ pub mod exports {
         super::mk_simp_congr_theorem(m, &n, prio)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "simp_congr_theorems/derived.rs"]
+pub mod derived;

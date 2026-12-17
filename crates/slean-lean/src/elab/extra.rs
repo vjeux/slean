@@ -1411,3 +1411,7 @@ fn throw_unknown_constant_at<T>(m: &mut MetaM<'_>, r: &Syntax, c: Name) -> Resul
         &mut crate::core::rt::monad_env::default_add,
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "extra/derived.rs"]
+pub mod derived;

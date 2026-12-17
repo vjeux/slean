@@ -1260,3 +1260,7 @@ pub mod lean_consts {
         f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), x_6.clone(), x_5.clone(), x_4.clone(), x_3, x_2, x_1.clone())
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "config_target/derived.rs"]
+pub mod derived;

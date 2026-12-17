@@ -62,3 +62,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instNeg", module = "Init.Data.Float.Model.Unpacked.Sign")] pub c_l_float_model_unpackedfloat_sign_instneg "Float.Model.UnpackedFloat.Sign.instNeg" = { obj(p_l_float_model_unpackedfloat_sign_instneg_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instOrd", module = "Init.Data.Float.Model.Unpacked.Sign")] pub c_l_float_model_unpackedfloat_sign_instord "Float.Model.UnpackedFloat.Sign.instOrd" = { obj(p_l_float_model_unpackedfloat_sign_instord_lam_0_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "sign/derived.rs"]
+pub mod derived;

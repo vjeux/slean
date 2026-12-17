@@ -78,3 +78,7 @@ pub fn dynlib_inst_to_json_lam_0(lib: &Obj) -> Obj {
 pub fn dynlib_inst_to_string_lam_0(lib: &Obj) -> Obj {
     lib.ctor().expect("a Dynlib").field(0).clone()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "dynlib/derived.rs"]
+pub mod derived;

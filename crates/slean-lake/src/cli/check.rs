@@ -1802,3 +1802,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._lam_0._closed_0._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "check/derived.rs"]
+pub mod derived;

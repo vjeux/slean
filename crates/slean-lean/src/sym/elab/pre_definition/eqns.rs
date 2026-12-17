@@ -1555,3 +1555,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59", module = "Lean.Elab.PreDefinition.Eqns")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_instimpl_lean_elab_predefinition_eqns_2651471495_hygctx_hyg_59 "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey", module = "Lean.Elab.PreDefinition.Eqns")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_insttypenameeqntypeskey "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "eqns/derived.rs"]
+pub mod derived;

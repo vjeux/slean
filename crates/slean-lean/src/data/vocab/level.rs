@@ -855,3 +855,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelOne", module = "Lean.Level")] pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.levelZero", module = "Lean.Level")] pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "level/derived.rs"]
+pub mod derived;

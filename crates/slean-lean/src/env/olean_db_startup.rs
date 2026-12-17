@@ -1008,3 +1008,7 @@ pub fn list_elem_name(n: &Obj, l: &Obj) -> u8 {
     let l = <lean_types::List<Name> as lean_obj::Value>::cast_ref(l);
     u8::from(l.iter().any(|m| lean_types::derive::BEq::beq(m, n)))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "olean_db_startup/derived.rs"]
+pub mod derived;

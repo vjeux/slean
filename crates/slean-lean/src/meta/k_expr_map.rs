@@ -106,3 +106,7 @@ pub mod exports {
         super::insert(m, map, &e, v)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "k_expr_map/derived.rs"]
+pub mod derived;

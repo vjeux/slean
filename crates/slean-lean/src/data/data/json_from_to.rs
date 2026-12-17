@@ -1030,3 +1030,7 @@ pub fn inst_from_json_tree_map_private_1(cmp: Obj, inst: FromJson<Obj>, j: Json)
 pub fn inst_from_json_tree_map_private_1_red_arg(cmp: Obj, inst: Obj, j: Obj) -> Obj {
     tree_map_from_json_q_red_arg(cmp, inst, j)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "json_from_to/derived.rs"]
+pub mod derived;

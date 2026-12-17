@@ -1604,3 +1604,7 @@ pub mod m_entries {
         ))
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "compiler_m_ports/derived.rs"]
+pub mod derived;

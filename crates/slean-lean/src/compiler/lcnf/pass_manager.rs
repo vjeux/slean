@@ -765,3 +765,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_9 "Lean.Compiler.LCNF.Pass.phaseInv._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "pass_manager/derived.rs"]
+pub mod derived;

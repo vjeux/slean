@@ -449,3 +449,7 @@ pub fn inst_hashable_origin() -> Obj {
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(origin_hash_closure()));
     V.get().clone()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "theorems/derived.rs"]
+pub mod derived;

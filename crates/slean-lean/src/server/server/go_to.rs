@@ -786,3 +786,7 @@ pub fn location_links_of_info(
 fn _unused(_: LspPosition) {}
 
 // The module's constants and instances, built here (spec 002 FR16).
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "go_to/derived.rs"]
+pub mod derived;

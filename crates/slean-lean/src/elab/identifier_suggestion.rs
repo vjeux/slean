@@ -366,7 +366,7 @@ pub fn add(
         return crate::env::attributes::throw_attr_must_be_global(m, &Name::from_obj(attr), kind);
     }
     let Some(ids) = suggest_for_ids(&stx) else {
-        let repr = slean_init::derived::lean_syntax_inst_repr_repr(
+        let repr = slean_init::core_data::init::meta::defs::derived::lean_syntax_inst_repr_repr(
             stx.clone(),
             &lean_obj::Nat::from_u64(0),
         );

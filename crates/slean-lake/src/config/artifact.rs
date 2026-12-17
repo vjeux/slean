@@ -208,3 +208,7 @@ pub fn artifact_descr_inst_to_json_lam_0(d: &Obj) -> Obj {
 pub fn artifact_descr_inst_to_string_lam_0(d: &Obj) -> Obj {
     rel_path(d).to_string().clone().into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "artifact/derived.rs"]
+pub mod derived;

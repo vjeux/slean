@@ -639,3 +639,7 @@ pub mod entries {
         c(m, crate::core::rt::message::of_list(list))
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "spec_info/derived.rs"]
+pub mod derived;

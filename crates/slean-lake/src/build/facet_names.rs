@@ -86,3 +86,7 @@ facets! {
     #[lean_obj::lean_export("Lake.InputFile.defaultFacet", module = "Lake.Build.Facets")] input_file_default_facet = ["input_file", "default"];
     #[lean_obj::lean_export("Lake.InputDir.defaultFacet", module = "Lake.Build.Facets")] input_dir_default_facet = ["input_dir", "default"];
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "facet_names/derived.rs"]
+pub mod derived;

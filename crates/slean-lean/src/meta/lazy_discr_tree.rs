@@ -451,7 +451,7 @@ pub fn pre_to_lazy(d: &PreDiscrTree<Obj>) -> LazyDiscrTree<Obj> {
         roots_insert(m, Key::cast_ref(k).clone(), n + 1)
     });
     let mut tries: Vec<Trie<Obj>> = vec![::lean_obj::retype(
-        crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default(),
+        crate::meta::lazy_discr_tree::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default(),
     )];
     for pending in d.tries().iter() {
         tries.push(Trie::mk(
@@ -697,7 +697,7 @@ fn eval_node(m: &mut MetaM<'_>, st: &mut Tries, c: usize) -> R<(LArray<Obj>, usi
     }
     st.set(
         c,
-        ::lean_obj::retype(crate::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default()),
+        ::lean_obj::retype(crate::meta::lazy_discr_tree::derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default()),
     );
     // Lean's trie is released here (its slot reset): its arrays and children map are then this
     // evaluation's alone, and the inserts below update them in place.
@@ -2395,3 +2395,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.instHashable", module = "Lean.Meta.LazyDiscrTree")] pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "lazy_discr_tree/derived.rs"]
+pub mod derived;

@@ -247,3 +247,7 @@ pub fn environment_set_module_package(
         lean_types::compat::write_log_missing(),
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "mod_pkg_ext/derived.rs"]
+pub mod derived;

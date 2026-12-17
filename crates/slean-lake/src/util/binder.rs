@@ -515,3 +515,7 @@ pub mod lean_consts {
         f_l_lean_parser_orelse(v2_x_2.clone(), v2_x_1.clone())
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "binder/derived.rs"]
+pub mod derived;

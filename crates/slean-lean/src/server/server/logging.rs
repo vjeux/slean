@@ -240,3 +240,7 @@ pub fn write_log_entry(
     lean_types::externs::init::system::io::flush(log)?;
     Ok(())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "logging/derived.rs"]
+pub mod derived;

@@ -567,3 +567,7 @@ pub fn package_entry_of_v6(e: &Obj) -> Obj {
     ];
     Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "manifest/derived.rs"]
+pub mod derived;

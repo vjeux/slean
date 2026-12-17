@@ -3389,3 +3389,7 @@ mod tests {
 pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.buildO._lam_2._boxed_const_1", module = "Lake.Build.Common")] pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "common/derived.rs"]
+pub mod derived;

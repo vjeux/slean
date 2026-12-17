@@ -420,3 +420,7 @@ pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_to_string_name_part() -> lean_obj::Obj {
     lean_obj::Value::into_obj(name_part_to_string_pap())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "name_trie/derived.rs"]
+pub mod derived;

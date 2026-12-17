@@ -1652,3 +1652,7 @@ pub mod entries2 {
         .map(tsyn)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "derive_eval_config_item/derived.rs"]
+pub mod derived;

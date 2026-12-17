@@ -81,3 +81,7 @@ pub fn init_fn_internal_exceptions_ref()
     .as_obj()
     .clone())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "internal_exception_id/derived.rs"]
+pub mod derived;

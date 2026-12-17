@@ -77,3 +77,7 @@ pub fn package_target_key(target: Name, p: &Obj) -> Obj {
     )
     .finish()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "enum_helpers/derived.rs"]
+pub mod derived;

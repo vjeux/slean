@@ -791,3 +791,7 @@ pub fn eval_user_widget_definition_unsafe(
         })
     })
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "user_widget/derived.rs"]
+pub mod derived;

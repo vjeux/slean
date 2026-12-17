@@ -1214,3 +1214,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instBEq", module = "Lean.Data.Options")] pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instInhabited", module = "Lean.Data.Options")] pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "options/derived.rs"]
+pub mod derived;

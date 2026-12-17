@@ -249,3 +249,7 @@ pub mod entries {
         super::decl_hash(pu as u8, d)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "decl_hash/derived.rs"]
+pub mod derived;

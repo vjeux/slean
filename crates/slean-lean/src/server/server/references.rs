@@ -1587,3 +1587,7 @@ pub mod combine {
         LArray::from_vec(lean_qsort(deduped, lt))
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "references/derived.rs"]
+pub mod derived;

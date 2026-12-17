@@ -203,3 +203,7 @@ pub mod lean_consts {
     use lean_obj::cst::nat;
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel", module = "Init.Grind.AC")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "ac/derived.rs"]
+pub mod derived;

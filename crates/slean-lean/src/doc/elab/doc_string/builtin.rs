@@ -4149,3 +4149,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7", module = "Lean.Elab.DocString.Builtin")] pub c_private_lean_elab_docstring_builtin_0_lean_doc_instimpl_lean_elab_docstring_builtin_805460910_hygctx_hyg_7 "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo", module = "Lean.Elab.DocString.Builtin")] pub c_private_lean_elab_docstring_builtin_0_lean_doc_insttypenamenoinfo "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "builtin/derived.rs"]
+pub mod derived;

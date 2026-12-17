@@ -648,3 +648,7 @@ pub mod state_entries {
         LArray::from_vec((0..n).map(|i| LAbs::val(Nat::from_u64(i))).collect())
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fixed_params/derived.rs"]
+pub mod derived;

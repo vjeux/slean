@@ -101,3 +101,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.uset._auto_1", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_uset_auto_1 "FloatArray.uset._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloatArray", module = "Init.Data.FloatArray.Basic")] pub c_l_insttostringfloatarray "instToStringFloatArray" = { let v575_x_1 = obj(p_l_float_tostring_boxed_0()); obj(p_l_insttostringfloatarray_lam_0_boxed_1(v575_x_1.clone())) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

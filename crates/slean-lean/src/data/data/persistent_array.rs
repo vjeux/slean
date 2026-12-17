@@ -1165,3 +1165,7 @@ pub fn append<T: Value>(t1: PersistentArray<T>, t2: &PersistentArray<T>) -> Pers
 pub fn to_list<T: Value>(t: &PersistentArray<T>) -> List<T> {
     lean_obj::retype(to_list_obj(lean_obj::retype_ref(t)))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "persistent_array/derived.rs"]
+pub mod derived;

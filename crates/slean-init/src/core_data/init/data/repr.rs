@@ -420,3 +420,7 @@ pub mod lean_consts {
         f_lean_array_mk(v5442_x_1.clone())
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "repr/derived.rs"]
+pub mod derived;

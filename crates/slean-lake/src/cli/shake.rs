@@ -2158,3 +2158,7 @@ pub fn import_key_lam(imp: Obj) -> Obj {
     )
     .finish()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "shake/derived.rs"]
+pub mod derived;

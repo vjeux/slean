@@ -1325,3 +1325,7 @@ pub fn lctx_empty() -> LocalContext {
 pub fn user_names_erase(m: Obj, k: &Obj) -> Obj {
     lean_containers::hash_map::raw::erase(&lean_containers::key::Static::<Name>::OPS, m, k)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "local_context/derived.rs"]
+pub mod derived;

@@ -124,7 +124,9 @@ fn finished_typed<T: Value>(stx: LOption<Syntax>, a: T) -> SnapshotTask<T> {
 /// `default : SnapshotTask α` for the `Inhabited α` instance `inst`.
 fn default_task<T: Value>(inst: &lean_types::init::prelude::Inhabited<T>) -> SnapshotTask<T> {
     ::lean_obj::retype(
-        crate::derived::lean_language_inst_inhabited_snapshot_task_default(inst.clone()),
+        crate::elab::language::basic::derived::lean_language_inst_inhabited_snapshot_task_default(
+            inst.clone(),
+        ),
     )
 }
 

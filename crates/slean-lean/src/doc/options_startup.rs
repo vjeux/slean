@@ -152,3 +152,7 @@ pub fn deferred_check_ext_lam_4(
 ) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "options_startup/derived.rs"]
+pub mod derived;

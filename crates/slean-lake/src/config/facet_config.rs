@@ -153,3 +153,7 @@ pub fn mk_facet_job_config(
         .u8(1, memoize as u8)
         .finish()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "facet_config/derived.rs"]
+pub mod derived;

@@ -1903,3 +1903,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed", module = "Lean.Meta.Tactic.Simp.Types")] pub c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed "_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed" = { boxed(0) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "types/derived.rs"]
+pub mod derived;

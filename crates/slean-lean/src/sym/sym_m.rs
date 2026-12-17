@@ -1405,3 +1405,7 @@ pub fn expand_report_dbg_issue_macro(
 > {
     expand_report(s, ctx, st, "reportDbgIssue")
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "sym_m/derived.rs"]
+pub mod derived;

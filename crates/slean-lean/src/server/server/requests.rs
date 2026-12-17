@@ -1571,3 +1571,7 @@ pub fn request_m_read_doc(
             .pure(RequestContext::from_obj(rc).doc().clone().into_obj())
     })
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "requests/derived.rs"]
+pub mod derived;

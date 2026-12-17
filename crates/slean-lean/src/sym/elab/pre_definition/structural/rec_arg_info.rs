@@ -94,3 +94,7 @@ pub fn entry_pick_indices_major(
 pub fn entry_ind_name_bang(info: &RecArgInfo) -> Name {
     ind_name_bang(info)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "rec_arg_info/derived.rs"]
+pub mod derived;

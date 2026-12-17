@@ -1291,3 +1291,7 @@ pub fn init_fn_scoped_env_extensions_ref()
     .as_obj()
     .clone())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "scoped_env_extension/derived.rs"]
+pub mod derived;

@@ -3212,3 +3212,7 @@ fn throw_depends_on_noncomputable<T>(
     let msg = crate::data::vocab::message::tag_with_error_name(msg, name);
     crate::compiler::lcnf::compiler_m::throw_error(m.inner_mut(), msg)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "to_lcnf/derived.rs"]
+pub mod derived;

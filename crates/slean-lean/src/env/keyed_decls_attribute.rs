@@ -745,3 +745,7 @@ pub fn eval_ident_key(
     }
     Ok(kind)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "keyed_decls_attribute/derived.rs"]
+pub mod derived;

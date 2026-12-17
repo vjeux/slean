@@ -5584,3 +5584,7 @@ static INST_INHABITED_STRUCT_ELAB_M: lean_obj::LeanLazy<lean_obj::Obj> =
 pub fn inst_inhabited_struct_elab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> {
     lean_types::init::prelude::Inhabited::from_obj(INST_INHABITED_STRUCT_ELAB_M.get().clone())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "structure/derived.rs"]
+pub mod derived;

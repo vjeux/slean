@@ -874,3 +874,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParseImports.instAndThenParser", module = "Lean.Elab.ParseImportsFast")] pub c_l_lean_parseimports_instandthenparser "Lean.ParseImports.instAndThenParser" = { obj(p_l_lean_parseimports_instandthenparser_lam_0_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParseImports.instInhabitedParser", module = "Lean.Elab.ParseImportsFast")] pub c_l_lean_parseimports_instinhabitedparser "Lean.ParseImports.instInhabitedParser" = { obj(p_l_lean_parseimports_skip_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "parse_imports_fast/derived.rs"]
+pub mod derived;

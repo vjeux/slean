@@ -1169,3 +1169,7 @@ pub mod exports {
         reduce_shift_shift(m, e, N_HSHR.get(), N_SHIFT_RIGHT_ADD.get())
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "bitvec/derived.rs"]
+pub mod derived;

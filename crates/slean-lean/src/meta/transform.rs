@@ -740,3 +740,7 @@ pub mod exports {
         super::erase_pattern_ref_annotations(m, &e)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "transform/derived.rs"]
+pub mod derived;

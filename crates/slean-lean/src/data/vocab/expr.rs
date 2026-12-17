@@ -1474,3 +1474,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instReprMVarId", module = "Lean.Expr")] pub c_l_lean_instreprmvarid "Lean.instReprMVarId" = { c_l_lean_instreprfvarid_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.MData.empty", module = "Lean.Expr")] pub c_l_lean_mdata_empty "Lean.MData.empty" = { boxed(0) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "expr/derived.rs"]
+pub mod derived;

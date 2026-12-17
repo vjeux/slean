@@ -168,3 +168,7 @@ pub mod exports {
         super::ext_theorems_erase(monad, error, d, decl_name)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "ext/derived.rs"]
+pub mod derived;

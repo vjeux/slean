@@ -59,3 +59,7 @@ pub fn reservoir_resp_from_json_q(
         Err(e) => Except::error(LString::new(&e)),
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "reservoir/derived.rs"]
+pub mod derived;

@@ -450,7 +450,7 @@ fn resolve_tac_snap(t: &mut TacticM<'_>, elab: &str, line: usize, col: usize) ->
         false,
     );
     let finished = lean_obj::Value::from_obj(
-        crate::derived::lean_language_inst_inhabited_snapshot_task_default(
+        crate::elab::language::basic::derived::lean_language_inst_inhabited_snapshot_task_default(
             crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
                 .get()
                 .clone(),

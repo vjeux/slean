@@ -572,3 +572,7 @@ pub fn register_rpc_procedure(
 }
 
 // The module's constants and instances, built here (spec 002 FR16).
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "request_handling/derived.rs"]
+pub mod derived;

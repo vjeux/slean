@@ -655,3 +655,7 @@ pub fn import_config_file_core_port(
 lean_obj::import! {
     fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "elab/derived.rs"]
+pub mod derived;

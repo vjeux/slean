@@ -593,3 +593,7 @@ pub fn get_custom_eliminators(
         custom_eliminators_state(c.env().into_obj()),
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "elim_info/derived.rs"]
+pub mod derived;

@@ -477,3 +477,7 @@ pub fn fold_m_lam_0(f: Obj, s: Obj, kv: Obj) -> Obj {
     let (k, v) = (c.field(0).clone(), c.field(1).clone());
     lean_obj::closure::Closure::cast_ref(&f).apply(vec![s, k, v])
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "dict/derived.rs"]
+pub mod derived;

@@ -43,27 +43,33 @@ pub mod entries {
     }
 
     fn default_code(pu: Purity) -> Code {
-        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_code(
-            pu as u8,
-        ))
+        inhabited(
+            crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_code(
+                pu as u8,
+            ),
+        )
     }
 
     fn default_let_value(pu: Purity) -> LetValue {
-        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_let_value(
+        inhabited(crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_let_value(
             pu as u8,
         ))
     }
 
     fn default_arg(pu: Purity) -> Arg {
-        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_arg(
-            pu as u8,
-        ))
+        inhabited(
+            crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_arg(
+                pu as u8,
+            ),
+        )
     }
 
     fn default_alt(pu: Purity) -> Alt {
-        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_alt(
-            pu as u8,
-        ))
+        inhabited(
+            crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_alt(
+                pu as u8,
+            ),
+        )
     }
 
     /// `Arg.updateTypeImp` (lines 120–123).
@@ -1068,7 +1074,7 @@ pub mod entries {
             ),
             CodeView::Del { fvar_id, .. } => CodeDecl::del(fvar_id.clone()),
             _ => crate::compiler::panic_at(
-                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_code_decl(
+                inhabited(crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_code_decl(
                     pu as u8,
                 )),
                 "Lean.Compiler.LCNF.Code.toCodeDecl!",
@@ -1468,9 +1474,11 @@ pub mod entries {
         }
         let name = |p: Purity| if p == Purity::Pure { "pure" } else { "impure" };
         crate::compiler::panic_at(
-            inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_decl(
-                pu2 as u8,
-            )),
+            inhabited(
+                crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_decl(
+                    pu2 as u8,
+                ),
+            ),
             "Lean.Compiler.LCNF.Decl.castPurity!",
             MODULE,
             1061,
@@ -1957,10 +1965,10 @@ pub mod entries {
         }
         crate::compiler::panic_at(
             lean_types::Prod::new(
-                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_alt(
+                inhabited(crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_alt(
                     pu as u8,
                 )),
-                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_cases(
+                inhabited(crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_cases(
                     pu as u8,
                 )),
             ),
@@ -2380,3 +2388,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPurity", module = "Lean.Compiler.LCNF.Basic")] pub c_l_lean_compiler_lcnf_insttostringpurity "Lean.Compiler.LCNF.instToStringPurity" = { obj(p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic_ports/derived.rs"]
+pub mod derived;

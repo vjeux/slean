@@ -3152,3 +3152,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6 "Lean.Elab.Command.wrapAsyncAsSnapshot._auto_1._closed_6" = { s("toString") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22", module = "Lean.Elab.Command")] pub c_lean_elab_command_instimpl_lean_elab_command_1415735107_hygctx_hyg_22 "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Command.MacroExpandedSnapshot")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "command/derived.rs"]
+pub mod derived;

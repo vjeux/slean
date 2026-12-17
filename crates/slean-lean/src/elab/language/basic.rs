@@ -1152,3 +1152,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_language_snapshot_desc_autoparam_closed_5 "Lean.Language.Snapshot.desc._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30", module = "Lean.Language.Basic")] pub c_lean_language_instimpl_lean_language_basic_3470488393_hygctx_hyg_30 "Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Language.SnapshotTree")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

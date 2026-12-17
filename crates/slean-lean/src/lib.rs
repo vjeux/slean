@@ -51,9 +51,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v
 }
 
-/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived/mod.rs"]
-pub mod derived;
 #[path = "gen/exports.rs"]
 pub mod exports;
 #[path = "gen/lean_globals.rs"]
@@ -2825,3 +2822,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::widget::types::{"Lean.Widget.WidgetInstance"} in "Lean.Widget.Types";
     derived ::lean_types::lean::widget::user_widget::{"Lean.Widget.GetWidgetSourceParams", "Lean.Widget.GetWidgetsResponse", "Lean.Widget.PanelWidgetInstance", "Lean.Widget.PanelWidgetsExtEntry", "Lean.Widget.UserWidgetDefinition", "Lean.Widget.WidgetSource"} in "Lean.Widget.UserWidget";
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "derived.rs"]
+pub mod derived;

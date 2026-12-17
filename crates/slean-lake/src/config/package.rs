@@ -802,3 +802,7 @@ pub mod lean_consts {
         s(&format!("{}{}", <lean_obj::LString as lean_obj::Value>::cast_ref(&x_2).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(&x_1).as_str()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "package/derived.rs"]
+pub mod derived;

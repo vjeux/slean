@@ -14,6 +14,7 @@ pub mod dynlib;
 /// (`#[derive(LakeConfig)]`).
 pub mod encoding;
 pub mod env;
+pub mod extern_lib_config;
 pub mod facet_config;
 pub mod glob;
 pub mod input_file_config;

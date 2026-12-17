@@ -2285,3 +2285,7 @@ pub mod lean_consts {
         s("Lean")
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "simp_theorems/derived.rs"]
+pub mod derived;

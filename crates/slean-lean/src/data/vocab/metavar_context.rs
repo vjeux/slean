@@ -3543,3 +3543,7 @@ pub mod lean_consts {
         ctor(0, [v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_1.clone()], 0).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "metavar_context/derived.rs"]
+pub mod derived;

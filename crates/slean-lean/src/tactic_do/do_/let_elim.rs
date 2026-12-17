@@ -662,3 +662,7 @@ pub mod exports {
         super::elim_lets(m, &mvar, elim_trivial)
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "let_elim/derived.rs"]
+pub mod derived;

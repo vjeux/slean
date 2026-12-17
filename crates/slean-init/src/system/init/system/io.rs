@@ -1235,3 +1235,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_9 "IO.waitAny._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1", module = "Init.System.IO")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "io/derived.rs"]
+pub mod derived;

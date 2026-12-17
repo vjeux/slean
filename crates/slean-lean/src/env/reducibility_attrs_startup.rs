@@ -399,3 +399,7 @@ pub fn init_fn_instance_reducible_attr() -> Result<(), IoError> {
         ReducibilityStatus::InstanceReducible,
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "reducibility_attrs_startup/derived.rs"]
+pub mod derived;

@@ -192,3 +192,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instPowNat", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_instpownat "Dyadic.instPowNat" = { obj(p_l_dyadic_pow_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instSub", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_instsub "Dyadic.instSub" = { obj(p_l_dyadic_sub_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

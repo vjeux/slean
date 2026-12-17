@@ -1199,3 +1199,7 @@ pub mod writers {
         })
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "doc_extension/derived.rs"]
+pub mod derived;

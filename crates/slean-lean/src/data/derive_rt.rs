@@ -191,7 +191,7 @@ impl lean_types::derive::ReprRt for Rt {
         slean_init::core_data::init::meta::defs::name_repr_prec(n.clone(), &Nat::from_u64(prec))
     }
     fn inst(decl: &'static str) -> lean_obj::Obj {
-        crate::derived::repr_inst(decl)
+        repr_inst(decl)
     }
 }
 
@@ -204,5 +204,12 @@ impl lean_containers::key::KeyOps for StrOps {
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+    }
+}
+
+/// spec 002 FR17: the instance objects this crate's derived `Repr`s take for fields (`ReprRt::inst`).
+pub fn repr_inst(decl: &str) -> lean_obj::Obj {
+    match decl {
+        _ => panic!("no instance object {decl} (abi-gen --safe)"),
     }
 }

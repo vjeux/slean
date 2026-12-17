@@ -64,7 +64,7 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
                 ),
             );
             lean_obj::Value::from_obj(
-                crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
+                crate::grind::goal_types::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
             )
         }
     }

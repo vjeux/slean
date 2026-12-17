@@ -3077,7 +3077,7 @@ fn derived_option_beq_compares_through_its_elements_instance() {
     let inst = || BEq::<lean_obj::Obj>::mk(same_digit.clone().into_obj());
     let some = |n: u64| lean_types::Option::some(Nat::from_u64(n).into_obj());
     let none = lean_types::Option::<lean_obj::Obj>::none;
-    let beq = slean_init::derived::inst_beq_option_beq;
+    let beq = slean_init::core_data::init::core::derived::inst_beq_option_beq;
     assert!(beq(inst(), none(), none()));
     assert!(beq(inst(), some(3), some(13)));
     assert!(!beq(inst(), some(3), some(4)));

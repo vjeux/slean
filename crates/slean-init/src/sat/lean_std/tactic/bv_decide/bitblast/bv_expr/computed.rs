@@ -273,3 +273,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_insttostringbvbit "Std.Tactic.BVDecide.instToStringBVBit" = { obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "computed/derived.rs"]
+pub mod derived;

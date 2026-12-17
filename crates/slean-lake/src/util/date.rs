@@ -297,3 +297,7 @@ pub fn inst_min_lam_0(a: &Obj, b: &Obj) -> Obj {
         a.clone()
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "date/derived.rs"]
+pub mod derived;

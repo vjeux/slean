@@ -315,3 +315,7 @@ pub fn inst_empty_collection_seen_calls()
         lean_obj::Value::from_obj(empty.into_obj()),
     )
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "fun_ind_collect/derived.rs"]
+pub mod derived;

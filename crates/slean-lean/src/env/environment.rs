@@ -5298,7 +5298,9 @@ pub fn inst_inhabited_persistent_env_extension(
     lean_types::init::prelude::Inhabited::from_obj(
         PersistentEnvExtension::<Obj, Obj, Obj>::mk(
             // `default`: `EnvExtension`'s derived instance
-            EnvExtension::from_obj(crate::derived::lean_inst_inhabited_env_extension().into_obj()),
+            EnvExtension::from_obj(
+                crate::env::environment::derived::lean_inst_inhabited_env_extension().into_obj(),
+            ),
             Name::anonymous(),
             ipee_lam_0_pap().into_obj(),
             ees_lam_0_pap0().into_obj(),
@@ -6514,3 +6516,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2375967707_hygctx_hyg_33 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstresult "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "environment/derived.rs"]
+pub mod derived;

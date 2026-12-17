@@ -1116,3 +1116,7 @@ pub mod lean_consts {
         ctor(0, [v7513_x_1.clone()], 1).u8(0, v7513_x_2).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "parse/derived.rs"]
+pub mod derived;

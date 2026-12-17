@@ -348,3 +348,7 @@ fn with_exporting_core<T>(
     m.modify_env(|env| crate::env::environment::set_exporting(env, old));
     r
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "irrelevant/derived.rs"]
+pub mod derived;

@@ -1252,3 +1252,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.SemanticTokensState")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "semantic_highlighting/derived.rs"]
+pub mod derived;

@@ -639,3 +639,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl", module = "Lean.Cadical.Internal")] pub c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl "_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl" = { boxed(0) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

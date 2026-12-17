@@ -1707,3 +1707,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringEra", module = "Std.Time.Date.Unit.Year")] pub c_l_std_time_year_insttostringera "Std.Time.Year.instToStringEra" = { obj(p_l_std_time_year_insttostringera_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringOffset", module = "Std.Time.Date.Unit.Year")] pub c_l_std_time_year_insttostringoffset "Std.Time.Year.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "instances/derived.rs"]
+pub mod derived;

@@ -325,3 +325,7 @@ pub fn init_fn_code_action_resolve_handler() -> Result<(), IoError> {
     )
     .map(drop)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic_startup/derived.rs"]
+pub mod derived;

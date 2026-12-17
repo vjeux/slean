@@ -505,3 +505,7 @@ pub fn entry_elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> Com
 pub fn entry_elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     elab_check_assertions(m, stx)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "assert_exists/derived.rs"]
+pub mod derived;

@@ -1317,3 +1317,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_std_time_weekday_instordordinal_closed_0 "Std.Time.Weekday.instOrdOrdinal._closed_0" = { obj(p_l_std_time_weekday_instordordinal_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instReprOrdinal", module = "Std.Time.Date.Unit.Weekday")] pub c_l_std_time_weekday_instreprordinal "Std.Time.Weekday.instReprOrdinal" = { obj(p_l_std_time_weekday_instreprordinal_lam_0_boxed_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "calendar/derived.rs"]
+pub mod derived;

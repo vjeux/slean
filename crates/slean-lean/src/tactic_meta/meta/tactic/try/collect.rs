@@ -602,3 +602,7 @@ pub mod ord_set_entries {
         s.elems().is_empty()
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "collect/derived.rs"]
+pub mod derived;

@@ -5646,3 +5646,7 @@ pub mod lean_consts {
         obj(p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_0_boxed_1(x_1.clone()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "mutual_inductive/derived.rs"]
+pub mod derived;

@@ -476,3 +476,7 @@ pub fn inst_compute_trace_io(
     })
     .into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "trace_generics/derived.rs"]
+pub mod derived;

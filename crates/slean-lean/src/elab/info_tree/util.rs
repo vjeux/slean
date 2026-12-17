@@ -1589,3 +1589,7 @@ pub fn hoverable_info_at_m_q(
     );
     m_bind(&d.to_bind, r, last.into_obj())
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "util/derived.rs"]
+pub mod derived;

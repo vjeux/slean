@@ -256,3 +256,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.instToString", module = "Init.Omega.Constraint")] pub c_l_lean_omega_constraint_insttostring "Lean.Omega.Constraint.instToString" = { obj(p_l_lean_omega_constraint_insttostring_private_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.trivial", module = "Init.Omega.Constraint")] pub c_l_lean_omega_constraint_trivial "Lean.Omega.Constraint.trivial" = { let v1326_x_1 = boxed(0); ctor(0, [v1326_x_1.clone(), v1326_x_1.clone()], 0).finish() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "constraint/derived.rs"]
+pub mod derived;

@@ -31,10 +31,6 @@ mod link_tests {
 /// spec 037 FR4: prebuilt dependencies from the CDN (every Lean version: slean's `lake` front
 /// end reads `--no-cdn`).
 pub mod cdn;
-/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-/// Kept at crate root so `cargo fmt` descends into `src/gen/derived/`.
-#[path = "gen/derived/mod.rs"]
-pub mod derived;
 /// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it.
 pub mod lake_main;
 /// spec 038 FR2: modules held in `.slean` files, as Lake's builds and the CDN see them.
@@ -707,3 +703,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::util::log::{"Lake.AnsiMode", "Lake.Log", "Lake.Log.Pos", "Lake.LogEntry", "Lake.LogLevel", "Lake.Verbosity"} in "Lake.Util.Log";
     derived ::lean_types::lake::util::version::{"Lake.ComparatorOp", "Lake.SemVerCore", "Lake.StdVer", "Lake.VerComparator", "Lake.VerRange"} in "Lake.Util.Version";
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "derived.rs"]
+pub mod derived;
