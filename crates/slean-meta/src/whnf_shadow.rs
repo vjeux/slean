@@ -227,6 +227,10 @@ struct MetaCtx {
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
+    /// The caches of the other configurations the engine switched away from, by configuration
+    /// (the checker's reduction facts and `unfold`), swapped back in when it returns to one.
+    cache_sets:
+        FxHashMap<slean_meta_arena::Config, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -306,13 +310,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
                 slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
             };
         };
+        // The caches of `old` are parked, `cfg`'s taken out (empty the first time), and back.
+        let switch = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+                      from: slean_meta_arena::Config,
+                      to: slean_meta_arena::Config| {
+            let (mut caches, unfold) = chk.ctx.cache_sets.remove(&to).unwrap_or_default();
+            chk.swap_caches(&mut caches);
+            let parked = std::mem::replace(&mut *chk.ctx.unfold.borrow_mut(), unfold);
+            chk.ctx.cache_sets.insert(from, (caches, parked));
+        };
         set(&mut chk.ctx, cfg);
-        chk.ctx.unfold.borrow_mut().clear();
-        chk.clear_caches();
+        switch(chk, old, cfg);
         let r = f(chk);
         set(&mut chk.ctx, old);
-        chk.ctx.unfold.borrow_mut().clear();
-        chk.clear_caches();
+        switch(chk, cfg, old);
         r
     }
 
@@ -1744,6 +1755,7 @@ fn shadow_at(
         ),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
+        cache_sets: FxHashMap::default(),
     };
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.

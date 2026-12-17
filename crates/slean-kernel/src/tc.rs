@@ -20,6 +20,18 @@ use crate::expr::*;
 use crate::level::LevelOps;
 use crate::names::Names;
 
+/// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
+#[derive(Default)]
+pub struct Caches {
+    infer: [FxHashMap<u32, ExprId>; 2],
+    whnf_core: FxHashMap<u32, ExprId>,
+    whnf: FxHashMap<u32, ExprId>,
+    unfold: FxHashMap<u32, ExprId>,
+    success: FxHashSet<u64>,
+    failure: FxHashSet<u64>,
+    unit_like: FxHashMap<ExprId, bool>,
+}
+
 /// How a check failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
@@ -615,6 +627,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         set(&mut self.failure, keep);
         vec(&mut self.lctx, keep);
         vec(&mut self.fvar_exprs, keep);
+    }
+
+    /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules
+    /// change (Meta's transparency, its configuration) keeps a set per rule set instead of
+    /// clearing them.
+    pub fn swap_caches(&mut self, c: &mut Caches) {
+        std::mem::swap(&mut self.infer_cache, &mut c.infer);
+        std::mem::swap(&mut self.whnf_core_cache, &mut c.whnf_core);
+        std::mem::swap(&mut self.whnf_cache, &mut c.whnf);
+        std::mem::swap(&mut self.unfold_cache, &mut c.unfold);
+        std::mem::swap(&mut self.success, &mut c.success);
+        std::mem::swap(&mut self.failure, &mut c.failure);
+        std::mem::swap(&mut self.unit_like, &mut c.unit_like);
     }
 
     /// Clears the caches (but keeps local terms).

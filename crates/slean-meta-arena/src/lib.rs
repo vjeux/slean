@@ -48,7 +48,7 @@ pub enum Transparency {
 }
 
 /// Meta's `ProjReductionKind`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProjMode {
     /// `no`
     No,
@@ -61,7 +61,7 @@ pub enum ProjMode {
 }
 
 /// The part of Meta's `Config` (and `Context`) definitional equality reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Config {
     /// `transparency`
     pub transparency: Transparency,
