@@ -1294,6 +1294,10 @@ fn synth_instance_search(
                     use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
                     s.cache().infer_type().clone()
                 });
+                let synth_cache = m.with_state(|s| {
+                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+                    s.cache().synth_instance().clone()
+                });
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
                 let obj_ns = t0.elapsed().as_nanos() as u64;
@@ -1308,6 +1312,7 @@ fn synth_instance_search(
                         obj_ns,
                         fun_info,
                         infer_cache,
+                        synth_cache,
                     );
                 }
                 return r;
@@ -2211,6 +2216,23 @@ pub mod cache {
         });
     }
 
+    /// LOCAL (synth shadow): whether `findCachedResult? key` would find an entry, in the transient
+    /// tier `transient` or in the environment's, without re-stamping it.
+    pub fn peek_cached_result(
+        opts: &Options,
+        env: &Environment,
+        transient: &Cache,
+        key: &SynthInstanceCacheKey,
+    ) -> bool {
+        let find = |c: &Cache| -> bool {
+            c.find(key).is_some_and(|es| {
+                es.iter()
+                    .any(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
+            })
+        };
+        find(transient) || find(&crate::cache_keys::exports::environment_synth_cache(env))
+    }
+
     /// `findCachedResult? key`: the entry for `key` whose recorded dependencies hold now, from the
     /// transient tier or else the persistent one, re-stamped when the environment moved on.
     pub fn find_cached_result_q(
@@ -2567,4 +2589,9 @@ fn panic_cache_hit_differs(msg: &str) {
         LString::new(&text),
     );
 }
+}
+
+/// LOCAL (synth shadow): `trace.Meta.synthInstance` is on (a part of the resolution cache's key).
+pub(crate) fn synth_tracing(m: &MetaM<'_>) -> bool {
+    is_tracing_enabled_for(m.inner(), C_SYNTH.get())
 }

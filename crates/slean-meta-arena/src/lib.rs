@@ -319,7 +319,7 @@ pub struct MCtx {
     pub(crate) infer_done: FxHashSet<ExprId>,
     /// Inside a computation Meta answers from its cache: nothing it computes is recorded as
     /// computed (Meta would not have computed it).
-    pub(crate) quiet: u32,
+    pub quiet: u32,
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: std::rc::Rc<[u32]>,
@@ -669,6 +669,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// `isMatcherCore env c`
     fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
+    /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
+    /// when unknown).
+    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, u32)> {
+        None
+    }
+
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
@@ -680,10 +686,7 @@ pub trait ArenaCtx: ReduceCtx {
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
     /// metavariable may be class-typed) and answers `false` otherwise.
     fn synth_pending(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
-        if crate::defeq::synth_pending_declines(chk, m)? {
-            return decline("synthPending: an instance synthesis");
-        }
-        Ok(false)
+        default_synth_pending(chk, m)
     }
 
     /// Whether Meta's inferType cache (`Meta.Cache.inferType`) holds `e` (no metavariables) under
@@ -895,4 +898,13 @@ fn name_site(idx: u64) {
         .take(3)
         .collect();
     trace(|| format!("  NAME {idx} at {}", frames.join(" < ")));
+}
+
+/// [`ArenaCtx::synth_pending`]'s default: declined whenever Lean would run a resolution (the
+/// metavariable may be class-typed), `false` otherwise.
+pub fn default_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    if crate::defeq::synth_pending_declines(chk, m)? {
+        return decline("synthPending: an instance synthesis");
+    }
+    Ok(false)
 }

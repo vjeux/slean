@@ -386,6 +386,17 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         synth_shadow::infer_type_cached(chk, e)
     }
 
+    fn synth_pending(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        m: ExprId,
+    ) -> slean_kernel::R<bool> {
+        if chk.ctx.synth.is_some() {
+            slean_meta_arena::synth::synth_pending(chk, m)
+        } else {
+            slean_meta_arena::default_synth_pending(chk, m)
+        }
+    }
+
     fn out_param_positions(
         chk: &mut slean_kernel::Checker<'_, Self>,
         c: NameId,
@@ -403,6 +414,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         let n = chk.ctx.name_obj(&chk.st, c);
         crate::imports::may_be_matcher_name(&n)
             && crate::imports::get_matcher_info_q(&chk.ctx.env, &n).is_some()
+    }
+
+    fn matcher_discrs(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> Option<(u32, u32)> {
+        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let i = crate::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
+        let p = i.num_params().to_u64()? as u32;
+        let d = i.num_discrs().to_u64()? as u32;
+        Some((p + 1, d))
     }
 
     fn unfold_proj_inst(
