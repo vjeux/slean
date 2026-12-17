@@ -382,9 +382,8 @@ pub struct MCtx {
     /// The terms whose `inferType` this question computed (no metavariable in the term nor in
     /// its type): Meta's cache (`checkInferTypeCache`) holds them afterwards.
     pub(crate) infer_done: FxHashSet<ExprId>,
-    /// `Meta.Cache.defEqPerm` entries this question added (the pair ordered by id, and the
-    /// configuration key): they outlive rollbacks and snapshots. Meta's own from before the
-    /// question come from [`ArenaCtx::def_eq_cached`].
+    /// `Meta.Cache.defEqPerm` (the pair ordered by id, and the configuration key): it outlives
+    /// rollbacks and snapshots, and every `isDefEq` empties it (`resetDefEqPermCaches`).
     pub(crate) def_eq_perm: FxHashMap<(ExprId, ExprId, u64), bool>,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: FxHashMap<(ExprId, ExprId, u64), bool>,
@@ -761,18 +760,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// An `inferType` result an earlier question computed for a closed term (no free variable,
     /// no metavariable), by the reduction settings it ran with ([`Config::reduction_key`]).
     fn infer_memo(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId)) -> Option<ExprId> {
-        None
-    }
-
-    /// Meta's `isDefEq` cache before the question (`Meta.Cache.defEqPerm`) for `t =?= s` under
-    /// the configuration key `key` ([`Config::lean_key`]): the answer Meta gives without
-    /// computing.
-    fn def_eq_cached(
-        _chk: &mut Checker<'_, Self>,
-        _t: ExprId,
-        _s: ExprId,
-        _key: u64,
-    ) -> Option<bool> {
         None
     }
 

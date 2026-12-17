@@ -150,8 +150,10 @@ fn const_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, V
     }
 }
 
-/// `isDefEq t s` (`Meta.isExprDefEq`): `checkpointDefEq (isExprDefEqAux t s)`.
+/// `isDefEq t s` (`Meta.isExprDefEq`): `resetDefEqPermCaches`, then
+/// `checkpointDefEq (isExprDefEqAux t s)`.
 pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.mctx_mut().def_eq_perm.clear();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
@@ -210,7 +212,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let t = inst(chk, t);
     let s = inst(chk, s);
     // `mkCacheKey t s` / `getCachedResult`: a term with a metavariable goes to the transient
-    // cache, others to the permanent one (Meta's from before the question, or this question's).
+    // cache, others to the permanent one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
     let key = chk.ctx.config().lean_key();
     let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
     let pair = |t: ExprId, s: ExprId| {
@@ -221,10 +223,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         }
     };
     let cached = if permanent {
-        match chk.ctx.mctx().def_eq_perm.get(&pair(t, s)) {
-            Some(&r) => Some(r),
-            None => C::def_eq_cached(chk, t, s, key),
-        }
+        chk.ctx.mctx().def_eq_perm.get(&pair(t, s)).copied()
     } else {
         chk.ctx.mctx().def_eq_trans.get(&pair(t, s)).copied()
     };

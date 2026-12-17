@@ -261,8 +261,6 @@ struct MetaCtx {
     unfold: RefCell<FxHashMap<NameId, bool>>,
     /// Whether the question continues the previous one's session ([`GlueSession`]).
     session_kept: bool,
-    /// The question's terms encoded as Lean's ([`synth_shadow::def_eq_cached`]).
-    encoded: FxHashMap<ExprId, Expr>,
     /// `inferType` results for closed terms ([`slean_meta_arena::ArenaCtx::infer_memo`]).
     infer_memo: RefCell<FxHashMap<(u32, ExprId), ExprId>>,
     /// `getFunInfoNArgs` results for closed functions ([`slean_meta_arena::ArenaCtx::fun_info_memo`]).
@@ -473,15 +471,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         key: slean_meta_arena::funinfo::FunInfoKey,
     ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
         chk.ctx.fun_infos.borrow().get(&key).cloned()
-    }
-
-    fn def_eq_cached(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        t: ExprId,
-        s: ExprId,
-        key: u64,
-    ) -> Option<bool> {
-        synth_shadow::def_eq_cached(chk, t, s, key)
     }
 
     fn infer_memo(chk: &mut slean_kernel::Checker<'_, Self>, key: (u32, ExprId)) -> Option<ExprId> {
@@ -1928,7 +1917,6 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         session_kept: false,
         fun_infos: RefCell::new(FxHashMap::default()),
         infer_memo: RefCell::new(FxHashMap::default()),
-        encoded: FxHashMap::default(),
         cache_sets: FxHashMap::default(),
         synth: None,
         lean_caches: None,
