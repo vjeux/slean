@@ -1539,9 +1539,13 @@ fn to_ctor_when_structure(
         .get()
         .cloned();
     for i in 0..nf {
-        let proj_fn = info
-            .as_ref()
-            .and_then(|s| s.field_info().get(i).map(|f| f.proj_fn().clone()));
+        // `mkProjFn`: `StructureInfo.getProjFn? i`, the projection of the `i`-th field in
+        // declaration order (`fieldInfo` is sorted by name hash, not by position).
+        let proj_fn = info.as_ref().and_then(|s| {
+            slean_env::structure::get_proj_fn_q(s, &lean_obj::Nat::small(i))
+                .get()
+                .cloned()
+        });
         let field = match proj_fn {
             Some(pf) => {
                 let pid = chk.ctx.name_id(&mut chk.st, &pf);
