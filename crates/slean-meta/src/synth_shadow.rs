@@ -473,8 +473,8 @@ pub(crate) fn shadow(
     OBJ_ALL_NS.fetch_add(obj_ns, std::sync::atomic::Ordering::Relaxed);
     let setup_t0 = std::time::Instant::now();
     let out = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, &fallback, ctx, |chk| {
-        let mut dec = Dec::new(&lctx);
-        dec.mctx = Some(before.clone());
+        let mut dec = Dec::new(lctx.clone());
+        dec.begin(lctx.clone(), Some(before.clone()));
         let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
             return Out::Skipped;
         };
@@ -486,10 +486,13 @@ pub(crate) fn shadow(
             let cid = chk.ctx.name_id(&mut chk.st, c);
             li.push((cid, fid));
         }
-        let Some(decls) = dec.decls(&mut chk.st) else {
+        let mut roots = vec![tid];
+        roots.extend(li.iter().map(|&(_, f)| f));
+        if dec.collect(&mut chk.st, &roots).is_none() {
             return Out::Skipped;
-        };
-        chk.ctx.fvars = decls;
+        }
+        dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+        chk.ctx.fvars = dec.fvar_decls.clone();
         // The unification hints' heads, as the checker's names.
         let (heads, other) = crate::unification_hint::hint_root_heads(&chk.ctx.env);
         chk.ctx.hint_heads = heads
@@ -500,26 +503,12 @@ pub(crate) fn shadow(
         chk.ctx.fvar_objs = dec.fvar_objs.clone();
         // The question's local context, ordered as Lean's (the decoded free variables numbered
         // as decoded, the others after them): new metavariables of the ambient context get it.
-        let ordered = |dec: &mut Dec<'_>,
-                       l: &lean_types::lean::local_context::LocalContext|
-         -> std::rc::Rc<[u32]> {
-            lctx_decls(l)
-                .into_iter()
-                .flatten()
-                .map(|d| match d.view() {
-                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                        dec.fvar_ordinal(fvar_id.as_obj())
-                    }
-                    LocalDeclView::_Phantom(..) => unreachable!(),
-                })
-                .collect()
-        };
-        let scope = ordered(&mut dec, &lctx);
+        let scope = dec.lctx_list(&mut chk.st, &lctx);
         let mut mdecls = Vec::with_capacity(dec.mvars.len());
         let mut ids = Vec::new();
         let mut user_names = FxHashMap::default();
         for i in std::mem::take(&mut dec.mvars) {
-            let mlctx = ordered(&mut dec, &i.lctx);
+            let mlctx = dec.lctx_list(&mut chk.st, &i.lctx);
             let mscope = mlctx.iter().copied().collect();
             if let Some(d) = crate::meta_basic::mctx_find_decl(&before, &i.id) {
                 use lean_types::lean::metavar_context::MetavarDeclApi as _;
