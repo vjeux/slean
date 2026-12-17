@@ -22,7 +22,7 @@ use slean_core::rt::CoreOps as _;
 use slean_core::rt::views::*;
 use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::tc::LocalDecl;
-use slean_leanobj::fx::FxHashMap;
+use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_term::Terms as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
@@ -1555,6 +1555,7 @@ pub fn is_def_eq(
         Class::DefEq
     };
     let before = mvars.then(|| m.mctx());
+    let ngen = Some(current_ngen(m));
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
     let r = f(m, t, s);
@@ -1562,14 +1563,35 @@ pub fn is_def_eq(
     if let Ok(b) = &r {
         let b = *b;
         slean_record::unrecorded(|| {
-            shadow_at(m, class, &ti, Want::Bool(&si, b), obj_ns, before.clone())
+            shadow_at(
+                m,
+                class,
+                &ti,
+                Want::Bool(&si, b),
+                obj_ns,
+                before.clone(),
+                ngen.clone(),
+            )
         });
     }
     r
 }
 
+/// Meta's name generator (`Core.State.ngen`): its prefix and next index.
+fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    m.inner().with_state(|s| {
+        let g = s.as_obj().ctor().expect("Core.State").field(2).clone();
+        let g = NameGenerator::from_obj(g);
+        (
+            g.name_prefix().clone(),
+            g.idx().to_u64().unwrap_or(u64::MAX),
+        )
+    })
+}
+
 fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
-    shadow_at(m, class, input, want, obj_ns, None)
+    shadow_at(m, class, input, want, obj_ns, None, None)
 }
 
 /// [`shadow`], metavariables read from `mctx` (the context before the call) when given.
@@ -1580,6 +1602,7 @@ fn shadow_at(
     want: Want<'_>,
     obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+    ngen: Option<(Name, u64)>,
 ) {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -1790,15 +1813,24 @@ fn shadow_at(
             std::mem::take(&mut dec.eassigned),
             std::mem::take(&mut dec.lassigned),
         );
+        // Meta's name generator before the call: the engine takes names where Meta does.
+        let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
+            prefix: chk.ctx.name_id(&mut chk.st, &prefix),
+            idx,
+        });
         let fresh_ctx = move || {
-            slean_meta_arena::MCtx::new(
+            let mut a = slean_meta_arena::MCtx::new(
                 depth,
                 level_assign_depth,
                 decls.clone(),
                 ldecls.clone(),
                 base.0.clone(),
                 base.1.clone(),
-            )
+            );
+            if let Some(g) = ngen {
+                a.ngen = g;
+            }
+            a
         };
         chk.ctx.arena = fresh_ctx();
         chk.ctx.mvar_ids = ids;
@@ -2029,6 +2061,82 @@ fn eq_mod_mdata(st: &Local<'_>, a: ExprId, b: ExprId) -> bool {
         }
     }
     true
+}
+
+/// `e` with the metavariables outside `decoded` renamed `?_fresh.k` by first occurrence.
+fn canon_fresh(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+    decoded: &FxHashSet<ExprId>,
+) -> ExprId {
+    fn go(
+        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        e: ExprId,
+        decoded: &FxHashSet<ExprId>,
+        names: &mut FxHashMap<ExprId, ExprId>,
+        memo: &mut FxHashMap<ExprId, ExprId>,
+    ) -> ExprId {
+        if !chk.st.expr(e).has_expr_mvar() {
+            return e;
+        }
+        if let Some(&r) = memo.get(&e) {
+            return r;
+        }
+        let r = match chk.st.expr_view(e) {
+            TExprView::MVar(_) => {
+                if decoded.contains(&e) {
+                    e
+                } else if let Some(&r) = names.get(&e) {
+                    r
+                } else {
+                    let k = names.len();
+                    let n = chk.st.mk_name_from_dotted(&format!("_fresh.{k}"));
+                    let r = chk.st.mk_mvar(n);
+                    names.insert(e, r);
+                    r
+                }
+            }
+            TExprView::App(f, a) => {
+                let f = go(chk, f, decoded, names, memo);
+                let a = go(chk, a, decoded, names, memo);
+                chk.st.mk_app(f, a)
+            }
+            TExprView::Lam(n, t, b, bi) => {
+                let t = go(chk, t, decoded, names, memo);
+                let b = go(chk, b, decoded, names, memo);
+                chk.st.mk_lam(n, t, b, bi)
+            }
+            TExprView::Pi(n, t, b, bi) => {
+                let t = go(chk, t, decoded, names, memo);
+                let b = go(chk, b, decoded, names, memo);
+                chk.st.mk_pi(n, t, b, bi)
+            }
+            TExprView::Let(n, t, v, b, nd) => {
+                let t = go(chk, t, decoded, names, memo);
+                let v = go(chk, v, decoded, names, memo);
+                let b = go(chk, b, decoded, names, memo);
+                chk.st.mk_let(n, t, v, b, nd)
+            }
+            TExprView::MData(m, x) => {
+                let x = go(chk, x, decoded, names, memo);
+                chk.st.mk_mdata(m, x)
+            }
+            TExprView::Proj(s, i, x) => {
+                let x = go(chk, x, decoded, names, memo);
+                chk.st.mk_proj(s, i, x)
+            }
+            _ => e,
+        };
+        memo.insert(e, r);
+        r
+    }
+    go(
+        chk,
+        e,
+        decoded,
+        &mut FxHashMap::default(),
+        &mut FxHashMap::default(),
+    )
 }
 
 /// The first subterms where `a` and `b` differ (metadata maps aside), shown with their kinds.
@@ -2626,6 +2734,18 @@ fn assignment_differs(
         .map(|v| v.map(|v| slean_meta_arena::inst(chk, v)))
         .collect();
     chk.ctx.arena = engine_ctx;
+    // Metavariables made during the call (auxiliary ones) are compared by position: their
+    // names come from the name generator, which the engine follows only where it mints the
+    // names Meta does.
+    let decoded: FxHashSet<ExprId> = chk.ctx.mvar_ids.iter().map(|(t, _)| *t).collect();
+    let real: Vec<Option<ExprId>> = real
+        .into_iter()
+        .map(|v| v.map(|v| canon_fresh(chk, v, &decoded)))
+        .collect();
+    let native: Vec<Option<ExprId>> = native
+        .into_iter()
+        .map(|v| v.map(|v| canon_fresh(chk, v, &decoded)))
+        .collect();
     for (((term, _), r), n) in mvars.iter().zip(real).zip(native) {
         match (r, n) {
             (None, None) => {}
