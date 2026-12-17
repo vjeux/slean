@@ -754,6 +754,11 @@ impl MCtx {
         level
     }
 
+    /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
+    pub fn engine_instance_typed(&self) -> impl Iterator<Item = ExprId> + '_ {
+        self.instance_typed.iter().copied()
+    }
+
     /// `MVarId.markAsInstanceTyped`
     pub fn mark_instance_typed(&mut self, m: ExprId) {
         self.instance_typed.insert(m);

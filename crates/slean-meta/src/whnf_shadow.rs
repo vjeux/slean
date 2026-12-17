@@ -121,6 +121,8 @@ struct WriteBack {
         lean_types::lean::level::LevelMVarId,
         lean_types::lean::level::Level,
     )>,
+    /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
+    instance_typed: Vec<lean_types::lean::expr::MVarId>,
     ngen: u64,
 }
 
@@ -2092,6 +2094,19 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
     for id in wb.lmvars {
         m.modify_mctx(|mctx| slean_data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
     }
+    for id in wb.instance_typed {
+        // `MVarId.markAsInstanceTyped`
+        m.modify_mctx(|mctx| {
+            lean_types::lean::metavar_context::MetavarContext::from_obj(
+                slean_data::vocab::metavar_context::generic::lambdas::mark_instance_typed_lam_0(
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                    id.into_obj(),
+                    mctx.into_obj(),
+                ),
+            )
+        });
+    }
     for (id, v) in wb.assigned {
         let _ = crate::imports::mvar_id_assign(m, id, v);
     }
@@ -2131,9 +2146,6 @@ fn write_back(
     for d in a.created_mvars() {
         if *d.lctx != *a.base_lctx {
             return Err("a metavariable at another local context");
-        }
-        if d.instance_typed {
-            return Err("an instance-typed metavariable");
         }
         let TExprView::MVar(n) = chk.st.expr_view(d.term) else {
             return Err("a metavariable that is not one");
@@ -2181,11 +2193,21 @@ fn write_back(
             encode_level(chk, v),
         ));
     }
+    let mut instance_typed = Vec::new();
+    for m in a.engine_instance_typed() {
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            return Err("an instance-typed metavariable that is not one");
+        };
+        instance_typed.push(lean_types::lean::expr::MVarId::mk(
+            chk.ctx.name_obj(&chk.st, n),
+        ));
+    }
     Ok(WriteBack {
         mvars,
         lmvars,
         assigned,
         lassigned,
+        instance_typed,
         ngen: a.ngen.idx,
     })
 }
