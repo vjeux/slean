@@ -1196,6 +1196,12 @@ fn write_pure_rust_link_args(
         let symtab = build_win_symtab(&cc, out, &[], rust_symbols, &BTreeSet::new())?;
         lines.push(symtab.display().to_string());
     }
+    // On Linux aarch64, `linux_uses_lld()` returns true when `ld.lld` is on PATH (e.g. PGO's LLVM
+    // bin) so `gate_link_files` appends `-Wl,--error-limit=0`; pass `-fuse-ld=lld` so `cc` links
+    // with lld instead of GNU ld.bfd (spec 035 FR4, DEC-9).
+    if cfg!(all(target_os = "linux", target_arch = "aarch64")) && ld_lld_on_path() {
+        lines.push("-fuse-ld=lld".into());
+    }
     lines.extend(pure_rust_link_flags(Linker::host()));
     // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
     // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
