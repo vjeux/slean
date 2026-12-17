@@ -1934,11 +1934,12 @@ pub fn inst_decode_toml_pattern_of_is_pattern(is_pattern: Obj, decode: Obj) -> O
     decode_toml_pattern_lam(is_pattern, decode).into_obj()
 }
 
-/// `Lake.decodeVersionTags v`: `Pattern.decodeToml (presets := versionTagPresets) v`.
+/// `Lake.decodeVersionTags v`: `Pattern.decodeToml (presets := versionTagPresets) v`, a string
+/// pattern (`StrPat`: `StrPatDescr`'s instances).
 pub fn decode_version_tags(v: Obj, es: Es) -> Res<Obj> {
     res(pattern_decode_toml_red_arg(
-        crate::config::pattern::inst_is_pattern_path_pat_descr_file_path(),
-        inst_decode_toml_path_pat_descr(),
+        crate::config::pattern::inst_is_pattern_str_pat_descr_string(),
+        inst_decode_toml_str_pat_descr(),
         v,
         &crate::config::pattern::version_tag_presets(),
         es.into_obj(),
@@ -2002,4 +2003,31 @@ pub fn inst_decode_toml_option_lam_0(decode: Obj, v: Obj, es: Obj) -> Obj {
 /// one field, so it is represented as its key.
 pub fn inst_decode_toml_target_lam_0(v: Obj, es: Obj) -> Obj {
     partial_build_key_decode_toml_o(v, es)
+}
+
+#[cfg(test)]
+mod tests {
+    use lean_obj::{LArray, LString, Obj, Value};
+
+    /// spec 031 FR84: a lakefile's `versionTags = ["v1"]` decodes as a string pattern, its
+    /// description `coe (mem #["v1"])` (`StrPatDescr`'s decoder), not as a file path pattern, whose
+    /// decoder refuses an array ("expected file path pattern", Dec 16).
+    #[test]
+    fn version_tags_decode_as_a_string_pattern() {
+        let v1 = Obj::new_ctor(0, [Obj::boxed(0), LString::new("v1").into_obj()], 0).finish();
+        let tags = LArray::<Obj>::from_vec(vec![v1]).into_obj();
+        let v = Obj::new_ctor(5, [Obj::boxed(0), tags], 0).finish();
+        let r = super::decode_version_tags(v, LArray::<Obj>::from_vec(vec![])).into_obj();
+        let r = r.ctor().expect("an EStateM result");
+        assert_eq!(r.tag(), 0, "decoded without an error");
+        let pattern = r.field(0).ctor().expect("a Pattern");
+        let descr = pattern.field(2).ctor().expect("`some` description");
+        let coe = descr.field(0).ctor().expect("a PatternDescr");
+        assert_eq!(coe.tag(), 3, "`coe`");
+        let mem = coe.field(0).ctor().expect("a StrPatDescr");
+        assert_eq!(mem.tag(), 0, "`mem`");
+        let xs = LArray::<Obj>::cast_ref(mem.field(0));
+        assert_eq!(xs.len(), 1);
+        assert_eq!(LString::cast_ref(&xs.as_slice()[0]).as_str(), "v1");
+    }
 }
