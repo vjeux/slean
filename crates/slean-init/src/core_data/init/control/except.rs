@@ -895,5 +895,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_id_finally_lam_0_0() -> lean_obj::closure::Closure = "l_Id_finally___lam__0" / 4;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Id.finally")] pub c_l_id_finally "Id.finally" = { obj(p_l_id_finally_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.finally", module = "Init.Control.Except")] pub c_l_id_finally "Id.finally" = { obj(p_l_id_finally_lam_0_0()) } }
 }

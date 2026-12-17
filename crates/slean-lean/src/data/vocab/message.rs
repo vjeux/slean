@@ -586,7 +586,7 @@ pub mod closed_terms {
         )
     });
     /// `MessageLog.empty`.
-    #[lean_obj::lean_export("Lean.MessageLog.empty")]
+    #[lean_obj::lean_export("Lean.MessageLog.empty", module = "Lean.Message")]
     pub fn message_log_empty() -> MessageLog {
         MESSAGE_LOG_EMPTY.get().clone()
     }
@@ -598,7 +598,7 @@ pub mod closed_terms {
         )
     });
     /// `instTypeNameMessageData`.
-    #[lean_obj::lean_export("Lean.instTypeNameMessageData")]
+    #[lean_obj::lean_export("Lean.instTypeNameMessageData", module = "Lean.Message")]
     pub fn inst_type_name_message_data() -> Name {
         TYPE_NAME_MESSAGE_DATA.get().clone()
     }
@@ -606,7 +606,7 @@ pub mod closed_terms {
     static TO_STRING_SEVERITY: LeanLazy<Obj> =
         LeanLazy::new(|| severity_to_string_pap().into_obj());
     /// `instToStringMessageSeverity`.
-    #[lean_obj::lean_export("Lean.instToStringMessageSeverity")]
+    #[lean_obj::lean_export("Lean.instToStringMessageSeverity", module = "Lean.Message")]
     pub fn inst_to_string_message_severity() -> Obj {
         TO_STRING_SEVERITY.get().clone()
     }
@@ -620,13 +620,13 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139")] pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139", module = "Lean.Message")] pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
         let v733_x_1 = s("MessageData");
         let v733_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
         f_l_lean_name_mkstr2(v733_x_2.clone(), v733_x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.139" = { s("Lean") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termM!_")] pub c_l_lean_termm_x21 "Lean.termM!_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termM!_", module = "Lean.Message")] pub c_l_lean_termm_x21 "Lean.termM!_" = {
         let v1741_x_1 = nat(0);
         let v1752_x_1 = s("term");
         let v1741_x_2 = f_l_lean_name_mkstr1(v1752_x_1.clone());

@@ -223,31 +223,31 @@ lean_obj::import! {
 }
 
 /// `Lake.Date.instFromJson`: `⟨Date.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.Date.instFromJson")]
+#[lean_obj::lean_export("Lake.Date.instFromJson", module = "Lake.Util.Date")]
 pub fn inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.Date.instToJson`: `⟨Date.toJson⟩`.
-#[lean_obj::lean_export("Lake.Date.instToJson")]
+#[lean_obj::lean_export("Lake.Date.instToJson", module = "Lake.Util.Date")]
 pub fn inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.Date.instToString`: `⟨Date.toString⟩`.
-#[lean_obj::lean_export("Lake.Date.instToString")]
+#[lean_obj::lean_export("Lake.Date.instToString", module = "Lake.Util.Date")]
 pub fn inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }
 
 /// `Lake.Date.instMax`: `maxOfLe` over `leOfOrd`.
-#[lean_obj::lean_export("Lake.Date.instMax")]
+#[lean_obj::lean_export("Lake.Date.instMax", module = "Lake.Util.Date")]
 pub fn inst_max() -> Obj {
     max_pap().into_obj()
 }
 
 /// `Lake.Date.instMin`: `minOfLe` over `leOfOrd`.
-#[lean_obj::lean_export("Lake.Date.instMin")]
+#[lean_obj::lean_export("Lake.Date.instMin", module = "Lake.Util.Date")]
 pub fn inst_min() -> Obj {
     min_pap().into_obj()
 }
@@ -270,8 +270,8 @@ pub fn inst_inhabited_default() -> Obj {
 
 /// `Lake.Date.instLE` and `Lake.Date.instLT`: `leOfOrd`/`ltOfOrd`, a structure of a proof
 /// (nothing at run time).
-#[lean_obj::lean_export("Lake.Date.instLT")]
-#[lean_obj::lean_export("Lake.Date.instLE")]
+#[lean_obj::lean_export("Lake.Date.instLT", module = "Lake.Util.Date")]
+#[lean_obj::lean_export("Lake.Date.instLE", module = "Lake.Util.Date")]
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }

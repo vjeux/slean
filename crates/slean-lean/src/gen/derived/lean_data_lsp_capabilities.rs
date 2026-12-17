@@ -22,7 +22,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_show_document_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonShowDocumentClientCapabilities`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonShowDocumentClientCapabilities")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonShowDocumentClientCapabilities",
+    module = "Lean.Data.Lsp.Capabilities"
+)]
 pub fn lean_lsp_inst_from_json_show_document_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_show_document_client_capabilities_closure()))
@@ -38,7 +41,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_show_document_client_capabilities_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonShowDocumentClientCapabilities_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonShowDocumentClientCapabilities`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonShowDocumentClientCapabilities")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonShowDocumentClientCapabilities",
+    module = "Lean.Data.Lsp.Capabilities"
+)]
 pub fn lean_lsp_inst_to_json_show_document_client_capabilities() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_show_document_client_capabilities_closure()))

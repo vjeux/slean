@@ -983,13 +983,13 @@ pub fn numeral_fn(c: ParserContext, s: ParserState) -> ParserState {
 // Parsers
 
 /// `Lake.Toml.trailingWs`: `trailing wsFn`.
-#[lean_obj::lean_export("Lake.Toml.trailingWs")]
+#[lean_obj::lean_export("Lake.Toml.trailingWs", module = "Lake.Toml.Grammar")]
 pub fn trailing_ws() -> Parser {
     trailing(ws_fn_pap().into_obj())
 }
 
 /// `Lake.Toml.trailingSep`: `trailing trailingFn`.
-#[lean_obj::lean_export("Lake.Toml.trailingSep")]
+#[lean_obj::lean_export("Lake.Toml.trailingSep", module = "Lake.Toml.Grammar")]
 pub fn trailing_sep() -> Parser {
     trailing(trailing_fn_pap().into_obj())
 }
@@ -1017,37 +1017,37 @@ fn toml_lit(name: &str, p: Closure, trailing_fn: Closure) -> Parser {
 }
 
 /// `Lake.Toml.unquotedKey`.
-#[lean_obj::lean_export("Lake.Toml.unquotedKey")]
+#[lean_obj::lean_export("Lake.Toml.unquotedKey", module = "Lake.Toml.Grammar")]
 pub fn unquoted_key() -> Parser {
     toml_lit("unquotedKey", unquoted_key_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.basicString`.
-#[lean_obj::lean_export("Lake.Toml.basicString")]
+#[lean_obj::lean_export("Lake.Toml.basicString", module = "Lake.Toml.Grammar")]
 pub fn basic_string() -> Parser {
     toml_lit("basicString", basic_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.literalString`.
-#[lean_obj::lean_export("Lake.Toml.literalString")]
+#[lean_obj::lean_export("Lake.Toml.literalString", module = "Lake.Toml.Grammar")]
 pub fn literal_string() -> Parser {
     toml_lit("literalString", literal_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.mlBasicString`.
-#[lean_obj::lean_export("Lake.Toml.mlBasicString")]
+#[lean_obj::lean_export("Lake.Toml.mlBasicString", module = "Lake.Toml.Grammar")]
 pub fn ml_basic_string() -> Parser {
     toml_lit("mlBasicString", ml_basic_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.mlLiteralString`.
-#[lean_obj::lean_export("Lake.Toml.mlLiteralString")]
+#[lean_obj::lean_export("Lake.Toml.mlLiteralString", module = "Lake.Toml.Grammar")]
 pub fn ml_literal_string() -> Parser {
     toml_lit("mlLiteralString", ml_literal_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.quotedKey`: `basicString <|> literalString`.
-#[lean_obj::lean_export("Lake.Toml.quotedKey")]
+#[lean_obj::lean_export("Lake.Toml.quotedKey", module = "Lake.Toml.Grammar")]
 pub fn quoted_key() -> Parser {
     slean_lean::parser::safe::entries::orelse(
         BASIC_STRING.get().clone(),
@@ -1075,7 +1075,7 @@ fn seq(ps: Vec<Parser>) -> Parser {
 }
 
 /// `Lake.Toml.simpleKey`.
-#[lean_obj::lean_export("Lake.Toml.simpleKey")]
+#[lean_obj::lean_export("Lake.Toml.simpleKey", module = "Lake.Toml.Grammar")]
 pub fn simple_key() -> Parser {
     toml_node(
         "simpleKey",
@@ -1093,7 +1093,7 @@ fn ch_atom_default(c: char) -> Parser {
 }
 
 /// `Lake.Toml.key`.
-#[lean_obj::lean_export("Lake.Toml.key")]
+#[lean_obj::lean_export("Lake.Toml.key", module = "Lake.Toml.Grammar")]
 pub fn key() -> Parser {
     let sep = seq(vec![
         TRAILING_WS.get().clone(),
@@ -1116,7 +1116,7 @@ pub fn key() -> Parser {
 }
 
 /// `Lake.Toml.stdTable`.
-#[lean_obj::lean_export("Lake.Toml.stdTable")]
+#[lean_obj::lean_export("Lake.Toml.stdTable", module = "Lake.Toml.Grammar")]
 pub fn std_table() -> Parser {
     let open =
         slean_lean::parser::safe::entries::atomic(slean_lean::parser::safe::entries::andthen(
@@ -1140,7 +1140,7 @@ pub fn std_table() -> Parser {
 }
 
 /// `Lake.Toml.arrayTable`.
-#[lean_obj::lean_export("Lake.Toml.arrayTable")]
+#[lean_obj::lean_export("Lake.Toml.arrayTable", module = "Lake.Toml.Grammar")]
 pub fn array_table() -> Parser {
     let open =
         slean_lean::parser::safe::entries::atomic(slean_lean::parser::safe::entries::andthen(
@@ -1162,7 +1162,7 @@ pub fn array_table() -> Parser {
 }
 
 /// `Lake.Toml.table`: `stdTable <|> arrayTable`.
-#[lean_obj::lean_export("Lake.Toml.table")]
+#[lean_obj::lean_export("Lake.Toml.table", module = "Lake.Toml.Grammar")]
 pub fn table() -> Parser {
     slean_lean::parser::safe::entries::orelse(STD_TABLE.get().clone(), ARRAY_TABLE.get().clone())
 }
@@ -1198,7 +1198,7 @@ pub fn expression_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.header`.
-#[lean_obj::lean_export("Lake.Toml.header")]
+#[lean_obj::lean_export("Lake.Toml.header", module = "Lake.Toml.Grammar")]
 pub fn header() -> Parser {
     toml_lit("header", skip_fn_pap(), trailing_fn_pap())
 }
@@ -1256,7 +1256,7 @@ pub fn array_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.string`.
-#[lean_obj::lean_export("Lake.Toml.string")]
+#[lean_obj::lean_export("Lake.Toml.string", module = "Lake.Toml.Grammar")]
 pub fn string() -> Parser {
     let alts = slean_lean::parser::safe::entries::orelse(
         ML_BASIC_STRING.get().clone(),
@@ -1285,19 +1285,19 @@ fn keyword(name: &str) -> Parser {
 }
 
 /// `Lake.Toml.true`.
-#[lean_obj::lean_export("Lake.Toml.true")]
+#[lean_obj::lean_export("Lake.Toml.true", module = "Lake.Toml.Grammar")]
 pub fn true_() -> Parser {
     keyword("true")
 }
 
 /// `Lake.Toml.false`.
-#[lean_obj::lean_export("Lake.Toml.false")]
+#[lean_obj::lean_export("Lake.Toml.false", module = "Lake.Toml.Grammar")]
 pub fn false_() -> Parser {
     keyword("false")
 }
 
 /// `Lake.Toml.boolean`.
-#[lean_obj::lean_export("Lake.Toml.boolean")]
+#[lean_obj::lean_export("Lake.Toml.boolean", module = "Lake.Toml.Grammar")]
 pub fn boolean() -> Parser {
     toml_node(
         "boolean",
@@ -1307,7 +1307,7 @@ pub fn boolean() -> Parser {
 }
 
 /// `Lake.Toml.numeralAntiquot`.
-#[lean_obj::lean_export("Lake.Toml.numeralAntiquot")]
+#[lean_obj::lean_export("Lake.Toml.numeralAntiquot", module = "Lake.Toml.Grammar")]
 pub fn numeral_antiquot() -> Parser {
     let anti = |name: &str| {
         slean_lean::parser::safe::entries::mk_antiquot(LString::new(name), kind(name), false, false)
@@ -1327,7 +1327,7 @@ pub fn numeral_antiquot() -> Parser {
 }
 
 /// `Lake.Toml.numeral`: a value starting with a numeral (a date-time, a float or an integer).
-#[lean_obj::lean_export("Lake.Toml.numeral")]
+#[lean_obj::lean_export("Lake.Toml.numeral", module = "Lake.Toml.Grammar")]
 pub fn numeral() -> Parser {
     slean_lean::parser::safe::entries::with_antiquot(
         NUMERAL_ANTIQUOT.get().clone(),
@@ -1349,37 +1349,37 @@ pub fn numeral_of_kind(name: LString, kind: Name) -> Parser {
 }
 
 /// `Lake.Toml.float`.
-#[lean_obj::lean_export("Lake.Toml.float")]
+#[lean_obj::lean_export("Lake.Toml.float", module = "Lake.Toml.Grammar")]
 pub fn float() -> Parser {
     numeral_of_kind(LString::new("float"), kind("float"))
 }
 
 /// `Lake.Toml.decInt`.
-#[lean_obj::lean_export("Lake.Toml.decInt")]
+#[lean_obj::lean_export("Lake.Toml.decInt", module = "Lake.Toml.Grammar")]
 pub fn dec_int() -> Parser {
     numeral_of_kind(LString::new("decimal integer"), kind("decInt"))
 }
 
 /// `Lake.Toml.binNum`.
-#[lean_obj::lean_export("Lake.Toml.binNum")]
+#[lean_obj::lean_export("Lake.Toml.binNum", module = "Lake.Toml.Grammar")]
 pub fn bin_num() -> Parser {
     numeral_of_kind(LString::new("binary number"), kind("binNum"))
 }
 
 /// `Lake.Toml.octNum`.
-#[lean_obj::lean_export("Lake.Toml.octNum")]
+#[lean_obj::lean_export("Lake.Toml.octNum", module = "Lake.Toml.Grammar")]
 pub fn oct_num() -> Parser {
     numeral_of_kind(LString::new("octal number"), kind("octNum"))
 }
 
 /// `Lake.Toml.hexNum`.
-#[lean_obj::lean_export("Lake.Toml.hexNum")]
+#[lean_obj::lean_export("Lake.Toml.hexNum", module = "Lake.Toml.Grammar")]
 pub fn hex_num() -> Parser {
     numeral_of_kind(LString::new("hexadecimal number"), kind("hexNum"))
 }
 
 /// `Lake.Toml.dateTime`.
-#[lean_obj::lean_export("Lake.Toml.dateTime")]
+#[lean_obj::lean_export("Lake.Toml.dateTime", module = "Lake.Toml.Grammar")]
 pub fn date_time() -> Parser {
     numeral_of_kind(LString::new("date-time"), kind("dateTime"))
 }
@@ -1403,7 +1403,7 @@ pub fn val_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.val`.
-#[lean_obj::lean_export("Lake.Toml.val")]
+#[lean_obj::lean_export("Lake.Toml.val", module = "Lake.Toml.Grammar")]
 pub fn val() -> Parser {
     super::parser_util::rec_node_with_antiquot(
         LString::new("val"),
@@ -1414,31 +1414,31 @@ pub fn val() -> Parser {
 }
 
 /// `Lake.Toml.array`.
-#[lean_obj::lean_export("Lake.Toml.array")]
+#[lean_obj::lean_export("Lake.Toml.array", module = "Lake.Toml.Grammar")]
 pub fn array() -> Parser {
     array_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.inlineTable`.
-#[lean_obj::lean_export("Lake.Toml.inlineTable")]
+#[lean_obj::lean_export("Lake.Toml.inlineTable", module = "Lake.Toml.Grammar")]
 pub fn inline_table() -> Parser {
     inline_table_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.keyval`.
-#[lean_obj::lean_export("Lake.Toml.keyval")]
+#[lean_obj::lean_export("Lake.Toml.keyval", module = "Lake.Toml.Grammar")]
 pub fn keyval() -> Parser {
     keyval_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.expression`.
-#[lean_obj::lean_export("Lake.Toml.expression")]
+#[lean_obj::lean_export("Lake.Toml.expression", module = "Lake.Toml.Grammar")]
 pub fn expression() -> Parser {
     expression_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.toml`.
-#[lean_obj::lean_export("Lake.Toml.toml")]
+#[lean_obj::lean_export("Lake.Toml.toml", module = "Lake.Toml.Grammar")]
 pub fn toml() -> Parser {
     slean_lean::parser::safe::entries::with_cache(kind("toml"), toml_core(VAL.get().clone()))
 }
@@ -1469,10 +1469,10 @@ pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> u8 {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.key.formatter._closed_0._boxed_const_1")] pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "Lake.Toml.key.formatter._closed_0._boxed_const_1" = { let x_1 = 46u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_0._boxed_const_1")] pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_5._boxed_const_1")] pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1")] pub c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1 "_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.key.formatter._closed_0._boxed_const_1", module = "Lake.Toml.Grammar")] pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "Lake.Toml.key.formatter._closed_0._boxed_const_1" = { let x_1 = 46u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_0._boxed_const_1", module = "Lake.Toml.Grammar")] pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_5._boxed_const_1", module = "Lake.Toml.Grammar")] pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1", module = "Lake.Toml.Grammar")] pub c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1 "_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1" = {
         let x_1 = 61u32;
         boxed(x_1 as usize)
     } }

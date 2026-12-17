@@ -305,7 +305,7 @@ pub mod lean_consts {
         pap fn p_l_lake_dsl_vercomparator_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerComparator_toExpr" / 1;
         pap fn p_l_lake_dsl_verrange_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerRange_toExpr" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprComparatorOp")] pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprComparatorOp", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
         let v115_x_1 = boxed(0);
         let v114_x_1 = s("ComparatorOp");
         let v114_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -314,7 +314,7 @@ pub mod lean_consts {
         let v116_x_2 = obj(p_l_lake_dsl_comparatorop_toexpr_boxed_0());
         ctor(0, [v116_x_2.clone(), v116_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprInputVer")] pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprInputVer", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
         let v119_x_1 = boxed(0);
         let v118_x_1 = s("InputVer");
         let v118_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -323,7 +323,7 @@ pub mod lean_consts {
         let v120_x_2 = obj(p_l_lake_dsl_inputver_toexpr_0());
         ctor(0, [v120_x_2.clone(), v120_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprSemVerCore")] pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprSemVerCore", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
         let v123_x_1 = boxed(0);
         let v122_x_1 = s("SemVerCore");
         let v122_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -332,7 +332,7 @@ pub mod lean_consts {
         let v124_x_2 = obj(p_l_lake_dsl_semvercore_toexpr_0());
         ctor(0, [v124_x_2.clone(), v124_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprStdVer")] pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprStdVer", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
         let v127_x_1 = boxed(0);
         let v126_x_1 = s("StdVer");
         let v126_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -341,7 +341,7 @@ pub mod lean_consts {
         let v128_x_2 = obj(p_l_lake_dsl_stdver_toexpr_0());
         ctor(0, [v128_x_2.clone(), v128_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerComparator")] pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerComparator", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
         let v131_x_1 = boxed(0);
         let v130_x_1 = s("VerComparator");
         let v130_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
@@ -350,7 +350,7 @@ pub mod lean_consts {
         let v132_x_2 = obj(p_l_lake_dsl_vercomparator_toexpr_0());
         ctor(0, [v132_x_2.clone(), v132_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerRange")] pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instToExprVerRange", module = "Lake.DSL.VerLit")] pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
         let v135_x_1 = boxed(0);
         let v134_x_1 = s("VerRange");
         let v134_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();

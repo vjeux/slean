@@ -402,13 +402,13 @@ closed_inst!(
 );
 closed_inst!(
     /// `JsonNumber.instCoeNat`: `⟨JsonNumber.fromNat⟩`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instCoeNat")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instCoeNat", module = "Lean.Data.Json.Basic")]
     inst_coe_nat_json_number,
     json_number_from_nat_pap
 );
 closed_inst!(
     /// `JsonNumber.instCoeInt`: `⟨JsonNumber.fromInt⟩`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instCoeInt")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instCoeInt", module = "Lean.Data.Json.Basic")]
     inst_coe_int_json_number,
     json_number_from_int_pap
 );
@@ -418,7 +418,7 @@ pub fn inst_of_nat_json_number(n: Nat) -> JsonNumber {
     from_nat(n)
 }
 /// `JsonNumber.ltProp` (a proposition's instance: erased).
-#[lean_obj::lean_export("Lean.JsonNumber.ltProp")]
+#[lean_obj::lean_export("Lean.JsonNumber.ltProp", module = "Lean.Data.Json.Basic")]
 pub fn lt_prop() -> Obj {
     Obj::boxed(0)
 }
@@ -441,13 +441,13 @@ pub fn inst_ord_lam_0(x: Obj, y: Obj) -> u8 {
 }
 closed_inst!(
     /// `JsonNumber.instOrd`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instOrd")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instOrd", module = "Lean.Data.Json.Basic")]
     inst_ord,
     inst_ord_lam_0_pap
 );
 closed_inst!(
     /// `JsonNumber.instToString`: `⟨JsonNumber.toString⟩`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instToString")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instToString", module = "Lean.Data.Json.Basic")]
     inst_to_string,
     json_number_to_string_pap
 );
@@ -461,7 +461,7 @@ pub fn inst_repr_lam_0(n: Obj, _prec: &Obj) -> Obj {
 }
 closed_inst!(
     /// `JsonNumber.instRepr`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instRepr")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instRepr", module = "Lean.Data.Json.Basic")]
     inst_repr,
     inst_repr_lam_0_pap
 );
@@ -484,7 +484,7 @@ fn of_scientific(mantissa: Nat, exponent_sign: bool, decimal_exponent: Nat) -> J
 }
 closed_inst!(
     /// `JsonNumber.instOfScientific`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instOfScientific")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instOfScientific", module = "Lean.Data.Json.Basic")]
     inst_of_scientific,
     inst_of_scientific_lam_0_pap
 );
@@ -498,12 +498,12 @@ fn neg(jn: JsonNumber) -> JsonNumber {
 }
 closed_inst!(
     /// `JsonNumber.instNeg`.
-    #[lean_obj::lean_export("Lean.JsonNumber.instNeg")]
+    #[lean_obj::lean_export("Lean.JsonNumber.instNeg", module = "Lean.Data.Json.Basic")]
     inst_neg,
     inst_neg_lam_0_pap
 );
 /// `JsonNumber.instInhabited`: `⟨0⟩`.
-#[lean_obj::lean_export("Lean.JsonNumber.instInhabited")]
+#[lean_obj::lean_export("Lean.JsonNumber.instInhabited", module = "Lean.Data.Json.Basic")]
 pub fn inst_inhabited_json_number() -> JsonNumber {
     from_nat(nat(0))
 }
@@ -599,7 +599,7 @@ pub fn inst_beq_private_1(a: &Json, b: &Json) -> bool {
 }
 closed_inst!(
     /// `Json.instBEq`.
-    #[lean_obj::lean_export("Lean.Json.instBEq")]
+    #[lean_obj::lean_export("Lean.Json.instBEq", module = "Lean.Data.Json.Basic")]
     inst_beq,
     inst_beq_private_1_pap
 );
@@ -628,7 +628,7 @@ pub fn inst_hashable_private_1(j: &Json) -> u64 {
 }
 closed_inst!(
     /// `Json.instHashable`.
-    #[lean_obj::lean_export("Lean.Json.instHashable")]
+    #[lean_obj::lean_export("Lean.Json.instHashable", module = "Lean.Data.Json.Basic")]
     inst_hashable,
     inst_hashable_private_1_pap
 );
@@ -654,25 +654,25 @@ pub fn inst_coe_bool_lam_0(b: u8) -> Obj {
 }
 closed_inst!(
     /// `Json.instCoeNat`.
-    #[lean_obj::lean_export("Lean.Json.instCoeNat")]
+    #[lean_obj::lean_export("Lean.Json.instCoeNat", module = "Lean.Data.Json.Basic")]
     inst_coe_nat,
     inst_coe_nat_lam_0_pap
 );
 closed_inst!(
     /// `Json.instCoeInt`.
-    #[lean_obj::lean_export("Lean.Json.instCoeInt")]
+    #[lean_obj::lean_export("Lean.Json.instCoeInt", module = "Lean.Data.Json.Basic")]
     inst_coe_int,
     inst_coe_int_lam_0_pap
 );
 closed_inst!(
     /// `Json.instCoeString`.
-    #[lean_obj::lean_export("Lean.Json.instCoeString")]
+    #[lean_obj::lean_export("Lean.Json.instCoeString", module = "Lean.Data.Json.Basic")]
     inst_coe_string,
     inst_coe_string_lam_0_pap
 );
 closed_inst!(
     /// `Json.instCoeBool`.
-    #[lean_obj::lean_export("Lean.Json.instCoeBool")]
+    #[lean_obj::lean_export("Lean.Json.instCoeBool", module = "Lean.Data.Json.Basic")]
     inst_coe_bool,
     inst_coe_bool_lam_0_pap
 );
@@ -697,13 +697,16 @@ pub fn inst_coe_raw_string_structured_lam_0(o: Obj) -> Obj {
 }
 closed_inst!(
     /// `Json.instCoeArrayStructured`.
-    #[lean_obj::lean_export("Lean.Json.instCoeArrayStructured")]
+    #[lean_obj::lean_export("Lean.Json.instCoeArrayStructured", module = "Lean.Data.Json.Basic")]
     inst_coe_array_structured,
     inst_coe_array_structured_lam_0_pap
 );
 closed_inst!(
     /// `Json.instCoeRawStringStructured`.
-    #[lean_obj::lean_export("Lean.Json.instCoeRawStringStructured")]
+    #[lean_obj::lean_export(
+        "Lean.Json.instCoeRawStringStructured",
+        module = "Lean.Data.Json.Basic"
+    )]
     inst_coe_raw_string_structured,
     inst_coe_raw_string_structured_lam_0_pap
 );
@@ -922,7 +925,10 @@ const ESCAPE_TABLE: [u8; 256] = {
     t
 };
 /// `escapeTable` (its subtype's value, the byte array).
-#[lean_obj::lean_export("_private.Lean.Data.Json.Printer.0.Lean.Json.escapeTable")]
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Json.Printer.0.Lean.Json.escapeTable",
+    module = "Lean.Data.Json.Printer"
+)]
 pub fn escape_table() -> lean_obj::LByteArray {
     static TABLE: lean_obj::LeanLazy<lean_obj::LByteArray> =
         lean_obj::LeanLazy::new(|| lean_obj::LByteArray::from_slice(&ESCAPE_TABLE));
@@ -1171,7 +1177,7 @@ pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
 }
 closed_inst!(
     /// `Json.instToFormat`: `⟨render⟩`.
-    #[lean_obj::lean_export("Lean.Json.instToFormat")]
+    #[lean_obj::lean_export("Lean.Json.instToFormat", module = "Lean.Data.Json.Printer")]
     inst_to_format,
     json_render_pap
 );
@@ -1182,7 +1188,7 @@ pub fn inst_to_string_lam_0(j: Obj) -> Obj {
 }
 closed_inst!(
     /// `Json.instToString`: `⟨pretty⟩`.
-    #[lean_obj::lean_export("Lean.Json.instToString")]
+    #[lean_obj::lean_export("Lean.Json.instToString", module = "Lean.Data.Json.Printer")]
     inst_to_string_json,
     inst_to_string_lam_0_pap
 );

@@ -20,7 +20,7 @@ pub fn string_foldl_impl(f: Obj, init: LString, s: LString) -> LString {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{ctor, nat, s};
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instInhabitedRevByteIterator")] pub c_l_string_slice_instinhabitedrevbyteiterator "String.Slice.instInhabitedRevByteIterator" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instInhabitedRevByteIterator", module = "Init.Data.String.Iterate")] pub c_l_string_slice_instinhabitedrevbyteiterator "String.Slice.instInhabitedRevByteIterator" = {
         let v8035_x_1 = nat(0);
         let v8034_x_1 = nat(0);
         let v8034_x_2 = s("");

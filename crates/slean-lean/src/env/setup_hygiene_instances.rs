@@ -123,7 +123,7 @@ pub mod lean_consts {
         pap fn p_l_statet_map_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_map" / 8;
         pap fn p_l_statet_pure_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_pure" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation")] pub c_l_lean_unhygienic_instmonadquotation "Lean.Unhygienic.instMonadQuotation" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Unhygienic.instMonadQuotation", module = "Lean.Hygiene")] pub c_l_lean_unhygienic_instmonadquotation "Lean.Unhygienic.instMonadQuotation" = {
         let v1787_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_3_boxed_0());
         let v1784_x_1 = s("UnhygienicMain");
         let v1786_x_1 = f_l_lean_name_mkstr1(v1784_x_1.clone());

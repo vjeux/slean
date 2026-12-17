@@ -1034,7 +1034,7 @@ pub mod lean_consts {
         pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__2___boxed" / 2;
         pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1")] pub c_l_lean_tagdeclarationextension_instinhabited_aux_1 "Lean.TagDeclarationExtension.instInhabited._aux_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1", module = "Lean.EnvExtension")] pub c_l_lean_tagdeclarationextension_instinhabited_aux_1 "Lean.TagDeclarationExtension.instInhabited._aux_1" = {
         let v1738_x_1 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0());
         let v1738_x_2 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0());
         let v1738_x_3 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_1_boxed_0());

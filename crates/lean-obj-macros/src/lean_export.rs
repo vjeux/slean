@@ -16,10 +16,9 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let ident = &f.sig.ident;
     let block = lean_export_abi::port_block(&a, &f.sig, &quote!(#ident))
         .map_err(|e| syn::Error::new_spanned(&f.sig, e))?;
-    // A constant: its global and its initialization are its module's (the module table's
-    // `global sym = path;`, spec 016 FR22).
+    // A constant: its C global, defined here, stored by its module's initializer (spec 016 FR22).
     let Some(block) = block else {
-        return Ok(item);
+        return expand_constant(&a, &f, item);
     };
     let port: Port = syn::parse2(block)?;
     let glue = if a.pending.is_some() {
@@ -45,11 +44,125 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     })
 }
 
+/// A constant's glue (spec 016 FR22, FR67): its C global `<symbol>` (an object pointer, or the C
+/// type of a scalar result), the forcer that stores the function's value into it once (an object
+/// persistent: Lean's initializers make their constants so), and its entry in the binary's link
+/// section, by which its module's initializer stores it and a Rust reader that comes first forces
+/// it (`lean_obj::lean_export::GlobalPort`).
+fn expand_constant(
+    a: &lean_export_abi::ExportArgs,
+    f: &syn::ItemFn,
+    item: Tokens,
+) -> syn::Result<Tokens> {
+    let ident = &f.sig.ident;
+    let Some(module) = &a.module else {
+        return Err(syn::Error::new_spanned(
+            &f.sig,
+            "a constant names its module: `module = \"M\"` (spec 016 FR22: its initializer stores the global)",
+        ));
+    };
+    let symbol = format_ident!("{}", a.symbol());
+    // A scalar result is stored as its C type (spec 016 FR36); anything else is an object.
+    let scalar = match &f.sig.output {
+        syn::ReturnType::Type(_, t) => match &**t {
+            syn::Type::Path(p) if p.qself.is_none() => p.path.get_ident().and_then(|i| {
+                let s = i.to_string();
+                [
+                    "u8", "u16", "u32", "u64", "usize", "f32", "f64", "bool", "char",
+                ]
+                .contains(&s.as_str())
+                .then_some(s)
+            }),
+            _ => None,
+        },
+        syn::ReturnType::Default => {
+            return Err(syn::Error::new_spanned(
+                &f.sig,
+                "a constant returns its value (spec 016 FR22)",
+            ));
+        }
+    };
+    let (ty, init, store) = match scalar.as_deref() {
+        None => (
+            quote!(*mut ::slean_rt::lean::lean_object),
+            quote!(::std::ptr::null_mut()),
+            quote! {
+                // SAFETY: module initialization and first reads, single-threaded like Lean's
+                // initializers; the value is persistent and stored once.
+                unsafe {
+                    if __SAVED.is_null() {
+                        let v = ::lean_obj::ffi::into_raw(super::#ident());
+                        ::slean_rt::lean::lean_mark_persistent(v);
+                        __SAVED = v;
+                    }
+                    #symbol = __SAVED;
+                }
+            },
+        ),
+        Some(s) => {
+            let (cty, conv) = match s {
+                "bool" => (quote!(u8), quote!(super::#ident() as u8)),
+                "char" => (quote!(u32), quote!(super::#ident() as u32)),
+                t => {
+                    let t = format_ident!("{}", t);
+                    (quote!(#t), quote!(super::#ident()))
+                }
+            };
+            (
+                cty.clone(),
+                quote!(0 as #cty),
+                quote! {
+                    // SAFETY: as an object constant's store; a scalar is a plain value.
+                    unsafe { #symbol = #conv; }
+                },
+            )
+        }
+    };
+    let saved = if scalar.is_none() {
+        quote!(
+            static mut __SAVED: *mut ::slean_rt::lean::lean_object = ::std::ptr::null_mut();
+        )
+    } else {
+        quote!()
+    };
+    let sym_s = symbol.to_string();
+    // One module per constant: a function may carry several (a shared `_auto_N` value).
+    let m = format_ident!("__lean_constant_{}", sym_s);
+    Ok(quote! {
+        #item
+        #[doc(hidden)]
+        #[allow(non_upper_case_globals, non_snake_case)]
+        mod #m {
+            #[allow(unused_imports)]
+            use super::*;
+            #[unsafe(no_mangle)]
+            pub static mut #symbol: #ty = #init;
+            #saved
+            fn __force() {
+                #store
+            }
+            static __GLOBAL: ::lean_obj::lean_export::GlobalPort = ::lean_obj::lean_export::GlobalPort {
+                symbol: #sym_s,
+                module: #module,
+                slot: ::lean_obj::lean_export::GlobalSlot(&raw const #symbol as *const ()),
+                force: __force,
+            };
+            ::lean_obj::lean_export_entry!(
+                __LEAN_EXPORT_ENTRY = ::lean_obj::lean_export::ExportEntry {
+                    symbol: #sym_s,
+                    slot: &(),
+                    global: Some(&__GLOBAL),
+                }
+            );
+        }
+    })
+}
+
 /// `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; export "D" = ::krate::f; }`.
 pub(crate) struct PortsTable {
     /// `derived ::lean_types::<m>::{"Lean.T", ..}`: the items whose derived functions this crate
     /// instantiates (spec 016 FR69): the crate (`lean_types`), the module path, the Lean names.
-    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>)>,
+    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>, Option<LitStr>)>,
 }
 
 impl PortsTable {
@@ -60,10 +173,12 @@ impl PortsTable {
         let krate = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
         let rt: syn::Path = syn::parse_str(lean_export_abi::derived::runtime_of(&krate))?;
         let mut out = Tokens::new();
-        for (root, module, items) in &self.derived {
+        for (root, module, items, lean_module) in &self.derived {
+            // `in "M"`: the Lean module of their declarations, which their constants name.
+            let m = lean_module.as_ref().map(|l| quote!(, #l));
             for lean in items {
                 let name = format_ident!("{}", lean_export_abi::derived::instantiation_name(lean));
-                out.extend(quote!(::#root::#name!(#rt, #(#module)::*);));
+                out.extend(quote!(::#root::#name!(#rt, #(#module)::* #m);));
             }
         }
         Ok(out)
@@ -100,8 +215,15 @@ impl Parse for PortsTable {
                         }
                         module.push(input.call(syn::ext::IdentExt::parse_any)?);
                     }
+                    // `in "M"`: the Lean module of the items' declarations.
+                    let lean_module = if input.peek(Token![in]) {
+                        input.parse::<Token![in]>()?;
+                        Some(input.parse::<LitStr>()?)
+                    } else {
+                        None
+                    };
                     if let Some(items) = items {
-                        table.derived.push((root, module, items));
+                        table.derived.push((root, module, items, lean_module));
                     }
                 }
                 "module" | "owns" => {
@@ -150,14 +272,14 @@ mod tests {
     fn a_derived_item_list_instantiates_each_item() {
         let t: PortsTable = syn::parse_quote! {
             module "Lean.Message";
-            derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageSeverity"};
+            derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageSeverity"} in "Lean.Message";
             derived ::lean_types::lean::r#match;
         };
         let out = t.expand().unwrap().to_string().replace(' ', "");
         assert_eq!(
             out,
-            "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message);\
-             ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message);"
+            "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");\
+             ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");"
         );
     }
 }

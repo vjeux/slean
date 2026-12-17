@@ -616,7 +616,7 @@ mod tests {
 // and `LeanInstall.get`.
 
 /// `Lake.leanSharedLib`: `libleanshared` with the shared library extension.
-#[lean_obj::lean_export("Lake.leanSharedLib")]
+#[lean_obj::lean_export("Lake.leanSharedLib", module = "Lake.Config.InstallPath")]
 pub fn lean_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libleanshared",
@@ -625,7 +625,7 @@ pub fn lean_shared_lib() -> FilePath {
 }
 
 /// `Lake.initSharedLib` (deprecated): `libInit_shared` with the shared library extension.
-#[lean_obj::lean_export("Lake.initSharedLib")]
+#[lean_obj::lean_export("Lake.initSharedLib", module = "Lake.Config.InstallPath")]
 pub fn lake_init_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libInit_shared",
@@ -634,7 +634,7 @@ pub fn lake_init_shared_lib() -> FilePath {
 }
 
 /// `Lake.lakeExe`.
-#[lean_obj::lean_export("Lake.lakeExe")]
+#[lean_obj::lean_export("Lake.lakeExe", module = "Lake.Config.InstallPath")]
 pub fn lake_exe_port() -> FilePath {
     path(&lake_exe())
 }
@@ -962,8 +962,8 @@ pub mod lean_consts {
         pub static G_L_SYSTEM_FILEPATH_EXEEXTENSION: lean_obj::Obj = "l_System_FilePath_exeExtension";
     }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedelaninstall_default_closed_0 "Lake.instInhabitedElanInstall.default._closed_0" = { s("") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall")] pub c_l_lake_instinhabitedlakeinstall "Lake.instInhabitedLakeInstall" = { c_l_lake_instinhabitedlakeinstall_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall.default")] pub c_l_lake_instinhabitedlakeinstall_default "Lake.instInhabitedLakeInstall.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall", module = "Lake.Config.InstallPath")] pub c_l_lake_instinhabitedlakeinstall "Lake.instInhabitedLakeInstall" = { c_l_lake_instinhabitedlakeinstall_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLakeInstall.default", module = "Lake.Config.InstallPath")] pub c_l_lake_instinhabitedlakeinstall_default "Lake.instInhabitedLakeInstall.default" = {
         let v268_x_1 = G_L_SYSTEM_FILEPATH_EXEEXTENSION.get().clone();
         let v268_x_2 = s("lake");
         let v214_x_1 = f_l_system_filepath_addextension(v268_x_2.clone(), &v268_x_1);
@@ -1000,8 +1000,8 @@ pub mod lean_consts {
         f_l_system_filepath_join(x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedlakeinstall_default_closed_3 "Lake.instInhabitedLakeInstall.default._closed_3" = { s("Lake") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall")] pub c_l_lake_instinhabitedleaninstall "Lake.instInhabitedLeanInstall" = { c_l_lake_instinhabitedleaninstall_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall.default")] pub c_l_lake_instinhabitedleaninstall_default "Lake.instInhabitedLeanInstall.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall", module = "Lake.Config.InstallPath")] pub c_l_lake_instinhabitedleaninstall "Lake.instInhabitedLeanInstall" = { c_l_lake_instinhabitedleaninstall_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedLeanInstall.default", module = "Lake.Config.InstallPath")] pub c_l_lake_instinhabitedleaninstall_default "Lake.instInhabitedLeanInstall.default" = {
         let v226_x_1 = 0u8;
         let v227_x_1 = f_l_lean_compiler_ffi_getlinkerflags_x27(v226_x_1);
         let v225_x_1 = 1u8;

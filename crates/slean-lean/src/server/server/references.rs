@@ -1120,28 +1120,31 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Lsp.RefInfo.empty`: no definition, no usages.
-#[lean_obj::lean_export("Lean.Lsp.RefInfo.empty")]
+#[lean_obj::lean_export("Lean.Lsp.RefInfo.empty", module = "Lean.Server.References")]
 pub fn ref_info_empty() -> lean_types::lean::data::lsp::internal::RefInfo {
     use lean_types::lean::data::lsp::internal::RefInfoApi as _;
     lean_types::lean::data::lsp::internal::RefInfo::mk(LOption::none(), LArray::new())
 }
 
 /// `Lean.Server.RefInfo.empty`: no definition, no usages.
-#[lean_obj::lean_export("Lean.Server.RefInfo.empty")]
+#[lean_obj::lean_export("Lean.Server.RefInfo.empty", module = "Lean.Server.References")]
 pub fn server_ref_info_empty() -> RefInfo {
     use lean_types::lean::server::references::RefInfoApi as _;
     RefInfo::mk(LOption::none(), LArray::new())
 }
 
 /// `Lean.Server.References.empty`: no loaded or worker ILeans.
-#[lean_obj::lean_export("Lean.Server.References.empty")]
+#[lean_obj::lean_export("Lean.Server.References.empty", module = "Lean.Server.References")]
 pub fn references_empty() -> lean_types::lean::server::references::References {
     use lean_types::lean::server::references::ReferencesApi as _;
     lean_types::lean::server::references::References::mk(TreeMap::empty(), TreeMap::empty())
 }
 
 /// `Lean.Server.instEmptyCollectionDirectImports`: `⟨#[], {}⟩`.
-#[lean_obj::lean_export("Lean.Server.instEmptyCollectionDirectImports")]
+#[lean_obj::lean_export(
+    "Lean.Server.instEmptyCollectionDirectImports",
+    module = "Lean.Server.References"
+)]
 pub fn inst_empty_collection_direct_imports()
 -> lean_types::init::core::EmptyCollection<lean_types::lean::server::references::DirectImports> {
     use lean_types::lean::server::references::DirectImportsApi as _;

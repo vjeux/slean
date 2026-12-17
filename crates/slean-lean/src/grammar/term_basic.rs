@@ -27,7 +27,10 @@ pub fn term_struct_inst_fields(p: Parser) -> Parser {
 }
 
 /// `Lean.Parser.Term.strictImplicitLeftBracket`
-#[lean_obj::lean_export("Lean.Parser.Term.strictImplicitLeftBracket")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.strictImplicitLeftBracket",
+    module = "Lean.Parser.Term.Basic"
+)]
 pub fn term_strict_implicit_left_bracket() -> Parser {
     crate::parser::safe::entries::orelse(crate::parser::safe::entries::atomic(crate::grammar::extra::group(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("{")),
@@ -36,7 +39,7 @@ pub fn term_strict_implicit_left_bracket() -> Parser {
 }
 
 /// `Lean.Parser.Term.optTypeForStructInst`
-#[lean_obj::lean_export("Lean.Parser.Term.optTypeForStructInst")]
+#[lean_obj::lean_export("Lean.Parser.Term.optTypeForStructInst", module = "Lean.Parser.Term.Basic")]
 pub fn term_opt_type_for_struct_inst() -> Parser {
     crate::grammar::extra::optional(crate::parser::safe::entries::atomic(crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone(),
@@ -45,7 +48,7 @@ pub fn term_opt_type_for_struct_inst() -> Parser {
 }
 
 /// `Lean.Parser.Term.binderDefault`
-#[lean_obj::lean_export("Lean.Parser.Term.binderDefault")]
+#[lean_obj::lean_export("Lean.Parser.Term.binderDefault", module = "Lean.Parser.Term.Basic")]
 pub fn term_binder_default() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "binderDefault"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -74,7 +77,7 @@ pub fn tactic_parser(rbp: Nat) -> Parser {
 }
 
 /// `Lean.Parser.Term.optType`
-#[lean_obj::lean_export("Lean.Parser.Term.optType")]
+#[lean_obj::lean_export("Lean.Parser.Term.optType", module = "Lean.Parser.Term.Basic")]
 pub fn term_opt_type() -> Parser {
     crate::grammar::extra::optional(crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone())
 }
@@ -89,7 +92,7 @@ pub fn term_opt_type() -> Parser {
     lean_src = "Lean/Parser/Term/Basic.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.Term.instBinder")]
+#[lean_obj::lean_export("Lean.Parser.Term.instBinder", module = "Lean.Parser.Term.Basic")]
 pub fn term_inst_binder() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "instBinder"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("instBinder"),
@@ -148,7 +151,7 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
     range = "143:23-144:5",
     selection = "143:27-143:31"
 )]
-#[lean_obj::lean_export("Lean.Parser.Term.hole")]
+#[lean_obj::lean_export("Lean.Parser.Term.hole", module = "Lean.Parser.Term.Basic")]
 pub fn term_hole() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "hole"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("hole"), name(
@@ -157,7 +160,10 @@ pub fn term_hole() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstFieldBinder`
-#[lean_obj::lean_export("Lean.Parser.Term.structInstFieldBinder")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.structInstFieldBinder",
+    module = "Lean.Parser.Term.Basic"
+)]
 pub fn term_struct_inst_field_binder() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
         "structInstFieldBinder"), name(&["Lean", "Parser", "Term", "structInstFieldBinder"]), true, true),
@@ -166,7 +172,7 @@ pub fn term_struct_inst_field_binder() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstArrayRef`
-#[lean_obj::lean_export("Lean.Parser.Term.structInstArrayRef")]
+#[lean_obj::lean_export("Lean.Parser.Term.structInstArrayRef", module = "Lean.Parser.Term.Basic")]
 pub fn term_struct_inst_array_ref() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "structInstArrayRef"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -199,14 +205,14 @@ pub fn tactic_sep_by_indent_semicolon(p: Parser) -> Parser {
 }
 
 /// `Lean.Parser.Term.binderIdent`
-#[lean_obj::lean_export("Lean.Parser.Term.binderIdent")]
+#[lean_obj::lean_export("Lean.Parser.Term.binderIdent", module = "Lean.Parser.Term.Basic")]
 pub fn term_binder_ident() -> Parser {
     crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
         crate::lean_globals::lean::parser::term::basic::HOLE.get().clone())
 }
 
 /// `Lean.Parser.Term.optEllipsis`
-#[lean_obj::lean_export("Lean.Parser.Term.optEllipsis")]
+#[lean_obj::lean_export("Lean.Parser.Term.optEllipsis", module = "Lean.Parser.Term.Basic")]
 pub fn term_opt_ellipsis() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "optEllipsis"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("optEllipsis"),
@@ -216,7 +222,7 @@ pub fn term_opt_ellipsis() -> Parser {
 }
 
 /// `Lean.Parser.Term.typeSpec`
-#[lean_obj::lean_export("Lean.Parser.Term.typeSpec")]
+#[lean_obj::lean_export("Lean.Parser.Term.typeSpec", module = "Lean.Parser.Term.Basic")]
 pub fn term_type_spec() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "typeSpec"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("typeSpec"),
@@ -252,7 +258,7 @@ pub fn term_bracketed_binder(require_type: bool) -> Parser {
     lean_src = "Lean/Parser/Term/Basic.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqBracketed")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqBracketed", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq_bracketed() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "tacticSeqBracketed"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -266,7 +272,7 @@ pub fn tactic_tactic_seq_bracketed() -> Parser {
 }
 
 /// `Lean.Parser.Term.binderTactic`
-#[lean_obj::lean_export("Lean.Parser.Term.binderTactic")]
+#[lean_obj::lean_export("Lean.Parser.Term.binderTactic", module = "Lean.Parser.Term.Basic")]
 pub fn term_binder_tactic() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "binderTactic"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -311,7 +317,7 @@ pub fn term_binder_type(require_type: bool) -> Parser {
 }
 
 /// `Lean.Parser.Tactic.seq1`
-#[lean_obj::lean_export("Lean.Parser.Tactic.seq1")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.seq1", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_seq1() -> Parser {
     crate::parser::safe::entries::node(name(&["Lean", "Parser", "Tactic", "seq1"]), crate::parser::safe::entries::sep_by1(
         tactic_parser(Nat::small(0)), LString::new(";\n"), crate::parser::safe::entries::symbol(LString::new(";\n")),
@@ -319,7 +325,7 @@ pub fn tactic_seq1() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstField`
-#[lean_obj::lean_export("Lean.Parser.Term.structInstField")]
+#[lean_obj::lean_export("Lean.Parser.Term.structInstField", module = "Lean.Parser.Term.Basic")]
 pub fn term_struct_inst_field() -> Parser {
     crate::grammar::extra::pp_group_entry(&crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term",
         "structInstField"]), crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(
@@ -343,7 +349,7 @@ pub fn term_struct_inst_field() -> Parser {
     lean_src = "Lean/Parser/Term/Basic.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeq")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeq", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("tacticSeq"),
@@ -361,7 +367,7 @@ pub fn tactic_tactic_seq() -> Parser {
     lean_src = "Lean/Parser/Term/Basic.lean:0",
     doc
 )]
-#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqIndentGt")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqIndentGt", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq_indent_gt() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("tacticSeq"), name(
         &["Lean", "Parser", "Tactic", "tacticSeq"]), true, false), crate::parser::safe::entries::node(name(&["Lean",
@@ -375,7 +381,7 @@ pub fn tactic_tactic_seq_indent_gt() -> Parser {
 }
 
 /// `Lean.Parser.Term.optIdent`
-#[lean_obj::lean_export("Lean.Parser.Term.optIdent")]
+#[lean_obj::lean_export("Lean.Parser.Term.optIdent", module = "Lean.Parser.Term.Basic")]
 pub fn term_opt_ident() -> Parser {
     crate::grammar::extra::optional(crate::parser::safe::entries::atomic(crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::extra::IDENT.get().clone(), crate::parser::safe::entries::symbol(LString::new(
@@ -396,7 +402,7 @@ pub fn term_opt_ident() -> Parser {
     range = "157:23-158:5",
     selection = "157:27-157:35"
 )]
-#[lean_obj::lean_export("Lean.Parser.Term.omission")]
+#[lean_obj::lean_export("Lean.Parser.Term.omission", module = "Lean.Parser.Term.Basic")]
 pub fn term_omission() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "omission"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("omission"),
@@ -406,7 +412,10 @@ pub fn term_omission() -> Parser {
 }
 
 /// `Lean.Parser.Term.strictImplicitRightBracket`
-#[lean_obj::lean_export("Lean.Parser.Term.strictImplicitRightBracket")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.strictImplicitRightBracket",
+    module = "Lean.Parser.Term.Basic"
+)]
 pub fn term_strict_implicit_right_bracket() -> Parser {
     crate::parser::safe::entries::orelse(crate::parser::safe::entries::atomic(crate::grammar::extra::group(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("}")),
@@ -415,7 +424,7 @@ pub fn term_strict_implicit_right_bracket() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstLVal`
-#[lean_obj::lean_export("Lean.Parser.Term.structInstLVal")]
+#[lean_obj::lean_export("Lean.Parser.Term.structInstLVal", module = "Lean.Parser.Term.Basic")]
 pub fn term_struct_inst_l_val() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "structInstLVal"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -482,7 +491,7 @@ pub fn term_struct_inst_l_val() -> Parser {
     range = "147:23-148:25",
     selection = "147:27-147:40"
 )]
-#[lean_obj::lean_export("Lean.Parser.Term.syntheticHole")]
+#[lean_obj::lean_export("Lean.Parser.Term.syntheticHole", module = "Lean.Parser.Term.Basic")]
 pub fn term_synthetic_hole() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "syntheticHole"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -543,7 +552,7 @@ pub fn tactic_sep_by1_indent_semicolon(p: Parser) -> Parser {
 }
 
 /// `Lean.Parser.Tactic.tacticSeq1Indented`
-#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeq1Indented")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeq1Indented", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq1_indented() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(

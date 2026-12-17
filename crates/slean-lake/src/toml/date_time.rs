@@ -28,7 +28,7 @@ fn time_obj(h: Nat, m: Nat, s: Nat, fe: Nat, fm: Nat) -> Obj {
 }
 
 /// `Lake.Toml.Time.zero`: midnight.
-#[lean_obj::lean_export("Lake.Toml.Time.zero")]
+#[lean_obj::lean_export("Lake.Toml.Time.zero", module = "Lake.Toml.Data.DateTime")]
 pub fn time_zero() -> Obj {
     let z = || Nat::from_u64(0);
     time_obj(z(), z(), z(), z(), z())
@@ -203,32 +203,32 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.DateTime.instToString`: `⟨DateTime.toString⟩`.
-#[lean_obj::lean_export("Lake.Toml.DateTime.instToString")]
+#[lean_obj::lean_export("Lake.Toml.DateTime.instToString", module = "Lake.Toml.Data.DateTime")]
 pub fn date_time_inst_to_string() -> Obj {
     date_time_to_string_pap().into_obj()
 }
 
 /// `Lake.Toml.Time.instToString`: `⟨Time.toString⟩`.
-#[lean_obj::lean_export("Lake.Toml.Time.instToString")]
+#[lean_obj::lean_export("Lake.Toml.Time.instToString", module = "Lake.Toml.Data.DateTime")]
 pub fn time_inst_to_string() -> Obj {
     time_to_string_pap().into_obj()
 }
 
 /// `Lake.Toml.instCoeDateDateTime`: `⟨DateTime.localDate⟩`.
-#[lean_obj::lean_export("Lake.Toml.instCoeDateDateTime")]
+#[lean_obj::lean_export("Lake.Toml.instCoeDateDateTime", module = "Lake.Toml.Data.DateTime")]
 pub fn inst_coe_date_date_time() -> Obj {
     coe_date_pap().into_obj()
 }
 
 /// `Lake.Toml.instCoeTimeDateTime`: `⟨DateTime.localTime⟩`.
-#[lean_obj::lean_export("Lake.Toml.instCoeTimeDateTime")]
+#[lean_obj::lean_export("Lake.Toml.instCoeTimeDateTime", module = "Lake.Toml.Data.DateTime")]
 pub fn inst_coe_time_date_time() -> Obj {
     coe_time_pap().into_obj()
 }
 
 /// `Lake.Toml.instInhabitedTime.default` and `Lake.Toml.instInhabitedTime`: the derived
 /// `⟨0, 0, 0, 0, 0⟩`; also `Lake.Toml.Time.instOfNat` (`⟨Time.zero⟩`, the same time).
-#[lean_obj::lean_export("Lake.Toml.Time.instOfNat")]
+#[lean_obj::lean_export("Lake.Toml.Time.instOfNat", module = "Lake.Toml.Data.DateTime")]
 pub fn inst_inhabited_time() -> Obj {
     time_zero()
 }

@@ -1482,17 +1482,17 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodablePanelWidgetInstance_dec_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodablePanelWidgetInstance_enc_00___x40_Lean_Widget_UserWidget_3433604829____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure")] pub c_l_lean_server_instinhabitedrpcprocedure "Lean.Server.instInhabitedRpcProcedure" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure.default")] pub c_l_lean_server_instinhabitedrpcprocedure_default "Lean.Server.instInhabitedRpcProcedure.default" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure", module = "Lean.Server.Rpc.RequestHandling")] pub c_l_lean_server_instinhabitedrpcprocedure "Lean.Server.instInhabitedRpcProcedure" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.instInhabitedRpcProcedure.default", module = "Lean.Server.Rpc.RequestHandling")] pub c_l_lean_server_instinhabitedrpcprocedure_default "Lean.Server.instInhabitedRpcProcedure.default" = { c_l_lean_server_instinhabitedrpcprocedure_default_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_server_instinhabitedrpcprocedure_default_closed_0 "Lean.Server.instInhabitedRpcProcedure.default._closed_0" = {
         obj(p_l_lean_server_instinhabitedrpcprocedure_default_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableGetWidgetsResponse")] pub c_l_lean_widget_instrpcencodablegetwidgetsresponse "Lean.Widget.instRpcEncodableGetWidgetsResponse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableGetWidgetsResponse", module = "Lean.Widget.UserWidget")] pub c_l_lean_widget_instrpcencodablegetwidgetsresponse "Lean.Widget.instRpcEncodableGetWidgetsResponse" = {
         let v1824_x_1 = obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_dec_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_boxed_0());
         let v1824_x_2 = obj(p_l_lean_widget_instrpcencodablegetwidgetsresponse_enc_00_x40_lean_widget_userwidget_577854155_hygctx_hyg_1_0());
         ctor(0, [v1824_x_2.clone(), v1824_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodablePanelWidgetInstance")] pub c_l_lean_widget_instrpcencodablepanelwidgetinstance "Lean.Widget.instRpcEncodablePanelWidgetInstance" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodablePanelWidgetInstance", module = "Lean.Widget.UserWidget")] pub c_l_lean_widget_instrpcencodablepanelwidgetinstance "Lean.Widget.instRpcEncodablePanelWidgetInstance" = {
         let v1854_x_1 = obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_dec_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_boxed_0());
         let v1854_x_2 = obj(p_l_lean_widget_instrpcencodablepanelwidgetinstance_enc_00_x40_lean_widget_userwidget_3433604829_hygctx_hyg_1_0());
         ctor(0, [v1854_x_2.clone(), v1854_x_1.clone()], 0).finish()

@@ -59,9 +59,9 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("boolToProp")] pub c_l_booltoprop "boolToProp" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("boolToSort")] pub c_l_booltosort "boolToSort" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("coeFunNotation")] pub c_l_coefunnotation "coeFunNotation" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("boolToProp", module = "Init.Coe")] pub c_l_booltoprop "boolToProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("boolToSort", module = "Init.Coe")] pub c_l_booltosort "boolToSort" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("coeFunNotation", module = "Init.Coe")] pub c_l_coefunnotation "coeFunNotation" = {
         let v162_x_1 = c_l_coenotation_closed_8();
         let v161_x_1 = s("⇑");
         let v162_x_2 = ctor(5, [v161_x_1.clone()], 0).finish();
@@ -72,7 +72,7 @@ pub mod lean_consts {
         let v163_x_3 = f_l_lean_name_mkstr1(v159_x_1.clone());
         ctor(3, [v163_x_3.clone(), v163_x_2.clone(), v163_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("coeNotation")] pub c_l_coenotation "coeNotation" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("coeNotation", module = "Init.Coe")] pub c_l_coenotation "coeNotation" = {
         let v172_x_1 = c_l_coenotation_closed_8();
         let v169_x_1 = s("↑");
         let v172_x_2 = ctor(5, [v169_x_1.clone()], 0).finish();
@@ -90,7 +90,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v171_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("coeSortNotation")] pub c_l_coesortnotation "coeSortNotation" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("coeSortNotation", module = "Init.Coe")] pub c_l_coesortnotation "coeSortNotation" = {
         let v177_x_1 = c_l_coenotation_closed_8();
         let v176_x_1 = s("↥");
         let v177_x_2 = ctor(5, [v176_x_1.clone()], 0).finish();

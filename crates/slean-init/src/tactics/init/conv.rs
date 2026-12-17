@@ -24,8 +24,8 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_TACTIC_SIMPLEMMA: lean_obj::Obj = "l_Lean_Parser_Tactic_simpLemma";
         pub static G_L_LEAN_PARSER_TACTIC_SIMPSTAR: lean_obj::Obj = "l_Lean_Parser_Tactic_simpStar";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.conv")] pub c_l_lean_parser_category_conv "Lean.Parser.Category.conv" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.allGoals")] pub c_l_lean_parser_tactic_conv_allgoals "Lean.Parser.Tactic.Conv.allGoals" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.conv", module = "Init.Conv")] pub c_l_lean_parser_category_conv "Lean.Parser.Category.conv" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.allGoals", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_allgoals "Lean.Parser.Tactic.Conv.allGoals" = {
         let v2238_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2237_x_1 = 0u8;
         let v2237_x_2 = s("all_goals ");
@@ -41,7 +41,7 @@ pub mod lean_consts {
         let v2239_x_3 = f_l_lean_name_mkstr5(v2235_x_5.clone(), v2235_x_4.clone(), v2235_x_3.clone(), v2235_x_2.clone(), v2235_x_1.clone());
         ctor(3, [v2239_x_3.clone(), v2239_x_2.clone(), v2239_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.anyGoals")] pub c_l_lean_parser_tactic_conv_anygoals "Lean.Parser.Tactic.Conv.anyGoals" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.anyGoals", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_anygoals "Lean.Parser.Tactic.Conv.anyGoals" = {
         let v2244_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2243_x_1 = 0u8;
         let v2243_x_2 = s("any_goals ");
@@ -57,7 +57,7 @@ pub mod lean_consts {
         let v2245_x_3 = f_l_lean_name_mkstr5(v2241_x_5.clone(), v2241_x_4.clone(), v2241_x_3.clone(), v2241_x_2.clone(), v2241_x_1.clone());
         ctor(3, [v2245_x_3.clone(), v2245_x_2.clone(), v2245_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.arg")] pub c_l_lean_parser_tactic_conv_arg "Lean.Parser.Tactic.Conv.arg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.arg", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_arg "Lean.Parser.Tactic.Conv.arg" = {
         let v2250_x_1 = c_l_lean_parser_tactic_conv_argarg();
         let v2249_x_1 = 0u8;
         let v2249_x_2 = s("arg ");
@@ -73,7 +73,7 @@ pub mod lean_consts {
         let v2251_x_3 = f_l_lean_name_mkstr5(v2247_x_5.clone(), v2247_x_4.clone(), v2247_x_3.clone(), v2247_x_2.clone(), v2247_x_1.clone());
         ctor(3, [v2251_x_3.clone(), v2251_x_2.clone(), v2251_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.argArg")] pub c_l_lean_parser_tactic_conv_argarg "Lean.Parser.Tactic.Conv.argArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.argArg", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_argarg "Lean.Parser.Tactic.Conv.argArg" = {
         let v2254_x_1 = c_l_lean_parser_tactic_conv_occsindexed_closed_6();
         let v2261_x_1 = s("-");
         let v2262_x_1 = ctor(5, [v2261_x_1.clone()], 0).finish();
@@ -98,7 +98,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_argarg_closed_0 "Lean.Parser.Tactic.Conv.argArg._closed_0" = { s("argArg") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_argarg_closed_3 "Lean.Parser.Tactic.Conv.argArg._closed_3" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case")] pub c_l_lean_parser_tactic_conv_case "Lean.Parser.Tactic.Conv.case" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_case "Lean.Parser.Tactic.Conv.case" = {
         let v2272_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2271_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2270_x_1 = c_l_lean_parser_tactic_conv_case_closed_6();
@@ -129,7 +129,7 @@ pub mod lean_consts {
         let x_4 = G_L_LEAN_PARSER_TACTIC_CASEARG.get().clone();
         ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case'")] pub c_l_lean_parser_tactic_conv_case_x27 "Lean.Parser.Tactic.Conv.case'" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case'", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_case_x27 "Lean.Parser.Tactic.Conv.case'" = {
         let v2279_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2278_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2277_x_1 = c_l_lean_parser_tactic_conv_case_closed_6();
@@ -151,7 +151,7 @@ pub mod lean_consts {
         let v2280_x_3 = f_l_lean_name_mkstr5(v2274_x_5.clone(), v2274_x_4.clone(), v2274_x_3.clone(), v2274_x_2.clone(), v2274_x_1.clone());
         ctor(3, [v2280_x_3.clone(), v2280_x_2.clone(), v2280_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.cbv")] pub c_l_lean_parser_tactic_conv_cbv "Lean.Parser.Tactic.Conv.cbv" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.cbv", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_cbv "Lean.Parser.Tactic.Conv.cbv" = {
         let v2282_x_1 = 0u8;
         let v2282_x_2 = c_l_lean_parser_tactic_conv_cbv_closed_0();
         let v2283_x_1 = ctor(6, [v2282_x_2.clone()], 1).u8(0, v2282_x_1).finish();
@@ -165,7 +165,7 @@ pub mod lean_consts {
         ctor(3, [v2283_x_3.clone(), v2283_x_2.clone(), v2283_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_cbv_closed_0 "Lean.Parser.Tactic.Conv.cbv._closed_0" = { s("cbv") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.change")] pub c_l_lean_parser_tactic_conv_change "Lean.Parser.Tactic.Conv.change" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.change", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_change "Lean.Parser.Tactic.Conv.change" = {
         let v2289_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
         let v2287_x_1 = 0u8;
         let v2287_x_2 = s("change ");
@@ -187,7 +187,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_tactic_conv_change_closed_5();
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.clear")] pub c_l_lean_parser_tactic_conv_clear "Lean.Parser.Tactic.Conv.clear" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.clear", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_clear "Lean.Parser.Tactic.Conv.clear" = {
         let v2293_x_1 = nat(1024);
         let v2293_x_2 = c_l_lean_parser_tactic_conv_change_closed_5();
         let v2294_x_1 = ctor(7, [v2293_x_2.clone(), v2293_x_1.clone()], 0).finish();
@@ -211,7 +211,7 @@ pub mod lean_consts {
         ctor(3, [v2297_x_3.clone(), v2297_x_2.clone(), v2297_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_clear_closed_0 "Lean.Parser.Tactic.Conv.clear._closed_0" = { s("clear") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.congr")] pub c_l_lean_parser_tactic_conv_congr "Lean.Parser.Tactic.Conv.congr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.congr", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_congr "Lean.Parser.Tactic.Conv.congr" = {
         let v2299_x_1 = 0u8;
         let v2299_x_2 = c_l_lean_parser_tactic_conv_congr_closed_0();
         let v2300_x_1 = ctor(6, [v2299_x_2.clone()], 1).u8(0, v2299_x_1).finish();
@@ -225,7 +225,7 @@ pub mod lean_consts {
         ctor(3, [v2300_x_3.clone(), v2300_x_2.clone(), v2300_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_congr_closed_0 "Lean.Parser.Tactic.Conv.congr._closed_0" = { s("congr") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv")] pub c_l_lean_parser_tactic_conv_conv "Lean.Parser.Tactic.Conv.conv" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_conv "Lean.Parser.Tactic.Conv.conv" = {
         let v2306_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2305_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2315_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
@@ -263,7 +263,7 @@ pub mod lean_consts {
         let v2307_x_3 = f_l_lean_name_mkstr5(v2301_x_5.clone(), v2301_x_4.clone(), v2301_x_3.clone(), v2301_x_2.clone(), v2301_x_1.clone());
         ctor(3, [v2307_x_3.clone(), v2307_x_2.clone(), v2307_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv.quot")] pub c_l_lean_parser_tactic_conv_conv_quot "Lean.Parser.Tactic.Conv.conv.quot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv.quot", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_conv_quot "Lean.Parser.Tactic.Conv.conv.quot" = {
         let v2319_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_14();
         let v2319_x_2 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
         let v2319_x_3 = c_l_lean_parser_tactic_conv_conv_quot_closed_8();
@@ -297,7 +297,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_conv_quot_closed_3 "Lean.Parser.Tactic.Conv.conv.quot._closed_3" = { s("quot") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_conv_quot_closed_5 "Lean.Parser.Tactic.Conv.conv.quot._closed_5" = { s("conv") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_conv_quot_closed_8 "Lean.Parser.Tactic.Conv.conv.quot._closed_8" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv·_")] pub c_l_lean_parser_tactic_conv_conv_xb7 "Lean.Parser.Tactic.Conv.«conv·_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv·_", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_conv_xb7 "Lean.Parser.Tactic.Conv.«conv·_»" = {
         let v2333_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2332_x_1 = 0u8;
         let v2332_x_2 = s(". ");
@@ -314,7 +314,7 @@ pub mod lean_consts {
         let v2334_x_3 = f_l_lean_name_mkstr5(v2329_x_5.clone(), v2329_x_4.clone(), v2329_x_3.clone(), v2329_x_2.clone(), v2329_x_1.clone());
         ctor(3, [v2334_x_3.clone(), v2334_x_2.clone(), v2334_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convApply_")] pub c_l_lean_parser_tactic_conv_convapply "Lean.Parser.Tactic.Conv.convApply_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convApply_", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convapply "Lean.Parser.Tactic.Conv.convApply_" = {
         let v2339_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
         let v2338_x_1 = 0u8;
         let v2338_x_2 = s("apply ");
@@ -330,7 +330,7 @@ pub mod lean_consts {
         let v2340_x_3 = f_l_lean_name_mkstr5(v2336_x_5.clone(), v2336_x_4.clone(), v2336_x_3.clone(), v2336_x_2.clone(), v2336_x_1.clone());
         ctor(3, [v2340_x_3.clone(), v2340_x_2.clone(), v2340_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convArgs")] pub c_l_lean_parser_tactic_conv_convargs "Lean.Parser.Tactic.Conv.convArgs" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convArgs", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convargs "Lean.Parser.Tactic.Conv.convArgs" = {
         let v2344_x_1 = 0u8;
         let v2344_x_2 = s("args");
         let v2345_x_1 = ctor(6, [v2344_x_2.clone()], 1).u8(0, v2344_x_1).finish();
@@ -343,7 +343,7 @@ pub mod lean_consts {
         let v2345_x_3 = f_l_lean_name_mkstr5(v2342_x_5.clone(), v2342_x_4.clone(), v2342_x_3.clone(), v2342_x_2.clone(), v2342_x_1.clone());
         ctor(3, [v2345_x_3.clone(), v2345_x_2.clone(), v2345_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convConvSeq")] pub c_l_lean_parser_tactic_conv_convconvseq "Lean.Parser.Tactic.Conv.convConvSeq" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convConvSeq", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convconvseq "Lean.Parser.Tactic.Conv.convConvSeq" = {
         let v2349_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2348_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2348_x_2 = c_l_lean_parser_tactic_conv_convconvseq_closed_2();
@@ -365,7 +365,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_tactic_conv_conv_quot_closed_5();
         ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convDone")] pub c_l_lean_parser_tactic_conv_convdone "Lean.Parser.Tactic.Conv.convDone" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convDone", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convdone "Lean.Parser.Tactic.Conv.convDone" = {
         let v2354_x_1 = 0u8;
         let v2354_x_2 = s("done");
         let v2355_x_1 = ctor(6, [v2354_x_2.clone()], 1).u8(0, v2354_x_1).finish();
@@ -378,7 +378,7 @@ pub mod lean_consts {
         let v2355_x_3 = f_l_lean_name_mkstr5(v2352_x_5.clone(), v2352_x_4.clone(), v2352_x_3.clone(), v2352_x_2.clone(), v2352_x_1.clone());
         ctor(3, [v2355_x_3.clone(), v2355_x_2.clone(), v2355_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convErw__")] pub c_l_lean_parser_tactic_conv_converw "Lean.Parser.Tactic.Conv.convErw__" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convErw__", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_converw "Lean.Parser.Tactic.Conv.convErw__" = {
         let v2361_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
         let v2360_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
         let v2359_x_1 = 0u8;
@@ -397,7 +397,7 @@ pub mod lean_consts {
         let v2362_x_3 = f_l_lean_name_mkstr5(v2357_x_5.clone(), v2357_x_4.clone(), v2357_x_3.clone(), v2357_x_2.clone(), v2357_x_1.clone());
         ctor(3, [v2362_x_3.clone(), v2362_x_2.clone(), v2362_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convIntro___")] pub c_l_lean_parser_tactic_conv_convintro "Lean.Parser.Tactic.Conv.convIntro___" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convIntro___", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convintro "Lean.Parser.Tactic.Conv.convIntro___" = {
         let v2367_x_1 = c_l_lean_parser_tactic_conv_ext_closed_10();
         let v2366_x_1 = 0u8;
         let v2366_x_2 = s("intro");
@@ -413,7 +413,7 @@ pub mod lean_consts {
         let v2368_x_3 = f_l_lean_name_mkstr5(v2364_x_5.clone(), v2364_x_4.clone(), v2364_x_3.clone(), v2364_x_2.clone(), v2364_x_1.clone());
         ctor(3, [v2368_x_3.clone(), v2368_x_2.clone(), v2368_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convLeft")] pub c_l_lean_parser_tactic_conv_convleft "Lean.Parser.Tactic.Conv.convLeft" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convLeft", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convleft "Lean.Parser.Tactic.Conv.convLeft" = {
         let v2372_x_1 = 0u8;
         let v2372_x_2 = s("left");
         let v2373_x_1 = ctor(6, [v2372_x_2.clone()], 1).u8(0, v2372_x_1).finish();
@@ -426,7 +426,7 @@ pub mod lean_consts {
         let v2373_x_3 = f_l_lean_name_mkstr5(v2370_x_5.clone(), v2370_x_4.clone(), v2370_x_3.clone(), v2370_x_2.clone(), v2370_x_1.clone());
         ctor(3, [v2373_x_3.clone(), v2373_x_2.clone(), v2373_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convNext__=>_")] pub c_l_lean_parser_tactic_conv_convnext_x3d_x3e "Lean.Parser.Tactic.Conv.«convNext__=>_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convNext__=>_", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convnext_x3d_x3e "Lean.Parser.Tactic.Conv.«convNext__=>_»" = {
         let v2382_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2381_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2378_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -453,7 +453,7 @@ pub mod lean_consts {
         let v2383_x_3 = f_l_lean_name_mkstr5(v2375_x_5.clone(), v2375_x_4.clone(), v2375_x_3.clone(), v2375_x_2.clone(), v2375_x_1.clone());
         ctor(3, [v2383_x_3.clone(), v2383_x_2.clone(), v2383_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRepeat_")] pub c_l_lean_parser_tactic_conv_convrepeat "Lean.Parser.Tactic.Conv.convRepeat_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRepeat_", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convrepeat "Lean.Parser.Tactic.Conv.convRepeat_" = {
         let v2388_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2387_x_1 = 0u8;
         let v2387_x_2 = s("repeat ");
@@ -469,7 +469,7 @@ pub mod lean_consts {
         let v2389_x_3 = f_l_lean_name_mkstr5(v2385_x_5.clone(), v2385_x_4.clone(), v2385_x_3.clone(), v2385_x_2.clone(), v2385_x_1.clone());
         ctor(3, [v2389_x_3.clone(), v2389_x_2.clone(), v2389_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRfl")] pub c_l_lean_parser_tactic_conv_convrfl "Lean.Parser.Tactic.Conv.convRfl" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRfl", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convrfl "Lean.Parser.Tactic.Conv.convRfl" = {
         let v2393_x_1 = 0u8;
         let v2393_x_2 = s("rfl");
         let v2394_x_1 = ctor(6, [v2393_x_2.clone()], 1).u8(0, v2393_x_1).finish();
@@ -482,7 +482,7 @@ pub mod lean_consts {
         let v2394_x_3 = f_l_lean_name_mkstr5(v2391_x_5.clone(), v2391_x_4.clone(), v2391_x_3.clone(), v2391_x_2.clone(), v2391_x_1.clone());
         ctor(3, [v2394_x_3.clone(), v2394_x_2.clone(), v2394_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRight")] pub c_l_lean_parser_tactic_conv_convright "Lean.Parser.Tactic.Conv.convRight" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRight", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convright "Lean.Parser.Tactic.Conv.convRight" = {
         let v2398_x_1 = 0u8;
         let v2398_x_2 = s("right");
         let v2399_x_1 = ctor(6, [v2398_x_2.clone()], 1).u8(0, v2398_x_1).finish();
@@ -495,7 +495,7 @@ pub mod lean_consts {
         let v2399_x_3 = f_l_lean_name_mkstr5(v2396_x_5.clone(), v2396_x_4.clone(), v2396_x_3.clone(), v2396_x_2.clone(), v2396_x_1.clone());
         ctor(3, [v2399_x_3.clone(), v2399_x_2.clone(), v2399_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRw__")] pub c_l_lean_parser_tactic_conv_convrw "Lean.Parser.Tactic.Conv.convRw__" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRw__", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convrw "Lean.Parser.Tactic.Conv.convRw__" = {
         let v2405_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
         let v2404_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
         let v2403_x_1 = 0u8;
@@ -514,7 +514,7 @@ pub mod lean_consts {
         let v2406_x_3 = f_l_lean_name_mkstr5(v2401_x_5.clone(), v2401_x_4.clone(), v2401_x_3.clone(), v2401_x_2.clone(), v2401_x_1.clone());
         ctor(3, [v2406_x_3.clone(), v2406_x_2.clone(), v2406_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq")] pub c_l_lean_parser_tactic_conv_convseq "Lean.Parser.Tactic.Conv.convSeq" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convseq "Lean.Parser.Tactic.Conv.convSeq" = {
         let v2414_x_1 = c_l_lean_parser_tactic_conv_convseq1indented();
         let v2414_x_2 = c_l_lean_parser_tactic_conv_convseqbracketed();
         let v2414_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_3();
@@ -528,7 +528,7 @@ pub mod lean_consts {
         let v2415_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_0();
         ctor(9, [v2415_x_3.clone(), v2415_x_2.clone(), v2415_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq1Indented")] pub c_l_lean_parser_tactic_conv_convseq1indented "Lean.Parser.Tactic.Conv.convSeq1Indented" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq1Indented", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convseq1indented "Lean.Parser.Tactic.Conv.convSeq1Indented" = {
         let v2410_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
         let v2409_x_1 = s("sepBy1IndentSemicolon");
         let v2410_x_2 = f_l_lean_name_mkstr1(v2409_x_1.clone());
@@ -547,7 +547,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_convseq1indented_closed_2 "Lean.Parser.Tactic.Conv.convSeq1Indented._closed_2" = { s("Conv") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_convseq_closed_0 "Lean.Parser.Tactic.Conv.convSeq._closed_0" = { s("convSeq") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_convseq_closed_3 "Lean.Parser.Tactic.Conv.convSeq._closed_3" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeqBracketed")] pub c_l_lean_parser_tactic_conv_convseqbracketed "Lean.Parser.Tactic.Conv.convSeqBracketed" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeqBracketed", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convseqbracketed "Lean.Parser.Tactic.Conv.convSeqBracketed" = {
         let v2419_x_1 = s("}");
         let v2420_x_1 = ctor(5, [v2419_x_1.clone()], 0).finish();
         let v2427_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
@@ -573,7 +573,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_convseqbracketed_closed_0 "Lean.Parser.Tactic.Conv.convSeqBracketed._closed_0" = { s("convSeqBracketed") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_convseqbracketed_closed_5 "Lean.Parser.Tactic.Conv.convSeqBracketed._closed_5" = { let x_1 = s("withoutPosition"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTactic")] pub c_l_lean_parser_tactic_conv_convtactic "Lean.Parser.Tactic.Conv.convTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTactic", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convtactic "Lean.Parser.Tactic.Conv.convTactic" = {
         let v2434_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2433_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2432_x_1 = 0u8;
@@ -592,7 +592,7 @@ pub mod lean_consts {
         let v2435_x_3 = f_l_lean_name_mkstr5(v2430_x_5.clone(), v2430_x_4.clone(), v2430_x_3.clone(), v2430_x_2.clone(), v2430_x_1.clone());
         ctor(3, [v2435_x_3.clone(), v2435_x_2.clone(), v2435_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTrace_state")] pub c_l_lean_parser_tactic_conv_convtrace_state "Lean.Parser.Tactic.Conv.convTrace_state" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTrace_state", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convtrace_state "Lean.Parser.Tactic.Conv.convTrace_state" = {
         let v2439_x_1 = 0u8;
         let v2439_x_2 = s("trace_state");
         let v2440_x_1 = ctor(6, [v2439_x_2.clone()], 1).u8(0, v2439_x_1).finish();
@@ -605,7 +605,7 @@ pub mod lean_consts {
         let v2440_x_3 = f_l_lean_name_mkstr5(v2437_x_5.clone(), v2437_x_4.clone(), v2437_x_3.clone(), v2437_x_2.clone(), v2437_x_1.clone());
         ctor(3, [v2440_x_3.clone(), v2440_x_2.clone(), v2440_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTry_")] pub c_l_lean_parser_tactic_conv_convtry "Lean.Parser.Tactic.Conv.convTry_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTry_", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_convtry "Lean.Parser.Tactic.Conv.convTry_" = {
         let v2445_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2444_x_1 = 0u8;
         let v2444_x_2 = s("try ");
@@ -621,7 +621,7 @@ pub mod lean_consts {
         let v2446_x_3 = f_l_lean_name_mkstr5(v2442_x_5.clone(), v2442_x_4.clone(), v2442_x_3.clone(), v2442_x_2.clone(), v2442_x_1.clone());
         ctor(3, [v2446_x_3.clone(), v2446_x_2.clone(), v2446_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.delta")] pub c_l_lean_parser_tactic_conv_delta "Lean.Parser.Tactic.Conv.delta" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.delta", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_delta "Lean.Parser.Tactic.Conv.delta" = {
         let v2452_x_1 = c_l_lean_parser_tactic_conv_delta_closed_7();
         let v2448_x_1 = 0u8;
         let v2448_x_2 = c_l_lean_parser_tactic_conv_delta_closed_0();
@@ -651,7 +651,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_tactic_conv_occsindexed_closed_3();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimp")] pub c_l_lean_parser_tactic_conv_dsimp "Lean.Parser.Tactic.Conv.dsimp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimp", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_dsimp "Lean.Parser.Tactic.Conv.dsimp" = {
         let v2465_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
         let v2462_x_1 = 0u8;
         let v2462_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -691,7 +691,7 @@ pub mod lean_consts {
         ctor(3, [v2457_x_3.clone(), v2457_x_2.clone(), v2457_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_dsimp_closed_0 "Lean.Parser.Tactic.Conv.dsimp._closed_0" = { s("dsimp") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimpTrace")] pub c_l_lean_parser_tactic_conv_dsimptrace "Lean.Parser.Tactic.Conv.dsimpTrace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimpTrace", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_dsimptrace "Lean.Parser.Tactic.Conv.dsimpTrace" = {
         let v2472_x_1 = G_L_LEAN_PARSER_TACTIC_DSIMPARGS.get().clone();
         let v2472_x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
         let v2473_x_1 = ctor(1, [v2472_x_2.clone(), v2472_x_1.clone()], 0).finish();
@@ -715,7 +715,7 @@ pub mod lean_consts {
         let v2474_x_3 = f_l_lean_name_mkstr5(v2467_x_5.clone(), v2467_x_4.clone(), v2467_x_3.clone(), v2467_x_2.clone(), v2467_x_1.clone());
         ctor(3, [v2474_x_3.clone(), v2474_x_2.clone(), v2474_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enter")] pub c_l_lean_parser_tactic_conv_enter "Lean.Parser.Tactic.Conv.enter" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enter", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_enter "Lean.Parser.Tactic.Conv.enter" = {
         let v2481_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
         let v2478_x_1 = 0u8;
         let v2478_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -744,7 +744,7 @@ pub mod lean_consts {
         ctor(3, [v2482_x_3.clone(), v2482_x_2.clone(), v2482_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_enter_closed_0 "Lean.Parser.Tactic.Conv.enter._closed_0" = { s("enter") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterArg")] pub c_l_lean_parser_tactic_conv_enterarg "Lean.Parser.Tactic.Conv.enterArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterArg", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_enterarg "Lean.Parser.Tactic.Conv.enterArg" = {
         let v2484_x_1 = c_l_lean_parser_tactic_conv_enterpattern();
         let v2484_x_2 = c_l_lean_parser_tactic_conv_argarg();
         let v2484_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_3();
@@ -762,7 +762,7 @@ pub mod lean_consts {
         ctor(9, [v2486_x_3.clone(), v2486_x_2.clone(), v2486_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_enterarg_closed_0 "Lean.Parser.Tactic.Conv.enterArg._closed_0" = { s("enterArg") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterPattern")] pub c_l_lean_parser_tactic_conv_enterpattern "Lean.Parser.Tactic.Conv.enterPattern" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterPattern", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_enterpattern "Lean.Parser.Tactic.Conv.enterPattern" = {
         let v2491_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
         let v2490_x_1 = c_l_lean_parser_tactic_conv_pattern_closed_4();
         let v2489_x_1 = s("in ");
@@ -781,7 +781,7 @@ pub mod lean_consts {
         ctor(9, [v2492_x_3.clone(), v2492_x_2.clone(), v2492_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_enterpattern_closed_0 "Lean.Parser.Tactic.Conv.enterPattern._closed_0" = { s("enterPattern") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.ext")] pub c_l_lean_parser_tactic_conv_ext "Lean.Parser.Tactic.Conv.ext" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.ext", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_ext "Lean.Parser.Tactic.Conv.ext" = {
         let v2494_x_1 = c_l_lean_parser_tactic_conv_ext_closed_10();
         let v2496_x_1 = 0u8;
         let v2496_x_2 = c_l_lean_parser_tactic_conv_ext_closed_0();
@@ -815,7 +815,7 @@ pub mod lean_consts {
         let x_3 = c_l_lean_parser_tactic_conv_conv_quot_closed_8();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.extractLets")] pub c_l_lean_parser_tactic_conv_extractlets "Lean.Parser.Tactic.Conv.extractLets" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.extractLets", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_extractlets "Lean.Parser.Tactic.Conv.extractLets" = {
         let v2509_x_1 = s("hole");
         let v2510_x_1 = f_l_lean_name_mkstr1(v2509_x_1.clone());
         let v2511_x_1 = ctor(0, [v2510_x_1.clone()], 0).finish();
@@ -844,7 +844,7 @@ pub mod lean_consts {
         let v2505_x_3 = f_l_lean_name_mkstr5(v2503_x_5.clone(), v2503_x_4.clone(), v2503_x_3.clone(), v2503_x_2.clone(), v2503_x_1.clone());
         ctor(3, [v2505_x_3.clone(), v2505_x_2.clone(), v2505_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.failIfSuccess")] pub c_l_lean_parser_tactic_conv_failifsuccess "Lean.Parser.Tactic.Conv.failIfSuccess" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.failIfSuccess", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_failifsuccess "Lean.Parser.Tactic.Conv.failIfSuccess" = {
         let v2518_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2517_x_1 = 0u8;
         let v2517_x_2 = s("fail_if_success ");
@@ -860,7 +860,7 @@ pub mod lean_consts {
         let v2519_x_3 = f_l_lean_name_mkstr5(v2515_x_5.clone(), v2515_x_4.clone(), v2515_x_3.clone(), v2515_x_2.clone(), v2515_x_1.clone());
         ctor(3, [v2519_x_3.clone(), v2519_x_2.clone(), v2519_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.first")] pub c_l_lean_parser_tactic_conv_first "Lean.Parser.Tactic.Conv.first" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.first", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_first "Lean.Parser.Tactic.Conv.first" = {
         let v2534_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2531_x_1 = s("| ");
         let v2533_x_1 = ctor(5, [v2531_x_1.clone()], 0).finish();
@@ -901,7 +901,7 @@ pub mod lean_consts {
         let v2539_x_3 = f_l_lean_name_mkstr5(v2521_x_5.clone(), v2521_x_4.clone(), v2521_x_3.clone(), v2521_x_2.clone(), v2521_x_1.clone());
         ctor(3, [v2539_x_3.clone(), v2539_x_2.clone(), v2539_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.focus")] pub c_l_lean_parser_tactic_conv_focus "Lean.Parser.Tactic.Conv.focus" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.focus", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_focus "Lean.Parser.Tactic.Conv.focus" = {
         let v2551_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2550_x_1 = 0u8;
         let v2550_x_2 = s("focus ");
@@ -917,7 +917,7 @@ pub mod lean_consts {
         let v2552_x_3 = f_l_lean_name_mkstr5(v2548_x_5.clone(), v2548_x_4.clone(), v2548_x_3.clone(), v2548_x_2.clone(), v2548_x_1.clone());
         ctor(3, [v2552_x_3.clone(), v2552_x_2.clone(), v2552_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.fun")] pub c_l_lean_parser_tactic_conv_fun "Lean.Parser.Tactic.Conv.fun" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.fun", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_fun "Lean.Parser.Tactic.Conv.fun" = {
         let v2554_x_1 = 0u8;
         let v2554_x_2 = c_l_lean_parser_tactic_conv_fun_closed_0();
         let v2555_x_1 = ctor(6, [v2554_x_2.clone()], 1).u8(0, v2554_x_1).finish();
@@ -931,7 +931,7 @@ pub mod lean_consts {
         ctor(3, [v2555_x_3.clone(), v2555_x_2.clone(), v2555_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_fun_closed_0 "Lean.Parser.Tactic.Conv.fun._closed_0" = { s("fun") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.letToHave")] pub c_l_lean_parser_tactic_conv_lettohave "Lean.Parser.Tactic.Conv.letToHave" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.letToHave", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_lettohave "Lean.Parser.Tactic.Conv.letToHave" = {
         let v2559_x_1 = 0u8;
         let v2559_x_2 = s("let_to_have");
         let v2560_x_1 = ctor(6, [v2559_x_2.clone()], 1).u8(0, v2559_x_1).finish();
@@ -944,7 +944,7 @@ pub mod lean_consts {
         let v2560_x_3 = f_l_lean_name_mkstr5(v2557_x_5.clone(), v2557_x_4.clone(), v2557_x_3.clone(), v2557_x_2.clone(), v2557_x_1.clone());
         ctor(3, [v2560_x_3.clone(), v2560_x_2.clone(), v2560_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.lhs")] pub c_l_lean_parser_tactic_conv_lhs "Lean.Parser.Tactic.Conv.lhs" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.lhs", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_lhs "Lean.Parser.Tactic.Conv.lhs" = {
         let v2562_x_1 = 0u8;
         let v2562_x_2 = c_l_lean_parser_tactic_conv_lhs_closed_0();
         let v2563_x_1 = ctor(6, [v2562_x_2.clone()], 1).u8(0, v2562_x_1).finish();
@@ -958,7 +958,7 @@ pub mod lean_consts {
         ctor(3, [v2563_x_3.clone(), v2563_x_2.clone(), v2563_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_lhs_closed_0 "Lean.Parser.Tactic.Conv.lhs._closed_0" = { s("lhs") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.liftLets")] pub c_l_lean_parser_tactic_conv_liftlets "Lean.Parser.Tactic.Conv.liftLets" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.liftLets", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_liftlets "Lean.Parser.Tactic.Conv.liftLets" = {
         let v2568_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
         let v2567_x_1 = 0u8;
         let v2567_x_2 = s("lift_lets ");
@@ -974,7 +974,7 @@ pub mod lean_consts {
         let v2569_x_3 = f_l_lean_name_mkstr5(v2565_x_5.clone(), v2565_x_4.clone(), v2565_x_3.clone(), v2565_x_2.clone(), v2565_x_1.clone());
         ctor(3, [v2569_x_3.clone(), v2569_x_2.clone(), v2569_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedConv")] pub c_l_lean_parser_tactic_conv_nestedconv "Lean.Parser.Tactic.Conv.nestedConv" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedConv", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_nestedconv "Lean.Parser.Tactic.Conv.nestedConv" = {
         let v2572_x_1 = c_l_lean_parser_tactic_conv_convseqbracketed();
         let v2572_x_2 = nat(1022);
         let v2571_x_1 = s("nestedConv");
@@ -985,7 +985,7 @@ pub mod lean_consts {
         let v2572_x_3 = f_l_lean_name_mkstr5(v2571_x_5.clone(), v2571_x_4.clone(), v2571_x_3.clone(), v2571_x_2.clone(), v2571_x_1.clone());
         ctor(3, [v2572_x_3.clone(), v2572_x_2.clone(), v2572_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTactic")] pub c_l_lean_parser_tactic_conv_nestedtactic "Lean.Parser.Tactic.Conv.nestedTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTactic", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_nestedtactic "Lean.Parser.Tactic.Conv.nestedTactic" = {
         let v2578_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_9();
         let v2577_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2576_x_1 = 0u8;
@@ -1004,7 +1004,7 @@ pub mod lean_consts {
         let v2579_x_3 = f_l_lean_name_mkstr5(v2574_x_5.clone(), v2574_x_4.clone(), v2574_x_3.clone(), v2574_x_2.clone(), v2574_x_1.clone());
         ctor(3, [v2579_x_3.clone(), v2579_x_2.clone(), v2579_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTacticCore")] pub c_l_lean_parser_tactic_conv_nestedtacticcore "Lean.Parser.Tactic.Conv.nestedTacticCore" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTacticCore", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_nestedtacticcore "Lean.Parser.Tactic.Conv.nestedTacticCore" = {
         let v2582_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_9();
         let v2587_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
         let v2585_x_1 = 0u8;
@@ -1029,7 +1029,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v2589_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.normCast")] pub c_l_lean_parser_tactic_conv_normcast "Lean.Parser.Tactic.Conv.normCast" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.normCast", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_normcast "Lean.Parser.Tactic.Conv.normCast" = {
         let v2593_x_1 = 0u8;
         let v2593_x_2 = s("norm_cast");
         let v2594_x_1 = ctor(6, [v2593_x_2.clone()], 1).u8(0, v2593_x_1).finish();
@@ -1042,7 +1042,7 @@ pub mod lean_consts {
         let v2594_x_3 = f_l_lean_name_mkstr5(v2591_x_5.clone(), v2591_x_4.clone(), v2591_x_3.clone(), v2591_x_2.clone(), v2591_x_1.clone());
         ctor(3, [v2594_x_3.clone(), v2594_x_2.clone(), v2594_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occs")] pub c_l_lean_parser_tactic_conv_occs "Lean.Parser.Tactic.Conv.occs" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occs", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_occs "Lean.Parser.Tactic.Conv.occs" = {
         let v2601_x_1 = s(") ");
         let v2602_x_1 = ctor(5, [v2601_x_1.clone()], 0).finish();
         let v2598_x_1 = c_l_lean_parser_tactic_conv_occsindexed();
@@ -1078,7 +1078,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_occs_closed_0 "Lean.Parser.Tactic.Conv.occs._closed_0" = { s("occs") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_occs_closed_4 "Lean.Parser.Tactic.Conv.occs._closed_4" = { s("(") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsIndexed")] pub c_l_lean_parser_tactic_conv_occsindexed "Lean.Parser.Tactic.Conv.occsIndexed" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsIndexed", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_occsindexed "Lean.Parser.Tactic.Conv.occsIndexed" = {
         let v2615_x_1 = c_l_lean_parser_tactic_conv_occsindexed_closed_6();
         let v2615_x_2 = c_l_lean_parser_tactic_conv_occsindexed_closed_3();
         let v2616_x_1 = ctor(1, [v2615_x_2.clone(), v2615_x_1.clone()], 0).finish();
@@ -1098,7 +1098,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v2614_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsWildcard")] pub c_l_lean_parser_tactic_conv_occswildcard "Lean.Parser.Tactic.Conv.occsWildcard" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsWildcard", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_occswildcard "Lean.Parser.Tactic.Conv.occsWildcard" = {
         let v2619_x_1 = s("*");
         let v2620_x_1 = ctor(5, [v2619_x_1.clone()], 0).finish();
         let v2617_x_1 = c_l_lean_parser_tactic_conv_occswildcard_closed_0();
@@ -1111,7 +1111,7 @@ pub mod lean_consts {
         ctor(9, [v2620_x_3.clone(), v2620_x_2.clone(), v2620_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_occswildcard_closed_0 "Lean.Parser.Tactic.Conv.occsWildcard._closed_0" = { s("occsWildcard") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.paren")] pub c_l_lean_parser_tactic_conv_paren "Lean.Parser.Tactic.Conv.paren" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.paren", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_paren "Lean.Parser.Tactic.Conv.paren" = {
         let v2626_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_14();
         let v2624_x_1 = c_l_lean_parser_tactic_conv_convseq();
         let v2624_x_2 = c_l_lean_parser_tactic_conv_convseqbracketed_closed_5();
@@ -1132,7 +1132,7 @@ pub mod lean_consts {
         let v2627_x_3 = f_l_lean_name_mkstr5(v2622_x_5.clone(), v2622_x_4.clone(), v2622_x_3.clone(), v2622_x_2.clone(), v2622_x_1.clone());
         ctor(3, [v2627_x_3.clone(), v2627_x_2.clone(), v2627_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.pattern")] pub c_l_lean_parser_tactic_conv_pattern "Lean.Parser.Tactic.Conv.pattern" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.pattern", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_pattern "Lean.Parser.Tactic.Conv.pattern" = {
         let v2633_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
         let v2632_x_1 = c_l_lean_parser_tactic_conv_pattern_closed_4();
         let v2631_x_1 = 0u8;
@@ -1156,7 +1156,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.reduce")] pub c_l_lean_parser_tactic_conv_reduce "Lean.Parser.Tactic.Conv.reduce" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.reduce", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_reduce "Lean.Parser.Tactic.Conv.reduce" = {
         let v2636_x_1 = 0u8;
         let v2636_x_2 = c_l_lean_parser_tactic_conv_reduce_closed_0();
         let v2637_x_1 = ctor(6, [v2636_x_2.clone()], 1).u8(0, v2636_x_1).finish();
@@ -1170,7 +1170,7 @@ pub mod lean_consts {
         ctor(3, [v2637_x_3.clone(), v2637_x_2.clone(), v2637_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_reduce_closed_0 "Lean.Parser.Tactic.Conv.reduce._closed_0" = { s("reduce") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rewrite")] pub c_l_lean_parser_tactic_conv_rewrite "Lean.Parser.Tactic.Conv.rewrite" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rewrite", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_rewrite "Lean.Parser.Tactic.Conv.rewrite" = {
         let v2641_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
         let v2640_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
         let v2639_x_1 = 0u8;
@@ -1190,7 +1190,7 @@ pub mod lean_consts {
         ctor(3, [v2642_x_3.clone(), v2642_x_2.clone(), v2642_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_rewrite_closed_0 "Lean.Parser.Tactic.Conv.rewrite._closed_0" = { s("rewrite") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rhs")] pub c_l_lean_parser_tactic_conv_rhs "Lean.Parser.Tactic.Conv.rhs" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rhs", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_rhs "Lean.Parser.Tactic.Conv.rhs" = {
         let v2644_x_1 = 0u8;
         let v2644_x_2 = c_l_lean_parser_tactic_conv_rhs_closed_0();
         let v2645_x_1 = ctor(6, [v2644_x_2.clone()], 1).u8(0, v2644_x_1).finish();
@@ -1204,7 +1204,7 @@ pub mod lean_consts {
         ctor(3, [v2645_x_3.clone(), v2645_x_2.clone(), v2645_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_rhs_closed_0 "Lean.Parser.Tactic.Conv.rhs._closed_0" = { s("rhs") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simp")] pub c_l_lean_parser_tactic_conv_simp "Lean.Parser.Tactic.Conv.simp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simp", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_simp "Lean.Parser.Tactic.Conv.simp" = {
         let v2655_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
         let v2650_x_1 = 0u8;
         let v2650_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -1269,7 +1269,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpMatch")] pub c_l_lean_parser_tactic_conv_simpmatch "Lean.Parser.Tactic.Conv.simpMatch" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpMatch", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_simpmatch "Lean.Parser.Tactic.Conv.simpMatch" = {
         let v2667_x_1 = 0u8;
         let v2667_x_2 = s("simp_match");
         let v2668_x_1 = ctor(6, [v2667_x_2.clone()], 1).u8(0, v2667_x_1).finish();
@@ -1282,7 +1282,7 @@ pub mod lean_consts {
         let v2668_x_3 = f_l_lean_name_mkstr5(v2665_x_5.clone(), v2665_x_4.clone(), v2665_x_3.clone(), v2665_x_2.clone(), v2665_x_1.clone());
         ctor(3, [v2668_x_3.clone(), v2668_x_2.clone(), v2668_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpTrace")] pub c_l_lean_parser_tactic_conv_simptrace "Lean.Parser.Tactic.Conv.simpTrace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpTrace", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_simptrace "Lean.Parser.Tactic.Conv.simpTrace" = {
         let v2676_x_1 = G_L_LEAN_PARSER_TACTIC_SIMPARGS.get().clone();
         let v2676_x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
         let v2677_x_1 = ctor(1, [v2676_x_2.clone(), v2676_x_1.clone()], 0).finish();
@@ -1309,7 +1309,7 @@ pub mod lean_consts {
         let v2678_x_3 = f_l_lean_name_mkstr5(v2670_x_5.clone(), v2670_x_4.clone(), v2670_x_3.clone(), v2670_x_2.clone(), v2670_x_1.clone());
         ctor(3, [v2678_x_3.clone(), v2678_x_2.clone(), v2678_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.skip")] pub c_l_lean_parser_tactic_conv_skip "Lean.Parser.Tactic.Conv.skip" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.skip", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_skip "Lean.Parser.Tactic.Conv.skip" = {
         let v2680_x_1 = 0u8;
         let v2680_x_2 = c_l_lean_parser_tactic_conv_skip_closed_0();
         let v2681_x_1 = ctor(6, [v2680_x_2.clone()], 1).u8(0, v2680_x_1).finish();
@@ -1323,7 +1323,7 @@ pub mod lean_consts {
         ctor(3, [v2681_x_3.clone(), v2681_x_2.clone(), v2681_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_skip_closed_0 "Lean.Parser.Tactic.Conv.skip._closed_0" = { s("skip") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.unfold")] pub c_l_lean_parser_tactic_conv_unfold "Lean.Parser.Tactic.Conv.unfold" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.unfold", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_unfold "Lean.Parser.Tactic.Conv.unfold" = {
         let v2684_x_1 = c_l_lean_parser_tactic_conv_delta_closed_7();
         let v2683_x_1 = 0u8;
         let v2683_x_2 = c_l_lean_parser_tactic_conv_unfold_closed_0();
@@ -1340,7 +1340,7 @@ pub mod lean_consts {
         ctor(3, [v2685_x_3.clone(), v2685_x_2.clone(), v2685_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_unfold_closed_0 "Lean.Parser.Tactic.Conv.unfold._closed_0" = { s("unfold") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.whnf")] pub c_l_lean_parser_tactic_conv_whnf "Lean.Parser.Tactic.Conv.whnf" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.whnf", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_whnf "Lean.Parser.Tactic.Conv.whnf" = {
         let v2687_x_1 = 0u8;
         let v2687_x_2 = c_l_lean_parser_tactic_conv_whnf_closed_0();
         let v2688_x_1 = ctor(6, [v2687_x_2.clone()], 1).u8(0, v2687_x_1).finish();
@@ -1354,7 +1354,7 @@ pub mod lean_consts {
         ctor(3, [v2688_x_3.clone(), v2688_x_2.clone(), v2688_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_conv_whnf_closed_0 "Lean.Parser.Tactic.Conv.whnf._closed_0" = { s("whnf") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.withAnnotateState")] pub c_l_lean_parser_tactic_conv_withannotatestate "Lean.Parser.Tactic.Conv.withAnnotateState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.withAnnotateState", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_withannotatestate "Lean.Parser.Tactic.Conv.withAnnotateState" = {
         let v2692_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
         let v2691_x_1 = c_l_lean_parser_tactic_conv_withannotatestate_closed_10();
         let v2698_x_1 = nat(0);
@@ -1384,7 +1384,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v2701_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.zeta")] pub c_l_lean_parser_tactic_conv_zeta "Lean.Parser.Tactic.Conv.zeta" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.zeta", module = "Init.Conv")] pub c_l_lean_parser_tactic_conv_zeta "Lean.Parser.Tactic.Conv.zeta" = {
         let v2703_x_1 = 0u8;
         let v2703_x_2 = c_l_lean_parser_tactic_conv_zeta_closed_0();
         let v2704_x_1 = ctor(6, [v2703_x_2.clone()], 1).u8(0, v2703_x_1).finish();

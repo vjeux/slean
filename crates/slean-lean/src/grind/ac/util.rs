@@ -598,7 +598,10 @@ static NOT_ASSOC_SET: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(
 
 /// `notAssoc` (private): `Std.HashSet.ofList [``Eq, ``And, ``Or, ``Iff, ``getElem, ``OfNat.ofNat,
 /// ``ite, ``dite, ``cond, ``LT.lt, ``LE.le]`, built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.notAssoc")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.notAssoc",
+    module = "Lean.Meta.Tactic.Grind.AC.Util"
+)]
 pub fn not_assoc_set() -> NameHashSet {
     NOT_ASSOC_SET.get().clone()
 }

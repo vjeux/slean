@@ -1179,47 +1179,74 @@ fn table(i: usize) -> Obj {
 }
 
 /// `arithmeticFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn arithmetic_folders_entry() -> Obj {
     table(0)
 }
 /// `relationFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn relation_folders_entry() -> Obj {
     table(1)
 }
 /// `conversionFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn conversion_folders_entry() -> Obj {
     table(2)
 }
 /// `higherOrderLiteralFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn higher_order_literal_folders_entry() -> Obj {
     table(3)
 }
 /// `stringFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn string_folders_entry() -> Obj {
     table(4)
 }
 /// `hashFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn hash_folders_entry() -> Obj {
     table(5)
 }
 /// `charFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.charFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.charFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn char_folders_entry() -> Obj {
     table(6)
 }
 /// `taskFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn task_folders_entry() -> Obj {
     table(7)
 }
 /// `builtinFolders`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn builtin_folders_entry() -> Obj {
     table(8)
 }
@@ -1327,55 +1354,81 @@ pub mod auto_entries {
     }
 
     /// `Folder.leftNeutral._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.rightNeutral._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn right_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftAnnihilator._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.rightAnnihilator._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn right_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.sameArg._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn same_arg_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.idempotent._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn idempotent_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightNeutral._auto_1`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightNeutral._auto_3`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_neutral_auto_3() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightAnnihilator._auto_1`.
     #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1"
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
     )]
     pub fn left_right_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightAnnihilator._auto_3`.
     #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3"
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
     )]
     pub fn left_right_annihilator_auto_3() -> Syntax {
         by_simp()

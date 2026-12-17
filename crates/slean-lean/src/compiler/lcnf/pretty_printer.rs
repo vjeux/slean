@@ -933,7 +933,10 @@ static INST_TO_FORMAT_CTOR_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_format_ctor_info_pap()));
 
 /// `instToFormatCtorInfo`: its function as a closure.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.PP.instToFormatCtorInfo")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.PP.instToFormatCtorInfo",
+    module = "Lean.Compiler.LCNF.PrettyPrinter"
+)]
 pub fn inst_to_format_ctor_info() -> lean_obj::Obj {
     INST_TO_FORMAT_CTOR_INFO.get().clone()
 }

@@ -5782,7 +5782,8 @@ pub mod entries_sig {
 
     /// `ppPiPreserveNames`: `` `pp.piPreserveNames ``.
     #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.ppPiPreserveNames"
+        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.ppPiPreserveNames",
+        module = "Lean.PrettyPrinter.Delaborator.Builtins"
     )]
     pub fn pp_pi_preserve_names_entry() -> Name {
         name(&["pp", "piPreserveNames"])

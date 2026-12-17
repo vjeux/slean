@@ -40,13 +40,13 @@ lean_obj::import! {
 }
 
 /// `instHashableExprPtr`: `⟨hash⟩` (a one-field structure: the closure itself).
-#[lean_obj::lean_export("Lean.Meta.Sym.instHashableExprPtr")]
+#[lean_obj::lean_export("Lean.Meta.Sym.instHashableExprPtr", module = "Lean.Meta.Sym.ExprPtr")]
 pub fn inst_hashable_expr_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(hashable_pap())
 }
 
 /// `instBEqExprPtr`: `⟨beq⟩`.
-#[lean_obj::lean_export("Lean.Meta.Sym.instBEqExprPtr")]
+#[lean_obj::lean_export("Lean.Meta.Sym.instBEqExprPtr", module = "Lean.Meta.Sym.ExprPtr")]
 pub fn inst_beq_expr_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_pap())
 }

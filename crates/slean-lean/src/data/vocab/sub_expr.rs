@@ -58,7 +58,7 @@ pub fn as_nat(p: &Nat) -> Nat {
     p.clone()
 }
 /// `SubExpr.Pos.root`.
-#[lean_obj::lean_export("Lean.SubExpr.Pos.root")]
+#[lean_obj::lean_export("Lean.SubExpr.Pos.root", module = "Lean.SubExpr")]
 pub fn root() -> Nat {
     Nat::small(1)
 }
@@ -333,26 +333,26 @@ pub fn from_string_q(s: LString) -> lean_types::init::prelude::Except<LString, N
 
 /// `def maxChildren := 4` (SubExpr.lean:29): a module constant, given its Rust value so the
 /// module's initializer runs without the compiled original (spec 016 FR37).
-#[lean_obj::lean_export("Lean.SubExpr.Pos.maxChildren")]
+#[lean_obj::lean_export("Lean.SubExpr.Pos.maxChildren", module = "Lean.SubExpr")]
 pub fn max_children() -> lean_obj::Nat {
     lean_obj::Nat::small(4)
 }
 
 /// `def typeCoord : Nat := maxChildren - 1` (SubExpr.lean:33).
-#[lean_obj::lean_export("Lean.SubExpr.Pos.typeCoord")]
+#[lean_obj::lean_export("Lean.SubExpr.Pos.typeCoord", module = "Lean.SubExpr")]
 pub fn type_coord() -> lean_obj::Nat {
     lean_obj::Nat::small(3)
 }
 
 /// `instance : Inhabited Pos := ⟨root⟩` (SubExpr.lean:40): `Inhabited` is a one-field
 /// structure, so the instance is `root` itself.
-#[lean_obj::lean_export("Lean.SubExpr.Pos.instInhabited")]
+#[lean_obj::lean_export("Lean.SubExpr.Pos.instInhabited", module = "Lean.SubExpr")]
 pub fn inst_inhabited() -> lean_obj::Nat {
     root()
 }
 
 /// `instance : EmptyCollection Pos := ⟨root⟩`: the instance is `root` itself, as above.
-#[lean_obj::lean_export("Lean.SubExpr.Pos.instEmptyCollection")]
+#[lean_obj::lean_export("Lean.SubExpr.Pos.instEmptyCollection", module = "Lean.SubExpr")]
 pub fn inst_empty_collection() -> lean_obj::Nat {
     root()
 }
@@ -371,20 +371,20 @@ pub mod lean_consts {
         pap fn p_l_lean_subexpr_pos_insttojson_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instToJson___lam__0" / 1;
         pap fn p_l_lean_subexpr_pos_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instFromJsonFVarId")] pub c_l_lean_subexpr_instfromjsonfvarid "Lean.SubExpr.instFromJsonFVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instFromJsonFVarId", module = "Lean.SubExpr")] pub c_l_lean_subexpr_instfromjsonfvarid "Lean.SubExpr.instFromJsonFVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_instfromjsonfvarid_closed_0 "Lean.SubExpr.instFromJsonFVarId._closed_0" = { obj(p_l_lean_subexpr_instfromjsonfvarid_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instFromJsonMVarId")] pub c_l_lean_subexpr_instfromjsonmvarid "Lean.SubExpr.instFromJsonMVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instToJsonFVarId")] pub c_l_lean_subexpr_insttojsonfvarid "Lean.SubExpr.instToJsonFVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instFromJsonMVarId", module = "Lean.SubExpr")] pub c_l_lean_subexpr_instfromjsonmvarid "Lean.SubExpr.instFromJsonMVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instToJsonFVarId", module = "Lean.SubExpr")] pub c_l_lean_subexpr_insttojsonfvarid "Lean.SubExpr.instToJsonFVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_insttojsonfvarid_closed_0 "Lean.SubExpr.instToJsonFVarId._closed_0" = { obj(p_l_lean_subexpr_insttojsonfvarid_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instToJsonMVarId")] pub c_l_lean_subexpr_insttojsonmvarid "Lean.SubExpr.instToJsonMVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instFromJson")] pub c_l_lean_subexpr_pos_instfromjson "Lean.SubExpr.Pos.instFromJson" = { obj(p_l_lean_subexpr_pos_instfromjson_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instOrd")] pub c_l_lean_subexpr_pos_instord "Lean.SubExpr.Pos.instOrd" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instRepr")] pub c_l_lean_subexpr_pos_instrepr "Lean.SubExpr.Pos.instRepr" = { obj(p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instToJson")] pub c_l_lean_subexpr_pos_insttojson "Lean.SubExpr.Pos.instToJson" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.instToJsonMVarId", module = "Lean.SubExpr")] pub c_l_lean_subexpr_insttojsonmvarid "Lean.SubExpr.instToJsonMVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instFromJson", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_instfromjson "Lean.SubExpr.Pos.instFromJson" = { obj(p_l_lean_subexpr_pos_instfromjson_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instOrd", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_instord "Lean.SubExpr.Pos.instOrd" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instRepr", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_instrepr "Lean.SubExpr.Pos.instRepr" = { obj(p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instToJson", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_insttojson "Lean.SubExpr.Pos.instToJson" = {
         let v1733_x_1 = c_l_lean_subexpr_pos_insttostring_closed_0();
         let v1733_x_2 = obj(p_l_lean_subexpr_pos_insttojson_lam_0_0());
         obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v1733_x_2.clone(), v1733_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instToString")] pub c_l_lean_subexpr_pos_insttostring "Lean.SubExpr.Pos.instToString" = { c_l_lean_subexpr_pos_insttostring_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.SubExpr.Pos.instToString", module = "Lean.SubExpr")] pub c_l_lean_subexpr_pos_insttostring "Lean.SubExpr.Pos.instToString" = { c_l_lean_subexpr_pos_insttostring_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_pos_insttostring_closed_0 "Lean.SubExpr.Pos.instToString._closed_0" = { obj(p_l_lean_subexpr_pos_tostring_boxed_0()) } }
 }

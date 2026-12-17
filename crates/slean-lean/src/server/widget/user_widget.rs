@@ -561,14 +561,17 @@ lean_obj::import! {
 }
 
 /// `instToModuleModule`: `⟨id⟩`.
-#[lean_obj::lean_export("Lean.Widget.instToModuleModule")]
+#[lean_obj::lean_export("Lean.Widget.instToModuleModule", module = "Lean.Widget.UserWidget")]
 pub fn inst_to_module_module() -> Obj {
     Closure::from_fn_with(vec![], 1, |_, mut a| a.remove(0)).into_obj()
 }
 
 /// `instToModuleUserWidgetDefinition`: `toModule uwd := { uwd with }`, the module of its
 /// JavaScript and the JavaScript's hash.
-#[lean_obj::lean_export("Lean.Widget.instToModuleUserWidgetDefinition")]
+#[lean_obj::lean_export(
+    "Lean.Widget.instToModuleUserWidgetDefinition",
+    module = "Lean.Widget.UserWidget"
+)]
 pub fn inst_to_module_user_widget_definition() -> Obj {
     use lean_types::lean::widget::types::ModuleApi as _;
     use lean_types::lean::widget::user_widget::UserWidgetDefinitionApi as _;

@@ -22,7 +22,10 @@ fn qn(dotted: &str) -> Name {
 }
 
 /// `OrderedListType.all`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all",
+    module = "Lean.DocString.Parser"
+)]
 pub fn ordered_list_type_all() -> List<lean_types::Boxed<OrderedListType>> {
     List::from_vec(vec![
         lean_types::Boxed::new(OrderedListType::NumDot),
@@ -31,7 +34,10 @@ pub fn ordered_list_type_all() -> List<lean_types::Boxed<OrderedListType>> {
 }
 
 /// `UnorderedListType.all`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all",
+    module = "Lean.DocString.Parser"
+)]
 pub fn unordered_list_type_all() -> List<lean_types::Boxed<UnorderedListType>> {
     List::from_vec(vec![
         lean_types::Boxed::new(UnorderedListType::Asterisk),
@@ -74,13 +80,19 @@ fn document_info_tokens_pap() -> Closure {
 
 /// `instance : Ord OrderedListType`: the exported `compare` (a closure over native code, so the
 /// value can be persisted).
-#[lean_obj::lean_export("Lean.Doc.Parser.instOrdOrderedListType")]
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.instOrdOrderedListType",
+    module = "Lean.DocString.Parser"
+)]
 pub fn inst_ord_ordered_list_type() -> Obj {
     ord_ordered_pap().into_obj()
 }
 
 /// `instance : Ord UnorderedListType`.
-#[lean_obj::lean_export("Lean.Doc.Parser.instOrdUnorderedListType")]
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.instOrdUnorderedListType",
+    module = "Lean.DocString.Parser"
+)]
 pub fn inst_ord_unordered_list_type() -> Obj {
     ord_unordered_pap().into_obj()
 }
@@ -111,7 +123,7 @@ pub fn ord_unordered_compare(a: u8, b: u8) -> u8 {
 }
 
 /// `metadataContents`: a metadata block's fields, those of a structure instance.
-#[lean_obj::lean_export("Lean.Doc.Parser.metadataContents")]
+#[lean_obj::lean_export("Lean.Doc.Parser.metadataContents", module = "Lean.DocString.Parser")]
 pub fn metadata_contents() -> Parser {
     crate::grammar::term_basic::term_struct_inst_fields(crate::grammar::extra::sep_by_indent(
         crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD
@@ -144,7 +156,7 @@ pub fn with_percents(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `documentKinds`: the syntax kinds that the Verso parser produces.
-#[lean_obj::lean_export("Lean.Doc.Parser.documentKinds")]
+#[lean_obj::lean_export("Lean.Doc.Parser.documentKinds", module = "Lean.DocString.Parser")]
 pub fn document_kinds() -> List<Name> {
     let p = |x: &str| qn(&format!("Lean.Doc.Parser.{x}"));
     let mut v = vec![
@@ -228,7 +240,7 @@ fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<
 /// `documentInfo`: parser information for Verso markup, listing the kinds that `documentFn`
 /// produces. Its functions are the exported lambdas (closures over native code, so the parsers
 /// that embed it can be persisted).
-#[lean_obj::lean_export("Lean.Doc.Parser.documentInfo")]
+#[lean_obj::lean_export("Lean.Doc.Parser.documentInfo", module = "Lean.DocString.Parser")]
 pub fn document_info() -> ParserInfo {
     ParserInfo::mk(
         document_info_tokens_pap().into_obj(),

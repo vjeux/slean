@@ -407,7 +407,10 @@ static INST_ADD_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_uses_pap()));
 
 /// `instAddUses`: `⟨Uses.add⟩` (the instance is its one method's closure; spec 002 FR16).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instAddUses")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.instAddUses",
+    module = "Lean.Elab.Tactic.Do.LetElim"
+)]
 pub fn inst_add_uses() -> lean_obj::Obj {
     INST_ADD_USES_V.get().clone()
 }
@@ -435,7 +438,10 @@ static INST_ADD_FVAR_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_fvar_uses_pap()));
 
 /// `instAddFVarUses`: `⟨FVarUses.add⟩`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instAddFVarUses")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.instAddFVarUses",
+    module = "Lean.Elab.Tactic.Do.LetElim"
+)]
 pub fn inst_add_fvar_uses() -> lean_obj::Obj {
     INST_ADD_FVAR_USES_V.get().clone()
 }
@@ -466,7 +472,10 @@ static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Sy
     });
 
 /// `BVarUses.single`'s auto-parameter: the syntax of its default `by get_elem_tactic`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.single._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.BVarUses.single._auto_1",
+    module = "Lean.Elab.Tactic.Do.LetElim"
+)]
 pub fn bvar_uses_single_auto_1() -> lean_types::init::prelude::Syntax {
     BVAR_USES_SINGLE_AUTO_V.get().clone()
 }

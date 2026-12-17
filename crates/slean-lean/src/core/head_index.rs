@@ -182,5 +182,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_headindex_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_HeadIndex_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableHeadIndex")] pub c_l_lean_insthashableheadindex "Lean.instHashableHeadIndex" = { obj(p_l_lean_headindex_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableHeadIndex", module = "Lean.HeadIndex")] pub c_l_lean_insthashableheadindex "Lean.instHashableHeadIndex" = { obj(p_l_lean_headindex_hash_boxed_0()) } }
 }

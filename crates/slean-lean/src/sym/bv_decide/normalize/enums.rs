@@ -1445,7 +1445,8 @@ pub fn entry_enum_eq_to_bit_vec_eq(
 
 /// `enumToBitVecSuffix`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix"
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums"
 )]
 pub fn entry_enum_to_bit_vec_suffix() -> LString {
     LString::new(ENUM_TO_BIT_VEC_SUFFIX)
@@ -1453,7 +1454,8 @@ pub fn entry_enum_to_bit_vec_suffix() -> LString {
 
 /// `eqIffEnumToBitVecEqSuffix`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.eqIffEnumToBitVecEqSuffix"
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.eqIffEnumToBitVecEqSuffix",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums"
 )]
 pub fn entry_eq_iff_enum_to_bit_vec_eq_suffix() -> LString {
     LString::new(EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX)
@@ -1461,7 +1463,8 @@ pub fn entry_eq_iff_enum_to_bit_vec_eq_suffix() -> LString {
 
 /// `enumToBitVecLeSuffix`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecLeSuffix"
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecLeSuffix",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums"
 )]
 pub fn entry_enum_to_bit_vec_le_suffix() -> LString {
     LString::new(ENUM_TO_BIT_VEC_LE_SUFFIX)
@@ -1469,7 +1472,8 @@ pub fn entry_enum_to_bit_vec_le_suffix() -> LString {
 
 /// `matchEqCondSuffix`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.matchEqCondSuffix"
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.matchEqCondSuffix",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums"
 )]
 pub fn entry_match_eq_cond_suffix() -> LString {
     LString::new(MATCH_EQ_COND_SUFFIX)
@@ -1574,7 +1578,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5___boxed" / 12;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumsPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumsPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums")] pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
         let v1159_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0());
         let v1158_x_1 = s("enums");
         let v1159_x_2 = f_l_lean_name_mkstr1(v1158_x_1.clone());

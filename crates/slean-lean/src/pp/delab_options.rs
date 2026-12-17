@@ -371,10 +371,10 @@ pub mod lean_consts {
         pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM___lam__0___boxed" / 7;
         pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM___lam__0___boxed" / 10;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM", module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM" = {
         obj(p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM", module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM" = {
         obj(p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem_lam_0_boxed_0())
     } }
 }

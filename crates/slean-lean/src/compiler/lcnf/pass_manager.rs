@@ -507,26 +507,38 @@ pub mod instance_entries {
     }
 
     /// `instance : ToString Phase`: its `toString`'s closure.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPhase")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instToStringPhase",
+        module = "Lean.Compiler.LCNF.PassManager"
+    )]
     pub fn inst_to_string_phase() -> Obj {
         to_string_phase_lam_0_pap().into_obj()
     }
 
     /// `instance : LT Phase` (a proposition: erased).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instLTPhase")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instLTPhase",
+        module = "Lean.Compiler.LCNF.PassManager"
+    )]
     pub fn inst_lt_phase() -> Obj {
         Obj::boxed(0)
     }
 
     /// `instance : LE Phase` (a proposition: erased).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instLEPhase")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instLEPhase",
+        module = "Lean.Compiler.LCNF.PassManager"
+    )]
     pub fn inst_le_phase() -> Obj {
         Obj::boxed(0)
     }
 
     /// `instance : Inhabited Pass`: `{ phase := .base, name := default, run := fun decls =>
     /// return decls }` (`occurrence` 0, `phaseOut` `.base`, `shouldAlwaysRunCheck` false).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPass")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instInhabitedPass",
+        module = "Lean.Compiler.LCNF.PassManager"
+    )]
     pub fn inst_inhabited_pass() -> Obj {
         let run = inhabited_pass_lam_0_pap();
         // the scalars (`phase`, `phaseOut`, `shouldAlwaysRunCheck`) are zero
@@ -611,13 +623,13 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0___boxed" / 4;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller "Lean.Compiler.LCNF.instInhabitedPassInstaller" = { c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller.default")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default "Lean.Compiler.LCNF.instInhabitedPassInstaller.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller", module = "Lean.Compiler.LCNF.PassManager")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller "Lean.Compiler.LCNF.instInhabitedPassInstaller" = { c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedPassInstaller.default", module = "Lean.Compiler.LCNF.PassManager")] pub c_l_lean_compiler_lcnf_instinhabitedpassinstaller_default "Lean.Compiler.LCNF.instInhabitedPassInstaller.default" = {
         let v34_x_1 = obj(p_l_lean_compiler_lcnf_instinhabitedpassinstaller_default_lam_0_boxed_0());
         let v34_x_2 = 0u8;
         ctor(0, [v34_x_1.clone()], 1).u8(0, v34_x_2).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.phaseInv._autoParam")] pub c_l_lean_compiler_lcnf_pass_phaseinv_autoparam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.phaseInv._autoParam", module = "Lean.Compiler.LCNF.PassManager")] pub c_l_lean_compiler_lcnf_pass_phaseinv_autoparam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam" = {
         let v70_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();
         let v69_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();
         let v68_x_1 = c_l_lean_compiler_lcnf_pass_phaseinv_autoparam_closed_45();

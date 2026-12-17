@@ -358,7 +358,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_6_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._closed_6._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = {
         s("Lean")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig" = {
         let v2140_x_1 = boxed(0);
         let v2144_x_1 = s("BVDecideConfig");
         let v2144_x_2 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_10_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
@@ -371,13 +371,13 @@ pub mod lean_consts {
         let v2142_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig_evalexpr_boxed_0());
         ctor(0, [v2142_x_2.clone(), v2142_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode" = {
         let v2146_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
         let v2147_x_1 = ctor(1, [v2146_x_1.clone()], 0).finish();
         let v2147_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode_evalexpr_boxed_0());
         ctor(0, [v2147_x_2.clone(), v2147_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode" = {
         let v2149_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
         let v2149_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_boxed_0());
         ctor(0, [v2149_x_2.clone(), v2149_x_1.clone()], 0).finish()

@@ -759,7 +759,7 @@ fn get_prefix(n: &Name) -> Name {
 }
 
 /// `def tracePrefixOptionName := `trace.compiler.ir` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.IR.tracePrefixOptionName")]
+#[lean_obj::lean_export("Lean.IR.tracePrefixOptionName", module = "Lean.Compiler.IR.CompilerM")]
 pub fn trace_prefix_option_name() -> Name {
     static N: lean_obj::LeanLazy<Name> =
         lean_obj::LeanLazy::new(|| crate::core::rt::names::name(&["trace", "compiler", "ir"]));
@@ -767,7 +767,7 @@ pub fn trace_prefix_option_name() -> Name {
 }
 
 /// `instance : ToFormat LogEntry := ⟨LogEntry.fmt⟩` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.IR.LogEntry.instToFormat")]
+#[lean_obj::lean_export("Lean.IR.LogEntry.instToFormat", module = "Lean.Compiler.IR.CompilerM")]
 pub fn log_entry_inst_to_format() -> Obj {
     static I: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| log_entry_fmt_pap().into_obj());
     I.get().clone()

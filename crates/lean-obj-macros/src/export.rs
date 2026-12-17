@@ -815,6 +815,9 @@ pub(crate) enum InitStep {
         scalar: Option<CTy>,
         boxed: Option<(CTy, LitInt)>,
     },
+    /// spec 016 FR22: a constant whose `#[lean_export]` defines its global, stored at its place
+    /// in the schedule (it may read a global an init entry before it set).
+    Exported { sym: Ident },
 }
 
 fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
@@ -847,6 +850,11 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             let decl: LitStr = inner.parse()?;
             let kind: Ident = inner.parse()?;
             out.push(InitStep::Builtin { sym, decl, kind });
+        } else if peek_kw(&inner, "exported") {
+            inner.parse::<Ident>()?;
+            out.push(InitStep::Exported {
+                sym: inner.parse()?,
+            });
         } else {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
@@ -1415,6 +1423,7 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
         ::lean_obj::lean_export::ExportEntry {
             symbol: #sym,
             slot: &(#f as fn(#(#tys),*) -> #ret),
+            global: None,
         }
     };
     Some((def, reg))
@@ -1895,6 +1904,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
         quote! {
             #register_forcers
+            ::lean_obj::lean_export::store_module_constants(MODULE, &[]);
             type Init = unsafe extern "C" fn(u8) -> O;
             #[doc = #safety]
             let res = ::slean_leanobj::port::original::<Init>(#init)(builtin);
@@ -2003,6 +2013,12 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         }
                     }
                 }
+                InitStep::Exported { sym } => {
+                    let sym_s = sym.to_string();
+                    quote! {
+                        ::lean_obj::lean_export::store_constant(#sym_s);
+                    }
+                }
                 InitStep::Constant {
                     sym,
                     boxed: Some((c, n)),
@@ -2089,7 +2105,19 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .chain(ms)
                 .filter_map(|s| match s {
                     InitStep::Constant { sym, .. } => Some(sym),
-                    InitStep::Init { .. } | InitStep::Builtin { .. } => None,
+                    InitStep::Init { .. }
+                    | InitStep::Builtin { .. }
+                    | InitStep::Exported { .. } => None,
+                })
+                .collect();
+            // The exported constants the schedule stores; the module's others (static data, which
+            // no initializer computes) are stored first.
+            let exported: Vec<String> = rs
+                .iter()
+                .chain(ms)
+                .filter_map(|s| match s {
+                    InitStep::Exported { sym } => Some(sym.to_string()),
+                    _ => None,
                 })
                 .collect();
             let rest: Vec<(&Ident, &Path)> = m
@@ -2115,6 +2143,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             (
                 quote! {
                     #register_forcers
+                    // spec 016 FR22: the constants whose `#[lean_export]` defines their global.
+                    ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
                     #({
                         #rest_forcers();
                         __share_global(#rest_names, #rest_syms);

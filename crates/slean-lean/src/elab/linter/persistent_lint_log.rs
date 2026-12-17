@@ -295,7 +295,10 @@ pub fn init_fn_code_quality_log_ext() -> Result<
 
 /// `instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩` (the class is represented by its
 /// only field, `getFileMap`): `fun r => pure r`, the `BaseIO` action taking the world token.
-#[lean_obj::lean_export("Lean.Linter.instMonadFileMapReaderTFileMapBaseIO")]
+#[lean_obj::lean_export(
+    "Lean.Linter.instMonadFileMapReaderTFileMapBaseIO",
+    module = "Lean.Linter.PersistentLintLog"
+)]
 pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
     use lean_obj::closure::{Closure, est_out};
     Closure::from_fn(1, |mut args| {

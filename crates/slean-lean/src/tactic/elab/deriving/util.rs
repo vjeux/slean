@@ -492,13 +492,16 @@ pub fn mk_discrs(m: &MetaM<'_>, header: &Header, ind_val: &InductiveVal) -> Vec<
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 /// `implicitBinderF`: `Parser.Term.implicitBinder` (its `requireType := false` default).
-#[lean_obj::lean_export("Lean.Elab.Deriving.implicitBinderF")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Deriving.implicitBinderF",
+    module = "Lean.Elab.Deriving.Util"
+)]
 pub fn implicit_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term_basic::term_implicit_binder(false)
 }
 
 /// `instBinderF`: `Parser.Term.instBinder`.
-#[lean_obj::lean_export("Lean.Elab.Deriving.instBinderF")]
+#[lean_obj::lean_export("Lean.Elab.Deriving.instBinderF", module = "Lean.Elab.Deriving.Util")]
 pub fn inst_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::lean_globals::lean::parser::term::basic::INST_BINDER
         .get()
@@ -506,7 +509,10 @@ pub fn inst_binder_f() -> lean_types::lean::parser::types::Parser {
 }
 
 /// `explicitBinderF`: `Parser.Term.explicitBinder` (its `requireType := false` default).
-#[lean_obj::lean_export("Lean.Elab.Deriving.explicitBinderF")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Deriving.explicitBinderF",
+    module = "Lean.Elab.Deriving.Util"
+)]
 pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term_basic::term_explicit_binder(false)
 }

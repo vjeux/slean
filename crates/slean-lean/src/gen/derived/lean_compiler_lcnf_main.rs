@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instBEqPostponedCompileDecls`, from its IR.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqPostponedCompileDecls")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instBEqPostponedCompileDecls",
+    module = "Lean.Compiler.LCNF.Main"
+)]
 pub fn lean_compiler_lcnf_inst_beq_postponed_compile_decls() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTBEQPOSTPONEDCOMPILEDECLS.get().clone()
 }

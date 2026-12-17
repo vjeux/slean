@@ -75,16 +75,16 @@ pub mod lean_consts {
         pap fn p_l_uint8_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_toUInt64___boxed" / 1;
         pap fn p_l_usize_touint64_boxed_0() -> lean_obj::closure::Closure = "l_USize_toUInt64___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableBool")] pub c_l_insthashablebool "instHashableBool" = { obj(p_l_insthashablebool_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableChar")] pub c_l_insthashablechar "instHashableChar" = { c_l_insthashableuint32_closed_0() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt")] pub c_l_insthashableint "instHashableInt" = { obj(p_l_insthashableint_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableNat")] pub c_l_insthashablenat "instHashableNat" = { obj(p_l_uint64_ofnat_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePEmpty")] pub c_l_insthashablepempty "instHashablePEmpty" = { obj(p_l_insthashablepempty_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePUnit")] pub c_l_insthashablepunit "instHashablePUnit" = { obj(p_l_insthashablepunit_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt16")] pub c_l_insthashableuint16 "instHashableUInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt32")] pub c_l_insthashableuint32 "instHashableUInt32" = { c_l_insthashableuint32_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableBool", module = "Init.Data.Hashable")] pub c_l_insthashablebool "instHashableBool" = { obj(p_l_insthashablebool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableChar", module = "Init.Data.Hashable")] pub c_l_insthashablechar "instHashableChar" = { c_l_insthashableuint32_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt", module = "Init.Data.Hashable")] pub c_l_insthashableint "instHashableInt" = { obj(p_l_insthashableint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableNat", module = "Init.Data.Hashable")] pub c_l_insthashablenat "instHashableNat" = { obj(p_l_uint64_ofnat_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePEmpty", module = "Init.Data.Hashable")] pub c_l_insthashablepempty "instHashablePEmpty" = { obj(p_l_insthashablepempty_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePUnit", module = "Init.Data.Hashable")] pub c_l_insthashablepunit "instHashablePUnit" = { obj(p_l_insthashablepunit_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt16", module = "Init.Data.Hashable")] pub c_l_insthashableuint16 "instHashableUInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt32", module = "Init.Data.Hashable")] pub c_l_insthashableuint32 "instHashableUInt32" = { c_l_insthashableuint32_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_insthashableuint32_closed_0 "instHashableUInt32._closed_0" = { obj(p_l_uint32_touint64_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt64")] pub c_l_insthashableuint64 "instHashableUInt64" = { obj(p_l_insthashableuint64_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt8")] pub c_l_insthashableuint8 "instHashableUInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUSize")] pub c_l_insthashableusize "instHashableUSize" = { obj(p_l_usize_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt64", module = "Init.Data.Hashable")] pub c_l_insthashableuint64 "instHashableUInt64" = { obj(p_l_insthashableuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt8", module = "Init.Data.Hashable")] pub c_l_insthashableuint8 "instHashableUInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUSize", module = "Init.Data.Hashable")] pub c_l_insthashableusize "instHashableUSize" = { obj(p_l_usize_touint64_boxed_0()) } }
 }

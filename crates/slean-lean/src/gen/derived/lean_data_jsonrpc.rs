@@ -111,7 +111,7 @@ pub fn lean_json_rpc_inst_beq_response_error<A2: lean_obj::Value>(x_2: A2) -> le
     x_3
 }
 /// `Lean.JsonRpc.instOrdRequestID`, from its IR.
-#[lean_obj::lean_export("Lean.JsonRpc.instOrdRequestID")]
+#[lean_obj::lean_export("Lean.JsonRpc.instOrdRequestID", module = "Lean.Data.JsonRpc")]
 pub fn lean_json_rpc_inst_ord_request_id() -> lean_obj::Obj {
     K_L_LEAN_JSONRPC_INSTORDREQUESTID.get().clone()
 }

@@ -4447,7 +4447,10 @@ fn deferred_run(
 }
 
 /// `failedToInferDefTypeErrorName := `lean.inferDefTypeFailed`.
-#[lean_obj::lean_export("Lean.Elab.Term.failedToInferDefTypeErrorName")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.failedToInferDefTypeErrorName",
+    module = "Lean.Elab.MutualDef"
+)]
 pub fn failed_to_infer_def_type_error_name() -> Name {
     name_of(&["lean", "inferDefTypeFailed"])
 }
@@ -4554,12 +4557,12 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameAsyncBodyInfo")] pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameAsyncBodyInfo", module = "Lean.Elab.MutualDef")] pub c_l_lean_elab_term_insttypenameasyncbodyinfo "Lean.Elab.Term.instTypeNameAsyncBodyInfo" = {
         let v562_x_1 = s("AsyncBodyInfo");
         let v562_x_2 = s("Term");
         let v562_x_3 = s("Elab");
         let v562_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v562_x_4.clone(), v562_x_3.clone(), v562_x_2.clone(), v562_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7")] pub c_lean_elab_term_instimpl_lean_elab_mutualdef_1607188609_hygctx_hyg_7 "Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Term.AsyncBodyInfo")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7", module = "Lean.Elab.MutualDef")] pub c_lean_elab_term_instimpl_lean_elab_mutualdef_1607188609_hygctx_hyg_7 "Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Term.AsyncBodyInfo")) } }
 }

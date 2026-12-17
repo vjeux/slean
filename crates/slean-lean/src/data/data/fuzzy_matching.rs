@@ -260,7 +260,10 @@ fn select_best(miss_score: i16, match_score: i16) -> i16 {
 }
 
 /// `Score.awful` (its C entry).
-#[lean_obj::lean_export("_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful")]
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful",
+    module = "Lean.Data.FuzzyMatching"
+)]
 pub fn score_awful_entry() -> u16 {
     score_awful() as u16
 }
@@ -609,7 +612,10 @@ pub fn fuzzy_match(pattern: &LString, word: &LString, threshold: f64) -> bool {
 
 /// `fuzzyMatchScore?._closed_3._boxed_const_1` (src/Lean/Data/FuzzyMatching.lean): `Float.ofNat 1`
 /// boxed, a closed constant of the module's initializer.
-#[lean_obj::lean_export("Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1")]
+#[lean_obj::lean_export(
+    "Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1",
+    module = "Lean.Data.FuzzyMatching"
+)]
 pub fn fuzzy_match_score_q_boxed_const_1() -> lean_obj::Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(1.0))

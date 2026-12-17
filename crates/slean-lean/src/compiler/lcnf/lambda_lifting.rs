@@ -474,7 +474,10 @@ lean_obj::import! {
 }
 
 /// `lambdaLifting : Pass`: from and to the mono phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.lambdaLifting")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.lambdaLifting",
+    module = "Lean.Compiler.LCNF.LambdaLifting"
+)]
 pub fn lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
@@ -489,7 +492,10 @@ pub fn lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
 }
 
 /// `eagerLambdaLifting : Pass`: from and to the base phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.eagerLambdaLifting")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.eagerLambdaLifting",
+    module = "Lean.Compiler.LCNF.LambdaLifting"
+)]
 pub fn eager_lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

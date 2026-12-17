@@ -1007,12 +1007,12 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_private_lean_docstring_parser_0_lean_doc_parser_strfn_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn___lam__1___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_1._boxed_const_1")] pub c_l_lean_doc_parser_blockopenerfn_lam_1_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_1._boxed_const_1" = { let x_1 = 62u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_3._boxed_const_1")] pub c_l_lean_doc_parser_blockopenerfn_lam_3_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_3._boxed_const_1" = { let x_1 = 96u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_4._closed_3._boxed_const_1")] pub c_l_lean_doc_parser_blockopenerfn_lam_4_closed_3_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_4._closed_3._boxed_const_1" = { let x_1 = 58u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.headerFn._lam_6._closed_1._boxed_const_1")] pub c_l_lean_doc_parser_headerfn_lam_6_closed_1_boxed_const_1 "Lean.Doc.Parser.headerFn._lam_6._closed_1._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.instInhabitedInlineCtxt")] pub c_l_lean_doc_parser_instinhabitedinlinectxt "Lean.Doc.Parser.instInhabitedInlineCtxt" = { c_l_lean_doc_parser_instinhabitedinlinectxt_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.instInhabitedInlineCtxt.default")] pub c_l_lean_doc_parser_instinhabitedinlinectxt_default "Lean.Doc.Parser.instInhabitedInlineCtxt.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_1._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_blockopenerfn_lam_1_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_1._boxed_const_1" = { let x_1 = 62u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_3._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_blockopenerfn_lam_3_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_3._boxed_const_1" = { let x_1 = 96u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn._lam_4._closed_3._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_blockopenerfn_lam_4_closed_3_boxed_const_1 "Lean.Doc.Parser.blockOpenerFn._lam_4._closed_3._boxed_const_1" = { let x_1 = 58u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.headerFn._lam_6._closed_1._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_headerfn_lam_6_closed_1_boxed_const_1 "Lean.Doc.Parser.headerFn._lam_6._closed_1._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.instInhabitedInlineCtxt", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_instinhabitedinlinectxt "Lean.Doc.Parser.instInhabitedInlineCtxt" = { c_l_lean_doc_parser_instinhabitedinlinectxt_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.instInhabitedInlineCtxt.default", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_instinhabitedinlinectxt_default "Lean.Doc.Parser.instInhabitedInlineCtxt.default" = {
         let v187_x_1 = nat(0);
         let v187_x_2 = obj(p_l_private_lean_docstring_parser_0_lean_doc_parser_strfn_lam_1_boxed_0());
         let v187_x_3 = 0u8;
@@ -1020,25 +1020,25 @@ pub mod lean_consts {
         let v187_x_5 = 1u8;
         ctor(0, [v187_x_4.clone(), v187_x_4.clone(), v187_x_2.clone(), v187_x_1.clone()], 2).u8(0, v187_x_5).u8(1, v187_x_3).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.linkFn._lam_0._closed_0._boxed_const_1")] pub c_l_lean_doc_parser_linkfn_lam_0_closed_0_boxed_const_1 "Lean.Doc.Parser.linkFn._lam_0._closed_0._boxed_const_1" = { let x_1 = 94u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.roleFn._lam_1._closed_0._boxed_const_1")] pub c_l_lean_doc_parser_rolefn_lam_1_closed_0_boxed_const_1 "Lean.Doc.Parser.roleFn._lam_1._closed_0._boxed_const_1" = { let x_1 = 123u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockCommandFn.intro._lam_0._boxed_const_1")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_blockcommandfn_intro_lam_0_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockCommandFn.intro._lam_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.linkFn._lam_0._closed_0._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_linkfn_lam_0_closed_0_boxed_const_1 "Lean.Doc.Parser.linkFn._lam_0._closed_0._boxed_const_1" = { let x_1 = 94u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Parser.roleFn._lam_1._closed_0._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_lean_doc_parser_rolefn_lam_1_closed_0_boxed_const_1 "Lean.Doc.Parser.roleFn._lam_1._closed_0._boxed_const_1" = { let x_1 = 123u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockCommandFn.intro._lam_0._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_blockcommandfn_intro_lam_0_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.blockCommandFn.intro._lam_0._boxed_const_1" = {
         let x_1 = 125u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.emphLike._lam_3._closed_1._boxed_const_1")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_emphlike_lam_3_closed_1_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.emphLike._lam_3._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.emphLike._lam_3._closed_1._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_emphlike_lam_3_closed_1_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.emphLike._lam_3._closed_1._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_closed_0_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._closed_0._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_closed_0_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._closed_0._boxed_const_1" = {
         let x_1 = 91u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._lam_2._boxed_const_1")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_lam_2_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._lam_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._lam_2._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_rolefn_bracketed_lam_2_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.roleFn.bracketed._lam_2._boxed_const_1" = {
         let x_1 = 93u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine._closed_2._boxed_const_1")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_skipblock_nonemptyline_closed_2_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine._closed_2._boxed_const_1", module = "Lean.DocString.Parser")] pub c_l_private_lean_docstring_parser_0_lean_doc_parser_skipblock_nonemptyline_closed_2_boxed_const_1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine._closed_2._boxed_const_1" = {
         let x_1 = 10u32;
         boxed(x_1 as usize)
     } }

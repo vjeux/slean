@@ -404,7 +404,8 @@ static SUPPORTED_SEMIRING: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy:
 
 /// `supportedSemiring` (private): the `foldl` insert of its names into `{}`, built once.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.supportedSemiring"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.supportedSemiring",
+    module = "Lean.Meta.Tactic.Grind.Arith.Propagate"
 )]
 pub fn supported_semiring() -> NameHashSet {
     SUPPORTED_SEMIRING.get().clone()

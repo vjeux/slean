@@ -139,7 +139,10 @@ pub fn collect_level_mvars(s: State, e: Expr) -> State {
 
 /// `instance : Inhabited State := ⟨{}⟩` (src/Lean/Util/CollectLevelMVars.lean): empty visited level
 /// and expression sets (`Std.HashSet.empty`, 16 buckets) and no result.
-#[lean_obj::lean_export("Lean.CollectLevelMVars.instInhabitedState")]
+#[lean_obj::lean_export(
+    "Lean.CollectLevelMVars.instInhabitedState",
+    module = "Lean.Util.CollectLevelMVars"
+)]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set = lean_obj::Obj::new_ctor(

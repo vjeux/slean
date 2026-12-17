@@ -176,7 +176,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_toposortpass_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed" / 7;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.toposortPass")] pub c_l_lean_compiler_lcnf_toposortpass "Lean.Compiler.LCNF.toposortPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.toposortPass", module = "Lean.Compiler.LCNF.Toposort")] pub c_l_lean_compiler_lcnf_toposortpass "Lean.Compiler.LCNF.toposortPass" = {
         let v99_x_1 = 2u8;
         let v100_x_1 = f_l_lean_compiler_lcnf_phase_topurity(v99_x_1);
         let v100_x_2 = boxed(v100_x_1 as usize);

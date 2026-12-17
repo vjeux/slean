@@ -467,17 +467,17 @@ pub fn from_json_json_lam_0(j: Obj) -> Obj {
 }
 closed_inst!(
     /// `instFromJsonJson`.
-    #[lean_obj::lean_export("Lean.instFromJsonJson")] inst_from_json_json: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonJson", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_json: FromJson<Obj>,
     from_json_json_lam_0_pap()
 );
 closed_inst!(
     /// `instToJsonJson`: `⟨id⟩`.
-    #[lean_obj::lean_export("Lean.instToJsonJson")] inst_to_json_json: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonJson", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_json: ToJson<Obj>,
     id_boxed_pap(Obj::boxed(0))
 );
 closed_inst!(
     /// `instFromJsonJsonNumber`: `⟨Json.getNum?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonJsonNumber")] inst_from_json_json_number: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonJsonNumber", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_json_number: FromJson<Obj>,
     get_num_pap()
 );
 /// `instToJsonJsonNumber`'s `Json.num`.
@@ -487,7 +487,7 @@ pub fn to_json_json_number_lam_0(n: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonJsonNumber`.
-    #[lean_obj::lean_export("Lean.instToJsonJsonNumber")] inst_to_json_json_number: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonJsonNumber", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_json_number: ToJson<Obj>,
     to_json_json_number_lam_0_pap()
 );
 /// `instFromJsonUnit`'s method: `()` from an empty object.
@@ -508,7 +508,7 @@ pub fn from_json_unit_lam_0(j: Obj) -> Obj {
 }
 closed_inst!(
     /// `instFromJsonUnit`.
-    #[lean_obj::lean_export("Lean.instFromJsonUnit")] inst_from_json_unit: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonUnit", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_unit: FromJson<Obj>,
     from_json_unit_lam_0_pap()
 );
 /// `instToJsonUnit`'s method: the empty object.
@@ -518,7 +518,7 @@ pub fn to_json_unit_lam_0(_u: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonUnit`.
-    #[lean_obj::lean_export("Lean.instToJsonUnit")] inst_to_json_unit: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonUnit", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_unit: ToJson<Obj>,
     to_json_unit_lam_0_pap()
 );
 /// `instFromJsonEmpty`'s method: always an error.
@@ -533,7 +533,7 @@ pub fn from_json_empty_lam_0(j: Obj) -> Obj {
 }
 closed_inst!(
     /// `instFromJsonEmpty`.
-    #[lean_obj::lean_export("Lean.instFromJsonEmpty")] inst_from_json_empty: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonEmpty", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_empty: FromJson<Obj>,
     from_json_empty_lam_0_pap()
 );
 lean_obj::import! {
@@ -547,12 +547,12 @@ pub fn to_json_empty_lam_0(_e: u8) -> Obj {
 }
 closed_inst!(
     /// `instToJsonEmpty`.
-    #[lean_obj::lean_export("Lean.instToJsonEmpty")] inst_to_json_empty: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonEmpty", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_empty: ToJson<Obj>,
     to_json_empty_lam_0_pap()
 );
 closed_inst!(
     /// `instFromJsonBool`: `⟨Json.getBool?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonBool")] inst_from_json_bool: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonBool", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_bool: FromJson<Obj>,
     get_bool_pap()
 );
 /// `instToJsonBool`'s method.
@@ -562,12 +562,12 @@ pub fn to_json_bool_lam_0(b: u8) -> Obj {
 }
 closed_inst!(
     /// `instToJsonBool`.
-    #[lean_obj::lean_export("Lean.instToJsonBool")] inst_to_json_bool: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonBool", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_bool: ToJson<Obj>,
     to_json_bool_lam_0_pap()
 );
 closed_inst!(
     /// `instFromJsonNat`: `⟨Json.getNat?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonNat")] inst_from_json_nat: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonNat", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_nat: FromJson<Obj>,
     get_nat_pap()
 );
 /// `instToJsonNat`'s method.
@@ -577,12 +577,12 @@ pub fn to_json_nat_lam_0(n: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonNat`.
-    #[lean_obj::lean_export("Lean.instToJsonNat")] inst_to_json_nat: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonNat", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_nat: ToJson<Obj>,
     to_json_nat_lam_0_pap()
 );
 closed_inst!(
     /// `instFromJsonInt`: `⟨Json.getInt?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonInt")] inst_from_json_int: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonInt", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_int: FromJson<Obj>,
     get_int_pap()
 );
 /// `instToJsonInt`'s method.
@@ -592,12 +592,12 @@ pub fn to_json_int_lam_0(n: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonInt`.
-    #[lean_obj::lean_export("Lean.instToJsonInt")] inst_to_json_int: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonInt", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_int: ToJson<Obj>,
     to_json_int_lam_0_pap()
 );
 closed_inst!(
     /// `instFromJsonString`: `⟨Json.getStr?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonString")] inst_from_json_string: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonString", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_string: FromJson<Obj>,
     get_str_pap()
 );
 /// `instToJsonString`'s method.
@@ -607,7 +607,7 @@ pub fn to_json_string_lam_0(s: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonString`.
-    #[lean_obj::lean_export("Lean.instToJsonString")] inst_to_json_string: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonString", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_string: ToJson<Obj>,
     to_json_string_lam_0_pap()
 );
 /// `instFromJsonSlice`'s `Except.map String.toSlice ∘ Json.getStr?`.
@@ -620,7 +620,7 @@ fn from_json_slice(j: Json) -> Ex<Obj> {
 }
 closed_inst!(
     /// `instFromJsonSlice`.
-    #[lean_obj::lean_export("Lean.instFromJsonSlice")] inst_from_json_slice: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonSlice", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_slice: FromJson<Obj>,
     Closure::from_fn_with(Vec::new(), 1, |_caps, args| {
         let j = Json::from_obj(args.into_iter().next().expect("the JSON value"));
         from_json_slice(j).into_obj()
@@ -651,7 +651,7 @@ fn byte_pos(p: &lean_types::init::data::string::defs::StringPos) -> usize {
 }
 closed_inst!(
     /// `instToJsonSlice`.
-    #[lean_obj::lean_export("Lean.instToJsonSlice")] inst_to_json_slice: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonSlice", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_slice: ToJson<Obj>,
     to_json_slice_lam_0_pap()
 );
 /// `instFromJsonFilePath`'s `fun j => System.FilePath.mk <$> Json.getStr? j`.
@@ -666,7 +666,7 @@ pub fn from_json_file_path_lam_0(j: Obj) -> Obj {
 }
 closed_inst!(
     /// `instFromJsonFilePath`.
-    #[lean_obj::lean_export("Lean.instFromJsonFilePath")] inst_from_json_file_path: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonFilePath", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_file_path: FromJson<Obj>,
     from_json_file_path_lam_0_pap()
 );
 /// `instToJsonFilePath`'s `fun p => p.toString`.
@@ -678,7 +678,7 @@ pub fn to_json_file_path_lam_0(p: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonFilePath`.
-    #[lean_obj::lean_export("Lean.instToJsonFilePath")] inst_to_json_file_path: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonFilePath", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_file_path: ToJson<Obj>,
     to_json_file_path_lam_0_pap()
 );
 /// `instFromJsonArray inst`: `⟨Array.fromJson?⟩`.
@@ -727,7 +727,7 @@ pub fn inst_to_json_prod(ia: ToJson<Obj>, ib: ToJson<Obj>) -> ToJson<Prod<Obj, O
 }
 closed_inst!(
     /// `instFromJsonName`: `⟨Name.fromJson?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonName")] inst_from_json_name: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonName", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_name: FromJson<Obj>,
     name_from_json_pap()
 );
 /// `instToJsonName`'s `fun n => toString n`.
@@ -739,7 +739,7 @@ pub fn to_json_name_lam_0(n: Obj) -> Obj {
 }
 closed_inst!(
     /// `instToJsonName`.
-    #[lean_obj::lean_export("Lean.instToJsonName")] inst_to_json_name: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonName", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_name: ToJson<Obj>,
     to_json_name_lam_0_pap()
 );
 /// `instFromJsonNameMap inst`.
@@ -754,7 +754,7 @@ pub fn inst_to_json_name_map(inst: ToJson<Obj>) -> ToJson<Obj> {
 }
 closed_inst!(
     /// `instFromJsonUSize`: `⟨USize.fromJson?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonUSize")] inst_from_json_usize: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonUSize", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_usize: FromJson<Obj>,
     usize_from_json_pap()
 );
 /// `instToJsonUSize`'s `fun v => bignumToJson v.toNat`.
@@ -764,12 +764,12 @@ pub fn to_json_usize_lam_0(v: usize) -> Obj {
 }
 closed_inst!(
     /// `instToJsonUSize`.
-    #[lean_obj::lean_export("Lean.instToJsonUSize")] inst_to_json_usize: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonUSize", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_usize: ToJson<Obj>,
     to_json_usize_lam_0_pap()
 );
 closed_inst!(
     /// `instFromJsonUInt64`: `⟨UInt64.fromJson?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonUInt64")] inst_from_json_uint64: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonUInt64", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_uint64: FromJson<Obj>,
     uint64_from_json_pap()
 );
 /// `instToJsonUInt64`'s `fun v => bignumToJson v.toNat`.
@@ -779,7 +779,7 @@ pub fn to_json_uint64_lam_0(v: u64) -> Obj {
 }
 closed_inst!(
     /// `instToJsonUInt64`.
-    #[lean_obj::lean_export("Lean.instToJsonUInt64")] inst_to_json_uint64: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonUInt64", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_uint64: ToJson<Obj>,
     to_json_uint64_lam_0_pap()
 );
 /// `Float.toJson x`: a number, or `"NaN"`, `"Infinity"`, `"-Infinity"` as a string.
@@ -794,7 +794,7 @@ pub fn float_to_json(x: f64) -> Json {
 }
 closed_inst!(
     /// `instToJsonFloat`: `⟨Float.toJson⟩`.
-    #[lean_obj::lean_export("Lean.instToJsonFloat")] inst_to_json_float: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.instToJsonFloat", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_float: ToJson<Obj>,
     float_to_json_pap()
 );
 /// `Float.fromJson? j`.
@@ -818,17 +818,17 @@ pub fn float_from_json_q(j: Json) -> Ex<lean_types::Boxed<f64>> {
 }
 closed_inst!(
     /// `instFromJsonFloat`: `⟨Float.fromJson?⟩`.
-    #[lean_obj::lean_export("Lean.instFromJsonFloat")] inst_from_json_float: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.instFromJsonFloat", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_float: FromJson<Obj>,
     float_from_json_pap()
 );
 closed_inst!(
     /// `Json.instFromJsonStructured`: `⟨Structured.fromJson?⟩`.
-    #[lean_obj::lean_export("Lean.Json.instFromJsonStructured")] inst_from_json_structured: FromJson<Obj>,
+    #[lean_obj::lean_export("Lean.Json.instFromJsonStructured", module = "Lean.Data.Json.FromToJson.Basic")] inst_from_json_structured: FromJson<Obj>,
     structured_from_json_pap()
 );
 closed_inst!(
     /// `Json.instToJsonStructured`: `⟨Structured.toJson⟩`.
-    #[lean_obj::lean_export("Lean.Json.instToJsonStructured")] inst_to_json_structured: ToJson<Obj>,
+    #[lean_obj::lean_export("Lean.Json.instToJsonStructured", module = "Lean.Data.Json.FromToJson.Basic")] inst_to_json_structured: ToJson<Obj>,
     structured_to_json_pap()
 );
 /// `Json.toStructured? v`: `fromJson? (toJson v)` at `Structured`.

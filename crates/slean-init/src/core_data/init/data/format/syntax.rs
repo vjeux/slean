@@ -169,9 +169,9 @@ pub mod lean_consts {
         pap fn p_l_lean_syntax_insttoformat_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instToFormat___lam__0" / 1;
         pap fn p_l_lean_syntax_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instToString___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToFormat")] pub c_l_lean_syntax_insttoformat "Lean.Syntax.instToFormat" = { c_l_lean_syntax_insttoformat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToFormat", module = "Init.Data.Format.Syntax")] pub c_l_lean_syntax_insttoformat "Lean.Syntax.instToFormat" = { c_l_lean_syntax_insttoformat_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_syntax_insttoformat_closed_0 "Lean.Syntax.instToFormat._closed_0" = { obj(p_l_lean_syntax_insttoformat_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToString")] pub c_l_lean_syntax_insttostring "Lean.Syntax.instToString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToString", module = "Init.Data.Format.Syntax")] pub c_l_lean_syntax_insttostring "Lean.Syntax.instToString" = {
         let v5225_x_1 = c_l_lean_syntax_insttoformat_closed_0();
         let v5225_x_2 = obj(p_l_lean_syntax_insttostring_lam_0_0());
         obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v5225_x_2.clone(), v5225_x_1.clone()))

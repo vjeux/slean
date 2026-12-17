@@ -270,82 +270,82 @@ pub mod lean_consts {
         pap fn p_l_usize_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_USize_shiftRight___boxed" / 2;
         pap fn p_l_usize_xor_boxed_0() -> lean_obj::closure::Closure = "l_USize_xor___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt16")] pub c_l_instadduint16 "instAddUInt16" = { obj(p_l_uint16_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt64")] pub c_l_instadduint64 "instAddUInt64" = { obj(p_l_uint64_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt8")] pub c_l_instadduint8 "instAddUInt8" = { obj(p_l_uint8_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt16")] pub c_l_instandopuint16 "instAndOpUInt16" = { obj(p_l_uint16_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt32")] pub c_l_instandopuint32 "instAndOpUInt32" = { obj(p_l_uint32_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt64")] pub c_l_instandopuint64 "instAndOpUInt64" = { obj(p_l_uint64_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt8")] pub c_l_instandopuint8 "instAndOpUInt8" = { obj(p_l_uint8_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUSize")] pub c_l_instandopusize "instAndOpUSize" = { obj(p_l_usize_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt16")] pub c_l_instcomplementuint16 "instComplementUInt16" = { obj(p_l_uint16_complement_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt32")] pub c_l_instcomplementuint32 "instComplementUInt32" = { obj(p_l_uint32_complement_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt64")] pub c_l_instcomplementuint64 "instComplementUInt64" = { obj(p_l_uint64_complement_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt8")] pub c_l_instcomplementuint8 "instComplementUInt8" = { obj(p_l_uint8_complement_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUSize")] pub c_l_instcomplementusize "instComplementUSize" = { obj(p_l_usize_complement_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt16")] pub c_l_instdivuint16 "instDivUInt16" = { obj(p_l_uint16_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt32")] pub c_l_instdivuint32 "instDivUInt32" = { obj(p_l_uint32_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt64")] pub c_l_instdivuint64 "instDivUInt64" = { obj(p_l_uint64_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt8")] pub c_l_instdivuint8 "instDivUInt8" = { obj(p_l_uint8_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUSize")] pub c_l_instdivusize "instDivUSize" = { obj(p_l_usize_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt16Nat")] pub c_l_insthmoduint16nat "instHModUInt16Nat" = { obj(p_l_uint16_modn_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt32Nat")] pub c_l_insthmoduint32nat "instHModUInt32Nat" = { obj(p_l_uint32_modn_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt64Nat")] pub c_l_insthmoduint64nat "instHModUInt64Nat" = { obj(p_l_uint64_modn_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt8Nat")] pub c_l_insthmoduint8nat "instHModUInt8Nat" = { obj(p_l_uint8_modn_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUSizeNat")] pub c_l_insthmodusizenat "instHModUSizeNat" = { obj(p_l_usize_modn_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt16")] pub c_l_instleuint16 "instLEUInt16" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt64")] pub c_l_instleuint64 "instLEUInt64" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt16")] pub c_l_instltuint16 "instLTUInt16" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt64")] pub c_l_instltuint64 "instLTUInt64" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt16")] pub c_l_instmaxuint16 "instMaxUInt16" = { obj(p_l_instmaxuint16_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt64")] pub c_l_instmaxuint64 "instMaxUInt64" = { obj(p_l_instmaxuint64_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt8")] pub c_l_instmaxuint8 "instMaxUInt8" = { obj(p_l_instmaxuint8_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUSize")] pub c_l_instmaxusize "instMaxUSize" = { obj(p_l_instmaxusize_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt16")] pub c_l_instminuint16 "instMinUInt16" = { obj(p_l_instminuint16_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt64")] pub c_l_instminuint64 "instMinUInt64" = { obj(p_l_instminuint64_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt8")] pub c_l_instminuint8 "instMinUInt8" = { obj(p_l_instminuint8_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUSize")] pub c_l_instminusize "instMinUSize" = { obj(p_l_instminusize_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt16")] pub c_l_instmoduint16 "instModUInt16" = { obj(p_l_uint16_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt32")] pub c_l_instmoduint32 "instModUInt32" = { obj(p_l_uint32_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt64")] pub c_l_instmoduint64 "instModUInt64" = { obj(p_l_uint64_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt8")] pub c_l_instmoduint8 "instModUInt8" = { obj(p_l_uint8_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instModUSize")] pub c_l_instmodusize "instModUSize" = { obj(p_l_usize_mod_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt16")] pub c_l_instmuluint16 "instMulUInt16" = { obj(p_l_uint16_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt32")] pub c_l_instmuluint32 "instMulUInt32" = { obj(p_l_uint32_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt64")] pub c_l_instmuluint64 "instMulUInt64" = { obj(p_l_uint64_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt8")] pub c_l_instmuluint8 "instMulUInt8" = { obj(p_l_uint8_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUSize")] pub c_l_instmulusize "instMulUSize" = { obj(p_l_usize_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt16")] pub c_l_instneguint16 "instNegUInt16" = { obj(p_l_uint16_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt32")] pub c_l_instneguint32 "instNegUInt32" = { obj(p_l_uint32_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt64")] pub c_l_instneguint64 "instNegUInt64" = { obj(p_l_uint64_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt8")] pub c_l_instneguint8 "instNegUInt8" = { obj(p_l_uint8_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUSize")] pub c_l_instnegusize "instNegUSize" = { obj(p_l_usize_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt16")] pub c_l_instoropuint16 "instOrOpUInt16" = { obj(p_l_uint16_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt32")] pub c_l_instoropuint32 "instOrOpUInt32" = { obj(p_l_uint32_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt64")] pub c_l_instoropuint64 "instOrOpUInt64" = { obj(p_l_uint64_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt8")] pub c_l_instoropuint8 "instOrOpUInt8" = { obj(p_l_uint8_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUSize")] pub c_l_instoropusize "instOrOpUSize" = { obj(p_l_usize_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt16Nat")] pub c_l_instpowuint16nat "instPowUInt16Nat" = { obj(p_l_uint16_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt32Nat")] pub c_l_instpowuint32nat "instPowUInt32Nat" = { obj(p_l_uint32_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt64Nat")] pub c_l_instpowuint64nat "instPowUInt64Nat" = { obj(p_l_uint64_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt8Nat")] pub c_l_instpowuint8nat "instPowUInt8Nat" = { obj(p_l_uint8_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUSizeNat")] pub c_l_instpowusizenat "instPowUSizeNat" = { obj(p_l_usize_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt16")] pub c_l_instshiftleftuint16 "instShiftLeftUInt16" = { obj(p_l_uint16_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt32")] pub c_l_instshiftleftuint32 "instShiftLeftUInt32" = { obj(p_l_uint32_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt64")] pub c_l_instshiftleftuint64 "instShiftLeftUInt64" = { obj(p_l_uint64_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt8")] pub c_l_instshiftleftuint8 "instShiftLeftUInt8" = { obj(p_l_uint8_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUSize")] pub c_l_instshiftleftusize "instShiftLeftUSize" = { obj(p_l_usize_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt16")] pub c_l_instshiftrightuint16 "instShiftRightUInt16" = { obj(p_l_uint16_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt32")] pub c_l_instshiftrightuint32 "instShiftRightUInt32" = { obj(p_l_uint32_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt64")] pub c_l_instshiftrightuint64 "instShiftRightUInt64" = { obj(p_l_uint64_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt8")] pub c_l_instshiftrightuint8 "instShiftRightUInt8" = { obj(p_l_uint8_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUSize")] pub c_l_instshiftrightusize "instShiftRightUSize" = { obj(p_l_usize_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt16")] pub c_l_instsubuint16 "instSubUInt16" = { obj(p_l_uint16_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt64")] pub c_l_instsubuint64 "instSubUInt64" = { obj(p_l_uint64_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt8")] pub c_l_instsubuint8 "instSubUInt8" = { obj(p_l_uint8_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt16")] pub c_l_instxoropuint16 "instXorOpUInt16" = { obj(p_l_uint16_xor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt32")] pub c_l_instxoropuint32 "instXorOpUInt32" = { obj(p_l_uint32_xor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt64")] pub c_l_instxoropuint64 "instXorOpUInt64" = { obj(p_l_uint64_xor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt8")] pub c_l_instxoropuint8 "instXorOpUInt8" = { obj(p_l_uint8_xor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUSize")] pub c_l_instxoropusize "instXorOpUSize" = { obj(p_l_usize_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instadduint16 "instAddUInt16" = { obj(p_l_uint16_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instadduint64 "instAddUInt64" = { obj(p_l_uint64_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instadduint8 "instAddUInt8" = { obj(p_l_uint8_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instandopuint16 "instAndOpUInt16" = { obj(p_l_uint16_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instandopuint32 "instAndOpUInt32" = { obj(p_l_uint32_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instandopuint64 "instAndOpUInt64" = { obj(p_l_uint64_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instandopuint8 "instAndOpUInt8" = { obj(p_l_uint8_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUSize", module = "Init.Data.UInt.Basic")] pub c_l_instandopusize "instAndOpUSize" = { obj(p_l_usize_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instcomplementuint16 "instComplementUInt16" = { obj(p_l_uint16_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instcomplementuint32 "instComplementUInt32" = { obj(p_l_uint32_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instcomplementuint64 "instComplementUInt64" = { obj(p_l_uint64_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instcomplementuint8 "instComplementUInt8" = { obj(p_l_uint8_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUSize", module = "Init.Data.UInt.Basic")] pub c_l_instcomplementusize "instComplementUSize" = { obj(p_l_usize_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instdivuint16 "instDivUInt16" = { obj(p_l_uint16_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instdivuint32 "instDivUInt32" = { obj(p_l_uint32_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instdivuint64 "instDivUInt64" = { obj(p_l_uint64_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instdivuint8 "instDivUInt8" = { obj(p_l_uint8_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivUSize", module = "Init.Data.UInt.Basic")] pub c_l_instdivusize "instDivUSize" = { obj(p_l_usize_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt16Nat", module = "Init.Data.UInt.Basic")] pub c_l_insthmoduint16nat "instHModUInt16Nat" = { obj(p_l_uint16_modn_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt32Nat", module = "Init.Data.UInt.Basic")] pub c_l_insthmoduint32nat "instHModUInt32Nat" = { obj(p_l_uint32_modn_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt64Nat", module = "Init.Data.UInt.Basic")] pub c_l_insthmoduint64nat "instHModUInt64Nat" = { obj(p_l_uint64_modn_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt8Nat", module = "Init.Data.UInt.Basic")] pub c_l_insthmoduint8nat "instHModUInt8Nat" = { obj(p_l_uint8_modn_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHModUSizeNat", module = "Init.Data.UInt.Basic")] pub c_l_insthmodusizenat "instHModUSizeNat" = { obj(p_l_usize_modn_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instleuint16 "instLEUInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instleuint64 "instLEUInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instltuint16 "instLTUInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instltuint64 "instLTUInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instmaxuint16 "instMaxUInt16" = { obj(p_l_instmaxuint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instmaxuint64 "instMaxUInt64" = { obj(p_l_instmaxuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instmaxuint8 "instMaxUInt8" = { obj(p_l_instmaxuint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUSize", module = "Init.Data.UInt.Basic")] pub c_l_instmaxusize "instMaxUSize" = { obj(p_l_instmaxusize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instminuint16 "instMinUInt16" = { obj(p_l_instminuint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instminuint64 "instMinUInt64" = { obj(p_l_instminuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instminuint8 "instMinUInt8" = { obj(p_l_instminuint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUSize", module = "Init.Data.UInt.Basic")] pub c_l_instminusize "instMinUSize" = { obj(p_l_instminusize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instmoduint16 "instModUInt16" = { obj(p_l_uint16_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instmoduint32 "instModUInt32" = { obj(p_l_uint32_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instmoduint64 "instModUInt64" = { obj(p_l_uint64_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instmoduint8 "instModUInt8" = { obj(p_l_uint8_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModUSize", module = "Init.Data.UInt.Basic")] pub c_l_instmodusize "instModUSize" = { obj(p_l_usize_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instmuluint16 "instMulUInt16" = { obj(p_l_uint16_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instmuluint32 "instMulUInt32" = { obj(p_l_uint32_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instmuluint64 "instMulUInt64" = { obj(p_l_uint64_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instmuluint8 "instMulUInt8" = { obj(p_l_uint8_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulUSize", module = "Init.Data.UInt.Basic")] pub c_l_instmulusize "instMulUSize" = { obj(p_l_usize_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instneguint16 "instNegUInt16" = { obj(p_l_uint16_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instneguint32 "instNegUInt32" = { obj(p_l_uint32_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instneguint64 "instNegUInt64" = { obj(p_l_uint64_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instneguint8 "instNegUInt8" = { obj(p_l_uint8_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegUSize", module = "Init.Data.UInt.Basic")] pub c_l_instnegusize "instNegUSize" = { obj(p_l_usize_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instoropuint16 "instOrOpUInt16" = { obj(p_l_uint16_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instoropuint32 "instOrOpUInt32" = { obj(p_l_uint32_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instoropuint64 "instOrOpUInt64" = { obj(p_l_uint64_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instoropuint8 "instOrOpUInt8" = { obj(p_l_uint8_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUSize", module = "Init.Data.UInt.Basic")] pub c_l_instoropusize "instOrOpUSize" = { obj(p_l_usize_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt16Nat", module = "Init.Data.UInt.Basic")] pub c_l_instpowuint16nat "instPowUInt16Nat" = { obj(p_l_uint16_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt32Nat", module = "Init.Data.UInt.Basic")] pub c_l_instpowuint32nat "instPowUInt32Nat" = { obj(p_l_uint32_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt64Nat", module = "Init.Data.UInt.Basic")] pub c_l_instpowuint64nat "instPowUInt64Nat" = { obj(p_l_uint64_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt8Nat", module = "Init.Data.UInt.Basic")] pub c_l_instpowuint8nat "instPowUInt8Nat" = { obj(p_l_uint8_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowUSizeNat", module = "Init.Data.UInt.Basic")] pub c_l_instpowusizenat "instPowUSizeNat" = { obj(p_l_usize_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instshiftleftuint16 "instShiftLeftUInt16" = { obj(p_l_uint16_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instshiftleftuint32 "instShiftLeftUInt32" = { obj(p_l_uint32_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instshiftleftuint64 "instShiftLeftUInt64" = { obj(p_l_uint64_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instshiftleftuint8 "instShiftLeftUInt8" = { obj(p_l_uint8_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUSize", module = "Init.Data.UInt.Basic")] pub c_l_instshiftleftusize "instShiftLeftUSize" = { obj(p_l_usize_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instshiftrightuint16 "instShiftRightUInt16" = { obj(p_l_uint16_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instshiftrightuint32 "instShiftRightUInt32" = { obj(p_l_uint32_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instshiftrightuint64 "instShiftRightUInt64" = { obj(p_l_uint64_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instshiftrightuint8 "instShiftRightUInt8" = { obj(p_l_uint8_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUSize", module = "Init.Data.UInt.Basic")] pub c_l_instshiftrightusize "instShiftRightUSize" = { obj(p_l_usize_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instsubuint16 "instSubUInt16" = { obj(p_l_uint16_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instsubuint64 "instSubUInt64" = { obj(p_l_uint64_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instsubuint8 "instSubUInt8" = { obj(p_l_uint8_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt16", module = "Init.Data.UInt.Basic")] pub c_l_instxoropuint16 "instXorOpUInt16" = { obj(p_l_uint16_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt32", module = "Init.Data.UInt.Basic")] pub c_l_instxoropuint32 "instXorOpUInt32" = { obj(p_l_uint32_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt64", module = "Init.Data.UInt.Basic")] pub c_l_instxoropuint64 "instXorOpUInt64" = { obj(p_l_uint64_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt8", module = "Init.Data.UInt.Basic")] pub c_l_instxoropuint8 "instXorOpUInt8" = { obj(p_l_uint8_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUSize", module = "Init.Data.UInt.Basic")] pub c_l_instxoropusize "instXorOpUSize" = { obj(p_l_usize_xor_boxed_0()) } }
 }

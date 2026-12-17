@@ -52,5 +52,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_int_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int_instRepr___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instRepr")] pub c_l_int_instrepr "Int.instRepr" = { obj(p_l_int_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instRepr", module = "Init.Data.Int.Repr")] pub c_l_int_instrepr "Int.instRepr" = { obj(p_l_int_instrepr_lam_0_boxed_0()) } }
 }

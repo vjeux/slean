@@ -15,7 +15,7 @@ const IS_WINDOWS: bool = cfg!(target_os = "windows");
 const IS_OSX: bool = cfg!(target_os = "macos");
 
 /// `Lake.sharedLibExt`: `dll` on Windows, `dylib` on macOS, `so` on Linux.
-#[lean_obj::lean_export("Lake.sharedLibExt")]
+#[lean_obj::lean_export("Lake.sharedLibExt", module = "Lake.Util.NativeLib")]
 pub fn shared_lib_ext() -> LString {
     LString::new(if IS_WINDOWS {
         "dll"
@@ -73,7 +73,7 @@ pub fn get_search_path(env_var: &LString) -> List<FilePath> {
 
 /// `Lake.sharedLibPathEnvVar`: `PATH` on Windows, `DYLD_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH`
 /// on Linux.
-#[lean_obj::lean_export("Lake.sharedLibPathEnvVar")]
+#[lean_obj::lean_export("Lake.sharedLibPathEnvVar", module = "Lake.Util.NativeLib")]
 pub fn shared_lib_path_env_var() -> LString {
     LString::new(if IS_WINDOWS {
         "PATH"

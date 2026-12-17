@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Lsp.instFromJsonInitializationOptions`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInitializationOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInitializationOptions",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn lean_lsp_inst_from_json_initialization_options() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONINITIALIZATIONOPTIONS.get().clone()
 }
@@ -102,7 +105,7 @@ pub fn lean_lsp_inst_from_json_initialization_options_from_json<A1: lean_obj::Va
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instFromJsonLogConfig`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonLogConfig")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonLogConfig", module = "Lean.Data.Lsp.InitShutdown")]
 pub fn lean_lsp_inst_from_json_log_config() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONLOGCONFIG.get().clone()
 }
@@ -196,7 +199,10 @@ pub fn lean_lsp_inst_from_json_log_config_from_json<A1: lean_obj::Value>(x_1: A1
         "a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonInitializationOptions`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializationOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInitializationOptions",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn lean_lsp_inst_to_json_initialization_options() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONINITIALIZATIONOPTIONS.get().clone()
 }
@@ -269,7 +275,10 @@ pub fn lean_lsp_inst_to_json_initialization_options_to_json<A1: lean_obj::Value>
         x_17) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonInitializeParams`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializeParams")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInitializeParams",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn lean_lsp_inst_to_json_initialize_params() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONINITIALIZEPARAMS.get().clone()
 }
@@ -395,7 +404,7 @@ pub fn lean_lsp_inst_to_json_initialize_params_to_json<A1: lean_obj::Value>(x_1:
         jp_1(x_40.clone()) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instToJsonLogConfig`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonLogConfig")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonLogConfig", module = "Lean.Data.Lsp.InitShutdown")]
 pub fn lean_lsp_inst_to_json_log_config() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONLOGCONFIG.get().clone()
 }

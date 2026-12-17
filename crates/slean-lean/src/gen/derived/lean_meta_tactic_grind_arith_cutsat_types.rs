@@ -18,7 +18,10 @@ lean_obj::import! {
     pap fn lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
 pub fn lean_meta_grind_arith_cutsat_inst_hashable_poly_lean() -> lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Poly> {
     <lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::data::int::linear::Poly>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_closure()))

@@ -4599,13 +4599,19 @@ pub mod constants {
     }
 
     /// `roleViewSpec`: `some (.const ``RoleView [], ``Lean.Doc.roleView)`.
-    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn role_view_spec() -> LOption<Prod<Expr, Name>> {
         view_spec(&["Lean", "Doc", "RoleView"], &["Lean", "Doc", "roleView"])
     }
 
     /// `directiveViewSpec`.
-    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn directive_view_spec() -> LOption<Prod<Expr, Name>> {
         view_spec(
             &["Lean", "Doc", "DirectiveView"],
@@ -4614,7 +4620,10 @@ pub mod constants {
     }
 
     /// `codeBlockViewSpec`.
-    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn code_block_view_spec() -> LOption<Prod<Expr, Name>> {
         view_spec(
             &["Lean", "Doc", "CodeBlockView"],
@@ -4623,7 +4632,10 @@ pub mod constants {
     }
 
     /// `commandViewSpec`.
-    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec")]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn command_view_spec() -> LOption<Prod<Expr, Name>> {
         view_spec(
             &["Lean", "Doc", "CommandView"],
@@ -4654,7 +4666,7 @@ pub mod constants {
     }
 
     /// `instToMessageDataDocArg`.
-    #[lean_obj::lean_export("Lean.Doc.instToMessageDataDocArg")]
+    #[lean_obj::lean_export("Lean.Doc.instToMessageDataDocArg", module = "Lean.Elab.DocString")]
     pub fn inst_to_message_data_doc_arg()
     -> lean_types::lean::message::ToMessageData<lean_types::lean::elab::doc_string::DocArg> {
         use lean_obj::Value as _;
@@ -4685,49 +4697,52 @@ pub mod constants {
     }
 
     /// `instFromDocArgIdent`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgIdent")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgIdent", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_ident()
     -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
         from_doc_arg_inst(from_doc_arg_paps::ident())
     }
     /// `instFromDocArgString`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgString")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgString", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_string() -> lean_types::lean::elab::doc_string::FromDocArg<LString> {
         from_doc_arg_inst(from_doc_arg_paps::string())
     }
     /// `instFromDocArgStrLit`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgStrLit")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgStrLit", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_str_lit()
     -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
         from_doc_arg_inst(from_doc_arg_paps::str_lit())
     }
     /// `instFromDocArgNat`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgNat")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgNat", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_nat() -> lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Nat>
     {
         from_doc_arg_inst(from_doc_arg_paps::nat())
     }
     /// `instFromDocArgNumLit`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgNumLit")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgNumLit", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_num_lit()
     -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
         from_doc_arg_inst(from_doc_arg_paps::num_lit())
     }
     /// `instFromDocArgDataValue`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgDataValue")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgDataValue", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_data_value()
     -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::lean::data::kv_map::DataValue>
     {
         from_doc_arg_inst(from_doc_arg_paps::data_value())
     }
     /// `instFromDocArgBool`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgBool")]
+    #[lean_obj::lean_export("Lean.Doc.instFromDocArgBool", module = "Lean.Elab.DocString")]
     pub fn inst_from_doc_arg_bool()
     -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::Boxed<bool>> {
         from_doc_arg_inst(from_doc_arg_paps::bool())
     }
     /// `instFromDocArgMessageSeverity`.
-    #[lean_obj::lean_export("Lean.Doc.instFromDocArgMessageSeverity")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instFromDocArgMessageSeverity",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn inst_from_doc_arg_message_severity() -> lean_types::lean::elab::doc_string::FromDocArg<
         lean_types::Boxed<lean_types::lean::message::MessageSeverity>,
     > {
@@ -4741,7 +4756,7 @@ pub mod constants {
     }
 
     /// `instMonadLiftTermElabMDocM`: its `monadLift` (the ported method) as a closure.
-    #[lean_obj::lean_export("Lean.Doc.instMonadLiftTermElabMDocM")]
+    #[lean_obj::lean_export("Lean.Doc.instMonadLiftTermElabMDocM", module = "Lean.Elab.DocString")]
     pub fn inst_monad_lift_term_elab_m_doc_m() -> lean_obj::Obj {
         // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
         // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -4926,7 +4941,10 @@ pub mod constants {
     }
 
     /// `instMonadStateOfInternalStateDocM`.
-    #[lean_obj::lean_export("Lean.Doc.instMonadStateOfInternalStateDocM")]
+    #[lean_obj::lean_export(
+        "Lean.Doc.instMonadStateOfInternalStateDocM",
+        module = "Lean.Elab.DocString"
+    )]
     pub fn inst_monad_state_of_internal_state_doc_m() -> lean_obj::Obj {
         monad_state_of(
             state_paps::internal_get(),
@@ -4936,7 +4954,7 @@ pub mod constants {
     }
 
     /// `instMonadStateOfStateDocM`.
-    #[lean_obj::lean_export("Lean.Doc.instMonadStateOfStateDocM")]
+    #[lean_obj::lean_export("Lean.Doc.instMonadStateOfStateDocM", module = "Lean.Elab.DocString")]
     pub fn inst_monad_state_of_state_doc_m() -> lean_obj::Obj {
         monad_state_of(
             state_paps::get(),
@@ -5262,10 +5280,10 @@ fn mk_suggestion_edits(
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_2947527990_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabfootnote "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_3059754301_hygctx_hyg_10 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabimage "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_2947527990_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabfootnote "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_3059754301_hygctx_hyg_10 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabimage "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
 }

@@ -1936,7 +1936,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_STRLIT: lean_obj::Obj = "l_Lean_Parser_strLit";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attr")] pub c_l_lean_html_syntax_attr "Lean.Html.Syntax.attr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attr", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attr "Lean.Html.Syntax.attr" = {
         let v655_x_1 = c_l_lean_html_syntax_attrval_closed_0();
         let v654_x_1 = 1u8;
         let v655_x_2 = f_l_lean_html_syntax_interpmany(v654_x_1);
@@ -1963,8 +1963,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrKind")] pub c_l_lean_html_syntax_attrkind "Lean.Html.Syntax.attrKind" = { c_l_lean_html_syntax_attr_formatter_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrName")] pub c_l_lean_html_syntax_attrname "Lean.Html.Syntax.attrName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attrkind "Lean.Html.Syntax.attrKind" = { c_l_lean_html_syntax_attr_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrName", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attrname "Lean.Html.Syntax.attrName" = {
         let v665_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0());
         let v665_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0());
         let v665_x_3 = s("attribute name");
@@ -1978,8 +1978,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrNameKind")] pub c_l_lean_html_syntax_attrnamekind "Lean.Html.Syntax.attrNameKind" = { c_l_lean_html_syntax_attrname_formatter_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrVal")] pub c_l_lean_html_syntax_attrval "Lean.Html.Syntax.attrVal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrNameKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attrnamekind "Lean.Html.Syntax.attrNameKind" = { c_l_lean_html_syntax_attrname_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrVal", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attrval "Lean.Html.Syntax.attrVal" = {
         let v667_x_1 = c_l_lean_html_syntax_attrval_closed_0();
         let v667_x_2 = G_L_LEAN_PARSER_STRLIT.get().clone();
         let v668_x_1 = f_l_lean_parser_orelse(v667_x_2.clone(), v667_x_1.clone());
@@ -1994,8 +1994,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrValKind")] pub c_l_lean_html_syntax_attrvalkind "Lean.Html.Syntax.attrValKind" = { c_l_lean_html_syntax_attrval_formatter_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.comment")] pub c_l_lean_html_syntax_comment "Lean.Html.Syntax.comment" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrValKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_attrvalkind "Lean.Html.Syntax.attrValKind" = { c_l_lean_html_syntax_attrval_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.comment", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_comment "Lean.Html.Syntax.comment" = {
         let v672_x_1 = 0u8;
         let v672_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0());
         let v672_x_3 = boxed(v672_x_1 as usize);
@@ -2014,27 +2014,27 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.commentKind")] pub c_l_lean_html_syntax_commentkind "Lean.Html.Syntax.commentKind" = { c_l_lean_html_syntax_comment_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.content")] pub c_l_lean_html_syntax_content "Lean.Html.Syntax.content" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.commentKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_commentkind "Lean.Html.Syntax.commentKind" = { c_l_lean_html_syntax_comment_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.content", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_content "Lean.Html.Syntax.content" = {
         let v676_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0());
         f_l_lean_html_syntax_contentwith(v676_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.contentKind")] pub c_l_lean_html_syntax_contentkind "Lean.Html.Syntax.contentKind" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.contentKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_contentkind "Lean.Html.Syntax.contentKind" = {
         let v678_x_1 = s("content");
         let v678_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
         let v678_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
         let v678_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(v678_x_4.clone(), v678_x_3.clone(), v678_x_2.clone(), v678_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.element")] pub c_l_lean_html_syntax_element "Lean.Html.Syntax.element" = { let v679_x_1 = c_l_lean_html_syntax_content(); f_l_lean_html_syntax_elementwith(v679_x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.elementKind")] pub c_l_lean_html_syntax_elementkind "Lean.Html.Syntax.elementKind" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.element", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_element "Lean.Html.Syntax.element" = { let v679_x_1 = c_l_lean_html_syntax_content(); f_l_lean_html_syntax_elementwith(v679_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.elementKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_elementkind "Lean.Html.Syntax.elementKind" = {
         let v681_x_1 = s("element");
         let v681_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
         let v681_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
         let v681_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(v681_x_4.clone(), v681_x_3.clone(), v681_x_2.clone(), v681_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.html%")] pub c_l_lean_html_syntax_html_x25 "Lean.Html.Syntax.«html%»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.html%", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_html_x25 "Lean.Html.Syntax.«html%»" = {
         let v691_x_1 = s("}");
         let v692_x_1 = f_l_lean_parser_symbol(v691_x_1.clone());
         let v692_x_2 = c_l_lean_html_syntax_content();
@@ -2072,7 +2072,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_0 "Lean.Html.Syntax.interp.formatter._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_1 "Lean.Html.Syntax.interp.formatter._closed_1" = { s("Html") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_2 "Lean.Html.Syntax.interp.formatter._closed_2" = { s("Syntax") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagName")] pub c_l_lean_html_syntax_tagname "Lean.Html.Syntax.tagName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagName", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_tagname "Lean.Html.Syntax.tagName" = {
         let v699_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0());
         let v699_x_2 = obj(p_l_lean_html_syntax_tagname_lam_0_boxed_0());
         let v699_x_3 = s("tag name");
@@ -2086,8 +2086,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagNameKind")] pub c_l_lean_html_syntax_tagnamekind "Lean.Html.Syntax.tagNameKind" = { c_l_lean_html_syntax_tagname_formatter_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.text")] pub c_l_lean_html_syntax_text "Lean.Html.Syntax.text" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagNameKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_tagnamekind "Lean.Html.Syntax.tagNameKind" = { c_l_lean_html_syntax_tagname_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.text", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_text "Lean.Html.Syntax.text" = {
         let v702_x_1 = c_l_lean_html_syntax_text_closed_1();
         let v704_x_1 = obj(p_l_lean_html_syntax_text_lam_2_1(v702_x_1.clone()));
         let v703_x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
@@ -2102,20 +2102,20 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.textKind")] pub c_l_lean_html_syntax_textkind "Lean.Html.Syntax.textKind" = { c_l_lean_html_syntax_text_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.textKind", module = "Lean.Data.Html.Syntax")] pub c_l_lean_html_syntax_textkind "Lean.Html.Syntax.textKind" = { c_l_lean_html_syntax_text_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" = {
         let x_1 = 61u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" = {
         let x_1 = 39u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" = {
         let x_1 = 34u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }
@@ -2125,23 +2125,23 @@ pub mod lean_consts {
         let x_3 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0());
         ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" = {
         let x_1 = 62u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" = {
         let x_1 = 47u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" = {
         let x_1 = 60u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" = {
         let x_1 = 125u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" = {
         let x_1 = 123u32;
         boxed(x_1 as usize)
     } }

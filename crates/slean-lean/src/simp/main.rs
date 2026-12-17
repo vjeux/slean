@@ -2974,7 +2974,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
         pap fn p_l_lean_meta_simp_withnewlemmas_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_withNewLemmas___boxed" / 11;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instMonadSimpSimpM")] pub c_l_lean_meta_simp_instmonadsimpsimpm "Lean.Meta.Simp.instMonadSimpSimpM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instMonadSimpSimpM", module = "Lean.Meta.Tactic.Simp.Main")] pub c_l_lean_meta_simp_instmonadsimpsimpm "Lean.Meta.Simp.instMonadSimpSimpM" = {
         let v1069_x_1 = obj(p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0());
         let v1069_x_2 = obj(p_l_lean_meta_simp_dsimp_boxed_0());
         let v1069_x_3 = obj(p_l_lean_meta_simp_withnewlemmas_boxed_0());

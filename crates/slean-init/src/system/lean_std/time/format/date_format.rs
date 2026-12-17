@@ -9,14 +9,14 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormat.enUS")] pub c_l_std_time_dateformat_enus "Std.Time.DateFormat.enUS" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormat.enUS", module = "Std.Time.Format.DateFormat")] pub c_l_std_time_dateformat_enus "Std.Time.DateFormat.enUS" = {
         let v7009_x_1 = c_l_std_time_dateformatsymbols_enus();
         let v7008_x_1 = nat(1);
         let v7009_x_2 = f_lean_nat_to_int(v7008_x_1.clone());
         let v7009_x_3 = 6u8;
         ctor(0, [v7009_x_2.clone(), v7009_x_1.clone()], 1).u8(0, v7009_x_3).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormatSymbols.enUS")] pub c_l_std_time_dateformatsymbols_enus "Std.Time.DateFormatSymbols.enUS" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormatSymbols.enUS", module = "Std.Time.Format.DateFormat")] pub c_l_std_time_dateformatsymbols_enus "Std.Time.DateFormatSymbols.enUS" = {
         let v7017_x_1 = s("evening");
         let v7017_x_2 = s("afternoon");
         let v7017_x_3 = c_l_std_time_dateformatsymbols_enus_closed_92();

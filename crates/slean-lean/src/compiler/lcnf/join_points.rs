@@ -1093,7 +1093,10 @@ lean_obj::import! {
 
 /// `commonJoinPointArgs : Pass := .mkPerDeclaration `commonJoinPointArgs .mono
 /// Decl.commonJoinPointArgs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.commonJoinPointArgs")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.commonJoinPointArgs",
+    module = "Lean.Compiler.LCNF.JoinPoints"
+)]
 pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
@@ -1113,7 +1116,10 @@ pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manage
 /// ≠ .base := by simp)` parameter. `simp` is `syntax (name := simp) "simp" optConfig (discharger)?
 /// (&" only")? (" [" … "]")? (location)? : tactic` (Init/Tactics.lean): with no options, an empty
 /// `optConfig` and four absent optionals (empty null nodes).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.extendJoinPointContext._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.extendJoinPointContext._auto_1",
+    module = "Lean.Compiler.LCNF.JoinPoints"
+)]
 pub fn simp_auto() -> lean_types::init::prelude::Syntax {
     use crate::compiler::lcnf::basic::{auto_kind, auto_tactic_seq};
     use lean_obj::{LArray, LString};

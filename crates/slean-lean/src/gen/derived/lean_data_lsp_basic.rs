@@ -22,7 +22,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_work_done_progress_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWorkDoneProgressOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonWorkDoneProgressOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonWorkDoneProgressOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonWorkDoneProgressOptions",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn lean_lsp_inst_from_json_work_done_progress_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_work_done_progress_options_closure()))
@@ -38,7 +41,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_work_done_progress_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWorkDoneProgressOptions_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonWorkDoneProgressOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonWorkDoneProgressOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonWorkDoneProgressOptions",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn lean_lsp_inst_to_json_work_done_progress_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_work_done_progress_options_closure()))

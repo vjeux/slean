@@ -374,14 +374,18 @@ lean_obj::import! {
 
 /// `instHashableEnvPtr`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr"
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr",
+    module = "Lean.Meta.Sym.LiftLet"
 )]
 pub fn inst_hashable_env_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(hashable_env_ptr_pap())
 }
 
 /// `instBEqEnvPtr`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr",
+    module = "Lean.Meta.Sym.LiftLet"
+)]
 pub fn inst_beq_env_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_env_ptr_pap())
 }

@@ -41,19 +41,19 @@ lean_obj::import! {
 }
 
 /// `Lake.instMonadErrorEIOString`: `⟨throw⟩`.
-#[lean_obj::lean_export("Lake.instMonadErrorEIOString")]
+#[lean_obj::lean_export("Lake.instMonadErrorEIOString", module = "Lake.Util.Error")]
 pub fn inst_monad_error_eio_string() -> Obj {
     eio_string_pap().into_obj()
 }
 
 /// `Lake.instMonadErrorExceptString`: `⟨throw⟩`.
-#[lean_obj::lean_export("Lake.instMonadErrorExceptString")]
+#[lean_obj::lean_export("Lake.instMonadErrorExceptString", module = "Lake.Util.Error")]
 pub fn inst_monad_error_except_string() -> Obj {
     except_string_pap().into_obj()
 }
 
 /// `Lake.instMonadErrorIO`: `⟨(throw <| IO.userError ·)⟩`.
-#[lean_obj::lean_export("Lake.instMonadErrorIO")]
+#[lean_obj::lean_export("Lake.instMonadErrorIO", module = "Lake.Util.Error")]
 pub fn inst_monad_error_io() -> Obj {
     io_pap().into_obj()
 }

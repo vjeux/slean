@@ -1187,14 +1187,14 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_STD_TIME_DATEFORMAT_ENUS: lean_obj::Obj = "l_Std_Time_DateFormat_enUS";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime", module = "Std.Time.Format")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime" = {
         let v5497_x_1 = c_l_std_time_formats_asctime_closed_15();
         let v5497_x_2 = c_l_std_time_formats_rfc822_closed_1();
         let v5498_x_1 = ctor(1, [v5497_x_2.clone(), v5497_x_1.clone()], 0).finish();
         let v5498_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v5498_x_2.clone(), v5498_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded", module = "Std.Time.Format")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded" = {
         let v5501_x_1 = c_l_std_time_formats_asctime_closed_12();
         let v5500_x_1 = s("  ");
         let v5501_x_2 = ctor(0, [v5500_x_1.clone()], 0).finish();
@@ -1208,7 +1208,7 @@ pub mod lean_consts {
         let v5505_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v5505_x_2.clone(), v5505_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850")] pub c_l_private_std_time_format_0_std_time_formats_httpdaterfc850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850", module = "Std.Time.Format")] pub c_l_private_std_time_format_0_std_time_formats_httpdaterfc850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850" = {
         let v5512_x_1 = c_l_std_time_formats_httpdate_closed_9();
         let v5510_x_1 = boxed(1);
         let v5511_x_1 = ctor(1, [v5510_x_1.clone()], 0).finish();
@@ -1231,9 +1231,9 @@ pub mod lean_consts {
         let v5509_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v5509_x_2.clone(), v5509_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instRepr")] pub c_l_std_time_datetime_instrepr "Std.Time.DateTime.instRepr" = { obj(p_l_std_time_datetime_instrepr_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instToString")] pub c_l_std_time_datetime_insttostring "Std.Time.DateTime.instToString" = { obj(p_l_std_time_datetime_toleandatetimewithidentifierstring_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.americanDate")] pub c_l_std_time_formats_americandate "Std.Time.Formats.americanDate" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instRepr", module = "Std.Time.Format")] pub c_l_std_time_datetime_instrepr "Std.Time.DateTime.instRepr" = { obj(p_l_std_time_datetime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instToString", module = "Std.Time.Format")] pub c_l_std_time_datetime_insttostring "Std.Time.DateTime.instToString" = { obj(p_l_std_time_datetime_toleandatetimewithidentifierstring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.americanDate", module = "Std.Time.Format")] pub c_l_std_time_formats_americandate "Std.Time.Formats.americanDate" = {
         let v7185_x_1 = c_l_std_time_formats_americandate_closed_1();
         let v7185_x_2 = c_l_std_time_formats_iso8601_closed_9();
         let v7186_x_1 = ctor(1, [v7185_x_2.clone(), v7185_x_1.clone()], 0).finish();
@@ -1254,7 +1254,7 @@ pub mod lean_consts {
         let x_2 = c_l_std_time_formats_iso8601_closed_4();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.ascTime")] pub c_l_std_time_formats_asctime "Std.Time.Formats.ascTime" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.ascTime", module = "Std.Time.Format")] pub c_l_std_time_formats_asctime "Std.Time.Formats.ascTime" = {
         let v7195_x_1 = c_l_std_time_formats_asctime_closed_15();
         let v7189_x_1 = 0u8;
         let v7190_x_1 = ctor(12, [], 1).u8(0, v7189_x_1).finish();
@@ -1297,7 +1297,7 @@ pub mod lean_consts {
         let x_1 = ctor(4, [v7197_x_1.clone()], 0).finish();
         ctor(1, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTime24Hour")] pub c_l_std_time_formats_datetime24hour "Std.Time.Formats.dateTime24Hour" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTime24Hour", module = "Std.Time.Format")] pub c_l_std_time_formats_datetime24hour "Std.Time.Formats.dateTime24Hour" = {
         let v7204_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
         let v7204_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v7205_x_1 = ctor(1, [v7204_x_2.clone(), v7204_x_1.clone()], 0).finish();
@@ -1337,7 +1337,7 @@ pub mod lean_consts {
         let x_1 = ctor(25, [v7211_x_1.clone()], 0).finish();
         ctor(1, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTimeWithZone")] pub c_l_std_time_formats_datetimewithzone "Std.Time.Formats.dateTimeWithZone" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTimeWithZone", module = "Std.Time.Format")] pub c_l_std_time_formats_datetimewithzone "Std.Time.Formats.dateTimeWithZone" = {
         let v7227_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
         let v7227_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
         let v7228_x_1 = ctor(1, [v7227_x_2.clone(), v7227_x_1.clone()], 0).finish();
@@ -1375,7 +1375,7 @@ pub mod lean_consts {
         let x_2 = ctor(1, [v7219_x_1.clone()], 0).finish();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.europeanDate")] pub c_l_std_time_formats_europeandate "Std.Time.Formats.europeanDate" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.europeanDate", module = "Std.Time.Format")] pub c_l_std_time_formats_europeandate "Std.Time.Formats.europeanDate" = {
         let v7234_x_1 = c_l_std_time_formats_americandate_closed_1();
         let v7234_x_2 = c_l_std_time_formats_iso8601_closed_7();
         let v7235_x_1 = ctor(1, [v7234_x_2.clone(), v7234_x_1.clone()], 0).finish();
@@ -1386,7 +1386,7 @@ pub mod lean_consts {
         let v7237_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7237_x_2.clone(), v7237_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.httpDate")] pub c_l_std_time_formats_httpdate "Std.Time.Formats.httpDate" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.httpDate", module = "Std.Time.Format")] pub c_l_std_time_formats_httpdate "Std.Time.Formats.httpDate" = {
         let v7240_x_1 = c_l_std_time_formats_httpdate_closed_9();
         let v7240_x_2 = c_l_std_time_formats_iso8601_closed_2();
         let v7241_x_1 = ctor(1, [v7240_x_2.clone(), v7240_x_1.clone()], 0).finish();
@@ -1425,7 +1425,7 @@ pub mod lean_consts {
         let x_2 = c_l_std_time_formats_time12hour_closed_3();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.iso8601")] pub c_l_std_time_formats_iso8601 "Std.Time.Formats.iso8601" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.iso8601", module = "Std.Time.Format")] pub c_l_std_time_formats_iso8601 "Std.Time.Formats.iso8601" = {
         let v7263_x_1 = boxed(0);
         let v7261_x_1 = 2u8;
         let v7262_x_1 = ctor(33, [], 1).u8(0, v7261_x_1).finish();
@@ -1495,7 +1495,7 @@ pub mod lean_consts {
         let x_1 = ctor(6, [v7279_x_1.clone()], 0).finish();
         ctor(1, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDate")] pub c_l_std_time_formats_leandate "Std.Time.Formats.leanDate" = { c_l_std_time_formats_leandate_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDate", module = "Std.Time.Format")] pub c_l_std_time_formats_leandate "Std.Time.Formats.leanDate" = { c_l_std_time_formats_leandate_closed_5() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_formats_leandate_closed_5 "Std.Time.Formats.leanDate._closed_5" = {
         let v7280_x_1 = boxed(0);
         let v7280_x_2 = c_l_std_time_formats_iso8601_closed_9();
@@ -1511,7 +1511,7 @@ pub mod lean_consts {
         let x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24Hour")] pub c_l_std_time_formats_leandatetime24hour "Std.Time.Formats.leanDateTime24Hour" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24Hour", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetime24hour "Std.Time.Formats.leanDateTime24Hour" = {
         let v7285_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
         let v7285_x_2 = c_l_std_time_formats_iso8601_closed_11();
         let v7286_x_1 = ctor(1, [v7285_x_2.clone(), v7285_x_1.clone()], 0).finish();
@@ -1528,7 +1528,7 @@ pub mod lean_consts {
         let v7291_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7291_x_2.clone(), v7291_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24HourNoNanos")] pub c_l_std_time_formats_leandatetime24hournonanos "Std.Time.Formats.leanDateTime24HourNoNanos" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24HourNoNanos", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetime24hournonanos "Std.Time.Formats.leanDateTime24HourNoNanos" = {
         let v7292_x_1 = c_l_std_time_formats_time24hour_closed_4();
         let v7292_x_2 = c_l_std_time_formats_iso8601_closed_11();
         let v7293_x_1 = ctor(1, [v7292_x_2.clone(), v7292_x_1.clone()], 0).finish();
@@ -1545,7 +1545,7 @@ pub mod lean_consts {
         let v7298_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7298_x_2.clone(), v7298_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifier")] pub c_l_std_time_formats_leandatetimewithidentifier "Std.Time.Formats.leanDateTimeWithIdentifier" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifier", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetimewithidentifier "Std.Time.Formats.leanDateTimeWithIdentifier" = {
         let v7318_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
         let v7318_x_2 = c_l_std_time_formats_iso8601_closed_19();
         let v7301_x_1 = ctor(1, [v7318_x_2.clone(), v7318_x_1.clone()], 0).finish();
@@ -1585,7 +1585,7 @@ pub mod lean_consts {
         let x_2 = ctor(0, [v7300_x_1.clone()], 0).finish();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifierAndNanos")] pub c_l_std_time_formats_leandatetimewithidentifierandnanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifierAndNanos", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetimewithidentifierandnanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos" = {
         let v7319_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
         let v7319_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
         let v7320_x_1 = ctor(1, [v7319_x_2.clone(), v7319_x_1.clone()], 0).finish();
@@ -1616,7 +1616,7 @@ pub mod lean_consts {
         let v7324_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7324_x_2.clone(), v7324_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZone")] pub c_l_std_time_formats_leandatetimewithzone "Std.Time.Formats.leanDateTimeWithZone" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZone", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetimewithzone "Std.Time.Formats.leanDateTimeWithZone" = {
         let v7342_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
         let v7342_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
         let v7343_x_1 = ctor(1, [v7342_x_2.clone(), v7342_x_1.clone()], 0).finish();
@@ -1654,7 +1654,7 @@ pub mod lean_consts {
         let x_2 = ctor(1, [v7334_x_1.clone()], 0).finish();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZoneNoNanos")] pub c_l_std_time_formats_leandatetimewithzonenonanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZoneNoNanos", module = "Std.Time.Format")] pub c_l_std_time_formats_leandatetimewithzonenonanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos" = {
         let v7349_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
         let v7349_x_2 = c_l_std_time_formats_iso8601_closed_19();
         let v7350_x_1 = ctor(1, [v7349_x_2.clone(), v7349_x_1.clone()], 0).finish();
@@ -1681,13 +1681,13 @@ pub mod lean_consts {
         let v7352_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7352_x_2.clone(), v7352_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24Hour")] pub c_l_std_time_formats_leantime24hour "Std.Time.Formats.leanTime24Hour" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24Hour", module = "Std.Time.Format")] pub c_l_std_time_formats_leantime24hour "Std.Time.Formats.leanTime24Hour" = {
         let v7361_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
         let v7361_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7361_x_2.clone(), v7361_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24HourNoNanos")] pub c_l_std_time_formats_leantime24hournonanos "Std.Time.Formats.leanTime24HourNoNanos" = { c_l_std_time_formats_time24hour_closed_5() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.longDateFormat")] pub c_l_std_time_formats_longdateformat "Std.Time.Formats.longDateFormat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24HourNoNanos", module = "Std.Time.Format")] pub c_l_std_time_formats_leantime24hournonanos "Std.Time.Formats.leanTime24HourNoNanos" = { c_l_std_time_formats_time24hour_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.longDateFormat", module = "Std.Time.Format")] pub c_l_std_time_formats_longdateformat "Std.Time.Formats.longDateFormat" = {
         let v7376_x_1 = c_l_std_time_formats_time24hour_closed_4();
         let v7376_x_2 = c_l_std_time_formats_time12hour_closed_3();
         let v7364_x_1 = ctor(1, [v7376_x_2.clone(), v7376_x_1.clone()], 0).finish();
@@ -1719,7 +1719,7 @@ pub mod lean_consts {
         let x_1 = ctor(6, [v7375_x_1.clone()], 0).finish();
         ctor(1, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc822")] pub c_l_std_time_formats_rfc822 "Std.Time.Formats.rfc822" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc822", module = "Std.Time.Format")] pub c_l_std_time_formats_rfc822 "Std.Time.Formats.rfc822" = {
         let v7378_x_1 = c_l_std_time_formats_rfc822_closed_9();
         let v7378_x_2 = c_l_std_time_formats_time12hour_closed_3();
         let v7379_x_1 = ctor(1, [v7378_x_2.clone(), v7378_x_1.clone()], 0).finish();
@@ -1760,7 +1760,7 @@ pub mod lean_consts {
         let x_2 = c_l_std_time_formats_iso8601_closed_2();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc850")] pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc850", module = "Std.Time.Format")] pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850" = {
         let v7392_x_1 = c_l_std_time_formats_rfc822_closed_9();
         let v7392_x_2 = c_l_std_time_formats_iso8601_closed_4();
         let v7393_x_1 = ctor(1, [v7392_x_2.clone(), v7392_x_1.clone()], 0).finish();
@@ -1777,8 +1777,8 @@ pub mod lean_consts {
         let v7398_x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [v7398_x_2.clone(), v7398_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.sqlDate")] pub c_l_std_time_formats_sqldate "Std.Time.Formats.sqlDate" = { c_l_std_time_formats_leandate_closed_5() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time12Hour")] pub c_l_std_time_formats_time12hour "Std.Time.Formats.time12Hour" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.sqlDate", module = "Std.Time.Format")] pub c_l_std_time_formats_sqldate "Std.Time.Formats.sqlDate" = { c_l_std_time_formats_leandate_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time12Hour", module = "Std.Time.Format")] pub c_l_std_time_formats_time12hour "Std.Time.Formats.time12Hour" = {
         let v7408_x_1 = boxed(0);
         let v7406_x_1 = 0u8;
         let v7407_x_1 = ctor(16, [], 1).u8(0, v7406_x_1).finish();
@@ -1802,7 +1802,7 @@ pub mod lean_consts {
         ctor(0, [v7404_x_2.clone(), v7404_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_formats_time12hour_closed_3 "Std.Time.Formats.time12Hour._closed_3" = { let x_1 = s(" "); ctor(0, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time24Hour")] pub c_l_std_time_formats_time24hour "Std.Time.Formats.time24Hour" = { c_l_std_time_formats_time24hour_closed_5() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time24Hour", module = "Std.Time.Format")] pub c_l_std_time_formats_time24hour "Std.Time.Formats.time24Hour" = { c_l_std_time_formats_time24hour_closed_5() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_formats_time24hour_closed_4 "Std.Time.Formats.time24Hour._closed_4" = {
         let v7412_x_1 = boxed(0);
         let v7412_x_2 = c_l_std_time_formats_iso8601_closed_19();
@@ -1821,11 +1821,11 @@ pub mod lean_consts {
         let x_2 = c_l_std_time_formats_iso8601_closed_0();
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instRepr")] pub c_l_std_time_plaindate_instrepr "Std.Time.PlainDate.instRepr" = { obj(p_l_std_time_plaindate_instrepr_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instToString")] pub c_l_std_time_plaindate_insttostring "Std.Time.PlainDate.instToString" = { obj(p_l_std_time_plaindate_toleandatestring_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instRepr")] pub c_l_std_time_plaindatetime_instrepr "Std.Time.PlainDateTime.instRepr" = { obj(p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instToString")] pub c_l_std_time_plaindatetime_insttostring "Std.Time.PlainDateTime.instToString" = { obj(p_l_std_time_plaindatetime_toleandatetimestring_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instRepr")] pub c_l_std_time_plaintime_instrepr "Std.Time.PlainTime.instRepr" = { obj(p_l_std_time_plaintime_instrepr_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instToString")] pub c_l_std_time_plaintime_insttostring "Std.Time.PlainTime.instToString" = { obj(p_l_std_time_plaintime_toleantime24hour_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instRepr", module = "Std.Time.Format")] pub c_l_std_time_plaindate_instrepr "Std.Time.PlainDate.instRepr" = { obj(p_l_std_time_plaindate_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instToString", module = "Std.Time.Format")] pub c_l_std_time_plaindate_insttostring "Std.Time.PlainDate.instToString" = { obj(p_l_std_time_plaindate_toleandatestring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instRepr", module = "Std.Time.Format")] pub c_l_std_time_plaindatetime_instrepr "Std.Time.PlainDateTime.instRepr" = { obj(p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instToString", module = "Std.Time.Format")] pub c_l_std_time_plaindatetime_insttostring "Std.Time.PlainDateTime.instToString" = { obj(p_l_std_time_plaindatetime_toleandatetimestring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instRepr", module = "Std.Time.Format")] pub c_l_std_time_plaintime_instrepr "Std.Time.PlainTime.instRepr" = { obj(p_l_std_time_plaintime_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instToString", module = "Std.Time.Format")] pub c_l_std_time_plaintime_insttostring "Std.Time.PlainTime.instToString" = { obj(p_l_std_time_plaintime_toleantime24hour_0()) } }
 }
 pub mod date_format;

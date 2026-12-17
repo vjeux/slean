@@ -38,7 +38,10 @@ const PURE: u8 = Purity::Pure as u8;
 const MAX_VALUE_DEPTH: usize = 8;
 
 /// `UnreachableBranches.Value.maxValueDepth := 8`, the constant compiled code reads.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.maxValueDepth")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.UnreachableBranches.Value.maxValueDepth",
+    module = "Lean.Compiler.LCNF.ElimDeadBranches"
+)]
 pub fn max_value_depth() -> Nat {
     Nat::small(MAX_VALUE_DEPTH)
 }
@@ -1130,7 +1133,10 @@ lean_obj::import! {
 }
 
 /// `elimDeadBranches : Pass`: `Decl.elimDeadBranches`, from and to the mono phase.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.elimDeadBranches")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.elimDeadBranches",
+    module = "Lean.Compiler.LCNF.ElimDeadBranches"
+)]
 pub fn elim_dead_branches() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
@@ -1193,13 +1199,19 @@ pub mod entries {
     }
 
     /// `Value.instBEq`: `⟨Value.beq⟩` (a closed term; a one-method class).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.instBEq")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.UnreachableBranches.Value.instBEq",
+        module = "Lean.Compiler.LCNF.ElimDeadBranches"
+    )]
     pub fn value_inst_beq() -> Obj {
         crate::compiler::closed!(Obj, paps::value_beq().into_obj())
     }
 
     /// `Value.instRepr`: `reprPrec v _ := Value.toFormat v` (a closed term).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.instRepr")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.UnreachableBranches.Value.instRepr",
+        module = "Lean.Compiler.LCNF.ElimDeadBranches"
+    )]
     pub fn value_inst_repr() -> Obj {
         crate::compiler::closed!(Obj, paps::value_repr().into_obj())
     }

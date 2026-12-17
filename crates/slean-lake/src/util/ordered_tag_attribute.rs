@@ -325,8 +325,8 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute")] pub c_l_lake_instinhabitedorderedtagattribute "Lake.instInhabitedOrderedTagAttribute" = { c_l_lake_instinhabitedorderedtagattribute_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute.default")] pub c_l_lake_instinhabitedorderedtagattribute_default "Lake.instInhabitedOrderedTagAttribute.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute", module = "Lake.Util.OrderedTagAttribute")] pub c_l_lake_instinhabitedorderedtagattribute "Lake.instInhabitedOrderedTagAttribute" = { c_l_lake_instinhabitedorderedtagattribute_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute.default", module = "Lake.Util.OrderedTagAttribute")] pub c_l_lake_instinhabitedorderedtagattribute_default "Lake.instInhabitedOrderedTagAttribute.default" = {
         let v240_x_1 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_3_boxed_0());
         let v240_x_2 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_2_boxed_0());
         let v240_x_3 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_1_boxed_0());
@@ -337,7 +337,7 @@ pub mod lean_consts {
         let v241_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
         ctor(0, [v241_x_2.clone(), v241_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._auto_1")] pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._auto_1", module = "Lake.Util.OrderedTagAttribute")] pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
         let v365_x_1 = s("decl_name%");
         let v366_x_1 = f_l_lean_mkatom(v365_x_1.clone());
         let v366_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();

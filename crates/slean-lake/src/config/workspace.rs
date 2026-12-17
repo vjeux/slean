@@ -388,13 +388,13 @@ lean_obj::import! {
 }
 
 /// `Lake.OpaqueWorkspace.instCoeGet`: `⟨unsafeGet⟩`.
-#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeGet")]
+#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeGet", module = "Lake.Config.Workspace")]
 pub fn opaque_workspace_inst_coe_get() -> Obj {
     unsafe_get_pap().into_obj()
 }
 
 /// `Lake.OpaqueWorkspace.instCoeMk`: `⟨unsafeMk⟩`.
-#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeMk")]
+#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeMk", module = "Lake.Config.Workspace")]
 pub fn opaque_workspace_inst_coe_mk() -> Obj {
     unsafe_mk_pap().into_obj()
 }

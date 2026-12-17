@@ -901,7 +901,10 @@ pub mod entries3 {
     }
 
     /// `zwsp`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp")]
+    #[lean_obj::lean_export(
+        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp",
+        module = "Lean.DocString.Formatter"
+    )]
     pub fn zwsp() -> LString {
         LString::new(ZWSP)
     }
@@ -1093,27 +1096,27 @@ pub mod document_formatter {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1" = {
         let x_1 = 95u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1" = {
         let x_1 = 42u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_2_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_closed_2_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1" = {
         let x_1 = 96u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1" = {
         let x_1 = 41u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_closerchar_targetcloser_closed_1_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1" = {
         let x_1 = 93u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_openerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1", module = "Lean.DocString.Formatter")] pub c_l_private_lean_docstring_formatter_0_lean_doc_parser_openerchar_closed_0_boxed_const_1 "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1" = {
         let x_1 = 36u32;
         boxed(x_1 as usize)
     } }

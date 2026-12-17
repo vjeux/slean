@@ -105,19 +105,19 @@ lean_obj::import! {
 }
 
 /// `Lake.instQueryJsonUnit`: `⟨fun _ => .null⟩`.
-#[lean_obj::lean_export("Lake.instQueryJsonUnit")]
+#[lean_obj::lean_export("Lake.instQueryJsonUnit", module = "Lake.Config.OutFormat")]
 pub fn inst_query_json_unit() -> Obj {
     query_json_unit_pap().into_obj()
 }
 
 /// `Lake.instQueryTextUnit`: `⟨fun _ => ""⟩`.
-#[lean_obj::lean_export("Lake.instQueryTextUnit")]
+#[lean_obj::lean_export("Lake.instQueryTextUnit", module = "Lake.Config.OutFormat")]
 pub fn inst_query_text_unit() -> Obj {
     query_text_unit_pap().into_obj()
 }
 
 /// `Lake.instToTextJson`: `⟨Json.compress⟩`.
-#[lean_obj::lean_export("Lake.instToTextJson")]
+#[lean_obj::lean_export("Lake.instToTextJson", module = "Lake.Config.OutFormat")]
 pub fn inst_to_text_json() -> Obj {
     json_compress_pap().into_obj()
 }
@@ -320,7 +320,10 @@ pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
 }
 
 /// `instance : QueryText ModuleHeader := ⟨ppModuleHeader⟩` (private).
-#[lean_obj::lean_export("_private.Lake.Config.OutFormat.0.Lake.instQueryTextModuleHeader")]
+#[lean_obj::lean_export(
+    "_private.Lake.Config.OutFormat.0.Lake.instQueryTextModuleHeader",
+    module = "Lake.Config.OutFormat"
+)]
 pub fn inst_query_text_module_header() -> Obj {
     pp_module_header_pap().into_obj()
 }

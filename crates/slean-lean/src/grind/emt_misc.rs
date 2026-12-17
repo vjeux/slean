@@ -437,7 +437,10 @@ mod ptr_paps {
 }
 
 /// `instHashableEMatchTheoremPtr` (a one-field class: its closure), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableEMatchTheoremPtr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableEMatchTheoremPtr",
+    module = "Lean.Meta.Tactic.Grind.EMatchTheoremPtr"
+)]
 pub fn inst_hashable_ematch_theorem_ptr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| ptr_paps::hashable_lam().into_obj());
@@ -445,7 +448,10 @@ pub fn inst_hashable_ematch_theorem_ptr() -> lean_obj::Obj {
 }
 
 /// `instBEqEMatchTheoremPtr` (a one-field class: its closure), built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqEMatchTheoremPtr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqEMatchTheoremPtr",
+    module = "Lean.Meta.Tactic.Grind.EMatchTheoremPtr"
+)]
 pub fn inst_beq_ematch_theorem_ptr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| ptr_paps::beq_lam().into_obj());

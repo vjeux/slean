@@ -21,7 +21,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rpc_connected_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcConnected_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRpcConnected`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonRpcConnected")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonRpcConnected", module = "Lean.Data.Lsp.Extra")]
 pub fn lean_lsp_inst_from_json_rpc_connected() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<u64>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_rpc_connected_closure()))
@@ -36,7 +36,7 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rpc_connected_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcConnected_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonRpcConnected`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonRpcConnected")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonRpcConnected", module = "Lean.Data.Lsp.Extra")]
 pub fn lean_lsp_inst_to_json_rpc_connected() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<u64>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<u64>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_rpc_connected_closure()))

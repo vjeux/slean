@@ -39,5 +39,5 @@ pub fn result_bang(promise: &Promise<Obj>) -> lean_types::Task<Obj> {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.System.Promise.0.IO.PromisePointed")] pub c_l_private_init_system_promise_0_io_promisepointed "_private.Init.System.Promise.0.IO.PromisePointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.System.Promise.0.IO.PromisePointed", module = "Init.System.Promise")] pub c_l_private_init_system_promise_0_io_promisepointed "_private.Init.System.Promise.0.IO.PromisePointed" = { boxed(0) } }
 }

@@ -1035,7 +1035,7 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.instAndThenParserFn_lake`: `⟨ParserFn.andThen⟩` (`andThenFn`).
-#[lean_obj::lean_export("Lake.Toml.instAndThenParserFn_lake")]
+#[lean_obj::lean_export("Lake.Toml.instAndThenParserFn_lake", module = "Lake.Toml.ParserUtil")]
 pub fn inst_and_then_parser_fn() -> Obj {
     and_then_pap().into_obj()
 }

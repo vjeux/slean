@@ -9,7 +9,10 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey`, from its IR.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqAuxDeclCacheKey")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instBEqAuxDeclCacheKey",
+    module = "Lean.Compiler.LCNF.AuxDeclCache"
+)]
 pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTBEQAUXDECLCACHEKEY.get().clone()
 }
@@ -41,7 +44,10 @@ pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key_beq<A1: lean_obj::Value, A
         &x_6); x_12 } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey`, from its IR.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableAuxDeclCacheKey")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instHashableAuxDeclCacheKey",
+    module = "Lean.Compiler.LCNF.AuxDeclCache"
+)]
 pub fn lean_compiler_lcnf_inst_hashable_aux_decl_cache_key() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTHASHABLEAUXDECLCACHEKEY.get().clone()
 }

@@ -337,7 +337,10 @@ lean_obj::import! {
 
 /// `structProjCases : Pass := .mkPerDeclaration `structProjCases .mono (StructProjCases.visitDecl
 /// · |>.run)`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.structProjCases")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.structProjCases",
+    module = "Lean.Compiler.LCNF.StructProjCases"
+)]
 pub fn struct_proj_cases() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(

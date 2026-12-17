@@ -53,5 +53,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_instToStringError___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.instToStringError")] pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.instToStringError", module = "Std.Internal.Parsec.Basic")] pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
 }

@@ -408,7 +408,8 @@ static BUILTIN_EAGER_CASES: lean_obj::LeanLazy<NameSet> = lean_obj::LeanLazy::ne
 /// `builtinEagerCases` (private): `NameSet.ofList [``And, ``Exists, ``True, ``False, ``Unit,
 /// ``Empty]`, built once.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.builtinEagerCases"
+    "_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.builtinEagerCases",
+    module = "Lean.Meta.Tactic.Grind.Cases"
 )]
 pub fn builtin_eager_cases() -> NameSet {
     BUILTIN_EAGER_CASES.get().clone()

@@ -367,7 +367,8 @@ lean_obj::import! {
 
 /// `instToExprIntAction`: `⟨toExpr, toTypeExpr⟩`, its `toExpr` a closure of the exported lambda.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction"
+    "_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction",
+    module = "Lean.Meta.Tactic.BVDecide.LRAT.Cert"
 )]
 pub fn inst_to_expr_int_action() -> lean_obj::Obj {
     let unit = || lean_obj::Obj::boxed(0);

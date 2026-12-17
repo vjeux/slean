@@ -318,8 +318,8 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_lean_elab_insttoformatattribute_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Elab_instToFormatAttribute___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToFormatAttribute")] pub c_l_lean_elab_insttoformatattribute "Lean.Elab.instToFormatAttribute" = { obj(p_l_lean_elab_insttoformatattribute_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkAttrKindGlobal")] pub c_l_lean_elab_mkattrkindglobal "Lean.Elab.mkAttrKindGlobal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instToFormatAttribute", module = "Lean.Elab.Attributes")] pub c_l_lean_elab_insttoformatattribute "Lean.Elab.instToFormatAttribute" = { obj(p_l_lean_elab_insttoformatattribute_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkAttrKindGlobal", module = "Lean.Elab.Attributes")] pub c_l_lean_elab_mkattrkindglobal "Lean.Elab.mkAttrKindGlobal" = {
         let _x_1 = nat(0);
         let v394_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v393_x_1 = s("null");

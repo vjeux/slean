@@ -9,12 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedLevel.default`.
-#[lean_obj::lean_export("Lean.instInhabitedLevel.default")]
+#[lean_obj::lean_export("Lean.instInhabitedLevel.default", module = "Lean.Level")]
 pub fn lean_inst_inhabited_level_default() -> lean_types::lean::level::Level {
     <lean_types::lean::level::Level as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedLevel`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.instInhabitedLevel")]
+#[lean_obj::lean_export("Lean.instInhabitedLevel", module = "Lean.Level")]
 pub fn lean_inst_inhabited_level() -> lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::Level>>::mk(
         <lean_types::lean::level::Level as Inhabited>::default_value())
@@ -30,7 +30,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevel_repr___boxed" / 2;
 }
 /// `Lean.instReprLevel`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprLevel")]
+#[lean_obj::lean_export("Lean.instReprLevel", module = "Lean.Level")]
 pub fn lean_inst_repr_level() -> lean_types::init::data::repr::Repr<lean_types::lean::level::Level> {
     <lean_types::init::data::repr::Repr<lean_types::lean::level::Level> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::Level>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_level_closure()))
@@ -46,7 +46,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevelMVarId_repr___boxed" / 2;
 }
 /// `Lean.instReprLevelMVarId`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprLevelMVarId")]
+#[lean_obj::lean_export("Lean.instReprLevelMVarId", module = "Lean.Level")]
 pub fn lean_inst_repr_level_mvar_id() -> lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::LevelMVarId>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_level_mvar_id_closure()))

@@ -30,7 +30,7 @@ fn from_entries(es: Vec<(FVarId, Expr)>) -> Map {
 }
 
 /// `FVarSubst.empty`.
-#[lean_obj::lean_export("Lean.Meta.FVarSubst.empty")]
+#[lean_obj::lean_export("Lean.Meta.FVarSubst.empty", module = "Lean.Meta.Tactic.FVarSubst")]
 pub fn empty() -> FVarSubst {
     FVarSubst::mk(Map::nil())
 }

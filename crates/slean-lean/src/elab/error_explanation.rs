@@ -114,7 +114,8 @@ pub mod entries {
 /// `macroDeclMap` (private): each named-error macro's kind to the module and the declaration
 /// its expansion needs.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.ErrorExplanation.0.Lean.Elab.ErrorExplanation.macroDeclMap"
+    "_private.Lean.Elab.ErrorExplanation.0.Lean.Elab.ErrorExplanation.macroDeclMap",
+    module = "Lean.Elab.ErrorExplanation"
 )]
 pub fn macro_decl_map() -> lean_obj::Obj {
     use lean_types::prelude::*;

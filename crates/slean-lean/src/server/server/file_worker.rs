@@ -3110,12 +3110,12 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics")] pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics", module = "Lean.Server.FileWorker")] pub c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics "Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics" = {
         let v1665_x_1 = s("MemorizedInteractiveDiagnostics");
         let v1665_x_2 = s("FileWorker");
         let v1665_x_3 = s("Server");
         let v1665_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v1665_x_4.clone(), v1665_x_3.clone(), v1665_x_2.clone(), v1665_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_3439114125_hygctx_hyg_9 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.MemorizedInteractiveDiagnostics")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9", module = "Lean.Server.FileWorker")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_3439114125_hygctx_hyg_9 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.MemorizedInteractiveDiagnostics")) } }
 }

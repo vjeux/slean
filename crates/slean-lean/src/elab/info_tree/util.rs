@@ -1053,13 +1053,19 @@ mod ord_paps {
 
 /// `instOrdHoverableInfoPrio : Ord HoverableInfoPrio` (a one-method class: the instance is its
 /// `compare`).
-#[lean_obj::lean_export("Lean.Elab.instOrdHoverableInfoPrio")]
+#[lean_obj::lean_export(
+    "Lean.Elab.instOrdHoverableInfoPrio",
+    module = "Lean.Elab.InfoTree.Util"
+)]
 pub fn inst_ord_hoverable_info_prio() -> Obj {
     ord_paps::compare().into_obj()
 }
 
 /// `instLEHoverableInfoPrio := leOfOrd`: a `Prop`-valued class, erased.
-#[lean_obj::lean_export("Lean.Elab.instLEHoverableInfoPrio")]
+#[lean_obj::lean_export(
+    "Lean.Elab.instLEHoverableInfoPrio",
+    module = "Lean.Elab.InfoTree.Util"
+)]
 pub fn inst_le_hoverable_info_prio() -> Obj {
     Obj::boxed(0)
 }
@@ -1087,7 +1093,10 @@ mod max_paps {
 }
 
 /// `instMaxHoverableInfoPrio : Max HoverableInfoPrio`.
-#[lean_obj::lean_export("Lean.Elab.instMaxHoverableInfoPrio")]
+#[lean_obj::lean_export(
+    "Lean.Elab.instMaxHoverableInfoPrio",
+    module = "Lean.Elab.InfoTree.Util"
+)]
 pub fn inst_max_hoverable_info_prio() -> Obj {
     max_paps::max().into_obj()
 }

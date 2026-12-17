@@ -300,7 +300,10 @@ pub mod exports {
 
 /// `instEmptyCollectionSeenCalls`: `⟨#[], {}⟩` (no calls, an empty seen set; the empty set's
 /// layout does not depend on its key type).
-#[lean_obj::lean_export("Lean.Meta.FunInd.instEmptyCollectionSeenCalls")]
+#[lean_obj::lean_export(
+    "Lean.Meta.FunInd.instEmptyCollectionSeenCalls",
+    module = "Lean.Meta.Tactic.FunIndCollect"
+)]
 pub fn inst_empty_collection_seen_calls()
 -> lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls {
     use lean_types::lean::meta::tactic::fun_ind_collect::{SeenCalls, SeenCallsApi as _};

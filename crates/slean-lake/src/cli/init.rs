@@ -32,14 +32,17 @@ fn lstr(s: String) -> LString {
 }
 
 /// `Lake.defaultExeRoot`: `` `Main ``.
-#[lean_obj::lean_export("Lake.defaultExeRoot")]
+#[lean_obj::lean_export("Lake.defaultExeRoot", module = "Lake.CLI.Init")]
 pub fn default_exe_root() -> Name {
     use lean_types::init::prelude::NameApi;
     Name::str(Name::anonymous(), LString::new("Main"))
 }
 
 /// `Lake.gitignoreContents` (private): the Lake directory, ignored.
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.gitignoreContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.gitignoreContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn gitignore_contents() -> LString {
     use lean_types::init::system::file_path::FilePathApi;
     let dir = crate::config::defaults::default_lake_dir();
@@ -47,13 +50,16 @@ pub fn gitignore_contents() -> LString {
 }
 
 /// `Lake.basicFileContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.basicFileContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.basicFileContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn basic_file_contents() -> LString {
     LString::new("def hello := \"world\"\n")
 }
 
 /// `Lake.mainFileName` (private): `<defaultExeRoot>.lean`.
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mainFileName")]
+#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mainFileName", module = "Lake.CLI.Init")]
 pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
     use lean_types::init::system::file_path::{FilePath, FilePathApi};
     FilePath::mk(lstr(format!(
@@ -63,7 +69,10 @@ pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
 }
 
 /// `Lake.exeFileContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.exeFileContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.exeFileContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn exe_file_contents() -> LString {
     LString::new("def main : IO Unit :=\n  IO.println s!\"Hello, world!\"\n")
 }
@@ -292,7 +301,10 @@ pub fn math_readme_file_contents(pkg: &LString) -> LString {
 }
 
 /// `Lake.leanActionWorkflowContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.leanActionWorkflowContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.leanActionWorkflowContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn lean_action_workflow_contents() -> LString {
     LString::new(
         "name: Lean Action CI
@@ -314,7 +326,10 @@ jobs:
 }
 
 /// `Lake.mathBuildActionWorkflowContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathBuildActionWorkflowContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.mathBuildActionWorkflowContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn math_build_action_workflow_contents() -> LString {
     LString::new(
         "name: Lean Action CI
@@ -343,7 +358,10 @@ jobs:
 }
 
 /// `Lake.mathUpdateActionWorkflowContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathUpdateActionWorkflowContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.mathUpdateActionWorkflowContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn math_update_action_workflow_contents() -> LString {
     LString::new("name: Update Dependencies
 
@@ -390,7 +408,10 @@ jobs:
 }
 
 /// `Lake.createReleaseActionWorkflowContents` (private).
-#[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.createReleaseActionWorkflowContents")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Init.0.Lake.createReleaseActionWorkflowContents",
+    module = "Lake.CLI.Init"
+)]
 pub fn create_release_action_workflow_contents() -> LString {
     LString::new(
         "name: Create Release
@@ -971,15 +992,15 @@ pub use initialize::{
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Lake.instInhabitedInitTemplate`
-    #[lean_obj::lean_export("Lake.instInhabitedInitTemplate")]
+    #[lean_obj::lean_export("Lake.instInhabitedInitTemplate", module = "Lake.CLI.Init")]
     pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
         0u8
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1", module = "Lake.CLI.Init")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
         let x_1 = 92u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1", module = "Lake.CLI.Init")] pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
         let x_1 = 47u32;
         boxed(x_1 as usize)
     } }

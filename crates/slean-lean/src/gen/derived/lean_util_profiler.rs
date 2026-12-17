@@ -9,12 +9,15 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Firefox.instInhabitedMilliseconds.default`: a scalar constant.
-#[lean_obj::lean_export("Lean.Firefox.instInhabitedMilliseconds.default")]
+#[lean_obj::lean_export(
+    "Lean.Firefox.instInhabitedMilliseconds.default",
+    module = "Lean.Util.Profiler"
+)]
 pub fn lean_firefox_inst_inhabited_milliseconds_default() -> f64 {
     0f64
 }
 /// `Lean.Firefox.instInhabitedMilliseconds`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Lean.Firefox.instInhabitedMilliseconds")]
+#[lean_obj::lean_export("Lean.Firefox.instInhabitedMilliseconds", module = "Lean.Util.Profiler")]
 pub fn lean_firefox_inst_inhabited_milliseconds() -> f64 {
     lean_firefox_inst_inhabited_milliseconds_default()
 }

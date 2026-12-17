@@ -516,5 +516,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_std_insttostringcancellationreason_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_instToStringCancellationReason___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringCancellationReason")] pub c_l_std_insttostringcancellationreason "Std.instToStringCancellationReason" = { obj(p_l_std_insttostringcancellationreason_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringCancellationReason", module = "Std.Sync.CancellationToken")] pub c_l_std_insttostringcancellationreason "Std.instToStringCancellationReason" = { obj(p_l_std_insttostringcancellationreason_lam_0_boxed_0()) } }
 }

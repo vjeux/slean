@@ -324,7 +324,7 @@ pub fn get_artifact(cache: Obj, descr: Obj) -> Result<Obj, LString> {
 }
 
 /// `Lake.CacheOutput.schemaVersion`.
-#[lean_obj::lean_export("Lake.CacheOutput.schemaVersion")]
+#[lean_obj::lean_export("Lake.CacheOutput.schemaVersion", module = "Lake.Config.Cache")]
 pub fn cache_output_schema_version() -> LString {
     LString::new("2026-02-25")
 }
@@ -387,7 +387,7 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
 }
 
 /// `Lake.CachePlatform.none`.
-#[lean_obj::lean_export("Lake.CachePlatform.none")]
+#[lean_obj::lean_export("Lake.CachePlatform.none", module = "Lake.Config.Cache")]
 pub fn cache_platform_none() -> Obj {
     LString::new("").into_obj()
 }
@@ -399,7 +399,7 @@ pub fn cache_platform_is_none(p: &Obj) -> bool {
 }
 
 /// `Lake.CachePlatform.system`: the platform's target triple.
-#[lean_obj::lean_export("Lake.CachePlatform.system")]
+#[lean_obj::lean_export("Lake.CachePlatform.system", module = "Lake.Config.Cache")]
 pub fn cache_platform_system() -> Obj {
     crate::build::common::PLATFORM_TARGET
         .get()
@@ -414,7 +414,7 @@ pub fn cache_platform_of_string(s: &LString) -> Obj {
 }
 
 /// `Lake.CacheToolchain.none`.
-#[lean_obj::lean_export("Lake.CacheToolchain.none")]
+#[lean_obj::lean_export("Lake.CacheToolchain.none", module = "Lake.Config.Cache")]
 pub fn cache_toolchain_none() -> Obj {
     LString::new("").into_obj()
 }
@@ -432,7 +432,7 @@ pub fn cache_toolchain_of_elan_toolchain(s: &LString) -> Obj {
 }
 
 /// `Lake.CacheServiceName.reservoir`.
-#[lean_obj::lean_export("Lake.CacheServiceName.reservoir")]
+#[lean_obj::lean_export("Lake.CacheServiceName.reservoir", module = "Lake.Config.Cache")]
 pub fn cache_service_name_reservoir() -> Obj {
     LString::new("reservoir").into_obj()
 }
@@ -562,13 +562,13 @@ pub fn with_key(s: Obj, key: LString) -> Obj {
 }
 
 /// `Lake.CacheService.artifactContentType`.
-#[lean_obj::lean_export("Lake.CacheService.artifactContentType")]
+#[lean_obj::lean_export("Lake.CacheService.artifactContentType", module = "Lake.Config.Cache")]
 pub fn artifact_content_type() -> LString {
     LString::new("application/vnd.reservoir.artifact")
 }
 
 /// `Lake.CacheService.mapContentType`.
-#[lean_obj::lean_export("Lake.CacheService.mapContentType")]
+#[lean_obj::lean_export("Lake.CacheService.mapContentType", module = "Lake.Config.Cache")]
 pub fn map_content_type() -> LString {
     LString::new("application/vnd.reservoir.outputs+json-lines")
 }
@@ -783,7 +783,7 @@ fn nat_obj(n: u64) -> Obj {
 }
 
 /// `Lake.CacheMap.schemaVersion`: 2026-03-17.
-#[lean_obj::lean_export("Lake.CacheMap.schemaVersion")]
+#[lean_obj::lean_export("Lake.CacheMap.schemaVersion", module = "Lake.Config.Cache")]
 pub fn cache_map_schema_version() -> Obj {
     Obj::new_ctor(0, [nat_obj(2026), nat_obj(3), nat_obj(17)], 0).finish()
 }
@@ -1641,7 +1641,10 @@ fn dict(infos: LArray<Obj>, indices: Indices) -> Obj {
 }
 
 /// `TransferDict.empty` (private).
-#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.empty")]
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.empty",
+    module = "Lake.Config.Cache"
+)]
 pub fn transfer_dict_empty() -> Obj {
     use lean_containers::HashMapExt;
     dict(LArray::new(), Indices::empty())
@@ -2636,25 +2639,25 @@ lean_obj::import! {
 }
 
 /// `Lake.CacheOutput.instFromJson`: `⟨CacheOutput.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.CacheOutput.instFromJson")]
+#[lean_obj::lean_export("Lake.CacheOutput.instFromJson", module = "Lake.Config.Cache")]
 pub fn cache_output_inst_from_json() -> Obj {
     cache_output_from_json_pap().into_obj()
 }
 
 /// `Lake.CacheOutput.instToJson`: `⟨CacheOutput.toJson⟩`.
-#[lean_obj::lean_export("Lake.CacheOutput.instToJson")]
+#[lean_obj::lean_export("Lake.CacheOutput.instToJson", module = "Lake.Config.Cache")]
 pub fn cache_output_inst_to_json() -> Obj {
     cache_output_to_json_pap().into_obj()
 }
 
 /// `Lake.CacheServiceName.instToString`: `⟨CacheServiceName.toString⟩`.
-#[lean_obj::lean_export("Lake.CacheServiceName.instToString")]
+#[lean_obj::lean_export("Lake.CacheServiceName.instToString", module = "Lake.Config.Cache")]
 pub fn cache_service_name_inst_to_string() -> Obj {
     service_name_to_string_pap().into_obj()
 }
 
 /// `Lake.CacheServiceScope.instToString`: `⟨CacheServiceScope.toString⟩`.
-#[lean_obj::lean_export("Lake.CacheServiceScope.instToString")]
+#[lean_obj::lean_export("Lake.CacheServiceScope.instToString", module = "Lake.Config.Cache")]
 pub fn cache_service_scope_inst_to_string() -> Obj {
     service_scope_to_string_pap().into_obj()
 }

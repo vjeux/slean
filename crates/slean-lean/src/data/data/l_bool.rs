@@ -54,7 +54,7 @@ lean_obj::import! {
 }
 
 /// `instance : ToString LBool := ⟨toString⟩`: `LBool.toString`'s closure.
-#[lean_obj::lean_export("Lean.LBool.instToString")]
+#[lean_obj::lean_export("Lean.LBool.instToString", module = "Lean.Data.LBool")]
 pub fn inst_to_string() -> lean_obj::Obj {
     lean_obj::Value::into_obj(lbool_to_string_pap())
 }

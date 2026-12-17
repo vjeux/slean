@@ -15,7 +15,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_TACTIC_SIMPPOST: lean_obj::Obj = "l_Lean_Parser_Tactic_simpPost";
         pub static G_L_LEAN_PARSER_TACTIC_SIMPPRE: lean_obj::Obj = "l_Lean_Parser_Tactic_simpPre";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocAttr")] pub c_l_lean_parser_attr_sevalprocattr "Lean.Parser.Attr.sevalprocAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocAttr", module = "Init.Simproc")] pub c_l_lean_parser_attr_sevalprocattr "Lean.Parser.Attr.sevalprocAttr" = {
         let v1609_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
         let v1608_x_1 = 0u8;
         let v1608_x_2 = s("sevalproc");
@@ -30,7 +30,7 @@ pub mod lean_consts {
         let v1610_x_3 = f_l_lean_name_mkstr4(v1606_x_4.clone(), v1606_x_3.clone(), v1606_x_2.clone(), v1606_x_1.clone());
         ctor(3, [v1610_x_3.clone(), v1610_x_2.clone(), v1610_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocBuiltinAttr")] pub c_l_lean_parser_attr_sevalprocbuiltinattr "Lean.Parser.Attr.sevalprocBuiltinAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocBuiltinAttr", module = "Init.Simproc")] pub c_l_lean_parser_attr_sevalprocbuiltinattr "Lean.Parser.Attr.sevalprocBuiltinAttr" = {
         let v1615_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
         let v1614_x_1 = 0u8;
         let v1614_x_2 = s("builtin_sevalproc");
@@ -45,7 +45,7 @@ pub mod lean_consts {
         let v1616_x_3 = f_l_lean_name_mkstr4(v1612_x_4.clone(), v1612_x_3.clone(), v1612_x_2.clone(), v1612_x_1.clone());
         ctor(3, [v1616_x_3.clone(), v1616_x_2.clone(), v1616_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocAttr")] pub c_l_lean_parser_attr_simprocattr "Lean.Parser.Attr.simprocAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocAttr", module = "Init.Simproc")] pub c_l_lean_parser_attr_simprocattr "Lean.Parser.Attr.simprocAttr" = {
         let v1633_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
         let v1632_x_1 = 0u8;
         let v1632_x_2 = s("simproc");
@@ -61,7 +61,7 @@ pub mod lean_consts {
         ctor(3, [v1634_x_3.clone(), v1634_x_2.clone(), v1634_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_simprocattr_closed_0 "Lean.Parser.Attr.simprocAttr._closed_0" = { s("Attr") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocBuiltinAttr")] pub c_l_lean_parser_attr_simprocbuiltinattr "Lean.Parser.Attr.simprocBuiltinAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocBuiltinAttr", module = "Init.Simproc")] pub c_l_lean_parser_attr_simprocbuiltinattr "Lean.Parser.Attr.simprocBuiltinAttr" = {
         let v1639_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
         let v1638_x_1 = 0u8;
         let v1638_x_2 = s("builtin_simproc");
@@ -76,7 +76,7 @@ pub mod lean_consts {
         let v1640_x_3 = f_l_lean_name_mkstr4(v1636_x_4.clone(), v1636_x_3.clone(), v1636_x_2.clone(), v1636_x_1.clone());
         ctor(3, [v1640_x_3.clone(), v1640_x_2.clone(), v1640_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_dsimproc__[_]_(_):=_")] pub c_l_lean_parser_command_builtin_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_dsimproc__[_]_(_):=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_dsimproc__[_]_(_):=_", module = "Init.Simproc")] pub c_l_lean_parser_command_builtin_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_dsimproc__[_]_(_):=_»" = {
         let v1700_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
         let v1699_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
         let v1698_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -113,7 +113,7 @@ pub mod lean_consts {
         let v1701_x_3 = f_l_lean_name_mkstr3(v1697_x_3.clone(), v1697_x_2.clone(), v1697_x_1.clone());
         ctor(3, [v1701_x_3.clone(), v1701_x_2.clone(), v1701_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_simproc__[_]_(_):=_")] pub c_l_lean_parser_command_builtin_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_simproc__[_]_(_):=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_simproc__[_]_(_):=_", module = "Init.Simproc")] pub c_l_lean_parser_command_builtin_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_simproc__[_]_(_):=_»" = {
         let v1725_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
         let v1724_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
         let v1723_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -150,7 +150,7 @@ pub mod lean_consts {
         let v1726_x_3 = f_l_lean_name_mkstr3(v1722_x_3.clone(), v1722_x_2.clone(), v1722_x_1.clone());
         ctor(3, [v1726_x_3.clone(), v1726_x_2.clone(), v1726_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Dsimproc__[_]_(_):=_")] pub c_l_lean_parser_command_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Dsimproc__[_]_(_):=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Dsimproc__[_]_(_):=_", module = "Init.Simproc")] pub c_l_lean_parser_command_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Dsimproc__[_]_(_):=_»" = {
         let v1768_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
         let v1767_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
         let v1766_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -187,7 +187,7 @@ pub mod lean_consts {
         let v1769_x_3 = f_l_lean_name_mkstr3(v1765_x_3.clone(), v1765_x_2.clone(), v1765_x_1.clone());
         ctor(3, [v1769_x_3.clone(), v1769_x_2.clone(), v1769_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Simproc__[_]_(_):=_")] pub c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Simproc__[_]_(_):=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Simproc__[_]_(_):=_", module = "Init.Simproc")] pub c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Simproc__[_]_(_):=_»" = {
         let v1890_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
         let v1889_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
         let v1887_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -296,7 +296,7 @@ pub mod lean_consts {
         let x_1 = s("optional");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPattern")] pub c_l_lean_parser_simprocpattern "Lean.Parser.simprocPattern" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPattern", module = "Init.Simproc")] pub c_l_lean_parser_simprocpattern "Lean.Parser.simprocPattern" = {
         let v1926_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_28();
         let v1925_x_1 = c_l_lean_parser_simprocpattern_closed_6();
         let v1923_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
@@ -316,7 +316,7 @@ pub mod lean_consts {
         ctor(3, [v1927_x_3.clone(), v1927_x_2.clone(), v1927_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_simprocpattern_closed_6 "Lean.Parser.simprocPattern._closed_6" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPatternBuiltin")] pub c_l_lean_parser_simprocpatternbuiltin "Lean.Parser.simprocPatternBuiltin" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPatternBuiltin", module = "Init.Simproc")] pub c_l_lean_parser_simprocpatternbuiltin "Lean.Parser.simprocPatternBuiltin" = {
         let v1934_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_28();
         let v1933_x_1 = c_l_lean_parser_simprocpattern_closed_6();
         let v1932_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();

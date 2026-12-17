@@ -140,8 +140,8 @@ pub mod lean_consts {
         pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
         pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Id.hasBind")] pub c_l_id_hasbind "Id.hasBind" = { c_l_id_instmonad_closed_6() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonad")] pub c_l_id_instmonad "Id.instMonad" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.hasBind", module = "Init.Control.Id")] pub c_l_id_hasbind "Id.hasBind" = { c_l_id_instmonad_closed_6() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonad", module = "Init.Control.Id")] pub c_l_id_instmonad "Id.instMonad" = {
         let v312_x_1 = c_l_id_instmonad_closed_6();
         let v311_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
         let v311_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
@@ -155,5 +155,5 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_id_instmonad_closed_2 "Id.instMonad._closed_2" = { obj(p_l_id_instmonad_lam_2_boxed_0()) } }
     lean_obj::lean_const! { pub(crate) c_l_id_instmonad_closed_6 "Id.instMonad._closed_6" = { obj(p_l_id_instmonad_lam_6_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonadAttach")] pub c_l_id_instmonadattach "Id.instMonadAttach" = { c_l_id_instmonad_closed_2() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonadAttach", module = "Init.Control.Id")] pub c_l_id_instmonadattach "Id.instMonadAttach" = { c_l_id_instmonad_closed_2() } }
 }

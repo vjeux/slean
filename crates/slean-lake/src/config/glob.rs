@@ -75,20 +75,20 @@ lean_obj::import! {
 }
 
 /// `Lake.Glob.instToString`: `⟨Glob.toString⟩`.
-#[lean_obj::lean_export("Lake.Glob.instToString")]
+#[lean_obj::lean_export("Lake.Glob.instToString", module = "Lake.Config.Glob")]
 pub fn glob_inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }
 
 /// `Lake.instCoeGlobArray`: `⟨Array.singleton⟩`.
-#[lean_obj::lean_export("Lake.instCoeGlobArray")]
+#[lean_obj::lean_export("Lake.instCoeGlobArray", module = "Lake.Config.Glob")]
 pub fn inst_coe_glob_array() -> Obj {
     // The erased type argument.
     singleton_pap(Obj::boxed(0)).into_obj()
 }
 
 /// `Lake.instCoeNameGlob`: `⟨Glob.one⟩`.
-#[lean_obj::lean_export("Lake.instCoeNameGlob")]
+#[lean_obj::lean_export("Lake.instCoeNameGlob", module = "Lake.Config.Glob")]
 pub fn inst_coe_name_glob() -> Obj {
     coe_name_pap().into_obj()
 }

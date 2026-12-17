@@ -48,7 +48,7 @@ pub fn is_buildable_module(_n: &Name, m: &Name, cfg: &Obj) -> bool {
 
 /// `Lake.LeanLibConfig._fields`: its own fields, then those of its parent `LeanConfig`, then
 /// the parent projection `toLeanConfig`.
-#[lean_obj::lean_export("Lake.LeanLibConfig._fields")]
+#[lean_obj::lean_export("Lake.LeanLibConfig._fields", module = "Lake.Config.LeanLibConfig")]
 pub fn lean_lib_config_fields() -> lean_obj::Obj {
     use crate::config::lean_config::{LEAN_CONFIG_FIELDS, canonical_fields, config_field_info};
     let own = [
@@ -78,7 +78,10 @@ pub fn lean_lib_config_fields() -> lean_obj::Obj {
 
 /// `Lake.LeanLibConfig.instConfigInfo`: the fields of the structure (of one parameter, the
 /// library's name).
-#[lean_obj::lean_export("Lake.LeanLibConfig.instConfigInfo")]
+#[lean_obj::lean_export(
+    "Lake.LeanLibConfig.instConfigInfo",
+    module = "Lake.Config.LeanLibConfig"
+)]
 pub fn lean_lib_config_inst_config_info() -> lean_obj::Obj {
     crate::config::lean_config::config_info(lean_lib_config_fields(), 1)
 }

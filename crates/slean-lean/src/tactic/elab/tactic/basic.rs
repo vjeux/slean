@@ -1734,7 +1734,10 @@ pub mod exports {
     }
 
     /// `instance : MonadBacktrack SavedState TacticM`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.instMonadBacktrackSavedStateTacticM")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.instMonadBacktrackSavedStateTacticM",
+        module = "Lean.Elab.Tactic.Basic"
+    )]
     pub fn inst_monad_backtrack_saved_state_tactic_m() -> Obj {
         use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi};
         MonadBacktrack::<Obj>::mk(save_state_pap().into_obj(), restore_state_pap().into_obj())
@@ -1742,7 +1745,10 @@ pub mod exports {
     }
 
     /// `instance : MonadExcept Exception TacticM` (`throw`, `Tactic.tryCatchRestore`).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.instMonadExceptExceptionTacticM")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.instMonadExceptExceptionTacticM",
+        module = "Lean.Elab.Tactic.Basic"
+    )]
     pub fn inst_monad_except_exception_tactic_m() -> Obj {
         use lean_types::init::prelude::{MonadExcept, MonadExceptApi};
         MonadExcept::<Obj>::mk(throw_pap().into_obj(), try_catch_restore_pap().into_obj())
@@ -2590,7 +2596,7 @@ mod tactic_m_monad_paps {
 /// `instance : Monad TacticM := let i : Monad TacticM := inferInstance; { pure := i.pure, bind :=
 /// i.bind }`: the ReaderT-over-StateRefT instance over TermElabM's (Init's compiled builders), its
 /// `pure` and `bind` the exported `_lam_0`/`_lam_1`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.instMonadTacticM")]
+#[lean_obj::lean_export("Lean.Elab.Tactic.instMonadTacticM", module = "Lean.Elab.Tactic.Basic")]
 pub fn inst_monad_tactic_m() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
     use lean_obj::Value as _;
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
@@ -2751,7 +2757,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
         pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instAlternativeTacticM")] pub c_l_lean_elab_tactic_instalternativetacticm "Lean.Elab.Tactic.instAlternativeTacticM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instAlternativeTacticM", module = "Lean.Elab.Tactic.Basic")] pub c_l_lean_elab_tactic_instalternativetacticm "Lean.Elab.Tactic.instAlternativeTacticM" = {
         let v521_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v521_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

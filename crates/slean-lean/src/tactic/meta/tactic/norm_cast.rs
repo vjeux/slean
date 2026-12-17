@@ -351,10 +351,10 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT: lean_obj::Obj = "l_Lean_Meta_instInhabitedSimpEntry_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension")] pub c_l_lean_meta_normcast_instinhabitednormcastextension "Lean.Meta.NormCast.instInhabitedNormCastExtension" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension", module = "Lean.Meta.Tactic.NormCast")] pub c_l_lean_meta_normcast_instinhabitednormcastextension "Lean.Meta.NormCast.instInhabitedNormCastExtension" = {
         c_l_lean_meta_normcast_instinhabitednormcastextension_default()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension.default")] pub c_l_lean_meta_normcast_instinhabitednormcastextension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension.default", module = "Lean.Meta.Tactic.NormCast")] pub c_l_lean_meta_normcast_instinhabitednormcastextension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default" = {
         let v1048_x_1 = G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT.get().clone();
         let v1049_x_1 = f_l_lean_instinhabitedscopedenvextension_default_redarg(v1048_x_1.clone());
         ctor(0, [v1049_x_1.clone(), v1049_x_1.clone(), v1049_x_1.clone()], 0).finish()

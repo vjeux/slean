@@ -19,7 +19,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_config_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprConfig_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprConfig`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprConfig")]
+#[lean_obj::lean_export("Lean.Meta.instReprConfig", module = "Init.Meta.Defs")]
 pub fn lean_meta_inst_repr_config() -> lean_types::init::data::repr::Repr<lean_types::init::meta_types::DSimpConfig> {
     <lean_types::init::data::repr::Repr<lean_types::init::meta_types::DSimpConfig> as lean_types::init::data::repr::ReprApi<lean_types::init::meta_types::DSimpConfig>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_config_closure()))
@@ -35,7 +35,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprEtaStructMode_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprEtaStructMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprEtaStructMode")]
+#[lean_obj::lean_export("Lean.Meta.instReprEtaStructMode", module = "Init.Meta.Defs")]
 pub fn lean_meta_inst_repr_eta_struct_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_eta_struct_mode_closure()))
@@ -51,7 +51,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_config_1_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprConfig__1_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprConfig_1`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprConfig_1")]
+#[lean_obj::lean_export("Lean.Meta.instReprConfig_1", module = "Init.Meta.Defs")]
 pub fn lean_meta_inst_repr_config_1() -> lean_types::init::data::repr::Repr<lean_types::init::meta_types::SimpConfig> {
     <lean_types::init::data::repr::Repr<lean_types::init::meta_types::SimpConfig> as lean_types::init::data::repr::ReprApi<lean_types::init::meta_types::SimpConfig>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_config_1_closure()))
@@ -67,7 +67,7 @@ lean_obj::import! {
     pap fn lean_meta_inst_repr_transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprTransparencyMode_repr___boxed" / 2;
 }
 /// `Lean.Meta.instReprTransparencyMode`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.instReprTransparencyMode")]
+#[lean_obj::lean_export("Lean.Meta.instReprTransparencyMode", module = "Init.Meta.Defs")]
 pub fn lean_meta_inst_repr_transparency_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_transparency_mode_closure()))
@@ -83,7 +83,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_repr_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instRepr_repr___boxed" / 2;
 }
 /// `Lean.Syntax.instRepr`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instRepr")]
+#[lean_obj::lean_export("Lean.Syntax.instRepr", module = "Init.Meta.Defs")]
 pub fn lean_syntax_inst_repr() -> lean_types::init::data::repr::Repr<lean_types::init::prelude::Syntax> {
     <lean_types::init::data::repr::Repr<lean_types::init::prelude::Syntax> as lean_types::init::data::repr::ReprApi<lean_types::init::prelude::Syntax>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_repr_closure()))
@@ -99,7 +99,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_beq_preresolved_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instBEqPreresolved_beq___boxed" / 2;
 }
 /// `Lean.Syntax.instBEqPreresolved`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instBEqPreresolved")]
+#[lean_obj::lean_export("Lean.Syntax.instBEqPreresolved", module = "Init.Meta.Defs")]
 pub fn lean_syntax_inst_beq_preresolved() -> lean_types::init::prelude::BEq<lean_types::init::prelude::Preresolved> {
     <lean_types::init::prelude::BEq<lean_types::init::prelude::Preresolved> as lean_types::init::prelude::BEqApi<lean_types::init::prelude::Preresolved>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_beq_preresolved_closure()))
@@ -115,7 +115,7 @@ lean_obj::import! {
     pap fn lean_syntax_inst_repr_preresolved_closure() -> lean_obj::closure::Closure = "l_Lean_Syntax_instReprPreresolved_repr___boxed" / 2;
 }
 /// `Lean.Syntax.instReprPreresolved`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Syntax.instReprPreresolved")]
+#[lean_obj::lean_export("Lean.Syntax.instReprPreresolved", module = "Init.Meta.Defs")]
 pub fn lean_syntax_inst_repr_preresolved() -> lean_types::init::data::repr::Repr<lean_types::init::prelude::Preresolved> {
     <lean_types::init::data::repr::Repr<lean_types::init::prelude::Preresolved> as lean_types::init::data::repr::ReprApi<lean_types::init::prelude::Preresolved>>::mk(
         lean_obj::Value::into_obj(lean_syntax_inst_repr_preresolved_closure()))

@@ -19,7 +19,10 @@ lean_obj::import! {
     pap fn std_tactic_bvdecide_inst_hashable_bvbit_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed" / 1;
 }
 /// `Std.Tactic.BVDecide.instHashableBVBit`: the closure over its one method.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instHashableBVBit")]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.instHashableBVBit",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
 pub fn std_tactic_bvdecide_inst_hashable_bvbit() -> lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> {
     <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>>::mk(
         lean_obj::Value::into_obj(std_tactic_bvdecide_inst_hashable_bvbit_closure()))
@@ -49,7 +52,10 @@ lean_obj::import! {
     pap fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed" / 1;
 }
 /// `Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec`: the closure over its one method.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec")]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
 pub fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec() -> lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> {
     <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>>::mk(
         lean_obj::Value::into_obj(std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_closure()))
@@ -79,7 +85,10 @@ lean_obj::import! {
     pap fn std_tactic_bvdecide_inst_hashable_bvpred_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed" / 1;
 }
 /// `Std.Tactic.BVDecide.instHashableBVPred`: the closure over its one method.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instHashableBVPred")]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.instHashableBVPred",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
 pub fn std_tactic_bvdecide_inst_hashable_bvpred() -> lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred> {
     <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>>::mk(
         lean_obj::Value::into_obj(std_tactic_bvdecide_inst_hashable_bvpred_closure()))
@@ -96,7 +105,10 @@ lean_obj::import! {
     pap fn std_tactic_bvdecide_inst_repr_bvbit_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed" / 2;
 }
 /// `Std.Tactic.BVDecide.instReprBVBit`: the closure over its one method.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instReprBVBit")]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.instReprBVBit",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
 pub fn std_tactic_bvdecide_inst_repr_bvbit() -> lean_types::init::data::repr::Repr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit>>::mk(
         lean_obj::Value::into_obj(std_tactic_bvdecide_inst_repr_bvbit_closure()))

@@ -227,45 +227,69 @@ fn dotted(s: &str) -> lean_types::init::prelude::Name {
 
 /// `Lake.instTypeNameLeanLibDecl` (and its `unsafe_1`): `unsafe (.mk _ ``LeanLibDecl)`, at run
 /// time the type's name.
-#[lean_obj::lean_export("Lake.instTypeNameLeanLibDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameLeanLibDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameLeanLibDecl.unsafe_1",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameLeanLibDecl", module = "Lake.Config.ConfigDecl")]
 pub fn inst_type_name_lean_lib_decl() -> Obj {
     dotted("Lake.LeanLibDecl").into_obj()
 }
 
 /// `Lake.instTypeNameLeanExeDecl` (and its `unsafe_1`).
-#[lean_obj::lean_export("Lake.instTypeNameLeanExeDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameLeanExeDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameLeanExeDecl.unsafe_1",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameLeanExeDecl", module = "Lake.Config.ConfigDecl")]
 pub fn inst_type_name_lean_exe_decl() -> Obj {
     dotted("Lake.LeanExeDecl").into_obj()
 }
 
 /// `Lake.instTypeNameInputFileDecl` (and its `unsafe_1`).
-#[lean_obj::lean_export("Lake.instTypeNameInputFileDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameInputFileDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameInputFileDecl.unsafe_1",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameInputFileDecl", module = "Lake.Config.ConfigDecl")]
 pub fn inst_type_name_input_file_decl() -> Obj {
     dotted("Lake.InputFileDecl").into_obj()
 }
 
 /// `Lake.instTypeNameInputDirDecl` (and its `unsafe_1`).
-#[lean_obj::lean_export("Lake.instTypeNameInputDirDecl.unsafe_1")]
-#[lean_obj::lean_export("Lake.instTypeNameInputDirDecl")]
+#[lean_obj::lean_export(
+    "Lake.instTypeNameInputDirDecl.unsafe_1",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameInputDirDecl", module = "Lake.Config.ConfigDecl")]
 pub fn inst_type_name_input_dir_decl() -> Obj {
     dotted("Lake.InputDirDecl").into_obj()
 }
 
 /// `Lake.instTypeNameConfigDecl` (`deriving TypeName`, and its hygienic `instImpl`).
-#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.ConfigDecl.1050678479._hygCtx._hyg.43")]
-#[lean_obj::lean_export("Lake.instTypeNameConfigDecl")]
+#[lean_obj::lean_export(
+    "Lake.instImpl._@.Lake.Config.ConfigDecl.1050678479._hygCtx._hyg.43",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameConfigDecl", module = "Lake.Config.ConfigDecl")]
 pub fn inst_type_name_config_decl() -> Obj {
     dotted("Lake.ConfigDecl").into_obj()
 }
 
 /// The `by rfl` of `PConfigDecl.pkg_eq`, `NConfigDecl.name_eq` and `KConfigDecl.kind_eq`: their
 /// `_autoParam`, the tactic block's syntax.
-#[lean_obj::lean_export("Lake.KConfigDecl.kind_eq._autoParam")]
-#[lean_obj::lean_export("Lake.NConfigDecl.name_eq._autoParam")]
-#[lean_obj::lean_export("Lake.PConfigDecl.pkg_eq._autoParam")]
+#[lean_obj::lean_export(
+    "Lake.KConfigDecl.kind_eq._autoParam",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export(
+    "Lake.NConfigDecl.name_eq._autoParam",
+    module = "Lake.Config.ConfigDecl"
+)]
+#[lean_obj::lean_export(
+    "Lake.PConfigDecl.pkg_eq._autoParam",
+    module = "Lake.Config.ConfigDecl"
+)]
 pub fn by_rfl_auto_param() -> Obj {
     crate::util::insts::by_rfl_syntax()
 }

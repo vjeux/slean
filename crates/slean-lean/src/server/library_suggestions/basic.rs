@@ -1206,7 +1206,10 @@ fn boxed_float(v: f64) -> lean_obj::Obj {
 
 /// `Selector.intersperse._closed_2._boxed_const_1`: `0.0` (`Float.ofScientific 0 true 1`, the
 /// initial counts), boxed: a closed constant of the module's initializer.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1")]
+#[lean_obj::lean_export(
+    "Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1",
+    module = "Lean.LibrarySuggestions.Basic"
+)]
 pub fn intersperse_closed_2_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
@@ -1214,7 +1217,8 @@ pub fn intersperse_closed_2_boxed_const_1() -> lean_obj::Obj {
 /// `_librarySuggestions._closed_1._boxed_const_1` (Lean.LibrarySuggestions.Default):
 /// `Float.ofScientific 15 true 1` (`1.5`), boxed.
 #[lean_obj::lean_export(
-    "Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2"
+    "Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2",
+    module = "Lean.LibrarySuggestions.Default"
 )]
 pub fn library_suggestions_default_closed_1_boxed_const_1() -> lean_obj::Obj {
     boxed_float(1.5)
@@ -1223,7 +1227,8 @@ pub fn library_suggestions_default_closed_1_boxed_const_1() -> lean_obj::Obj {
 /// `SineQuaNon.triggersOf._closed_0._boxed_const_1`: `default : Float` (`UInt64.toFloat 0`),
 /// boxed.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1"
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1",
+    module = "Lean.LibrarySuggestions.SineQuaNon"
 )]
 pub fn sine_qua_non_triggers_of_closed_0_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
@@ -1232,7 +1237,8 @@ pub fn sine_qua_non_triggers_of_closed_0_boxed_const_1() -> lean_obj::Obj {
 /// `SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`: `Float.ofScientific 30 true 1`
 /// (`3.0`), boxed.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1"
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1",
+    module = "Lean.LibrarySuggestions.SineQuaNon"
 )]
 pub fn sine_qua_non_trigger_map_closed_1_boxed_const_1() -> lean_obj::Obj {
     boxed_float(3.0)

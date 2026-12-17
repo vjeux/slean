@@ -1156,7 +1156,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LAKE_LEANCONFIG_FIELDS: lean_obj::Obj = "l_Lake_LeanConfig___fields";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig._fields")] pub c_l_lake_leanexeconfig_fields "Lake.LeanExeConfig._fields" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig._fields", module = "Lake.Config.LeanExeConfig")] pub c_l_lake_leanexeconfig_fields "Lake.LeanExeConfig._fields" = {
         let v297_x_1 = 1u8;
         let v297_x_2 = 0u8;
         let v296_x_1 = s("toLeanConfig");
@@ -1210,7 +1210,7 @@ pub mod lean_consts {
         let v298_x_2 = f_l_array_append_redarg(v293_x_2.clone(), &v293_x_1);
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v298_x_2.clone()).push(v298_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig.instConfigInfo")] pub c_l_lake_leanexeconfig_instconfiginfo "Lake.LeanExeConfig.instConfigInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanExeConfig.instConfigInfo", module = "Lake.Config.LeanExeConfig")] pub c_l_lake_leanexeconfig_instconfiginfo "Lake.LeanExeConfig.instConfigInfo" = {
         let x_1 = c_l_lake_leanexeconfig_fields();
         let x_5 = boxed(1);
         let x_6 = c_l_lake_leanexeconfig_instconfiginfo_closed_11();

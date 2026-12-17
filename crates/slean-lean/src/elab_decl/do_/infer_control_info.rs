@@ -29,13 +29,19 @@ fn name_set_empty()
 }
 
 /// `ControlInfo.pure`.
-#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.pure")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.ControlInfo.pure",
+    module = "Lean.Elab.Do.InferControlInfo"
+)]
 pub fn control_info_pure() -> ControlInfo {
     PURE.get().clone()
 }
 
 /// `ControlInfo.empty`.
-#[lean_obj::lean_export("Lean.Elab.Do.ControlInfo.empty")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.ControlInfo.empty",
+    module = "Lean.Elab.Do.InferControlInfo"
+)]
 pub fn control_info_empty() -> ControlInfo {
     EMPTY.get().clone()
 }
@@ -858,7 +864,10 @@ static INST_TO_MESSAGE_DATA_CONTROL_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
     });
 
 /// `instToMessageDataControlInfo`: its function as a closure.
-#[lean_obj::lean_export("Lean.Elab.Do.instToMessageDataControlInfo")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Do.instToMessageDataControlInfo",
+    module = "Lean.Elab.Do.InferControlInfo"
+)]
 pub fn inst_to_message_data_control_info() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CONTROL_INFO.get().clone()
 }

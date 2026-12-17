@@ -19,7 +19,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_source_info_lean_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqSourceInfo__lean_beq___boxed" / 2;
 }
 /// `Lean.instBEqSourceInfo_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqSourceInfo_lean")]
+#[lean_obj::lean_export("Lean.instBEqSourceInfo_lean", module = "Lean.Syntax")]
 pub fn lean_inst_beq_source_info_lean() -> lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> {
     <lean_types::init::prelude::BEq<lean_types::init::prelude::SourceInfo> as lean_types::init::prelude::BEqApi<lean_types::init::prelude::SourceInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_source_info_lean_closure()))

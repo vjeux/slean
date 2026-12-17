@@ -4700,7 +4700,10 @@ pub mod exports {
 
 /// `instance : MonadBacktrack SavedState TryTacticM`: `saveState := fun _ => saveState`,
 /// `restoreState s := fun _ => restoreState s` (the tactic state, the reader's context unused).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Try.instMonadBacktrackSavedStateTryTacticM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Try.instMonadBacktrackSavedStateTryTacticM",
+    module = "Lean.Elab.Tactic.Try"
+)]
 pub fn inst_monad_backtrack_saved_state_try_tactic_m()
 -> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> {
     use lean_obj::Value as _;
@@ -4735,7 +4738,10 @@ pub mod option_globals {
     use lean_types::prelude::*;
 
     /// `debug.tactic.try.onlyUserSuggestions : Option Bool` (`defValue := false`).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.debug.tactic.try.onlyUserSuggestions")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.debug.tactic.try.onlyUserSuggestions",
+        module = "Lean.Elab.Tactic.Try"
+    )]
     pub fn only_user_suggestions() -> LeanOption<lean_types::Boxed<bool>> {
         let n = ["debug", "tactic", "try", "onlyUserSuggestions"]
             .iter()
@@ -4753,7 +4759,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         pap fn p_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig", module = "Lean.Elab.Tactic.Try")] pub c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig" = {
         let v2099_x_1 = boxed(0);
         let v2104_x_1 = s("Config");
         let v2104_x_2 = s("Try");

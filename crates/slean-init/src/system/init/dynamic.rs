@@ -48,5 +48,5 @@ pub fn mk_impl(inst: TypeName<Obj>, obj: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Dynamic.0.DynamicPointed")] pub c_l_private_init_dynamic_0_dynamicpointed "_private.Init.Dynamic.0.DynamicPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Dynamic.0.DynamicPointed", module = "Init.Dynamic")] pub c_l_private_init_dynamic_0_dynamicpointed "_private.Init.Dynamic.0.DynamicPointed" = { boxed(0) } }
 }

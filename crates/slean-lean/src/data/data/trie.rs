@@ -320,7 +320,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Data.Trie.matchPrefix._auto_1")] pub c_l_lean_data_trie_matchprefix_auto_1 "Lean.Data.Trie.matchPrefix._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Data.Trie.matchPrefix._auto_1", module = "Lean.Data.Trie")] pub c_l_lean_data_trie_matchprefix_auto_1 "Lean.Data.Trie.matchPrefix._auto_1" = {
         let v120_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
         let v119_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
         let v118_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();

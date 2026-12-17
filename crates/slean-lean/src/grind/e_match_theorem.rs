@@ -383,7 +383,10 @@ static DONT_CARE_EXPR: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| Expr::r#const(DONT_CARE.get().clone(), lean_types::List::nil()));
 
 /// `dontCare` (private): `mkConst (Name.mkSimple "[grind_dontcare]")`, built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.dontCare")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.dontCare",
+    module = "Lean.Meta.Tactic.Grind.EMatchTheorem"
+)]
 pub fn dont_care() -> Expr {
     DONT_CARE_EXPR.get().clone()
 }

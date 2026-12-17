@@ -321,7 +321,10 @@ lean_obj::import! {
 
 /// `rewriteRulesPass`: the pass named `rewriteRules`, its `run'` the exported body (a closure over
 /// native code, as the compiled constant holds it).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Rewrite"
+)]
 pub fn rewrite_rules_pass() -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass {
     use lean_types::init::prelude::NameApi;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Pass, PassApi};

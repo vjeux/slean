@@ -254,7 +254,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerSymSimpAttr")] pub c_l_lean_parser_command_registersymsimpattr "Lean.Parser.Command.registerSymSimpAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerSymSimpAttr", module = "Lean.Meta.Sym.Simp.RegisterCommand")] pub c_l_lean_parser_command_registersymsimpattr "Lean.Parser.Command.registerSymSimpAttr" = {
         let v1399_x_1 = s("ident");
         let v1401_x_1 = f_l_lean_name_mkstr1(v1399_x_1.clone());
         let v1402_x_1 = ctor(0, [v1401_x_1.clone()], 0).finish();

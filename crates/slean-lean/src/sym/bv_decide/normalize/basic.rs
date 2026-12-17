@@ -998,7 +998,10 @@ lean_obj::import! {
 }
 
 /// `instance : ToMessageData HypSource`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
 pub fn inst_to_message_data_hyp_source() -> Obj {
     hyp_source_go_pap().into_obj()
 }
@@ -1011,7 +1014,10 @@ pub fn beq_hyp(lhs: &Obj, rhs: &Obj) -> u8 {
 }
 
 /// `instance : BEq Hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
 pub fn inst_beq_hyp() -> Obj {
     beq_hyp_pap().into_obj()
 }
@@ -1024,7 +1030,10 @@ pub fn hash_hyp(hyp: &Obj) -> u64 {
 }
 
 /// `instance : Hashable Hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
 pub fn inst_hashable_hyp() -> Obj {
     hashable_hyp_pap().into_obj()
 }
@@ -1036,7 +1045,10 @@ pub fn to_message_data_hyp(hyp: Obj) -> MessageData {
 }
 
 /// `instance : ToMessageData Hyp`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
 pub fn inst_to_message_data_hyp() -> Obj {
     to_message_data_hyp_pap().into_obj()
 }

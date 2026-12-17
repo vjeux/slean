@@ -619,7 +619,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.checkTemplateVisibility")] pub c_l_lean_compiler_lcnf_checktemplatevisibility "Lean.Compiler.LCNF.checkTemplateVisibility" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.checkTemplateVisibility", module = "Lean.Compiler.LCNF.Visibility")] pub c_l_lean_compiler_lcnf_checktemplatevisibility "Lean.Compiler.LCNF.checkTemplateVisibility" = {
         let v5_x_1 = obj(p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0());
         let v4_x_1 = s("checkTemplateVisibility");
         let v5_x_2 = f_l_lean_name_mkstr1(v4_x_1.clone());

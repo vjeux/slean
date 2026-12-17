@@ -1287,7 +1287,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.EnvLinter.builtin_env_linter")] pub c_l_lean_linter_envlinter_builtin_env_linter "Lean.Linter.EnvLinter.builtin_env_linter" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.EnvLinter.builtin_env_linter", module = "Lean.Linter.EnvLinter.Basic")] pub c_l_lean_linter_envlinter_builtin_env_linter "Lean.Linter.EnvLinter.builtin_env_linter" = {
         let v913_x_1 = s("ident");
         let v914_x_1 = f_l_lean_name_mkstr1(v913_x_1.clone());
         let v915_x_1 = ctor(0, [v914_x_1.clone()], 0).finish();

@@ -487,7 +487,7 @@ pub fn init_fn_builtin_init_attr() -> Result<ParametricAttribute<Name>, IoError>
 
 /// `registerInitAttr`'s `ref := by exact decl_name%`: the auto-parameter's tactic block, a
 /// compiled constant (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.registerInitAttr._auto_1")]
+#[lean_obj::lean_export("Lean.registerInitAttr._auto_1", module = "Lean.Compiler.InitAttr")]
 pub fn register_init_attr_auto_1() -> lean_types::init::prelude::Syntax {
     crate::compiler_ir::decl_name_auto_param()
 }

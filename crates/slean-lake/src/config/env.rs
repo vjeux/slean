@@ -664,8 +664,8 @@ pub mod lean_consts {
         pub static G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLakeInstall_default";
         pub static G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLeanInstall_default";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv")] pub c_l_lake_instinhabitedenv "Lake.instInhabitedEnv" = { c_l_lake_instinhabitedenv_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv.default")] pub c_l_lake_instinhabitedenv_default "Lake.instInhabitedEnv.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv", module = "Lake.Config.Env")] pub c_l_lake_instinhabitedenv "Lake.instInhabitedEnv" = { c_l_lake_instinhabitedenv_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv.default", module = "Lake.Config.Env")] pub c_l_lake_instinhabitedenv_default "Lake.instInhabitedEnv.default" = {
         let v210_x_1 = boxed(0);
         let v210_x_2 = 0u8;
         let v210_x_3 = boxed(1);

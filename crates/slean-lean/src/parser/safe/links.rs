@@ -155,20 +155,23 @@ pub fn ls(s: &str) -> LString {
 
 /// Port entries of `Lean.DocString.Links`, with abi-gen's signatures.
 /// `fallbackManualRoot` (private).
-#[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.fallbackManualRoot")]
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Links.0.Lean.fallbackManualRoot",
+    module = "Lean.DocString.Links"
+)]
 pub fn fallback_manual_root() -> lean_obj::LString {
     lean_obj::LString::new("https://lean-lang.org/doc/reference/latest/")
 }
 
 /// `errorExplanationManualDomain`: the manual domain of error explanations.
-#[lean_obj::lean_export("Lean.errorExplanationManualDomain")]
+#[lean_obj::lean_export("Lean.errorExplanationManualDomain", module = "Lean.DocString.Links")]
 pub fn error_explanation_manual_domain() -> lean_obj::LString {
     lean_obj::LString::new("Manual.errorExplanation")
 }
 
 /// `manualDomains`: `domainMap.keys`, in the map's order (`["section", "errorExplanation"]`,
 /// as Lean prints it).
-#[lean_obj::lean_export("Lean.manualDomains")]
+#[lean_obj::lean_export("Lean.manualDomains", module = "Lean.DocString.Links")]
 pub fn manual_domains() -> lean_types::List<lean_obj::LString> {
     use lean_types::ListApi as _;
     lean_types::List::from_vec(DOMAINS.iter().map(|(k, _)| LString::new(k)).collect())
@@ -323,7 +326,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_list_forin_x27_loop_at_00std_dhashmap_internal_raw_u2080_const_insertmany_at_00_private_lean_docstring_links_0_lean_domainmap_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.domainMap")] pub c_l_private_lean_docstring_links_0_lean_domainmap "_private.Lean.DocString.Links.0.Lean.domainMap" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Links.0.Lean.domainMap", module = "Lean.DocString.Links")] pub c_l_private_lean_docstring_links_0_lean_domainmap "_private.Lean.DocString.Links.0.Lean.domainMap" = {
         let v1919_x_1 = boxed(0);
         let v1919_x_2 = nat(16);
         let v1920_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1919_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v1919_x_1.clone(); n])) };

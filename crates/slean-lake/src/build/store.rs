@@ -95,7 +95,7 @@ pub fn collect_target_facet_array(store: DTreeMap<Obj, Obj>, facet: Name) -> LAr
 }
 
 /// `Lake.BuildStore.empty`.
-#[lean_obj::lean_export("Lake.BuildStore.empty")]
+#[lean_obj::lean_export("Lake.BuildStore.empty", module = "Lake.Build.Store")]
 pub fn build_store_empty() -> DTreeMap<Obj, Obj> {
     DTreeMap::from_obj(Obj::boxed(1))
 }

@@ -1453,19 +1453,28 @@ pub fn chain_stateful_lsp_request_handler(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Server.RequestError.fileChanged`.
-#[lean_obj::lean_export("Lean.Server.RequestError.fileChanged")]
+#[lean_obj::lean_export(
+    "Lean.Server.RequestError.fileChanged",
+    module = "Lean.Server.Requests"
+)]
 pub fn request_error_file_changed() -> RequestError {
     RequestError::mk(ErrorCode::ContentModified, LString::new("File changed."))
 }
 
 /// `Lean.Server.RequestError.requestCancelled`.
-#[lean_obj::lean_export("Lean.Server.RequestError.requestCancelled")]
+#[lean_obj::lean_export(
+    "Lean.Server.RequestError.requestCancelled",
+    module = "Lean.Server.Requests"
+)]
 pub fn request_error_request_cancelled() -> RequestError {
     RequestError::mk(ErrorCode::RequestCancelled, LString::new(""))
 }
 
 /// `Lean.Server.RequestError.rpcNeedsReconnect`.
-#[lean_obj::lean_export("Lean.Server.RequestError.rpcNeedsReconnect")]
+#[lean_obj::lean_export(
+    "Lean.Server.RequestError.rpcNeedsReconnect",
+    module = "Lean.Server.Requests"
+)]
 pub fn request_error_rpc_needs_reconnect() -> RequestError {
     RequestError::mk(
         ErrorCode::RpcNeedsReconnect,
@@ -1488,7 +1497,7 @@ fn monad_lift_instance(
 }
 
 /// `Lean.Server.instMonadLiftIORequestM`: an I/O error becomes `RequestError.ofIoError`.
-#[lean_obj::lean_export("Lean.Server.instMonadLiftIORequestM")]
+#[lean_obj::lean_export("Lean.Server.instMonadLiftIORequestM", module = "Lean.Server.Requests")]
 pub fn inst_monad_lift_io_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, _rc| {
         decode_est_out(Closure::from_obj(x).apply1(Obj::boxed(0)))
@@ -1498,7 +1507,10 @@ pub fn inst_monad_lift_io_request_m() -> lean_types::init::prelude::MonadLift<Ob
 
 /// `Lean.Server.instMonadLiftEIOExceptionRequestM`: an exception becomes
 /// `RequestError.ofException`.
-#[lean_obj::lean_export("Lean.Server.instMonadLiftEIOExceptionRequestM")]
+#[lean_obj::lean_export(
+    "Lean.Server.instMonadLiftEIOExceptionRequestM",
+    module = "Lean.Server.Requests"
+)]
 pub fn inst_monad_lift_eio_exception_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, _rc| {
         decode_est_out(Closure::from_obj(x).apply1(Obj::boxed(0))).map_err(|e| {
@@ -1512,7 +1524,10 @@ pub fn inst_monad_lift_eio_exception_request_m() -> lean_types::init::prelude::M
 
 /// `Lean.Server.instMonadLiftCancellableMRequestM`: the action under the request's cancellation
 /// token; a cancellation becomes `RequestError.requestCancelled`.
-#[lean_obj::lean_export("Lean.Server.instMonadLiftCancellableMRequestM")]
+#[lean_obj::lean_export(
+    "Lean.Server.instMonadLiftCancellableMRequestM",
+    module = "Lean.Server.Requests"
+)]
 pub fn inst_monad_lift_cancellable_m_request_m() -> lean_types::init::prelude::MonadLift<Obj> {
     monad_lift_instance(|x, rc| {
         let r = Closure::from_obj(x).apply2(rc.cancel_tk().clone().into_obj(), Obj::boxed(0));

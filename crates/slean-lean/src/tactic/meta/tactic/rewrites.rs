@@ -862,20 +862,27 @@ pub mod exports {
 }
 
 /// `forwardWeight`: 2.
-#[lean_obj::lean_export("Lean.Meta.Rewrites.forwardWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Rewrites.forwardWeight",
+    module = "Lean.Meta.Tactic.Rewrites"
+)]
 pub fn forward_weight() -> lean_obj::Nat {
     lean_obj::Nat::small(2)
 }
 
 /// `backwardWeight`: 1.
-#[lean_obj::lean_export("Lean.Meta.Rewrites.backwardWeight")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Rewrites.backwardWeight",
+    module = "Lean.Meta.Tactic.Rewrites"
+)]
 pub fn backward_weight() -> lean_obj::Nat {
     lean_obj::Nat::small(1)
 }
 
 /// `constantsPerImportTask` (private): 6500.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask"
+    "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask",
+    module = "Lean.Meta.Tactic.Rewrites"
 )]
 pub fn constants_per_import_task() -> lean_obj::Nat {
     lean_obj::Nat::small(6500)
@@ -1077,7 +1084,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Rewrites.droppedKeys")] pub c_l_lean_meta_rewrites_droppedkeys "Lean.Meta.Rewrites.droppedKeys" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Rewrites.droppedKeys", module = "Lean.Meta.Tactic.Rewrites")] pub c_l_lean_meta_rewrites_droppedkeys "Lean.Meta.Rewrites.droppedKeys" = {
         let v1058_x_1 = boxed(0);
         let v1055_x_1 = c_l_lean_meta_rewrites_droppedkeys_closed_0();
         let v1055_x_2 = boxed(3);

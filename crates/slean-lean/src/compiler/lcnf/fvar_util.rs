@@ -1367,7 +1367,10 @@ pub mod entries {
     }
 
     /// `instTraverseFVarExpr`: `Expr.mapFVarM` and `Expr.forFVarM` (a closed term).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarExpr")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instTraverseFVarExpr",
+        module = "Lean.Compiler.LCNF.FVarUtil"
+    )]
     pub fn inst_traverse_fvar_expr() -> TraverseFVar<Expr> {
         TraverseFVar::mk(expr_map_lam_pap().into_obj(), expr_for_lam_pap().into_obj())
     }

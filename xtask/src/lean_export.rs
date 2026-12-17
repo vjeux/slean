@@ -1878,15 +1878,24 @@ pub(crate) struct Check {
 }
 
 /// spec 016 FR70: an attributed crate's module items (`port` blocks and `global` lines abi-gen
-/// derived from the IR): each port block checked against its function's attribute (a generated
-/// function's attribute set to it) and replaced by the module's `keep [..];`, the symbols the
-/// attributes define; each `global` checked to be a function of no argument. The blocks of its
-/// table's `derived` entries stay (their glue is the block's, spec 016 FR69); any other block with
-/// no attributed function is an error.
-pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> String {
+/// derived from the IR) of module `module`: each port block checked against its function's
+/// attribute (a generated function's attribute set to it) and replaced by the module's
+/// `keep [..];`, the symbols the attributes define; each `global` of an attributed function
+/// checked to be a function of no argument, its attribute's `module` set to `module` (spec 016
+/// FR22: the attribute defines the global and its module's initializer stores it), and left out.
+/// The blocks and globals of its table's `derived` entries stay (their glue is the module
+/// table's, spec 016 FR69); any other block with no attributed function is an error.
+pub(crate) fn check_items(
+    items: &str,
+    src: &CrateSource,
+    module: &str,
+    check: &mut Check,
+) -> String {
     let by_lean: HashMap<&str, &FnSite> =
         src.exports().map(|f| (f.args().lean.as_str(), f)).collect();
-    let by_rust: HashMap<&str, &FnSite> = src.exports().map(|f| (f.rust.as_str(), f)).collect();
+    // A constant's site by its C symbol (a function may carry several constants' attributes).
+    let by_symbol: HashMap<String, &FnSite> =
+        src.exports().map(|f| (f.args().symbol(), f)).collect();
     let derived: std::collections::HashSet<&str> =
         src.derived.iter().map(|(l, _)| l.as_str()).collect();
     let mut blocks = Vec::new();
@@ -1911,13 +1920,20 @@ pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> 
             cur = Some((unescape(lean), format!("{l}\n")));
             continue;
         }
-        if let Some(rest) = l.trim().strip_prefix("global ")
-            && let Some((_, path)) = rest.trim_end_matches(';').split_once(" = ")
-        {
-            let rust = path.trim().strip_prefix("crate::").unwrap_or(path.trim());
-            if let Some(f) = by_rust.get(rust) {
+        if let Some(rest) = l.trim().strip_prefix("global ") {
+            let sym: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if let Some(f) = by_symbol.get(&sym) {
                 match actual_skeleton(f, f.args()) {
-                    Ok(None) => {}
+                    Ok(None) => {
+                        if f.args().module.as_deref() != Some(module) {
+                            let mut a = f.args().clone();
+                            a.module = Some(module.to_string());
+                            check.fixes.push(((*f).clone(), a));
+                        }
+                    }
                     Ok(Some(_)) => check.errors.push(format!(
                         "{} ({}): a constant in the IR, but the function takes arguments",
                         f.args().lean,
@@ -1925,6 +1941,7 @@ pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> 
                     )),
                     Err(e) => check.errors.push(format!("{}: {e}", f.args().lean)),
                 }
+                continue;
             }
         }
         out.push_str(l);
@@ -2235,6 +2252,30 @@ pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), Strin
     Ok(())
 }
 
+/// The end (past its `]`) of the attribute starting at `start` in `text` (`#[…]`, its string
+/// literals skipped).
+fn attribute_end(text: &str, start: usize) -> Option<usize> {
+    let b = text.as_bytes();
+    let (mut depth, mut i, mut in_str) = (0i32, start, false);
+    while i < b.len() {
+        match (in_str, b[i]) {
+            (true, b'\\') => i += 1,
+            (true, b'"') => in_str = false,
+            (false, b'"') => in_str = true,
+            (false, b'[' | b'(') => depth += 1,
+            (false, b']' | b')') => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
 /// The files `set_attributes` writes, with their new text: each function's attribute written in
 /// place, whole lines above a written function (above it when it has none yet: a function the
 /// derived writer just wrote), inline in the invocation for a macro-written one
@@ -2261,6 +2302,7 @@ pub(crate) fn edited_texts(
         let line_start = |line: usize| starts.get(line - 1).copied().unwrap_or(text.len());
         // (start, end, replacement), applied from the last.
         let mut spans: Vec<(usize, usize, String)> = Vec::new();
+        let mut attr_lines: BTreeMap<(usize, usize), Vec<(&FnSite, &ExportArgs)>> = BTreeMap::new();
         for (f, a) in es {
             let missing = || {
                 format!(
@@ -2302,24 +2344,57 @@ pub(crate) fn edited_texts(
                         }
                     }
                 }
-                None => {
-                    let mut new = a.attribute(&f.indent);
-                    if !new.ends_with('\n') {
-                        new.push('\n');
-                    }
+                None => match &f.attr {
+                    // The function's attributes' lines: several when it carries several (a shared
+                    // constant's `_auto_N` names, each its own site), rewritten together below.
+                    Some(((l0, l1), _)) => attr_lines.entry((*l0, *l1)).or_default().push((f, a)),
                     // A generated function the derived writer just wrote takes its first
                     // attribute above it.
-                    match &f.attr {
-                        Some(((l0, l1), _)) => {
-                            spans.push((line_start(*l0), line_start(l1 + 1), new))
+                    None => {
+                        let mut new = a.attribute(&f.indent);
+                        if !new.ends_with('\n') {
+                            new.push('\n');
                         }
-                        None => {
-                            let p = line_start(f.line);
-                            spans.push((p, p, new));
-                        }
+                        let p = line_start(f.line);
+                        spans.push((p, p, new));
                     }
-                }
+                },
             }
+        }
+        // A function's attribute lines: each edited attribute (found by its Lean name) replaced in
+        // place, the others kept as they are.
+        for ((l0, l1), edits) in attr_lines {
+            let (s, e) = (line_start(l0), line_start(l1 + 1));
+            let mut block = text[s..e].to_string();
+            for (f, a) in edits {
+                // The attribute whose first argument is the Lean name (rustfmt may have wrapped it).
+                let open = "#[lean_obj::lean_export(";
+                let name = format!("{:?}", f.args().lean);
+                let found = block.match_indices(open).map(|(i, _)| i).find(|&i| {
+                    let rest = block[i + open.len()..].trim_start();
+                    rest.strip_prefix(name.as_str()).is_some_and(|r| {
+                        let r = r.trim_start();
+                        r.starts_with(')') || r.starts_with(',')
+                    })
+                });
+                let Some(i) = found else {
+                    return Err(format!(
+                        "{}:{l0}: no attribute of {} to rewrite",
+                        file.display(),
+                        f.args().lean
+                    ));
+                };
+                let Some(end) = attribute_end(&block, i) else {
+                    return Err(format!(
+                        "{}:{l0}: {}'s attribute does not close",
+                        file.display(),
+                        f.args().lean
+                    ));
+                };
+                let new = a.attribute(&f.indent);
+                block.replace_range(i..end, new.trim_start());
+            }
+            spans.push((s, e, block));
         }
         spans.sort_by_key(|s| std::cmp::Reverse((s.0, s.1)));
         let mut t = text.clone();
@@ -2956,7 +3031,7 @@ mod tests {
         assert!(check.errors.is_empty(), "{:?}", check.errors);
         assert_eq!(left, natives.lines().nth(1).unwrap().to_string() + "\n");
         assert_eq!(check.native_keep, ["fabs", "l_Float_abs___boxed"]);
-        let kept = check_items("", &c, &mut check);
+        let kept = check_items("", &c, "M", &mut check);
         assert_eq!(kept, "    keep [fabs, l_Float_abs___boxed];\n");
         let c = attributed("\"Float.abs\", boxed");
         let mut check = Check::default();

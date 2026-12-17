@@ -2263,8 +2263,8 @@ pub mod lean_consts {
         pap fn p_l_lean_instinhabitedtagattribute_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__2___boxed" / 2;
         pap fn p_l_lean_instinhabitedtagattribute_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__3___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedAttributeImpl")] pub c_l_lean_instinhabitedattributeimpl "Lean.instInhabitedAttributeImpl" = { c_l_lean_instinhabitedattributeimpl_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default")] pub c_l_lean_instinhabitedattributeimpl_default "Lean.instInhabitedAttributeImpl.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedAttributeImpl", module = "Lean.Attributes")] pub c_l_lean_instinhabitedattributeimpl "Lean.instInhabitedAttributeImpl" = { c_l_lean_instinhabitedattributeimpl_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedAttributeImpl.default", module = "Lean.Attributes")] pub c_l_lean_instinhabitedattributeimpl_default "Lean.instInhabitedAttributeImpl.default" = {
         let v735_x_1 = c_l_lean_instinhabitedattributeimplcore_default();
         let v736_x_1 = obj(p_l_lean_instinhabitedattributeimpl_default_lam_1_boxed_1(v735_x_1.clone()));
         let v736_x_2 = obj(p_l_lean_instinhabitedattributeimpl_default_lam_0_boxed_0());
@@ -2281,8 +2281,8 @@ pub mod lean_consts {
         let v741_x_4 = f_l_lean_name_mkstr3(v739_x_3.clone(), v739_x_2.clone(), v739_x_1.clone());
         ctor(0, [v741_x_4.clone(), v741_x_3.clone(), v741_x_2.clone()], 1).u8(0, v741_x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedTagAttribute")] pub c_l_lean_instinhabitedtagattribute "Lean.instInhabitedTagAttribute" = { c_l_lean_instinhabitedtagattribute_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default")] pub c_l_lean_instinhabitedtagattribute_default "Lean.instInhabitedTagAttribute.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedTagAttribute", module = "Lean.Attributes")] pub c_l_lean_instinhabitedtagattribute "Lean.instInhabitedTagAttribute" = { c_l_lean_instinhabitedtagattribute_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedTagAttribute.default", module = "Lean.Attributes")] pub c_l_lean_instinhabitedtagattribute_default "Lean.instInhabitedTagAttribute.default" = {
         let v756_x_1 = obj(p_l_lean_instinhabitedtagattribute_default_lam_3_boxed_0());
         let v756_x_2 = obj(p_l_lean_instinhabitedtagattribute_default_lam_2_boxed_0());
         let v756_x_3 = obj(p_l_lean_instinhabitedtagattribute_default_lam_1_boxed_0());

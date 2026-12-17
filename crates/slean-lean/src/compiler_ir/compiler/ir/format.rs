@@ -658,21 +658,21 @@ macro_rules! format_instances {
 
 format_instances! {
     /// `instToFormatArg`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatArg")] inst_to_format_arg = INST_TO_FORMAT_ARG(inst_to_format_arg_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatArg", module = "Lean.Compiler.IR.Format")] inst_to_format_arg = INST_TO_FORMAT_ARG(inst_to_format_arg_pap().into_obj());
     /// `instToFormatLitVal`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatLitVal")] inst_to_format_lit_val = INST_TO_FORMAT_LIT_VAL(inst_to_format_lit_val_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatLitVal", module = "Lean.Compiler.IR.Format")] inst_to_format_lit_val = INST_TO_FORMAT_LIT_VAL(inst_to_format_lit_val_pap().into_obj());
     /// `instToFormatCtorInfo`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatCtorInfo")] inst_to_format_ctor_info = INST_TO_FORMAT_CTOR_INFO(inst_to_format_ctor_info_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatCtorInfo", module = "Lean.Compiler.IR.Format")] inst_to_format_ctor_info = INST_TO_FORMAT_CTOR_INFO(inst_to_format_ctor_info_pap().into_obj());
     /// `instToFormatExpr`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatExpr")] inst_to_format_expr = INST_TO_FORMAT_EXPR(inst_to_format_expr_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatExpr", module = "Lean.Compiler.IR.Format")] inst_to_format_expr = INST_TO_FORMAT_EXPR(inst_to_format_expr_pap().into_obj());
     /// `instToFormatIRType`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatIRType")] inst_to_format_ir_type = INST_TO_FORMAT_IR_TYPE(inst_to_format_ir_type_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatIRType", module = "Lean.Compiler.IR.Format")] inst_to_format_ir_type = INST_TO_FORMAT_IR_TYPE(inst_to_format_ir_type_pap().into_obj());
     /// `instToFormatParam`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatParam")] inst_to_format_param = INST_TO_FORMAT_PARAM(inst_to_format_param_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatParam", module = "Lean.Compiler.IR.Format")] inst_to_format_param = INST_TO_FORMAT_PARAM(inst_to_format_param_pap().into_obj());
     /// `instToStringExpr`.
-    #[lean_obj::lean_export("Lean.IR.instToStringExpr")] inst_to_string_expr = INST_TO_STRING_EXPR(inst_to_string_expr_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToStringExpr", module = "Lean.Compiler.IR.Format")] inst_to_string_expr = INST_TO_STRING_EXPR(inst_to_string_expr_pap().into_obj());
     /// `instToStringIRType`: `toString ∘ format`.
-    #[lean_obj::lean_export("Lean.IR.instToStringIRType")] inst_to_string_ir_type = INST_TO_STRING_IR_TYPE(
+    #[lean_obj::lean_export("Lean.IR.instToStringIRType", module = "Lean.Compiler.IR.Format")] inst_to_string_ir_type = INST_TO_STRING_IR_TYPE(
         function_comp(
             Obj::boxed(0),
             Obj::boxed(0),
@@ -683,11 +683,11 @@ format_instances! {
         .into_obj()
     );
     /// `instToFormatFnBody`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatFnBody")] inst_to_format_fn_body = INST_TO_FORMAT_FN_BODY(inst_to_format_fn_body_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatFnBody", module = "Lean.Compiler.IR.Format")] inst_to_format_fn_body = INST_TO_FORMAT_FN_BODY(inst_to_format_fn_body_pap().into_obj());
     /// `instToStringFnBody`.
-    #[lean_obj::lean_export("Lean.IR.instToStringFnBody")] inst_to_string_fn_body = INST_TO_STRING_FN_BODY(inst_to_string_fn_body_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToStringFnBody", module = "Lean.Compiler.IR.Format")] inst_to_string_fn_body = INST_TO_STRING_FN_BODY(inst_to_string_fn_body_pap().into_obj());
     /// `instToFormatDecl`.
-    #[lean_obj::lean_export("Lean.IR.instToFormatDecl")] inst_to_format_decl = INST_TO_FORMAT_DECL(inst_to_format_decl_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToFormatDecl", module = "Lean.Compiler.IR.Format")] inst_to_format_decl = INST_TO_FORMAT_DECL(inst_to_format_decl_pap().into_obj());
     /// `instance : ToString Decl := ⟨declToString⟩`.
-    #[lean_obj::lean_export("Lean.IR.instToStringDecl")] inst_to_string_decl = INST_TO_STRING_DECL(inst_to_string_decl_pap().into_obj());
+    #[lean_obj::lean_export("Lean.IR.instToStringDecl", module = "Lean.Compiler.IR.Format")] inst_to_string_decl = INST_TO_STRING_DECL(inst_to_string_decl_pap().into_obj());
 }

@@ -2051,15 +2051,24 @@ pub fn inst_inhabited_needs() -> Obj {
 
 /// `Lake.Shake.instInhabitedBitset.default`, `Lake.Shake.instInhabitedBitset` and
 /// `Lake.Shake.Bitset.instEmptyCollectionBitset` (private): the empty bitset (`0`).
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instEmptyCollectionBitset")]
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedBitset")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.Bitset.instEmptyCollectionBitset",
+    module = "Lake.CLI.Shake"
+)]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedBitset",
+    module = "Lake.CLI.Shake"
+)]
 pub fn bitset_empty() -> Obj {
     Nat::from_u64(0).into_obj()
 }
 
 /// `Lake.Shake.instOrdImport_lake` (private, local): `compareOn fun imp => (!imp.isExported,
 /// imp.module.toString)`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.instOrdImport_lake",
+    module = "Lake.CLI.Shake"
+)]
 pub fn inst_ord_import() -> Obj {
     let ord = lex_ord(ord_bool_pap().into_obj(), string_compare_pap().into_obj());
     compare_on_pap(
@@ -2072,7 +2081,10 @@ pub fn inst_ord_import() -> Obj {
 }
 
 /// `Lake.Shake.Needs.empty` (private): `default`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.empty")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.Needs.empty",
+    module = "Lake.CLI.Shake"
+)]
 pub fn needs_empty() -> Obj {
     inst_inhabited_needs()
 }
@@ -2094,25 +2106,37 @@ fn needs_kind(is_exported: bool, is_meta: bool) -> Obj {
 }
 
 /// `Lake.Shake.NeedsKind.priv` (private): `{isExported := false, isMeta := false}`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.priv",
+    module = "Lake.CLI.Shake"
+)]
 pub fn needs_kind_priv() -> Obj {
     needs_kind(false, false)
 }
 
 /// `Lake.Shake.NeedsKind.pub` (private): `{isExported := true, isMeta := false}`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub",
+    module = "Lake.CLI.Shake"
+)]
 pub fn needs_kind_pub() -> Obj {
     needs_kind(true, false)
 }
 
 /// `Lake.Shake.NeedsKind.metaPriv` (private): `{isExported := false, isMeta := true}`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv",
+    module = "Lake.CLI.Shake"
+)]
 pub fn needs_kind_meta_priv() -> Obj {
     needs_kind(false, true)
 }
 
 /// `Lake.Shake.NeedsKind.metaPub` (private): `{isExported := true, isMeta := true}`.
-#[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub",
+    module = "Lake.CLI.Shake"
+)]
 pub fn needs_kind_meta_pub() -> Obj {
     needs_kind(true, true)
 }

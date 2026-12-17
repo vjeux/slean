@@ -530,7 +530,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._auto_1")] pub c_l_lean_meta_mksimpattr_auto_1 "Lean.Meta.mkSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._auto_1", module = "Lean.Meta.Tactic.Simp.Attr")] pub c_l_lean_meta_mksimpattr_auto_1 "Lean.Meta.mkSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_0 "Lean.Meta.mkSimpAttr._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_1 "Lean.Meta.mkSimpAttr._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_10 "Lean.Meta.mkSimpAttr._auto_1._closed_10" = { s("exact") } }
@@ -585,5 +585,5 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpattr_auto_1_closed_5 "Lean.Meta.mkSimpAttr._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.registerSimpAttr._auto_1")] pub c_l_lean_meta_registersimpattr_auto_1 "Lean.Meta.registerSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.registerSimpAttr._auto_1", module = "Lean.Meta.Tactic.Simp.Attr")] pub c_l_lean_meta_registersimpattr_auto_1 "Lean.Meta.registerSimpAttr._auto_1" = { c_l_lean_meta_mksimpattr_auto_1_closed_28() } }
 }

@@ -608,7 +608,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig", module = "Lean.Elab.Tactic.Rewrite")] pub c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig" = {
         let v2071_x_1 = boxed(0);
         let v2077_x_1 = s("Config");
         let v2077_x_2 = s("Rewrite");

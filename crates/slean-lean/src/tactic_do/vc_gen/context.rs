@@ -192,7 +192,10 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
 });
 
 /// `instInhabitedFrameDB`: `⟨{}⟩` (a closed term, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.instInhabitedFrameDB")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedFrameDB",
+    module = "Lean.Elab.Tactic.VCGen.Context"
+)]
 pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::context::FrameDB {
     INST_INHABITED_FRAME_DB_V.get().clone()
 }

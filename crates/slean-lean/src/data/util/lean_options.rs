@@ -217,25 +217,25 @@ pub mod lean_consts {
         pap fn p_l_lean_leanoptionvalue_ofdatavalue_x3f_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptionValue_ofDataValue_x3f" / 1;
         pap fn p_l_lean_leanoptionvalue_todatavalue_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptionValue_toDataValue" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendLeanOptions")] pub c_l_lean_instappendleanoptions "Lean.instAppendLeanOptions" = { obj(p_l_lean_leanoptions_append_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeBoolLeanOptionValue")] pub c_l_lean_instcoeboolleanoptionvalue "Lean.instCoeBoolLeanOptionValue" = { obj(p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNatLeanOptionValue")] pub c_l_lean_instcoenatleanoptionvalue "Lean.instCoeNatLeanOptionValue" = { obj(p_l_lean_instcoenatleanoptionvalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeStringLeanOptionValue")] pub c_l_lean_instcoestringleanoptionvalue "Lean.instCoeStringLeanOptionValue" = { obj(p_l_lean_instcoestringleanoptionvalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLeanOptions")] pub c_l_lean_instemptycollectionleanoptions "Lean.instEmptyCollectionLeanOptions" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonLeanOptions")] pub c_l_lean_instfromjsonleanoptions "Lean.instFromJsonLeanOptions" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendLeanOptions", module = "Lean.Util.LeanOptions")] pub c_l_lean_instappendleanoptions "Lean.instAppendLeanOptions" = { obj(p_l_lean_leanoptions_append_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeBoolLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_instcoeboolleanoptionvalue "Lean.instCoeBoolLeanOptionValue" = { obj(p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNatLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_instcoenatleanoptionvalue "Lean.instCoeNatLeanOptionValue" = { obj(p_l_lean_instcoenatleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeStringLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_instcoestringleanoptionvalue "Lean.instCoeStringLeanOptionValue" = { obj(p_l_lean_instcoestringleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instEmptyCollectionLeanOptions", module = "Lean.Util.LeanOptions")] pub c_l_lean_instemptycollectionleanoptions "Lean.instEmptyCollectionLeanOptions" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonLeanOptions", module = "Lean.Util.LeanOptions")] pub c_l_lean_instfromjsonleanoptions "Lean.instFromJsonLeanOptions" = {
         let v722_x_1 = c_l_lean_instfromjsonleanoptionvalue_closed_0();
         obj(p_l_lean_instfromjsonleanoptions_lam_0_1(v722_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonLeanOptionValue")] pub c_l_lean_instfromjsonleanoptionvalue "Lean.instFromJsonLeanOptionValue" = { c_l_lean_instfromjsonleanoptionvalue_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_instfromjsonleanoptionvalue "Lean.instFromJsonLeanOptionValue" = { c_l_lean_instfromjsonleanoptionvalue_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instfromjsonleanoptionvalue_closed_0 "Lean.instFromJsonLeanOptionValue._closed_0" = { obj(p_l_lean_instfromjsonleanoptionvalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHAppendLeanOptionsArrayLeanOption")] pub c_l_lean_insthappendleanoptionsarrayleanoption "Lean.instHAppendLeanOptionsArrayLeanOption" = { obj(p_l_lean_leanoptions_appendarray_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonLeanOptions")] pub c_l_lean_insttojsonleanoptions "Lean.instToJsonLeanOptions" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHAppendLeanOptionsArrayLeanOption", module = "Lean.Util.LeanOptions")] pub c_l_lean_insthappendleanoptionsarrayleanoption "Lean.instHAppendLeanOptionsArrayLeanOption" = { obj(p_l_lean_leanoptions_appendarray_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonLeanOptions", module = "Lean.Util.LeanOptions")] pub c_l_lean_insttojsonleanoptions "Lean.instToJsonLeanOptions" = {
         let v780_x_1 = c_l_lean_insttojsonleanoptionvalue_closed_0();
         obj(p_l_lean_insttojsonleanoptions_lam_0_1(v780_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonLeanOptionValue")] pub c_l_lean_insttojsonleanoptionvalue "Lean.instToJsonLeanOptionValue" = { c_l_lean_insttojsonleanoptionvalue_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_insttojsonleanoptionvalue "Lean.instToJsonLeanOptionValue" = { c_l_lean_insttojsonleanoptionvalue_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_insttojsonleanoptionvalue_closed_0 "Lean.instToJsonLeanOptionValue._closed_0" = { obj(p_l_lean_insttojsonleanoptionvalue_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instValueLeanOptionValue")] pub c_l_lean_instvalueleanoptionvalue "Lean.instValueLeanOptionValue" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instValueLeanOptionValue", module = "Lean.Util.LeanOptions")] pub c_l_lean_instvalueleanoptionvalue "Lean.instValueLeanOptionValue" = {
         let v785_x_1 = obj(p_l_lean_leanoptionvalue_ofdatavalue_x3f_0());
         let v785_x_2 = obj(p_l_lean_leanoptionvalue_todatavalue_0());
         ctor(0, [v785_x_2.clone(), v785_x_1.clone()], 0).finish()

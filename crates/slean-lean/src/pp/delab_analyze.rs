@@ -1459,62 +1459,98 @@ pub mod option_globals {
     }
 
     /// `pp.analyze` (`false`).
-    #[lean_obj::lean_export("Lean.pp.analyze")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn analyze() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze"], false)
     }
     /// `pp.analyze.checkInstances` (`false`).
-    #[lean_obj::lean_export("Lean.pp.analyze.checkInstances")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.checkInstances",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn check_instances() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "checkInstances"], false)
     }
     /// `pp.analyze.typeAscriptions` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.typeAscriptions")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.typeAscriptions",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn type_ascriptions() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "typeAscriptions"], true)
     }
     /// `pp.analyze.trustSubst` (`false`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustSubst")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustSubst",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_subst() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustSubst"], false)
     }
     /// `pp.analyze.trustOfNat` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustOfNat")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustOfNat",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_of_nat() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustOfNat"], true)
     }
     /// `pp.analyze.trustOfScientific` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustOfScientific")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustOfScientific",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_of_scientific() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustOfScientific"], true)
     }
     /// `pp.analyze.trustSubtypeMk` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustSubtypeMk")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustSubtypeMk",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_subtype_mk() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustSubtypeMk"], true)
     }
     /// `pp.analyze.trustId` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustId")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustId",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_id() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustId"], true)
     }
     /// `pp.analyze.trustKnownFOType2TypeHOFuns` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.trustKnownFOType2TypeHOFuns")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.trustKnownFOType2TypeHOFuns",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn trust_known_fo_type2_type_ho_funs() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustKnownFOType2TypeHOFuns"], true)
     }
     /// `pp.analyze.omitMax` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.omitMax")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.omitMax",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn omit_max() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "omitMax"], true)
     }
     /// `pp.analyze.knowsType` (`true`).
-    #[lean_obj::lean_export("Lean.pp.analyze.knowsType")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.knowsType",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn knows_type() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "knowsType"], true)
     }
     /// `pp.analyze.explicitHoles` (`false`).
-    #[lean_obj::lean_export("Lean.pp.analyze.explicitHoles")]
+    #[lean_obj::lean_export(
+        "Lean.pp.analyze.explicitHoles",
+        module = "Lean.PrettyPrinter.Delaborator.TopDownAnalyze"
+    )]
     pub fn explicit_holes() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "explicitHoles"], false)
     }

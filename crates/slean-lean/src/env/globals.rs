@@ -27,14 +27,14 @@ lean_obj::import! {
 
 /// `instance : MonadLift ImportM AttrM where monadLift x := do liftM (m := IO) (x { env := ← getEnv,
 /// opts := ← getOptions })` (src/Lean/Attributes.lean).
-#[lean_obj::lean_export("Lean.instMonadLiftImportMAttrM")]
+#[lean_obj::lean_export("Lean.instMonadLiftImportMAttrM", module = "Lean.Attributes")]
 pub fn inst_monad_lift_import_m_attr_m() -> Obj {
     monad_lift_import_m_attr_m_pap().into_obj()
 }
 
 /// `instance : ToString AttributeKind where toString | .global => "global" | .local => "local" |
 /// .scoped => "scoped"` (src/Lean/Attributes.lean).
-#[lean_obj::lean_export("Lean.instToStringAttributeKind")]
+#[lean_obj::lean_export("Lean.instToStringAttributeKind", module = "Lean.Attributes")]
 pub fn inst_to_string_attribute_kind() -> Obj {
     to_string_attribute_kind_pap().into_obj()
 }
@@ -50,20 +50,20 @@ pub fn attribute_kind_to_string(k: u8) -> LString {
 }
 
 /// `instance : MonadLift IO CoreM where monadLift := liftIOCore` (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.instMonadLiftIOCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadLiftIOCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_lift_io_core_m() -> Obj {
     lift_io_core_pap().into_obj()
 }
 
 /// `instance : MonadWithOptions CoreM where withOptions f x := …` (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_with_options_core_m() -> Obj {
     with_options_core_m_pap().into_obj()
 }
 
 /// `instance : MonadRuntimeException CoreM where tryCatchRuntimeEx := Core.tryCatchRuntimeEx`
 /// (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.instMonadRuntimeExceptionCoreM")]
+#[lean_obj::lean_export("Lean.instMonadRuntimeExceptionCoreM", module = "Lean.CoreM")]
 pub fn inst_monad_runtime_exception_core_m() -> Obj {
     try_catch_runtime_ex_pap().into_obj()
 }
@@ -71,14 +71,14 @@ pub fn inst_monad_runtime_exception_core_m() -> Obj {
 // ----- Written-out values (src/Lean/Environment.lean, src/Lean/EnvExtension.lean) -----
 
 /// `opaque EnvExtensionEntrySpec : NonemptyType.{0}`: a type, erased.
-#[lean_obj::lean_export("Lean.EnvExtensionEntrySpec")]
+#[lean_obj::lean_export("Lean.EnvExtensionEntrySpec", module = "Lean.Environment")]
 pub fn env_extension_entry_spec() -> Obj {
     Obj::boxed(0)
 }
 
 /// `opaque EnvExtensionStateSpec : (α : Type) × Inhabited α := ⟨Unit, ⟨()⟩⟩`: the type erased,
 /// `Inhabited Unit` its default `()`.
-#[lean_obj::lean_export("Lean.EnvExtensionStateSpec")]
+#[lean_obj::lean_export("Lean.EnvExtensionStateSpec", module = "Lean.Environment")]
 pub fn env_extension_state_spec() -> Obj {
     G_ENV_EXTENSION_STATE_SPEC.get().clone()
 }
@@ -87,7 +87,7 @@ static G_ENV_EXTENSION_STATE_SPEC: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0)], 0).finish());
 
 /// `instance : Inhabited EnvExtensionState := EnvExtensionStateSpec.snd`.
-#[lean_obj::lean_export("Lean.instInhabitedEnvExtensionState")]
+#[lean_obj::lean_export("Lean.instInhabitedEnvExtensionState", module = "Lean.Environment")]
 pub fn inst_inhabited_env_extension_state() -> Obj {
     use lean_types::init::core::{Sigma, SigmaApi};
     Sigma::<Obj, Obj>::cast_ref(G_ENV_EXTENSION_STATE_SPEC.get())
@@ -96,19 +96,19 @@ pub fn inst_inhabited_env_extension_state() -> Obj {
 }
 
 /// `instance : Inhabited ModuleIdx where default := (0 : Nat)`.
-#[lean_obj::lean_export("Lean.instInhabitedModuleIdx")]
+#[lean_obj::lean_export("Lean.instInhabitedModuleIdx", module = "Lean.Environment")]
 pub fn inst_inhabited_module_idx() -> Obj {
     Nat::small(0).into_obj()
 }
 
 /// `instance : LE OLeanLevel := leOfOrd`: `LE`'s one field is a `Prop`, erased.
-#[lean_obj::lean_export("Lean.instLEOLeanLevel")]
+#[lean_obj::lean_export("Lean.instLEOLeanLevel", module = "Lean.Environment")]
 pub fn inst_le_olean_level() -> Obj {
     Obj::boxed(0)
 }
 
 /// `instance : LT OLeanLevel := ltOfOrd`: `LT`'s one field is a `Prop`, erased.
-#[lean_obj::lean_export("Lean.instLTOLeanLevel")]
+#[lean_obj::lean_export("Lean.instLTOLeanLevel", module = "Lean.Environment")]
 pub fn inst_lt_olean_level() -> Obj {
     Obj::boxed(0)
 }
@@ -116,7 +116,10 @@ pub fn inst_lt_olean_level() -> Obj {
 /// `instance : Inhabited TagDeclarationExtension := inferInstanceAs (Inhabited
 /// (SimplePersistentEnvExtension Name NameSet))` (src/Lean/EnvExtension.lean): the persistent
 /// extensions' default.
-#[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited")]
+#[lean_obj::lean_export(
+    "Lean.TagDeclarationExtension.instInhabited",
+    module = "Lean.EnvExtension"
+)]
 pub fn tag_declaration_extension_inst_inhabited() -> Obj {
     G_TAG_DECLARATION_EXTENSION_DEFAULT.get().clone()
 }
@@ -131,7 +134,7 @@ static G_TAG_DECLARATION_EXTENSION_DEFAULT: lean_obj::LeanLazy<Obj> =
 // ----- src/Lean/Exception.lean -----
 
 /// `instance : Inhabited Exception := ⟨Exception.error default default⟩`.
-#[lean_obj::lean_export("Lean.instInhabitedException")]
+#[lean_obj::lean_export("Lean.instInhabitedException", module = "Lean.Exception")]
 pub fn inst_inhabited_exception() -> Obj {
     G_INHABITED_EXCEPTION.get().clone()
 }
@@ -147,7 +150,7 @@ static G_INHABITED_EXCEPTION: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(
 });
 
 /// `def unknownIdentifierMessageTag : Name := kindOfErrorName `lean.unknownIdentifier`.
-#[lean_obj::lean_export("Lean.unknownIdentifierMessageTag")]
+#[lean_obj::lean_export("Lean.unknownIdentifierMessageTag", module = "Lean.Exception")]
 pub fn unknown_identifier_message_tag() -> Obj {
     G_UNKNOWN_IDENTIFIER_MESSAGE_TAG.get().clone()
 }
@@ -234,72 +237,87 @@ pub fn by_exact_decl_name() -> Obj {
 }
 
 /// `AttributeImplCore.ref`'s `:= by exact decl_name%` (src/Lean/Attributes.lean).
-#[lean_obj::lean_export("Lean.AttributeImplCore.ref._autoParam")]
+#[lean_obj::lean_export("Lean.AttributeImplCore.ref._autoParam", module = "Lean.Attributes")]
 pub fn attribute_impl_core_ref_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `registerTagAttribute`'s `ref`.
-#[lean_obj::lean_export("Lean.registerTagAttribute._auto_1")]
+#[lean_obj::lean_export("Lean.registerTagAttribute._auto_1", module = "Lean.Attributes")]
 pub fn register_tag_attribute_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `registerEnumAttributes`'s `ref`.
-#[lean_obj::lean_export("Lean.registerEnumAttributes._auto_1")]
+#[lean_obj::lean_export("Lean.registerEnumAttributes._auto_1", module = "Lean.Attributes")]
 pub fn register_enum_attributes_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `Core.Context.optionFlags_eq`'s `:= by rfl` (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.Context.optionFlags_eq._autoParam")]
+#[lean_obj::lean_export("Lean.Core.Context.optionFlags_eq._autoParam", module = "Lean.CoreM")]
 pub fn core_context_option_flags_eq_auto_param() -> Obj {
     G_BY_RFL.get().clone()
 }
 /// `Core.mkSnapshot?`'s `desc := by exact decl_name%.toString`.
-#[lean_obj::lean_export("Lean.Core.mkSnapshot?._auto_1")]
+#[lean_obj::lean_export("Lean.Core.mkSnapshot?._auto_1", module = "Lean.CoreM")]
 pub fn core_mk_snapshot_q_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME_TO_STRING.get().clone()
 }
 /// `Core.wrapAsyncAsSnapshot`'s `desc := by exact decl_name%.toString`.
-#[lean_obj::lean_export("Lean.Core.wrapAsyncAsSnapshot._auto_1")]
+#[lean_obj::lean_export("Lean.Core.wrapAsyncAsSnapshot._auto_1", module = "Lean.CoreM")]
 pub fn core_wrap_async_as_snapshot_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME_TO_STRING.get().clone()
 }
 /// `SimplePersistentEnvExtensionDescr.name`'s `:= by exact decl_name%` (src/Lean/EnvExtension.lean).
-#[lean_obj::lean_export("Lean.SimplePersistentEnvExtensionDescr.name._autoParam")]
+#[lean_obj::lean_export(
+    "Lean.SimplePersistentEnvExtensionDescr.name._autoParam",
+    module = "Lean.EnvExtension"
+)]
 pub fn simple_persistent_env_extension_descr_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `mkTagDeclarationExtension`'s `name`.
-#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._auto_1")]
+#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._auto_1", module = "Lean.EnvExtension")]
 pub fn mk_tag_declaration_extension_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `mkMapDeclarationExtension`'s `name`.
-#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._auto_3")]
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._auto_3", module = "Lean.EnvExtension")]
 pub fn mk_map_declaration_extension_auto_3() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `PersistentEnvExtensionDescrCore.name`'s `:= by exact decl_name%` (src/Lean/Environment.lean).
-#[lean_obj::lean_export("Lean.PersistentEnvExtensionDescrCore.name._autoParam")]
+#[lean_obj::lean_export(
+    "Lean.PersistentEnvExtensionDescrCore.name._autoParam",
+    module = "Lean.Environment"
+)]
 pub fn persistent_env_extension_descr_core_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `registerEnvExtension`'s `name`.
-#[lean_obj::lean_export("Lean.registerEnvExtension._auto_1")]
+#[lean_obj::lean_export("Lean.registerEnvExtension._auto_1", module = "Lean.Environment")]
 pub fn register_env_extension_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `KeyedDeclsAttribute.init`'s `attrDeclName` (src/Lean/KeyedDeclsAttribute.lean).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.KeyedDeclsAttribute.init._auto_1",
+    module = "Lean.KeyedDeclsAttribute"
+)]
 pub fn keyed_decls_attribute_init_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `ScopedEnvExtension.Descr.name`'s `:= by exact decl_name%` (src/Lean/ScopedEnvExtension.lean).
-#[lean_obj::lean_export("Lean.ScopedEnvExtension.Descr.name._autoParam")]
+#[lean_obj::lean_export(
+    "Lean.ScopedEnvExtension.Descr.name._autoParam",
+    module = "Lean.ScopedEnvExtension"
+)]
 pub fn scoped_env_extension_descr_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
 /// `SimpleScopedEnvExtension.Descr.name`'s `:= by exact decl_name%`.
-#[lean_obj::lean_export("Lean.SimpleScopedEnvExtension.Descr.name._autoParam")]
+#[lean_obj::lean_export(
+    "Lean.SimpleScopedEnvExtension.Descr.name._autoParam",
+    module = "Lean.ScopedEnvExtension"
+)]
 pub fn simple_scoped_env_extension_descr_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
@@ -368,7 +386,7 @@ lean_obj::import! {
 }
 
 /// `instance : MonadRef CoreM where getRef := return (← read).ref; withRef ref x := withReader …`.
-#[lean_obj::lean_export("Lean.Core.instMonadRefCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadRefCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_ref_core_m() -> Obj {
     G_CORE_MONAD_REF.get().clone()
 }
@@ -383,7 +401,7 @@ static G_CORE_MONAD_REF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 
 /// `instance : MonadEnv CoreM where getEnv := return (← get).env; modifyEnv f := modify fun s =>
 /// { s with env := f s.env, cache := {} }`.
-#[lean_obj::lean_export("Lean.Core.instMonadEnvCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadEnvCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_env_core_m() -> Obj {
     use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
     MonadEnv::<Obj>::mk(
@@ -395,7 +413,7 @@ pub fn core_inst_monad_env_core_m() -> Obj {
 
 /// `instance : MonadOptions CoreM where getOptions := return checkedOptions (← read);
 /// getOptionsUnrestricted := return (← read).options`.
-#[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_options_core_m() -> Obj {
     lean_types::compat::monad_options_mk(
         core_options_get_options_pap().into_obj(),
@@ -406,7 +424,7 @@ pub fn core_inst_monad_options_core_m() -> Obj {
 
 /// `instance : MonadNameGenerator CoreM where getNGen := return (← get).ngen; setNGen ngen :=
 /// modify fun s => { s with ngen := ngen }`.
-#[lean_obj::lean_export("Lean.Core.instMonadNameGeneratorCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadNameGeneratorCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_name_generator_core_m() -> Obj {
     use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi};
     MonadNameGenerator::<Obj>::mk(
@@ -418,7 +436,7 @@ pub fn core_inst_monad_name_generator_core_m() -> Obj {
 
 /// `instance : MonadDeclNameGenerator CoreM where getDeclNGen := return (← get).auxDeclNGen;
 /// setDeclNGen ngen := modify fun s => { s with auxDeclNGen := ngen }`.
-#[lean_obj::lean_export("Lean.Core.instMonadDeclNameGeneratorCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadDeclNameGeneratorCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_decl_name_generator_core_m() -> Obj {
     use lean_types::lean::core_m::{MonadDeclNameGenerator, MonadDeclNameGeneratorApi};
     MonadDeclNameGenerator::<Obj>::mk(
@@ -430,7 +448,7 @@ pub fn core_inst_monad_decl_name_generator_core_m() -> Obj {
 
 /// `instance : MonadRecDepth CoreM where withRecDepth d x := withReader …; getRecDepth := return
 /// (← read).currRecDepth; getMaxRecDepth := return (← read).maxRecDepth`.
-#[lean_obj::lean_export("Lean.Core.instMonadRecDepthCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadRecDepthCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_rec_depth_core_m() -> Obj {
     use lean_types::lean::exception::{MonadRecDepth, MonadRecDepthApi};
     MonadRecDepth::<Obj>::mk(
@@ -443,7 +461,7 @@ pub fn core_inst_monad_rec_depth_core_m() -> Obj {
 
 /// `instance : MonadResolveName CoreM where getCurrNamespace := return (← read).currNamespace;
 /// getOpenDecls := return (← read).openDecls`.
-#[lean_obj::lean_export("Lean.Core.instMonadResolveNameCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadResolveNameCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_resolve_name_core_m() -> Obj {
     use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi};
     MonadResolveName::<Obj>::mk(
@@ -456,7 +474,7 @@ pub fn core_inst_monad_resolve_name_core_m() -> Obj {
 /// `instance : MonadQuotation CoreM where getCurrMacroScope := return (← read).currMacroScope;
 /// getContext := return (← read).quotContext; withFreshMacroScope := Core.withFreshMacroScope`
 /// (its `MonadRef` the instance above).
-#[lean_obj::lean_export("Lean.Core.instMonadQuotationCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadQuotationCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_quotation_core_m() -> Obj {
     use lean_types::init::prelude::{MonadQuotation, MonadQuotationApi, MonadRef};
     MonadQuotation::<Obj>::mk(
@@ -470,7 +488,7 @@ pub fn core_inst_monad_quotation_core_m() -> Obj {
 
 /// `instance : Elab.MonadInfoTree CoreM where getInfoState := return (← get).infoState;
 /// modifyInfoState f := modify fun s => { s with infoState := f s.infoState }`.
-#[lean_obj::lean_export("Lean.Core.instMonadInfoTreeCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadInfoTreeCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_info_tree_core_m() -> Obj {
     use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi};
     MonadInfoTree::<Obj>::mk(
@@ -482,7 +500,7 @@ pub fn core_inst_monad_info_tree_core_m() -> Obj {
 
 /// `instance : MonadTrace CoreM where getTraceState := return (← get).traceState;
 /// modifyTraceState f := modify …; getInheritedTraceOptions := return (← read).inheritedTraceOptions`.
-#[lean_obj::lean_export("Lean.Core.instMonadTraceCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadTraceCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_trace_core_m() -> Obj {
     use lean_types::lean::util::trace::{MonadTrace, MonadTraceApi};
     MonadTrace::<Obj>::mk(
@@ -496,7 +514,7 @@ pub fn core_inst_monad_trace_core_m() -> Obj {
 /// `instance : MonadLog CoreM where getRef := getRef; getFileMap := return (← read).fileMap;
 /// getFileName := return (← read).fileName; hasErrors := return (← get).messages.hasErrors;
 /// logMessage msg := …` (its `getRef` the `MonadRef` instance's).
-#[lean_obj::lean_export("Lean.Core.instMonadLogCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadLogCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_log_core_m() -> Obj {
     use lean_types::lean::data::position::MonadFileMap;
     use lean_types::lean::log::{MonadLog, MonadLogApi};
@@ -512,7 +530,7 @@ pub fn core_inst_monad_log_core_m() -> Obj {
 }
 
 /// `instance : MonadExceptOf Exception CoreM where throw := throw; tryCatch := Core.tryCatch`.
-#[lean_obj::lean_export("Lean.instMonadExceptOfExceptionCoreM")]
+#[lean_obj::lean_export("Lean.instMonadExceptOfExceptionCoreM", module = "Lean.CoreM")]
 pub fn inst_monad_except_of_exception_core_m() -> Obj {
     use lean_types::init::prelude::{MonadExceptOf, MonadExceptOfApi};
     MonadExceptOf::<Obj>::mk(
@@ -533,7 +551,7 @@ lean_obj::import! {
 /// `def useDiagnosticMsg : MessageData := MessageData.lazy fun ctx => if diagnostics.get ctx.opts
 /// then pure "" else pure <| .hint' …` (src/Lean/CoreM.lean), `lazy`'s other two arguments its
 /// defaults.
-#[lean_obj::lean_export("Lean.useDiagnosticMsg")]
+#[lean_obj::lean_export("Lean.useDiagnosticMsg", module = "Lean.CoreM")]
 pub fn use_diagnostic_msg() -> Obj {
     crate::data::vocab::message_format::message_lazy(
         use_diagnostic_msg_f_pap().into_obj(),
@@ -881,7 +899,7 @@ lean_obj::import! {
 /// i.bind }`: `pure` and `bind` the inferred `ReaderT`/`StateRefT`/`EIO` instance's (the two
 /// lambdas above), the other fields synthesized, as the structure instance does: `ReaderT`'s
 /// `Functor` and `Applicative` over `StateRefT'.instMonad instMonadEIO`.
-#[lean_obj::lean_export("Lean.Core.instMonadCoreM")]
+#[lean_obj::lean_export("Lean.Core.instMonadCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_core_m() -> Obj {
     G_MONAD_CORE_M.get().clone()
 }
@@ -952,7 +970,7 @@ lean_obj::import! {
 /// `instance : AddMessageContext CoreM where addMessageContext := addMessageContextPartial`: the
 /// single method, `addMessageContextPartial` at `CoreM`'s `Monad`, `MonadEnv` and `MonadOptions`
 /// (a closed term).
-#[lean_obj::lean_export("Lean.Core.instAddMessageContextCoreM")]
+#[lean_obj::lean_export("Lean.Core.instAddMessageContextCoreM", module = "Lean.CoreM")]
 pub fn core_inst_add_message_context_core_m() -> Obj {
     static G: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         add_message_context_partial_pap(
@@ -968,7 +986,10 @@ pub fn core_inst_add_message_context_core_m() -> Obj {
 
 /// `private def invalidExtMsg := "invalid environment extension has been accessed"` (Lean.Environment;
 /// a closed term).
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg")]
+#[lean_obj::lean_export(
+    "_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg",
+    module = "Lean.Environment"
+)]
 pub fn invalid_ext_msg() -> Obj {
     static G: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         LString::new("invalid environment extension has been accessed").into_obj()

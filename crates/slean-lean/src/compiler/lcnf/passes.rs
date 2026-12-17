@@ -105,7 +105,7 @@ fn pass(name: &str, phase: Phase, should_always_run_check: bool, run: Obj) -> Pa
 }
 
 /// `Pass.init`: saves each declaration as a base-phase declaration (`Decl.saveBase`) and keeps it.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.init")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.init", module = "Lean.Compiler.LCNF.Passes")]
 pub fn pass_init() -> Pass {
     pass(
         "init",
@@ -146,7 +146,10 @@ pub fn pass_trace_run(_m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
 }
 
 /// `Pass.saveBase`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveBase")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveBase",
+    module = "Lean.Compiler.LCNF.Passes"
+)]
 pub fn pass_save_base() -> Pass {
     pass(
         "saveBase",
@@ -157,7 +160,10 @@ pub fn pass_save_base() -> Pass {
 }
 
 /// `Pass.saveMono`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveMono")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveMono",
+    module = "Lean.Compiler.LCNF.Passes"
+)]
 pub fn pass_save_mono() -> Pass {
     pass(
         "saveMono",
@@ -168,7 +174,10 @@ pub fn pass_save_mono() -> Pass {
 }
 
 /// `Pass.saveImpure`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveImpure")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveImpure",
+    module = "Lean.Compiler.LCNF.Passes"
+)]
 pub fn pass_save_impure() -> Pass {
     pass(
         "saveImpure",
@@ -262,7 +271,10 @@ fn passes(v: Vec<Obj>) -> LArray<Pass> {
 }
 
 /// `builtinPassManager`: the base, mono, mono-without-lambda and impure passes, in Lean's order.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.builtinPassManager")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.builtinPassManager",
+    module = "Lean.Compiler.LCNF.Passes"
+)]
 pub fn builtin_pass_manager() -> PassManager {
     macro_rules! g {
         ($s:ident) => {

@@ -4573,30 +4573,41 @@ pub mod message_data_instances {
     use lean_obj::Value as _;
 
     /// `instToMessageDataFieldLHS`.
-    #[lean_obj::lean_export("Lean.Elab.Term.StructInst.instToMessageDataFieldLHS")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Term.StructInst.instToMessageDataFieldLHS",
+        module = "Lean.Elab.StructInst"
+    )]
     pub fn inst_to_message_data_field_lhs() -> lean_obj::Obj {
         paps::field_lhs().into_obj()
     }
     /// `instToMessageDataFieldView`.
-    #[lean_obj::lean_export("Lean.Elab.Term.StructInst.instToMessageDataFieldView")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Term.StructInst.instToMessageDataFieldView",
+        module = "Lean.Elab.StructInst"
+    )]
     pub fn inst_to_message_data_field_view() -> lean_obj::Obj {
         paps::field_view().into_obj()
     }
     /// `instToMessageDataStructInstView`.
-    #[lean_obj::lean_export("Lean.Elab.Term.StructInst.instToMessageDataStructInstView")]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Term.StructInst.instToMessageDataStructInstView",
+        module = "Lean.Elab.StructInst"
+    )]
     pub fn inst_to_message_data_struct_inst_view() -> lean_obj::Obj {
         paps::struct_inst_view().into_obj()
     }
     /// `instToMessageDataExpandedFieldVal`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpandedFieldVal"
+        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpandedFieldVal",
+        module = "Lean.Elab.StructInst"
     )]
     pub fn inst_to_message_data_expanded_field_val() -> lean_obj::Obj {
         paps::expanded_field_val_lam_1(paps::expanded_field_val_lam_0().into_obj()).into_obj()
     }
     /// `instToMessageDataExpandedField`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpandedField"
+        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instToMessageDataExpandedField",
+        module = "Lean.Elab.StructInst"
     )]
     pub fn inst_to_message_data_expanded_field() -> lean_obj::Obj {
         paps::expanded_field_lam_1(paps::expanded_field_val_lam_0().into_obj()).into_obj()
@@ -4619,7 +4630,8 @@ pub fn inst_monad_backtrack_saved_state_struct_inst_m_lam_0(
 /// `instMonadBacktrackSavedStateStructInstM` (spec 002 FR16): `MonadBacktrack.mk saveState
 /// restoreState`, its methods closures of the ported functions.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSavedStateStructInstM"
+    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSavedStateStructInstM",
+    module = "Lean.Elab.StructInst"
 )]
 pub fn inst_monad_backtrack_saved_state_struct_inst_m() -> Obj {
     mod paps {

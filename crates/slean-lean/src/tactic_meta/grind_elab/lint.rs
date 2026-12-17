@@ -306,7 +306,8 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 /// derived `Inhabited` value) with fewer splits, no lookahead or model-based theory combination,
 /// and more E-matching rounds and instances.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig"
+    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig",
+    module = "Lean.Elab.Tactic.Grind.Lint"
 )]
 pub fn default_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::ConfigApi as _;

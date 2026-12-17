@@ -565,7 +565,10 @@ pub mod entries {
     }
 
     /// `instToMessageDataSpecParamInfo` (a closed term: its function).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecParamInfo")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instToMessageDataSpecParamInfo",
+        module = "Lean.Compiler.LCNF.SpecInfo"
+    )]
     pub fn inst_to_message_data_spec_param_info() -> Obj {
         crate::compiler::closed!(Obj, paps::spec_param_info_msg().into_obj())
     }
@@ -590,7 +593,10 @@ pub mod entries {
     }
 
     /// `instToMessageDataSpecEntry` (a closed term: its function over the parameters' instance).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instToMessageDataSpecEntry")]
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.instToMessageDataSpecEntry",
+        module = "Lean.Compiler.LCNF.SpecInfo"
+    )]
     pub fn inst_to_message_data_spec_entry() -> Obj {
         crate::compiler::closed!(
             Obj,

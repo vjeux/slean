@@ -62,7 +62,10 @@ fn nil() -> lean_types::lean::message::MessageData {
 }
 
 /// `traceHint`: `.ofLazyM`, the hint to turn `trace.split.failure` on when it is off.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.traceHint")]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.traceHint",
+    module = "Lean.Elab.Tactic.Split"
+)]
 pub fn trace_hint() -> lean_types::lean::message::MessageData {
     let f = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
         0,

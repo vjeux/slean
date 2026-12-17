@@ -182,7 +182,7 @@ pub mod lean_consts {
         pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
         pap fn p_l_lake_inputfileconfig_instconfiginfo_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_InputFileConfig_instConfigInfo___lam__0" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputDirConfig._fields")] pub c_l_lake_inputdirconfig_fields "Lake.InputDirConfig._fields" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputDirConfig._fields", module = "Lake.Config.InputFileConfig")] pub c_l_lake_inputdirconfig_fields "Lake.InputDirConfig._fields" = {
         let v181_x_1 = 0u8;
         let v181_x_2 = 1u8;
         let v180_x_1 = s("filter");
@@ -191,7 +191,7 @@ pub mod lean_consts {
         let v182_x_2 = c_l_lake_inputfileconfig_fields_closed_8();
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v182_x_2.clone()).push(v182_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputDirConfig.instConfigInfo")] pub c_l_lake_inputdirconfig_instconfiginfo "Lake.InputDirConfig.instConfigInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputDirConfig.instConfigInfo", module = "Lake.Config.InputFileConfig")] pub c_l_lake_inputdirconfig_instconfiginfo "Lake.InputDirConfig.instConfigInfo" = {
         let x_1 = c_l_lake_inputdirconfig_fields();
         let x_5 = boxed(1);
         let x_6 = c_l_lake_inputdirconfig_instconfiginfo_closed_1();
@@ -231,7 +231,7 @@ pub mod lean_consts {
         let x_6 = c_l_lake_inputfileconfig_instconfiginfo_closed_10();
         f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), x_6.clone(), x_5.clone(), x_4.clone(), x_3, x_2, x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputFileConfig._fields")] pub c_l_lake_inputfileconfig_fields "Lake.InputFileConfig._fields" = { c_l_lake_inputfileconfig_fields_closed_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputFileConfig._fields", module = "Lake.Config.InputFileConfig")] pub c_l_lake_inputfileconfig_fields "Lake.InputFileConfig._fields" = { c_l_lake_inputfileconfig_fields_closed_8() } }
     lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_fields_closed_8 "Lake.InputFileConfig._fields._closed_8" = {
         let v191_x_1 = 0u8;
         let v191_x_2 = 1u8;
@@ -248,7 +248,7 @@ pub mod lean_consts {
         let x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v188_x_2.clone()).push(v188_x_1.clone()));
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputFileConfig.instConfigInfo")] pub c_l_lake_inputfileconfig_instconfiginfo "Lake.InputFileConfig.instConfigInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.InputFileConfig.instConfigInfo", module = "Lake.Config.InputFileConfig")] pub c_l_lake_inputfileconfig_instconfiginfo "Lake.InputFileConfig.instConfigInfo" = {
         let x_1 = c_l_lake_inputfileconfig_fields();
         let x_5 = boxed(1);
         let x_6 = c_l_lake_inputfileconfig_instconfiginfo_closed_11();

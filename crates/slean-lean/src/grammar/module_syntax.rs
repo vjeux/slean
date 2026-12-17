@@ -21,7 +21,7 @@ macro_rules! parser_fns {
 
 parser_fns! {
 /// `Lean.Parser.Module.moduleTk`
-#[lean_obj::lean_export("Lean.Parser.Module.moduleTk")]
+#[lean_obj::lean_export("Lean.Parser.Module.moduleTk", module = "Lean.Parser.Module.Syntax")]
 pub fn module_module_tk() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "moduleTk"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("moduleTk"),
@@ -31,7 +31,7 @@ pub fn module_module_tk() -> Parser {
 }
 
 /// `Lean.Parser.Module.public`
-#[lean_obj::lean_export("Lean.Parser.Module.public")]
+#[lean_obj::lean_export("Lean.Parser.Module.public", module = "Lean.Parser.Module.Syntax")]
 pub fn module_public() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "public"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("public"),
@@ -41,7 +41,7 @@ pub fn module_public() -> Parser {
 }
 
 /// `Lean.Parser.Module.header`
-#[lean_obj::lean_export("Lean.Parser.Module.header")]
+#[lean_obj::lean_export("Lean.Parser.Module.header", module = "Lean.Parser.Module.Syntax")]
 pub fn module_header() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "header"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("header"),
@@ -61,7 +61,7 @@ pub fn module_header() -> Parser {
 }
 
 /// `Lean.Parser.Module.all`
-#[lean_obj::lean_export("Lean.Parser.Module.all")]
+#[lean_obj::lean_export("Lean.Parser.Module.all", module = "Lean.Parser.Module.Syntax")]
 pub fn module_all() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "all"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("all"), name(
@@ -70,7 +70,7 @@ pub fn module_all() -> Parser {
 }
 
 /// `Lean.Parser.Module.import`
-#[lean_obj::lean_export("Lean.Parser.Module.import")]
+#[lean_obj::lean_export("Lean.Parser.Module.import", module = "Lean.Parser.Module.Syntax")]
 pub fn module_import() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "import"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("import"),
@@ -85,7 +85,7 @@ pub fn module_import() -> Parser {
 }
 
 /// `Lean.Parser.Module.prelude`
-#[lean_obj::lean_export("Lean.Parser.Module.prelude")]
+#[lean_obj::lean_export("Lean.Parser.Module.prelude", module = "Lean.Parser.Module.Syntax")]
 pub fn module_prelude() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "prelude"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("prelude"),
@@ -95,7 +95,7 @@ pub fn module_prelude() -> Parser {
 }
 
 /// `Lean.Parser.Module.meta`
-#[lean_obj::lean_export("Lean.Parser.Module.meta")]
+#[lean_obj::lean_export("Lean.Parser.Module.meta", module = "Lean.Parser.Module.Syntax")]
 pub fn module_meta() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "meta"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("meta"), name(
@@ -104,7 +104,7 @@ pub fn module_meta() -> Parser {
 }
 
 /// `Lean.Parser.Module.module`
-#[lean_obj::lean_export("Lean.Parser.Module.module")]
+#[lean_obj::lean_export("Lean.Parser.Module.module", module = "Lean.Parser.Module.Syntax")]
 pub fn module_module() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Module", "module"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("module"),

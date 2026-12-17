@@ -149,26 +149,38 @@ lean_obj::import! {
 }
 
 /// `MetaInstances.lean`'s `instance : EvalExpr ApplyNewGoals`: the closure over its `evalExpr`.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprApplyNewGoals")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprApplyNewGoals",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn inst_apply_new_goals() -> Obj {
     Value::into_obj(apply_new_goals_closure())
 }
 
 /// `MetaInstances.lean`'s `instance : EvalExpr EtaStructMode`: the closure over its `evalExpr`.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprEtaStructMode")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprEtaStructMode",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn inst_eta_struct_mode() -> Obj {
     Value::into_obj(eta_struct_mode_closure())
 }
 
 /// `MetaInstances.lean`'s `instance : EvalExpr Occurrences`: the closure over its `evalExpr`.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprOccurrences")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprOccurrences",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn inst_occurrences() -> Obj {
     Value::into_obj(occurrences_closure())
 }
 
 /// `MetaInstances.lean`'s `instance : EvalExpr TransparencyMode`: the closure over its
 /// `evalExpr`.
-#[lean_obj::lean_export("Lean.Elab.ConfigEval.instEvalExprTransparencyMode")]
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.instEvalExprTransparencyMode",
+    module = "Lean.Elab.ConfigEval.MetaInstances"
+)]
 pub fn inst_transparency_mode() -> Obj {
     Value::into_obj(transparency_mode_closure())
 }

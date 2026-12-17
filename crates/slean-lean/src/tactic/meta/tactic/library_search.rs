@@ -884,7 +884,8 @@ pub mod discharger_exports {
 
 /// `constantsPerImportTask` (private): 6500.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask"
+    "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask",
+    module = "Lean.Meta.Tactic.LibrarySearch"
 )]
 pub fn constants_per_import_task() -> lean_obj::Nat {
     lean_obj::Nat::small(6500)
@@ -904,7 +905,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LibrarySearch.droppedKeys")] pub c_l_lean_meta_librarysearch_droppedkeys "Lean.Meta.LibrarySearch.droppedKeys" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LibrarySearch.droppedKeys", module = "Lean.Meta.Tactic.LibrarySearch")] pub c_l_lean_meta_librarysearch_droppedkeys "Lean.Meta.LibrarySearch.droppedKeys" = {
         let v999_x_1 = boxed(0);
         let v996_x_1 = c_l_lean_meta_librarysearch_droppedkeys_closed_0();
         let v996_x_2 = boxed(3);

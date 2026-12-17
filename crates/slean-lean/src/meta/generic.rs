@@ -3609,16 +3609,22 @@ pub mod lean_consts {
         fn f_l_private_lean_meta_basic_0_lean_meta_config_tokey(a0: &lean_obj::Obj) -> u64 = "l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey";
     }
     /// `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`
-    #[lean_obj::lean_export("Lean.Meta.CanUnfoldPredicateConfig.atMatcher")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.CanUnfoldPredicateConfig.atMatcher",
+        module = "Lean.Meta.Basic"
+    )]
     pub fn c_l_lean_meta_canunfoldpredicateconfig_atmatcher() -> u8 {
         1u8
     }
     /// `Lean.Meta.CanUnfoldPredicateConfig.default`
-    #[lean_obj::lean_export("Lean.Meta.CanUnfoldPredicateConfig.default")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.CanUnfoldPredicateConfig.default",
+        module = "Lean.Meta.Basic"
+    )]
     pub fn c_l_lean_meta_canunfoldpredicateconfig_default() -> u8 {
         0u8
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24")] pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
         let v987_x_1 = s("FunInfo");
         let v987_x_2 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
         let v987_x_3 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
@@ -3634,16 +3640,16 @@ pub mod lean_consts {
         let x_5 = 0u8;
         ctor(0, [], 20).u8(0, x_5).u8(1, x_5).u8(2, x_5).u8(3, x_5).u8(4, x_5).u8(5, x_4).u8(6, x_4).u8(7, x_5).u8(8, x_4).u8(9, x_3).u8(10, x_2).u8(11, x_4).u8(12, x_4).u8(13, x_4).u8(14, x_1).u8(15, x_4).u8(16, x_4).u8(17, x_4).u8(18, x_4).u8(19, x_5).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey")] pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey._private_1")] pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey._private_1", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1 "Lean.Meta.instInhabitedConfigWithKey._private_1._closed_1" = {
         let v988_x_1 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
         let x_1 = f_l_private_lean_meta_basic_0_lean_meta_config_tokey(&v988_x_1);
         let x_2 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
         ctor(0, [x_2.clone()], 8).u64(0, x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instTypeNameFunInfo")] pub c_l_lean_meta_insttypenamefuninfo "Lean.Meta.instTypeNameFunInfo" = { c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13")] pub c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instTypeNameFunInfo", module = "Lean.Meta.Basic")] pub c_l_lean_meta_insttypenamefuninfo "Lean.Meta.instTypeNameFunInfo" = { c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13", module = "Lean.Meta.Basic")] pub c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13" = {
         let v2118_x_1 = s("RealizeValueResult");
         let v2116_x_1 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
         let v2115_x_1 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();

@@ -313,7 +313,9 @@ pub fn register_global_forcer(slot: *const *mut lean_object, force: fn()) {
 fn forcer_of(slot: &'static *mut lean_object) -> Option<fn()> {
     let addr = slot as *const *mut lean_object as usize;
     let f = FORCERS.lock().unwrap_or_else(|e| e.into_inner());
-    f.get(&addr).copied()
+    f.get(&addr)
+        .copied()
+        .or_else(|| crate::lean_export::forcer_at(addr))
 }
 
 /// Globals that compiled Lean's initializers set (tier-2 glue; syntax by IR): each item is a
@@ -337,47 +339,6 @@ macro_rules! global {
             unsafe { &*core::ptr::addr_of!(VAR) }
         });
     )*};
-}
-
-/// Typed readers of the globals a crate's own generated glue defines (spec 016 FR59): each item
-/// is a [`Global`] over the `lean_object*` storage `export!` defines at the given path (a
-/// `static mut` of the crate's `exports` module), read in place, through no symbol. The same
-/// reader as [`global!`]'s, so a lean-calls static becomes its crate's by its path alone.
-///
-/// ```ignore
-/// lean_obj::own_global! {
-///     pub static MAX_PREC: lean_obj::Nat = crate::exports::lean_parser_types::l_Lean_Parser_maxPrec;
-/// }
-/// ```
-#[macro_export]
-macro_rules! own_global {
-    ($( $(#[$m:meta])* pub static $name:ident: $t:ty = $storage:path; )*) => {$(
-        $(#[$m])*
-        pub static $name: $crate::ffi::Global<$t> = $crate::ffi::Global::new(|| {
-            // SAFETY: the address of the crate's own pointer-sized global ('static), which its
-            // module's initializer stores once and never frees.
-            unsafe { &*core::ptr::addr_of!($storage) }
-        });
-    )*};
-}
-
-#[cfg(test)]
-mod own_global_tests {
-    use super::lean_object;
-
-    static mut STORE: *mut lean_object = core::ptr::null_mut();
-
-    crate::own_global! {
-        pub static FIVE: crate::Nat = STORE;
-    }
-
-    /// spec 016 FR59: an `own_global!` reader reads the storage at its path in place.
-    #[test]
-    fn own_global_reads_its_storage() {
-        // SAFETY: the test is the storage's only writer, before the read; a boxed scalar.
-        unsafe { STORE = ((5usize << 1) | 1) as *mut lean_object };
-        assert_eq!(FIVE.get().to_u64(), Some(5));
-    }
 }
 
 #[cfg(test)]

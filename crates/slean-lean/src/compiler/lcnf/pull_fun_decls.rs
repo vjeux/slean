@@ -225,7 +225,10 @@ lean_obj::import! {
 }
 
 /// `pullFunDecls : Pass := .mkPerDeclaration `pullFunDecls .base Decl.pullFunDecls`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.pullFunDecls")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.pullFunDecls",
+    module = "Lean.Compiler.LCNF.PullFunDecls"
+)]
 pub fn pull_fun_decls() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(

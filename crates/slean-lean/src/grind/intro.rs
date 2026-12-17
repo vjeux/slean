@@ -910,7 +910,8 @@ pub fn goal_last_decl_q(
 
 /// `hugeNumber` (private, `Intro.lean`): `1000000`, the loop bound of `intros`/`assertAll`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.Action.hugeNumber"
+    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.Action.hugeNumber",
+    module = "Lean.Meta.Tactic.Grind.Intro"
 )]
 pub fn huge_number() -> lean_obj::Nat {
     lean_obj::Nat::small(1000000)

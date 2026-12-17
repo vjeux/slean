@@ -9,7 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Toml.instBEqValue`, from its IR.
-#[lean_obj::lean_export("Lake.Toml.instBEqValue")]
+#[lean_obj::lean_export("Lake.Toml.instBEqValue", module = "Lake.Toml.Data.Value")]
 pub fn lake_toml_inst_beq_value() -> lean_obj::Obj {
     K_L_LAKE_TOML_INSTBEQVALUE.get().clone()
 }

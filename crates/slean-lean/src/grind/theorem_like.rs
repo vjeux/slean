@@ -52,7 +52,10 @@ pub fn ematch_get_level_params(thm: &lean_obj::Obj) -> LArray<Name> {
 }
 
 /// `instTheoremLikeEMatchTheorem`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeEMatchTheorem")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instTheoremLikeEMatchTheorem",
+    module = "Lean.Meta.Tactic.Grind.Extension"
+)]
 pub fn inst_theorem_like_ematch_theorem() -> TheoremLike<EMatchTheorem> {
     static V: LeanLazy<TheoremLike<EMatchTheorem>> = LeanLazy::new(|| {
         TheoremLike::mk(
@@ -93,7 +96,10 @@ pub fn inj_get_level_params(thm: &lean_obj::Obj) -> LArray<Name> {
 }
 
 /// `instTheoremLikeInjectiveTheorem`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instTheoremLikeInjectiveTheorem")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instTheoremLikeInjectiveTheorem",
+    module = "Lean.Meta.Tactic.Grind.Extension"
+)]
 pub fn inst_theorem_like_injective_theorem() -> TheoremLike<InjectiveTheorem> {
     static V: LeanLazy<TheoremLike<InjectiveTheorem>> = LeanLazy::new(|| {
         TheoremLike::mk(
@@ -116,7 +122,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._auto_1")] pub c_l_lean_meta_grind_mkextension_auto_1 "Lean.Meta.Grind.mkExtension._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._auto_1", module = "Lean.Meta.Tactic.Grind.Extension")] pub c_l_lean_meta_grind_mkextension_auto_1 "Lean.Meta.Grind.mkExtension._auto_1" = {
         let v962_x_1 = s("decl_name%");
         let v963_x_1 = f_l_lean_mkatom(v962_x_1.clone());
         let v963_x_2 = c_l_lean_meta_grind_mkextension_auto_1_closed_5();

@@ -138,24 +138,24 @@ pub mod lean_consts {
         pap fn p_l_option_map_0() -> lean_obj::closure::Closure = "l_Option_map" / 4;
         pap fn p_l_option_trycatch_boxed_0() -> lean_obj::closure::Closure = "l_Option_tryCatch___boxed" / 3;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAlternativeOption")] pub c_l_instalternativeoption "instAlternativeOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAlternativeOption", module = "Init.Data.Option.Basic")] pub c_l_instalternativeoption "instAlternativeOption" = {
         let v328_x_1 = obj(p_l_instalternativeoption_lam_1_boxed_0());
         let v328_x_2 = obj(p_l_instalternativeoption_lam_0_0());
         let v328_x_3 = c_l_instmonadoption_closed_4();
         ctor(0, [v328_x_3.clone(), v328_x_2.clone(), v328_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instFunctorOption")] pub c_l_instfunctoroption "instFunctorOption" = { c_l_instfunctoroption_closed_2() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instFunctorOption", module = "Init.Data.Option.Basic")] pub c_l_instfunctoroption "instFunctorOption" = { c_l_instfunctoroption_closed_2() } }
     lean_obj::lean_const! { pub(crate) c_l_instfunctoroption_closed_2 "instFunctorOption._closed_2" = {
         let x_1 = obj(p_l_instfunctoroption_lam_0_0());
         let x_2 = obj(p_l_option_map_0());
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadExceptOfUnitOption")] pub c_l_instmonadexceptofunitoption "instMonadExceptOfUnitOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadExceptOfUnitOption", module = "Init.Data.Option.Basic")] pub c_l_instmonadexceptofunitoption "instMonadExceptOfUnitOption" = {
         let v450_x_1 = obj(p_l_option_trycatch_boxed_0());
         let v450_x_2 = obj(p_l_instmonadexceptofunitoption_lam_0_0());
         ctor(0, [v450_x_2.clone(), v450_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadOption")] pub c_l_instmonadoption "instMonadOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadOption", module = "Init.Data.Option.Basic")] pub c_l_instmonadoption "instMonadOption" = {
         let v457_x_1 = obj(p_l_option_bind_0());
         let v457_x_2 = c_l_instmonadoption_closed_4();
         ctor(0, [v457_x_2.clone(), v457_x_1.clone()], 0).finish()

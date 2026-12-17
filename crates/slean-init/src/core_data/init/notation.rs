@@ -35,7 +35,7 @@ pub mod lean_consts {
         f_l_lean_name_mkstr1(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2 "_aux_Init_Notation___macroRules_stx_?_1._closed_2" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("boolIfThenElse")] pub c_l_boolifthenelse "boolIfThenElse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("boolIfThenElse", module = "Init.Notation")] pub c_l_boolifthenelse "boolIfThenElse" = {
         let v110_x_1 = c_l_termdepifthenelse_closed_30();
         let v109_x_1 = c_l_termdepifthenelse_closed_25();
         let v119_x_1 = c_l_termdepifthenelse_closed_14();
@@ -67,7 +67,7 @@ pub mod lean_consts {
         let v112_x_3 = f_l_lean_name_mkstr1(v108_x_1.clone());
         ctor(3, [v112_x_3.clone(), v112_x_2.clone(), v112_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Attr.coe")] pub c_l_lean_attr_coe "Lean.Attr.coe" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Attr.coe", module = "Init.Notation")] pub c_l_lean_attr_coe "Lean.Attr.coe" = {
         let v786_x_1 = 0u8;
         let v786_x_2 = c_l_lean_attr_coe_closed_1();
         let v787_x_1 = ctor(6, [v786_x_2.clone()], 1).u8(0, v786_x_1).finish();
@@ -79,7 +79,7 @@ pub mod lean_consts {
         ctor(3, [v787_x_3.clone(), v787_x_2.clone(), v787_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_attr_coe_closed_1 "Lean.Attr.coe._closed_1" = { s("coe") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.binderIdent")] pub c_l_lean_binderident "Lean.binderIdent" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.binderIdent", module = "Init.Notation")] pub c_l_lean_binderident "Lean.binderIdent" = {
         let v795_x_1 = s("hole");
         let v796_x_1 = f_l_lean_name_mkstr1(v795_x_1.clone());
         let v797_x_1 = ctor(0, [v796_x_1.clone()], 0).finish();
@@ -94,7 +94,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_binderident_closed_0 "Lean.binderIdent._closed_0" = { s("binderIdent") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_binderident_closed_2 "Lean.binderIdent._closed_2" = { let v103_x_1 = s("ident"); let x_1 = f_l_lean_name_mkstr1(v103_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.builtin_command_code_action")] pub c_l_lean_builtin_command_code_action "Lean.builtin_command_code_action" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.builtin_command_code_action", module = "Init.Notation")] pub c_l_lean_builtin_command_code_action "Lean.builtin_command_code_action" = {
         let v818_x_1 = c_l_lean_univ_out_params_closed_3();
         let v817_x_1 = 0u8;
         let v817_x_2 = c_l_lean_builtin_command_code_action_closed_0();
@@ -108,7 +108,7 @@ pub mod lean_consts {
         ctor(3, [v819_x_3.clone(), v819_x_2.clone(), v819_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_builtin_command_code_action_closed_0 "Lean.builtin_command_code_action._closed_0" = { s("builtin_command_code_action") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.byElab")] pub c_l_lean_byelab "Lean.byElab" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.byElab", module = "Init.Notation")] pub c_l_lean_byelab "Lean.byElab" = {
         let v826_x_1 = c_l_lean_byelab_closed_6();
         let v823_x_1 = s("by_elab ");
         let v826_x_2 = ctor(5, [v823_x_1.clone()], 0).finish();
@@ -121,7 +121,7 @@ pub mod lean_consts {
         ctor(3, [v827_x_3.clone(), v827_x_2.clone(), v827_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_byelab_closed_6 "Lean.byElab._closed_6" = { let v825_x_1 = s("doSeq"); let x_1 = f_l_lean_name_mkstr1(v825_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.command_code_action")] pub c_l_lean_command_code_action "Lean.command_code_action" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.command_code_action", module = "Init.Notation")] pub c_l_lean_command_code_action "Lean.command_code_action" = {
         let v877_x_1 = c_l_lean_univ_out_params_closed_3();
         let v876_x_1 = 0u8;
         let v876_x_2 = c_l_lean_command_code_action_closed_0();
@@ -135,7 +135,7 @@ pub mod lean_consts {
         ctor(3, [v878_x_3.clone(), v878_x_2.clone(), v878_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_command_code_action_closed_0 "Lean.command_code_action._closed_0" = { s("command_code_action") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated")] pub c_l_lean_deprecated "Lean.deprecated" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated", module = "Init.Notation")] pub c_l_lean_deprecated "Lean.deprecated" = {
         let v905_x_1 = c_l_lean_deprecated_closed_18();
         let v897_x_1 = c_l_lean_deprecatedtypechanged();
         let v897_x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
@@ -159,7 +159,7 @@ pub mod lean_consts {
         let v907_x_3 = f_l_lean_name_mkstr2(v896_x_2.clone(), v896_x_1.clone());
         ctor(3, [v907_x_3.clone(), v907_x_2.clone(), v907_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated_arg")] pub c_l_lean_deprecated_arg "Lean.deprecated_arg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated_arg", module = "Init.Notation")] pub c_l_lean_deprecated_arg "Lean.deprecated_arg" = {
         let v894_x_1 = c_l_lean_deprecated_closed_18();
         let v893_x_1 = c_l_lean_deprecated_closed_8();
         let v892_x_1 = c_l_lean_deprecated_closed_4();
@@ -225,7 +225,7 @@ pub mod lean_consts {
         let x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecatedTypeChanged")] pub c_l_lean_deprecatedtypechanged "Lean.deprecatedTypeChanged" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecatedTypeChanged", module = "Init.Notation")] pub c_l_lean_deprecatedtypechanged "Lean.deprecatedTypeChanged" = {
         let v921_x_1 = c_l_prec_x28_x29_closed_7();
         let v920_x_1 = c_l_lean_deprecatedtypechanged_closed_20();
         let v917_x_1 = c_l_termiflet_closed_7();
@@ -273,7 +273,7 @@ pub mod lean_consts {
         ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_3 "Lean.deprecatedTypeChanged._closed_3" = { let x_1 = s("group"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsCmd")] pub c_l_lean_guardmsgscmd "Lean.guardMsgsCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsCmd", module = "Init.Notation")] pub c_l_lean_guardmsgscmd "Lean.guardMsgsCmd" = {
         let v1151_x_1 = c_l_lean_guardmsgscmd_closed_21();
         let v1147_x_1 = c_l_lean_guardmsgscmd_closed_17();
         let v1144_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -318,7 +318,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v1150_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilter")] pub c_l_lean_guardmsgsfilter "Lean.guardMsgsFilter" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilter", module = "Init.Notation")] pub c_l_lean_guardmsgsfilter "Lean.guardMsgsFilter" = {
         let v1162_x_1 = c_l_lean_guardmsgsfilterseverity();
         let v1161_x_1 = c_l_lean_guardmsgsfilteraction();
         let v1161_x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
@@ -332,7 +332,7 @@ pub mod lean_consts {
         ctor(9, [v1163_x_3.clone(), v1163_x_2.clone(), v1163_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilter_closed_0 "Lean.guardMsgsFilter._closed_0" = { s("guardMsgsFilter") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterAction")] pub c_l_lean_guardmsgsfilteraction "Lean.guardMsgsFilterAction" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterAction", module = "Init.Notation")] pub c_l_lean_guardmsgsfilteraction "Lean.guardMsgsFilterAction" = {
         let v1167_x_1 = 0u8;
         let v1167_x_2 = c_l_lean_guardmsgsfilteraction_closed_11();
         let v1168_x_1 = ctor(6, [v1167_x_2.clone()], 1).u8(0, v1167_x_1).finish();
@@ -372,7 +372,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilteraction_closed_2 "Lean.guardMsgsFilterAction._closed_2" = { s("check") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilteraction_closed_3 "Lean.guardMsgsFilterAction._closed_3" = { s("token") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilteraction_closed_7 "Lean.guardMsgsFilterAction._closed_7" = { s("drop") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterSeverity")] pub c_l_lean_guardmsgsfilterseverity "Lean.guardMsgsFilterSeverity" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterSeverity", module = "Init.Notation")] pub c_l_lean_guardmsgsfilterseverity "Lean.guardMsgsFilterSeverity" = {
         let v1185_x_1 = 0u8;
         let v1185_x_2 = c_l_lean_guardmsgsfilterseverity_closed_18();
         let v1186_x_1 = ctor(6, [v1185_x_2.clone()], 1).u8(0, v1185_x_1).finish();
@@ -433,7 +433,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilterseverity_closed_18 "Lean.guardMsgsFilterSeverity._closed_18" = { s("all") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilterseverity_closed_2 "Lean.guardMsgsFilterSeverity._closed_2" = { s("trace") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsfilterseverity_closed_6 "Lean.guardMsgsFilterSeverity._closed_6" = { s("info") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrdering")] pub c_l_lean_guardmsgsordering "Lean.guardMsgsOrdering" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrdering", module = "Init.Notation")] pub c_l_lean_guardmsgsordering "Lean.guardMsgsOrdering" = {
         let v1202_x_1 = c_l_lean_guardmsgsorderingarg();
         let v1201_x_1 = c_l_termiflet_closed_7();
         let v1200_x_1 = 0u8;
@@ -450,7 +450,7 @@ pub mod lean_consts {
         ctor(9, [v1203_x_3.clone(), v1203_x_2.clone(), v1203_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsordering_closed_0 "Lean.guardMsgsOrdering._closed_0" = { s("guardMsgsOrdering") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrderingArg")] pub c_l_lean_guardmsgsorderingarg "Lean.guardMsgsOrderingArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrderingArg", module = "Init.Notation")] pub c_l_lean_guardmsgsorderingarg "Lean.guardMsgsOrderingArg" = {
         let v1206_x_1 = 0u8;
         let v1206_x_2 = c_l_lean_guardmsgsorderingarg_closed_2();
         let v1207_x_1 = ctor(6, [v1206_x_2.clone()], 1).u8(0, v1206_x_1).finish();
@@ -470,7 +470,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsorderingarg_closed_0 "Lean.guardMsgsOrderingArg._closed_0" = { s("guardMsgsOrderingArg") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsorderingarg_closed_2 "Lean.guardMsgsOrderingArg._closed_2" = { s("sorted") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositions")] pub c_l_lean_guardmsgspositions "Lean.guardMsgsPositions" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositions", module = "Init.Notation")] pub c_l_lean_guardmsgspositions "Lean.guardMsgsPositions" = {
         let v1214_x_1 = c_l_lean_guardmsgspositionsarg();
         let v1213_x_1 = c_l_termiflet_closed_7();
         let v1212_x_1 = 0u8;
@@ -487,7 +487,7 @@ pub mod lean_consts {
         ctor(9, [v1215_x_3.clone(), v1215_x_2.clone(), v1215_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgspositions_closed_0 "Lean.guardMsgsPositions._closed_0" = { s("guardMsgsPositions") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositionsArg")] pub c_l_lean_guardmsgspositionsarg "Lean.guardMsgsPositionsArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositionsArg", module = "Init.Notation")] pub c_l_lean_guardmsgspositionsarg "Lean.guardMsgsPositionsArg" = {
         let v1222_x_1 = c_l_lean_guardmsgspositionsarg_closed_8();
         let v1216_x_1 = c_l_lean_guardmsgspositionsarg_closed_0();
         let v1216_x_2 = c_l_lean_parser_syntax_addprec_closed_0();
@@ -515,7 +515,7 @@ pub mod lean_consts {
         let x_3 = c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_closed_4();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpec")] pub c_l_lean_guardmsgsspec "Lean.guardMsgsSpec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpec", module = "Init.Notation")] pub c_l_lean_guardmsgsspec "Lean.guardMsgsSpec" = {
         let v1229_x_1 = c_l_prec_x28_x29_closed_7();
         let v1227_x_1 = 0u8;
         let v1226_x_1 = s(", ");
@@ -536,7 +536,7 @@ pub mod lean_consts {
         ctor(9, [v1230_x_3.clone(), v1230_x_2.clone(), v1230_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsspec_closed_0 "Lean.guardMsgsSpec._closed_0" = { s("guardMsgsSpec") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpecElt")] pub c_l_lean_guardmsgsspecelt "Lean.guardMsgsSpecElt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpecElt", module = "Init.Notation")] pub c_l_lean_guardmsgsspecelt "Lean.guardMsgsSpecElt" = {
         let v1232_x_1 = c_l_lean_guardmsgssubstring();
         let v1232_x_2 = c_l_lean_guardmsgspositions();
         let v1232_x_3 = c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_closed_4();
@@ -557,7 +557,7 @@ pub mod lean_consts {
         ctor(9, [v1236_x_3.clone(), v1236_x_2.clone(), v1236_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgsspecelt_closed_0 "Lean.guardMsgsSpecElt._closed_0" = { s("guardMsgsSpecElt") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSubstring")] pub c_l_lean_guardmsgssubstring "Lean.guardMsgsSubstring" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSubstring", module = "Init.Notation")] pub c_l_lean_guardmsgssubstring "Lean.guardMsgsSubstring" = {
         let v1241_x_1 = c_l_lean_guardmsgspositionsarg_closed_8();
         let v1240_x_1 = c_l_termiflet_closed_7();
         let v1239_x_1 = 0u8;
@@ -574,7 +574,7 @@ pub mod lean_consts {
         ctor(9, [v1242_x_3.clone(), v1242_x_2.clone(), v1242_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgssubstring_closed_0 "Lean.guardMsgsSubstring._closed_0" = { s("guardMsgsSubstring") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespace")] pub c_l_lean_guardmsgswhitespace "Lean.guardMsgsWhitespace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespace", module = "Init.Notation")] pub c_l_lean_guardmsgswhitespace "Lean.guardMsgsWhitespace" = {
         let v1247_x_1 = c_l_lean_guardmsgswhitespacearg();
         let v1246_x_1 = c_l_termiflet_closed_7();
         let v1245_x_1 = 0u8;
@@ -591,7 +591,7 @@ pub mod lean_consts {
         ctor(9, [v1248_x_3.clone(), v1248_x_2.clone(), v1248_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgswhitespace_closed_0 "Lean.guardMsgsWhitespace._closed_0" = { s("guardMsgsWhitespace") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespaceArg")] pub c_l_lean_guardmsgswhitespacearg "Lean.guardMsgsWhitespaceArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespaceArg", module = "Init.Notation")] pub c_l_lean_guardmsgswhitespacearg "Lean.guardMsgsWhitespaceArg" = {
         let v1251_x_1 = 0u8;
         let v1251_x_2 = c_l_lean_guardmsgswhitespacearg_closed_10();
         let v1252_x_1 = ctor(6, [v1251_x_2.clone()], 1).u8(0, v1251_x_1).finish();
@@ -633,7 +633,7 @@ pub mod lean_consts {
         ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_guardmsgswhitespacearg_closed_6 "Lean.guardMsgsWhitespaceArg._closed_6" = { s("normalized") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardPanicCmd")] pub c_l_lean_guardpaniccmd "Lean.guardPanicCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardPanicCmd", module = "Init.Notation")] pub c_l_lean_guardpaniccmd "Lean.guardPanicCmd" = {
         let v1267_x_1 = c_l_lean_guardmsgscmd_closed_21();
         let v1266_x_1 = c_l_lean_guardmsgscmd_closed_17();
         let v1265_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -651,7 +651,7 @@ pub mod lean_consts {
         let v1268_x_3 = f_l_lean_name_mkstr2(v1262_x_2.clone(), v1262_x_1.clone());
         ctor(3, [v1268_x_3.clone(), v1268_x_2.clone(), v1268_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.includeStr")] pub c_l_lean_includestr "Lean.includeStr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.includeStr", module = "Init.Notation")] pub c_l_lean_includestr "Lean.includeStr" = {
         let v1273_x_1 = c_l_termdepifthenelse_closed_14();
         let v1272_x_1 = s("include_str ");
         let v1273_x_2 = ctor(5, [v1272_x_1.clone()], 0).finish();
@@ -663,7 +663,7 @@ pub mod lean_consts {
         let v1274_x_3 = f_l_lean_name_mkstr2(v1270_x_2.clone(), v1270_x_1.clone());
         ctor(3, [v1274_x_3.clone(), v1274_x_2.clone(), v1274_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.infoTreesCmd")] pub c_l_lean_infotreescmd "Lean.infoTreesCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.infoTreesCmd", module = "Init.Notation")] pub c_l_lean_infotreescmd "Lean.infoTreesCmd" = {
         let v1281_x_1 = c_l_lean_guardmsgscmd_closed_21();
         let v1280_x_1 = c_l_lean_guardmsgscmd_closed_17();
         let v1279_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -681,11 +681,11 @@ pub mod lean_consts {
         let v1282_x_3 = f_l_lean_name_mkstr2(v1276_x_2.clone(), v1276_x_1.clone());
         ctor(3, [v1282_x_3.clone(), v1282_x_2.clone(), v1282_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxNodeKindSyntaxNodeKinds")] pub c_l_lean_instcoesyntaxnodekindsyntaxnodekinds "Lean.instCoeSyntaxNodeKindSyntaxNodeKinds" = { obj(p_l_lean_instcoesyntaxnodekindsyntaxnodekinds_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil")] pub c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil "Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxNodeKindSyntaxNodeKinds", module = "Init.Notation")] pub c_l_lean_instcoesyntaxnodekindsyntaxnodekinds "Lean.instCoeSyntaxNodeKindSyntaxNodeKinds" = { obj(p_l_lean_instcoesyntaxnodekindsyntaxnodekinds_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil", module = "Init.Notation")] pub c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil "Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil" = {
         obj(p_l_lean_instcoeouttsyntaxsyntax_redarg_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.modCast")] pub c_l_lean_modcast "Lean.modCast" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.modCast", module = "Init.Notation")] pub c_l_lean_modcast "Lean.modCast" = {
         let v1316_x_1 = c_l_termdepifthenelse_closed_14();
         let v1315_x_1 = s("mod_cast ");
         let v1316_x_2 = ctor(5, [v1315_x_1.clone()], 0).finish();
@@ -697,18 +697,18 @@ pub mod lean_consts {
         let v1317_x_3 = f_l_lean_name_mkstr2(v1313_x_2.clone(), v1313_x_1.clone());
         ctor(3, [v1317_x_3.clone(), v1317_x_2.clone(), v1317_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.attr")] pub c_l_lean_parser_category_attr "Lean.Parser.Category.attr" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.command")] pub c_l_lean_parser_category_command "Lean.Parser.Category.command" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.doElem")] pub c_l_lean_parser_category_doelem "Lean.Parser.Category.doElem" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.level")] pub c_l_lean_parser_category_level "Lean.Parser.Category.level" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prec")] pub c_l_lean_parser_category_prec "Lean.Parser.Category.prec" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prio")] pub c_l_lean_parser_category_prio "Lean.Parser.Category.prio" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.rawStx")] pub c_l_lean_parser_category_rawstx "Lean.Parser.Category.rawStx" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.structInstFieldDecl")] pub c_l_lean_parser_category_structinstfielddecl "Lean.Parser.Category.structInstFieldDecl" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.stx")] pub c_l_lean_parser_category_stx "Lean.Parser.Category.stx" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.tactic")] pub c_l_lean_parser_category_tactic "Lean.Parser.Category.tactic" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.term")] pub c_l_lean_parser_category_term "Lean.Parser.Category.term" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimp")] pub c_l_lean_parser_checksimp "Lean.Parser.checkSimp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.attr", module = "Init.Notation")] pub c_l_lean_parser_category_attr "Lean.Parser.Category.attr" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.command", module = "Init.Notation")] pub c_l_lean_parser_category_command "Lean.Parser.Category.command" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.doElem", module = "Init.Notation")] pub c_l_lean_parser_category_doelem "Lean.Parser.Category.doElem" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.level", module = "Init.Notation")] pub c_l_lean_parser_category_level "Lean.Parser.Category.level" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prec", module = "Init.Notation")] pub c_l_lean_parser_category_prec "Lean.Parser.Category.prec" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prio", module = "Init.Notation")] pub c_l_lean_parser_category_prio "Lean.Parser.Category.prio" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.rawStx", module = "Init.Notation")] pub c_l_lean_parser_category_rawstx "Lean.Parser.Category.rawStx" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.structInstFieldDecl", module = "Init.Notation")] pub c_l_lean_parser_category_structinstfielddecl "Lean.Parser.Category.structInstFieldDecl" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.stx", module = "Init.Notation")] pub c_l_lean_parser_category_stx "Lean.Parser.Category.stx" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.tactic", module = "Init.Notation")] pub c_l_lean_parser_category_tactic "Lean.Parser.Category.tactic" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.term", module = "Init.Notation")] pub c_l_lean_parser_category_term "Lean.Parser.Category.term" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimp", module = "Init.Notation")] pub c_l_lean_parser_checksimp "Lean.Parser.checkSimp" = {
         let v1666_x_1 = c_l_termdepifthenelse_closed_14();
         let v1665_x_1 = c_l_lean_parser_checktactic_closed_6();
         let v1665_x_2 = c_l_lean_parser_checksimp_closed_4();
@@ -730,7 +730,7 @@ pub mod lean_consts {
         let x_3 = c_l_lean_parser_syntax_addprec_closed_6();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimpFailure")] pub c_l_lean_parser_checksimpfailure "Lean.Parser.checkSimpFailure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimpFailure", module = "Init.Notation")] pub c_l_lean_parser_checksimpfailure "Lean.Parser.checkSimpFailure" = {
         let v1671_x_1 = s("!~>");
         let v1672_x_1 = ctor(5, [v1671_x_1.clone()], 0).finish();
         let v1672_x_2 = c_l_lean_parser_checksimp_closed_4();
@@ -743,7 +743,7 @@ pub mod lean_consts {
         let v1673_x_3 = f_l_lean_name_mkstr3(v1669_x_3.clone(), v1669_x_2.clone(), v1669_x_1.clone());
         ctor(3, [v1673_x_3.clone(), v1673_x_2.clone(), v1673_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTactic")] pub c_l_lean_parser_checktactic "Lean.Parser.checkTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTactic", module = "Init.Notation")] pub c_l_lean_parser_checktactic "Lean.Parser.checkTactic" = {
         let v1679_x_1 = c_l_lean_parser_checktactic_closed_14();
         let v1676_x_1 = c_l_lean_parser_checktactic_closed_10();
         let v1686_x_1 = c_l_termdepifthenelse_closed_14();
@@ -776,7 +776,7 @@ pub mod lean_consts {
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_checktactic_closed_6 "Lean.Parser.checkTactic._closed_6" = { let x_1 = s("~>"); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTacticFailure")] pub c_l_lean_parser_checktacticfailure "Lean.Parser.checkTacticFailure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTacticFailure", module = "Init.Notation")] pub c_l_lean_parser_checktacticfailure "Lean.Parser.checkTacticFailure" = {
         let v1694_x_1 = c_l_lean_parser_checktactic_closed_14();
         let v1693_x_1 = c_l_lean_parser_checktactic_closed_10();
         let v1692_x_1 = c_l_termdepifthenelse_closed_14();
@@ -795,7 +795,7 @@ pub mod lean_consts {
         let v1695_x_3 = f_l_lean_name_mkstr3(v1689_x_3.clone(), v1689_x_2.clone(), v1689_x_1.clone());
         ctor(3, [v1695_x_3.clone(), v1695_x_2.clone(), v1695_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeKeyCmd")] pub c_l_lean_parser_discrtreekeycmd "Lean.Parser.discrTreeKeyCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeKeyCmd", module = "Init.Notation")] pub c_l_lean_parser_discrtreekeycmd "Lean.Parser.discrTreeKeyCmd" = {
         let v1899_x_1 = c_l_termdepifthenelse_closed_14();
         let v1898_x_1 = s("#discr_tree_key ");
         let v1899_x_2 = ctor(5, [v1898_x_1.clone()], 0).finish();
@@ -808,7 +808,7 @@ pub mod lean_consts {
         let v1900_x_3 = f_l_lean_name_mkstr3(v1896_x_3.clone(), v1896_x_2.clone(), v1896_x_1.clone());
         ctor(3, [v1900_x_3.clone(), v1900_x_2.clone(), v1900_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeSimpKeyCmd")] pub c_l_lean_parser_discrtreesimpkeycmd "Lean.Parser.discrTreeSimpKeyCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeSimpKeyCmd", module = "Init.Notation")] pub c_l_lean_parser_discrtreesimpkeycmd "Lean.Parser.discrTreeSimpKeyCmd" = {
         let v1905_x_1 = c_l_termdepifthenelse_closed_14();
         let v1904_x_1 = s("#discr_tree_simp_key");
         let v1905_x_2 = ctor(5, [v1904_x_1.clone()], 0).finish();
@@ -821,7 +821,7 @@ pub mod lean_consts {
         let v1906_x_3 = f_l_lean_name_mkstr3(v1902_x_3.clone(), v1902_x_2.clone(), v1902_x_1.clone());
         ctor(3, [v1906_x_3.clone(), v1906_x_2.clone(), v1906_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrec")] pub c_l_lean_parser_syntax_addprec "Lean.Parser.Syntax.addPrec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrec", module = "Init.Notation")] pub c_l_lean_parser_syntax_addprec "Lean.Parser.Syntax.addPrec" = {
         let v1937_x_1 = c_l_lean_parser_syntax_addprec_closed_11();
         let v1937_x_2 = c_l_lean_parser_syntax_addprec_closed_8();
         let v1937_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -846,7 +846,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_syntax_addprec_closed_2 "Lean.Parser.Syntax.addPrec._closed_2" = { s("Syntax") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_syntax_addprec_closed_6 "Lean.Parser.Syntax.addPrec._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_syntax_addprec_closed_8 "Lean.Parser.Syntax.addPrec._closed_8" = { let x_1 = s(" + "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrio")] pub c_l_lean_parser_syntax_addprio "Lean.Parser.Syntax.addPrio" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrio", module = "Init.Notation")] pub c_l_lean_parser_syntax_addprio "Lean.Parser.Syntax.addPrio" = {
         let v1948_x_1 = c_l_lean_parser_syntax_addprio_closed_4();
         let v1948_x_2 = c_l_lean_parser_syntax_addprec_closed_8();
         let v1948_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -866,7 +866,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v1947_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrec")] pub c_l_lean_parser_syntax_subprec "Lean.Parser.Syntax.subPrec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrec", module = "Init.Notation")] pub c_l_lean_parser_syntax_subprec "Lean.Parser.Syntax.subPrec" = {
         let v1958_x_1 = c_l_lean_parser_syntax_addprec_closed_11();
         let v1958_x_2 = c_l_lean_parser_syntax_subprec_closed_3();
         let v1958_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -881,7 +881,7 @@ pub mod lean_consts {
         ctor(4, [v1959_x_4.clone(), v1959_x_3.clone(), v1959_x_2.clone(), v1959_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_syntax_subprec_closed_3 "Lean.Parser.Syntax.subPrec._closed_3" = { let x_1 = s(" - "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrio")] pub c_l_lean_parser_syntax_subprio "Lean.Parser.Syntax.subPrio" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrio", module = "Init.Notation")] pub c_l_lean_parser_syntax_subprio "Lean.Parser.Syntax.subPrio" = {
         let v1962_x_1 = c_l_lean_parser_syntax_addprio_closed_4();
         let v1962_x_2 = c_l_lean_parser_syntax_subprec_closed_3();
         let v1962_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -895,7 +895,7 @@ pub mod lean_consts {
         let v1963_x_4 = f_l_lean_name_mkstr4(v1961_x_4.clone(), v1961_x_3.clone(), v1961_x_2.clone(), v1961_x_1.clone());
         ctor(4, [v1963_x_4.clone(), v1963_x_3.clone(), v1963_x_2.clone(), v1963_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.caseArg")] pub c_l_lean_parser_tactic_casearg "Lean.Parser.Tactic.caseArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.caseArg", module = "Init.Notation")] pub c_l_lean_parser_tactic_casearg "Lean.Parser.Tactic.caseArg" = {
         let v2148_x_1 = c_l_lean_binderident();
         let v2148_x_2 = c_l_lean_parser_tactic_casearg_closed_5();
         let v2148_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -919,7 +919,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v2147_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.timeCmd")] pub c_l_lean_parser_timecmd "Lean.Parser.timeCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.timeCmd", module = "Init.Notation")] pub c_l_lean_parser_timecmd "Lean.Parser.timeCmd" = {
         let v5133_x_1 = c_l_lean_guardmsgscmd_closed_21();
         let v5132_x_1 = s("#time ");
         let v5133_x_2 = ctor(5, [v5132_x_1.clone()], 0).finish();
@@ -932,7 +932,7 @@ pub mod lean_consts {
         let v5134_x_3 = f_l_lean_name_mkstr3(v5130_x_3.clone(), v5130_x_2.clone(), v5130_x_1.clone());
         ctor(3, [v5134_x_3.clone(), v5134_x_2.clone(), v5134_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.rawStx.quot")] pub c_l_lean_rawstx_quot "Lean.rawStx.quot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.rawStx.quot", module = "Init.Notation")] pub c_l_lean_rawstx_quot "Lean.rawStx.quot" = {
         let v5151_x_1 = c_l_prec_x28_x29_closed_7();
         let v5151_x_2 = c_l_lean_rawstx_quot_closed_7();
         let v5151_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -962,7 +962,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v5150_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceCmd")] pub c_l_lean_reducecmd "Lean.reduceCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceCmd", module = "Init.Notation")] pub c_l_lean_reducecmd "Lean.reduceCmd" = {
         let v5158_x_1 = c_l_termdepifthenelse_closed_14();
         let v5157_x_1 = c_l_lean_reduceconfig();
         let v5156_x_1 = s("#reduce");
@@ -977,7 +977,7 @@ pub mod lean_consts {
         let v5159_x_3 = f_l_lean_name_mkstr2(v5154_x_2.clone(), v5154_x_1.clone());
         ctor(3, [v5159_x_3.clone(), v5159_x_2.clone(), v5159_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceConfig")] pub c_l_lean_reduceconfig "Lean.reduceConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceConfig", module = "Init.Notation")] pub c_l_lean_reduceconfig "Lean.reduceConfig" = {
         let v5161_x_1 = c_l_prec_x28_x29_closed_7();
         let v5172_x_1 = c_l_termdepifthenelse_closed_14();
         let v5169_x_1 = c_l_termiflet_closed_7();
@@ -1009,7 +1009,7 @@ pub mod lean_consts {
         ctor(9, [v5164_x_3.clone(), v5164_x_2.clone(), v5164_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_reduceconfig_closed_0 "Lean.reduceConfig._closed_0" = { s("reduceConfig") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runCmd")] pub c_l_lean_runcmd "Lean.runCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runCmd", module = "Init.Notation")] pub c_l_lean_runcmd "Lean.runCmd" = {
         let v5177_x_1 = c_l_lean_byelab_closed_6();
         let v5176_x_1 = s("run_cmd ");
         let v5177_x_2 = ctor(5, [v5176_x_1.clone()], 0).finish();
@@ -1021,7 +1021,7 @@ pub mod lean_consts {
         let v5178_x_3 = f_l_lean_name_mkstr2(v5174_x_2.clone(), v5174_x_1.clone());
         ctor(3, [v5178_x_3.clone(), v5178_x_2.clone(), v5178_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runElab")] pub c_l_lean_runelab "Lean.runElab" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runElab", module = "Init.Notation")] pub c_l_lean_runelab "Lean.runElab" = {
         let v5183_x_1 = c_l_lean_byelab_closed_6();
         let v5182_x_1 = s("run_elab ");
         let v5183_x_2 = ctor(5, [v5182_x_1.clone()], 0).finish();
@@ -1033,7 +1033,7 @@ pub mod lean_consts {
         let v5184_x_3 = f_l_lean_name_mkstr2(v5180_x_2.clone(), v5180_x_1.clone());
         ctor(3, [v5184_x_3.clone(), v5184_x_2.clone(), v5184_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runMeta")] pub c_l_lean_runmeta "Lean.runMeta" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runMeta", module = "Init.Notation")] pub c_l_lean_runmeta "Lean.runMeta" = {
         let v5189_x_1 = c_l_lean_byelab_closed_6();
         let v5188_x_1 = s("run_meta ");
         let v5189_x_2 = ctor(5, [v5188_x_1.clone()], 0).finish();
@@ -1045,7 +1045,7 @@ pub mod lean_consts {
         let v5190_x_3 = f_l_lean_name_mkstr2(v5186_x_2.clone(), v5186_x_1.clone());
         ctor(3, [v5190_x_3.clone(), v5190_x_2.clone(), v5190_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.setLibrarySuggestionsCmd")] pub c_l_lean_setlibrarysuggestionscmd "Lean.setLibrarySuggestionsCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.setLibrarySuggestionsCmd", module = "Init.Notation")] pub c_l_lean_setlibrarysuggestionscmd "Lean.setLibrarySuggestionsCmd" = {
         let v5195_x_1 = c_l_termdepifthenelse_closed_14();
         let v5194_x_1 = s("set_library_suggestions");
         let v5195_x_2 = ctor(5, [v5194_x_1.clone()], 0).finish();
@@ -1057,7 +1057,7 @@ pub mod lean_consts {
         let v5196_x_3 = f_l_lean_name_mkstr2(v5192_x_2.clone(), v5192_x_1.clone());
         ctor(3, [v5196_x_3.clone(), v5196_x_2.clone(), v5196_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.suggest_for")] pub c_l_lean_suggest_for "Lean.suggest_for" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.suggest_for", module = "Init.Notation")] pub c_l_lean_suggest_for "Lean.suggest_for" = {
         let v5218_x_1 = c_l_lean_deprecated_closed_3();
         let v94_x_1 = s("many1");
         let v5218_x_2 = f_l_lean_name_mkstr1(v94_x_1.clone());
@@ -1074,7 +1074,7 @@ pub mod lean_consts {
         ctor(3, [v5220_x_3.clone(), v5220_x_2.clone(), v5220_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_suggest_for_closed_0 "Lean.suggest_for._closed_0" = { s("suggest_for") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.univ_out_params")] pub c_l_lean_univ_out_params "Lean.univ_out_params" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.univ_out_params", module = "Init.Notation")] pub c_l_lean_univ_out_params "Lean.univ_out_params" = {
         let v5264_x_1 = c_l_lean_univ_out_params_closed_3();
         let v5263_x_1 = 0u8;
         let v5263_x_2 = c_l_lean_univ_out_params_closed_0();
@@ -1093,7 +1093,7 @@ pub mod lean_consts {
         let x_2 = c_l_aux_init_notation_macrorules_stx_x2a_1_closed_2();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.withAnnotateTerm")] pub c_l_lean_withannotateterm "Lean.withAnnotateTerm" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.withAnnotateTerm", module = "Init.Notation")] pub c_l_lean_withannotateterm "Lean.withAnnotateTerm" = {
         let v5285_x_1 = c_l_termdepifthenelse_closed_14();
         let v5284_x_1 = c_l_lean_parser_tactic_casearg_closed_5();
         let v5283_x_1 = c_l_lean_rawstx_quot_closed_7();
@@ -1112,7 +1112,7 @@ pub mod lean_consts {
         ctor(3, [v5286_x_3.clone(), v5286_x_2.clone(), v5286_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_prec_x28_x29_closed_7 "«prec(_)»._closed_7" = { let x_1 = s(")"); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("precArg")] pub c_l_precarg "precArg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("precArg", module = "Init.Notation")] pub c_l_precarg "precArg" = {
         let v5378_x_1 = 0u8;
         let v5378_x_2 = s("arg");
         let v5379_x_1 = ctor(6, [v5378_x_2.clone()], 1).u8(0, v5378_x_1).finish();
@@ -1121,7 +1121,7 @@ pub mod lean_consts {
         let v5379_x_3 = f_l_lean_name_mkstr1(v5376_x_1.clone());
         ctor(3, [v5379_x_3.clone(), v5379_x_2.clone(), v5379_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("precLead")] pub c_l_preclead "precLead" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("precLead", module = "Init.Notation")] pub c_l_preclead "precLead" = {
         let v5383_x_1 = 0u8;
         let v5383_x_2 = s("lead");
         let v5384_x_1 = ctor(6, [v5383_x_2.clone()], 1).u8(0, v5383_x_1).finish();
@@ -1130,7 +1130,7 @@ pub mod lean_consts {
         let v5384_x_3 = f_l_lean_name_mkstr1(v5381_x_1.clone());
         ctor(3, [v5384_x_3.clone(), v5384_x_2.clone(), v5384_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("precMax")] pub c_l_precmax "precMax" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("precMax", module = "Init.Notation")] pub c_l_precmax "precMax" = {
         let v5388_x_1 = 0u8;
         let v5388_x_2 = s("max");
         let v5389_x_1 = ctor(6, [v5388_x_2.clone()], 1).u8(0, v5388_x_1).finish();
@@ -1139,7 +1139,7 @@ pub mod lean_consts {
         let v5389_x_3 = f_l_lean_name_mkstr1(v5386_x_1.clone());
         ctor(3, [v5389_x_3.clone(), v5389_x_2.clone(), v5389_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("precMin")] pub c_l_precmin "precMin" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("precMin", module = "Init.Notation")] pub c_l_precmin "precMin" = {
         let v5398_x_1 = 0u8;
         let v5398_x_2 = s("min");
         let v5399_x_1 = ctor(6, [v5398_x_2.clone()], 1).u8(0, v5398_x_1).finish();
@@ -1148,7 +1148,7 @@ pub mod lean_consts {
         let v5399_x_3 = f_l_lean_name_mkstr1(v5396_x_1.clone());
         ctor(3, [v5399_x_3.clone(), v5399_x_2.clone(), v5399_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("precMin1")] pub c_l_precmin1 "precMin1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("precMin1", module = "Init.Notation")] pub c_l_precmin1 "precMin1" = {
         let v5393_x_1 = 0u8;
         let v5393_x_2 = s("min1");
         let v5394_x_1 = ctor(6, [v5393_x_2.clone()], 1).u8(0, v5393_x_1).finish();
@@ -1157,7 +1157,7 @@ pub mod lean_consts {
         let v5394_x_3 = f_l_lean_name_mkstr1(v5391_x_1.clone());
         ctor(3, [v5394_x_3.clone(), v5394_x_2.clone(), v5394_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("prioDefault")] pub c_l_priodefault "prioDefault" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("prioDefault", module = "Init.Notation")] pub c_l_priodefault "prioDefault" = {
         let v5403_x_1 = 0u8;
         let v5403_x_2 = s("default");
         let v5404_x_1 = ctor(6, [v5403_x_2.clone()], 1).u8(0, v5403_x_1).finish();
@@ -1166,7 +1166,7 @@ pub mod lean_consts {
         let v5404_x_3 = f_l_lean_name_mkstr1(v5401_x_1.clone());
         ctor(3, [v5404_x_3.clone(), v5404_x_2.clone(), v5404_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("prioHigh")] pub c_l_priohigh "prioHigh" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("prioHigh", module = "Init.Notation")] pub c_l_priohigh "prioHigh" = {
         let v5408_x_1 = 0u8;
         let v5408_x_2 = s("high");
         let v5409_x_1 = ctor(6, [v5408_x_2.clone()], 1).u8(0, v5408_x_1).finish();
@@ -1175,7 +1175,7 @@ pub mod lean_consts {
         let v5409_x_3 = f_l_lean_name_mkstr1(v5406_x_1.clone());
         ctor(3, [v5409_x_3.clone(), v5409_x_2.clone(), v5409_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("prioLow")] pub c_l_priolow "prioLow" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("prioLow", module = "Init.Notation")] pub c_l_priolow "prioLow" = {
         let v5413_x_1 = 0u8;
         let v5413_x_2 = s("low");
         let v5414_x_1 = ctor(6, [v5413_x_2.clone()], 1).u8(0, v5413_x_1).finish();
@@ -1184,7 +1184,7 @@ pub mod lean_consts {
         let v5414_x_3 = f_l_lean_name_mkstr1(v5411_x_1.clone());
         ctor(3, [v5414_x_3.clone(), v5414_x_2.clone(), v5414_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("prioMid")] pub c_l_priomid "prioMid" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("prioMid", module = "Init.Notation")] pub c_l_priomid "prioMid" = {
         let v5418_x_1 = 0u8;
         let v5418_x_2 = s("mid");
         let v5419_x_1 = ctor(6, [v5418_x_2.clone()], 1).u8(0, v5418_x_1).finish();
@@ -1193,7 +1193,7 @@ pub mod lean_consts {
         let v5419_x_3 = f_l_lean_name_mkstr1(v5416_x_1.clone());
         ctor(3, [v5419_x_3.clone(), v5419_x_2.clone(), v5419_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("rawNatLit")] pub c_l_rawnatlit "rawNatLit" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("rawNatLit", module = "Init.Notation")] pub c_l_rawnatlit "rawNatLit" = {
         let v91_x_1 = s("num");
         let v5555_x_1 = f_l_lean_name_mkstr1(v91_x_1.clone());
         let v5556_x_1 = ctor(0, [v5555_x_1.clone()], 0).finish();
@@ -1206,7 +1206,7 @@ pub mod lean_consts {
         let v5557_x_3 = f_l_lean_name_mkstr1(v5552_x_1.clone());
         ctor(3, [v5557_x_3.clone(), v5557_x_2.clone(), v5557_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("stx!_")] pub c_l_stx_x21 "stx!_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("stx!_", module = "Init.Notation")] pub c_l_stx_x21 "stx!_" = {
         let v8042_x_1 = nat(1024);
         let v8046_x_1 = s("stx");
         let v8042_x_2 = f_l_lean_name_mkstr1(v8046_x_1.clone());
@@ -1223,7 +1223,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_stx_x21_00_closed_2 "stx!_._closed_2" = { s("!") } }
     lean_obj::lean_const! { pub(crate) c_l_term_u2218_00_closed_5 "«term_∘_»._closed_5" = { let x_1 = s("term"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term!_")] pub c_l_term_x21 "term!_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term!_", module = "Init.Notation")] pub c_l_term_x21 "term!_" = {
         let v8128_x_1 = c_l_term_xac_00_closed_4();
         let v8127_x_1 = c_l_stx_x21_00_closed_2();
         let v8128_x_2 = ctor(5, [v8127_x_1.clone()], 0).finish();
@@ -1235,7 +1235,7 @@ pub mod lean_consts {
         ctor(3, [v8129_x_3.clone(), v8129_x_2.clone(), v8129_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_term_x24_00_closed_3 "«term_$__»._closed_3" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term-_")] pub c_l_term_x2d "«term-_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term-_", module = "Init.Notation")] pub c_l_term_x2d "«term-_»" = {
         let v8135_x_1 = nat(75);
         let v8135_x_2 = c_l_term_u2218_00_closed_5();
         let v8136_x_1 = ctor(7, [v8135_x_2.clone(), v8135_x_1.clone()], 0).finish();
@@ -1248,7 +1248,7 @@ pub mod lean_consts {
         let v8137_x_3 = f_l_lean_name_mkstr1(v8132_x_1.clone());
         ctor(3, [v8137_x_3.clone(), v8137_x_2.clone(), v8137_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term~~~_")] pub c_l_term_x7e_x7e_x7e "«term~~~_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term~~~_", module = "Init.Notation")] pub c_l_term_x7e_x7e_x7e "«term~~~_»" = {
         let v8154_x_1 = nat(100);
         let v8154_x_2 = c_l_term_u2218_00_closed_5();
         let v8155_x_1 = ctor(7, [v8154_x_2.clone(), v8154_x_1.clone()], 0).finish();
@@ -1261,7 +1261,7 @@ pub mod lean_consts {
         let v8156_x_3 = f_l_lean_name_mkstr1(v8151_x_1.clone());
         ctor(3, [v8156_x_3.clone(), v8156_x_2.clone(), v8156_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term¬_")] pub c_l_term_xac "«term¬_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term¬_", module = "Init.Notation")] pub c_l_term_xac "«term¬_»" = {
         let v8161_x_1 = c_l_term_xac_00_closed_4();
         let v8160_x_1 = s("¬");
         let v8161_x_2 = ctor(5, [v8160_x_1.clone()], 0).finish();
@@ -1273,7 +1273,7 @@ pub mod lean_consts {
         ctor(3, [v8162_x_3.clone(), v8162_x_2.clone(), v8162_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_term_xac_00_closed_4 "«term¬_»._closed_4" = { let x_1 = nat(40); let x_2 = c_l_term_u2218_00_closed_5(); ctor(7, [x_2.clone(), x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("termDepIfThenElse")] pub c_l_termdepifthenelse "termDepIfThenElse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("termDepIfThenElse", module = "Init.Notation")] pub c_l_termdepifthenelse "termDepIfThenElse" = {
         let v8197_x_1 = c_l_termdepifthenelse_closed_30();
         let v8193_x_1 = c_l_termdepifthenelse_closed_25();
         let v8189_x_1 = c_l_termdepifthenelse_closed_14();
@@ -1332,7 +1332,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_termdepifthenelse_closed_5 "termDepIfThenElse._closed_5" = { let x_1 = s("ppRealFill"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_termdepifthenelse_closed_7 "termDepIfThenElse._closed_7" = { let x_1 = s("ppIndent"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_termdepifthenelse_closed_9 "termDepIfThenElse._closed_9" = { let x_1 = s("if "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("termIfLet")] pub c_l_termiflet "termIfLet" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("termIfLet", module = "Init.Notation")] pub c_l_termiflet "termIfLet" = {
         let v8219_x_1 = c_l_termdepifthenelse_closed_30();
         let v8218_x_1 = c_l_termdepifthenelse_closed_25();
         let v8216_x_1 = c_l_termdepifthenelse_closed_14();
@@ -1374,7 +1374,7 @@ pub mod lean_consts {
         ctor(3, [v8221_x_3.clone(), v8221_x_2.clone(), v8221_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_termiflet_closed_7 "termIfLet._closed_7" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("termIfThenElse")] pub c_l_termifthenelse "termIfThenElse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("termIfThenElse", module = "Init.Notation")] pub c_l_termifthenelse "termIfThenElse" = {
         let v8240_x_1 = c_l_termdepifthenelse_closed_30();
         let v8239_x_1 = c_l_termdepifthenelse_closed_25();
         let v8237_x_1 = c_l_termdepifthenelse_closed_14();
@@ -1405,7 +1405,7 @@ pub mod lean_consts {
         let v8232_x_3 = f_l_lean_name_mkstr1(v8230_x_1.clone());
         ctor(3, [v8232_x_3.clone(), v8232_x_2.clone(), v8232_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("termMax_prec")] pub c_l_termmax_prec "termMax_prec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("termMax_prec", module = "Init.Notation")] pub c_l_termmax_prec "termMax_prec" = {
         let v8244_x_1 = s("max_prec");
         let v8245_x_1 = ctor(5, [v8244_x_1.clone()], 0).finish();
         let v8245_x_2 = nat(1024);
@@ -1413,7 +1413,7 @@ pub mod lean_consts {
         let v8245_x_3 = f_l_lean_name_mkstr1(v8242_x_1.clone());
         ctor(3, [v8245_x_3.clone(), v8245_x_2.clone(), v8245_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("termWithout_expected_type_")] pub c_l_termwithout_expected_type "termWithout_expected_type_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("termWithout_expected_type_", module = "Init.Notation")] pub c_l_termwithout_expected_type "termWithout_expected_type_" = {
         let v8250_x_1 = c_l_termdepifthenelse_closed_14();
         let v8249_x_1 = s("without_expected_type ");
         let v8250_x_2 = ctor(5, [v8249_x_1.clone()], 0).finish();

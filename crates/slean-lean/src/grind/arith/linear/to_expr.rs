@@ -87,7 +87,10 @@ fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
 }
 
 /// `Linear.instToExprPoly`: `{ toExpr := ofPoly, toTypeExpr := mkConst ``Poly }`, built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instToExprPoly")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instToExprPoly",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr"
+)]
 pub fn inst_to_expr_poly() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(
@@ -100,7 +103,10 @@ pub fn inst_to_expr_poly() -> lean_obj::Obj {
 
 /// `Linear.instToExprExpr`: `{ toExpr := ofLinExpr, toTypeExpr := mkConst ``Linarith.Expr }`,
 /// built once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.instToExprExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.instToExprExpr",
+    module = "Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr"
+)]
 pub fn inst_to_expr_expr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(

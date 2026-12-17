@@ -291,61 +291,61 @@ lean_obj::import! {
 }
 
 /// `Lake.instToTomlValue`: `⟨id⟩`.
-#[lean_obj::lean_export("Lake.instToTomlValue")]
+#[lean_obj::lean_export("Lake.instToTomlValue", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_value() -> Obj {
     id_pap(Obj::boxed(0)).into_obj()
 }
 
 /// `Lake.instToTomlString`: `⟨.string .missing⟩`.
-#[lean_obj::lean_export("Lake.instToTomlString")]
+#[lean_obj::lean_export("Lake.instToTomlString", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_string() -> Obj {
     string_pap().into_obj()
 }
 
 /// `Lake.instToTomlFilePath`: `⟨(toToml <| mkRelPathString ·)⟩`.
-#[lean_obj::lean_export("Lake.instToTomlFilePath")]
+#[lean_obj::lean_export("Lake.instToTomlFilePath", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_file_path() -> Obj {
     file_path_pap().into_obj()
 }
 
 /// `Lake.instToTomlName`: `⟨(toToml ·.toString)⟩`.
-#[lean_obj::lean_export("Lake.instToTomlName")]
+#[lean_obj::lean_export("Lake.instToTomlName", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_name() -> Obj {
     name_pap().into_obj()
 }
 
 /// `Lake.instToTomlInt`: `⟨.integer .missing⟩`.
-#[lean_obj::lean_export("Lake.instToTomlInt")]
+#[lean_obj::lean_export("Lake.instToTomlInt", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_int() -> Obj {
     int_pap().into_obj()
 }
 
 /// `Lake.instToTomlNat`: `⟨fun n => .integer .missing (.ofNat n)⟩`.
-#[lean_obj::lean_export("Lake.instToTomlNat")]
+#[lean_obj::lean_export("Lake.instToTomlNat", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_nat() -> Obj {
     nat_pap().into_obj()
 }
 
 /// `Lake.instToTomlFloat`: `⟨.float .missing⟩`.
-#[lean_obj::lean_export("Lake.instToTomlFloat")]
+#[lean_obj::lean_export("Lake.instToTomlFloat", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_float() -> Obj {
     float_pap().into_obj()
 }
 
 /// `Lake.instToTomlBool`: `⟨.boolean .missing⟩`.
-#[lean_obj::lean_export("Lake.instToTomlBool")]
+#[lean_obj::lean_export("Lake.instToTomlBool", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_bool() -> Obj {
     bool_pap().into_obj()
 }
 
 /// `Lake.instToTomlArrayValue`: `⟨(.array .missing <| ·)⟩`.
-#[lean_obj::lean_export("Lake.instToTomlArrayValue")]
+#[lean_obj::lean_export("Lake.instToTomlArrayValue", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_array_value() -> Obj {
     array_value_pap().into_obj()
 }
 
 /// `Lake.instToTomlTable`: `⟨.table .missing⟩`.
-#[lean_obj::lean_export("Lake.instToTomlTable")]
+#[lean_obj::lean_export("Lake.instToTomlTable", module = "Lake.Toml.Encode")]
 pub fn inst_to_toml_table() -> Obj {
     table_pap(missing()).into_obj()
 }
@@ -422,7 +422,7 @@ pub fn inst_smart_insert_of_to_toml_q(inst: Obj) -> Obj {
 }
 
 /// `Lake.Toml.instSmartInsertTable`.
-#[lean_obj::lean_export("Lake.Toml.instSmartInsertTable")]
+#[lean_obj::lean_export("Lake.Toml.instSmartInsertTable", module = "Lake.Toml.Encode")]
 pub fn inst_smart_insert_table() -> Obj {
     smart_table_pap().into_obj()
 }
@@ -440,7 +440,7 @@ pub fn inst_smart_insert_array(inst: Obj) -> Obj {
 }
 
 /// `Lake.Toml.instSmartInsertString`.
-#[lean_obj::lean_export("Lake.Toml.instSmartInsertString")]
+#[lean_obj::lean_export("Lake.Toml.instSmartInsertString", module = "Lake.Toml.Encode")]
 pub fn inst_smart_insert_string() -> Obj {
     smart_string_pap().into_obj()
 }

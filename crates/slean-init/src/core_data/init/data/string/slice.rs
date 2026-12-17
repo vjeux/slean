@@ -291,13 +291,13 @@ pub mod lean_consts {
         pap fn p_l_string_slice_insttoformat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instToFormat___lam__0___boxed" / 1;
         pap fn p_l_string_slice_tostring_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1")] pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHAppend")] pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1", module = "Init.Data.String.Basic")] pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq", module = "Init.Data.String.Slice")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHAppend", module = "Init.Data.String.Slice")] pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable", module = "Init.Data.String.Slice")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE", module = "Init.Data.String.Slice")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT", module = "Init.Data.String.Slice")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd", module = "Init.Data.String.Slice")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_instord_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat", module = "Init.Data.String.Slice")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString", module = "Init.Data.String.Slice")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
 }

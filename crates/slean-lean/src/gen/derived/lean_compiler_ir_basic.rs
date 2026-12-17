@@ -9,23 +9,23 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.IR.instInhabitedAlt.default_1`.
-#[lean_obj::lean_export("Lean.IR.instInhabitedAlt.default_1")]
+#[lean_obj::lean_export("Lean.IR.instInhabitedAlt.default_1", module = "Lean.Compiler.IR.Basic")]
 pub fn lean_ir_inst_inhabited_alt_default_1() -> lean_types::lean::compiler::ir::basic::Alt {
     <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedAlt`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.IR.instInhabitedAlt")]
+#[lean_obj::lean_export("Lean.IR.instInhabitedAlt", module = "Lean.Compiler.IR.Basic")]
 pub fn lean_ir_inst_inhabited_alt() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Alt>>::mk(
         <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value())
 }
 /// `Lean.IR.instInhabitedFnBody.default_1`.
-#[lean_obj::lean_export("Lean.IR.instInhabitedFnBody.default_1")]
+#[lean_obj::lean_export("Lean.IR.instInhabitedFnBody.default_1", module = "Lean.Compiler.IR.Basic")]
 pub fn lean_ir_inst_inhabited_fn_body_default_1() -> lean_types::lean::compiler::ir::basic::FnBody {
     <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value()
 }
 /// `Lean.IR.instInhabitedFnBody`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.IR.instInhabitedFnBody")]
+#[lean_obj::lean_export("Lean.IR.instInhabitedFnBody", module = "Lean.Compiler.IR.Basic")]
 pub fn lean_ir_inst_inhabited_fn_body() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::FnBody>>::mk(
         <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value())

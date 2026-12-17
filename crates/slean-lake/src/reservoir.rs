@@ -15,25 +15,25 @@ lean_obj::import! {
 }
 
 /// `instance : ToJson RegistrySrc := ⟨RegistrySrc.toJson⟩`.
-#[lean_obj::lean_export("Lake.RegistrySrc.instToJson")]
+#[lean_obj::lean_export("Lake.RegistrySrc.instToJson", module = "Lake.Reservoir")]
 pub fn registry_src_inst_to_json() -> Obj {
     registry_src_to_json_pap().into_obj()
 }
 
 /// `instance : FromJson RegistrySrc := ⟨RegistrySrc.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.RegistrySrc.instFromJson")]
+#[lean_obj::lean_export("Lake.RegistrySrc.instFromJson", module = "Lake.Reservoir")]
 pub fn registry_src_inst_from_json() -> Obj {
     registry_src_from_json_q_pap().into_obj()
 }
 
 /// `instance : FromJson RegistryPkg := ⟨RegistryPkg.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.RegistryPkg.instFromJson")]
+#[lean_obj::lean_export("Lake.RegistryPkg.instFromJson", module = "Lake.Reservoir")]
 pub fn registry_pkg_inst_from_json() -> Obj {
     registry_pkg_from_json_q_pap().into_obj()
 }
 
 /// `instance : FromJson RegistryVer := ⟨RegistryVer.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.instFromJsonRegistryVer")]
+#[lean_obj::lean_export("Lake.instFromJsonRegistryVer", module = "Lake.Reservoir")]
 pub fn inst_from_json_registry_ver() -> Obj {
     registry_ver_from_json_q_pap().into_obj()
 }

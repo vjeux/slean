@@ -15,7 +15,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_TACTIC_OPTCONFIG: lean_obj::Obj = "l_Lean_Parser_Tactic_optConfig";
         pub static G_L_LEAN_PARSER_TACTIC_RWRULESEQ: lean_obj::Obj = "l_Lean_Parser_Tactic_rwRuleSeq";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticApply_mod_cast_")] pub c_l_lean_parser_tactic_tacticapply_mod_cast "Lean.Parser.Tactic.tacticApply_mod_cast_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticApply_mod_cast_", module = "Init.TacticsExtra")] pub c_l_lean_parser_tactic_tacticapply_mod_cast "Lean.Parser.Tactic.tacticApply_mod_cast_" = {
         let v4723_x_1 = c_l_lean_parser_tactic_tacticexact_mod_cast_00_closed_6();
         let v4722_x_1 = 0u8;
         let v4722_x_2 = s("apply_mod_cast ");
@@ -30,7 +30,7 @@ pub mod lean_consts {
         let v4724_x_3 = f_l_lean_name_mkstr4(v4720_x_4.clone(), v4720_x_3.clone(), v4720_x_2.clone(), v4720_x_1.clone());
         ctor(3, [v4724_x_3.clone(), v4724_x_2.clone(), v4724_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticExact_mod_cast_")] pub c_l_lean_parser_tactic_tacticexact_mod_cast "Lean.Parser.Tactic.tacticExact_mod_cast_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticExact_mod_cast_", module = "Init.TacticsExtra")] pub c_l_lean_parser_tactic_tacticexact_mod_cast "Lean.Parser.Tactic.tacticExact_mod_cast_" = {
         let v4748_x_1 = c_l_lean_parser_tactic_tacticexact_mod_cast_00_closed_6();
         let v4745_x_1 = 0u8;
         let v4745_x_2 = s("exact_mod_cast ");
@@ -52,7 +52,7 @@ pub mod lean_consts {
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_tacticiterate_00_closed_3 "Lean.Parser.Tactic.tacticIterate____._closed_3" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRw_mod_cast___")] pub c_l_lean_parser_tactic_tacticrw_mod_cast "Lean.Parser.Tactic.tacticRw_mod_cast___" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRw_mod_cast___", module = "Init.TacticsExtra")] pub c_l_lean_parser_tactic_tacticrw_mod_cast "Lean.Parser.Tactic.tacticRw_mod_cast___" = {
         let v4834_x_1 = G_L_LEAN_PARSER_TACTIC_LOCATION.get().clone();
         let v4774_x_1 = s("optional");
         let v4834_x_2 = f_l_lean_name_mkstr1(v4774_x_1.clone());

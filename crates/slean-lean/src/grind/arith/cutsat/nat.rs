@@ -394,7 +394,8 @@ static INT_ITE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
 
 /// `intIte` (private): `mkApp (mkConst ``ite [1]) Int.mkType`, built once.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.intIte"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.intIte",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat"
 )]
 pub fn int_ite() -> Expr {
     INT_ITE.get().clone()

@@ -140,14 +140,18 @@ pub mod impl_entries {
     }
 
     /// `cacheSize`: `8192 - 1`.
-    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.cacheSize")]
+    #[lean_obj::lean_export(
+        "Lean.Expr.ReplaceLevelImpl.cacheSize",
+        module = "Lean.Util.ReplaceLevel"
+    )]
     pub fn cache_size() -> usize {
         8191
     }
 
     /// `notAnExpr`: `((), ())`, an object no `Expr` can be.
     #[lean_obj::lean_export(
-        "_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr"
+        "_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr",
+        module = "Lean.Util.ReplaceLevel"
     )]
     pub fn not_an_expr() -> Obj {
         static CELL: std::sync::OnceLock<lean_obj::Shared<Obj>> = std::sync::OnceLock::new();
@@ -157,7 +161,10 @@ pub mod impl_entries {
     }
 
     /// `initCache`: every key `notAnExpr`, every result `default` (`mkConst `_inhabitedExprDummy`).
-    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.initCache")]
+    #[lean_obj::lean_export(
+        "Lean.Expr.ReplaceLevelImpl.initCache",
+        module = "Lean.Util.ReplaceLevel"
+    )]
     pub fn init_cache() -> State {
         static CELL: std::sync::OnceLock<lean_obj::Shared<State>> = std::sync::OnceLock::new();
         closed(&CELL, || {

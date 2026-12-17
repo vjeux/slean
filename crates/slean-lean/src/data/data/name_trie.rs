@@ -416,7 +416,7 @@ pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `instToStringNamePart`: the native closure of its `toString`.
-#[lean_obj::lean_export("Lean.instToStringNamePart")]
+#[lean_obj::lean_export("Lean.instToStringNamePart", module = "Lean.Data.NameTrie")]
 pub fn inst_to_string_name_part() -> lean_obj::Obj {
     lean_obj::Value::into_obj(name_part_to_string_pap())
 }

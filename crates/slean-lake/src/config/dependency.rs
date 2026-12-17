@@ -140,8 +140,11 @@ pub fn inst_inhabited_dependency() -> Obj {
 }
 
 /// `Lake.instTypeNameDependency` (`deriving TypeName`, and its hygienic `instImpl`).
-#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.Dependency.35947708._hygCtx._hyg.24")]
-#[lean_obj::lean_export("Lake.instTypeNameDependency")]
+#[lean_obj::lean_export(
+    "Lake.instImpl._@.Lake.Config.Dependency.35947708._hygCtx._hyg.24",
+    module = "Lake.Config.Dependency"
+)]
+#[lean_obj::lean_export("Lake.instTypeNameDependency", module = "Lake.Config.Dependency")]
 pub fn inst_type_name_dependency() -> Obj {
     use lean_types::init::prelude::NameApi;
     Name::str(

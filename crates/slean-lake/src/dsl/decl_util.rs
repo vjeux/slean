@@ -48,7 +48,7 @@ pub(crate) fn msg(s: &str) -> MessageData {
 }
 
 /// `Lake.DSL.packageDeclName`: `` `_package ``.
-#[lean_obj::lean_export("Lake.DSL.packageDeclName")]
+#[lean_obj::lean_export("Lake.DSL.packageDeclName", module = "Lake.DSL.DeclUtil")]
 pub fn package_decl_name() -> Name {
     name("_package")
 }
@@ -505,7 +505,7 @@ pub(crate) mod pd {
 use lean_types::init::prelude::ParserDescr;
 
 /// `Lake.DSL.identOrStr`: `ident <|> str`.
-#[lean_obj::lean_export("Lake.DSL.identOrStr")]
+#[lean_obj::lean_export("Lake.DSL.identOrStr", module = "Lake.DSL.DeclUtil")]
 pub fn ident_or_str() -> ParserDescr {
     pd::node_aq(
         "identOrStr",
@@ -515,7 +515,7 @@ pub fn ident_or_str() -> ParserDescr {
 }
 
 /// `Lake.DSL.declField`: `ident " := " term`, a field assignment.
-#[lean_obj::lean_export("Lake.DSL.declField")]
+#[lean_obj::lean_export("Lake.DSL.declField", module = "Lake.DSL.DeclUtil")]
 pub fn decl_field() -> ParserDescr {
     pd::node_aq(
         "declField",
@@ -536,7 +536,7 @@ fn decl_fields() -> ParserDescr {
 }
 
 /// `Lake.DSL.structVal`: `"{" structInstFields(sepByIndentSemicolon(declField)) "}"`.
-#[lean_obj::lean_export("Lake.DSL.structVal")]
+#[lean_obj::lean_export("Lake.DSL.structVal", module = "Lake.DSL.DeclUtil")]
 pub fn struct_val() -> ParserDescr {
     pd::node_aq(
         "structVal",
@@ -554,7 +554,7 @@ fn opt_where_decls() -> ParserDescr {
 }
 
 /// `Lake.DSL.declValDo`: `ppSpace Term.do (Term.whereDecls)?`.
-#[lean_obj::lean_export("Lake.DSL.declValDo")]
+#[lean_obj::lean_export("Lake.DSL.declValDo", module = "Lake.DSL.DeclUtil")]
 pub fn decl_val_do() -> ParserDescr {
     pd::node_aq(
         "declValDo",
@@ -567,7 +567,7 @@ pub fn decl_val_do() -> ParserDescr {
 }
 
 /// `Lake.DSL.declValStruct`: `ppSpace structVal (Term.whereDecls)?`.
-#[lean_obj::lean_export("Lake.DSL.declValStruct")]
+#[lean_obj::lean_export("Lake.DSL.declValStruct", module = "Lake.DSL.DeclUtil")]
 pub fn decl_val_struct() -> ParserDescr {
     pd::node_aq(
         "declValStruct",
@@ -581,7 +581,7 @@ pub fn decl_val_struct() -> ParserDescr {
 
 /// `Lake.DSL.declValWhere`: `" where " structInstFields(sepByIndentSemicolon(declField))
 /// (Term.whereDecls)?`.
-#[lean_obj::lean_export("Lake.DSL.declValWhere")]
+#[lean_obj::lean_export("Lake.DSL.declValWhere", module = "Lake.DSL.DeclUtil")]
 pub fn decl_val_where() -> ParserDescr {
     pd::node_aq(
         "declValWhere",
@@ -594,7 +594,7 @@ pub fn decl_val_where() -> ParserDescr {
 }
 
 /// `Lake.DSL.simpleDeclSig`: `ident Term.typeSpec declValSimple`.
-#[lean_obj::lean_export("Lake.DSL.simpleDeclSig")]
+#[lean_obj::lean_export("Lake.DSL.simpleDeclSig", module = "Lake.DSL.DeclUtil")]
 pub fn simple_decl_sig() -> ParserDescr {
     pd::node_aq(
         "simpleDeclSig",
@@ -610,7 +610,7 @@ pub fn simple_decl_sig() -> ParserDescr {
 }
 
 /// `Lake.DSL.optConfig`: `(declValWhere <|> declValStruct)?`.
-#[lean_obj::lean_export("Lake.DSL.optConfig")]
+#[lean_obj::lean_export("Lake.DSL.optConfig", module = "Lake.DSL.DeclUtil")]
 pub fn opt_config() -> ParserDescr {
     pd::node_aq(
         "optConfig",
@@ -620,7 +620,7 @@ pub fn opt_config() -> ParserDescr {
 }
 
 /// `Lake.DSL.bracketedSimpleBinder`: `"(" ident (" : " term)? ")"`.
-#[lean_obj::lean_export("Lake.DSL.bracketedSimpleBinder")]
+#[lean_obj::lean_export("Lake.DSL.bracketedSimpleBinder", module = "Lake.DSL.DeclUtil")]
 pub fn bracketed_simple_binder() -> ParserDescr {
     pd::node_aq(
         "bracketedSimpleBinder",
@@ -636,7 +636,7 @@ pub fn bracketed_simple_binder() -> ParserDescr {
 }
 
 /// `Lake.DSL.simpleBinder`: `ident <|> bracketedSimpleBinder`.
-#[lean_obj::lean_export("Lake.DSL.simpleBinder")]
+#[lean_obj::lean_export("Lake.DSL.simpleBinder", module = "Lake.DSL.DeclUtil")]
 pub fn simple_binder() -> ParserDescr {
     pd::node_aq(
         "simpleBinder",

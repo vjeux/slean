@@ -1077,7 +1077,8 @@ lean_obj::import! {
 
 /// `instReprShouldCanonResult`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult"
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult",
+    module = "Lean.Meta.Sym.Canon"
 )]
 pub fn inst_repr_should_canon_result() -> lean_obj::Obj {
     lean_obj::Value::into_obj(repr_pap())

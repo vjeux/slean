@@ -932,7 +932,8 @@ pub fn init_fn_add_linter() -> Result<(), lean_types::init::system::io_error::Er
 /// Entries for the generated exports (`ports.txt`).
 pub mod entries {
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.autoTryHook"
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.autoTryHook",
+        module = "Lean.Elab.Tactic.AutoTry"
     )]
     pub fn auto_try_hook() -> lean_types::lean::elab::command::Linter {
         crate::tactic_meta::init_ports();

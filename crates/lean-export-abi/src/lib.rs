@@ -38,6 +38,8 @@ pub struct ExportArgs {
     pub lean: String,
     /// `symbol = "c_name"`: an `@[export c_name]` declaration's C symbol (default: [`mangle`]).
     pub symbol: Option<String>,
+    /// `module = "M"`: a constant's module, whose initializer stores its global (spec 016 FR22).
+    pub module: Option<String>,
     /// `erased = [i, ..]`: the C positions of erased arguments (`_ O`), not passed to Rust.
     pub erased: Vec<usize>,
     /// `io`: an `IO` declaration with no monad handle: a trailing world argument, an `EIO` result.
@@ -110,6 +112,10 @@ impl Parse for ExportArgs {
                 "symbol" => {
                     input.parse::<Token![=]>()?;
                     a.symbol = Some(input.parse::<LitStr>()?.value());
+                }
+                "module" => {
+                    input.parse::<Token![=]>()?;
+                    a.module = Some(input.parse::<LitStr>()?.value());
                 }
                 "erased" => {
                     input.parse::<Token![=]>()?;
@@ -229,6 +235,9 @@ impl ExportArgs {
         let mut s = format!("{:?}", self.lean);
         if let Some(x) = &self.symbol {
             let _ = write!(s, ", symbol = {x:?}");
+        }
+        if let Some(m) = &self.module {
+            let _ = write!(s, ", module = {m:?}");
         }
         if !self.erased.is_empty() {
             let _ = write!(s, ", erased = [{}]", join(&self.erased));
@@ -669,6 +678,12 @@ pub fn port_block(
     }
     if rest.is_empty() && args.erased.is_empty() && !args.io && !args.world && handle.is_none() {
         return Ok(None);
+    }
+    if args.module.is_some() {
+        return Err(
+            "module = \"M\" names a constant's module (spec 016 FR22): a function with arguments has none"
+                .into(),
+        );
     }
     let n_explicit = rest.len() + args.erased.len();
     if let Some(e) = args.erased.iter().find(|e| **e >= n_explicit) {
@@ -1150,6 +1165,21 @@ mod tests {
         let f: syn::ItemFn = syn::parse_str("fn c() -> Name { todo!() }").unwrap();
         let a: ExportArgs = syn::parse_str(r#""Lean.c""#).unwrap();
         assert!(port_block(&a, &f.sig, &quote!(crate::c)).unwrap().is_none());
+    }
+
+    /// spec 016 FR22: a constant names its module (`module = "M"`, after `symbol`), whose
+    /// initializer stores its global; a function with arguments has none.
+    #[test]
+    fn a_constant_names_its_module() {
+        let text = r#""Lean.c", symbol = "c_sym", module = "Lean.M""#;
+        let a: ExportArgs = syn::parse_str(text).unwrap();
+        assert_eq!(a.module.as_deref(), Some("Lean.M"));
+        assert_eq!(a.render(), text);
+        let c: syn::ItemFn = syn::parse_str("fn c() -> Name { todo!() }").unwrap();
+        assert!(port_block(&a, &c.sig, &quote!(crate::c)).unwrap().is_none());
+        let f: syn::ItemFn = syn::parse_str("fn f(n: &Name) -> Name { todo!() }").unwrap();
+        let e = port_block(&a, &f.sig, &quote!(crate::f)).unwrap_err();
+        assert!(e.contains("a constant's module"), "{e}");
     }
 
     /// spec 016 FR67: a `BaseIO` declaration (`world`) takes the world last and returns its result

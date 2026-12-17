@@ -1663,91 +1663,91 @@ fn decoder(f: fn(Obj, Obj) -> Obj) -> Obj {
 }
 
 /// `instance : DecodeToml Glob := ⟨Glob.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlGlob")]
+#[lean_obj::lean_export("Lake.instDecodeTomlGlob", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_glob() -> Obj {
     decoder(glob_decode_toml_o)
 }
 
 /// `instance : DecodeToml (Array Glob) := ⟨Value.decodeArrayOrSingleton⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlArrayGlob")]
+#[lean_obj::lean_export("Lake.instDecodeTomlArrayGlob", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_array_glob() -> Obj {
     decode_array_or_singleton_pap(Obj::boxed(0), inst_decode_toml_glob()).into_obj()
 }
 
 /// `instance : DecodeToml LeanOptionValue := ⟨LeanOptionValue.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlLeanOptionValue")]
+#[lean_obj::lean_export("Lake.instDecodeTomlLeanOptionValue", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_lean_option_value() -> Obj {
     decoder(lean_option_value_decode_toml_o)
 }
 
 /// `instance : DecodeToml LeanOption := ⟨LeanOption.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlLeanOption")]
+#[lean_obj::lean_export("Lake.instDecodeTomlLeanOption", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_lean_option() -> Obj {
     decoder(lean_option_decode_toml_o)
 }
 
 /// `instance : DecodeToml BuildType := ⟨BuildType.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlBuildType")]
+#[lean_obj::lean_export("Lake.instDecodeTomlBuildType", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_build_type() -> Obj {
     decoder(build_type_decode_toml_o)
 }
 
 /// `instance : DecodeToml Backend := ⟨Backend.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlBackend")]
+#[lean_obj::lean_export("Lake.instDecodeTomlBackend", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_backend() -> Obj {
     decoder(backend_decode_toml_o)
 }
 
 /// `instance : DecodeToml (Array LeanOption) := ⟨decodeLeanOptions⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlArrayLeanOption")]
+#[lean_obj::lean_export("Lake.instDecodeTomlArrayLeanOption", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_array_lean_option() -> Obj {
     decoder(decode_lean_options_o)
 }
 
 /// `instance : DecodeToml StdVer := ⟨StdVer.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlStdVer")]
+#[lean_obj::lean_export("Lake.instDecodeTomlStdVer", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_std_ver() -> Obj {
     decoder(std_ver_decode_toml_o)
 }
 
 /// `instance : DecodeToml StrPatDescr := ⟨StrPatDescr.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlStrPatDescr")]
+#[lean_obj::lean_export("Lake.instDecodeTomlStrPatDescr", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_str_pat_descr() -> Obj {
     decoder(str_pat_descr_decode_toml_o)
 }
 
 /// `instance : DecodeToml PathPatDescr := ⟨PathPatDescr.decodeToml⟩` (the decoder compiled).
-#[lean_obj::lean_export("Lake.instDecodeTomlPathPatDescr")]
+#[lean_obj::lean_export("Lake.instDecodeTomlPathPatDescr", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_path_pat_descr() -> Obj {
     path_pat_descr_decode_toml_pap().into_obj()
 }
 
 /// `instance : DecodeToml PartialBuildKey := ⟨PartialBuildKey.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlPartialBuildKey")]
+#[lean_obj::lean_export("Lake.instDecodeTomlPartialBuildKey", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_partial_build_key() -> Obj {
     decoder(partial_build_key_decode_toml_o)
 }
 
 /// `instance : DecodeToml DependencySrc`: the value's table decoded at its position.
-#[lean_obj::lean_export("Lake.instDecodeTomlDependencySrc")]
+#[lean_obj::lean_export("Lake.instDecodeTomlDependencySrc", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_dependency_src() -> Obj {
     decoder(dependency_src_value)
 }
 
 /// `instance : DecodeToml InputVer := ⟨InputVer.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlInputVer")]
+#[lean_obj::lean_export("Lake.instDecodeTomlInputVer", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_input_ver() -> Obj {
     decoder(input_ver_decode_toml_o)
 }
 
 /// `instance : DecodeToml Dependency`: the value's table decoded at its position.
-#[lean_obj::lean_export("Lake.instDecodeTomlDependency")]
+#[lean_obj::lean_export("Lake.instDecodeTomlDependency", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_dependency() -> Obj {
     decoder(dependency_value)
 }
 
 /// `instance : DecodeToml CacheServiceKind := ⟨CacheServiceKind.decodeToml⟩`.
-#[lean_obj::lean_export("Lake.instDecodeTomlCacheServiceKind")]
+#[lean_obj::lean_export("Lake.instDecodeTomlCacheServiceKind", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_cache_service_kind() -> Obj {
     decoder(cache_service_kind_decode_toml_o)
 }
@@ -2122,29 +2122,29 @@ pub mod lean_consts {
         pub static G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLinkArgs___proj";
         pub static G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ: lean_obj::Obj = "l_Lake_WorkspaceConfig_packagesDir___proj";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.CacheConfig.instDecodeToml")] pub c_l_lake_cacheconfig_instdecodetoml "Lake.CacheConfig.instDecodeToml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.CacheConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_cacheconfig_instdecodetoml "Lake.CacheConfig.instDecodeToml" = {
         let v4_x_1 = obj(p_l_lake_cacheconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v4_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.CacheServiceConfig.instDecodeToml")] pub c_l_lake_cacheserviceconfig_instdecodetoml "Lake.CacheServiceConfig.instDecodeToml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.CacheServiceConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_cacheserviceconfig_instdecodetoml "Lake.CacheServiceConfig.instDecodeToml" = {
         let v6_x_1 = obj(p_l_lake_cacheserviceconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v6_x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_lake_dependencysrc_decodetoml_closed_7 "Lake.DependencySrc.decodeToml._closed_7" = { let x_1 = s("type"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LakeConfig.instDecodeToml")] pub c_l_lake_lakeconfig_instdecodetoml "Lake.LakeConfig.instDecodeToml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LakeConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_lakeconfig_instdecodetoml "Lake.LakeConfig.instDecodeToml" = {
         let v265_x_1 = obj(p_l_lake_lakeconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v265_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanConfig.instDecodeToml")] pub c_l_lake_leanconfig_instdecodetoml "Lake.LeanConfig.instDecodeToml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LeanConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_leanconfig_instdecodetoml "Lake.LeanConfig.instDecodeToml" = {
         let v270_x_1 = obj(p_l_lake_leanconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v270_x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_lake_leanoption_decodetoml_closed_5 "Lake.LeanOption.decodeToml._closed_5" = { let x_1 = s("name"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.instDecodeToml")] pub c_l_lake_workspaceconfig_instdecodetoml "Lake.WorkspaceConfig.instDecodeToml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.WorkspaceConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_workspaceconfig_instdecodetoml "Lake.WorkspaceConfig.instDecodeToml" = {
         let v400_x_1 = obj(p_l_lake_workspaceconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v400_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo")] pub c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo" = {
         let v418_x_1 = boxed(1);
         let v417_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
         let v417_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
@@ -2179,7 +2179,7 @@ pub mod lean_consts {
         let x_1 = s("defaultService");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo")] pub c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo" = {
         let v422_x_1 = boxed(1);
         let v421_x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
         let v421_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
@@ -2245,7 +2245,7 @@ pub mod lean_consts {
         let x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
         obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo")] pub c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo" = {
         let v439_x_1 = boxed(1);
         let v438_x_1 = G_L_LAKE_LAKECONFIG_CACHE_PROJ.get().clone();
         let v437_x_1 = c_l_lake_cacheconfig_instdecodetoml();
@@ -2259,7 +2259,7 @@ pub mod lean_consts {
         let x_1 = s("cache");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo")] pub c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo" = {
         let v461_x_1 = boxed(1);
         let v460_x_1 = G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ.get().clone();
         let v459_x_1 = obj(p_l_lake_buildtype_decodetoml_0());
@@ -2467,7 +2467,7 @@ pub mod lean_consts {
         let x_1 = s("plugins");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo")] pub c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo" = {
         let v504_x_1 = boxed(1);
         let v503_x_1 = G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ.get().clone();
         let v501_x_1 = obj(p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0());

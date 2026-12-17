@@ -105,7 +105,7 @@ pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> 
     x_53
 }
 /// `Lake.instReprHash`, from its IR.
-#[lean_obj::lean_export("Lake.instReprHash")]
+#[lean_obj::lean_export("Lake.instReprHash", module = "Lake.Build.Trace")]
 pub fn lake_inst_repr_hash() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRHASH.get().clone()
 }

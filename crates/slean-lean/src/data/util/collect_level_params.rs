@@ -176,7 +176,10 @@ fn append_index_after(n: &Name, idx: u64) -> Name {
 
 /// `instance : Inhabited State := ⟨{}⟩`: empty visited level and expression sets (one
 /// `Std.HashSet.empty`, 16 buckets, in both) and no parameters.
-#[lean_obj::lean_export("Lean.CollectLevelParams.instInhabitedState")]
+#[lean_obj::lean_export(
+    "Lean.CollectLevelParams.instInhabitedState",
+    module = "Lean.Util.CollectLevelParams"
+)]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set =

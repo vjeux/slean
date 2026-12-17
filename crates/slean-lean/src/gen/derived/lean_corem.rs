@@ -9,12 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedOptionFlags.default`: a scalar constant.
-#[lean_obj::lean_export("Lean.instInhabitedOptionFlags.default")]
+#[lean_obj::lean_export("Lean.instInhabitedOptionFlags.default", module = "Lean.CoreM")]
 pub fn lean_inst_inhabited_option_flags_default() -> u16 {
     0u16
 }
 /// `Lean.instInhabitedOptionFlags`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Lean.instInhabitedOptionFlags")]
+#[lean_obj::lean_export("Lean.instInhabitedOptionFlags", module = "Lean.CoreM")]
 pub fn lean_inst_inhabited_option_flags() -> u16 {
     lean_inst_inhabited_option_flags_default()
 }
@@ -28,7 +28,7 @@ lean_obj::import! {
     pap fn lean_inst_beq_option_flags_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqOptionFlags_beq___boxed" / 2;
 }
 /// `Lean.instBEqOptionFlags`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instBEqOptionFlags")]
+#[lean_obj::lean_export("Lean.instBEqOptionFlags", module = "Lean.CoreM")]
 pub fn lean_inst_beq_option_flags() -> lean_types::init::prelude::BEq<lean_types::Boxed<u16>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<u16>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<u16>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_option_flags_closure()))
@@ -43,7 +43,7 @@ lean_obj::import! {
     pap fn lean_inst_hashable_option_flags_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableOptionFlags_hash___boxed" / 1;
 }
 /// `Lean.instHashableOptionFlags`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instHashableOptionFlags")]
+#[lean_obj::lean_export("Lean.instHashableOptionFlags", module = "Lean.CoreM")]
 pub fn lean_inst_hashable_option_flags() -> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_option_flags_closure()))

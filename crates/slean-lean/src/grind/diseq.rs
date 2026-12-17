@@ -148,7 +148,10 @@ static DUMMY_EQ: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
 });
 
 /// `dummyEq` (private): `mkApp (mkConst ``Eq [1]) default`, built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Diseq.0.Lean.Meta.Grind.dummyEq")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Diseq.0.Lean.Meta.Grind.dummyEq",
+    module = "Lean.Meta.Tactic.Grind.Diseq"
+)]
 pub fn dummy_eq() -> Expr {
     DUMMY_EQ.get().clone()
 }

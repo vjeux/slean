@@ -183,8 +183,8 @@ pub mod lean_consts {
         pap fn p_l_lean_instinhabitedppfns_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__3___boxed" / 3;
         pap fn p_l_lean_instinhabitedppfns_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__4___boxed" / 3;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns")] pub c_l_lean_instinhabitedppfns "Lean.instInhabitedPPFns" = { c_l_lean_instinhabitedppfns_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns.default")] pub c_l_lean_instinhabitedppfns_default "Lean.instInhabitedPPFns.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns", module = "Lean.Util.PPExt")] pub c_l_lean_instinhabitedppfns "Lean.instInhabitedPPFns" = { c_l_lean_instinhabitedppfns_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedPPFns.default", module = "Lean.Util.PPExt")] pub c_l_lean_instinhabitedppfns_default "Lean.instInhabitedPPFns.default" = {
         let v750_x_1 = obj(p_l_lean_instinhabitedppfns_default_lam_4_boxed_0());
         let v750_x_2 = obj(p_l_lean_instinhabitedppfns_default_lam_3_boxed_0());
         let v750_x_3 = obj(p_l_lean_instinhabitedppfns_default_lam_2_boxed_0());

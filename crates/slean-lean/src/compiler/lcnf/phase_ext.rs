@@ -630,8 +630,14 @@ pub fn decl_save(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> CoreResult<Ob
 /// their `(name : Name := by exact decl_name%)` parameters, `exact` being `syntax (name := exact)
 /// "exact " term : tactic` (Init/Tactics.lean) and `decl_name%` the builtin term parser
 /// `Lean.Parser.Term.declName`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.mkSigDeclExt._auto_1")]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.mkDeclExt._auto_1")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.mkSigDeclExt._auto_1",
+    module = "Lean.Compiler.LCNF.PhaseExt"
+)]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.mkDeclExt._auto_1",
+    module = "Lean.Compiler.LCNF.PhaseExt"
+)]
 pub fn exact_decl_name_auto() -> lean_types::init::prelude::Syntax {
     use crate::compiler::lcnf::basic::{auto_kind, auto_tactic_seq};
     use lean_obj::{LArray, LString};

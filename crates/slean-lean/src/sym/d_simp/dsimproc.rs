@@ -128,13 +128,19 @@ lean_obj::import! {
 }
 
 /// `instAndThenDSimproc`: `AndThen.mk` of its lambda (a one-field structure, the closure itself).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instAndThenDSimproc")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.DSimp.instAndThenDSimproc",
+    module = "Lean.Meta.Sym.DSimp.DSimproc"
+)]
 pub fn inst_and_then_dsimproc() -> Obj {
     inst_and_then_pap().into_obj()
 }
 
 /// `instOrElseDSimproc`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instOrElseDSimproc")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.DSimp.instOrElseDSimproc",
+    module = "Lean.Meta.Sym.DSimp.DSimproc"
+)]
 pub fn inst_or_else_dsimproc() -> Obj {
     inst_or_else_pap().into_obj()
 }

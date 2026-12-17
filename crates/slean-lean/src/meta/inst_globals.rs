@@ -354,79 +354,109 @@ pub mod lams {
 // The globals
 
 /// `instance : ToString RecursorUnivLevelPos`.
-#[lean_obj::lean_export("Lean.Meta.instToStringRecursorUnivLevelPos")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instToStringRecursorUnivLevelPos",
+    module = "Lean.Meta.RecursorInfo"
+)]
 pub fn inst_to_string_recursor_univ_level_pos() -> Closure {
     paps::to_string_recursor_univ_level_pos()
 }
 
 /// `instance : ToString TransparencyMode := ⟨TransparencyMode.toString⟩`.
-#[lean_obj::lean_export("Lean.Meta.TransparencyMode.instToString_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.TransparencyMode.instToString_lean",
+    module = "Lean.Meta.TransparencyMode"
+)]
 pub fn transparency_mode_inst_to_string() -> Closure {
     paps::transparency_mode_to_string()
 }
 
 /// `instance : LT Key`: its only field is a proposition, so the object is the erased `box 0`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.instLTKey")]
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.instLTKey", module = "Lean.Meta.DiscrTree.Basic")]
 pub fn inst_lt_key() -> Obj {
     Obj::boxed(0)
 }
 
 /// `instance : ToFormat Key := ⟨Key.format⟩`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.instToFormatKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.DiscrTree.instToFormatKey",
+    module = "Lean.Meta.DiscrTree.Basic"
+)]
 pub fn inst_to_format_key() -> Closure {
     paps::key_format()
 }
 
 /// `instance : ToExpr Key`: `toExpr` the lambda, `toTypeExpr := mkConst ``Key`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.instToExprKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.DiscrTree.instToExprKey",
+    module = "Lean.Meta.DiscrTree.Basic"
+)]
 pub fn inst_to_expr_key() -> ToExpr<Key> {
     ToExpr::mk(paps::to_expr_key().into_obj(), cnst(N_KEY.get()))
 }
 
 /// `instance : ToFormat InstanceEntry`.
-#[lean_obj::lean_export("Lean.Meta.instToFormatInstanceEntry")]
+#[lean_obj::lean_export("Lean.Meta.instToFormatInstanceEntry", module = "Lean.Meta.Instances")]
 pub fn inst_to_format_instance_entry() -> Closure {
     paps::to_format_instance_entry()
 }
 
 /// `instance : ToMessageData SuggestionText`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn try_this_inst_to_message_data_suggestion_text() -> Closure {
     paps::try_this_to_message_data_suggestion_text()
 }
 
 /// `instance : Coe String SuggestionText := ⟨.string⟩`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn try_this_inst_coe_string_suggestion_text() -> Closure {
     paps::try_this_coe_string_suggestion_text()
 }
 
 /// `instance : ToMessageData Suggestion`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn try_this_inst_to_message_data_suggestion() -> Closure {
     paps::try_this_to_message_data_suggestion()
 }
 
 /// `instance : Coe SuggestionText Suggestion`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn try_this_inst_coe_suggestion_text_suggestion() -> Closure {
     paps::try_this_coe_suggestion_text_suggestion()
 }
 
 /// `instance : Coe TryThis.SuggestionText Hint.Suggestion`.
-#[lean_obj::lean_export("Lean.Meta.Hint.instCoeSuggestionTextSuggestion")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Hint.instCoeSuggestionTextSuggestion",
+    module = "Lean.Meta.Hint"
+)]
 pub fn hint_inst_coe_suggestion_text_suggestion() -> Closure {
     paps::hint_coe_suggestion_text_suggestion()
 }
 
 /// `instance : ToMessageData Hint.Suggestion`.
-#[lean_obj::lean_export("Lean.Meta.Hint.instToMessageDataSuggestion")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Hint.instToMessageDataSuggestion",
+    module = "Lean.Meta.Hint"
+)]
 pub fn hint_inst_to_message_data_suggestion() -> Closure {
     paps::hint_to_message_data_suggestion()
 }
 
 /// `instance : ToExpr CoeFnType`.
-#[lean_obj::lean_export("Lean.Meta.instToExprCoeFnType")]
+#[lean_obj::lean_export("Lean.Meta.instToExprCoeFnType", module = "Lean.Meta.CoeAttr")]
 pub fn inst_to_expr_coe_fn_type() -> ToExpr<Obj> {
     ToExpr::mk(
         paps::to_expr_coe_fn_type().into_obj(),
@@ -435,7 +465,7 @@ pub fn inst_to_expr_coe_fn_type() -> ToExpr<Obj> {
 }
 
 /// `instance : ToExpr CoeFnInfo`.
-#[lean_obj::lean_export("Lean.Meta.instToExprCoeFnInfo")]
+#[lean_obj::lean_export("Lean.Meta.instToExprCoeFnInfo", module = "Lean.Meta.CoeAttr")]
 pub fn inst_to_expr_coe_fn_info() -> ToExpr<lean_types::lean::meta::coe_attr::CoeFnInfo> {
     ToExpr::mk(
         paps::to_expr_coe_fn_info().into_obj(),
@@ -445,58 +475,58 @@ pub fn inst_to_expr_coe_fn_info() -> ToExpr<lean_types::lean::meta::coe_attr::Co
 
 /// `ReduceEval`'s monomorphic instances: one method, so each object is the closure of its
 /// method body (`instReduceEvalX._private_1`, already a Rust entry).
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalNat")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalNat", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_nat() -> Closure {
     paps::reduce_eval_nat()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalString")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalString", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_string() -> Closure {
     paps::reduce_eval_string()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalName")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalName", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_name() -> Closure {
     paps::reduce_eval_name()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalBool")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalBool", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_bool() -> Closure {
     paps::reduce_eval_bool()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalBinderInfo")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalBinderInfo", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_binder_info() -> Closure {
     paps::reduce_eval_binder_info()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalLiteral")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalLiteral", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_literal() -> Closure {
     paps::reduce_eval_literal()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalMVarId")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalMVarId", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_mvar_id() -> Closure {
     paps::reduce_eval_mvar_id()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalLevelMVarId")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalLevelMVarId", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_level_mvar_id() -> Closure {
     paps::reduce_eval_level_mvar_id()
 }
-#[lean_obj::lean_export("Lean.Meta.instReduceEvalFVarId")]
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalFVarId", module = "Lean.Meta.ReduceEval")]
 pub fn inst_reduce_eval_fvar_id() -> Closure {
     paps::reduce_eval_fvar_id()
 }
 
 /// `instance : MonadLCtx MetaM` (one field, so the object is the action's closure).
-#[lean_obj::lean_export("Lean.Meta.instMonadLCtxMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instMonadLCtxMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_monad_lctx_meta_m() -> Closure {
     paps::get_lctx()
 }
 
 /// `instance : MonadMCtx MetaM`.
-#[lean_obj::lean_export("Lean.Meta.instMonadMCtxMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instMonadMCtxMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_monad_mctx_meta_m() -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi as _};
     MonadMCtx::mk(paps::get_mctx().into_obj(), paps::modify_mctx().into_obj())
 }
 
 /// `instance : MonadEnv MetaM`.
-#[lean_obj::lean_export("Lean.Meta.instMonadEnvMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instMonadEnvMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_monad_env_meta_m() -> lean_types::lean::environment::MonadEnv<Obj> {
     use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
     MonadEnv::mk(paps::get_env().into_obj(), paps::modify_env().into_obj())
@@ -504,7 +534,10 @@ pub fn inst_monad_env_meta_m() -> lean_types::lean::environment::MonadEnv<Obj> {
 
 /// `instance : MonadBacktrack SavedState MetaM`: `saveState := Meta.saveState`,
 /// `restoreState s := s.restore`.
-#[lean_obj::lean_export("Lean.Meta.instMonadBacktrackSavedStateMetaM")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instMonadBacktrackSavedStateMetaM",
+    module = "Lean.Meta.Basic"
+)]
 pub fn inst_monad_backtrack_saved_state_meta_m()
 -> lean_types::lean::util::monad_backtrack::MonadBacktrack<Obj> {
     use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi as _};
@@ -525,19 +558,28 @@ fn class_name_style(class: &str) -> lean_types::lean::data::json::basic::Json {
 }
 
 /// `SuggestionStyle.success`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.success")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.SuggestionStyle.success",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn suggestion_style_success() -> lean_types::lean::data::json::basic::Json {
     class_name_style("information pointer dim")
 }
 
 /// `SuggestionStyle.asHypothesis`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.asHypothesis")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.SuggestionStyle.asHypothesis",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn suggestion_style_as_hypothesis() -> lean_types::lean::data::json::basic::Json {
     class_name_style("goal-hyp pointer dim")
 }
 
 /// `SuggestionStyle.asInaccessible`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible",
+    module = "Lean.Meta.TryThis"
+)]
 pub fn suggestion_style_as_inaccessible() -> lean_types::lean::data::json::basic::Json {
     class_name_style("goal-inaccessible pointer dim")
 }
@@ -574,7 +616,7 @@ mod meta_m_paps {
 /// `instance : Monad MetaM := let i : Monad MetaM := inferInstance; { pure := i.pure, bind :=
 /// i.bind }`: the ReaderT-over-StateRefT instance over CoreM's (Init's compiled builders), its
 /// `pure` and `bind` the exported `_lam_0`/`_lam_1`.
-#[lean_obj::lean_export("Lean.Meta.instMonadMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instMonadMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
     let core = crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
@@ -626,7 +668,7 @@ pub fn monad_log_meta_m() -> lean_types::lean::log::MonadLog<Obj> {
 
 /// `instance : AddMessageContext MetaM := ⟨addMessageContextFull⟩`: the generic
 /// `addMessageContextFull` applied to MetaM's instances (the structure is its one field).
-#[lean_obj::lean_export("Lean.Meta.instAddMessageContextMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instAddMessageContextMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_add_message_context_meta_m() -> Obj {
     meta_m_paps::add_message_context_full(
         Obj::boxed(0),
@@ -665,7 +707,7 @@ pub fn inst_alternative_meta_m_failure(
 
 /// `instance : Alternative MetaM where failure := throwError "failed"; orElse := Meta.orElse`:
 /// MetaM's applicative, the failure lambda and `Meta.orElse`.
-#[lean_obj::lean_export("Lean.Meta.instAlternativeMetaM")]
+#[lean_obj::lean_export("Lean.Meta.instAlternativeMetaM", module = "Lean.Meta.Basic")]
 pub fn inst_alternative_meta_m() -> lean_types::init::control::basic::Alternative<Obj> {
     use lean_types::init::control::basic::{Alternative, AlternativeApi as _};
     use lean_types::init::prelude::MonadApi as _;

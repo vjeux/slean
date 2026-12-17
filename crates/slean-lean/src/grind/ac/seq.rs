@@ -532,7 +532,10 @@ pub fn entry_ends_with_var(s: &Seq, x: &Nat) -> bool {
 }
 
 /// `a` (private, `AC/Seq.lean`): `1`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.a")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.a",
+    module = "Lean.Meta.Tactic.Grind.AC.Seq"
+)]
 pub fn a() -> lean_obj::Nat {
     lean_obj::Nat::small(1)
 }
@@ -545,7 +548,10 @@ mod seq_paps {
 }
 
 /// `instOrdSeq` (`AC/Seq.lean`: `⟨Seq.compare⟩`, a one-field class: its closure), built once.
-#[lean_obj::lean_export("Lean.Grind.AC.instOrdSeq_lean")]
+#[lean_obj::lean_export(
+    "Lean.Grind.AC.instOrdSeq_lean",
+    module = "Lean.Meta.Tactic.Grind.AC.Seq"
+)]
 pub fn inst_ord_seq() -> lean_obj::Obj {
     use lean_obj::Value;
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -554,7 +560,10 @@ pub fn inst_ord_seq() -> lean_obj::Obj {
 }
 
 /// `instAppendSeq` (`AC/Seq.lean`: `⟨Seq.concat⟩`), built once.
-#[lean_obj::lean_export("Lean.Grind.AC.instAppendSeq_lean")]
+#[lean_obj::lean_export(
+    "Lean.Grind.AC.instAppendSeq_lean",
+    module = "Lean.Meta.Tactic.Grind.AC.Seq"
+)]
 pub fn inst_append_seq() -> lean_obj::Obj {
     use lean_obj::Value;
     static V: lean_obj::LeanLazy<lean_obj::Obj> =

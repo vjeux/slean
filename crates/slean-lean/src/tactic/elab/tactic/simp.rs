@@ -2712,17 +2712,17 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_1 "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.ConfigEval.evalTermOrExprWithElab._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_3.spec_6._closed_1" = {
         s("Meta")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9")] pub c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9 "Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9", module = "Lean.Elab.Tactic.Simp")] pub c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9 "Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9" = {
         let v508_x_1 = s("UnusedSimpArgsInfo");
         let v508_x_2 = s("Tactic");
         let v508_x_3 = s("Elab");
         let v508_x_4 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0();
         f_l_lean_name_mkstr4(v508_x_4.clone(), v508_x_3.clone(), v508_x_2.clone(), v508_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo")] pub c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo "Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo", module = "Lean.Elab.Tactic.Simp")] pub c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo "Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo" = {
         c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpOnlyBuiltins")] pub c_l_lean_elab_tactic_simponlybuiltins "Lean.Elab.Tactic.simpOnlyBuiltins" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpOnlyBuiltins", module = "Lean.Elab.Tactic.Simp")] pub c_l_lean_elab_tactic_simponlybuiltins "Lean.Elab.Tactic.simpOnlyBuiltins" = {
         let v549_x_1 = boxed(0);
         let v548_x_1 = s("iff_self");
         let v549_x_2 = f_l_lean_name_mkstr1(v548_x_1.clone());
@@ -2731,15 +2731,15 @@ pub mod lean_consts {
         let v550_x_2 = f_l_lean_name_mkstr1(v546_x_1.clone());
         ctor(1, [v550_x_2.clone(), v550_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpOnlyPos")] pub c_l_lean_elab_tactic_simponlypos "Lean.Elab.Tactic.simpOnlyPos" = { nat(3) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpParamsPos")] pub c_l_lean_elab_tactic_simpparamspos "Lean.Elab.Tactic.simpParamsPos" = { nat(4) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpOnlyPos", module = "Lean.Elab.Tactic.Simp")] pub c_l_lean_elab_tactic_simponlypos "Lean.Elab.Tactic.simpOnlyPos" = { nat(3) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.simpParamsPos", module = "Lean.Elab.Tactic.Simp")] pub c_l_lean_elab_tactic_simpparamspos "Lean.Elab.Tactic.simpParamsPos" = { nat(4) } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem._lam_0._closed_0" = {
         s("Simp")
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem._lam_0._closed_11" = {
         s("Config")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig", module = "Lean.Elab.Tactic.Simp")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig" = {
         let v2087_x_1 = boxed(0);
         let v2090_x_1 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11();
         let v2090_x_2 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0();
@@ -2751,7 +2751,7 @@ pub mod lean_consts {
         let v2089_x_2 = obj(p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0());
         ctor(0, [v2089_x_2.clone(), v2089_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1", module = "Lean.Elab.Tactic.Simp")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1" = {
         let v2081_x_1 = boxed(0);
         let v2085_x_1 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11();
         let v2085_x_2 = s("DSimp");
@@ -2763,7 +2763,7 @@ pub mod lean_consts {
         let v2083_x_2 = obj(p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1_evalexpr_boxed_0());
         ctor(0, [v2083_x_2.clone(), v2083_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx", module = "Lean.Elab.Tactic.Simp")] pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx" = {
         let v2092_x_1 = boxed(0);
         let v2096_x_1 = s("ConfigCtx");
         let v2096_x_2 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0();

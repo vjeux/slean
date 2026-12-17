@@ -79,7 +79,10 @@ lean_obj::import! {
 }
 
 /// `Lean.Server.instCoeCodeActionLazyCodeAction`: `⟨fun c => { eager := c }⟩`.
-#[lean_obj::lean_export("Lean.Server.instCoeCodeActionLazyCodeAction")]
+#[lean_obj::lean_export(
+    "Lean.Server.instCoeCodeActionLazyCodeAction",
+    module = "Lean.Server.CodeActions.Basic"
+)]
 pub fn inst_coe_code_action_lazy_code_action()
 -> lean_types::init::coe::Coe<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
     let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| {
@@ -90,7 +93,10 @@ pub fn inst_coe_code_action_lazy_code_action()
 }
 
 /// `Lean.Server.instFileSourceCodeAction`: `CodeAction.getFileSource!`.
-#[lean_obj::lean_export("Lean.Server.instFileSourceCodeAction")]
+#[lean_obj::lean_export(
+    "Lean.Server.instFileSourceCodeAction",
+    module = "Lean.Server.CodeActions.Basic"
+)]
 pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::FileSource<
     lean_types::lean::data::lsp::code_actions::CodeAction,
 > {

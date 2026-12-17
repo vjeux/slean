@@ -11,7 +11,7 @@ static PRIVATE_HEADER: LeanLazy<Name> =
     LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_private")));
 
 /// `privateHeader : Name := `_private`
-#[lean_obj::lean_export("Lean.privateHeader")]
+#[lean_obj::lean_export("Lean.privateHeader", module = "Lean.PrivateName")]
 pub fn private_header() -> Name {
     PRIVATE_HEADER.get().clone()
 }

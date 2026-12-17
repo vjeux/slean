@@ -472,20 +472,27 @@ static EQ_CONGR_SYMM_PLACEHOLDER_PROOF: lean_obj::LeanLazy<Expr> =
     lean_obj::LeanLazy::new(|| simple_const("[eq_congr_symm]"));
 
 /// `congrPlaceholderProof`: `mkConst (Name.mkSimple "[congruence]")`.
-#[lean_obj::lean_export("Lean.Meta.Grind.congrPlaceholderProof")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.congrPlaceholderProof",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn congr_placeholder_proof() -> Expr {
     CONGR_PLACEHOLDER_PROOF.get().clone()
 }
 
 /// `eqCongrSymmPlaceholderProof`: `mkConst (Name.mkSimple "[eq_congr_symm]")`.
-#[lean_obj::lean_export("Lean.Meta.Grind.eqCongrSymmPlaceholderProof")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.eqCongrSymmPlaceholderProof",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn eq_congr_symm_placeholder_proof() -> Expr {
     EQ_CONGR_SYMM_PLACEHOLDER_PROOF.get().clone()
 }
 
 /// `MethodsRefPointed` (private opaque `NonemptyType`, `Types.lean`): a type witness, erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed"
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed",
+    module = "Lean.Meta.Tactic.Grind.Types"
 )]
 pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
@@ -504,7 +511,10 @@ pub fn methods_ref_to_methods(
 
 /// `emptySC` (private, `Types.lean`): `ShareCommon.State.mk _` over `ShareCommon.objectFactory`
 /// (`State.mk` is implemented by `mkStateImpl`), built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn empty_sc() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         slean_init::system::init::share_common::mk_state_impl(
@@ -541,7 +551,10 @@ pub fn congr_key_hash(a: &lean_obj::Obj) -> u64 {
 }
 
 /// `instBEqCongrTheoremCacheKey`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCongrTheoremCacheKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqCongrTheoremCacheKey",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_beq_congr_theorem_cache_key() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_beq_closure()));
@@ -549,7 +562,10 @@ pub fn inst_beq_congr_theorem_cache_key() -> lean_obj::Obj {
 }
 
 /// `instHashableCongrTheoremCacheKey`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableCongrTheoremCacheKey")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableCongrTheoremCacheKey",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_hash_closure()));
@@ -557,7 +573,10 @@ pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
 }
 
 /// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqSplitInfo")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqSplitInfo",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_beq_split_info() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_beq_closure()));
@@ -565,7 +584,10 @@ pub fn inst_beq_split_info() -> lean_obj::Obj {
 }
 
 /// `instHashableSplitInfo` (`hash := SplitInfo.hash`).
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableSplitInfo")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableSplitInfo",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_hashable_split_info() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));

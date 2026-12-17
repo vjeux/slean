@@ -1508,7 +1508,10 @@ static INST_MONAD: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// The value of `instMonadGrindTacticM`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadGrindTacticM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Grind.instMonadGrindTacticM",
+    module = "Lean.Elab.Tactic.Grind.Basic"
+)]
 pub fn inst_monad_grind_tactic_m() -> Obj {
     INST_MONAD.get().clone()
 }
@@ -1525,7 +1528,10 @@ static INST_MONAD_BACKTRACK: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|
 });
 
 /// The value of `instMonadBacktrackSavedStateGrindTacticM`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM",
+    module = "Lean.Elab.Tactic.Grind.Basic"
+)]
 pub fn inst_monad_backtrack_saved_state_grind_tactic_m() -> Obj {
     INST_MONAD_BACKTRACK.get().clone()
 }
@@ -1541,7 +1547,10 @@ static INST_MONAD_EXCEPT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// The value of `instMonadExceptExceptionGrindTacticM`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM",
+    module = "Lean.Elab.Tactic.Grind.Basic"
+)]
 pub fn inst_monad_except_exception_grind_tactic_m() -> Obj {
     INST_MONAD_EXCEPT.get().clone()
 }
@@ -1620,7 +1629,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
         pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM")] pub c_l_lean_elab_tactic_grind_instalternativegrindtacticm "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM", module = "Lean.Elab.Tactic.Grind.Basic")] pub c_l_lean_elab_tactic_grind_instalternativegrindtacticm "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM" = {
         let v478_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v478_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

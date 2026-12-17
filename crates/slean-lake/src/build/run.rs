@@ -186,7 +186,10 @@ impl State {
 const SPINNER_FRAMES: [char; 8] = ['⣾', '⣷', '⣯', '⣟', '⡿', '⢿', '⣻', '⣽'];
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames`.
-#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames")]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames",
+    module = "Lake.Build.Run"
+)]
 pub fn spinner_frames() -> LArray<Boxed<u32>> {
     LArray::from_vec(
         SPINNER_FRAMES
@@ -200,7 +203,10 @@ pub fn spinner_frames() -> LArray<Boxed<u32>> {
 const RESET_LINE: &str = "\x1B[2K\r";
 
 /// `_private.Lake.Build.Run.0.Lake.Ansi.resetLine`.
-#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Ansi.resetLine")]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Run.0.Lake.Ansi.resetLine",
+    module = "Lake.Build.Run"
+)]
 pub fn reset_line() -> LString {
     LString::new(RESET_LINE)
 }
@@ -1217,39 +1223,39 @@ mod tests {
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Lake.noBuildCode`
-    #[lean_obj::lean_export("Lake.noBuildCode")]
+    #[lean_obj::lean_export("Lake.noBuildCode", module = "Lake.Build.Run")]
     pub fn c_l_lake_nobuildcode() -> u32 {
         3u32
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1" = {
         let x_1 = 10493u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2" = {
         let x_1 = 10491u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3" = {
         let x_1 = 10431u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4" = {
         let x_1 = 10367u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5" = {
         let x_1 = 10463u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6" = {
         let x_1 = 10479u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7" = {
         let x_1 = 10487u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8", module = "Lake.Build.Run")] pub c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8 "_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8" = {
         let x_1 = 10494u32;
         boxed(x_1 as usize)
     } }

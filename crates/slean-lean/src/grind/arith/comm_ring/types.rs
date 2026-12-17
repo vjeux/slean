@@ -524,12 +524,18 @@ pub mod defaults {
     }
 
     /// `instInhabitedEqCnstrProof` (an `Inhabited` instance is its `default`).
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstrProof")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstrProof",
+        module = "Lean.Meta.Tactic.Grind.Arith.CommRing.Types"
+    )]
     pub fn inst_inhabited_eq_cnstr_proof() -> EqCnstrProof {
         EQ_CNSTR_PROOF.get().clone()
     }
     /// `instInhabitedEqCnstr`.
-    #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstr")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstr",
+        module = "Lean.Meta.Tactic.Grind.Arith.CommRing.Types"
+    )]
     pub fn inst_inhabited_eq_cnstr() -> EqCnstr {
         EQ_CNSTR.get().clone()
     }

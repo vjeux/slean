@@ -1180,34 +1180,34 @@ pub(crate) mod ilean_json {
 }
 
 /// `Lean.Lsp.instToJsonDecls`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDecls")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDecls", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_to_json_decls() -> lean_obj::Obj {
     ilean_json::closure(|m| ilean_json::decls_to_json(&m).into_obj())
 }
 /// `Lean.Lsp.instFromJsonDecls`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDecls")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDecls", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_from_json_decls() -> lean_obj::Obj {
     ilean_json::closure(|j| ilean_json::except(ilean_json::decls_from_json(Value::from_obj(j))))
 }
 /// `Lean.Lsp.instToJsonRefInfo`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonRefInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonRefInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_to_json_ref_info() -> lean_obj::Obj {
     ilean_json::closure(|i| ilean_json::ref_info_to_json(&Value::from_obj(i)).into_obj())
 }
 /// `Lean.Lsp.instFromJsonRefInfo`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonRefInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonRefInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_from_json_ref_info() -> lean_obj::Obj {
     ilean_json::closure(|j| {
         ilean_json::except(ilean_json::ref_info_from_json(&Value::from_obj(j)).map(Value::into_obj))
     })
 }
 /// `Lean.Lsp.instToJsonModuleRefs`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonModuleRefs")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonModuleRefs", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_to_json_module_refs() -> lean_obj::Obj {
     ilean_json::closure(|m| ilean_json::module_refs_to_json(&m).into_obj())
 }
 /// `Lean.Lsp.instFromJsonModuleRefs`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonModuleRefs")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonModuleRefs", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_from_json_module_refs() -> lean_obj::Obj {
     ilean_json::closure(|j| {
         ilean_json::except(ilean_json::module_refs_from_json(Value::from_obj(j)))
@@ -1282,7 +1282,7 @@ pub fn workspace_edit_append(x: WorkspaceEdit, y: WorkspaceEdit) -> WorkspaceEdi
 }
 
 /// `Lean.Lsp.WorkspaceEdit.instAppend`.
-#[lean_obj::lean_export("Lean.Lsp.WorkspaceEdit.instAppend")]
+#[lean_obj::lean_export("Lean.Lsp.WorkspaceEdit.instAppend", module = "Lean.Data.Lsp.Basic")]
 pub fn workspace_edit_inst_append() -> lean_obj::Obj {
     crate::data::data::lsp::closure_fn(2, |a| {
         workspace_edit_append(Value::from_obj(a[0].clone()), Value::from_obj(a[1].clone()))
@@ -1352,7 +1352,7 @@ pub fn document_change_from_json(
 }
 
 /// `Lean.Lsp.instFromJsonDocumentChange`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDocumentChange")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDocumentChange", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_from_json_document_change() -> lean_obj::Obj {
     crate::data::data::lsp::closure_fn(1, |a| {
         use lean_types::init::prelude::Except;
@@ -1449,24 +1449,33 @@ pub fn inst_from_json_hash_set(
 }
 
 /// `Lean.Lsp.Ipc.ipcStdioConfig`: stdin and stdout piped, stderr inherited.
-#[lean_obj::lean_export("Lean.Lsp.Ipc.ipcStdioConfig")]
+#[lean_obj::lean_export("Lean.Lsp.Ipc.ipcStdioConfig", module = "Lean.Data.Lsp.Ipc")]
 pub fn ipc_stdio_config() -> lean_types::init::system::io::StdioConfig {
     use lean_types::init::system::io::{Stdio, StdioConfig, StdioConfigApi as _};
     StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Inherit)
 }
 
 /// `Lean.Lsp.FileSystemWatcher.create`: bit flag 1.
-#[lean_obj::lean_export("Lean.Lsp.FileSystemWatcher.create")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.FileSystemWatcher.create",
+    module = "Lean.Data.Lsp.Workspace"
+)]
 pub fn file_system_watcher_create() -> Nat {
     Nat::small(1)
 }
 /// `Lean.Lsp.FileSystemWatcher.change`: bit flag 2.
-#[lean_obj::lean_export("Lean.Lsp.FileSystemWatcher.change")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.FileSystemWatcher.change",
+    module = "Lean.Data.Lsp.Workspace"
+)]
 pub fn file_system_watcher_change() -> Nat {
     Nat::small(2)
 }
 /// `Lean.Lsp.FileSystemWatcher.delete`: bit flag 4.
-#[lean_obj::lean_export("Lean.Lsp.FileSystemWatcher.delete")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.FileSystemWatcher.delete",
+    module = "Lean.Data.Lsp.Workspace"
+)]
 pub fn file_system_watcher_delete() -> Nat {
     Nat::small(4)
 }
@@ -1478,7 +1487,7 @@ lean_obj::import! {
     pap fn inst_to_string_position_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringPosition___lam__0" / 1;
 }
 /// `Lean.Lsp.instToStringPosition`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToStringPosition")]
+#[lean_obj::lean_export("Lean.Lsp.instToStringPosition", module = "Lean.Data.Lsp.BasicAux")]
 pub fn inst_to_string_position() -> lean_obj::Obj {
     inst_to_string_position_pap().into_obj()
 }
@@ -1487,7 +1496,7 @@ lean_obj::import! {
     pap fn inst_append_text_edit_batch_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instAppendTextEditBatch___aux__1___boxed" / 2;
 }
 /// `Lean.Lsp.instAppendTextEditBatch`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instAppendTextEditBatch")]
+#[lean_obj::lean_export("Lean.Lsp.instAppendTextEditBatch", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_append_text_edit_batch() -> lean_obj::Obj {
     inst_append_text_edit_batch_pap().into_obj()
 }
@@ -1496,7 +1505,10 @@ lean_obj::import! {
     pap fn inst_coe_text_edit_text_edit_batch_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instCoeTextEditTextEditBatch___lam__0" / 1;
 }
 /// `Lean.Lsp.instCoeTextEditTextEditBatch`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instCoeTextEditTextEditBatch")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instCoeTextEditTextEditBatch",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn inst_coe_text_edit_text_edit_batch() -> lean_obj::Obj {
     inst_coe_text_edit_text_edit_batch_pap().into_obj()
 }
@@ -1505,7 +1517,7 @@ lean_obj::import! {
     pap fn inst_from_json_markup_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMarkupKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonMarkupKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonMarkupKind")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonMarkupKind", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_from_json_markup_kind() -> lean_obj::Obj {
     inst_from_json_markup_kind_pap().into_obj()
 }
@@ -1514,7 +1526,7 @@ lean_obj::import! {
     pap fn inst_to_json_document_change_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentChange___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonDocumentChange`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentChange")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentChange", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_to_json_document_change() -> lean_obj::Obj {
     inst_to_json_document_change_pap().into_obj()
 }
@@ -1523,7 +1535,7 @@ lean_obj::import! {
     pap fn inst_to_json_markup_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonMarkupKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonMarkupKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonMarkupKind")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonMarkupKind", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_to_json_markup_kind() -> lean_obj::Obj {
     inst_to_json_markup_kind_pap().into_obj()
 }
@@ -1532,7 +1544,10 @@ lean_obj::import! {
     pap fn inst_to_string_text_document_position_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringTextDocumentPositionParams___lam__0" / 1;
 }
 /// `Lean.Lsp.instToStringTextDocumentPositionParams`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToStringTextDocumentPositionParams")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToStringTextDocumentPositionParams",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn inst_to_string_text_document_position_params() -> lean_obj::Obj {
     inst_to_string_text_document_position_params_pap().into_obj()
 }
@@ -1541,7 +1556,10 @@ lean_obj::import! {
     pap fn inst_from_json_code_action_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionTriggerKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonCodeActionTriggerKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonCodeActionTriggerKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonCodeActionTriggerKind",
+    module = "Lean.Data.Lsp.CodeActions"
+)]
 pub fn inst_from_json_code_action_trigger_kind() -> lean_obj::Obj {
     inst_from_json_code_action_trigger_kind_pap().into_obj()
 }
@@ -1550,7 +1568,10 @@ lean_obj::import! {
     pap fn inst_to_json_code_action_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCodeActionTriggerKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonCodeActionTriggerKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonCodeActionTriggerKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonCodeActionTriggerKind",
+    module = "Lean.Data.Lsp.CodeActions"
+)]
 pub fn inst_to_json_code_action_trigger_kind() -> lean_obj::Obj {
     inst_to_json_code_action_trigger_kind_pap().into_obj()
 }
@@ -1559,7 +1580,10 @@ lean_obj::import! {
     pap fn inst_from_json_diagnostic_code_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticCode___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonDiagnosticCode`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDiagnosticCode")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDiagnosticCode",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_from_json_diagnostic_code() -> lean_obj::Obj {
     inst_from_json_diagnostic_code_pap().into_obj()
 }
@@ -1568,7 +1592,10 @@ lean_obj::import! {
     pap fn inst_from_json_diagnostic_severity_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticSeverity___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonDiagnosticSeverity`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDiagnosticSeverity")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDiagnosticSeverity",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_from_json_diagnostic_severity() -> lean_obj::Obj {
     inst_from_json_diagnostic_severity_pap().into_obj()
 }
@@ -1577,7 +1604,10 @@ lean_obj::import! {
     pap fn inst_from_json_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonDiagnosticTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDiagnosticTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDiagnosticTag",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_from_json_diagnostic_tag() -> lean_obj::Obj {
     inst_from_json_diagnostic_tag_pap().into_obj()
 }
@@ -1586,7 +1616,10 @@ lean_obj::import! {
     pap fn inst_from_json_lean_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanDiagnosticTag___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanDiagnosticTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonLeanDiagnosticTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonLeanDiagnosticTag",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_from_json_lean_diagnostic_tag() -> lean_obj::Obj {
     inst_from_json_lean_diagnostic_tag_pap().into_obj()
 }
@@ -1595,7 +1628,10 @@ lean_obj::import! {
     pap fn inst_to_json_diagnostic_code_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticCode___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonDiagnosticCode`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDiagnosticCode")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDiagnosticCode",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_to_json_diagnostic_code() -> lean_obj::Obj {
     inst_to_json_diagnostic_code_pap().into_obj()
 }
@@ -1604,7 +1640,10 @@ lean_obj::import! {
     pap fn inst_to_json_diagnostic_severity_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticSeverity___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonDiagnosticSeverity`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDiagnosticSeverity")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDiagnosticSeverity",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_to_json_diagnostic_severity() -> lean_obj::Obj {
     inst_to_json_diagnostic_severity_pap().into_obj()
 }
@@ -1613,7 +1652,10 @@ lean_obj::import! {
     pap fn inst_to_json_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticTag___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonDiagnosticTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDiagnosticTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDiagnosticTag",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_to_json_diagnostic_tag() -> lean_obj::Obj {
     inst_to_json_diagnostic_tag_pap().into_obj()
 }
@@ -1622,7 +1664,10 @@ lean_obj::import! {
     pap fn inst_to_json_lean_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanDiagnosticTag___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanDiagnosticTag`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonLeanDiagnosticTag")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonLeanDiagnosticTag",
+    module = "Lean.Data.Lsp.Diagnostics"
+)]
 pub fn inst_to_json_lean_diagnostic_tag() -> lean_obj::Obj {
     inst_to_json_lean_diagnostic_tag_pap().into_obj()
 }
@@ -1631,7 +1676,10 @@ lean_obj::import! {
     pap fn inst_from_json_lean_file_progress_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanFileProgressKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonLeanFileProgressKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonLeanFileProgressKind",
+    module = "Lean.Data.Lsp.Extra"
+)]
 pub fn inst_from_json_lean_file_progress_kind() -> lean_obj::Obj {
     inst_from_json_lean_file_progress_kind_pap().into_obj()
 }
@@ -1640,7 +1688,10 @@ lean_obj::import! {
     pap fn inst_from_json_wait_for_diagnostics_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWaitForDiagnostics___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonWaitForDiagnostics`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonWaitForDiagnostics")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonWaitForDiagnostics",
+    module = "Lean.Data.Lsp.Extra"
+)]
 pub fn inst_from_json_wait_for_diagnostics() -> lean_obj::Obj {
     inst_from_json_wait_for_diagnostics_pap().into_obj()
 }
@@ -1649,7 +1700,10 @@ lean_obj::import! {
     pap fn inst_to_json_lean_file_progress_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanFileProgressKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonLeanFileProgressKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonLeanFileProgressKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonLeanFileProgressKind",
+    module = "Lean.Data.Lsp.Extra"
+)]
 pub fn inst_to_json_lean_file_progress_kind() -> lean_obj::Obj {
     inst_to_json_lean_file_progress_kind_pap().into_obj()
 }
@@ -1658,7 +1712,10 @@ lean_obj::import! {
     pap fn inst_to_json_wait_for_diagnostics_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWaitForDiagnostics___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonWaitForDiagnostics`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonWaitForDiagnostics")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonWaitForDiagnostics",
+    module = "Lean.Data.Lsp.Extra"
+)]
 pub fn inst_to_json_wait_for_diagnostics() -> lean_obj::Obj {
     inst_to_json_wait_for_diagnostics_pap().into_obj()
 }
@@ -1667,7 +1724,10 @@ lean_obj::import! {
     pap fn inst_from_json_initialized_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInitializedParams___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonInitializedParams`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInitializedParams")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInitializedParams",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn inst_from_json_initialized_params() -> lean_obj::Obj {
     inst_from_json_initialized_params_pap().into_obj()
 }
@@ -1676,7 +1736,7 @@ lean_obj::import! {
     pap fn inst_from_json_trace_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTrace___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonTrace`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonTrace")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonTrace", module = "Lean.Data.Lsp.InitShutdown")]
 pub fn inst_from_json_trace() -> lean_obj::Obj {
     inst_from_json_trace_pap().into_obj()
 }
@@ -1685,7 +1745,10 @@ lean_obj::import! {
     pap fn inst_to_json_initialized_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInitializedParams___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonInitializedParams`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonInitializedParams")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonInitializedParams",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn inst_to_json_initialized_params() -> lean_obj::Obj {
     inst_to_json_initialized_params_pap().into_obj()
 }
@@ -1694,7 +1757,7 @@ lean_obj::import! {
     pap fn trace_has_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_Trace_hasToJson___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.Trace.hasToJson`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.Trace.hasToJson")]
+#[lean_obj::lean_export("Lean.Lsp.Trace.hasToJson", module = "Lean.Data.Lsp.InitShutdown")]
 pub fn trace_has_to_json() -> lean_obj::Obj {
     trace_has_to_json_pap().into_obj()
 }
@@ -1703,7 +1766,7 @@ lean_obj::import! {
     pap fn inst_from_json_import_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonImportInfo___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonImportInfo`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonImportInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonImportInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_from_json_import_info() -> lean_obj::Obj {
     inst_from_json_import_info_pap().into_obj()
 }
@@ -1712,7 +1775,7 @@ lean_obj::import! {
     pap fn inst_to_json_decl_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDeclInfo___lam__0" / 1;
 }
 /// `Lean.Lsp.instToJsonDeclInfo`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDeclInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDeclInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_to_json_decl_info() -> lean_obj::Obj {
     inst_to_json_decl_info_pap().into_obj()
 }
@@ -1721,7 +1784,7 @@ lean_obj::import! {
     pap fn inst_to_json_import_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonImportInfo___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonImportInfo`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonImportInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonImportInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_to_json_import_info() -> lean_obj::Obj {
     inst_to_json_import_info_pap().into_obj()
 }
@@ -1730,7 +1793,10 @@ lean_obj::import! {
     pap fn inst_from_json_text_document_sync_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTextDocumentSyncKind___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonTextDocumentSyncKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextDocumentSyncKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonTextDocumentSyncKind",
+    module = "Lean.Data.Lsp.TextSync"
+)]
 pub fn inst_from_json_text_document_sync_kind() -> lean_obj::Obj {
     inst_from_json_text_document_sync_kind_pap().into_obj()
 }
@@ -1739,7 +1805,10 @@ lean_obj::import! {
     pap fn inst_to_json_text_document_sync_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonTextDocumentSyncKind___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonTextDocumentSyncKind`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonTextDocumentSyncKind")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonTextDocumentSyncKind",
+    module = "Lean.Data.Lsp.TextSync"
+)]
 pub fn inst_to_json_text_document_sync_kind() -> lean_obj::Obj {
     inst_to_json_text_document_sync_kind_pap().into_obj()
 }
@@ -1748,7 +1817,10 @@ lean_obj::import! {
     pap fn text_document_content_change_event_has_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_TextDocumentContentChangeEvent_hasToJson___lam__0" / 1;
 }
 /// `Lean.Lsp.TextDocumentContentChangeEvent.hasToJson`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.TextDocumentContentChangeEvent.hasToJson")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.TextDocumentContentChangeEvent.hasToJson",
+    module = "Lean.Data.Lsp.TextSync"
+)]
 pub fn text_document_content_change_event_has_to_json() -> lean_obj::Obj {
     text_document_content_change_event_has_to_json_pap().into_obj()
 }
@@ -1757,7 +1829,7 @@ lean_obj::import! {
     pap fn inst_from_json_message_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMessageType___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instFromJsonMessageType`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonMessageType")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonMessageType", module = "Lean.Data.Lsp.Window")]
 pub fn inst_from_json_message_type() -> lean_obj::Obj {
     inst_from_json_message_type_pap().into_obj()
 }
@@ -1766,7 +1838,7 @@ lean_obj::import! {
     pap fn inst_to_json_message_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonMessageType___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonMessageType`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonMessageType")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonMessageType", module = "Lean.Data.Lsp.Window")]
 pub fn inst_to_json_message_type() -> lean_obj::Obj {
     inst_to_json_message_type_pap().into_obj()
 }
@@ -1775,7 +1847,10 @@ lean_obj::import! {
     pap fn inst_from_json_file_change_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonFileChangeType___lam__0" / 1;
 }
 /// `Lean.Lsp.instFromJsonFileChangeType`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonFileChangeType")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonFileChangeType",
+    module = "Lean.Data.Lsp.Workspace"
+)]
 pub fn inst_from_json_file_change_type() -> lean_obj::Obj {
     inst_from_json_file_change_type_pap().into_obj()
 }
@@ -1784,7 +1859,10 @@ lean_obj::import! {
     pap fn inst_to_json_file_change_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonFileChangeType___lam__0___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonFileChangeType`: its function's closure.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonFileChangeType")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonFileChangeType",
+    module = "Lean.Data.Lsp.Workspace"
+)]
 pub fn inst_to_json_file_change_type() -> lean_obj::Obj {
     inst_to_json_file_change_type_pap().into_obj()
 }
@@ -1832,7 +1910,7 @@ fn closure1(f: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static) 
 }
 
 /// `Lean.Lsp.instToJsonTextEditBatch`: `⟨@toJson (Array TextEdit) _⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonTextEditBatch")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonTextEditBatch", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
     let inst = crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_TEXT_EDIT
         .get()
@@ -1842,7 +1920,7 @@ pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
     closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonTextEditBatch`: `⟨@fromJson? (Array TextEdit) _⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextEditBatch")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextEditBatch", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
     let inst = crate::lean_globals::lean::data::lsp::basic::INST_FROM_JSON_TEXT_EDIT
         .get()
@@ -1852,7 +1930,7 @@ pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
     closure1(move |j| array_from_json(inst.get(), j))
 }
 /// `Lean.Lsp.instToJsonDocumentSelector`: `⟨@toJson (Array DocumentFilter) _⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentSelector")]
+#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentSelector", module = "Lean.Data.Lsp.Basic")]
 pub fn inst_to_json_document_selector() -> lean_obj::Obj {
     // The derived instance (lean-derive), built directly: its global is a port of this module
     // too, which may be stored after this one.
@@ -1861,19 +1939,28 @@ pub fn inst_to_json_document_selector() -> lean_obj::Obj {
     closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonDocumentSelector`: `⟨@fromJson? (Array DocumentFilter) _⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDocumentSelector")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDocumentSelector",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn inst_from_json_document_selector() -> lean_obj::Obj {
     let inst = crate::lean_lsp_inst_from_json_document_filter();
     let inst = lean_obj::Shared::new(inst);
     closure1(move |j| array_from_json(inst.get(), j))
 }
 /// `Lean.Lsp.instEmptyCollectionTextEditBatch`: `⟨#[]⟩`.
-#[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionTextEditBatch")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instEmptyCollectionTextEditBatch",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn inst_empty_collection_text_edit_batch() -> LArray<TextEdit> {
     LArray::from_vec(vec![])
 }
 /// `Lean.Lsp.WorkspaceEdit.instEmptyCollection`: `⟨{}⟩`.
-#[lean_obj::lean_export("Lean.Lsp.WorkspaceEdit.instEmptyCollection")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.WorkspaceEdit.instEmptyCollection",
+    module = "Lean.Data.Lsp.Basic"
+)]
 pub fn workspace_edit_inst_empty_collection() -> WorkspaceEdit {
     WorkspaceEdit::mk(
         lean_types::Option::none(),
@@ -1883,7 +1970,7 @@ pub fn workspace_edit_inst_empty_collection() -> WorkspaceEdit {
 }
 /// `Lean.Lsp.instFromJsonDeclInfo`: its function's closure (the `Inhabited Json` default it is
 /// closed over is only for `xs[i]!`).
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDeclInfo")]
+#[lean_obj::lean_export("Lean.Lsp.instFromJsonDeclInfo", module = "Lean.Data.Lsp.Internal")]
 pub fn inst_from_json_decl_info() -> lean_obj::Obj {
     closure1(|j| {
         from_json_decl_info(
@@ -1899,7 +1986,10 @@ lean_obj::import! {
 
 /// `Lean.Lsp.instFromJsonTextDocumentContentChangeEvent`: its function closed over the `String`
 /// and `Range` decoders.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonTextDocumentContentChangeEvent")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonTextDocumentContentChangeEvent",
+    module = "Lean.Data.Lsp.TextSync"
+)]
 pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
     let s = json_get_str_pap().into_obj();
     let r = crate::lean_globals::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
@@ -1966,7 +2056,10 @@ lean_obj::import! {
 /// `Lean.Lsp.instFromJsonInitializeParams`: its function closed over its field decoders (`Int`,
 /// `ClientInfo`, `String`, `InitializationOptions`, `ClientCapabilities`, `Array WorkspaceFolder`,
 /// `Trace`).
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonInitializeParams")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonInitializeParams",
+    module = "Lean.Data.Lsp.InitShutdown"
+)]
 pub fn inst_from_json_initialize_params() -> lean_obj::Obj {
     let int = json_get_int_pap().into_obj();
     let client_info =
@@ -2017,33 +2110,33 @@ pub fn inst_from_json_initialize_params() -> lean_obj::Obj {
 }
 
 /// `Lean.Lsp.RefIdent.instFromJson`: `⟨fromJson?⟩`.
-#[lean_obj::lean_export("Lean.Lsp.RefIdent.instFromJson")]
+#[lean_obj::lean_export("Lean.Lsp.RefIdent.instFromJson", module = "Lean.Data.Lsp.Internal")]
 pub fn ref_ident_inst_from_json() -> lean_obj::Obj {
     closure1(|j| ref_ident_from_json_q(Value::from_obj(j)).into_obj())
 }
 /// `Lean.Lsp.RefIdent.instToJson`: `⟨toJson⟩`.
-#[lean_obj::lean_export("Lean.Lsp.RefIdent.instToJson")]
+#[lean_obj::lean_export("Lean.Lsp.RefIdent.instToJson", module = "Lean.Data.Lsp.Internal")]
 pub fn ref_ident_inst_to_json() -> lean_obj::Obj {
     closure1(|i| ref_ident_to_json(RefIdent::from_obj(i)).into_obj())
 }
 
 /// `Lean.Lsp.instLTPosition`: `ltOfOrd` (a proposition: erased).
-#[lean_obj::lean_export("Lean.Lsp.instLTPosition")]
+#[lean_obj::lean_export("Lean.Lsp.instLTPosition", module = "Lean.Data.Lsp.BasicAux")]
 pub fn inst_lt_position() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 /// `Lean.Lsp.instLEPosition`: `leOfOrd` (erased).
-#[lean_obj::lean_export("Lean.Lsp.instLEPosition")]
+#[lean_obj::lean_export("Lean.Lsp.instLEPosition", module = "Lean.Data.Lsp.BasicAux")]
 pub fn inst_le_position() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 /// `Lean.Lsp.instLTRange`: `ltOfOrd` (erased).
-#[lean_obj::lean_export("Lean.Lsp.instLTRange")]
+#[lean_obj::lean_export("Lean.Lsp.instLTRange", module = "Lean.Data.Lsp.BasicAux")]
 pub fn inst_lt_range() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 /// `Lean.Lsp.instLERange`: `leOfOrd` (erased).
-#[lean_obj::lean_export("Lean.Lsp.instLERange")]
+#[lean_obj::lean_export("Lean.Lsp.instLERange", module = "Lean.Data.Lsp.BasicAux")]
 pub fn inst_le_range() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -2099,13 +2192,13 @@ pub mod lean_consts {
         pap fn p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0" / 1;
         pap fn p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionDecls")] pub c_l_lean_lsp_instemptycollectiondecls "Lean.Lsp.instEmptyCollectionDecls" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionDecls._aux_1")] pub c_l_lean_lsp_instemptycollectiondecls_aux_1 "Lean.Lsp.instEmptyCollectionDecls._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionModuleRefs")] pub c_l_lean_lsp_instemptycollectionmodulerefs "Lean.Lsp.instEmptyCollectionModuleRefs" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionModuleRefs._aux_1")] pub c_l_lean_lsp_instemptycollectionmodulerefs_aux_1 "Lean.Lsp.instEmptyCollectionModuleRefs._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instForInIdDeclsProdStringDeclInfo")] pub c_l_lean_lsp_instforiniddeclsprodstringdeclinfo "Lean.Lsp.instForInIdDeclsProdStringDeclInfo" = { obj(p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instFromJsonShowMessageResponse")] pub c_l_lean_lsp_instfromjsonshowmessageresponse "Lean.Lsp.instFromJsonShowMessageResponse" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionDecls", module = "Lean.Data.Lsp.Internal")] pub c_l_lean_lsp_instemptycollectiondecls "Lean.Lsp.instEmptyCollectionDecls" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionDecls._aux_1", module = "Lean.Data.Lsp.Internal")] pub c_l_lean_lsp_instemptycollectiondecls_aux_1 "Lean.Lsp.instEmptyCollectionDecls._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionModuleRefs", module = "Lean.Data.Lsp.Internal")] pub c_l_lean_lsp_instemptycollectionmodulerefs "Lean.Lsp.instEmptyCollectionModuleRefs" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instEmptyCollectionModuleRefs._aux_1", module = "Lean.Data.Lsp.Internal")] pub c_l_lean_lsp_instemptycollectionmodulerefs_aux_1 "Lean.Lsp.instEmptyCollectionModuleRefs._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instForInIdDeclsProdStringDeclInfo", module = "Lean.Data.Lsp.Internal")] pub c_l_lean_lsp_instforiniddeclsprodstringdeclinfo "Lean.Lsp.instForInIdDeclsProdStringDeclInfo" = { obj(p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instFromJsonShowMessageResponse", module = "Lean.Data.Lsp.Window")] pub c_l_lean_lsp_instfromjsonshowmessageresponse "Lean.Lsp.instFromJsonShowMessageResponse" = {
         obj(p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instToJsonShowMessageResponse")] pub c_l_lean_lsp_insttojsonshowmessageresponse "Lean.Lsp.instToJsonShowMessageResponse" = { obj(p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Lsp.instToJsonShowMessageResponse", module = "Lean.Data.Lsp.Window")] pub c_l_lean_lsp_insttojsonshowmessageresponse "Lean.Lsp.instToJsonShowMessageResponse" = { obj(p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0()) } }
 }

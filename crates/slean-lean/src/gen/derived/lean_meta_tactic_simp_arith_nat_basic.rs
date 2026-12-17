@@ -19,7 +19,10 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExpr_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Nat.instReprExpr_lean",
+    module = "Lean.Meta.Tactic.Simp.Arith.Nat.Basic"
+)]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_lean_closure()))
@@ -36,7 +39,10 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean",
+    module = "Lean.Meta.Tactic.Simp.Arith.Nat.Basic"
+)]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::ExprCnstr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure()))
@@ -53,7 +59,10 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean",
+    module = "Lean.Meta.Tactic.Simp.Arith.Nat.Basic"
+)]
 pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::PolyCnstr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure()))

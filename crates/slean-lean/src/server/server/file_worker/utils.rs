@@ -393,7 +393,10 @@ fn _unused(_: List<Obj>) -> Cmds {
 }
 
 /// `Lean.Server.FileWorker.RpcSession.keepAliveTimeMs`: 30 s.
-#[lean_obj::lean_export("Lean.Server.FileWorker.RpcSession.keepAliveTimeMs")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.RpcSession.keepAliveTimeMs",
+    module = "Lean.Server.FileWorker.Utils"
+)]
 pub fn rpc_session_keep_alive_time_ms() -> Nat {
     Nat::small(30000)
 }

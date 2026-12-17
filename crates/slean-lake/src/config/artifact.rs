@@ -141,19 +141,19 @@ lean_obj::import! {
 }
 
 /// `Lake.ArtifactDescr.instFromJson`: `⟨ArtifactDescr.fromJson?⟩`.
-#[lean_obj::lean_export("Lake.ArtifactDescr.instFromJson")]
+#[lean_obj::lean_export("Lake.ArtifactDescr.instFromJson", module = "Lake.Config.Artifact")]
 pub fn artifact_descr_inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.ArtifactDescr.instToJson`: `⟨(toJson ·.relPath)⟩`.
-#[lean_obj::lean_export("Lake.ArtifactDescr.instToJson")]
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToJson", module = "Lake.Config.Artifact")]
 pub fn artifact_descr_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.ArtifactDescr.instToString`: `⟨(·.relPath.toString)⟩`.
-#[lean_obj::lean_export("Lake.ArtifactDescr.instToString")]
+#[lean_obj::lean_export("Lake.ArtifactDescr.instToString", module = "Lake.Config.Artifact")]
 pub fn artifact_descr_inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }

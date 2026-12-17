@@ -94,7 +94,10 @@ pub fn lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0(_x_
     x_15
 }
 /// `Lean.Meta.Grind.instBEqEMatchDiagNode`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqEMatchDiagNode")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqEMatchDiagNode",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn lean_meta_grind_inst_beq_ematch_diag_node() -> lean_obj::Obj {
     K_L_LEAN_META_GRIND_INSTBEQEMATCHDIAGNODE.get().clone()
 }
@@ -124,7 +127,10 @@ pub fn lean_meta_grind_inst_beq_ematch_diag_node_beq<A1: lean_obj::Value, A2: le
         x_10 } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Meta.Grind.instHashableEMatchDiagNode`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableEMatchDiagNode")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableEMatchDiagNode",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn lean_meta_grind_inst_hashable_ematch_diag_node() -> lean_obj::Obj {
     K_L_LEAN_META_GRIND_INSTHASHABLEEMATCHDIAGNODE.get().clone()
 }

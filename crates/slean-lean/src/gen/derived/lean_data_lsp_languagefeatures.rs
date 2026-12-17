@@ -22,7 +22,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_document_color_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDocumentColorOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonDocumentColorOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonDocumentColorOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonDocumentColorOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_from_json_document_color_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_document_color_options_closure()))
@@ -38,7 +41,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_document_color_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentColorOptions_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonDocumentColorOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentColorOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonDocumentColorOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_to_json_document_color_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_document_color_options_closure()))
@@ -57,7 +63,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_reference_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonReferenceContext_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonReferenceContext`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonReferenceContext")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonReferenceContext",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_from_json_reference_context() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_reference_context_closure()))
@@ -73,7 +82,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_reference_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonReferenceContext_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonReferenceContext`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonReferenceContext")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonReferenceContext",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_to_json_reference_context() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_reference_context_closure()))
@@ -91,7 +103,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_from_json_rename_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRenameOptions_fromJson" / 1;
 }
 /// `Lean.Lsp.instFromJsonRenameOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonRenameOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonRenameOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_from_json_rename_options() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_rename_options_closure()))
@@ -107,7 +122,10 @@ lean_obj::import! {
     pap fn lean_lsp_inst_to_json_rename_options_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRenameOptions_toJson___boxed" / 1;
 }
 /// `Lean.Lsp.instToJsonRenameOptions`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonRenameOptions")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonRenameOptions",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_to_json_rename_options() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<bool>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<bool>>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_rename_options_closure()))
@@ -224,7 +242,10 @@ pub fn lean_lsp_completion_item_tag_of_nat<A1: lean_obj::Value>(_x_1: &A1) -> le
     x_2
 }
 /// `Lean.Lsp.instBEqCompletionItem`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instBEqCompletionItem")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instBEqCompletionItem",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_beq_completion_item() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTBEQCOMPLETIONITEM.get().clone()
 }
@@ -361,7 +382,10 @@ pub fn lean_lsp_inst_beq_completion_item_beq<A1: lean_obj::Value, A2: lean_obj::
         "a constructor the case lists") }) != 0
 }
 /// `Lean.Lsp.instBEqResolvableCompletionItem`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instBEqResolvableCompletionItem")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instBEqResolvableCompletionItem",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_beq_resolvable_completion_item() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTBEQRESOLVABLECOMPLETIONITEM.get().clone()
 }
@@ -538,7 +562,10 @@ pub fn lean_lsp_inst_from_json_document_symbol_aux<A2: lean_obj::Value>(x_2: A2)
     x_3
 }
 /// `Lean.Lsp.instFromJsonResolvableCompletionItem`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonResolvableCompletionItem")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonResolvableCompletionItem",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_from_json_resolvable_completion_item() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONRESOLVABLECOMPLETIONITEM.get().clone()
 }
@@ -831,7 +858,10 @@ pub fn lean_lsp_inst_from_json_resolvable_completion_item_from_json<A1: lean_obj
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instFromJsonResolvableCompletionList`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instFromJsonResolvableCompletionList")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instFromJsonResolvableCompletionList",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_from_json_resolvable_completion_list() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTFROMJSONRESOLVABLECOMPLETIONLIST.get().clone()
 }
@@ -899,7 +929,10 @@ pub fn lean_lsp_inst_to_json_document_symbol_aux<A2: lean_obj::Value>(x_2: A2) -
     x_3
 }
 /// `Lean.Lsp.instToJsonResolvableCompletionItem`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonResolvableCompletionItem")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonResolvableCompletionItem",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_to_json_resolvable_completion_item() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONRESOLVABLECOMPLETIONITEM.get().clone()
 }
@@ -1037,7 +1070,10 @@ pub fn lean_lsp_inst_to_json_resolvable_completion_item_to_json<A1: lean_obj::Va
     x_39
 }
 /// `Lean.Lsp.instToJsonResolvableCompletionList`, from its IR.
-#[lean_obj::lean_export("Lean.Lsp.instToJsonResolvableCompletionList")]
+#[lean_obj::lean_export(
+    "Lean.Lsp.instToJsonResolvableCompletionList",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
 pub fn lean_lsp_inst_to_json_resolvable_completion_list() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTTOJSONRESOLVABLECOMPLETIONLIST.get().clone()
 }

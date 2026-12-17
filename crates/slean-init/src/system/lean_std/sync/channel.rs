@@ -667,6 +667,6 @@ pub mod lean_consts {
         pap fn p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed" / 3;
         pap fn p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_CloseableChannel_instToStringError___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO")] pub c_l_std_closeablechannel_instmonadlifteioerrorio "Std.CloseableChannel.instMonadLiftEIOErrorIO" = { obj(p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instToStringError")] pub c_l_std_closeablechannel_insttostringerror "Std.CloseableChannel.instToStringError" = { obj(p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO", module = "Std.Sync.Channel")] pub c_l_std_closeablechannel_instmonadlifteioerrorio "Std.CloseableChannel.instMonadLiftEIOErrorIO" = { obj(p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instToStringError", module = "Std.Sync.Channel")] pub c_l_std_closeablechannel_insttostringerror "Std.CloseableChannel.instToStringError" = { obj(p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0()) } }
 }

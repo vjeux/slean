@@ -1050,14 +1050,14 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_MESSAGEDATA_NIL: lean_obj::Obj = "l_Lean_MessageData_nil";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTracePostprocessor")] pub c_l_lean_postprocesstraces_instinhabitedtracepostprocessor "Lean.PostprocessTraces.instInhabitedTracePostprocessor" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTracePostprocessor", module = "Lean.PostprocessTraces.Basic")] pub c_l_lean_postprocesstraces_instinhabitedtracepostprocessor "Lean.PostprocessTraces.instInhabitedTracePostprocessor" = {
         obj(p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTraceTree")] pub c_l_lean_postprocesstraces_instinhabitedtracetree "Lean.PostprocessTraces.instInhabitedTraceTree" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTraceTree", module = "Lean.PostprocessTraces.Basic")] pub c_l_lean_postprocesstraces_instinhabitedtracetree "Lean.PostprocessTraces.instInhabitedTraceTree" = {
         let v1555_x_1 = G_L_LEAN_MESSAGEDATA_NIL.get().clone();
         ctor(1, [v1555_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessTracesCmd")] pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessTracesCmd", module = "Lean.PostprocessTraces.PostprocessTracesCommand")] pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
         let v1584_x_1 = nat(0);
         let v1583_x_1 = s("command");
         let v1584_x_2 = f_l_lean_name_mkstr1(v1583_x_1.clone());

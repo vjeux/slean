@@ -44,7 +44,7 @@ lean_obj::import! {
 const INVALID_CONFIG_ENV_VAR: &str = "LAKE_INVALID_CONFIG";
 
 /// `Lake.invalidConfigEnvVar`: set when `lake serve` falls back to plain `lean --server`.
-#[lean_obj::lean_export("Lake.invalidConfigEnvVar")]
+#[lean_obj::lean_export("Lake.invalidConfigEnvVar", module = "Lake.CLI.Serve")]
 pub fn invalid_config_env_var() -> LString {
     LString::new(INVALID_CONFIG_ENV_VAR)
 }
@@ -312,7 +312,7 @@ pub fn setup_file_entry(
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.noConfigFileCode`
-    #[lean_obj::lean_export("Lake.noConfigFileCode")]
+    #[lean_obj::lean_export("Lake.noConfigFileCode", module = "Lake.CLI.Serve")]
     pub fn c_l_lake_noconfigfilecode() -> u32 {
         2u32
     }

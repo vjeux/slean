@@ -502,31 +502,31 @@ pub fn has_no_diff(repo: Obj) -> bool {
 // ----- Constants and the remaining wrappers.
 
 /// `Lake.Git.defaultRemote`.
-#[lean_obj::lean_export("Lake.Git.defaultRemote")]
+#[lean_obj::lean_export("Lake.Git.defaultRemote", module = "Lake.Util.Git")]
 pub fn default_remote() -> LString {
     LString::new("origin")
 }
 
 /// `Lake.Git.upstreamBranch`.
-#[lean_obj::lean_export("Lake.Git.upstreamBranch")]
+#[lean_obj::lean_export("Lake.Git.upstreamBranch", module = "Lake.Util.Git")]
 pub fn upstream_branch() -> LString {
     LString::new("master")
 }
 
 /// `Lake.GitRev.head`.
-#[lean_obj::lean_export("Lake.GitRev.head")]
+#[lean_obj::lean_export("Lake.GitRev.head", module = "Lake.Util.Git")]
 pub fn rev_head() -> LString {
     LString::new("HEAD")
 }
 
 /// `Lake.GitRev.fetchHead`.
-#[lean_obj::lean_export("Lake.GitRev.fetchHead")]
+#[lean_obj::lean_export("Lake.GitRev.fetchHead", module = "Lake.Util.Git")]
 pub fn rev_fetch_head() -> LString {
     LString::new("FETCH_HEAD")
 }
 
 /// `Lake.GitRepo.cwd`: the repository at `.` (a one-field structure).
-#[lean_obj::lean_export("Lake.GitRepo.cwd")]
+#[lean_obj::lean_export("Lake.GitRepo.cwd", module = "Lake.Util.Git")]
 pub fn repo_cwd() -> Obj {
     lean_types::init::system::file_path::FilePath::mk(LString::new(".")).into_obj()
 }
@@ -561,8 +561,8 @@ lean_obj::import! {
 
 /// `Lake.GitRepo.instCoeFilePath`: `⟨(·.dir)⟩`; also `Lake.GitRepo.instToString`
 /// (`⟨(·.dir.toString)⟩`: a path is its string, the same closure).
-#[lean_obj::lean_export("Lake.GitRepo.instToString")]
-#[lean_obj::lean_export("Lake.GitRepo.instCoeFilePath")]
+#[lean_obj::lean_export("Lake.GitRepo.instToString", module = "Lake.Util.Git")]
+#[lean_obj::lean_export("Lake.GitRepo.instCoeFilePath", module = "Lake.Util.Git")]
 pub fn git_repo_inst_coe_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(dir_pap())
 }

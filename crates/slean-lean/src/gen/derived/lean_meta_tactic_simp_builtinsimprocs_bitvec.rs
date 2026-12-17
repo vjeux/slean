@@ -45,7 +45,8 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_de
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral`, from its IR.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral"
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral",
+    module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec"
 )]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal() -> lean_obj::Obj {
     K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL.get().clone()

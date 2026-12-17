@@ -2009,7 +2009,7 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_0 "Lean.Elab.expandOptNamedPrio._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_1 "Lean.Elab.expandOptNamedPrio._closed_1" = { s("Parser") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkElabAttribute._auto_1")] pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkElabAttribute._auto_1", module = "Lean.Elab.Util")] pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {
         let v404_x_1 = s("decl_name%");
         let v405_x_1 = f_l_lean_mkatom(v404_x_1.clone());
         let v405_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();

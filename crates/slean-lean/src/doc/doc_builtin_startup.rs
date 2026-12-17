@@ -375,13 +375,13 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8", module = "Lean.Elab.DocString.Builtin.Postponed")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
         let v181_x_1 = s("PostponedName");
         let v181_x_2 = c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8();
         let v181_x_3 = c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4();
         f_l_lean_name_mkstr3(v181_x_3.clone(), v181_x_2.clone(), v181_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8", module = "Lean.Elab.DocString.Builtin.Postponed")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8" = {
         let v180_x_1 = s("PostponedKind");
         let v180_x_2 = c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8();
         let v180_x_3 = c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4();
@@ -390,8 +390,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
         s("Doc")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedKind")] pub c_l_lean_doc_insttypenamepostponedkind "Lean.Doc.instTypeNamePostponedKind" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedName")] pub c_l_lean_doc_insttypenamepostponedname "Lean.Doc.instTypeNamePostponedName" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedKind", module = "Lean.Elab.DocString.Builtin.Postponed")] pub c_l_lean_doc_insttypenamepostponedkind "Lean.Doc.instTypeNamePostponedKind" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedName", module = "Lean.Elab.DocString.Builtin.Postponed")] pub c_l_lean_doc_insttypenamepostponedname "Lean.Doc.instTypeNamePostponedName" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8() } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4 "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._closed_6._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4" = {
         s("Lean")
     } }

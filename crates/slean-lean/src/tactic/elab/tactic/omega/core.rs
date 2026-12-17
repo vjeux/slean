@@ -1509,7 +1509,10 @@ pub fn constraint_to_expr(s: &Constraint) -> lean_types::lean::expr::Expr {
 }
 
 /// `instToExprLinearCombo`: its `toExpr` the ported lambda over `instToExprInt`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.instToExprLinearCombo")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.instToExprLinearCombo",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn inst_to_expr_linear_combo()
 -> lean_types::lean::to_expr::ToExpr<lean_types::init::omega::linear_combo::LinearCombo> {
     use lean_types::lean::to_expr::{ToExpr, ToExprApi};
@@ -1522,7 +1525,10 @@ pub fn inst_to_expr_linear_combo()
 }
 
 /// `instToExprConstraint`: its `toExpr` the ported lambda.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.instToExprConstraint")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.instToExprConstraint",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn inst_to_expr_constraint() -> lean_types::lean::to_expr::ToExpr<Constraint> {
     use lean_types::lean::to_expr::{ToExpr, ToExprApi};
     ToExpr::mk(
@@ -1589,7 +1595,10 @@ fn constraint_to_string(c: &Constraint) -> String {
 
 /// `Problem.proveFalse?_spec._autoParam`: the syntax of the field's `by rfl` (source info
 /// dropped, as `quoteAutoTactic` stores it).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.proveFalse?_spec._autoParam")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.Problem.proveFalse?_spec._autoParam",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
     let node = |k: &[&str], args: Vec<Syntax>| {
@@ -1661,19 +1670,28 @@ lean_obj::import! {
 }
 
 /// `instance : ToString Fact` (`toString f.justification`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Fact.instToString")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.Fact.instToString",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn inst_to_string_fact() -> Obj {
     fact_to_string_pap().into_obj()
 }
 
 /// `instance : ToString Problem`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.instToString")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.Problem.instToString",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn inst_to_string_problem() -> Obj {
     problem_to_string_pap(Obj::boxed(0), Obj::boxed(0)).into_obj()
 }
 
 /// `instance : ToString FourierMotzkinData`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Problem.instToStringFourierMotzkinData")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Omega.Problem.instToStringFourierMotzkinData",
+    module = "Lean.Elab.Tactic.Omega.Core"
+)]
 pub fn inst_to_string_fourier_motzkin_data() -> Obj {
     fm_data_to_string_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)).into_obj()
 }

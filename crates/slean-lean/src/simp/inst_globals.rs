@@ -149,37 +149,55 @@ pub mod lams {
 }
 
 /// `instance : ToFormat SimpTheorem`.
-#[lean_obj::lean_export("Lean.Meta.instToFormatSimpTheorem")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instToFormatSimpTheorem",
+    module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+)]
 pub fn inst_to_format_simp_theorem() -> Closure {
     paps::to_format_simp_theorem()
 }
 
 /// `instance : LT Origin`: its only field is a proposition, so the object is the erased `box 0`.
-#[lean_obj::lean_export("Lean.Meta.instLTOrigin")]
+#[lean_obj::lean_export(
+    "Lean.Meta.instLTOrigin",
+    module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+)]
 pub fn inst_lt_origin() -> Obj {
     Obj::boxed(0)
 }
 
 /// `instance : ToFormat SimprocEntry`.
-#[lean_obj::lean_export("Lean.Meta.Simp.instToFormatSimprocEntry")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.instToFormatSimprocEntry",
+    module = "Lean.Meta.Tactic.Simp.Simproc"
+)]
 pub fn inst_to_format_simproc_entry() -> Closure {
     paps::to_format_simproc_entry()
 }
 
 /// `instance : BEq SimprocEntry`: `beq e₁ e₂ := e₁.declName == e₂.declName`.
-#[lean_obj::lean_export("Lean.Meta.Simp.instBEqSimprocEntry")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.instBEqSimprocEntry",
+    module = "Lean.Meta.Tactic.Simp.Simproc"
+)]
 pub fn inst_beq_simproc_entry() -> Closure {
     paps::beq_simproc_entry()
 }
 
 /// `instance : AndThen Simproc`: `andThen s₁ s₂ := andThen s₁ (s₂ ())`.
-#[lean_obj::lean_export("Lean.Meta.Simp.instAndThenSimproc")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.instAndThenSimproc",
+    module = "Lean.Meta.Tactic.Simp.Types"
+)]
 pub fn inst_and_then_simproc() -> Closure {
     paps::and_then_simproc()
 }
 
 /// `instance : AndThen DSimproc`: `andThen s₁ s₂ := dandThen s₁ (s₂ ())`.
-#[lean_obj::lean_export("Lean.Meta.Simp.instAndThenDSimproc")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.instAndThenDSimproc",
+    module = "Lean.Meta.Tactic.Simp.Types"
+)]
 pub fn inst_and_then_dsimproc() -> Closure {
     paps::and_then_dsimproc()
 }
@@ -196,13 +214,19 @@ where
 }
 
 /// `instance : ToExpr LinearExpr`: `LinearExpr.toExpr`, the type `Nat.Internal.Linear.Expr`.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr",
+    module = "Lean.Meta.Tactic.Simp.Arith.Nat.Basic"
+)]
 pub fn nat_inst_to_expr_linear_expr() -> ToExpr<Obj> {
     to_expr_inst(paps::nat_linear_expr_to_expr(), N_NAT_LINEAR_EXPR.get())
 }
 
 /// `instance : ToExpr LinearCnstr`: `LinearCnstr.toExpr`, the type `Nat.Internal.Linear.ExprCnstr`.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr",
+    module = "Lean.Meta.Tactic.Simp.Arith.Nat.Basic"
+)]
 pub fn nat_inst_to_expr_linear_cnstr() -> ToExpr<Obj> {
     to_expr_inst(
         paps::nat_linear_cnstr_to_expr(),
@@ -211,13 +235,19 @@ pub fn nat_inst_to_expr_linear_cnstr() -> ToExpr<Obj> {
 }
 
 /// `instance : ToExpr Int.Internal.Linear.Poly`: `ofPoly`.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.instToExprPoly")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Int.instToExprPoly",
+    module = "Lean.Meta.Tactic.Simp.Arith.Int.Basic"
+)]
 pub fn int_inst_to_expr_poly() -> ToExpr<Obj> {
     to_expr_inst(paps::int_of_poly(), N_INT_LINEAR_POLY.get())
 }
 
 /// `instance : ToExpr Int.Internal.Linear.Expr`: `ofLinearExpr`.
-#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.instToExprExpr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Simp.Arith.Int.instToExprExpr",
+    module = "Lean.Meta.Tactic.Simp.Arith.Int.Basic"
+)]
 pub fn int_inst_to_expr_expr() -> ToExpr<Obj> {
     to_expr_inst(paps::int_of_linear_expr(), N_INT_LINEAR_EXPR.get())
 }

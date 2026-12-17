@@ -404,7 +404,10 @@ pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
 }
 
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.spillLinkIdx")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.spillLinkIdx",
+    module = "Lean.Compiler.LCNF.ToImpureType"
+)]
 pub fn spill_link_idx() -> Nat {
     crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
         .get()

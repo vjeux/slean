@@ -234,7 +234,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.reprove")] pub c_l_lean_elab_command_reprove "Lean.Elab.Command.reprove" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.reprove", module = "Lean.Util.Reprove")] pub c_l_lean_elab_command_reprove "Lean.Elab.Command.reprove" = {
         let v266_x_1 = s("tacticSeq");
         let v267_x_1 = f_l_lean_name_mkstr1(v266_x_1.clone());
         let v268_x_1 = ctor(0, [v267_x_1.clone()], 0).finish();
@@ -263,7 +263,7 @@ pub mod lean_consts {
         ctor(3, [v269_x_3.clone(), v269_x_2.clone(), v269_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_reprove_closed_6 "Lean.Elab.Command.reprove._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.testExternCmd")] pub c_l_lean_testexterncmd "Lean.testExternCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.testExternCmd", module = "Lean.Util.TestExtern")] pub c_l_lean_testexterncmd "Lean.testExternCmd" = {
         let v1764_x_1 = nat(0);
         let v1763_x_1 = s("term");
         let v1764_x_2 = f_l_lean_name_mkstr1(v1763_x_1.clone());

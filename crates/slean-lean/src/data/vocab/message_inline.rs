@@ -499,105 +499,105 @@ pub mod insts {
     /// `errorNameSuffix._closed_0`.
     static ERROR_NAME_SUFFIX: LeanLazy<LString> = LeanLazy::new(|| LString::new("_namedError"));
 
-    #[lean_obj::lean_export("Lean.MessageData.instCoeName")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeName", module = "Lean.Message")]
     pub fn inst_coe_name() -> Obj {
         COE_NAME.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataName")]
+    #[lean_obj::lean_export("Lean.instToMessageDataName", module = "Lean.Message")]
     pub fn inst_to_message_data_name() -> Obj {
         COE_NAME.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeExpr")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeExpr", module = "Lean.Message")]
     pub fn inst_coe_expr() -> Obj {
         COE_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataExpr")]
+    #[lean_obj::lean_export("Lean.instToMessageDataExpr", module = "Lean.Message")]
     pub fn inst_to_message_data_expr() -> Obj {
         COE_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeLevel")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeLevel", module = "Lean.Message")]
     pub fn inst_coe_level() -> Obj {
         COE_LEVEL.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataLevel")]
+    #[lean_obj::lean_export("Lean.instToMessageDataLevel", module = "Lean.Message")]
     pub fn inst_to_message_data_level() -> Obj {
         COE_LEVEL.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeSyntax")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeSyntax", module = "Lean.Message")]
     pub fn inst_coe_syntax() -> Obj {
         COE_SYNTAX.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataSyntax")]
+    #[lean_obj::lean_export("Lean.instToMessageDataSyntax", module = "Lean.Message")]
     pub fn inst_to_message_data_syntax() -> Obj {
         COE_SYNTAX.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeList")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeList", module = "Lean.Message")]
     pub fn inst_coe_list() -> Obj {
         COE_LIST.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataString")]
+    #[lean_obj::lean_export("Lean.instToMessageDataString", module = "Lean.Message")]
     pub fn inst_to_message_data_string() -> Obj {
         TO_MD_STRING.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeFormat")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeFormat", module = "Lean.Message")]
     pub fn inst_coe_format() -> Obj {
         COE_STRING_1.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataFormat")]
+    #[lean_obj::lean_export("Lean.instToMessageDataFormat", module = "Lean.Message")]
     pub fn inst_to_message_data_format() -> Obj {
         COE_STRING_1.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeString")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeString", module = "Lean.Message")]
     pub fn inst_coe_string() -> Obj {
         COE_STRING_2.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeMVarId")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeMVarId", module = "Lean.Message")]
     pub fn inst_coe_mvar_id() -> Obj {
         COE_MVAR_ID.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataMVarId")]
+    #[lean_obj::lean_export("Lean.instToMessageDataMVarId", module = "Lean.Message")]
     pub fn inst_to_message_data_mvar_id() -> Obj {
         COE_MVAR_ID.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeListExpr")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeListExpr", module = "Lean.Message")]
     pub fn inst_coe_list_expr() -> Obj {
         COE_LIST_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeArrayExpr")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeArrayExpr", module = "Lean.Message")]
     pub fn inst_coe_array_expr() -> Obj {
         COE_ARRAY_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instCoeOptionExpr")]
+    #[lean_obj::lean_export("Lean.MessageData.instCoeOptionExpr", module = "Lean.Message")]
     pub fn inst_coe_option_expr() -> Obj {
         COE_OPTION_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataOptionExpr")]
+    #[lean_obj::lean_export("Lean.instToMessageDataOptionExpr", module = "Lean.Message")]
     pub fn inst_to_message_data_option_expr() -> Obj {
         TO_MD_OPTION_EXPR.get().clone()
     }
-    #[lean_obj::lean_export("Lean.instToMessageDataMessageData")]
+    #[lean_obj::lean_export("Lean.instToMessageDataMessageData", module = "Lean.Message")]
     pub fn inst_to_message_data_message_data() -> Obj {
         TO_MD_MD.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageData.instAppend")]
+    #[lean_obj::lean_export("Lean.MessageData.instAppend", module = "Lean.Message")]
     pub fn inst_append() -> Obj {
         MD_APPEND.get().clone()
     }
-    #[lean_obj::lean_export("Lean.MessageLog.instAppend")]
+    #[lean_obj::lean_export("Lean.MessageLog.instAppend", module = "Lean.Message")]
     pub fn message_log_inst_append() -> Obj {
         LOG_APPEND.get().clone()
     }
-    #[lean_obj::lean_export("Lean.SerialMessage.instToString")]
+    #[lean_obj::lean_export("Lean.SerialMessage.instToString", module = "Lean.Message")]
     pub fn serial_message_inst_to_string() -> Obj {
         SERIAL_TO_STRING.get().clone()
     }
     /// `MessageData.nil`.
-    #[lean_obj::lean_export("Lean.MessageData.nil")]
+    #[lean_obj::lean_export("Lean.MessageData.nil", module = "Lean.Message")]
     pub fn nil() -> MessageData {
         NIL.get().clone()
     }
     /// `errorNameSuffix`.
-    #[lean_obj::lean_export("Lean.errorNameSuffix")]
+    #[lean_obj::lean_export("Lean.errorNameSuffix", module = "Lean.Message")]
     pub fn error_name_suffix() -> LString {
         ERROR_NAME_SUFFIX.get().clone()
     }

@@ -462,7 +462,10 @@ pub fn inst_monad_lift_mn_lam_0(
 }
 
 /// `instMonadLiftMN` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.IR.NormalizeIds.instMonadLiftMN")]
+#[lean_obj::lean_export(
+    "Lean.IR.NormalizeIds.instMonadLiftMN",
+    module = "Lean.Compiler.IR.NormIds"
+)]
 pub fn inst_monad_lift_mn() -> lean_obj::Obj {
     static I: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_monad_lift_mn_pap()));

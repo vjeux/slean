@@ -357,7 +357,10 @@ pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
 }
 
 /// `mainMark` (private, `MBTC.lean`): `mkConst `__grind_main_arg`, built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.mainMark")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.mainMark",
+    module = "Lean.Meta.Tactic.Grind.MBTC"
+)]
 pub fn main_mark() -> Expr {
     static V: lean_obj::LeanLazy<Expr> =
         lean_obj::LeanLazy::new(|| Expr::r#const(MAIN_MARK.get().clone(), List::nil()));
@@ -365,7 +368,10 @@ pub fn main_mark() -> Expr {
 }
 
 /// `otherMark` (private, `MBTC.lean`): `mkConst `__grind_other_arg`, built once.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.otherMark")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.otherMark",
+    module = "Lean.Meta.Tactic.Grind.MBTC"
+)]
 pub fn other_mark() -> Expr {
     static V: lean_obj::LeanLazy<Expr> =
         lean_obj::LeanLazy::new(|| Expr::r#const(OTHER_MARK.get().clone(), List::nil()));

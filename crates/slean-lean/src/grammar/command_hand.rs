@@ -38,7 +38,7 @@ pub fn end_local_scope_syntax_entry(depth: Nat) -> lean_types::init::prelude::TS
 // Constants of `src/Lean/Parser/Term.lean` built from their definitions (spec 002 FR16).
 
 /// `Term.identProjKind`: `` `Lean.Parser.Term.identProj ``.
-#[lean_obj::lean_export("Lean.Parser.Term.identProjKind")]
+#[lean_obj::lean_export("Lean.Parser.Term.identProjKind", module = "Lean.Parser.Term")]
 pub fn ident_proj_kind() -> Name {
     ["Lean", "Parser", "Term", "identProj"]
         .iter()
@@ -58,18 +58,27 @@ static COE_LEAN: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(coe_lean_lam_pap()));
 
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean` (`matchAltExpr` to `matchAlt`).
-#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean",
+    module = "Lean.Parser.Term"
+)]
 pub fn inst_coe_tsyntax_lean() -> lean_obj::Obj {
     COE_LEAN.get().clone()
 }
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1` (`bracketedBinderF` to
 /// `bracketedBinder`: `coe s := ⟨s⟩`).
-#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1",
+    module = "Lean.Parser.Term"
+)]
 pub fn inst_coe_tsyntax_lean_1() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_lean_1_lam_pap())
 }
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2` (`matchExprAltExpr` to `matchExprAlt`).
-#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2")]
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2",
+    module = "Lean.Parser.Term"
+)]
 pub fn inst_coe_tsyntax_lean_2() -> lean_obj::Obj {
     COE_LEAN.get().clone()
 }

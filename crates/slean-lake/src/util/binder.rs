@@ -443,57 +443,57 @@ pub fn inst_coe_raw_binder() -> lean_obj::Obj {
 }
 
 /// `Lake.instCoeTermArgument`.
-#[lean_obj::lean_export("Lake.instCoeTermArgument")]
+#[lean_obj::lean_export("Lake.instCoeTermArgument", module = "Lake.Util.Binder")]
 pub fn inst_coe_term_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeEllipsisArgument`.
-#[lean_obj::lean_export("Lake.instCoeEllipsisArgument")]
+#[lean_obj::lean_export("Lake.instCoeEllipsisArgument", module = "Lake.Util.Binder")]
 pub fn inst_coe_ellipsis_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeNamedArgumentArgument`.
-#[lean_obj::lean_export("Lake.instCoeNamedArgumentArgument")]
+#[lean_obj::lean_export("Lake.instCoeNamedArgumentArgument", module = "Lake.Util.Binder")]
 pub fn inst_coe_named_argument_argument() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeHoleTerm`.
-#[lean_obj::lean_export("Lake.instCoeHoleTerm")]
+#[lean_obj::lean_export("Lake.instCoeHoleTerm", module = "Lake.Util.Binder")]
 pub fn inst_coe_hole_term() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeHoleBinderIdent`.
-#[lean_obj::lean_export("Lake.instCoeHoleBinderIdent")]
+#[lean_obj::lean_export("Lake.instCoeHoleBinderIdent", module = "Lake.Util.Binder")]
 pub fn inst_coe_hole_binder_ident() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeIdentBinderIdent`.
-#[lean_obj::lean_export("Lake.instCoeIdentBinderIdent")]
+#[lean_obj::lean_export("Lake.instCoeIdentBinderIdent", module = "Lake.Util.Binder")]
 pub fn inst_coe_ident_binder_ident() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeBinderIdentFunBinder`.
-#[lean_obj::lean_export("Lake.instCoeBinderIdentFunBinder")]
+#[lean_obj::lean_export("Lake.instCoeBinderIdentFunBinder", module = "Lake.Util.Binder")]
 pub fn inst_coe_binder_ident_fun_binder() -> lean_obj::Obj {
     inst_coe_raw()
 }
 /// `Lake.instCoeBinderIdentBinder`.
-#[lean_obj::lean_export("Lake.instCoeBinderIdentBinder")]
+#[lean_obj::lean_export("Lake.instCoeBinderIdentBinder", module = "Lake.Util.Binder")]
 pub fn inst_coe_binder_ident_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeBracketedBinderBinder`.
-#[lean_obj::lean_export("Lake.instCoeBracketedBinderBinder")]
+#[lean_obj::lean_export("Lake.instCoeBracketedBinderBinder", module = "Lake.Util.Binder")]
 pub fn inst_coe_bracketed_binder_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeBinderDeclBinder`.
-#[lean_obj::lean_export("Lake.instCoeBinderDeclBinder")]
+#[lean_obj::lean_export("Lake.instCoeBinderDeclBinder", module = "Lake.Util.Binder")]
 pub fn inst_coe_binder_decl_binder() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
 /// `Lake.instCoeDepArrowTerm`.
-#[lean_obj::lean_export("Lake.instCoeDepArrowTerm")]
+#[lean_obj::lean_export("Lake.instCoeDepArrowTerm", module = "Lake.Util.Binder")]
 pub fn inst_coe_dep_arrow_term() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
@@ -508,7 +508,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_TERM_BINDERIDENT: lean_obj::Obj = "l_Lean_Parser_Term_binderIdent";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.binder")] pub c_l_lake_binder "Lake.binder" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.binder", module = "Lake.Util.Binder")] pub c_l_lake_binder "Lake.binder" = {
         let v1_x_1 = 0u8;
         let v2_x_1 = f_l_lean_parser_term_bracketedbinder(v1_x_1);
         let v2_x_2 = G_L_LEAN_PARSER_TERM_BINDERIDENT.get().clone();

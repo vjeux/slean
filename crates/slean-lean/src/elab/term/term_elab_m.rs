@@ -4920,7 +4920,10 @@ mod backtrack_paps {
 
 /// `instMonadBacktrackSavedStateTermElabM`: `MonadBacktrack SavedState TermElabM` (`saveState`
 /// and `SavedState.restore`, built over exported Rust functions).
-#[lean_obj::lean_export("Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_monad_backtrack_saved_state_term_elab_m()
 -> lean_types::lean::util::monad_backtrack::MonadBacktrack<Obj> {
     use lean_types::lean::util::monad_backtrack::MonadBacktrackApi as _;
@@ -5232,13 +5235,19 @@ mod parent_decl_paps {
 
 /// `instMonadParentDeclTermElabM`: `MonadParentDecl TermElabM` (a one-field structure:
 /// `getParentDeclName? := getDeclName?`).
-#[lean_obj::lean_export("Lean.Elab.Term.instMonadParentDeclTermElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadParentDeclTermElabM",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_monad_parent_decl_term_elab_m() -> Obj {
     parent_decl_paps::get_decl_name_q().into_obj()
 }
 
 /// `instMonadAutoImplicitsTermElabM`: `MonadAutoImplicits TermElabM` (a one-field structure).
-#[lean_obj::lean_export("Lean.Elab.Term.instMonadAutoImplicitsTermElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadAutoImplicitsTermElabM",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_monad_auto_implicits_term_elab_m() -> Obj {
     parent_decl_paps::get_auto_implicits().into_obj()
 }
@@ -5651,19 +5660,25 @@ mod to_string_paps {
 }
 
 /// `instToStringLVal : ToString LVal` (a one-method class: the instance is its function).
-#[lean_obj::lean_export("Lean.Elab.Term.instToStringLVal")]
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringLVal", module = "Lean.Elab.Term.TermElabM")]
 pub fn inst_to_string_lval() -> Obj {
     to_string_paps::lval().into_obj()
 }
 
 /// `instToStringMVarErrorKind : ToString MVarErrorKind`.
-#[lean_obj::lean_export("Lean.Elab.Term.instToStringMVarErrorKind")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instToStringMVarErrorKind",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_to_string_mvar_error_kind() -> Obj {
     to_string_paps::mvar_error_kind().into_obj()
 }
 
 /// `instToStringSyntheticMVarKind : ToString SyntheticMVarKind`.
-#[lean_obj::lean_export("Lean.Elab.Term.instToStringSyntheticMVarKind")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instToStringSyntheticMVarKind",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_to_string_synthetic_mvar_kind() -> Obj {
     to_string_paps::synthetic_mvar_kind().into_obj()
 }
@@ -7108,7 +7123,10 @@ mod term_monad_paps {
 /// `instance : Monad TermElabM := let i : Monad TermElabM := inferInstance; { pure := i.pure, bind
 /// := i.bind }` (Lean/Elab/Term/TermElabM.lean): the ReaderT-over-StateRefT instance over MetaM's
 /// (Init's compiled builders), its `pure` and `bind` the exported `_lam_0`/`_lam_1`.
-#[lean_obj::lean_export("Lean.Elab.Term.instMonadTermElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadTermElabM",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
     let meta = crate::lean_globals::lean::meta::basic::INST_MONAD_META_M
@@ -7191,7 +7209,10 @@ fn monad_options_term_elab_m() -> lean_types::lean::data::options::MonadOptions<
 /// `instance : AddErrorMessageContext TermElabM` (Lean/Elab/Term/TermElabM.lean): its one field,
 /// `add`, the exported `_lam_0` over the dictionaries its compiled body captures (MetaM's
 /// `MonadOptions`, TermElabM's `Monad` and `MonadOptions`).
-#[lean_obj::lean_export("Lean.Elab.Term.instAddErrorMessageContextTermElabM")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instAddErrorMessageContextTermElabM",
+    module = "Lean.Elab.Term.TermElabM"
+)]
 pub fn inst_add_error_message_context_term_elab_m() -> Obj {
     term_monad_paps::add_error_context(
         crate::meta::inst_globals::monad_options_meta_m().into_obj(),
@@ -7529,7 +7550,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_LANGUAGE_SNAPSHOT_INSTINHABITEDDIAGNOSTICS_DEFAULT: lean_obj::Obj = "l_Lean_Language_Snapshot_instInhabitedDiagnostics_default";
         pub static G_L_LEAN_PARSER_NUMLIT: lean_obj::Obj = "l_Lean_Parser_numLit";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot")] pub c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot "Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot "Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot" = {
         let _x_1 = nat(0);
         let v514_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v514_x_2 = boxed(0);
@@ -7553,10 +7574,10 @@ pub mod lean_consts {
         let x_5 = s("");
         ctor(0, [x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot" = {
         c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default" = {
         let _x_1 = nat(0);
         let v518_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v516_x_1 = G_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTREETRANSFORM_DEFAULT.get().clone();
@@ -7569,7 +7590,7 @@ pub mod lean_consts {
         let v518_x_2 = ctor(0, [v516_x_2.clone(), v516_x_1.clone()], 0).finish();
         ctor(0, [v518_x_2.clone(), v518_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot")] pub c_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot" = {
         let v534_x_1 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
         let v535_x_1 = obj(p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_0_boxed_1(v534_x_1.clone()));
         let v543_x_1 = obj(p_l_id_instmonad_lam_6_0());
@@ -7585,24 +7606,24 @@ pub mod lean_consts {
         let v535_x_2 = f_l_readert_instmonad_redarg(v532_x_1.clone());
         obj(p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_1_boxed_2(v535_x_2.clone(), v535_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot")] pub c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot" = {
         obj(p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9" = {
         let v563_x_1 = s("CoeExpansionTrace");
         let v563_x_2 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_12();
         let v563_x_3 = c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1();
         let v563_x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(v563_x_4.clone(), v563_x_3.clone(), v563_x_2.clone(), v563_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9" = {
         let v564_x_1 = s("BodyInfo");
         let v564_x_2 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_12();
         let v564_x_3 = c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1();
         let v564_x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(v564_x_4.clone(), v564_x_3.clone(), v564_x_2.clone(), v564_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instMonadMacroAdapterTermElabM")] pub c_l_lean_elab_term_instmonadmacroadaptertermelabm "Lean.Elab.Term.instMonadMacroAdapterTermElabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instMonadMacroAdapterTermElabM", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_instmonadmacroadaptertermelabm "Lean.Elab.Term.instMonadMacroAdapterTermElabM" = {
         let v567_x_1 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_1_boxed_0());
         let v567_x_2 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_0_boxed_0());
         let v585_x_1 = G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM.get().clone();
@@ -7620,11 +7641,11 @@ pub mod lean_consts {
         let v567_x_3 = f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(v588_x_3.clone(), v588_x_2.clone(), v588_x_1.clone());
         ctor(0, [v567_x_3.clone(), v567_x_2.clone(), v567_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameBodyInfo")] pub c_l_lean_elab_term_insttypenamebodyinfo "Lean.Elab.Term.instTypeNameBodyInfo" = { c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameCoeExpansionTrace")] pub c_l_lean_elab_term_insttypenamecoeexpansiontrace "Lean.Elab.Term.instTypeNameCoeExpansionTrace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameBodyInfo", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_insttypenamebodyinfo "Lean.Elab.Term.instTypeNameBodyInfo" = { c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameCoeExpansionTrace", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_insttypenamecoeexpansiontrace "Lean.Elab.Term.instTypeNameCoeExpansionTrace" = {
         c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg")] pub c_l_lean_elab_term_usetracesynthmsg "Lean.Elab.Term.useTraceSynthMsg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_usetracesynthmsg "Lean.Elab.Term.useTraceSynthMsg" = {
         let v582_x_1 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_0_boxed_0());
         let v582_x_2 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_1_boxed_0());
         let v582_x_3 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_2_boxed_0());
@@ -7639,7 +7660,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_15 "Lean.Elab.Term.withRestoreOrSaveFull._redArg._closed_15" = {
         obj(p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(boxed(0), boxed(0), boxed(0)))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1")] pub c_l_lean_elab_term_wrapasyncassnapshot_auto_1 "Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_wrapasyncassnapshot_auto_1 "Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1" = {
         let v605_x_1 = boxed(0);
         let v604_x_1 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_25();
         let v605_x_2 = f_l_lean_name_mkstr1(v604_x_1.clone());
@@ -7729,7 +7750,7 @@ pub mod lean_consts {
         lean_src = "Lean/Elab/Term/TermElabM.lean:846",
         doc
     )]
-    #[lean_obj::lean_export("Lean.Parser.Term.elabToSyntax")] pub c_l_lean_parser_term_elabtosyntax = {
+    #[lean_obj::lean_export("Lean.Parser.Term.elabToSyntax", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_parser_term_elabtosyntax = {
         let v1485_x_1 = G_L_LEAN_PARSER_NUMLIT.get().clone();
         let v1484_x_1 = s("elabToSyntax% ");
         let v1485_x_2 = f_l_lean_parser_symbol(v1484_x_1.clone());
@@ -7754,5 +7775,5 @@ pub mod lean_consts {
         let x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed", module = "Lean.Elab.Term.TermElabM")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
 }

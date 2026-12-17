@@ -726,13 +726,16 @@ pub fn is_debug_enabled_red_arg(st: &lean_obj::Obj) -> lean_obj::Obj {
 // ----- Closed terms, built in Rust (spec 002 FR16)
 
 /// `SymExtensionStateSpec := ⟨Unit, ⟨()⟩⟩` (the type is erased).
-#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensionStateSpec")]
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensionStateSpec", module = "Lean.Meta.Sym.SymM")]
 pub fn sym_extension_state_spec() -> lean_obj::Obj {
     lean_obj::Obj::new_ctor(0, [lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)], 0).finish()
 }
 
 /// `instInhabitedSymExtensionState := SymExtensionStateSpec.snd` (`()`).
-#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymExtensionState")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.instInhabitedSymExtensionState",
+    module = "Lean.Meta.Sym.SymM"
+)]
 pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }

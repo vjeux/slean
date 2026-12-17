@@ -835,7 +835,10 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
 
 /// `def explicitBoxing : Pass where phase := .impure; phaseOut := .impure; name :=
 /// `explicitBoxing; run := run` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.explicitBoxing")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.explicitBoxing",
+    module = "Lean.Compiler.LCNF.ExplicitBoxing"
+)]
 pub fn explicit_boxing_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi as _};

@@ -36,7 +36,7 @@ fn pp_str(s: &str) -> String {
 }
 
 /// `Lake.Toml.Table.empty`.
-#[lean_obj::lean_export("Lake.Toml.Table.empty")]
+#[lean_obj::lean_export("Lake.Toml.Table.empty", module = "Lake.Toml.Data.Value")]
 pub fn table_empty() -> Obj {
     super::dict::empty(&Obj::boxed(0))
 }
@@ -261,7 +261,7 @@ pub fn inst_beq_value() -> Obj {
 }
 
 /// `Lake.Toml.instToStringValue`: `⟨Value.toString⟩`.
-#[lean_obj::lean_export("Lake.Toml.instToStringValue")]
+#[lean_obj::lean_export("Lake.Toml.instToStringValue", module = "Lake.Toml.Data.Value")]
 pub fn inst_to_string_value() -> Obj {
     value_to_string_pap().into_obj()
 }

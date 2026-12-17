@@ -43,7 +43,10 @@ pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_
         "a constructor the case lists") }) != 0
 }
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue`, from its IR.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue")]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue",
+    module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin"
+)]
 pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value() -> lean_obj::Obj {
     K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE.get().clone()
 }

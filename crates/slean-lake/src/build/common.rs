@@ -167,7 +167,7 @@ fn decode_log(j: &Obj) -> Decoded<Obj> {
 // ----- `platformTrace` and the trace steps.
 
 /// `Lake.platformTrace`: the hash of the platform's target triple, captioned by it.
-#[lean_obj::lean_export("Lake.platformTrace")]
+#[lean_obj::lean_export("Lake.platformTrace", module = "Lake.Build.Common")]
 pub fn platform_trace() -> Obj {
     let t = PLATFORM_TARGET.get().clone();
     trace::of_hash(trace::of_string(&t), t)
@@ -220,7 +220,10 @@ fn empty_array() -> Obj {
 }
 
 /// `Lake.BuildMetadata.schemaVersion`.
-#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.BuildMetadata.schemaVersion")]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Common.0.Lake.BuildMetadata.schemaVersion",
+    module = "Lake.Build.Common"
+)]
 pub fn schema_version() -> LString {
     LString::new(SCHEMA_VERSION)
 }
@@ -3384,5 +3387,5 @@ mod tests {
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.buildO._lam_2._boxed_const_1")] pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.buildO._lam_2._boxed_const_1", module = "Lake.Build.Common")] pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
 }

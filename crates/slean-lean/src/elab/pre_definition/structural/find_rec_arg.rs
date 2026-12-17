@@ -604,7 +604,10 @@ fn lambda_telescope<T>(
 /// `def maxCombinationSize : Nat := 10` (Structural/FindRecArg.lean:226): a module constant,
 /// given its Rust value so the module's initializer runs without the compiled original (spec 016
 /// FR37).
-#[lean_obj::lean_export("Lean.Elab.Structural.maxCombinationSize")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Structural.maxCombinationSize",
+    module = "Lean.Elab.PreDefinition.Structural.FindRecArg"
+)]
 pub fn max_combination_size() -> lean_obj::Nat {
     lean_obj::Nat::small(10)
 }

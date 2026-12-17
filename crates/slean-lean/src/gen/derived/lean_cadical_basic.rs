@@ -9,12 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Cadical.instInhabitedState.default`: a scalar constant.
-#[lean_obj::lean_export("Lean.Cadical.instInhabitedState.default")]
+#[lean_obj::lean_export("Lean.Cadical.instInhabitedState.default", module = "Lean.Cadical.Basic")]
 pub fn lean_cadical_inst_inhabited_state_default() -> u16 {
     0u16
 }
 /// `Lean.Cadical.instInhabitedState`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Lean.Cadical.instInhabitedState")]
+#[lean_obj::lean_export("Lean.Cadical.instInhabitedState", module = "Lean.Cadical.Basic")]
 pub fn lean_cadical_inst_inhabited_state() -> u16 {
     lean_cadical_inst_inhabited_state_default()
 }
@@ -28,7 +28,7 @@ lean_obj::import! {
     pap fn lean_cadical_inst_hashable_state_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instHashableState_hash___boxed" / 1;
 }
 /// `Lean.Cadical.instHashableState`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Cadical.instHashableState")]
+#[lean_obj::lean_export("Lean.Cadical.instHashableState", module = "Lean.Cadical.Basic")]
 pub fn lean_cadical_inst_hashable_state() -> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(
         lean_obj::Value::into_obj(lean_cadical_inst_hashable_state_closure()))

@@ -43,13 +43,19 @@ fn inhabited<T: lean_obj::Value>(v: T) -> Inhabited<T> {
 }
 
 /// `instance : Inhabited LeCnstr := ⟨{ p := .num 0, h := .core default }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
 pub fn inst_inhabited_le_cnstr() -> Inhabited<LeCnstr> {
     inhabited(LE_CNSTR_DEFAULT.get().clone())
 }
 
 /// `instance : Inhabited DvdCnstr := ⟨{ d := 0, p := .num 0, h := .core default }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
 pub fn inst_inhabited_dvd_cnstr() -> Inhabited<DvdCnstr> {
     inhabited(DvdCnstr::mk(
         INT_ZERO.get().clone(),
@@ -60,13 +66,19 @@ pub fn inst_inhabited_dvd_cnstr() -> Inhabited<DvdCnstr> {
 
 /// `instance : Inhabited CooperSplitPred := ⟨{ left := false, c₁ := default, c₂ := default,
 /// c₃? := none }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
 pub fn inst_inhabited_cooper_split_pred() -> Inhabited<CooperSplitPred> {
     inhabited(COOPER_SPLIT_PRED_DEFAULT.get().clone())
 }
 
 /// `instance : Inhabited CooperSplit := ⟨{ pred := default, k := 0, h := .dec default }⟩`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
 pub fn inst_inhabited_cooper_split() -> Inhabited<CooperSplit> {
     inhabited(CooperSplit::mk(
         COOPER_SPLIT_PRED_DEFAULT.get().clone(),

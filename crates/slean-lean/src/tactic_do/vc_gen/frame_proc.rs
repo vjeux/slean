@@ -176,7 +176,10 @@ static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
 });
 
 /// `meetFrameProc`: the default frame operator, the lattice meet (a closed term, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.meetFrameProc")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.meetFrameProc",
+    module = "Lean.Elab.Tactic.VCGen.FrameProc"
+)]
 pub fn meet_frame_proc() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc {
     MEET_FRAME_PROC_V.get().clone()
 }
@@ -194,7 +197,10 @@ static INST_INHABITED_FRAME_PROCS_V: lean_obj::LeanLazy<
 });
 
 /// `instInhabitedFrameProcs`: `⟨{}⟩`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs")]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs",
+    module = "Lean.Elab.Tactic.VCGen.FrameProc"
+)]
 pub fn inst_inhabited_frame_procs() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs
 {
     INST_INHABITED_FRAME_PROCS_V.get().clone()

@@ -14,7 +14,7 @@ lean_obj::import! {
 }
 
 /// `Float.nan`: `.ofModel .nan`.
-#[lean_obj::lean_export("Float.nan")]
+#[lean_obj::lean_export("Float.nan", module = "Init.Data.Float.Float")]
 pub fn nan() -> f64 {
     f64::from_bits(
         crate::arith::init::data::float::model::float::lean_consts::c_l_float_model_nan(),
@@ -22,7 +22,7 @@ pub fn nan() -> f64 {
 }
 
 /// `Float.inf`: `.ofModel .inf`.
-#[lean_obj::lean_export("Float.inf")]
+#[lean_obj::lean_export("Float.inf", module = "Init.Data.Float.Float")]
 pub fn inf() -> f64 {
     f64::from_bits(
         crate::arith::init::data::float::model::float::lean_consts::c_l_float_model_inf(),
@@ -30,7 +30,7 @@ pub fn inf() -> f64 {
 }
 
 /// `instInhabitedFloat`: `UInt64.toFloat 0`.
-#[lean_obj::lean_export("instInhabitedFloat")]
+#[lean_obj::lean_export("instInhabitedFloat", module = "Init.Data.Float.Float")]
 pub fn inst_inhabited_float() -> f64 {
     0.0
 }
@@ -69,18 +69,18 @@ pub mod lean_consts {
         pap fn p_l_float_sub_boxed_0() -> lean_obj::closure::Closure = "l_Float_sub___boxed" / 2;
         pap fn p_l_float_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Float_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat")] pub c_l_instaddfloat "instAddFloat" = { obj(p_l_float_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat")] pub c_l_instbeqfloat "instBEqFloat" = { obj(p_l_float_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat")] pub c_l_instdivfloat "instDivFloat" = { obj(p_l_float_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat")] pub c_l_insthomogeneouspowfloat "instHomogeneousPowFloat" = { obj(p_l_float_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat")] pub c_l_instlefloat "instLEFloat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat")] pub c_l_instltfloat "instLTFloat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat")] pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_float_maximum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat")] pub c_l_instminfloat "instMinFloat" = { obj(p_l_float_minimum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat")] pub c_l_instmulfloat "instMulFloat" = { obj(p_l_float_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat")] pub c_l_instnegfloat "instNegFloat" = { obj(p_l_float_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat")] pub c_l_instrepratomfloat "instReprAtomFloat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat")] pub c_l_instreprfloat "instReprFloat" = { obj(p_l_float_repr_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat")] pub c_l_instsubfloat "instSubFloat" = { obj(p_l_float_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat")] pub c_l_insttostringfloat "instToStringFloat" = { obj(p_l_float_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat", module = "Init.Data.Float.Float")] pub c_l_instaddfloat "instAddFloat" = { obj(p_l_float_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat", module = "Init.Data.Float.Float")] pub c_l_instbeqfloat "instBEqFloat" = { obj(p_l_float_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat", module = "Init.Data.Float.Float")] pub c_l_instdivfloat "instDivFloat" = { obj(p_l_float_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat", module = "Init.Data.Float.Float")] pub c_l_insthomogeneouspowfloat "instHomogeneousPowFloat" = { obj(p_l_float_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat", module = "Init.Data.Float.Float")] pub c_l_instlefloat "instLEFloat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat", module = "Init.Data.Float.Float")] pub c_l_instltfloat "instLTFloat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat", module = "Init.Data.Float.Float")] pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_float_maximum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat", module = "Init.Data.Float.Float")] pub c_l_instminfloat "instMinFloat" = { obj(p_l_float_minimum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat", module = "Init.Data.Float.Float")] pub c_l_instmulfloat "instMulFloat" = { obj(p_l_float_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat", module = "Init.Data.Float.Float")] pub c_l_instnegfloat "instNegFloat" = { obj(p_l_float_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat", module = "Init.Data.Float.Float")] pub c_l_instrepratomfloat "instReprAtomFloat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat", module = "Init.Data.Float.Float")] pub c_l_instreprfloat "instReprFloat" = { obj(p_l_float_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat", module = "Init.Data.Float.Float")] pub c_l_instsubfloat "instSubFloat" = { obj(p_l_float_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat", module = "Init.Data.Float.Float")] pub c_l_insttostringfloat "instToStringFloat" = { obj(p_l_float_tostring_boxed_0()) } }
 }

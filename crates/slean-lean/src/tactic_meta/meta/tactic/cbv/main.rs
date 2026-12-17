@@ -1202,13 +1202,19 @@ pub mod option_globals {
     }
 
     /// `cbv.warning : Option Bool` (`defValue := false`).
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbv.warning")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Tactic.Cbv.cbv.warning",
+        module = "Lean.Meta.Tactic.Cbv.Main"
+    )]
     pub fn cbv_warning() -> LeanOption<lean_types::Boxed<bool>> {
         LeanOption::mk(name2("cbv", "warning"), lean_types::Boxed::new(false))
     }
 
     /// `cbv.maxSteps : Option Nat` (`defValue := 100_000`).
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbv.maxSteps")]
+    #[lean_obj::lean_export(
+        "Lean.Meta.Tactic.Cbv.cbv.maxSteps",
+        module = "Lean.Meta.Tactic.Cbv.Main"
+    )]
     pub fn cbv_max_steps() -> LeanOption<Nat> {
         LeanOption::mk(name2("cbv", "maxSteps"), Nat::from_u64(100_000))
     }

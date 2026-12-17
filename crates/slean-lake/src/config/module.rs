@@ -303,7 +303,7 @@ pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
 }
 
 /// `Lake.Module.dynlibSuffix`: `-1`.
-#[lean_obj::lean_export("Lake.Module.dynlibSuffix")]
+#[lean_obj::lean_export("Lake.Module.dynlibSuffix", module = "Lake.Config.Module")]
 pub fn module_dynlib_suffix() -> LString {
     LString::new("-1")
 }
@@ -430,7 +430,7 @@ pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
 }
 
 /// `Lake.ModuleSet.empty`: `∅`.
-#[lean_obj::lean_export("Lake.ModuleSet.empty")]
+#[lean_obj::lean_export("Lake.ModuleSet.empty", module = "Lake.Config.Module")]
 pub fn module_set_empty() -> Obj {
     use lean_containers::HashSetExt;
     // The empty set's layout does not depend on the element type.
@@ -438,7 +438,7 @@ pub fn module_set_empty() -> Obj {
 }
 
 /// `Lake.OrdModuleSet.empty`: `OrdHashSet.empty`, an empty set and array.
-#[lean_obj::lean_export("Lake.OrdModuleSet.empty")]
+#[lean_obj::lean_export("Lake.OrdModuleSet.empty", module = "Lake.Config.Module")]
 pub fn ord_module_set_empty() -> Obj {
     Obj::new_ctor(0, [module_set_empty(), LArray::<Obj>::new().into_obj()], 0).finish()
 }
@@ -556,25 +556,25 @@ lean_obj::import! {
 }
 
 /// `Lake.instBEqModule`: `beq m n := m.name == n.name`.
-#[lean_obj::lean_export("Lake.instBEqModule")]
+#[lean_obj::lean_export("Lake.instBEqModule", module = "Lake.Config.Module")]
 pub fn inst_beq_module() -> Obj {
     beq_pap().into_obj()
 }
 
 /// `Lake.instHashableModule`: `hash m := hash m.name`.
-#[lean_obj::lean_export("Lake.instHashableModule")]
+#[lean_obj::lean_export("Lake.instHashableModule", module = "Lake.Config.Module")]
 pub fn inst_hashable_module() -> Obj {
     hash_pap().into_obj()
 }
 
 /// `Lake.instToJsonModule`: `⟨(toJson ·.name)⟩`.
-#[lean_obj::lean_export("Lake.instToJsonModule")]
+#[lean_obj::lean_export("Lake.instToJsonModule", module = "Lake.Config.Module")]
 pub fn inst_to_json_module() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.instToStringModule`: `⟨(·.name.toString)⟩`.
-#[lean_obj::lean_export("Lake.instToStringModule")]
+#[lean_obj::lean_export("Lake.instToStringModule", module = "Lake.Config.Module")]
 pub fn inst_to_string_module() -> Obj {
     to_string_pap().into_obj()
 }

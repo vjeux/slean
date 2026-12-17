@@ -113,7 +113,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("List.lex._auto_1")] pub c_l_list_lex_auto_1 "List.lex._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("List.lex._auto_1", module = "Init.Data.List.Basic")] pub c_l_list_lex_auto_1 "List.lex._auto_1" = {
         let v5327_x_1 = s(")");
         let v5328_x_1 = f_l_lean_mkatom(v5327_x_1.clone());
         let v5323_x_1 = c_l_list_lex_auto_1_closed_40();

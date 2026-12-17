@@ -373,7 +373,8 @@ fn log_lint(
 pub mod entries {
     /// `tacticCheckInstances` (private).
     #[lean_obj::lean_export(
-        "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances"
+        "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances",
+        module = "Lean.Linter.TacticTypeCheck"
     )]
     pub fn tactic_check_instances() -> lean_types::lean::elab::command::Linter {
         super::tactic_check_instances()

@@ -2378,5 +2378,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPurity")] pub c_l_lean_compiler_lcnf_insttostringpurity "Lean.Compiler.LCNF.instToStringPurity" = { obj(p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.instToStringPurity", module = "Lean.Compiler.LCNF.Basic")] pub c_l_lean_compiler_lcnf_insttostringpurity "Lean.Compiler.LCNF.instToStringPurity" = { obj(p_l_lean_compiler_lcnf_insttostringpurity_lam_0_boxed_0()) } }
 }

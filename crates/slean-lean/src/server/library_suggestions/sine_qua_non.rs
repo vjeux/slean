@@ -525,7 +525,8 @@ pub fn sine_qua_non_selector(
 /// `Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean` (the module's local
 /// `Ord (Float × Name)`): by the float, then `Name.cmp`.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean"
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean",
+    module = "Lean.LibrarySuggestions.SineQuaNon"
 )]
 pub fn inst_ord_prod_float_name() -> Obj {
     crate::server::support::closure_fn(2, |a| {

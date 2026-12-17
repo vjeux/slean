@@ -111,7 +111,7 @@ pub fn of_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.objectFactory`.
-#[lean_obj::lean_export("Lean.ShareCommon.objectFactory")]
+#[lean_obj::lean_export("Lean.ShareCommon.objectFactory", module = "Lean.Util.ShareCommon")]
 pub fn object_factory() -> Obj {
     static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         state_factory_mk_impl(builder([
@@ -190,7 +190,10 @@ pub fn pof_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
 }
 
 /// `Lean.ShareCommon.persistentObjectFactory`.
-#[lean_obj::lean_export("Lean.ShareCommon.persistentObjectFactory")]
+#[lean_obj::lean_export(
+    "Lean.ShareCommon.persistentObjectFactory",
+    module = "Lean.Util.ShareCommon"
+)]
 pub fn persistent_object_factory() -> Obj {
     static F: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         state_factory_mk_impl(builder([

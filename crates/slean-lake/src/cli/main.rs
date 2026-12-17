@@ -3832,9 +3832,9 @@ fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1")] pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1", module = "Lake.CLI.Main")] pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1")] pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1", module = "Lake.CLI.Main")] pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }

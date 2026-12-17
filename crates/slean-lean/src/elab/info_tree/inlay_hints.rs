@@ -69,11 +69,11 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameInlayHint")] pub c_l_lean_elab_insttypenameinlayhint "Lean.Elab.instTypeNameInlayHint" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameInlayHint", module = "Lean.Elab.InfoTree.InlayHints")] pub c_l_lean_elab_insttypenameinlayhint "Lean.Elab.instTypeNameInlayHint" = {
         let v346_x_1 = s("InlayHint");
         let v346_x_2 = s("Elab");
         let v346_x_3 = s("Lean");
         f_l_lean_name_mkstr3(v346_x_3.clone(), v346_x_2.clone(), v346_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20")] pub c_lean_elab_instimpl_lean_elab_infotree_inlayhints_1870855000_hygctx_hyg_20 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.InlayHint")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20", module = "Lean.Elab.InfoTree.InlayHints")] pub c_lean_elab_instimpl_lean_elab_infotree_inlayhints_1870855000_hygctx_hyg_20 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.InlayHint")) } }
 }

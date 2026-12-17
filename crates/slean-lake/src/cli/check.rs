@@ -783,7 +783,10 @@ pub fn piped_output_port(handle: Obj, args: SpawnArgs) -> Result<Prod<LString, O
 }
 
 /// `Lake.Check.forbiddenPaths`: masked with a tmpfs in every sandbox.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.forbiddenPaths")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.forbiddenPaths",
+    module = "Lake.CLI.Check"
+)]
 pub fn forbidden_paths_array() -> LArray<FilePath> {
     LArray::from_vec(forbidden_paths())
 }
@@ -1516,7 +1519,10 @@ pub fn resolve_external_kernels(cfg: Obj) -> Result<Obj, IoError> {
 }
 
 /// `Lake.Check.standardAxioms`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.standardAxioms")]
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.standardAxioms",
+    module = "Lake.CLI.Check"
+)]
 pub fn standard_axioms() -> LArray<Name> {
     LArray::from_vec(
         ["propext", "Classical.choice", "Quot.sound"]
@@ -1792,7 +1798,7 @@ pub fn run_check(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._boxed_const_1")] pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._lam_0._closed_0._boxed_const_1")] pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1")] pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._lam_0._closed_0._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
 }

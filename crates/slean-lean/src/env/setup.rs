@@ -168,18 +168,18 @@ pub mod lean_consts {
         pap fn p_l_lean_plugin_fromjson_x3f_0() -> lean_obj::closure::Closure = "l_Lean_Plugin_fromJson_x3f" / 1;
         pap fn p_l_lean_plugin_offilepath_0() -> lean_obj::closure::Closure = "l_Lean_Plugin_ofFilePath" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNameImport")] pub c_l_lean_instcoenameimport "Lean.instCoeNameImport" = { obj(p_l_lean_instcoenameimport_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonImportArtifacts")] pub c_l_lean_instfromjsonimportartifacts "Lean.instFromJsonImportArtifacts" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeNameImport", module = "Lean.Setup")] pub c_l_lean_instcoenameimport "Lean.instCoeNameImport" = { obj(p_l_lean_instcoenameimport_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instFromJsonImportArtifacts", module = "Lean.Setup")] pub c_l_lean_instfromjsonimportartifacts "Lean.instFromJsonImportArtifacts" = {
         let v720_x_1 = obj(p_l_lean_instfromjsonfilepath_lam_0_0());
         let v721_x_1 = obj(p_l_lean_array_fromjson_x3f_2(boxed(0), v720_x_1.clone()));
         obj(p_l_lean_instfromjsonimportartifacts_lam_0_1(v721_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonImportArtifacts")] pub c_l_lean_insttojsonimportartifacts "Lean.instToJsonImportArtifacts" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToJsonImportArtifacts", module = "Lean.Setup")] pub c_l_lean_insttojsonimportartifacts "Lean.instToJsonImportArtifacts" = {
         let v778_x_1 = obj(p_l_lean_insttojsonfilepath_lam_0_0());
         let v779_x_1 = obj(p_l_lean_array_tojson_2(boxed(0), v778_x_1.clone()));
         obj(p_l_lean_insttojsonimportartifacts_lam_0_1(v779_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringImport")] pub c_l_lean_insttostringimport "Lean.instToStringImport" = { obj(p_l_lean_insttostringimport_lam_0_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Plugin.instCoeFilePath")] pub c_l_lean_plugin_instcoefilepath "Lean.Plugin.instCoeFilePath" = { obj(p_l_lean_plugin_offilepath_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Plugin.instFromJson")] pub c_l_lean_plugin_instfromjson "Lean.Plugin.instFromJson" = { obj(p_l_lean_plugin_fromjson_x3f_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringImport", module = "Lean.Setup")] pub c_l_lean_insttostringimport "Lean.instToStringImport" = { obj(p_l_lean_insttostringimport_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Plugin.instCoeFilePath", module = "Lean.Setup")] pub c_l_lean_plugin_instcoefilepath "Lean.Plugin.instCoeFilePath" = { obj(p_l_lean_plugin_offilepath_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Plugin.instFromJson", module = "Lean.Setup")] pub c_l_lean_plugin_instfromjson "Lean.Plugin.instFromJson" = { obj(p_l_lean_plugin_fromjson_x3f_0()) } }
 }

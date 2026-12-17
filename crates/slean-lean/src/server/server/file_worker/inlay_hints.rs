@@ -554,7 +554,10 @@ pub mod consts {
         LeanLazy::new(|| InlayHintState::mk(LArray::new(), Nat::small(0), LOption::none(), false));
 
     /// `InlayHintState.init`.
-    #[lean_obj::lean_export("Lean.Server.FileWorker.InlayHintState.init")]
+    #[lean_obj::lean_export(
+        "Lean.Server.FileWorker.InlayHintState.init",
+        module = "Lean.Server.FileWorker.InlayHints"
+    )]
     pub fn inlay_hint_state_init() -> InlayHintState {
         INIT.get().clone()
     }
@@ -572,7 +575,10 @@ static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude:
         )
     });
 /// `instTypeNameInlayHintState`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameInlayHintState")]
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.instTypeNameInlayHintState",
+    module = "Lean.Server.FileWorker.InlayHints"
+)]
 pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
     TYPE_NAME_INLAY_HINT_STATE.get().clone()
 }
@@ -580,5 +586,5 @@ pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_inlayhints_3310298766_hygctx_hyg_16 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.InlayHintState")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16", module = "Lean.Server.FileWorker.InlayHints")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_inlayhints_3310298766_hygctx_hyg_16 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.InlayHintState")) } }
 }

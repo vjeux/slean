@@ -854,7 +854,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure")] pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure", module = "Lean.Elab.GuardMsgs")] pub c_l_lean_elab_tactic_guardmsgs_insttypenameguardmsgfailure "Lean.Elab.Tactic.GuardMsgs.instTypeNameGuardMsgFailure" = {
         let v492_x_1 = s("GuardMsgFailure");
         let v492_x_2 = s("GuardMsgs");
         let v492_x_3 = s("Tactic");
@@ -862,5 +862,5 @@ pub mod lean_consts {
         let v492_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v492_x_5.clone(), v492_x_4.clone(), v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8")] pub c_lean_elab_tactic_guardmsgs_instimpl_lean_elab_guardmsgs_1707083452_hygctx_hyg_8 "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8", module = "Lean.Elab.GuardMsgs")] pub c_lean_elab_tactic_guardmsgs_instimpl_lean_elab_guardmsgs_1707083452_hygctx_hyg_8 "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure")) } }
 }

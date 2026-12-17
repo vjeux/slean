@@ -16,25 +16,25 @@ lean_obj::import! {
 }
 
 /// `Lake.JobAction.instMax` (`maxOfLe`): the first when it is greater, else the second.
-#[lean_obj::lean_export("Lake.JobAction.instMax")]
+#[lean_obj::lean_export("Lake.JobAction.instMax", module = "Lake.Build.Job.Basic")]
 pub fn job_action_inst_max() -> Obj {
     job_action_max_lam_0_pap().into_obj()
 }
 
 /// `Lake.JobAction.instMin` (`minOfLe`): the second when the first is greater, else the first.
-#[lean_obj::lean_export("Lake.JobAction.instMin")]
+#[lean_obj::lean_export("Lake.JobAction.instMin", module = "Lake.Build.Job.Basic")]
 pub fn job_action_inst_min() -> Obj {
     job_action_min_lam_0_pap().into_obj()
 }
 
 /// `Lake.JobAction.instLT` (`ltOfOrd`): erased.
-#[lean_obj::lean_export("Lake.JobAction.instLT")]
+#[lean_obj::lean_export("Lake.JobAction.instLT", module = "Lake.Build.Job.Basic")]
 pub fn job_action_inst_lt() -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.JobAction.instLE` (`leOfOrd`): erased.
-#[lean_obj::lean_export("Lake.JobAction.instLE")]
+#[lean_obj::lean_export("Lake.JobAction.instLE", module = "Lake.Build.Job.Basic")]
 pub fn job_action_inst_le() -> Obj {
     Obj::boxed(0)
 }
@@ -51,7 +51,7 @@ pub fn inst_repr_job_action() -> Obj {
 
 /// `Lake.Job.instFunctor`: `map := Job.map` (anonymous kind, default priority, asynchronous) and
 /// `mapConst a := map (Function.const _ a)`.
-#[lean_obj::lean_export("Lake.Job.instFunctor")]
+#[lean_obj::lean_export("Lake.Job.instFunctor", module = "Lake.Build.Job.Basic")]
 pub fn job_inst_functor() -> Obj {
     let map = functor_map_lam_1_pap().into_obj();
     let map_const = functor_map_const_lam_0_pap(map.clone()).into_obj();
@@ -59,7 +59,7 @@ pub fn job_inst_functor() -> Obj {
 }
 
 /// `Lake.Job.instPure`: `⟨Job.pure⟩` (empty log, empty caption).
-#[lean_obj::lean_export("Lake.Job.instPure")]
+#[lean_obj::lean_export("Lake.Job.instPure", module = "Lake.Build.Job.Basic")]
 pub fn job_inst_pure() -> Obj {
     pure_lam_0_pap().into_obj()
 }

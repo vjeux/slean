@@ -20,19 +20,28 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 
 /// `cacheSize`: the visited cache's slots, `8192 - 1`.
-#[lean_obj::lean_export("Lean.ForEachExprWhere.cacheSize")]
+#[lean_obj::lean_export(
+    "Lean.ForEachExprWhere.cacheSize",
+    module = "Lean.Util.ForEachExprWhere"
+)]
 pub fn cache_size() -> usize {
     8191
 }
 
 /// `notAnExpr` (private): the visited cache's initial entries, a value that is no expression.
-#[lean_obj::lean_export("_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.notAnExpr")]
+#[lean_obj::lean_export(
+    "_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.notAnExpr",
+    module = "Lean.Util.ForEachExprWhere"
+)]
 pub fn not_an_expr() -> lean_types::Prod<Obj, Obj> {
     lean_types::Prod::new(Obj::boxed(0), Obj::boxed(0))
 }
 
 /// `initCache`: an empty visited cache and no checked subterms.
-#[lean_obj::lean_export("Lean.ForEachExprWhere.initCache")]
+#[lean_obj::lean_export(
+    "Lean.ForEachExprWhere.initCache",
+    module = "Lean.Util.ForEachExprWhere"
+)]
 pub fn init_cache() -> State {
     let not_an_expr = not_an_expr().into_obj();
     let visited: Vec<Expr> = (0..cache_size())

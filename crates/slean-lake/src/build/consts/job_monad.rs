@@ -34,26 +34,26 @@ fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.instMonadLiftFetchMJobM`: `⟨JobM.runFetchM⟩`.
-#[lean_obj::lean_export("Lake.instMonadLiftFetchMJobM")]
+#[lean_obj::lean_export("Lake.instMonadLiftFetchMJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_lift_fetch_m_job_m() -> Obj {
     job_m_run_fetch_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftJobMFetchM`: `⟨FetchM.runJobM⟩`.
-#[lean_obj::lean_export("Lake.instMonadLiftJobMFetchM")]
+#[lean_obj::lean_export("Lake.instMonadLiftJobMFetchM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_lift_job_m_fetch_m() -> Obj {
     fetch_m_run_job_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftSpawnMJobM`: `⟨JobM.runSpawnM⟩`.
-#[lean_obj::lean_export("Lake.instMonadLiftSpawnMJobM")]
+#[lean_obj::lean_export("Lake.instMonadLiftSpawnMJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_lift_spawn_m_job_m() -> Obj {
     job_m_run_spawn_m_pap().into_obj()
 }
 
 /// `Lake.instMonadLiftLogIOJobM` (`⟨ELogT.takeAndRun⟩`): the `LogIO` action run on the job's log,
 /// its result and log put back into the job state.
-#[lean_obj::lean_export("Lake.instMonadLiftLogIOJobM")]
+#[lean_obj::lean_export("Lake.instMonadLiftLogIOJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_lift_log_io_job_m() -> Obj {
     lift_log_io_lam_0_pap().into_obj()
 }
@@ -72,20 +72,20 @@ static STATE_OF_LOG: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.instMonadStateOfLogJobM`: the job state's log.
-#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM")]
+#[lean_obj::lean_export("Lake.instMonadStateOfLogJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_state_of_log_job_m() -> Obj {
     STATE_OF_LOG.get().clone()
 }
 
 /// `Lake.instMonadLogJobM` (`.ofMonadState`): `pushLogEntry` over the log state.
-#[lean_obj::lean_export("Lake.instMonadLogJobM")]
+#[lean_obj::lean_export("Lake.instMonadLogJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_log_job_m() -> Obj {
     push_log_entry_pap(Obj::boxed(0), STATE_OF_LOG.get().clone()).into_obj()
 }
 
 /// `Lake.instMonadErrorJobM` (`ELog.monadError`): `throw msg` logs `msg` as an error and fails
 /// at the entry's position in the log.
-#[lean_obj::lean_export("Lake.instMonadErrorJobM")]
+#[lean_obj::lean_export("Lake.instMonadErrorJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_error_job_m() -> Obj {
     error_lam_0_pap().into_obj()
 }
@@ -287,7 +287,7 @@ fn job_m_monad() -> Obj {
 
 /// `Lake.instAlternativeJobM` (`ELog.alternative`): JobM's applicative, `ELog.failure` and
 /// `ELog.orElse`.
-#[lean_obj::lean_export("Lake.instAlternativeJobM")]
+#[lean_obj::lean_export("Lake.instAlternativeJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_alternative_job_m() -> Obj {
     let app = job_m_monad().ctor().expect("a Monad").field(0).clone();
     let (failure, or_else) = (
@@ -298,7 +298,7 @@ pub fn inst_alternative_job_m() -> Obj {
 }
 
 /// `Lake.instMonadStateOfJobStateJobM`: `EStateT`'s state lifted through each layer.
-#[lean_obj::lean_export("Lake.instMonadStateOfJobStateJobM")]
+#[lean_obj::lean_export("Lake.instMonadStateOfJobStateJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_state_of_job_state_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let reader = || reader_t_lift_pap().into_obj();
@@ -345,7 +345,7 @@ lean_obj::import! {
 }
 
 /// `Lake.instMonadWorkspaceJobM`.
-#[lean_obj::lean_export("Lake.instMonadWorkspaceJobM")]
+#[lean_obj::lean_export("Lake.instMonadWorkspaceJobM", module = "Lake.Build.Common")]
 pub fn inst_monad_workspace_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let base = INST_MONAD_BASE_IO.get().clone();

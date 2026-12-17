@@ -218,7 +218,8 @@ fn state_m_monad() -> lean_types::init::prelude::Monad<Obj> {
 /// The private `MonadPrettyFormat (StateM TaggedState)` instance: each method a `StateM
 /// TaggedState` action, a closure from the state to `(value, state)`.
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState"
+    "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState",
+    module = "Lean.Widget.TaggedText"
 )]
 pub fn inst_monad_pretty_format_state_m_tagged_state()
 -> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
@@ -508,7 +509,7 @@ pub fn rewrite_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> 
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1")] pub c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1", module = "Lean.Widget.TaggedText")] pub c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }

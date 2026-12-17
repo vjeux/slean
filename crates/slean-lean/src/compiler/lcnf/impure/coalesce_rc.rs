@@ -137,7 +137,10 @@ pub fn decl_coalesce_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 fn _unused(_: Obj) {}
 
 /// `def coalesceRC : Pass := .mkPerDeclaration `coalesceRc .impure Decl.coalesceRC` (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.coalesceRC")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.coalesceRC",
+    module = "Lean.Compiler.LCNF.CoalesceRC"
+)]
 pub fn coalesce_rc_pass() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     static PASS: lean_obj::LeanLazy<lean_types::lean::compiler::lcnf::pass_manager::Pass> =
         lean_obj::LeanLazy::new(|| {

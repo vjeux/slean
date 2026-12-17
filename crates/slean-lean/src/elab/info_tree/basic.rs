@@ -666,11 +666,11 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameLinterInfoGroup")] pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameLinterInfoGroup", module = "Lean.Elab.InfoTree.Basic")] pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
         let v345_x_1 = s("LinterInfoGroup");
         let v345_x_2 = s("Elab");
         let v345_x_3 = s("Lean");
         f_l_lean_name_mkstr3(v345_x_3.clone(), v345_x_2.clone(), v345_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7")] pub c_lean_elab_instimpl_lean_elab_infotree_basic_357578575_hygctx_hyg_7 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.LinterInfoGroup")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7", module = "Lean.Elab.InfoTree.Basic")] pub c_lean_elab_instimpl_lean_elab_infotree_basic_357578575_hygctx_hyg_7 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.LinterInfoGroup")) } }
 }

@@ -421,7 +421,10 @@ pub fn split_candidate_get_anchor_lam(e: &lean_obj::Obj) -> u64 {
 }
 
 /// `instHasAnchorSplitCandidateWithAnchor` (a one-field class: the closure).
-#[lean_obj::lean_export("Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHasAnchorSplitCandidateWithAnchor",
+    module = "Lean.Meta.Tactic.Grind.Split"
+)]
 pub fn inst_has_anchor_split_candidate_with_anchor() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_candidate_anchor_closure()));

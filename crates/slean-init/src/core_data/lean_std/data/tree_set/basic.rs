@@ -31,7 +31,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet._auto_1")] pub c_l_std_treeset_auto_1 "Std.TreeSet._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet._auto_1", module = "Std.Data.TreeSet.Basic")] pub c_l_std_treeset_auto_1 "Std.TreeSet._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
     lean_obj::lean_const! { pub(crate) c_l_std_treeset_auto_1_closed_0 "Std.TreeSet._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_std_treeset_auto_1_closed_1 "Std.TreeSet._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_std_treeset_auto_1_closed_10 "Std.TreeSet._auto_1._closed_10" = { s("exact") } }
@@ -85,6 +85,6 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_std_treeset_auto_1_closed_5 "Std.TreeSet._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofArray._auto_1")] pub c_l_std_treeset_ofarray_auto_1 "Std.TreeSet.ofArray._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofList._auto_1")] pub c_l_std_treeset_oflist_auto_1 "Std.TreeSet.ofList._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofArray._auto_1", module = "Std.Data.TreeSet.Basic")] pub c_l_std_treeset_ofarray_auto_1 "Std.TreeSet.ofArray._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofList._auto_1", module = "Std.Data.TreeSet.Basic")] pub c_l_std_treeset_oflist_auto_1 "Std.TreeSet.ofList._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
 }

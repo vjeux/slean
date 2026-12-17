@@ -879,7 +879,7 @@ pub mod exports {
     }
 
     /// `instBEqExprConfigCacheKey`: `⟨beq⟩`, the closure of the function above.
-    #[lean_obj::lean_export("Lean.Meta.instBEqExprConfigCacheKey")]
+    #[lean_obj::lean_export("Lean.Meta.instBEqExprConfigCacheKey", module = "Lean.Meta.Basic")]
     pub fn inst_beq_expr_config_cache_key() -> Obj {
         beq_expr_config_cache_key_pap().into_obj()
     }
@@ -894,7 +894,7 @@ pub mod exports {
     }
 
     /// `instHashableExprConfigCacheKey`: `⟨hash⟩`.
-    #[lean_obj::lean_export("Lean.Meta.instHashableExprConfigCacheKey")]
+    #[lean_obj::lean_export("Lean.Meta.instHashableExprConfigCacheKey", module = "Lean.Meta.Basic")]
     pub fn inst_hashable_expr_config_cache_key() -> Obj {
         hash_expr_config_cache_key_pap().into_obj()
     }
@@ -919,7 +919,7 @@ pub mod exports {
     }
 
     /// `instHashableInfoCacheKey`: `⟨hash⟩`.
-    #[lean_obj::lean_export("Lean.Meta.instHashableInfoCacheKey")]
+    #[lean_obj::lean_export("Lean.Meta.instHashableInfoCacheKey", module = "Lean.Meta.Basic")]
     pub fn inst_hashable_info_cache_key() -> Obj {
         hash_info_cache_key_pap().into_obj()
     }
@@ -936,7 +936,7 @@ pub mod exports {
     }
 
     /// `instHashableDefEqCacheKey`: `⟨hash⟩`.
-    #[lean_obj::lean_export("Lean.Meta.instHashableDefEqCacheKey")]
+    #[lean_obj::lean_export("Lean.Meta.instHashableDefEqCacheKey", module = "Lean.Meta.Basic")]
     pub fn inst_hashable_def_eq_cache_key() -> Obj {
         hash_def_eq_cache_key_pap().into_obj()
     }

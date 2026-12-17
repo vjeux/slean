@@ -19,7 +19,7 @@ lean_obj::import! {
     pap fn lean_inst_repr_expr_closure() -> lean_obj::closure::Closure = "l_Lean_instReprExpr_repr___boxed" / 2;
 }
 /// `Lean.instReprExpr`: the closure over its one method.
-#[lean_obj::lean_export("Lean.instReprExpr")]
+#[lean_obj::lean_export("Lean.instReprExpr", module = "Lean.Expr")]
 pub fn lean_inst_repr_expr() -> lean_types::init::data::repr::Repr<lean_types::lean::expr::Expr> {
     <lean_types::init::data::repr::Repr<lean_types::lean::expr::Expr> as lean_types::init::data::repr::ReprApi<lean_types::lean::expr::Expr>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_expr_closure()))

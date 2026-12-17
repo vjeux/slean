@@ -42,8 +42,8 @@ pub mod lean_consts {
         pap fn p_l_string_instlinearorderpackage_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instLinearOrderPackage___lam__0___boxed" / 2;
         pap fn p_l_string_instlinearorderpackage_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_String_instLinearOrderPackage___lam__1___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLE")] pub c_l_string_instle "String.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLinearOrderPackage")] pub c_l_string_instlinearorderpackage "String.instLinearOrderPackage" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLE", module = "Init.Data.String.Compare")] pub c_l_string_instle "String.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLinearOrderPackage", module = "Init.Data.String.Compare")] pub c_l_string_instlinearorderpackage "String.instLinearOrderPackage" = {
         let v8013_x_1 = obj(p_l_string_instlinearorderpackage_lam_1_boxed_0());
         let v8013_x_2 = obj(p_l_string_instlinearorderpackage_lam_0_boxed_0());
         let v8012_x_1 = c_l_string_instord_closed_0();
@@ -57,7 +57,7 @@ pub mod lean_consts {
         let v8013_x_3 = ctor(0, [v8012_x_2.clone(), v8012_x_1.clone()], 0).finish();
         ctor(0, [v8013_x_3.clone(), v8013_x_2.clone(), v8013_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLT")] pub c_l_string_instlt "String.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.instOrd")] pub c_l_string_instord "String.instOrd" = { c_l_string_instord_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLT", module = "Init.Data.String.Compare")] pub c_l_string_instlt "String.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instOrd", module = "Init.Data.String.Compare")] pub c_l_string_instord "String.instOrd" = { c_l_string_instord_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_string_instord_closed_0 "String.instOrd._closed_0" = { obj(p_l_string_compare_boxed_0()) } }
 }

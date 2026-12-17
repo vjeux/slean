@@ -178,7 +178,10 @@ static INSTANCE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 
 /// `OneLine.instMonadPrettyFormatM`: `pushOutput`, `pushNewline`, `currColumn` (`get` bound to
 /// the column), `startTag`, `endTags`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM")]
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM",
+    module = "Lean.PrettyPrinter.Formatter"
+)]
 pub fn inst_monad_pretty_format_m() -> Obj {
     INSTANCE.get().clone()
 }

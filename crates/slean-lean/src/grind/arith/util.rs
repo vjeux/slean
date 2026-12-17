@@ -345,7 +345,10 @@ static INT_MODULE_VIRTUAL_PARENT_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::Lean
 
 /// `getIntModuleVirtualParent`: `mkConst ``____intModuleMarker____` (the private marker), built
 /// once.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.getIntModuleVirtualParent")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.getIntModuleVirtualParent",
+    module = "Lean.Meta.Tactic.Grind.Arith.Util"
+)]
 pub fn get_int_module_virtual_parent() -> Expr {
     INT_MODULE_VIRTUAL_PARENT_EXPR.get().clone()
 }
@@ -355,7 +358,8 @@ pub fn get_int_module_virtual_parent() -> Expr {
 pub mod lean_consts {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____`
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____"
+        "_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____",
+        module = "Lean.Meta.Tactic.Grind.Arith.Util"
     )]
     pub fn c_l_private_lean_meta_tactic_grind_arith_util_0_lean_meta_grind_arith_intmodulemarker()
     -> u8 {

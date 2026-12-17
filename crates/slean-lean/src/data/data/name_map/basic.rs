@@ -51,7 +51,7 @@ pub fn name_map_find_q_as<T: lean_obj::Value>(m: &Obj, n: &Name) -> LOption<T> {
     lean_obj::retype(name_map_find_q(m, n))
 }
 /// `NameSet.empty`.
-#[lean_obj::lean_export("Lean.NameSet.empty")]
+#[lean_obj::lean_export("Lean.NameSet.empty", module = "Lean.Data.NameMap.Basic")]
 pub fn name_set_empty() -> NameSet {
     NameSet::empty()
 }
@@ -230,56 +230,62 @@ pub mod insts {
     pub fn name_map_inst_insert_prod_name() -> lean_types::init::core::Insert<Obj> {
         Value::from_obj(INSERT_PROD.get().clone())
     }
-    #[lean_obj::lean_export("Lean.NameSet.instEmptyCollection")]
+    #[lean_obj::lean_export("Lean.NameSet.instEmptyCollection", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_empty_collection() -> NameSet {
         NameSet::empty()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instAppend")]
+    #[lean_obj::lean_export("Lean.NameSet.instAppend", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_append() -> Obj {
         APPEND.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instUnion")]
+    #[lean_obj::lean_export("Lean.NameSet.instUnion", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_union() -> Obj {
         APPEND.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instInsertName")]
+    #[lean_obj::lean_export("Lean.NameSet.instInsertName", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_insert_name() -> Obj {
         INSERT_NAME.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instInter")]
+    #[lean_obj::lean_export("Lean.NameSet.instInter", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_inter() -> Obj {
         INTER.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instSDiff")]
+    #[lean_obj::lean_export("Lean.NameSet.instSDiff", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_sdiff() -> Obj {
         SDIFF.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSet.instSingletonName")]
+    #[lean_obj::lean_export("Lean.NameSet.instSingletonName", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_singleton_name() -> Obj {
         SINGLETON.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameSSet.instEmptyCollection")]
-    #[lean_obj::lean_export("Lean.NameSSet.empty")]
+    #[lean_obj::lean_export(
+        "Lean.NameSSet.instEmptyCollection",
+        module = "Lean.Data.NameMap.Basic"
+    )]
+    #[lean_obj::lean_export("Lean.NameSSet.empty", module = "Lean.Data.NameMap.Basic")]
     pub fn name_s_set_empty_closed() -> Obj {
         S_SET_EMPTY.get().clone()
     }
-    #[lean_obj::lean_export("Lean.NameHashSet.instEmptyCollection")]
-    #[lean_obj::lean_export("Lean.NameHashSet.empty")]
+    #[lean_obj::lean_export(
+        "Lean.NameHashSet.instEmptyCollection",
+        module = "Lean.Data.NameMap.Basic"
+    )]
+    #[lean_obj::lean_export("Lean.NameHashSet.empty", module = "Lean.Data.NameMap.Basic")]
     pub fn name_hash_set_empty_closed() -> HashSet<Name> {
         HASH_SET_EMPTY.get().clone()
     }
     /// `NameHashSet.instInhabited`: `NameHashSet.empty`'s closed term.
-    #[lean_obj::lean_export("Lean.NameHashSet.instInhabited")]
+    #[lean_obj::lean_export("Lean.NameHashSet.instInhabited", module = "Lean.Data.NameMap.Basic")]
     pub fn name_hash_set_inst_inhabited() -> HashSet<Name> {
         HASH_SET_EMPTY.get().clone()
     }
     /// `NameSSet.instInhabited`: `NameSSet.empty`'s closed term.
-    #[lean_obj::lean_export("Lean.NameSSet.instInhabited")]
+    #[lean_obj::lean_export("Lean.NameSSet.instInhabited", module = "Lean.Data.NameMap.Basic")]
     pub fn name_s_set_inst_inhabited() -> Obj {
         S_SET_EMPTY.get().clone()
     }
     /// `NameSet.instInhabited`: the empty set.
-    #[lean_obj::lean_export("Lean.NameSet.instInhabited")]
+    #[lean_obj::lean_export("Lean.NameSet.instInhabited", module = "Lean.Data.NameMap.Basic")]
     pub fn name_set_inst_inhabited() -> super::NameSet {
         super::name_set_empty()
     }

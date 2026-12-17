@@ -201,5 +201,5 @@ pub fn union(s1: Seq, s2: Seq) -> Seq {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::nat;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel", module = "Init.Grind.AC")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
 }

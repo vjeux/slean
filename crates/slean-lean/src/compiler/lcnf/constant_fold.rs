@@ -3264,7 +3264,10 @@ pub fn fold_task_get_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
 // ----- `natPowThreshold`, `getFolder` and `registerFolder`
 
 /// `natPowThreshold`: `foldNatPow` evaluates `a ^ b` only for `b` below it.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.natPowThreshold")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.natPowThreshold",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn nat_pow_threshold_entry() -> Nat {
     Nat::small(256)
 }
@@ -3420,42 +3423,66 @@ fn literal_instance(i: usize) -> Obj {
 }
 
 /// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_nat() -> Obj {
     literal_instance(0)
 }
 /// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_string() -> Obj {
     literal_instance(1)
 }
 /// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_bool() -> Obj {
     literal_instance(2)
 }
 /// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_char() -> Obj {
     literal_instance(3)
 }
 /// `instLiteralUInt8`: `mkUIntInstance (fun | .uint8 x => some x | _ => none) .uint8`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_uint8() -> Obj {
     literal_instance(4)
 }
 /// `instLiteralUInt16`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_uint16() -> Obj {
     literal_instance(5)
 }
 /// `instLiteralUInt32`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_uint32() -> Obj {
     literal_instance(6)
 }
 /// `instLiteralUInt64`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64")]
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn inst_literal_uint64() -> Obj {
     literal_instance(7)
 }
@@ -3525,15 +3552,15 @@ pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
         let x_1 = 4294967295u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
         let x_1 = 0u32;
         boxed(x_1 as usize)
     } }

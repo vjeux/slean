@@ -57,7 +57,10 @@ pub fn cast_to_red_arg(a: &Obj) -> Obj {
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 /// `Lake.POpaque.nonemptyType` (private): a proof, nothing at run time.
-#[lean_obj::lean_export("_private.Lake.Util.Opaque.0.Lake.POpaque.nonemptyType")]
+#[lean_obj::lean_export(
+    "_private.Lake.Util.Opaque.0.Lake.POpaque.nonemptyType",
+    module = "Lake.Util.Opaque"
+)]
 pub fn p_opaque_nonempty_type() -> Obj {
     Obj::boxed(0)
 }

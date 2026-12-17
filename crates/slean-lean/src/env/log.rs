@@ -574,7 +574,7 @@ pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj)
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{ctor, s};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.errorDescriptionWidget")] pub c_l_lean_errordescriptionwidget "Lean.errorDescriptionWidget" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.errorDescriptionWidget", module = "Lean.Log")] pub c_l_lean_errordescriptionwidget "Lean.errorDescriptionWidget" = {
         let v625_x_1 = 14043757810349425459u64;
         let v625_x_2 = s("\nimport { createElement } from 'react';\n\nexport default function ({ code, explanationUrl }) {\n  const sansText = { fontFamily: 'var(--vscode-font-family)' }\n\n  const codeSpan = createElement('span', {}, [\n    createElement('span', { style: sansText }, 'Error code: '), code])\n  const brSpan = createElement('span', {}, '\\n')\n  const linkSpan = createElement('span', { style: sansText },\n    createElement('a', { href: explanationUrl, target: '_blank', rel: 'noreferrer noopener' },\n      'View explanation'))\n\n  const all = createElement('div', { style: { marginTop: '1em' } }, [codeSpan, brSpan, linkSpan])\n  return all\n}");
         ctor(0, [v625_x_2.clone()], 8).u64(0, v625_x_1).finish()

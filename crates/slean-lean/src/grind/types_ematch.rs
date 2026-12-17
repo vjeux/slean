@@ -287,7 +287,10 @@ pub fn pre_instance_beq(_x: Obj, a: Obj, b: Obj) -> u8 {
 }
 
 /// `instHashablePreInstance`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashablePreInstance")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashablePreInstance",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_hashable_pre_instance() -> Obj {
     static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(pre_instance_hash_closure(Obj::boxed(0), Obj::boxed(0)))
@@ -296,7 +299,10 @@ pub fn inst_hashable_pre_instance() -> Obj {
 }
 
 /// `instBEqPreInstance`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqPreInstance")]
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqPreInstance",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
 pub fn inst_beq_pre_instance() -> Obj {
     static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(pre_instance_beq_closure(Obj::boxed(0)))
