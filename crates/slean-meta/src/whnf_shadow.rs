@@ -33,6 +33,8 @@ use std::cell::{Cell, RefCell};
 slean_core::static_name! {
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
+    N_INACCESSIBLE = "_inaccessible";
+    N_PAT_WITH_REF = "_patWithRef";
     N_SMART_UNFOLDING = "smartUnfolding";
     N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     N_ACC_REC = "Acc.rec";
@@ -1846,20 +1848,13 @@ fn shadow_at(
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
         if let Want::Bool(_, real) = want {
-            // With metavariables: Meta's steps on the checker (slean-meta-arena), assigning.
-            let res = if class == Class::DefEqMVars {
-                slean_meta_arena::defeq::is_def_eq(chk, id, rid)
-            } else {
-                chk.is_def_eq(id, rid)
-            };
+            // Meta's steps on the checker (slean-meta-arena), assigning.
+            let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
             let native_ns = t1.elapsed().as_nanos() as u64;
             // Both true with metavariables: each one decoded unassigned has the same value on
             // both sides afterwards (none, or equal up to metadata maps once instantiated).
             // The engine's steps on a differing question, redone from the decoded context.
             let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
-                if class != Class::DefEqMVars {
-                    return String::new();
-                }
                 chk.ctx.arena = fresh_ctx();
                 chk.clear_caches();
                 let (_, steps) = slean_meta_arena::with_trace(60, || {
@@ -1902,15 +1897,14 @@ fn shadow_at(
                 Err(e) => {
                     let why = e.msg.clone();
                     // The first two declines of each reason, with the engine's steps.
-                    let sample = (samples && class == Class::DefEqMVars && decline_sampled(&why))
-                        .then(|| {
-                            let head = format!(
-                                "IN {} =?= {} | REAL {real}",
-                                clip(chk.pp(id)),
-                                clip(chk.pp(rid))
-                            );
-                            head + &steps(chk)
-                        });
+                    let sample = (samples && decline_sampled(&why)).then(|| {
+                        let head = format!(
+                            "IN {} =?= {} | REAL {real}",
+                            clip(chk.pp(id)),
+                            clip(chk.pp(rid))
+                        );
+                        head + &steps(chk)
+                    });
                     Outcome::Declined {
                         decode_ns,
                         why,
@@ -2469,21 +2463,32 @@ impl<'l> Dec<'l> {
                     }
                 },
                 // The checker reads through metadata: only smart unfolding's annotations
-                // (`sunfoldMatch`, `sunfoldMatchAlt`) are kept, the other maps are empty.
+                // (`sunfoldMatch`, `sunfoldMatchAlt`) and the pattern annotations Meta's
+                // definitional equality consumes (`inaccessible?`, `patternWithRef?`) are kept,
+                // the other maps are empty.
                 ExprView::Mdata { .. } => {
                     let k = pop(&mut done, 1);
-                    let kv = [N_SUNFOLD_MATCH.get(), N_SUNFOLD_MATCH_ALT.get()]
-                        .into_iter()
-                        .find(|kind| {
-                            slean_data::vocab::expr3::annotation_q(kind, e)
-                                .get()
-                                .is_some()
-                        })
-                        .map(|kind| {
-                            let n = self.name(st, kind.as_obj());
-                            KVMap(vec![(n, DataValue::Bool(true))])
-                        })
-                        .unwrap_or_else(|| KVMap(Vec::new()));
+                    let pat = slean_data::vocab::expr3::pattern_with_ref_q(e)
+                        .get()
+                        .is_some()
+                        .then(|| N_PAT_WITH_REF.get());
+                    let kv = [
+                        N_SUNFOLD_MATCH.get(),
+                        N_SUNFOLD_MATCH_ALT.get(),
+                        N_INACCESSIBLE.get(),
+                    ]
+                    .into_iter()
+                    .find(|kind| {
+                        slean_data::vocab::expr3::annotation_q(kind, e)
+                            .get()
+                            .is_some()
+                    })
+                    .or(pat)
+                    .map(|kind| {
+                        let n = self.name(st, kind.as_obj());
+                        KVMap(vec![(n, DataValue::Bool(true))])
+                    })
+                    .unwrap_or_else(|| KVMap(Vec::new()));
                     let m = st.intern_mdata(kv);
                     TExprView::MData(m, k[0])
                 }
