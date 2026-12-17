@@ -439,7 +439,17 @@ impl<'a> Checker<'a, Kernel> {
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 014 FR18).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
-        let mut st = base.local();
+        Self::with_ctx_on(base.local(), env, ctx)
+    }
+
+    /// The checker's overlay, for a later session ([`Checker::with_ctx_on`]).
+    pub fn into_local(self) -> slean_term::Local<'a> {
+        self.st
+    }
+
+    /// [`Checker::with_ctx`] on the overlay `st` (kept from an earlier session on the same store).
+    pub fn with_ctx_on(st: slean_term::Local<'a>, env: &'a Env, ctx: C) -> Checker<'a, C> {
+        let mut st = st;
         let names = Names::new(&mut st);
         let e = WellKnown::new(&mut st, &names);
         let mut c = Checker {

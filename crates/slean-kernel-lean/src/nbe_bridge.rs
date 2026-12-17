@@ -1256,6 +1256,8 @@ const BUILTINS: &[&[&str]] = &[
 /// next (the imports a file's declarations name are decoded once), with the slean-kernel
 /// environment over them: every constant at order 0, the declaration checked after them.
 struct Known {
+    /// Unique to this store's life ([`MetaArena`]).
+    id: u64,
     /// Frozen between checks; thawed to decode more.
     store: Option<Frozen>,
     /// Theorems are decoded with their values.
@@ -1404,7 +1406,9 @@ impl Known {
 }
 impl Known {
     fn new(theorems: bool) -> Known {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Known {
+            id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             store: Some(Store::new().freeze()),
             theorems,
             memo: Memo::default(),
@@ -2324,6 +2328,76 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
         chk.set_stack_room(room);
         f(&mut chk)
+    })
+}
+
+/// The Meta engine's arena between [`with_persistent_meta_checker`] calls: the checker's overlay
+/// (the terms decoded or made in earlier calls) and the store it is on.
+#[derive(Default)]
+pub struct MetaArena {
+    store: u64,
+    parts: Option<slean_term::LocalParts>,
+}
+
+impl MetaArena {
+    /// The store the overlay is on (0: none yet). A caller's record of overlay ids holds while
+    /// this stays the same.
+    pub fn store_id(&self) -> u64 {
+        self.store
+    }
+}
+
+/// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
+/// one when the store is another, or was reset): what earlier calls interned stays, with its ids.
+/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
+pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+    env: &Environment,
+    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    arena: &mut MetaArena,
+    ctx: C,
+    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>, bool) -> R,
+) -> R {
+    with_known(|known| {
+        reset_for(known, env);
+        if known.store.is_none() {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+        }
+        let skip = FxHashSet::default();
+        let frozen = known.store.as_ref().expect("a frozen store");
+        let mut loader = Loader::new(
+            env,
+            known.theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+            &known.kvt,
+        );
+        loader.fallback = Some(fallback);
+        let loading = slean_kernel::Loading::new(loader);
+        let parts = if arena.store == known.id {
+            arena.parts.take()
+        } else {
+            // Another store's overlay: its ids mean nothing here.
+            drop(arena.parts.take());
+            None
+        };
+        let kept = parts.is_some();
+        let st = match parts {
+            Some(p) => slean_term::Local::from_parts(frozen, p),
+            None => frozen.local(),
+        };
+        let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx);
+        chk.set_loader(&loading);
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        chk.set_stack_room(room);
+        let r = f(&mut chk, kept);
+        arena.parts = Some(chk.into_local().into_parts());
+        arena.store = known.id;
+        r
     })
 }
 

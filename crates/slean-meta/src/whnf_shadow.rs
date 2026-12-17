@@ -187,7 +187,7 @@ fn report(s: &Stats) {
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
 struct MetaCtx {
-    fvars: Vec<LocalDecl>,
+    fvars: Vec<Option<LocalDecl>>,
     zeta: bool,
     zeta_delta: bool,
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
@@ -620,7 +620,10 @@ impl ReduceCtx for MetaCtx {
     }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
-        self.fvars.get((fv.0 & !FOREIGN_FVAR) as usize).copied()
+        self.fvars
+            .get((fv.0 & !FOREIGN_FVAR) as usize)
+            .copied()
+            .flatten()
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
@@ -748,8 +751,7 @@ impl ReduceCtx for MetaCtx {
             return Ok(Delta::Stop);
         }
         let value = val.value().clone();
-        let lctx = chk.ctx.lctx.clone();
-        let mut dec = Dec::new(&lctx);
+        let mut dec = Dec::new(chk.ctx.lctx.clone());
         dec.lsubst = params.into_iter().zip(lvls).collect();
         let Some(v) = dec.expr(&mut chk.st, value.as_obj()) else {
             return Ok(Delta::Kernel);
@@ -1433,12 +1435,12 @@ fn reduce_matcher(
             return Ok(None);
         };
         let k = chk.ctx.fvars.len() as u32;
-        chk.ctx.fvars.push(LocalDecl {
+        chk.ctx.fvars.push(Some(LocalDecl {
             name: n,
             ty: dom,
             value: None,
             bi,
-        });
+        }));
         let h = chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k));
         hs.push(h);
         ty = chk.instantiate_body(body, h);
@@ -1736,213 +1738,280 @@ fn shadow_at(
         slean_env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
     };
-    let outcome = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, &fallback, ctx, |chk| {
-        let t0 = std::time::Instant::now();
-        let mut dec = Dec::new(&lctx);
-        dec.mctx = Some(mctx.clone());
-        let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
-            return Outcome::Skipped;
-        };
-        let other = match &want {
-            Want::Term(out) | Want::Bool(out, _) => out,
-        };
-        let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
-            return Outcome::Skipped;
-        };
-        let Some(decls) = dec.decls(&mut chk.st) else {
-            return Outcome::Skipped;
-        };
-        chk.ctx.fvars = decls;
-        // The unification hints' heads, as the checker's names.
-        let (heads, other) = crate::unification_hint::hint_root_heads(&chk.ctx.env);
-        chk.ctx.hint_heads = heads
-            .iter()
-            .map(|n| chk.ctx.name_id(&mut chk.st, n))
-            .collect();
-        chk.ctx.hint_other = other;
-        // Each metavariable's local context: its free variables in order, numbered as the
-        // decoded ones (the others numbered after them, without declarations: no term the
-        // checker sees mentions them).
-        let mut decls = Vec::with_capacity(dec.mvars.len());
-        let mut ids = Vec::with_capacity(dec.mvars.len());
-        for i in std::mem::take(&mut dec.mvars) {
-            let lctx: std::rc::Rc<[u32]> = lctx_decls(&i.lctx)
+    // The arena and the decoder's records, kept between questions on one store.
+    let mut persist = PERSIST
+        .with(|p| p.borrow_mut().take())
+        .unwrap_or_else(|| Persist {
+            arena: Default::default(),
+            dec: Dec::new(lctx.clone()),
+        });
+    let Persist { arena, dec } = &mut persist;
+    let mut too_big = false;
+    let outcome = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+        &kenv,
+        &fallback,
+        arena,
+        ctx,
+        |chk, kept| {
+            if !kept {
+                *dec = Dec::new(lctx.clone());
+            }
+            let out = shadow_question(
+                chk, dec, class, input, want, &lctx, &mctx, &after, ngen, samples,
+            );
+            too_big =
+                chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            out
+        },
+    );
+    if !too_big {
+        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
+    }
+    record_outcome(class, input, obj_ns, outcome);
+}
+
+/// The overlay's size past which the arena starts over (its terms are never freed otherwise).
+const ARENA_EXPRS_MAX: usize = 4 << 20;
+/// The number of decoded roots kept alive past which the arena starts over.
+const ARENA_ROOTS_MAX: usize = 1 << 20;
+
+/// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
+/// records of what it decoded there.
+struct Persist {
+    arena: slean_kernel_lean::nbe_bridge::MetaArena,
+    dec: Dec,
+}
+
+thread_local! {
+    static PERSIST: RefCell<Option<Persist>> = const { RefCell::new(None) };
+}
+
+/// One question on the checker: decoded, run natively, compared with Meta's answer.
+#[allow(clippy::too_many_arguments)]
+fn shadow_question(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    dec: &mut Dec,
+    class: Class,
+    input: &Expr,
+    want: Want<'_>,
+    lctx: &lean_types::lean::local_context::LocalContext,
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+    after: &lean_types::lean::metavar_context::MetavarContext,
+    ngen: Option<(Name, u64)>,
+    samples: bool,
+) -> Outcome {
+    let t0 = std::time::Instant::now();
+    dec.begin(lctx.clone(), Some(mctx.clone()));
+    let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
+        return Outcome::Skipped;
+    };
+    let other = match &want {
+        Want::Term(out) | Want::Bool(out, _) => out,
+    };
+    let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
+        return Outcome::Skipped;
+    };
+    if dec.collect(&mut chk.st, &[id, rid]).is_none() {
+        return Outcome::Skipped;
+    }
+    // The unification hints' heads, as the checker's names.
+    let (heads, other) = crate::unification_hint::hint_root_heads(&chk.ctx.env);
+    chk.ctx.hint_heads = heads
+        .iter()
+        .map(|n| chk.ctx.name_id(&mut chk.st, n))
+        .collect();
+    chk.ctx.hint_other = other;
+    // Each metavariable's local context: its free variables in order, numbered as the
+    // decoded ones (the others numbered after them, without declarations: no term the
+    // checker sees mentions them).
+    let mut decls = Vec::with_capacity(dec.mvars.len());
+    let mut ids = Vec::with_capacity(dec.mvars.len());
+    for i in std::mem::take(&mut dec.mvars) {
+        let lctx = dec.lctx_list(&mut chk.st, &i.lctx);
+        let scope = lctx.iter().copied().collect();
+        decls.push(slean_meta_arena::MVarDecl {
+            term: i.term,
+            ty: i.ty,
+            lctx,
+            scope,
+            kind: match i.kind {
+                0 => slean_meta_arena::MVarKind::Natural,
+                1 => slean_meta_arena::MVarKind::Synthetic,
+                _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+            },
+            depth: i.depth,
+            num_scope_args: i.num_scope_args,
+            instance_typed: i.instance_typed,
+        });
+        ids.push((i.term, i.id));
+    }
+    // The free variables' declarations and objects, lent to the context for the question
+    // (as many entries as numbers: the matcher's own variables come after them).
+    dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+    chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
+    chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+    let ldecls = std::mem::take(&mut dec.lmvars)
+        .into_iter()
+        .map(|i| slean_meta_arena::LMVarDecl {
+            level: i.level,
+            depth: i.depth,
+        })
+        .collect::<Vec<_>>();
+    // The context's depths, and what was assigned before the call (the base).
+    let (depth, level_assign_depth) = {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        (
+            mctx.depth().to_u64().unwrap_or(0) as u32,
+            mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+        )
+    };
+    let base = (
+        std::mem::take(&mut dec.eassigned),
+        std::mem::take(&mut dec.lassigned),
+    );
+    // Meta's name generator before the call: the engine takes names where Meta does.
+    let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
+        prefix: chk.ctx.name_id(&mut chk.st, &prefix),
+        idx,
+    });
+    let fresh_ctx = move || {
+        let mut a = slean_meta_arena::MCtx::new(
+            depth,
+            level_assign_depth,
+            decls.clone(),
+            ldecls.clone(),
+            base.0.clone(),
+            base.1.clone(),
+        );
+        if let Some(g) = ngen {
+            a.ngen = g;
+        }
+        a
+    };
+    chk.ctx.arena = fresh_ctx();
+    chk.ctx.mvar_ids = ids;
+    let decode_ns = t0.elapsed().as_nanos() as u64;
+    let t1 = std::time::Instant::now();
+    if let Want::Bool(_, real) = want {
+        // Meta's steps on the checker (slean-meta-arena), assigning.
+        let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        let native_ns = t1.elapsed().as_nanos() as u64;
+        give_back_fvars(chk, dec);
+        // Both true with metavariables: each one decoded unassigned has the same value on
+        // both sides afterwards (none, or equal up to metadata maps once instantiated).
+        // The engine's steps on a differing question, redone from the decoded context.
+        let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
+            chk.ctx.arena = fresh_ctx();
+            chk.clear_caches();
+            let (_, steps) = slean_meta_arena::with_trace(4000, || {
+                slean_meta_arena::defeq::is_def_eq(chk, id, rid)
+            });
+            // The first steps and the last ones (where a decline happens).
+            let n = steps.len();
+            let lines: Vec<String> = steps
                 .into_iter()
-                .flatten()
-                .map(|d| match d.view() {
-                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                        dec.fvar_ordinal(fvar_id.as_obj())
+                .enumerate()
+                .filter(|&(k, _)| k < 20 || k + 40 >= n)
+                .map(|(k, x)| {
+                    if k == 20 && n > 60 {
+                        format!("… {} steps …\n      {}", n - 60, clip(x))
+                    } else {
+                        clip(x)
                     }
-                    LocalDeclView::_Phantom(..) => unreachable!(),
                 })
                 .collect();
-            let scope = lctx.iter().copied().collect();
-            decls.push(slean_meta_arena::MVarDecl {
-                term: i.term,
-                ty: i.ty,
-                lctx,
-                scope,
-                kind: match i.kind {
-                    0 => slean_meta_arena::MVarKind::Natural,
-                    1 => slean_meta_arena::MVarKind::Synthetic,
-                    _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                },
-                depth: i.depth,
-                num_scope_args: i.num_scope_args,
-                instance_typed: i.instance_typed,
+            format!("\n    STEPS:\n      {}", lines.join("\n      "))
+        };
+        if class == Class::DefEqMVars
+            && real
+            && matches!(res, Ok(true))
+            && let Some(diff) = assignment_differs(chk, dec, after)
+        {
+            let sample = samples.then(|| {
+                let head = format!(
+                    "IN {} =?= {} | ASSIGN {diff}",
+                    clip(chk.pp(id)),
+                    clip(chk.pp(rid))
+                );
+                head + &steps(chk)
             });
-            ids.push((i.term, i.id));
+            return Outcome::Differ { decode_ns, sample };
         }
-        chk.ctx.fvar_objs = dec.fvar_objs.clone();
-        let ldecls = std::mem::take(&mut dec.lmvars)
-            .into_iter()
-            .map(|i| slean_meta_arena::LMVarDecl {
-                level: i.level,
-                depth: i.depth,
-            })
-            .collect::<Vec<_>>();
-        // The context's depths, and what was assigned before the call (the base).
-        let (depth, level_assign_depth) = {
-            use lean_types::lean::metavar_context::MetavarContextApi as _;
-            (
-                mctx.depth().to_u64().unwrap_or(0) as u32,
-                mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-            )
-        };
-        let base = (
-            std::mem::take(&mut dec.eassigned),
-            std::mem::take(&mut dec.lassigned),
-        );
-        // Meta's name generator before the call: the engine takes names where Meta does.
-        let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
-            prefix: chk.ctx.name_id(&mut chk.st, &prefix),
-            idx,
-        });
-        let fresh_ctx = move || {
-            let mut a = slean_meta_arena::MCtx::new(
-                depth,
-                level_assign_depth,
-                decls.clone(),
-                ldecls.clone(),
-                base.0.clone(),
-                base.1.clone(),
-            );
-            if let Some(g) = ngen {
-                a.ngen = g;
-            }
-            a
-        };
-        chk.ctx.arena = fresh_ctx();
-        chk.ctx.mvar_ids = ids;
-        let decode_ns = t0.elapsed().as_nanos() as u64;
-        let t1 = std::time::Instant::now();
-        if let Want::Bool(_, real) = want {
-            // Meta's steps on the checker (slean-meta-arena), assigning.
-            let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
-            let native_ns = t1.elapsed().as_nanos() as u64;
-            // Both true with metavariables: each one decoded unassigned has the same value on
-            // both sides afterwards (none, or equal up to metadata maps once instantiated).
-            // The engine's steps on a differing question, redone from the decoded context.
-            let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
-                chk.ctx.arena = fresh_ctx();
-                chk.clear_caches();
-                let (_, steps) = slean_meta_arena::with_trace(4000, || {
-                    slean_meta_arena::defeq::is_def_eq(chk, id, rid)
-                });
-                // The first steps and the last ones (where a decline happens).
-                let n = steps.len();
-                let lines: Vec<String> = steps
-                    .into_iter()
-                    .enumerate()
-                    .filter(|&(k, _)| k < 20 || k + 40 >= n)
-                    .map(|(k, x)| {
-                        if k == 20 && n > 60 {
-                            format!("… {} steps …\n      {}", n - 60, clip(x))
-                        } else {
-                            clip(x)
-                        }
-                    })
-                    .collect();
-                format!("\n    STEPS:\n      {}", lines.join("\n      "))
-            };
-            if class == Class::DefEqMVars
-                && real
-                && matches!(res, Ok(true))
-                && let Some(diff) = assignment_differs(chk, &mut dec, &after)
-            {
+        return match res {
+            Ok(b) if b == real => Outcome::Agree {
+                decode_ns,
+                native_ns,
+            },
+            Ok(b) => {
                 let sample = samples.then(|| {
                     let head = format!(
-                        "IN {} =?= {} | ASSIGN {diff}",
+                        "IN {} =?= {} | REAL {real} | NATIVE {b}",
                         clip(chk.pp(id)),
                         clip(chk.pp(rid))
                     );
                     head + &steps(chk)
                 });
-                return Outcome::Differ { decode_ns, sample };
+                Outcome::Differ { decode_ns, sample }
             }
-            return match res {
-                Ok(b) if b == real => Outcome::Agree {
-                    decode_ns,
-                    native_ns,
-                },
-                Ok(b) => {
-                    let sample = samples.then(|| {
-                        let head = format!(
-                            "IN {} =?= {} | REAL {real} | NATIVE {b}",
-                            clip(chk.pp(id)),
-                            clip(chk.pp(rid))
-                        );
-                        head + &steps(chk)
-                    });
-                    Outcome::Differ { decode_ns, sample }
-                }
-                Err(e) => {
-                    let why = e.msg.clone();
-                    // The first two declines of each reason, with the engine's steps.
-                    let sample = (samples && decline_sampled(&why)).then(|| {
-                        let head = format!(
-                            "IN {} =?= {} | REAL {real}",
-                            clip(chk.pp(id)),
-                            clip(chk.pp(rid))
-                        );
-                        head + &steps(chk)
-                    });
-                    Outcome::Declined {
-                        decode_ns,
-                        why,
-                        sample,
-                    }
-                }
-            };
-        }
-        let res = match class {
-            Class::Whnf => chk.whnf(id),
-            Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
-        };
-        let native_ns = t1.elapsed().as_nanos() as u64;
-        match res {
-            Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
-                decode_ns,
-                native_ns,
-            },
-            Ok(x) => Outcome::Differ {
-                decode_ns,
-                sample: samples.then(|| {
-                    format!(
-                        "IN {} | REAL {} | NATIVE {}",
+            Err(e) => {
+                let why = e.msg.clone();
+                // The first two declines of each reason, with the engine's steps.
+                let sample = (samples && decline_sampled(&why)).then(|| {
+                    let head = format!(
+                        "IN {} =?= {} | REAL {real}",
                         clip(chk.pp(id)),
-                        clip(chk.pp(rid)),
-                        clip(chk.pp(x))
-                    )
-                }),
-            },
-            Err(e) => Outcome::Declined {
-                decode_ns,
-                why: e.msg.clone(),
-                sample: None,
-            },
-        }
-    });
+                        clip(chk.pp(rid))
+                    );
+                    head + &steps(chk)
+                });
+                Outcome::Declined {
+                    decode_ns,
+                    why,
+                    sample,
+                }
+            }
+        };
+    }
+    let res = match class {
+        Class::Whnf => chk.whnf(id),
+        Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
+    };
+    let native_ns = t1.elapsed().as_nanos() as u64;
+    give_back_fvars(chk, dec);
+    match res {
+        Ok(x) if x == rid || eq_mod_mdata(&chk.st, x, rid) => Outcome::Agree {
+            decode_ns,
+            native_ns,
+        },
+        Ok(x) => Outcome::Differ {
+            decode_ns,
+            sample: samples.then(|| {
+                format!(
+                    "IN {} | REAL {} | NATIVE {}",
+                    clip(chk.pp(id)),
+                    clip(chk.pp(rid)),
+                    clip(chk.pp(x))
+                )
+            }),
+        },
+        Err(e) => Outcome::Declined {
+            decode_ns,
+            why: e.msg.clone(),
+            sample: None,
+        },
+    }
+}
+
+/// The free variables lent to the context for a question, back to the decoder (the matcher's
+/// own variables dropped).
+fn give_back_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
+    dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
+    dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
+    dec.fvar_decls.truncate(dec.fvar_objs.len());
+}
+
+/// Counts a question's outcome in the class's statistics.
+fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome) {
     with_stats(|all| {
         let s = &mut all[class as usize];
         s.obj_all_ns += obj_ns;
@@ -2258,27 +2327,43 @@ fn name_string(n: &Name) -> String {
     }
 }
 
-/// Decoding into a checker's overlay: Lean's terms by address (within one call), free variables
-/// as foreign ones numbered in order, with their declarations decoded on request.
-struct Dec<'l> {
-    lctx: &'l lean_types::lean::local_context::LocalContext,
+/// Decoding into a checker's overlay: Lean's terms by address, free variables as foreign ones
+/// numbered in order. What it records is kept between questions on one overlay (the terms it
+/// decoded keep their ids there); what a question's context says (declarations of
+/// metavariables, values, depths) is read per question ([`Dec::collect`]).
+struct Dec {
+    lctx: lean_types::lean::local_context::LocalContext,
     names: FxHashMap<usize, NameId>,
     levels: FxHashMap<usize, LevelId>,
     exprs: FxHashMap<usize, ExprId>,
-    /// Free variable name (by address) -> index; the variables in order.
+    /// Free variable (by address, and by name) -> index; the variables in order.
     fvars: FxHashMap<usize, u32>,
+    fvar_names: FxHashMap<NameId, u32>,
     fvar_objs: Vec<Obj>,
+    /// The free variables' declarations by index (`None`: not decoded, as for a variable only a
+    /// metavariable's local context names).
+    fvar_decls: Vec<Option<LocalDecl>>,
+    /// The decoded metavariables (universe metavariables) by name: their ids in Meta.
+    mvar_ids: FxHashMap<NameId, lean_types::lean::expr::MVarId>,
+    lmvar_ids: FxHashMap<NameId, lean_types::lean::level::LevelMVarId>,
+    /// Local contexts (by address): their free variables in order.
+    lctx_lists: FxHashMap<usize, (Obj, std::rc::Rc<[u32]>)>,
+    /// The objects decoded, kept alive: the records above are by address.
+    roots: Vec<Obj>,
     /// Universe parameters replaced while decoding (a definition's value at its levels).
     lsubst: Vec<(Name, LevelId)>,
-    /// The metavariable context: a metavariable is decoded as itself, its declaration kept
-    /// ([`MVarInfo`], [`LMVarInfo`]) and its value, when assigned, decoded into
-    /// [`Dec::eassigned`] ([`Dec::lassigned`]): Meta instantiates where it does, and so does the
-    /// engine.
+    /// The question's metavariable context: a metavariable is decoded as itself; its
+    /// declaration ([`MVarInfo`], [`LMVarInfo`]) and its value, when assigned, are read by
+    /// [`Dec::collect`] into [`Dec::eassigned`] ([`Dec::lassigned`]): Meta instantiates where
+    /// it does, and so does the engine.
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     mvars: Vec<MVarInfo>,
     lmvars: Vec<LMVarInfo>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
+    /// The terms and levels [`Dec::collect`] visited for the question.
+    seen: FxHashSet<ExprId>,
+    seen_levels: FxHashSet<LevelId>,
 }
 
 /// An unassigned expression metavariable the shadow decoded.
@@ -2301,22 +2386,199 @@ struct LMVarInfo {
     depth: u32,
 }
 
-impl<'l> Dec<'l> {
-    fn new(lctx: &'l lean_types::lean::local_context::LocalContext) -> Self {
+impl Dec {
+    fn new(lctx: lean_types::lean::local_context::LocalContext) -> Self {
         Dec {
             lctx,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
+            fvar_names: FxHashMap::default(),
             fvar_objs: Vec::new(),
+            fvar_decls: Vec::new(),
+            mvar_ids: FxHashMap::default(),
+            lmvar_ids: FxHashMap::default(),
+            lctx_lists: FxHashMap::default(),
+            roots: Vec::new(),
             lsubst: Vec::new(),
             mctx: None,
             mvars: Vec::new(),
             lmvars: Vec::new(),
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
+            seen: FxHashSet::default(),
+            seen_levels: FxHashSet::default(),
         }
+    }
+
+    /// A new question: its local context and metavariable context.
+    fn begin(
+        &mut self,
+        lctx: lean_types::lean::local_context::LocalContext,
+        mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+    ) {
+        self.lctx = lctx;
+        self.mctx = mctx;
+        self.mvars.clear();
+        self.lmvars.clear();
+        self.eassigned.clear();
+        self.lassigned.clear();
+        self.seen.clear();
+        self.seen_levels.clear();
+    }
+
+    /// Registers for the question what the decoded terms `roots` mention, reading the question's
+    /// contexts: each metavariable's declaration and value, each universe metavariable's depth
+    /// and value, each free variable's declaration (decoded once). `None` on a free variable
+    /// missing from the local context.
+    fn collect(&mut self, st: &mut Local<'_>, roots: &[ExprId]) -> Option<()> {
+        let mut stack: Vec<ExprId> = roots.to_vec();
+        while let Some(e) = stack.pop() {
+            let n = st.expr(e);
+            if !(n.has_mvar() || n.has_fvar()) || !self.seen.insert(e) {
+                continue;
+            }
+            match st.expr_view(e) {
+                TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
+                TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
+                    let k = (k & !FOREIGN_FVAR) as usize;
+                    if self.fvar_decls.get(k).is_none_or(|d| d.is_none()) {
+                        let d = self.fvar_decl(st, k)?;
+                        stack.push(d.ty);
+                        stack.extend(d.value);
+                        if self.fvar_decls.len() <= k {
+                            self.fvar_decls.resize(k + 1, None);
+                        }
+                        self.fvar_decls[k] = Some(d);
+                    }
+                }
+                TExprView::Sort(l) => self.collect_level(st, l),
+                TExprView::Const(_, ls) => {
+                    for l in st.levels(ls).to_vec() {
+                        self.collect_level(st, l);
+                    }
+                }
+                TExprView::App(f, a) => {
+                    stack.push(f);
+                    stack.push(a);
+                }
+                TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => {
+                    stack.push(t);
+                    stack.push(b);
+                }
+                TExprView::Let(_, t, v, b, _) => {
+                    stack.push(t);
+                    stack.push(v);
+                    stack.push(b);
+                }
+                TExprView::MData(_, x) | TExprView::Proj(_, _, x) => stack.push(x),
+                _ => {}
+            }
+        }
+        Some(())
+    }
+
+    /// The metavariable `e` (named `n`): its declaration and value in the question's context.
+    /// A delayed-assigned metavariable gets no declaration: the engine declines at it
+    /// (`expandDelayedAssigned?`).
+    fn register_mvar(
+        &mut self,
+        st: &mut Local<'_>,
+        e: ExprId,
+        n: NameId,
+        stack: &mut Vec<ExprId>,
+    ) -> Option<()> {
+        let (Some(mctx), Some(id)) = (self.mctx.clone(), self.mvar_ids.get(&n).cloned()) else {
+            return Some(());
+        };
+        if crate::meta_basic::mctx_delayed_assignment(&mctx, &id).is_some() {
+            return Some(());
+        }
+        let Some(d) = crate::meta_basic::mctx_find_decl(&mctx, &id) else {
+            return Some(());
+        };
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        use lean_types::lean::metavar_context::MetavarDeclApi as _;
+        let ty = self.expr(st, d.r#type().as_obj())?;
+        stack.push(ty);
+        self.mvars.push(MVarInfo {
+            term: e,
+            ty,
+            lctx: d.lctx().clone(),
+            id: id.clone(),
+            kind: d.kind() as u8,
+            depth: d.depth().to_u64().unwrap_or(0) as u32,
+            num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
+            instance_typed: mctx.instance_typed_m_vars().contains(&id),
+        });
+        if let Some(v) = crate::meta_basic::mctx_expr_assignment(&mctx, &id) {
+            let vid = self.expr(st, v.as_obj())?;
+            self.eassigned.insert(e, vid);
+            stack.push(vid);
+        }
+        Some(())
+    }
+
+    /// The universe metavariables of `l`: their depths and values in the question's context.
+    fn collect_level(&mut self, st: &mut Local<'_>, l: LevelId) {
+        let mut stack = vec![l];
+        while let Some(l) = stack.pop() {
+            if !st.level(l).has_mvar() || !self.seen_levels.insert(l) {
+                continue;
+            }
+            match st.level_view(l) {
+                TLevelView::Succ(a) => stack.push(a),
+                TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
+                    stack.push(a);
+                    stack.push(b);
+                }
+                TLevelView::MVar(n) => {
+                    let (Some(mctx), Some(id)) =
+                        (self.mctx.clone(), self.lmvar_ids.get(&n).cloned())
+                    else {
+                        continue;
+                    };
+                    use lean_containers::PersistentHashMapExt as _;
+                    use lean_types::lean::metavar_context::MetavarContextApi as _;
+                    let depth = slean_data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
+                        .get()
+                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                    self.lmvars.push(LMVarInfo { level: l, depth });
+                    if let Some(v) = mctx.l_assignment().find(&id).cloned() {
+                        self.roots.push(v.as_obj().clone());
+                        let vid = self.level(st, &v);
+                        self.lassigned.insert(l, vid);
+                        stack.push(vid);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The free variables of the local context `lctx` in order (numbered as decoded ones).
+    fn lctx_list(
+        &mut self,
+        st: &mut Local<'_>,
+        lctx: &lean_types::lean::local_context::LocalContext,
+    ) -> std::rc::Rc<[u32]> {
+        if let Some((_, l)) = self.lctx_lists.get(&lctx.as_obj().addr()) {
+            return l.clone();
+        }
+        let l: std::rc::Rc<[u32]> = lctx_decls(lctx)
+            .into_iter()
+            .flatten()
+            .map(|d| match d.view() {
+                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                    self.fvar_ordinal(st, fvar_id.as_obj())
+                }
+                LocalDeclView::_Phantom(..) => unreachable!(),
+            })
+            .collect();
+        self.lctx_lists
+            .insert(lctx.as_obj().addr(), (lctx.as_obj().clone(), l.clone()));
+        l
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
@@ -2364,24 +2626,9 @@ impl<'l> Dec<'l> {
                 TLevelView::Param(self.name(st, a0.as_obj()))
             }
             LevelView::Mvar { a0 } => {
-                let v = TLevelView::MVar(self.name(st, a0.as_obj()));
-                let id = st.intern_level(v);
-                self.levels.insert(l.as_obj().addr(), id);
-                if let Some(mctx) = self.mctx.clone()
-                    && !self.lmvars.iter().any(|i| i.level == id)
-                {
-                    use lean_containers::PersistentHashMapExt as _;
-                    use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    let depth = slean_data::vocab::metavar_context::find_level_depth_q(&mctx, a0)
-                        .get()
-                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
-                    self.lmvars.push(LMVarInfo { level: id, depth });
-                    if let Some(v) = mctx.l_assignment().find(a0).cloned() {
-                        let vid = self.level(st, &v);
-                        self.lassigned.insert(id, vid);
-                    }
-                }
-                return id;
+                let n = self.name(st, a0.as_obj());
+                self.lmvar_ids.entry(n).or_insert_with(|| a0.clone());
+                TLevelView::MVar(n)
             }
         };
         let id = st.intern_level(v);
@@ -2395,6 +2642,7 @@ impl<'l> Dec<'l> {
         if let Some(&id) = self.exprs.get(&root.addr()) {
             return Some(id);
         }
+        self.roots.push(root.clone());
         let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((o, expanded)) = stack.pop() {
@@ -2447,47 +2695,13 @@ impl<'l> Dec<'l> {
                     TExprView::BVar(de_bruijn_index.to_u64().unwrap_or(u64::MAX) as u32)
                 }
                 ExprView::Fvar { fvar_id } => {
-                    let k = self.fvar(fvar_id.as_obj())?;
+                    let k = self.fvar(st, fvar_id.as_obj())?;
                     TExprView::FVar(FVarId(FOREIGN_FVAR | k))
                 }
                 ExprView::Mvar { mvar_id } => {
-                    let mctx = self.mctx.clone();
-                    if let Some(mctx) = &mctx {
-                        let m = TExprView::MVar(self.name(st, mvar_id.as_obj()));
-                        let mid = st.intern_expr(m);
-                        self.exprs.insert(o.addr(), mid);
-                        // A delayed-assigned metavariable gets no declaration: the engine declines
-                        // at it (`expandDelayedAssigned?`).
-                        if !self.mvars.iter().any(|i| i.term == mid)
-                            && crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).is_none()
-                            && let Some(d) = crate::meta_basic::mctx_find_decl(mctx, mvar_id)
-                        {
-                            use lean_types::lean::metavar_context::MetavarContextApi as _;
-                            use lean_types::lean::metavar_context::MetavarDeclApi as _;
-                            let ty = d.r#type().clone();
-                            let info = MVarInfo {
-                                term: mid,
-                                ty: mid,
-                                lctx: d.lctx().clone(),
-                                id: mvar_id.clone(),
-                                kind: d.kind() as u8,
-                                depth: d.depth().to_u64().unwrap_or(0) as u32,
-                                num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
-                                instance_typed: mctx.instance_typed_m_vars().contains(mvar_id),
-                            };
-                            let k = self.mvars.len();
-                            self.mvars.push(info);
-                            self.mvars[k].ty = self.expr(st, ty.as_obj())?;
-                            if let Some(v) = crate::meta_basic::mctx_expr_assignment(mctx, mvar_id)
-                            {
-                                let vid = self.expr(st, v.as_obj())?;
-                                self.eassigned.insert(mid, vid);
-                            }
-                        }
-                        done.push(mid);
-                        continue;
-                    }
-                    TExprView::MVar(self.name(st, mvar_id.as_obj()))
+                    let n = self.name(st, mvar_id.as_obj());
+                    self.mvar_ids.entry(n).or_insert_with(|| mvar_id.clone());
+                    TExprView::MVar(n)
                 }
                 ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
                 ExprView::Const { decl_name, us } => {
@@ -2583,87 +2797,71 @@ impl<'l> Dec<'l> {
         done.pop()
     }
 
-    /// The index of free variable `fv` (its name), `None` when the local context lacks it.
-    /// The number of free variable `fv`, registered when new (after [`Dec::decls`]: without a
-    /// declaration).
-    fn fvar_ordinal(&mut self, fv: &Obj) -> u32 {
+    /// The number of free variable `fv`, registered when new (without a declaration: for a
+    /// variable a metavariable's local context names).
+    fn fvar_ordinal(&mut self, st: &mut Local<'_>, fv: &Obj) -> u32 {
         if let Some(&k) = self.fvars.get(&fv.addr()) {
             return k;
         }
-        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
-        use lean_types::lean::expr::FVarIdApi as _;
-        let k = match self.fvar_objs.iter().position(|o| {
-            <lean_types::lean::expr::FVarId as Value>::cast_ref(o).name() == id.name()
-        }) {
-            Some(k) => k as u32,
+        // One free variable may be several objects (an `FVarId` built again from its name):
+        // it is the same variable when its name is.
+        let n = self.name(st, fv);
+        let k = match self.fvar_names.get(&n) {
+            Some(&k) => k,
             None => {
+                let k = self.fvar_objs.len() as u32;
                 self.fvar_objs.push(fv.clone());
-                (self.fvar_objs.len() - 1) as u32
+                self.fvar_names.insert(n, k);
+                k
             }
         };
         self.fvars.insert(fv.addr(), k);
         k
     }
 
-    fn fvar(&mut self, fv: &Obj) -> Option<u32> {
+    /// The number of free variable `fv`; `None` when it is new and the local context lacks it.
+    fn fvar(&mut self, st: &mut Local<'_>, fv: &Obj) -> Option<u32> {
         if let Some(&k) = self.fvars.get(&fv.addr()) {
             return Some(k);
         }
-        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
-        // One free variable may be several objects (an `FVarId` built again from its name):
-        // it is the same variable when its name is.
-        use lean_types::lean::expr::FVarIdApi as _;
-        if let Some(k) = self.fvar_objs.iter().position(|o| {
-            <lean_types::lean::expr::FVarId as Value>::cast_ref(o).name() == id.name()
-        }) {
-            let k = k as u32;
-            self.fvars.insert(fv.addr(), k);
-            return Some(k);
+        let n = self.name(st, fv);
+        if !self.fvar_names.contains_key(&n) {
+            let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+            self.lctx.fvar_id_to_decl().find(id)?;
         }
-        self.lctx.fvar_id_to_decl().find(id)?;
-        let k = self.fvar_objs.len() as u32;
-        self.fvars.insert(fv.addr(), k);
-        self.fvar_objs.push(fv.clone());
-        Some(k)
+        Some(self.fvar_ordinal(st, fv))
     }
 
-    /// The declarations of the free variables decoded so far, and of those their types and
-    /// values name, in index order.
-    fn decls(&mut self, st: &mut Local<'_>) -> Option<Vec<LocalDecl>> {
-        let mut out: Vec<LocalDecl> = Vec::new();
-        let mut i = 0;
-        while i < self.fvar_objs.len() {
-            let fv = self.fvar_objs[i].clone();
-            let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&fv);
-            let d = self.lctx.fvar_id_to_decl().find(id)?.clone();
-            let decl = match d.view() {
-                LocalDeclView::Cdecl {
-                    user_name,
-                    r#type,
-                    bi,
-                    ..
-                } => LocalDecl {
-                    name: self.name(st, user_name.as_obj()),
-                    ty: self.expr(st, r#type.as_obj())?,
-                    value: None,
-                    bi: binder_info_of(bi as u8),
-                },
-                LocalDeclView::Ldecl {
-                    user_name,
-                    r#type,
-                    value,
-                    ..
-                } => LocalDecl {
-                    name: self.name(st, user_name.as_obj()),
-                    ty: self.expr(st, r#type.as_obj())?,
-                    value: Some(self.expr(st, value.as_obj())?),
-                    bi: TBinderInfo::Default,
-                },
-            };
-            out.push(decl);
-            i += 1;
-        }
-        Some(out)
+    /// The declaration of free variable `k`, decoded from the local context (`None` when it
+    /// lacks the variable).
+    fn fvar_decl(&mut self, st: &mut Local<'_>, k: usize) -> Option<LocalDecl> {
+        let fv = self.fvar_objs.get(k)?.clone();
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&fv);
+        let d = self.lctx.fvar_id_to_decl().find(id)?.clone();
+        Some(match d.view() {
+            LocalDeclView::Cdecl {
+                user_name,
+                r#type,
+                bi,
+                ..
+            } => LocalDecl {
+                name: self.name(st, user_name.as_obj()),
+                ty: self.expr(st, r#type.as_obj())?,
+                value: None,
+                bi: binder_info_of(bi as u8),
+            },
+            LocalDeclView::Ldecl {
+                user_name,
+                r#type,
+                value,
+                ..
+            } => LocalDecl {
+                name: self.name(st, user_name.as_obj()),
+                ty: self.expr(st, r#type.as_obj())?,
+                value: Some(self.expr(st, value.as_obj())?),
+                bi: TBinderInfo::Default,
+            },
+        })
     }
 }
 
@@ -2680,7 +2878,7 @@ fn binder_info_of(b: u8) -> TBinderInfo {
 /// (`after`) and the shadow, rendered.
 fn assignment_differs(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-    dec: &mut Dec<'_>,
+    dec: &mut Dec,
     after: &lean_types::lean::metavar_context::MetavarContext,
 ) -> Option<String> {
     // The metavariables unassigned before the call: what either side may have assigned.
@@ -2702,20 +2900,19 @@ fn assignment_differs(
                 .map(|v| slean_meta_arena::inst(chk, v))
         })
         .collect();
-    // Meta's values, decoded with its context afterwards and instantiated with it.
-    dec.mctx = Some(after.clone());
-    dec.exprs.clear();
-    dec.levels.clear();
-    dec.mvars.clear();
-    dec.lmvars.clear();
-    dec.eassigned.clear();
-    dec.lassigned.clear();
+    // Meta's values, decoded and read with its context afterwards, instantiated with it.
+    let lctx = dec.lctx.clone();
+    dec.begin(lctx, Some(after.clone()));
     let mut real = Vec::with_capacity(mvars.len());
     for (term, id) in &mvars {
         let v = crate::meta_basic::mctx_expr_assignment(after, id).cloned();
         let delayed = crate::meta_basic::mctx_delayed_assignment(after, id).is_some();
         real.push(match v {
-            Some(v) => Some(dec.expr(&mut chk.st, v.as_obj())?),
+            Some(v) => {
+                let vid = dec.expr(&mut chk.st, v.as_obj())?;
+                dec.collect(&mut chk.st, &[vid])?;
+                Some(vid)
+            }
             None if delayed => return Some(format!("{}: REAL delayed", chk.pp(*term))),
             None => None,
         });

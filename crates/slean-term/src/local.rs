@@ -208,6 +208,93 @@ impl<'a> Local<'a> {
     }
 }
 
+/// An overlay's own entries without its base ([`Local::into_parts`]): kept between sessions on
+/// one store, they are put back with [`Local::from_parts`].
+#[derive(Default)]
+pub struct LocalParts {
+    names: Vec<NameNode>,
+    name_idx: HashTable<u32>,
+    strs: Vec<StrEntry>,
+    str_idx: HashTable<u32>,
+    levels: Vec<LevelNode>,
+    level_idx: HashTable<u32>,
+    lists: Vec<ListEntry>,
+    list_idx: HashTable<u32>,
+    exprs: Vec<ExprNode>,
+    expr_idx: HashTable<u32>,
+    nats: Vec<BoxEntry<BigUint>>,
+    nat_idx: HashTable<u32>,
+    mdatas: Vec<BoxEntry<KVMap>>,
+    mdata_idx: HashTable<u32>,
+    syntaxes: Vec<BoxEntry<SyntaxNode>>,
+    syntax_idx: HashTable<u32>,
+}
+
+impl Drop for LocalParts {
+    fn drop(&mut self) {
+        if self.strs.is_empty()
+            && self.lists.is_empty()
+            && self.nats.is_empty()
+            && self.mdatas.is_empty()
+            && self.syntaxes.is_empty()
+        {
+            return;
+        }
+        // An overlay holding them frees their heap entries (its base is not read for that).
+        let empty = crate::Store::new().freeze();
+        drop(Local::from_parts(&empty, std::mem::take(self)));
+    }
+}
+
+impl<'a> Local<'a> {
+    /// The overlay's own entries, to keep for a later session on the same store
+    /// ([`Local::from_parts`]).
+    pub fn into_parts(mut self) -> LocalParts {
+        LocalParts {
+            names: std::mem::take(&mut self.names),
+            name_idx: std::mem::take(&mut self.name_idx),
+            strs: std::mem::take(&mut self.strs),
+            str_idx: std::mem::take(&mut self.str_idx),
+            levels: std::mem::take(&mut self.levels),
+            level_idx: std::mem::take(&mut self.level_idx),
+            lists: std::mem::take(&mut self.lists),
+            list_idx: std::mem::take(&mut self.list_idx),
+            exprs: std::mem::take(&mut self.exprs),
+            expr_idx: std::mem::take(&mut self.expr_idx),
+            nats: std::mem::take(&mut self.nats),
+            nat_idx: std::mem::take(&mut self.nat_idx),
+            mdatas: std::mem::take(&mut self.mdatas),
+            mdata_idx: std::mem::take(&mut self.mdata_idx),
+            syntaxes: std::mem::take(&mut self.syntaxes),
+            syntax_idx: std::mem::take(&mut self.syntax_idx),
+        }
+    }
+
+    /// The overlay `parts` on `base`: the store they were made on, or that store grown since (a
+    /// store keeps its ids, spec 014 FR8).
+    pub fn from_parts(base: &'a Frozen, mut parts: LocalParts) -> Local<'a> {
+        Local {
+            base,
+            names: std::mem::take(&mut parts.names),
+            name_idx: std::mem::take(&mut parts.name_idx),
+            strs: std::mem::take(&mut parts.strs),
+            str_idx: std::mem::take(&mut parts.str_idx),
+            levels: std::mem::take(&mut parts.levels),
+            level_idx: std::mem::take(&mut parts.level_idx),
+            lists: std::mem::take(&mut parts.lists),
+            list_idx: std::mem::take(&mut parts.list_idx),
+            exprs: std::mem::take(&mut parts.exprs),
+            expr_idx: std::mem::take(&mut parts.expr_idx),
+            nats: std::mem::take(&mut parts.nats),
+            nat_idx: std::mem::take(&mut parts.nat_idx),
+            mdatas: std::mem::take(&mut parts.mdatas),
+            mdata_idx: std::mem::take(&mut parts.mdata_idx),
+            syntaxes: std::mem::take(&mut parts.syntaxes),
+            syntax_idx: std::mem::take(&mut parts.syntax_idx),
+        }
+    }
+}
+
 impl Drop for Local<'_> {
     fn drop(&mut self) {
         self.free_heap(true);
