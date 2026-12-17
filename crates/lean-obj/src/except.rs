@@ -11,7 +11,7 @@
 //! - [`catch_internal_id`] is `catchInternalId`: only the internal exception with that id.
 //!
 //! Matching `Err(_)` directly would also catch interrupts and heartbeat errors; `cargo xtask
-//! lint-exceptions` rejects it in ported code.
+//! unsafe-report --check` rejects it in ported code (spec 003 FR11).
 
 use crate::obj::Value;
 

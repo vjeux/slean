@@ -709,6 +709,8 @@ fn check_tier1() -> Result<(), String> {
             }
         }
     }
+    // spec 003 FR11: ported code catches Lean exceptions only through Lean's combinators.
+    errors.extend(crate::catch_check::check(Path::new("."))?);
     if errors.is_empty() {
         println!("unsafe-report --check: OK");
         Ok(())

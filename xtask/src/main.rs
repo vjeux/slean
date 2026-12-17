@@ -7,6 +7,7 @@ mod builtin_attrs;
 mod byname;
 mod c_scan;
 mod calls_usage;
+mod catch_check;
 mod cdn;
 mod ci_watch;
 mod compiler_diff;
