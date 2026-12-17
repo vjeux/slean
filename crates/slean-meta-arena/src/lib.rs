@@ -957,6 +957,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// (`tryUnificationHints`' candidates, in Lean's order).
     fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;
 
+    /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read
+    /// as Meta does.
+    fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
+        256
+    }
+
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
     /// `true` when it assigned `m`. The default declines whenever Lean would run a resolution (the
     /// metavariable may be class-typed) and answers `false` otherwise.

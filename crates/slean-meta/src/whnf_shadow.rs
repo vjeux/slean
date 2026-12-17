@@ -39,6 +39,7 @@ slean_core::static_name! {
     N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
+    N_EXPONENT_THRESHOLD = "exponentiation.threshold";
 }
 
 /// Whether the `whnf` shadow runs (`SLEAN_DEBUG=whnf-shadow`).
@@ -369,6 +370,8 @@ struct MetaCtx {
     /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
     /// for the rest of the question ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
     mvar_lets: Cell<bool>,
+    /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
+    exponent_threshold: u64,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Lean's names by object (kept alive: the address is the key), as the checker's names.
@@ -617,6 +620,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         t: ExprId,
     ) -> slean_kernel::R<Vec<NameId>> {
+        // `tryUnificationHints`' `getRecordedHints`.
+        note_native_read(READ_HINTS);
         let mut tree = match chk.ctx.hint_tree.take() {
             Some(t) => t,
             None => {
@@ -629,6 +634,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         let r = slean_meta_arena::discr::get_match(chk, &mut tree, t);
         chk.ctx.hint_tree = Some(tree);
         r
+    }
+
+    fn exponent_threshold(chk: &mut slean_kernel::Checker<'_, Self>) -> u64 {
+        note_native_read(READ_EXPONENT_THRESHOLD);
+        chk.ctx.exponent_threshold
     }
 
     fn is_pattern_annotation(
@@ -2150,6 +2160,7 @@ pub fn is_def_eq(
         if t.as_obj().addr() == s.as_obj().addr() {
             return Ok(true);
         }
+        NATIVE_READS.with(|r| r.set(0));
         let p = shadow_at(
             m,
             class,
@@ -2159,14 +2170,19 @@ pub fn is_def_eq(
             Some(m.mctx()),
             Some(current_ngen(m)),
         );
+        let reads = NATIVE_READS.with(|r| r.replace(0));
         match p {
             Some(Promotion::Answer(b, wb)) => {
+                record_native_reads(m, reads)?;
                 if let Some(wb) = wb {
                     apply_write_back(m, wb);
                 }
                 return Ok(b);
             }
-            Some(Promotion::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
+            Some(Promotion::Stuck) => {
+                record_native_reads(m, reads)?;
+                return crate::basic_misc::throw_is_def_eq_stuck();
+            }
             Some(Promotion::Fallback(_)) | None => {}
         }
     }
@@ -2207,6 +2223,32 @@ const NATIVE_MIN_DEPTH: u8 = 4;
 fn small_question(t: &Expr, s: &Expr) -> bool {
     use lean_types::expr_data::ExprDataApi as _;
     t.approx_depth() < NATIVE_MIN_DEPTH && s.approx_depth() < NATIVE_MIN_DEPTH
+}
+
+/// What a native answer read that Meta records as it reads it (`getRecordedHints`,
+/// `getRecordedOption`): an enclosing type class search keeps it among its cache entry's
+/// dependencies ([`record_native_reads`]).
+const READ_HINTS: u8 = 1;
+const READ_EXPONENT_THRESHOLD: u8 = 2;
+
+thread_local! {
+    static NATIVE_READS: Cell<u8> = const { Cell::new(0) };
+}
+
+fn note_native_read(what: u8) {
+    NATIVE_READS.with(|r| r.set(r.get() | what));
+}
+
+/// Records for Meta what the native answer read ([`READ_HINTS`], ...), as Meta's own reads
+/// record it.
+fn record_native_reads(m: &mut MetaM<'_>, reads: u8) -> crate::imports::MetaResult<()> {
+    if reads & READ_HINTS != 0 {
+        crate::unification_hint::record_hints_access(m.inner_mut())?;
+    }
+    if reads & READ_EXPONENT_THRESHOLD != 0 {
+        crate::synth_instance::get_recorded_option_raw(m.inner_mut(), N_EXPONENT_THRESHOLD.get())?;
+    }
+    Ok(())
 }
 
 /// Whether Meta's own engine must answer: a trace of `isDefEq` or diagnostics are on (the native
@@ -2491,6 +2533,7 @@ struct OptionValues {
     flags: slean_meta_arena::Flags,
     smart_unfolding: bool,
     reducible_class_field: bool,
+    exponent_threshold: u64,
 }
 
 /// [`OptionValues`] of Meta's options, read again only when the options object changes.
@@ -2529,6 +2572,11 @@ fn option_values(m: &MetaM<'_>) -> OptionValues {
                 N_REDUCIBLE_CLASS_FIELD.get(),
                 true,
             ),
+            exponent_threshold: slean_core::rt::options::get_nat(
+                &opts,
+                N_EXPONENT_THRESHOLD.get(),
+                256,
+            ) as u64,
         };
         *l.borrow_mut() = Some((opts.as_obj().clone(), v));
         v
@@ -2646,6 +2694,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         smart_unfolding: ov.smart_unfolding,
         lctx: m.lctx().clone(),
         reducible_class_field: ov.reducible_class_field,
+        exponent_threshold: ov.exponent_threshold,
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
         session_kept: false,
