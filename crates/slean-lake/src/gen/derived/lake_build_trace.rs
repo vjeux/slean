@@ -25,22 +25,6 @@ pub fn lake_inst_decidable_eq_hash_dec_eq<A1: lean_types::BoxedScalar, A2: lean_
     let x_3: u8 = u8::from(x_1 == x_2);
     (x_3) != 0
 }
-/// `Lake.instReprBuildTrace`, from its IR.
-#[lean_obj::lean_export("Lake.instReprBuildTrace")]
-pub fn lake_inst_repr_build_trace() -> lean_obj::Obj {
-    K_L_LAKE_INSTREPRBUILDTRACE.get().clone()
-}
-/// `Lake.instReprBuildTrace.repr`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lake.instReprBuildTrace.repr",
-    boxed,
-    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
-)]
-pub fn lake_inst_repr_build_trace_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_3: lean_obj::Obj = call_l_lake_instreprbuildtrace_repr_redarg(x_1.clone());
-    x_3
-}
 /// `Lake.instReprBuildTrace.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lake.instReprBuildTrace.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_build_trace_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {

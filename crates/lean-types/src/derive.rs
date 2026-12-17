@@ -739,6 +739,20 @@ pub fn bracket(l: &str, f: Format, r: &str) -> Format {
         app(app(text(l), f), text(r)),
     ))
 }
+/// A one-field structure's derived `Repr` (`{ val := 1723 }`), for one stored as its field's
+/// scalar (`Lake.Hash`'s `UInt64`), whose own type has no `Repr` of its own in Rust: the field
+/// shown as a structure field is (lean-derive's), the precedence unread.
+pub fn repr_field1<R: ReprRt, T: Repr>(field: &str, v: &T) -> Format {
+    let indent = (field.chars().count() + 4) as i64;
+    bracket(
+        "{ ",
+        app(
+            app(text(field), text(" := ")),
+            group(nest(indent, v.repr_prec::<R>(0))),
+        ),
+        " }",
+    )
+}
 /// `Format.bracketFill l f r`.
 pub fn bracket_fill(l: &str, f: Format, r: &str) -> Format {
     Format::group(

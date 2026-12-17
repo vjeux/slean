@@ -674,6 +674,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::build::job::basic::{"Lake.JobAction", "Lake.JobState"};
     derived ::lean_types::lake::build::key::{"Lake.BuildKey"};
     derived ::lean_types::lake::build::module::{"_private.Lake.Build.Module.0.Lake.ModuleDeps"};
+    derived ::lean_types::lake::build::trace::{"Lake.BuildTrace"};
     derived ::lean_types::lake::cli::builtin_lint::{"Lake.BuiltinLint.Mode", "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord"};
     derived ::lean_types::lake::cli::check::{"Lake.Check.Config", "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind"};
     derived ::lean_types::lake::cli::error::{"Lake.CliError"};

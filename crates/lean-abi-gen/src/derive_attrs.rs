@@ -321,6 +321,18 @@ const VIA: &[(&str, &[&str], &str)] = &[
         &["ToJson", "FromJson"],
         "crate::lean::data::lsp::internal::DeclsJson",
     ),
+    // One-field structures stored as their scalar, whose derived `Repr` is a structure's
+    // (`{ val := n }`), not their field's.
+    (
+        "Lake.Hash",
+        &["Repr"],
+        "crate::lake::build::trace::HashRepr",
+    ),
+    (
+        "Lean.Meta.CanUnfoldPredicateConfig",
+        &["Repr"],
+        "crate::lean::meta::basic::CanUnfoldPredicateConfigRepr",
+    ),
     // `Lake.Hash`'s own (a hex string), not its `UInt64` field's.
     (
         "Lake.Hash",
@@ -1472,6 +1484,12 @@ impl TypeDb {
                     head.as_deref(),
                     Some("Lean.Firefox.Milliseconds" | "Lean.Firefox.Microseconds")
                 ) && matches!(class, "ToJson" | "FromJson")));
+        // A one-field structure stored as its scalar with a wrapper of its own (`VIA`).
+        if matches!(ty, RustTy::Bool | RustTy::Scalar(_))
+            && head.as_deref().is_some_and(|h| via(class, h).is_some())
+        {
+            return true;
+        }
         if matches!(
             ty,
             RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
@@ -1896,9 +1914,11 @@ impl TypeDb {
                 ));
                 if classes.iter().any(|c| !raw_class(c)) {
                     for f in self.flattened(ind, &cv, &[], 0)? {
-                        // A field reaching its JSON through a wrapper (`VIA`).
+                        // A field reaching its JSON through a wrapper (`VIA`); a `Repr`
+                        // wrapper is its `reprfield`'s.
                         let w = classes
                             .iter()
+                            .filter(|c| **c != "Repr")
                             .find_map(|c| self.field_via(c, &f.ty, f.expr))
                             .map(|(w, opt)| {
                                 format!(", {} = {w}", if opt { "via_opt" } else { "via" })
@@ -1968,6 +1988,20 @@ impl TypeDb {
                             // Through the instance Lean's handler chose (`repr_field_insts`).
                             s.push_str(&format!(
                                 "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
+                                f.lean_name, f.ident
+                            ));
+                        } else if let Some(w) = matches!(f.ty, RustTy::Bool | RustTy::Scalar(_))
+                            .then(|| {
+                                exprs
+                                    .get(i)
+                                    .and_then(|(_, e)| self.head_args(*e).0)
+                                    .and_then(|h| via("Repr", &h))
+                            })
+                            .flatten()
+                        {
+                            // A one-field structure stored as its scalar: its wrapper's (`VIA`).
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {}, via = {w})]\n",
                                 f.lean_name, f.ident
                             ));
                         } else if matches!(f.ty, RustTy::Char) {

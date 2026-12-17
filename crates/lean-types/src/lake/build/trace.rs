@@ -3,6 +3,11 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_struct("Lake.BuildTrace")]
+#[derive(LeanRepr)]
+#[lean(reprfield = "caption", get = caption)]
+#[lean(reprfield = "inputs", get = inputs)]
+#[lean(reprfield = "hash", get = hash, via = crate::lake::build::trace::HashRepr)]
+#[lean(reprfield = "mtime", get = mtime)]
 pub struct BuildTrace {
     caption: lean_obj::LString,
     inputs: lean_obj::LArray<BuildTrace>,
@@ -12,6 +17,19 @@ pub struct BuildTrace {
 
 /// `Lake.Hash`, represented by its field `val`.
 pub type Hash = u64;
+
+/// `Lake.Hash`'s derived `Repr` (Lake/Build/Trace.lean: `{ val := n }`), its own rather than its
+/// field's: other types' fields reach it through this wrapper (lean-derive's `via`).
+pub struct HashRepr(pub u64);
+
+impl crate::derive::Repr for HashRepr {
+    fn repr_prec<R: crate::derive::ReprRt>(
+        &self,
+        _: u64,
+    ) -> crate::init::data::format::basic::Format {
+        crate::derive::repr_field1::<R, _>("val", &self.0)
+    }
+}
 
 /// `Lake.Hash`'s JSON instances (Lake/Build/Trace.lean), its own rather than its field's: other
 /// types' fields reach them through this wrapper (lean-derive's `via`).

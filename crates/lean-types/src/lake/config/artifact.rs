@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_struct("Lake.Artifact")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanRepr)]
 #[lean(default = <Artifact as ArtifactApi>::mk(<ArtifactDescr as crate::derive::Inhabited>::default_value(), <crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)))]
 pub struct Artifact {
     descr: ArtifactDescr,
@@ -13,8 +13,10 @@ pub struct Artifact {
 }
 
 #[lean_obj::lean_struct("Lake.ArtifactDescr")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanRepr)]
 #[lean(default = <ArtifactDescr as ArtifactDescrApi>::mk(1723u64, lean_obj::LString::new("art")))]
+#[lean(reprfield = "hash", get = hash, via = crate::lake::build::trace::HashRepr)]
+#[lean(reprfield = "ext", get = ext)]
 pub struct ArtifactDescr {
     hash: u64,
     ext: lean_obj::LString,
