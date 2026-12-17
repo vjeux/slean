@@ -3990,9 +3990,13 @@ fn write_constants(
     Ok(())
 }
 
+/// The head of a public compact constant's line (spec 016 FR70: `lean_abi_gen`'s `compact_fn`).
+const COMPACT_CONST_HEAD: &str = "lean_obj::lean_const! { pub ";
+
 /// spec 002 FR19 on spec 016 FR46's file: each registered constant's attribute block (by its
 /// function's name) above its `pub fn`, in place of its doc comment when the block carries Lean's
-/// doc string (as `builtin-attrs --fr19` writes it on a port).
+/// doc string (as `builtin-attrs --fr19` writes it on a port); in a compact constant, inside its
+/// `lean_const!` before `pub`.
 fn with_fr19_attributes(
     text: &str,
     attrs: &std::collections::HashMap<String, (String, bool)>,
@@ -4003,6 +4007,29 @@ fn with_fr19_attributes(
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
     let mut i = 0;
     while i < lines.len() {
+        // spec 016 FR70: a compact constant (`lean_obj::lean_const! { pub c_x "Lean.Name" = {`)
+        // takes the block inside its macro, before `pub`, the Lean name kept as its doc unless
+        // the block brings Lean's.
+        if let Some(rest) = lines[i].strip_prefix(COMPACT_CONST_HEAD)
+            && let Some(name) = rest.split(' ').next()
+            && let Some((block, doc)) = attrs.get(name)
+        {
+            let after = &rest[name.len()..];
+            let (lean, tail) = match after.strip_prefix(" \"").and_then(|a| a.split_once('"')) {
+                Some((lean, tail)) => (Some(lean), tail),
+                None => (None, after),
+            };
+            let mut new = vec!["lean_obj::lean_const! {".to_string()];
+            if let Some(lean) = lean.filter(|_| !*doc) {
+                new.push(format!("/// `{lean}`"));
+            }
+            new.extend(block.lines().map(str::to_string));
+            new.push(format!("pub {name}{tail}"));
+            let n = new.len();
+            lines.splice(i..=i, new);
+            i += n;
+            continue;
+        }
         let name = lines[i]
             .strip_prefix("pub fn ")
             .and_then(|r| r.split('(').next())

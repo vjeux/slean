@@ -2495,6 +2495,38 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// spec 016 FR70: a compact generated constant (`lean_obj::lean_const!`, lean-obj's exported
+    /// macro) is scanned from its expansion: the function it defines, with its attributes.
+    #[test]
+    fn compact_constants_are_functions_of_their_crate() {
+        let root = std::env::temp_dir().join(format!("lean-scan-cst-{}", std::process::id()));
+        let obj = root.join("crates/lean-obj/src");
+        let src = root.join("crates/c/src/gen");
+        std::fs::create_dir_all(&obj).unwrap();
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            obj.join("lib.rs"),
+            include_str!("../../crates/lean-obj/src/cst.rs"),
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/c/src/lib.rs"),
+            "#[path = \"gen/constants.rs\"]\npub mod gen_constants;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("constants.rs"),
+            "use lean_obj::cst::boxed;\nlean_obj::lean_const! { pub c_l_m_x \"M.x\" = { boxed(0) } }\nlean_obj::lean_const! {\n/// doc\n#[lean_obj::lean_export(\"M.y\")]\npub c_l_m_y = { let x_1 = boxed(1); x_1 } }\n",
+        )
+        .unwrap();
+        let c = scan(&root.join("crates/c")).unwrap();
+        let fns: Vec<&str> = c.fns.iter().map(|f| f.rust.as_str()).collect();
+        assert_eq!(fns, ["gen_constants::c_l_m_x", "gen_constants::c_l_m_y"]);
+        let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
+        assert_eq!(leans, ["M.y"]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     /// spec 016 FR67: the scanner reads a function's every `#[lean_export]` (one site each, as a
     /// declaration and its `_redArg` may share a function), a `pub use crate::…::f as g;`
     /// re-export (a declaration ported under another name), a module named after a keyword

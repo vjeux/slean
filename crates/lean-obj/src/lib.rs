@@ -53,6 +53,7 @@ pub use lean_obj_macros::{lean_enum, lean_struct};
 pub mod builtin;
 pub mod closure;
 pub mod containers;
+pub mod cst;
 pub mod dynsym;
 pub mod except;
 pub mod external;

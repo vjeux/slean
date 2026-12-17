@@ -127,10 +127,190 @@ impl Generated {
             }
             s.push_str("}\n\n");
         }
-        for f in ordered_fns {
+        // spec 016 FR70: each lazy constant in its compact `lean_const!` form, with the short
+        // constructors of `lean_obj::cst` it uses.
+        let compact: Vec<String> = ordered_fns.iter().map(|f| compact_fn(f)).collect();
+        let mut helpers: Vec<&str> = CST_HELPERS
+            .iter()
+            .map(|(_, h)| *h)
+            .filter(|h| compact.iter().any(|f| uses_helper(f, h)))
+            .collect();
+        // As rustfmt writes a `use`: sorted, braces only around several names.
+        helpers.sort_unstable();
+        match helpers[..] {
+            [] => {}
+            [h] => {
+                let _ = writeln!(s, "use lean_obj::cst::{h};\n");
+            }
+            _ => {
+                let _ = writeln!(s, "use lean_obj::cst::{{{}}};\n", helpers.join(", "));
+            }
+        }
+        for f in compact {
             s.push_str(&f);
+        }
+        s
+    }
+}
+
+/// spec 016 FR70: the expanded constructor calls the generator renders and the short
+/// `lean_obj::cst` helpers that replace them (`prefix(` ... `)` becomes `helper(` ... `)`), the
+/// two-call wrappers first.
+const CST_HELPERS: &[(&str, &str)] = &[
+    ("lean_obj::Value::into_obj(lean_obj::LString::new(", "s"),
+    ("lean_obj::Value::into_obj(lean_obj::Nat::from_u64(", "nat"),
+    ("lean_obj::Value::into_obj(", "obj"),
+    ("lean_obj::Obj::new_ctor(", "ctor"),
+    ("lean_obj::Obj::boxed(", "boxed"),
+];
+
+/// Whether compact constant text `f` calls helper `h` (`h(` not preceded by an identifier
+/// character or a path separator).
+fn uses_helper(f: &str, h: &str) -> bool {
+    let pat = format!("{h}(");
+    f.match_indices(&pat).any(|(i, _)| {
+        !f[..i]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == ':')
+    })
+}
+
+/// The index of the `)` closing the call whose arguments start at `from` (just after its `(`),
+/// skipping string and character literals.
+fn close_paren(t: &[u8], from: usize) -> Option<usize> {
+    let (mut depth, mut i) = (1usize, from);
+    while i < t.len() {
+        match t[i] {
+            b'"' => {
+                i += 1;
+                while i < t.len() && t[i] != b'"' {
+                    i += if t[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'\'' if t.get(i + 1) == Some(&b'\\') => {
+                i += 2;
+                while i < t.len() && t[i] != b'\'' {
+                    i += 1;
+                }
+            }
+            b'\'' if t.get(i + 2) == Some(&b'\'') => i += 2,
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+/// `text` with every expanded constructor call of [`CST_HELPERS`] in its short form.
+fn shorten(text: &str) -> String {
+    let mut t = text.to_string();
+    for (prefix, helper) in CST_HELPERS {
+        // A two-call wrapper (`a(b(`) loses its outer call's `)` too.
+        let wrapped = prefix.matches('(').count() == 2;
+        let mut out = String::with_capacity(t.len());
+        let mut rest = t.as_str();
+        while let Some(i) = rest.find(prefix) {
+            let args = i + prefix.len();
+            let close = close_paren(rest.as_bytes(), args);
+            match close {
+                Some(c) if !wrapped || rest.as_bytes().get(c + 1) == Some(&b')') => {
+                    out.push_str(&rest[..i]);
+                    out.push_str(helper);
+                    out.push('(');
+                    out.push_str(&rest[args..c]);
+                    out.push(')');
+                    rest = &rest[c + if wrapped { 2 } else { 1 }..];
+                }
+                _ => {
+                    out.push_str(&rest[..args]);
+                    rest = &rest[args..];
+                }
+            }
+        }
+        out.push_str(rest);
+        t = out;
+    }
+    t
+}
+
+/// spec 016 FR70: a rendered lazy constant (`fn c_x() -> lean_obj::Obj` over a `LeanLazy`) in
+/// its compact form, `lean_obj::lean_const! { pub c_x "Lean.Name" = { ... } }`: the statements on
+/// one line when it stays under 200 columns, the constructors shortened ([`shorten`]). Any other function stays as
+/// rendered.
+fn compact_fn(f: &str) -> String {
+    const LAZY_HEAD: &str =
+        "    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {";
+    const LAZY_TAIL: [&str; 3] = ["    });", "    V.get().clone()", "}"];
+    let unchanged = || format!("{f}\n");
+    let lines: Vec<&str> = f.lines().collect();
+    let Some(h) = lines
+        .iter()
+        .position(|l| !l.starts_with("///") && !l.starts_with("#["))
+    else {
+        return unchanged();
+    };
+    let (docs, rest) = lines.split_at(h);
+    let Some((head, rest)) = rest.split_first() else {
+        return unchanged();
+    };
+    let (vis, sig) = match head.strip_prefix("pub ") {
+        Some(sig) => ("pub ", sig),
+        None => ("", *head),
+    };
+    let Some(name) = sig
+        .strip_prefix("fn ")
+        .and_then(|s| s.strip_suffix("() -> lean_obj::Obj {"))
+    else {
+        return unchanged();
+    };
+    if rest.len() < 5 || rest[0] != LAZY_HEAD || rest[rest.len() - 3..] != LAZY_TAIL {
+        return unchanged();
+    }
+    let body: Vec<String> = rest[1..rest.len() - 3]
+        .iter()
+        .map(|l| shorten(l.trim()))
+        .filter(|l| !l.is_empty())
+        .collect();
+    // The Lean name as the macro's literal: a doc of exactly one `` `Name` `` line.
+    let lean = match docs {
+        [d] => d
+            .strip_prefix("/// `")
+            .and_then(|d| d.strip_suffix('`'))
+            .filter(|n| !n.contains(['`', '"', '\\'])),
+        _ => None,
+    };
+    let head = match lean {
+        Some(n) => format!("lean_obj::lean_const! {{ {vis}{name} \"{n}\" = {{"),
+        None => {
+            let mut s = String::from("lean_obj::lean_const! {\n");
+            for d in docs {
+                s.push_str(d);
+                s.push('\n');
+            }
+            s.push_str(&format!("{vis}{name} = {{"));
+            s
+        }
+    };
+    let one_line = body.join(" ");
+    if !body.iter().any(|l| l.contains("//")) && head.len() + one_line.len() < 200 {
+        format!("{head} {one_line} }} }}\n")
+    } else {
+        let mut s = head;
+        s.push('\n');
+        for l in &body {
+            s.push_str("    ");
+            s.push_str(l);
             s.push('\n');
         }
+        s.push_str("} }\n");
         s
     }
 }
@@ -1742,6 +1922,49 @@ pub fn translate_functions(
 mod tests {
     //! spec 016 FR46.
     use super::*;
+
+    /// spec 016 FR70: a rendered lazy constant becomes one `lean_const!` line with the short
+    /// constructors, a string's parentheses and quotes left alone; a long body keeps one statement
+    /// per line; any other function stays as rendered.
+    #[test]
+    fn lazy_constants_compact_into_lean_const() {
+        let lazy = |name: &str, body: &str| {
+            format!(
+                "/// `M.{name}`\npub fn c_{name}() -> lean_obj::Obj {{\n    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {{\n{body}    }});\n    V.get().clone()\n}}\n"
+            )
+        };
+        let f = lazy(
+            "a",
+            "        let x_1 = lean_obj::Value::into_obj(lean_obj::LString::new(\"(\\\")\"));\n        lean_obj::Obj::new_ctor(1, [x_1.clone(), lean_obj::Obj::boxed(0)], 0).finish()\n",
+        );
+        assert_eq!(
+            compact_fn(&f),
+            "lean_obj::lean_const! { pub c_a \"M.a\" = { let x_1 = s(\"(\\\")\"); ctor(1, [x_1.clone(), boxed(0)], 0).finish() } }\n"
+        );
+        let n = lazy(
+            "n",
+            "        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7))\n",
+        );
+        assert_eq!(
+            compact_fn(&n),
+            "lean_obj::lean_const! { pub c_n \"M.n\" = { nat(7) } }\n"
+        );
+        let long_stmt = format!(
+            "        let x_1 = f_l_m_g({});\n",
+            "x_0.clone(), ".repeat(20)
+        );
+        let l = lazy("l", &format!("{long_stmt}        x_1\n"));
+        let c = compact_fn(&l);
+        assert!(
+            c.starts_with("lean_obj::lean_const! { pub c_l \"M.l\" = {\n    let x_1 ="),
+            "{c}"
+        );
+        assert!(c.ends_with("\n    x_1\n} }\n"), "{c}");
+        let plain = "/// `M.u`\npub fn c_u() -> u8 {\n    1u8\n}\n";
+        assert_eq!(compact_fn(plain), format!("{plain}\n"));
+        assert!(uses_helper("{ s(\"x\") }", "s"));
+        assert!(!uses_helper("{ lean_obj::cst::s(\"x\") }", "s"));
+    }
     use slean_ir::types::{LitObj, Nat, Param};
 
     struct Others(HashMap<Name, Decl>);
@@ -3015,11 +3238,15 @@ mod tests {
         let out = run(&[c0, c1, top], vec![], &["M.c"]);
         assert!(out.skipped.is_empty(), "{:?}", out.skipped);
         let file = out.file();
-        assert!(file.contains("pub fn c_l_m_c() -> lean_obj::Obj"), "{file}");
-        assert!(!file.contains("fn c_l_m_c_closed_0"), "{file}");
-        assert!(!file.contains("fn c_l_m_c_closed_1"), "{file}");
-        assert_eq!(file.matches("LeanLazy::new").count(), 1, "{file}");
-        assert!(file.contains("LString::new(\"hi\")"), "{file}");
+        // spec 016 FR70: in its compact `lean_const!` form.
+        assert!(
+            file.contains("lean_obj::lean_const! { pub c_l_m_c \"M.c\" = {"),
+            "{file}"
+        );
+        assert!(!file.contains("c_l_m_c_closed_0"), "{file}");
+        assert!(!file.contains("c_l_m_c_closed_1"), "{file}");
+        assert_eq!(file.matches("lean_const!").count(), 1, "{file}");
+        assert!(file.contains("s(\"hi\")"), "{file}");
     }
 
     /// spec 016 FR62: multi-use internal helpers and helpers called by parameterized `d_*`
@@ -3105,10 +3332,17 @@ mod tests {
             "fn f_l_m_dead_callee() -> lean_obj::Obj = \"l_M_dead_callee\";".into(),
         );
         let file = out.file();
-        assert!(file.contains("\nfn c_l_m_shared_closed_0()"), "{file}");
-        assert!(!file.contains("pub fn c_l_m_shared_closed_0("), "{file}");
-        assert!(file.contains("\nfn c_l_m_f_closed_0()"), "{file}");
-        assert!(!file.contains("pub fn c_l_m_f_closed_0("), "{file}");
+        // spec 016 FR70: private compact constants (`lean_const!` without `pub`).
+        assert!(
+            file.contains("lean_obj::lean_const! { c_l_m_shared_closed_0 "),
+            "{file}"
+        );
+        assert!(!file.contains("pub c_l_m_shared_closed_0"), "{file}");
+        assert!(
+            file.contains("lean_obj::lean_const! { c_l_m_f_closed_0 "),
+            "{file}"
+        );
+        assert!(!file.contains("pub c_l_m_f_closed_0"), "{file}");
         assert!(!file.contains("c_l_m_dead"), "{file}");
         assert!(!file.contains("f_l_m_dead_callee"), "{file}");
     }
