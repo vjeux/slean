@@ -23,15 +23,17 @@ fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     e
 }
 
-/// What `match_expr`/`let_expr` look at (`meta := true`): `e` with its assigned metavariables
-/// instantiated and without metadata at its head.
+/// What `match_expr`/`let_expr` look at (`meta := true`: assigned metavariables instantiated,
+/// metadata dropped): only the head matters to the match, so `e` is instantiated when its head
+/// is an assigned metavariable (the arguments are, when matched in turn).
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let e = if chk.st.expr(e).has_expr_mvar() {
-        inst(chk, e)
-    } else {
-        e
-    };
-    strip_mdata(chk, e)
+    let e = strip_mdata(chk, e);
+    let h = chk.st.app_head(e);
+    if matches!(chk.st.expr_view(h), ExprView::MVar(_)) && chk.ctx.mctx().value(h).is_some() {
+        let e = inst(chk, e);
+        return strip_mdata(chk, e);
+    }
+    e
 }
 
 /// The head constant's name and the arguments when `e` is an application of a constant.
