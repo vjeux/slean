@@ -7,7 +7,10 @@ with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a
 `synthPending`, then the match again), two matchers with the same value compared
 (`unfoldDefinition?`'s `.const` case unfolds a matcher alone), and an inaccessible pattern's
 `succ _` under an index `n + 1` (a constant under metadata, applied: `isOffset?`'s `match_expr`
-sees through it, `appFnCleanup`). (The reference prints no shadow counts.)
+sees through it, `appFnCleanup`). A second file, under the `whnf` shadow too, unfolds a reducible
+definition applied with `beta := false` (`deltaBetaDefinition` beta-reduces the value applied to
+the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`). (The reference prints no
+shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -54,22 +57,40 @@ def Fin2'.insertPerm : ∀ {n}, Fin2' n → Fin2' n → Fin2' n
 #check @zip_hint
 "
 
-/-- The shadow's counts on standard error: its lines reporting a differing `isDefEq`. -/
+/-- `beta := false` around a reducible definition applied: `whnf` unfolds it to a forall. -/
+def srcMeta : String := "
+import Lean
+
+abbrev MyId (α : Sort u) : Sort u := α
+
+open Lean Meta in
+#eval show MetaM Unit from do
+  let nn ← mkArrow (mkConst ``Nat) (mkConst ``Nat)
+  let t := mkApp (mkConst ``MyId [levelOne]) nn
+  let r ← withConfig (fun c => { c with beta := false }) (whnf t)
+  IO.println r.isForall
+"
+
+/-- The shadows' counts on standard error: their lines reporting a differing question. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "isDefEq").length > 1 && (l.splitOn "differ ").length > 1 &&
+    (l.splitOn "shadow").length > 1 && (l.splitOn "differ ").length > 1 &&
       !((l.splitOn "differ 0 ").length > 1)
 
-#eval show IO Unit from do
-  IO.FS.createDirAll dir
-  let file := dir / "Agree.lean"
-  IO.FS.writeFile file src
+def check (name : String) (text : String) (dbg : String) : IO Unit := do
+  let file := dir / name
+  IO.FS.writeFile file text
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "defeq-shadow")]
+    env := #[("SLEAN_DEBUG", some dbg)]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
   | [] => IO.println "no differing isDefEq"
   | ls => IO.println s!"differing isDefEq:\n{String.intercalate "\n" ls}"
+
+#eval show IO Unit from do
+  IO.FS.createDirAll dir
+  check "Agree.lean" src "defeq-shadow"
+  check "AgreeMeta.lean" srcMeta "defeq-shadow,whnf-shadow"

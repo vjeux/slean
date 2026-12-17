@@ -1909,9 +1909,10 @@ fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::
     f
 }
 
-/// `unfoldDefault` on the checker: the kernel's delta, but at `reducible` with
-/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
-/// projection, reduced at `instances` (`reduceProj?`), when it reduces.
+/// `unfoldDefault` on the checker: the value applied to the arguments and beta-reduced
+/// (`deltaBetaDefinition`), and at `reducible` with `backward.whnf.reducibleClassField` a class
+/// field unfolded goes on through its instance's projection, reduced at `instances`
+/// (`reduceProj?`), when it reduces.
 fn unfold_default(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     e: ExprId,
@@ -1925,6 +1926,13 @@ fn unfold_default(
         || chk.ctx.transparency != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
     {
+        // `deltaBetaDefinition`: the value applied to the arguments is beta-reduced (`betaRev`)
+        // whatever the configuration's `beta` (`outParam (α → Sort u)` unfolds to `α → Sort u`,
+        // where the kernel's delta leaves `(fun α => α) (α → Sort u)` to a `whnfCore` that a
+        // `beta := false` stops).
+        if has_args && let Some(unfolded) = chk.unfold_head_definition(e) {
+            return Ok(Delta::To(head_beta(chk, unfolded)));
+        }
         return Ok(Delta::Kernel);
     }
     let Some(unfolded) = chk.unfold_head_definition(e) else {
@@ -2004,15 +2012,20 @@ fn project_core(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId, i: u32)
 
 /// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`).
 fn beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, f: ExprId, args: &[ExprId]) -> ExprId {
+    // The lambdas the arguments meet, instantiated at once (`instantiateRange`).
     let mut v = f;
     let mut i = 0;
     while i < args.len() {
         let TExprView::Lam(_, _, body, _) = chk.st.expr_view(v) else {
             break;
         };
-        v = chk.instantiate_body(body, args[i]);
+        v = body;
         i += 1;
     }
+    if i == 0 {
+        return chk.st.mk_apps(f, args);
+    }
+    let v = chk.instantiate_rev(v, &args[..i]);
     chk.st.mk_apps(v, &args[i..])
 }
 
