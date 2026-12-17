@@ -38,8 +38,11 @@ pub struct VersoModuleDocs {
 }
 
 #[lean_obj::lean_struct("Lean.VersoModuleDocs.Snippet")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanRepr)]
 #[lean(default = <Snippet as SnippetApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::lean::data::declaration_range::DeclarationRange as crate::derive::Inhabited>::default_value()))]
+#[lean(reprfield = "text", get = text)]
+#[lean(reprfield = "sections", get = sections, cast = lean_obj::LArray<crate::Prod<lean_obj::Nat, crate::Prod<crate::lean::data::declaration_range::DeclarationRange, crate::lean::doc_string::types::Part<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock, crate::Empty>>>>)]
+#[lean(reprfield = "declarationRange", get = declaration_range)]
 pub struct Snippet {
     text: lean_obj::LArray<crate::lean::doc_string::types::Block<ElabInline, ElabBlock>>,
     sections: lean_obj::LArray<

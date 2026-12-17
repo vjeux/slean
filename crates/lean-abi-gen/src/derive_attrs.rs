@@ -1313,6 +1313,10 @@ impl TypeDb {
             }
             // A `NameMap α` (a definition, untyped in the views) reads as the `Std.TreeMap`
             // it is for `Repr` (NameMap's instance is TreeMap's, `inferInstanceAs`) and JSON.
+            // `Empty` (no view) reads as lean-types' `Empty`, whose `Repr` is never called.
+            RustTy::Obj if classes == ["Repr"] && head.as_deref() == Some("Empty") => {
+                Some("crate::Empty".to_string())
+            }
             RustTy::Obj
                 if classes
                     .iter()
@@ -1488,6 +1492,8 @@ impl TypeDb {
             }
         }
         match ty {
+            // `Empty` (no view): its `Repr` is never called, lean-types' `Empty`'s (`cast_ty`).
+            RustTy::Obj if repr && head.as_deref() == Some("Empty") => true,
             // A `NameMap α` field's `Repr` or JSON: TreeMap's over `α`'s (`cast_ty`; NameMap's
             // JSON instances are `NameMap.toJson`/`fromJson?`, written for `TreeMap Name α`).
             RustTy::Obj if repr || matches!(class, "ToJson" | "FromJson") => head
@@ -1990,7 +1996,15 @@ impl TypeDb {
                             ));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
-                            let cast = matches!(f.ty, RustTy::Obj)
+                            // (A scalar field has no object to read as another type.)
+                            let scalar = matches!(
+                                f.ty,
+                                RustTy::Bool
+                                    | RustTy::Scalar(_)
+                                    | RustTy::Char
+                                    | RustTy::Enum { .. }
+                            );
+                            let cast = (!scalar)
                                 .then(|| {
                                     self.cast_ty(&["Repr"], &f.ty, exprs.get(i).map(|(_, e)| *e))
                                 })
