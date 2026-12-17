@@ -3265,7 +3265,6 @@ mod tests {
             "{\"depHash\":\"3143573bcda4e95d\",\"schemaVersion\":\"2025-09-10\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"outputs\": null, \"synthetic\": true, \"inputs\": [], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\\\"b\", \"0000000000000001\"]], \"depHash\": \"0000000000000000\"}",
-            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"a\\nb \\u00e9\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
         ] {
             let fast = parse_metadata_fast(t).expect("a trace as Lake writes it");
             let full = from_json(parse_json(t).expect("JSON").obj()).expect("a trace");
@@ -3283,10 +3282,12 @@ mod tests {
         ] {
             assert!(parse_metadata_fast(t).is_none(), "{t}");
         }
-        // A log's entries, as `LogEntry`'s derived `FromJson` makes them; an entry of another
-        // level, or a string with a control character, is the full decoder's.
+        // A log's entries, as `LogEntry`'s derived `FromJson` makes them (compared with expected
+        // values: the full decoder's `LogEntry` instance needs Lake's initializers, which this test
+        // does not run), escapes decoded as Lean's parser decodes them; an entry of another level,
+        // or a string with a control character, is the full decoder's.
         let log = parse_metadata_fast(
-            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warning\"}, {\"level\": \"trace\", \"message\": \"é\"}], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warning\"}, {\"level\": \"trace\", \"message\": \"é\"}, {\"message\": \"a\\nb \\u00e9\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
         )
         .expect("a trace with a log");
         let entries = LArray::<Obj>::cast_ref(log.ctor().unwrap().field(2)).clone();
@@ -3298,9 +3299,10 @@ mod tests {
                 .map(|c| (LString::cast_ref(c.field(0)).as_str().to_string(), c.u8(0)))
                 .unwrap()
         };
-        assert_eq!(entries.len(), 2);
+        assert_eq!(entries.len(), 3);
         assert_eq!(entry(0), ("m".to_string(), 2));
         assert_eq!(entry(1), ("é".to_string(), 0));
+        assert_eq!(entry(2), ("a\nb é".to_string(), 1));
         for t in [
             "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warn\"}], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"a\nb\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
