@@ -8,8 +8,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instReprCliError`, from its IR.
-pub fn lake_inst_repr_cli_error() -> lean_obj::Obj {
-    K_L_LAKE_INSTREPRCLIERROR.get().clone()
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprCliError.repr`.
+    pap fn lake_inst_repr_cli_error_closure() -> lean_obj::closure::Closure = "l_Lake_instReprCliError_repr___boxed" / 2;
+}
+/// `Lake.instReprCliError`: the closure over its one method.
+pub fn lake_inst_repr_cli_error() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::error::CliError> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::cli::error::CliError> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::error::CliError>>::mk(
+        lean_obj::Value::into_obj(lake_inst_repr_cli_error_closure()))
 }
 }

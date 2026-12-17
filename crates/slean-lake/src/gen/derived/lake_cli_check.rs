@@ -18,6 +18,15 @@ pub fn lake_check_inst_from_json_config() -> lean_types::lean::data::json::from_
         lean_obj::Value::into_obj(lake_check_inst_from_json_config_closure()))
 }
 lean_obj::import! {
+    /// The closure compiled code builds over `Lake.Check.instReprConfig.repr`.
+    pap fn lake_check_inst_repr_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instReprConfig_repr___boxed" / 2;
+}
+/// `Lake.Check.instReprConfig`: the closure over its one method.
+pub fn lake_check_inst_repr_config() -> lean_types::init::data::repr::Repr<lean_types::lake::cli::check::Config> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::cli::check::Config> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::check::Config>>::mk(
+        lean_obj::Value::into_obj(lake_check_inst_repr_config_closure()))
+}
+lean_obj::import! {
     /// The closure compiled code builds over `Lake.Check.instToJsonConfig.toJson`.
     pap fn lake_check_inst_to_json_config_closure() -> lean_obj::closure::Closure = "l_Lake_Check_instToJsonConfig_toJson" / 1;
 }
@@ -74,10 +83,6 @@ pub fn _private_lake_cli_check_0_lake_check_module_kind_of_nat<A1: lean_obj::Val
         match x_5 as usize { 0 => { let x_6: u8 = 2u8; x_6 } 1 => { let x_7: u8 = 1u8; x_7 } _ => unreachable!(
         "a constructor the case lists") } } 1 => { let x_8: u8 = 0u8; x_8 } _ => unreachable!(
         "a constructor the case lists") }
-}
-/// `Lake.Check.instReprConfig`, from its IR.
-pub fn lake_check_inst_repr_config() -> lean_obj::Obj {
-    K_L_LAKE_CHECK_INSTREPRCONFIG.get().clone()
 }
 /// `_private.Lake.CLI.Check.0.Lake.Check.instDecidableEqModuleKind`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_cli_check_0_lake_check_inst_decidable_eq_module_kind<A1: lean_types::BoxedScalar,

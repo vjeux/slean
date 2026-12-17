@@ -406,6 +406,49 @@ fn repr_size(r: &str) -> Option<u8> {
 mod tests {
     use super::*;
 
+    /// spec 016 FR69: an item derives only the instances its kind marker's `#[derive(..)]` (abi-gen's
+    /// model of lean-derive) has; another one is refused, naming the type and the derive.
+    #[test]
+    fn an_item_derives_only_what_the_model_takes() {
+        let view = r#"
+pub mod kinds {
+    #[derive(lean_derive::BEq)]
+    #[lean(name = "Lake.Artifact", rust = crate::lake::config::artifact::Artifact, structure)]
+    pub struct Artifact;
+}
+"#;
+        let ok = r#"
+#[lean_obj::lean_struct("Lake.Artifact")]
+#[derive(LeanBEq)]
+pub struct Artifact { hash: u64 }
+"#;
+        assert!(super::verify_derives("Lake.Config.Artifact", view, ok, "artifact.rs").is_ok());
+        let refused = ok.replace("#[derive(LeanBEq)]", "#[derive(LeanBEq, LeanRepr)]");
+        let e = super::verify_derives("Lake.Config.Artifact", view, &refused, "artifact.rs")
+            .unwrap_err();
+        assert!(e.contains("Lake.Artifact: LeanRepr"), "{e}");
+        // An enumeration's marker is in its `lean_enum!`.
+        let view = r#"
+lean_enum! {
+    "Float.Model.UnpackedFloat.Sign" Sign u8
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Float.Model.UnpackedFloat.Sign", rust = crate::init::data::float::model::unpacked::sign::Sign, enumeration)]
+    {
+        "Float.Model.UnpackedFloat.Sign.negative" Negative = 0;
+    }
+}
+"#;
+        let item = r#"
+#[lean_obj::lean_enum("Float.Model.UnpackedFloat.Sign")]
+#[derive(LeanRepr)]
+pub enum Sign { Negative }
+"#;
+        assert!(super::verify_derives("M", view, item, "sign.rs").is_ok());
+        let refused = item.replace("LeanRepr", "LeanRepr, LeanBEq");
+        let e = super::verify_derives("M", view, &refused, "sign.rs").unwrap_err();
+        assert!(e.contains("Float.Model.UnpackedFloat.Sign: LeanBEq"), "{e}");
+    }
+
     /// spec 016 FR68: a migrated module's items are checked against abi-gen's view of the module
     /// (from the IR): the same layout passes; a field moved, a scalar retyped, a missing or an
     /// extra type fail, naming the type.
@@ -886,7 +929,132 @@ pub fn verify(module: &str, generated: &str) -> Result<(), String> {
         return Ok(());
     };
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-    verify_text(module, generated, &text, &file.display().to_string())
+    verify_text(module, generated, &text, &file.display().to_string())?;
+    verify_derives(module, generated, &text, &file.display().to_string())
+}
+
+/// The classes with instances lean-derive writes, as `#[derive(Lean..)]` names them.
+const INSTANCE_CLASSES: &[&str] = &[
+    "BEq",
+    "Hashable",
+    "Repr",
+    "ToJson",
+    "FromJson",
+    "Ord",
+    "DecidableEq",
+    "Inhabited",
+];
+
+/// spec 016 FR69: an item derives only the instances abi-gen's model of lean-derive takes
+/// (derive_attrs.rs: each field's type has the instance, and lean-types' is Lean's). The model's
+/// verdict is the `#[derive(..)]` of the type's kind marker in the view (`generated`). A derive
+/// over a field the Rust type misdescribes (a one-field structure stored as its scalar, whose
+/// own instance differs from its field's) compiles, but its instance is not Lean's.
+fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Result<(), String> {
+    fn lean_name(attrs: &[Attribute], heads: &[&str]) -> Option<String> {
+        attrs.iter().find_map(|a| {
+            let last = a.path().segments.last()?.ident.to_string();
+            if !heads.contains(&last.as_str()) {
+                return None;
+            }
+            a.parse_args_with(|input: ParseStream| {
+                if input.peek(LitStr) {
+                    let s: LitStr = input.parse()?;
+                    let _: proc_macro2::TokenStream = input.parse()?;
+                    return Ok(Some(s.value()));
+                }
+                // `#[lean(name = "..", ..)]`
+                let k = <Ident as syn::ext::IdentExt>::parse_any(input)?;
+                let r = if k == "name" {
+                    input.parse::<Token![=]>()?;
+                    Some(input.parse::<LitStr>()?.value())
+                } else {
+                    None
+                };
+                let _: proc_macro2::TokenStream = input.parse()?;
+                Ok(r)
+            })
+            .ok()
+            .flatten()
+        })
+    }
+    fn derives(attrs: &[Attribute]) -> Vec<String> {
+        let mut out = Vec::new();
+        for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
+            let _ = a.parse_nested_meta(|m| {
+                if let Some(id) = m.path.segments.last() {
+                    let n = id.ident.to_string();
+                    out.push(n.strip_prefix("Lean").map(str::to_string).unwrap_or(n));
+                }
+                Ok(())
+            });
+        }
+        out
+    }
+    let Ok(view) = syn::parse_file(generated) else {
+        return Ok(());
+    };
+    let mut model: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for item in &view.items {
+        match item {
+            // A structure's or an inductive type's marker.
+            syn::Item::Mod(m) if m.ident == "kinds" => {
+                for i in m.content.iter().flat_map(|(_, items)| items) {
+                    if let syn::Item::Struct(s) = i
+                        && let Some(n) = lean_name(&s.attrs, &["lean"])
+                    {
+                        model.insert(n, derives(&s.attrs));
+                    }
+                }
+            }
+            // An enumeration's: `lean_enum! { "Lean.T" T u8 #[derive(..)] #[lean(..)] { .. } }`.
+            syn::Item::Macro(m) if m.mac.path.is_ident("lean_enum") => {
+                let attrs = (|input: ParseStream| {
+                    input.parse::<LitStr>()?;
+                    input.parse::<Ident>()?;
+                    input.parse::<Ident>()?;
+                    let attrs = input.call(Attribute::parse_outer)?;
+                    let _: proc_macro2::TokenStream = input.parse()?;
+                    Ok(attrs)
+                })
+                .parse2(m.mac.tokens.clone());
+                if let Ok(attrs) = attrs
+                    && let Some(n) = lean_name(&attrs, &["lean"])
+                {
+                    model.insert(n, derives(&attrs));
+                }
+            }
+            _ => {}
+        }
+    }
+    let parsed = syn::parse_file(text).map_err(|e| format!("{file}: {e}"))?;
+    let mut refused = Vec::new();
+    for item in &parsed.items {
+        let attrs = match item {
+            syn::Item::Struct(s) => &s.attrs,
+            syn::Item::Enum(e) => &e.attrs,
+            _ => continue,
+        };
+        let Some(lean) = lean_name(attrs, &["lean_struct", "lean_enum"]) else {
+            continue;
+        };
+        let allowed = model.get(&lean).cloned().unwrap_or_default();
+        for c in derives(attrs) {
+            if INSTANCE_CLASSES.contains(&c.as_str()) && !allowed.contains(&c) {
+                refused.push(format!("{lean}: Lean{c}"));
+            }
+        }
+    }
+    if refused.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{module} (spec 016 FR69): {file} derives instances abi-gen's model of lean-derive \
+             refuses (a field whose Rust type has another instance than its Lean type; see abi-gen \
+             --safe's \"cannot generate yet\" list):\n  {}",
+            refused.join("\n  ")
+        ))
+    }
 }
 
 /// [`verify`] on the migrated file's `text` (`file` for messages).
