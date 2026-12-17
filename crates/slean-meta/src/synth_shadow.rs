@@ -48,6 +48,9 @@ pub(crate) struct SynthState {
     opts: lean_types::lean::data::options::Options,
     option_flags: u16,
     tracing: bool,
+    /// The environment before the search: its resolution cache tier and what entries are
+    /// validated against.
+    synth_env: lean_types::lean::environment::LeanEnvironment,
     synth_cache: SynthCache,
     /// The nested queries this question resolved (cached from then on, as Lean caches them).
     nested_done: FxHashSet<(ExprId, Vec<(NameId, ExprId)>, u32)>,
@@ -332,7 +335,11 @@ impl SynthHost for MetaCtx {
         state(chk).max_size
     }
 
-    fn synth_cache_hit(chk: &mut slean_kernel::Checker<'_, Self>, ty: ExprId) -> bool {
+    fn synth_cache_hit(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        ty: ExprId,
+        no_mvars: bool,
+    ) -> bool {
         let spd = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
         let li = chk
             .ctx
@@ -345,7 +352,7 @@ impl SynthHost for MetaCtx {
         if state(chk).nested_done.contains(&done) {
             return true;
         }
-        let hit = synth_cache_peek(chk, ty, &li, spd);
+        let hit = synth_cache_peek(chk, ty, &li, spd, no_mvars);
         state(chk).nested_done.insert(done);
         hit
     }
@@ -448,6 +455,7 @@ pub(crate) fn shadow(
     obj_ns: u64,
     caches: LeanCaches,
     synth_cache: SynthCache,
+    env_before: lean_types::lean::environment::LeanEnvironment,
 ) {
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -532,6 +540,7 @@ pub(crate) fn shadow(
         option_flags: m.inner().ctx().option_flags(),
         tracing: crate::synth_instance::synth_tracing(m),
         synth_cache,
+        synth_env: env_before,
         nested_done: FxHashSet::default(),
     }));
     let menv = ctx.env.clone();
@@ -578,6 +587,7 @@ pub(crate) fn shadow(
             }
             let dec = &mut *pdec;
             let mut moved = false;
+            let mut ran = false;
             let out = (|| {
                 STEP_NS[1].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
                 let t = std::time::Instant::now();
@@ -656,6 +666,14 @@ pub(crate) fn shadow(
                 chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
                 chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
                 moved = true;
+                ran = true;
+                // The previous question's session (the loader's constants, the names, closed
+                // FunInfos) continues while Meta's environment is the same.
+                if let Some(prev) = session.take()
+                    && prev.env == chk.ctx.env.as_obj().addr()
+                {
+                    prev.put(chk);
+                }
                 chk.ctx.arena = slean_meta_arena::MCtx::new(
                     depth,
                     level_assign_depth,
@@ -688,9 +706,13 @@ pub(crate) fn shadow(
                 let t0 = std::time::Instant::now();
                 let debug = std::env::var_os("PELAB_SYNTH_DEBUG").is_some();
                 let (r, steps) = if debug {
-                    slean_meta_arena::with_trace(300, || {
-                        slean_meta_arena::synth::main(chk, tid, max_result_size)
-                    })
+                    slean_meta_arena::with_trace(
+                        std::env::var("PELAB_SYNTH_DEBUG_LINES")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(300),
+                        || slean_meta_arena::synth::main(chk, tid, max_result_size),
+                    )
                 } else {
                     (
                         slean_meta_arena::synth::main(chk, tid, max_result_size),
@@ -709,7 +731,17 @@ pub(crate) fn shadow(
                 QUESTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let r = match r {
                     Ok(r) => r,
-                    Err(e) => return Out::Declined(e.msg.clone()),
+                    Err(e) => {
+                        if debug && std::env::var_os("PELAB_SYNTH_DEBUG_DECLINES").is_some() {
+                            eprintln!(
+                                "synth-declined: {} for {}\n    {}",
+                                e.msg,
+                                clip(chk.pp(tid)),
+                                steps
+                            );
+                        }
+                        return Out::Declined(e.msg.clone());
+                    }
                 };
                 if moved {
                     // The decoder's tables back before decoding Lean's answer.
@@ -721,6 +753,9 @@ pub(crate) fn shadow(
                 let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
                 if !names_agree && std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
                     let base = ngen_before.idx().to_u64().unwrap_or(0);
+                    if step_log_on() {
+                        eprintln!("synth-lean-steps:\n    {}", step_log_take().join("\n    "));
+                    }
                     eprintln!(
                         "synth-names: lean +{} native +{} for {}\n    {}",
                         ngen_after.to_u64().unwrap_or(0).wrapping_sub(base),
@@ -785,6 +820,9 @@ pub(crate) fn shadow(
                 dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                 dec.fvar_decls.truncate(dec.fvar_objs.len());
+            }
+            if ran {
+                *session = Some(GlueSession::take(chk));
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
@@ -881,10 +919,8 @@ fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Ex
 
 /// [`slean_meta_arena::ArenaCtx::fun_info_cached`] for a type class resolution question: Lean's
 /// `getFunInfoNArgs` takes no names when its cache (`Meta.Cache.funInfo`) holds the key, or when
-/// the function is a constant without universe metavariables whose realizations are enabled
-/// (`realizeValue` computes it in a context of its own; otherwise it runs inline,
-/// `areRealizationsEnabledForConst`: an imported constant, or one in the local realization
-/// contexts).
+/// the function is a constant without universe metavariables (`realizeValue` computes it in a
+/// context of its own).
 pub(super) fn fun_info_cached(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     f: ExprId,
@@ -893,6 +929,8 @@ pub(super) fn fun_info_cached(
     if chk.ctx.lean_caches.is_none() {
         return false;
     }
+    // `realizeValue`: a constant without universe metavariables whose realizations are enabled
+    // (imported, or in `localRealizationCtxMap`) computes it in a context of its own.
     let realize = match chk.st.expr_view(f) {
         TExprView::Const(c, ls)
             if !chk
@@ -902,11 +940,13 @@ pub(super) fn fun_info_cached(
                 .any(|&l| chk.st.level(l).has_mvar()) =>
         {
             let n = chk.ctx.name_obj(&chk.st, c);
-            slean_env::environment::are_realizations_enabled_for_const(&chk.ctx.env, &n)
+            let s = chk.ctx.lean_caches.as_ref().expect("checked above");
+            slean_env::environment::are_realizations_enabled_for_const(&s.env, &n)
         }
         _ => false,
     };
-    let Some(e) = encode_head(chk, f) else {
+    // Meta's key is the function as it is (a projection, a free variable, ...).
+    let Some(e) = encode_expr(chk, f, &mut FxHashMap::default()) else {
         count_fresh(chk, true);
         return realize;
     };
@@ -1064,6 +1104,38 @@ fn synth_cache_peek(
     ty: ExprId,
     local_insts: &[(NameId, ExprId)],
     spd: u32,
+    no_mvars: bool,
+) -> bool {
+    if synth_cache_peek_key(chk, ty, local_insts, &[], spd) {
+        return true;
+    }
+    if !no_mvars {
+        return false;
+    }
+    let Some(c) = slean_meta_arena::synth::normalize_context(chk, ty, local_insts) else {
+        return false;
+    };
+    let hit = synth_cache_peek_key(chk, c.norm_type, &c.canon_local_insts, &c.fvar_types, spd);
+    if std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
+        eprintln!(
+            "      synth-peek normalized {} for {} (norm {} | {} fvars, {} local insts)",
+            if hit { "HIT" } else { "miss" },
+            clip(chk.pp(ty)),
+            clip(chk.pp(c.norm_type)),
+            c.fvar_types.len(),
+            c.canon_local_insts.len()
+        );
+    }
+    hit
+}
+
+/// [`synth_cache_peek`] for one key (`normFVarTypes` = `fvar_types`).
+fn synth_cache_peek_key(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    ty: ExprId,
+    local_insts: &[(NameId, ExprId)],
+    fvar_types: &[ExprId],
+    spd: u32,
 ) -> bool {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
@@ -1072,13 +1144,20 @@ fn synth_cache_peek(
     };
     let mut lis = Vec::with_capacity(local_insts.len());
     for &(c, x) in local_insts {
-        let Some(fv) = encode_head(chk, x) else {
+        let Some(fv) = encode_expr(chk, x, &mut FxHashMap::default()) else {
             return false;
         };
         lis.push(lean_types::lean::metavar_context::LocalInstance::mk(
             chk.ctx.name_obj(&chk.st, c),
             fv,
         ));
+    }
+    let mut types = Vec::with_capacity(fvar_types.len());
+    for &t in fvar_types {
+        let Some(t) = encode_expr(chk, t, &mut FxHashMap::default()) else {
+            return false;
+        };
+        types.push(t);
     }
     let s = chk.ctx.synth.as_ref().expect("a resolution");
     let key = lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
@@ -1089,9 +1168,9 @@ fn synth_cache_peek(
         s.option_flags,
         s.tracing,
         s.exporting,
-        lean_obj::LArray::new(),
+        lean_obj::LArray::from_vec(types),
     );
-    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.env, &s.synth_cache, &key)
+    crate::synth_instance::cache::peek_cached_result(&s.opts, &s.synth_env, &s.synth_cache, &key)
 }
 
 /// Lean's Meta caches as a question started (before the call adds to them), with the keys of
@@ -1111,6 +1190,8 @@ pub(crate) struct LeanCaches {
         Expr,
     >,
     infer_key: u64,
+    /// The environment before the call (`areRealizationsEnabledForConst`).
+    env: lean_types::lean::environment::LeanEnvironment,
 }
 
 impl LeanCaches {
@@ -1126,6 +1207,7 @@ impl LeanCaches {
             config_key: m.context().keyed_config().key(),
             infer_cache,
             infer_key: infer_type_config_key(m),
+            env: m.env(),
         }
     }
 }
@@ -1143,4 +1225,81 @@ fn count_fresh(chk: &mut slean_kernel::Checker<'_, MetaCtx>, fun_info: bool) {
             s.fresh_infer += 1;
         }
     }
+}
+
+thread_local! {
+    /// Lean's search steps with its name generator's index (PELAB_SYNTH_DEBUG_STEPS), one frame per
+    /// search (nested ones included), printed beside the engine's trace when the names differ.
+    static STEP_LOG: std::cell::RefCell<Vec<Vec<String>>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The frame of the search that just ended.
+    static STEP_LAST: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Whether Lean's search steps are logged.
+pub(crate) fn step_log_on() -> bool {
+    enabled() && std::env::var_os("PELAB_SYNTH_DEBUG_STEPS").is_some()
+}
+
+/// A step of Lean's search ([`STEP_LOG`]).
+pub(crate) fn step_log(s: String) {
+    STEP_LOG.with(|l| {
+        if let Some(f) = l.borrow_mut().last_mut() {
+            f.push(s);
+        }
+    });
+}
+
+/// A search starts: a frame of its own.
+pub(crate) fn step_log_push() {
+    STEP_LOG.with(|l| l.borrow_mut().push(Vec::new()));
+}
+
+/// A search ended: its frame kept for the shadow.
+pub(crate) fn step_log_pop() {
+    let f = STEP_LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        let f = l.pop().unwrap_or_default();
+        // A nested search's steps also go to the enclosing one's, indented.
+        if let Some(p) = l.last_mut() {
+            p.push("  [nested search]".to_string());
+            p.extend(f.iter().map(|s| format!("    {s}")));
+        }
+        f
+    });
+    STEP_LAST.with(|l| *l.borrow_mut() = f);
+}
+
+fn step_log_take() -> Vec<String> {
+    STEP_LAST.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}
+
+/// LOCAL debugging: a name Lean's search takes, with its Rust call sites, in the step log.
+pub(crate) fn lean_name_site(idx: &lean_obj::Nat) {
+    if !step_log_on() || STEP_LOG.with(|l| l.borrow().is_empty()) {
+        return;
+    }
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let frames: Vec<String> = bt
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let f = l.split_once(": ").map(|(_, f)| f)?;
+            (f.starts_with("slean_meta::")
+                && !f.contains("lean_name_site")
+                && !f.contains("mk_fresh")
+                && !f.contains("::basic::"))
+            .then(|| {
+                f.split("::<")
+                    .next()
+                    .unwrap_or(f)
+                    .replace("slean_meta::", "")
+            })
+        })
+        .take(14)
+        .collect();
+    step_log(format!(
+        "  NAME {} at {}",
+        idx.to_u64().unwrap_or(0),
+        frames.join(" < ")
+    ));
 }

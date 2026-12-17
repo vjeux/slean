@@ -937,7 +937,20 @@ impl Synth {
                 },
                 |m| {
                     self.generator_stack[top].curr_instance_idx = idx;
-                    if let Some((mctx, subgoals)) = try_resolve(m, &mvar, &inst)? {
+                    let log = crate::whnf_shadow::synth_shadow::step_log_on();
+                    if log {
+                        let i = m.inner().with_state(|s| s.ngen().idx().to_u64().unwrap_or(0));
+                        crate::whnf_shadow::synth_shadow::step_log(format!("apply #{idx} (ngen {i})"));
+                    }
+                    let resolved = try_resolve(m, &mvar, &inst)?;
+                    if log {
+                        let i = m.inner().with_state(|s| s.ngen().idx().to_u64().unwrap_or(0));
+                        crate::whnf_shadow::synth_shadow::step_log(format!(
+                            "  tryResolve {} (ngen {i})",
+                            resolved.is_some()
+                        ));
+                    }
+                    if let Some((mctx, subgoals)) = resolved {
                         self.consume(
                             m,
                             ConsumerNode {
@@ -1291,8 +1304,12 @@ fn synth_instance_search(
                     use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
                     s.cache().synth_instance().clone()
                 });
+                // The environment before the search (its resolution cache tier grows during it).
+                let env_before = m.env();
+                crate::whnf_shadow::synth_shadow::step_log_push();
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
+                crate::whnf_shadow::synth_shadow::step_log_pop();
                 let obj_ns = t0.elapsed().as_nanos() as u64;
                 if let Ok(res) = &r {
                     crate::whnf_shadow::synth_shadow::shadow(
@@ -1305,6 +1322,7 @@ fn synth_instance_search(
                         obj_ns,
                         caches,
                         synth_cache,
+                        env_before,
                     );
                 }
                 return r;

@@ -615,6 +615,12 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
     for i in (0..xs.len()).rev() {
         let d = &decls[i];
         let ty = head_beta(chk, d.ty);
+        // `abstractRange xs i type` runs `elimMVarDeps` on the binder type too.
+        let ty = if chk.st.expr(ty).has_mvar() {
+            inst(chk, ty)
+        } else {
+            ty
+        };
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         // `mkLambda'`: `fun x => f x` with `x` not in `f` is `f`.
         if let ExprView::App(f, a) = chk.st.expr_view(e)
