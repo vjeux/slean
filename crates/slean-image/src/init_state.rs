@@ -531,10 +531,11 @@ impl<'a> Rewrite<'a> {
 
 /// spec 011 FR19: a fingerprint of `o` the same in every process running this binary: its kind,
 /// constructor tag, scalar bytes, string bytes, scalar array, and its children's, two levels down
-/// (no address: a closure's function is its arity). A reference to an older object resolves by
-/// position (a path from a cell's value), and the hit's object there must have the fingerprint the
-/// saving process's had: a builtin initialization that built a registry in another shape (another
-/// insertion order) would otherwise put another object in its place.
+/// (no address: a closure's function is its arity, and a Rust closure without data's entry, its
+/// first fixed argument, is its offset from a fixed point of the binary). A reference to an older
+/// object resolves by position (a path from a cell's value), and the hit's object there must have
+/// the fingerprint the saving process's had: a builtin initialization that built a registry in
+/// another shape (another insertion order) would otherwise put another object in its place.
 fn fingerprint(o: &Obj) -> u64 {
     use std::hash::{Hash, Hasher};
     fn go(o: &Obj, depth: u32, h: &mut std::hash::DefaultHasher) {
@@ -564,9 +565,18 @@ fn fingerprint(o: &Obj) -> u64 {
                 (4u8, b).hash(h);
                 &[]
             }
-            Node::Closure { arity, fixed, .. } => {
+            Node::Closure { fun, arity, fixed } => {
                 (5u8, arity, fixed.len()).hash(h);
-                fixed
+                // A Rust closure without data keeps its entry's address as its first fixed
+                // argument (a boxed scalar), which moves between runs of this position-independent
+                // binary: its offset from a fixed point of the binary instead (no addresses).
+                match lean_obj::graph::unboxed_entry_offset(fun, fixed) {
+                    Some(entry) => {
+                        entry.hash(h);
+                        &fixed[1..]
+                    }
+                    None => fixed,
+                }
             }
             Node::Thunk(v) => {
                 (6u8, v.is_some()).hash(h);
@@ -1431,5 +1441,50 @@ mod tests {
             );
             cell.set(older.clone());
         }
+    }
+
+    /// spec 011 FR19: a fingerprint has no addresses: a Rust closure without data, whose first
+    /// fixed argument is its entry's address (`Closure::from_fn_with`), fingerprints the same in
+    /// another run of this binary, whose code is mapped elsewhere (the hit of an image whose
+    /// initializers' state refers to `Lean.Compiler.LCNF.mkOrderedDeclSetExt`'s extension declined
+    /// for that reason, Dec 17).
+    #[test]
+    fn a_closure_fingerprint_is_the_same_in_every_run() {
+        const CHILD: &str = "INIT_STATE_FINGERPRINT_CHILD";
+        let print = || {
+            let c = lean_obj::closure::Closure::from_fn_with([Obj::boxed(7)], 1, |caps, _| {
+                caps[0].clone()
+            });
+            (
+                fingerprint(&c.into_obj()),
+                fingerprint as fn(&Obj) -> u64 as usize,
+            )
+        };
+        if std::env::var_os(CHILD).is_some() {
+            let (f, code) = print();
+            println!("fingerprint {f} {code}");
+            return;
+        }
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "init_state::tests::a_closure_fingerprint_is_the_same_in_every_run",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .find_map(|l| l.strip_prefix("fingerprint "))
+            .unwrap_or_else(|| panic!("the child printed no fingerprint: {text}"));
+        let mut words = line.split_whitespace().map(|w| w.parse::<usize>().unwrap());
+        let (child, child_code) = (words.next().unwrap(), words.next().unwrap());
+        let (here, code) = print();
+        assert_eq!(
+            child as u64, here,
+            "the same closure fingerprints otherwise in another run (code at {child_code:#x} there, {code:#x} here)"
+        );
     }
 }

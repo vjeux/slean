@@ -435,13 +435,12 @@ impl Walk {
                 self.scratch.extend_from_slice(&arity.to_le_bytes());
                 // A Rust closure without data keeps its entry's address as its first fixed
                 // argument (a boxed scalar): an offset from the same point too.
-                match fixed.first().and_then(Obj::unbox) {
-                    Some(entry) if crate::closure::is_unboxed_trampoline(fun) => {
-                        self.scratch
-                            .extend_from_slice(&entry.wrapping_sub(code_anchor()).to_le_bytes());
+                match unboxed_entry_offset(fun, fixed) {
+                    Some(entry) => {
+                        self.scratch.extend_from_slice(&entry.to_le_bytes());
                         self.field_digests(&fixed[1..], by_ref)?;
                     }
-                    _ => self.field_digests(fixed, by_ref)?,
+                    None => self.field_digests(fixed, by_ref)?,
                 }
             }
             Node::Closure { fun, arity, fixed } if self.contents => {
@@ -801,6 +800,15 @@ pub fn diff_path(a: &Obj, b: &Obj, depth: usize) -> Option<String> {
 /// functions (absolute addresses move between runs of a position-independent binary).
 fn code_anchor() -> usize {
     code_anchor as fn() -> usize as usize
+}
+
+/// spec 011 FR19: the entry of a Rust closure without data whose function is `fun` and whose fixed
+/// arguments are `fixed` (its trampoline's first fixed argument is the entry's address, a boxed
+/// scalar: [`crate::closure`]), as its offset from a fixed point of this binary's code, the same in
+/// every run of the binary while the address moves; `None` for any other closure.
+pub fn unboxed_entry_offset(fun: usize, fixed: &[Obj]) -> Option<usize> {
+    let entry = fixed.first()?.unbox()?;
+    crate::closure::is_unboxed_trampoline(fun).then(|| entry.wrapping_sub(code_anchor()))
 }
 
 #[cfg(test)]
