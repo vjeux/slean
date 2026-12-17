@@ -723,7 +723,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn check_nat_size(&self, bytes: usize) -> R<()> {
+    /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
+    pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
             return reject(crate::tc::NAT_TOO_BIG);
         }
@@ -804,6 +805,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(x) = self.nat_small(a)
                 && x < u64::MAX
             {
+                self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
                 return Ok(Some(self.mk_nat_small(x + 1)));
             }
             let x = self.nat_lit_ext_value(a) + 1u32;
@@ -879,6 +881,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 _ => None,
             };
             if let Some(r) = r {
+                // `add`, `sub` and `mul` check their result's size, a small one included.
+                if which <= 2 {
+                    self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                }
                 return Ok(Some(self.mk_nat_small(r)));
             }
         }
@@ -896,11 +902,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r
             }
             1 => {
-                if v1 >= v2 {
-                    v1 - v2
-                } else {
-                    BigUint::zero()
-                }
+                let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };
+                self.check_nat_size(nat_bytes(&r))?;
+                r
             }
             2 => {
                 let r = v1 * v2;
