@@ -1866,12 +1866,27 @@ fn extended_const_maps(
     let header = crate::env::environment::header(base);
     let base_modules = header.modules();
     let nb = base_modules.len();
-    let mod_name = |m: &ImportedModule| m.to_effective_import().to_import().module().clone();
+    // The base's modules are the import's first modules, each imported as the import imports it:
+    // the same flags (`import all`, `public`, `meta`, its data and IR phases), from a `module` or
+    // not as the import is. Its maps and extension states hold what those flags make visible: a
+    // base another import saved with the same modules but other flags (`import Lean` for a
+    // `public import` of one of its modules, or an `import all` of one) is not this import's.
+    let same = |b: &lean_types::lean::environment::EffectiveImport, m: &ImportedModule| {
+        let e = m.to_effective_import();
+        let (bi, ei) = (b.to_import(), e.to_import());
+        bi.module() == ei.module()
+            && bi.import_all() == ei.import_all()
+            && bi.is_exported() == ei.is_exported()
+            && bi.is_meta() == ei.is_meta()
+            && b.has_data() == e.has_data()
+            && b.ir_phases() as u8 == e.ir_phases() as u8
+    };
     if nb > parts.modules.len()
+        || header.is_module() != is_module
         || base_modules
             .iter()
             .zip(&parts.modules)
-            .any(|(b, m)| b.to_import().module() != &mod_name(m))
+            .any(|(b, m)| !same(b, m))
     {
         return None;
     }

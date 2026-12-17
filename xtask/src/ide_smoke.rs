@@ -13,7 +13,8 @@
 //! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
 //!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
 //!   writes the first environment's module data; an import whose image is extended from the
-//!   image of its first modules (spec 011 FR31), its environment the cold import's; and a REPL
+//!   image of its first modules (spec 011 FR31), its environment the cold import's, and not from a
+//!   base another import saved with other import flags; and a REPL
 //!   session's imports kept in its process (spec 011 FR32), answered as fresh imports.
 //!
 //! None needs Mathlib or the network, so it runs in gates and CI.
@@ -755,6 +756,24 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
+/// [`FLAGGED_IMPORT`]'s modules.
+const PRIVATE_IMPORT: &str = "module
+
+import Lean
+";
+
+/// spec 011 FR31: the same modules as [`PRIVATE_IMPORT`]'s first, one of them imported publicly:
+/// its public declaration names a constant of that module, which only a public import makes
+/// visible (an import extended from the private import's image reports it imported privately).
+const FLAGGED_IMPORT: &str = "module
+
+import Lean
+public import Lean.Elab.Term.TermElabM
+
+public abbrev Elab := Lean.Elab.Term.TermElab
+";
+
 /// An import whose image becomes the base of [`EXTENDED_IMPORT`]'s.
 const BASE_IMPORT: &str = "import Lean.Elab.Command
 ";
@@ -894,6 +913,28 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
         }
         Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes".into())
+    });
+    // spec 011 FR31: a base image another import saved with the same modules but other import
+    // flags is not extended: the import imports what its flags make visible
+    step(&mut steps, "env: a base of other flags", || {
+        std::fs::write(dir.join("Private.lean"), PRIVATE_IMPORT).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("Flagged.lean"), FLAGGED_IMPORT).map_err(|e| e.to_string())?;
+        let images = [
+            (
+                "XDG_CACHE_HOME",
+                dir.join("xdg-flags").display().to_string(),
+            ),
+            ("SLEAN_DEBUG", "image-sync".to_string()),
+        ];
+        // the private import's image: a marker, then the image
+        for _ in 0..2 {
+            lean_with("Private.lean", &images)?;
+        }
+        let out = lean_with("Flagged.lean", &images)?;
+        if out.contains("error") {
+            return Err(out);
+        }
+        Ok("a public import of a module of a saved private import's modules".into())
     });
     // spec 011 FR32 Tier 1: a REPL session's imports kept in its process: the same header again,
     // then one importing 43 more modules (an extension of the first in memory), answer as the
