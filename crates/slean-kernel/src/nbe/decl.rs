@@ -228,6 +228,56 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         lparams: &[NameId],
         vis: crate::inductive::BlockVis,
     ) -> R<bool> {
+        let saved = self.block_scope(lparams, vis);
+        let r = self.infer(e, EnvId::EMPTY, Sub::ID, false);
+        (self.limit, self.block_types) = saved;
+        match r {
+            Ok(_) => Ok(true),
+            // After a lookup the loader did not answer, a rejection is no verdict (spec 014 FR15).
+            Err(err) if err.failure == Failure::Decline || (L::LOADS && self.missed.get()) => {
+                // A resource limit, possibly mid-way through an operation: a new session.
+                self.reset_session();
+                Ok(false)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn params_differ(
+        &mut self,
+        a: ExprId,
+        b: ExprId,
+        n: usize,
+        b_whnf: bool,
+        lparams: &[NameId],
+        vis: crate::inductive::BlockVis,
+    ) -> R<Option<Option<usize>>> {
+        let saved = self.block_scope(lparams, vis);
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.params_differ_walk(a, b, n, b_whnf, &mut opened);
+        for &x in opened.iter().rev() {
+            self.close(x);
+        }
+        (self.limit, self.block_types) = saved;
+        match r {
+            // After a lookup the loader did not answer, a difference is no verdict.
+            Ok(Some(_)) if L::LOADS && self.missed.get() => Ok(None),
+            Ok(d) => Ok(Some(d)),
+            // The terms were checked first: a failure here is a resource limit or a constant
+            // out of reach, and the reference port decides.
+            Err(_) => {
+                self.reset_session();
+                Ok(None)
+            }
+        }
+    }
+}
+
+impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
+    /// Sets up a check of an inductive block's term with universe parameters `lparams`, seeing
+    /// the constants `vis` names ([`crate::inductive::BlockChecker`]): the visibility it replaces,
+    /// for the caller to put back.
+    fn block_scope(&mut self, lparams: &[NameId], vis: crate::inductive::BlockVis) -> (u32, u32) {
         use crate::inductive::BlockVis;
         let k = self.block;
         let (limit, types) = match vis {
@@ -242,17 +292,43 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.limit = limit;
         self.block_types = types;
         self.begin(lparams);
-        let r = self.infer(e, EnvId::EMPTY, Sub::ID, false);
-        (self.limit, self.block_types) = saved;
-        match r {
-            Ok(_) => Ok(true),
-            Err(err) if err.failure == Failure::Decline => {
-                // A resource limit, possibly mid-way through an operation: a new session.
-                self.reset_session();
-                Ok(false)
-            }
-            Err(err) => Err(err),
+        if L::LOADS {
+            self.missed.set(false);
         }
+        saved
+    }
+
+    /// [`crate::inductive::BlockChecker::params_differ`]'s walk, the locals it opens pushed on
+    /// `opened`.
+    fn params_differ_walk(
+        &mut self,
+        a: ExprId,
+        b: ExprId,
+        n: usize,
+        b_whnf: bool,
+        opened: &mut smallvec::SmallVec<[V; 8]>,
+    ) -> R<Option<usize>> {
+        let mut va = self.eval(a, EnvId::EMPTY, Sub::ID)?;
+        let mut vb = self.eval(b, EnvId::EMPTY, Sub::ID)?;
+        for i in 0..n {
+            va = self.whnf(va)?;
+            if b_whnf {
+                vb = self.whnf(vb)?;
+            }
+            // Fewer binders than parameters: the reference port's walk reports it.
+            if self.tag(va) != Tag::Pi || self.tag(vb) != Tag::Pi {
+                return Ok(None);
+            }
+            let (da, db) = (self.dom(va)?, self.dom(vb)?);
+            if !self.def_eq(db, da)? {
+                return Ok(Some(i));
+            }
+            let x = self.open_local(da, V::NONE);
+            opened.push(x);
+            va = self.inst(va, x)?;
+            vb = self.inst(vb, x)?;
+        }
+        Ok(None)
     }
 }
 
@@ -1219,5 +1295,49 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
     match d {
         ExportDecl::Inductive { types, .. } => u32::from(i >= types.len()),
         ExportDecl::Constant(_) => 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::inductive::{BlockChecker, BlockVis};
+
+    /// spec 014 FR9: whether an inductive block's parameters match is the evaluation-based
+    /// checker's decision, made definitionally: a constructor's parameter whose type is the
+    /// block's written as a redex matches, one of another type does not (at its index), and with
+    /// no parameter to compare nothing differs.
+    #[test]
+    fn a_block_s_parameters_are_compared_definitionally() {
+        let store = slean_term::Store::new();
+        let (a, good, bad) = {
+            let mut b = store.builder();
+            let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+            let one = b.mk_succ(LevelId::ZERO);
+            let two = b.mk_succ(one);
+            let (s0, s1, s2) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one), b.mk_sort(two));
+            // The block's first type, `(x : Sort 1) → Sort 1`.
+            let a = b.mk_pi(x, s1, s1, BinderInfo::Default);
+            // `(x : (fun y : Sort 2 => y) (Sort 1)) → Sort 1`, and `(x : Sort 0) → Sort 1`.
+            let v0 = b.mk_bvar(0);
+            let id = b.mk_lam(x, s2, v0, BinderInfo::Default);
+            let redex = b.mk_app(id, s1);
+            let good = b.mk_pi(x, redex, s1, BinderInfo::Default);
+            let bad = b.mk_pi(x, s0, s1, BinderInfo::Default);
+            (a, good, bad)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let differ = |w: &mut Vk<'_>, b, n| {
+            w.params_differ(a, b, n, false, &[], BlockVis::Before)
+                .expect("no failure")
+        };
+        assert_eq!(differ(&mut w, good, 1), Some(None));
+        assert_eq!(differ(&mut w, bad, 1), Some(Some(0)));
+        assert_eq!(differ(&mut w, bad, 0), Some(None));
+        // The other kind of read (`b_whnf`) agrees here.
+        let r = w.params_differ(a, bad, 1, true, &[], BlockVis::Before);
+        assert_eq!(r.expect("no failure"), Some(Some(0)));
     }
 }

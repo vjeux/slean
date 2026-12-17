@@ -35,6 +35,22 @@ pub(crate) trait BlockChecker {
     /// Type-checks the closed store term `e`, with universe parameters `lparams`, seeing the
     /// constants `vis` names. `Ok(false)`: not checked (the caller checks the term itself).
     fn check_block_term(&mut self, e: ExprId, lparams: &[NameId], vis: BlockVis) -> R<bool>;
+    /// The first of the `n` parameters of `b` whose type is not definitionally that of the same
+    /// parameter of `a`, the block's first type, its binders exposed by `whnf` (each pair under one
+    /// local of `a`'s parameter's type): `b` another of the block's types when `b_whnf`, its binders
+    /// exposed by `whnf` too, else a constructor's type, read as written (Lean's
+    /// `check_inductive_types` and `check_constructors`). Store terms, with universe parameters
+    /// `lparams`, seeing the constants `vis` names. `Ok(None)`: not decided (the caller compares
+    /// them itself); `Ok(Some(None))`: every parameter both have matches.
+    fn params_differ(
+        &mut self,
+        a: ExprId,
+        b: ExprId,
+        n: usize,
+        b_whnf: bool,
+        lparams: &[NameId],
+        vis: BlockVis,
+    ) -> R<Option<Option<usize>>>;
 }
 
 /// A constructor of an inductive declaration.
@@ -453,10 +469,9 @@ impl Checker<'_> {
         } else {
             DefinitionSafety::Safe
         };
-        // The block checker sees the export's terms: those of a declaration without nested
-        // occurrences (the auxiliary declaration then has the same types), and only for a
-        // safe one (it rejects unsafe constants, which an unsafe declaration may use).
-        let nbe = nbe.filter(|_| nnested == 0 && !d.is_unsafe);
+        // The block checker sees the export's terms, and only for a safe declaration (it rejects
+        // unsafe constants, which an unsafe declaration may use).
+        let nbe = nbe.filter(|_| !d.is_unsafe);
         let deferred = nbe.is_some();
         let r = AddInductive::new(&res.aux_decl, nnested, d, nbe).run(self);
         self.safety = saved_safety;
@@ -638,8 +653,9 @@ struct AddInductive<'d, 'n> {
     d: &'d IndDecl,
     /// The declaration as the export states it (its terms are the store's), for `nbe`.
     orig: &'d IndDecl,
-    /// The checker of the export's terms (see [`BlockChecker`]), for a safe declaration
-    /// without nested occurrences.
+    /// The checker of the export's terms (see [`BlockChecker`]), for a safe declaration: it
+    /// decides whether the declaration's own types and constructors' types are well typed and
+    /// whether their parameters are the block's.
     nbe: Option<&'n mut dyn BlockChecker>,
     nparams: usize,
     nnested: u32,
@@ -892,19 +908,35 @@ impl<'d, 'n> AddInductive<'d, 'n> {
             let rec_name = name_concat(&mut tc.st, it.name, tc.names.rec_);
             tc.check_name(rec_name)?;
             tc.check_no_mvar_no_fvar(it.name, it.ty)?;
-            // Its type is checked in the environment before the block.
-            let checked = match self.nbe.as_deref_mut() {
-                Some(nbe) => {
-                    let orig = &self.orig.types[ti];
-                    debug_assert_eq!(orig.name, it.name);
-                    nbe.check_block_term(orig.ty, &self.d.lparams, BlockVis::Before)?
+            // Its type is checked in the environment before the block. A nested block's types are
+            // the export's (its auxiliary types come after them), each with the type the
+            // auxiliary block gives it: the evaluation-based checker checks the export's terms.
+            let orig = self.orig.types.get(ti).map(|o| o.ty);
+            debug_assert!(orig.is_none() || self.orig.types[ti].name == it.name);
+            let checked = match (self.nbe.as_deref_mut(), orig) {
+                (Some(nbe), Some(o)) => {
+                    nbe.check_block_term(o, &self.d.lparams, BlockVis::Before)?
                 }
-                None => false,
+                _ => false,
             };
             if !checked {
                 tc.fresh_for_counts();
                 tc.check(it.ty, &self.d.lparams)?;
             }
+            // Whether its parameters are the first type's: the evaluation-based checker's decision
+            // on the export's terms (spec 014 FR15). An auxiliary type of a nested block has the
+            // block's own parameters.
+            let differ = match (self.nbe.as_deref_mut(), orig) {
+                (Some(nbe), Some(o)) if !first => nbe.params_differ(
+                    self.orig.types[0].ty,
+                    o,
+                    self.nparams,
+                    true,
+                    &self.d.lparams,
+                    BlockVis::Before,
+                )?,
+                _ => None,
+            };
             self.nindices.push(0);
             let mut i = 0;
             tc.fresh_for_counts();
@@ -916,9 +948,15 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                         self.params.push(p);
                         ty = instantiate1(&mut tc.st, body, p);
                     } else {
-                        let pt = self.param_type(tc, i);
-                        tc.fresh_for_counts();
-                        if !tc.is_def_eq(dom, pt)? {
+                        let same = match differ {
+                            Some(d) => d != Some(i),
+                            None => {
+                                let pt = self.param_type(tc, i);
+                                tc.fresh_for_counts();
+                                tc.is_def_eq(dom, pt)?
+                            }
+                        };
+                        if !same {
                             return crate::tc::reject_other(
                                 "parameters of all inductive datatypes must match",
                             );
@@ -1131,26 +1169,52 @@ impl<'d, 'n> AddInductive<'d, 'n> {
                 tc.check_name(c.name)?;
                 tc.check_no_mvar_no_fvar(c.name, c.ty)?;
                 // Its type is checked with the block's types declared, not its constructors
-                // or recursors.
-                let checked = match self.nbe.as_deref_mut() {
-                    Some(nbe) => {
-                        let orig = &self.orig.types[idx].ctors[ci];
-                        debug_assert_eq!(orig.name, c.name);
-                        nbe.check_block_term(orig.ty, &self.d.lparams, BlockVis::Types)?
+                // or recursors: the export's (a nested block's constructor of one of its own types
+                // names a nested occurrence the auxiliary block replaces by a type of the same
+                // type).
+                let orig = self
+                    .orig
+                    .types
+                    .get(idx)
+                    .and_then(|t| t.ctors.get(ci))
+                    .map(|o| o.ty);
+                debug_assert!(orig.is_none() || self.orig.types[idx].ctors[ci].name == c.name);
+                let checked = match (self.nbe.as_deref_mut(), orig) {
+                    (Some(nbe), Some(o)) => {
+                        nbe.check_block_term(o, &self.d.lparams, BlockVis::Types)?
                     }
-                    None => false,
+                    _ => false,
                 };
                 if !checked {
                     tc.fresh_for_counts();
                     tc.check(c.ty, &self.d.lparams)?;
                 }
+                // Whether its parameters are the block's: the evaluation-based checker's decision
+                // on the export's terms (spec 014 FR15).
+                let differ = match (self.nbe.as_deref_mut(), orig) {
+                    (Some(nbe), Some(o)) => nbe.params_differ(
+                        self.orig.types[0].ty,
+                        o,
+                        self.nparams,
+                        false,
+                        &self.d.lparams,
+                        BlockVis::Types,
+                    )?,
+                    _ => None,
+                };
                 let mut t = c.ty;
                 let mut i = 0;
                 while let Some((d, b)) = Self::pi_parts(tc, t) {
                     if i < self.nparams {
-                        let pt = self.param_type(tc, i);
-                        tc.fresh_for_counts();
-                        if !tc.is_def_eq(d, pt)? {
+                        let same = match differ {
+                            Some(x) => x != Some(i),
+                            None => {
+                                let pt = self.param_type(tc, i);
+                                tc.fresh_for_counts();
+                                tc.is_def_eq(d, pt)?
+                            }
+                        };
+                        if !same {
                             return crate::tc::reject_other(format!(
                                 "arg #{} of '{}' does not match inductive datatypes parameters'",
                                 i + 1,
