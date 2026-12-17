@@ -44,3 +44,13 @@ pub fn int_repr_prec(i: &Int, prec: &lean_obj::Nat) -> lean_obj::Obj {
         f.into_obj()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_int_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int_instRepr___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instRepr")] pub c_l_int_instrepr "Int.instRepr" = { obj(p_l_int_instrepr_lam_0_boxed_0()) } }
+}

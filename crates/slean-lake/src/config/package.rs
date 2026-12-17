@@ -614,3 +614,133 @@ mod tests {
         assert_eq!(joined(&path("."), &[&build]), ".lake/build");
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lake_instinhabitedpackageconfig_default_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
+        fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
+        fn f_l_lean_name_tostring(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toString";
+        fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1";
+    }
+    lean_obj::global! {
+        pub static G_L_SYSTEM_PLATFORM_TARGET: lean_obj::Obj = "l_System_Platform_target";
+    }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpackage "Lake.instInhabitedPackage" = { c_l_lake_instinhabitedpackage_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpackage_default "Lake.instInhabitedPackage.default" = {
+        let x_1 = nat(0);
+        let x_2 = boxed(0);
+        let x_3 = c_l_lake_instinhabitedpackage_default_closed_0();
+        let x_4 = c_l_lake_instinhabitedpackage_default_closed_1();
+        let x_5 = c_l_lake_instinhabitedpackage_default_closed_2();
+        let x_6 = c_l_lake_instinhabitedpackage_default_closed_3();
+        let x_21 = boxed(1);
+        let x_22 = c_l_lake_instinhabitedpackage_default_closed_11();
+        match x_22 {
+        0 => {
+        let x_16 = x_21.clone();
+        let x_17 = x_5.ctor().expect("a constructor object").field(11).clone();
+        let x_18 = boxed(1);
+        match x_17.unbox().unwrap_or_else(|| usize::from(x_17.tag().expect("an object"))) {
+        1 => {
+        let x_19 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let x_7 = x_18.clone();
+        let x_8 = x_16.clone();
+        let x_9 = x_6.clone();
+        let x_10 = x_6.clone();
+        let x_11 = x_6.clone();
+        let x_12 = x_19.clone();
+        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        }
+        _ => {
+        let x_20 = c_l_lake_instinhabitedpackage_default_closed_9();
+        let x_7 = x_18.clone();
+        let x_8 = x_16.clone();
+        let x_9 = x_6.clone();
+        let x_10 = x_6.clone();
+        let x_11 = x_6.clone();
+        let x_12 = x_20.clone();
+        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        }
+        }
+        }
+        1 => {
+        let x_23 = c_l_lake_instinhabitedpackage_default_closed_13();
+        let x_16 = x_23.clone();
+        let x_17 = x_5.ctor().expect("a constructor object").field(11).clone();
+        let x_18 = boxed(1);
+        match x_17.unbox().unwrap_or_else(|| usize::from(x_17.tag().expect("an object"))) {
+        1 => {
+        let x_19 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let x_7 = x_18.clone();
+        let x_8 = x_16.clone();
+        let x_9 = x_6.clone();
+        let x_10 = x_6.clone();
+        let x_11 = x_6.clone();
+        let x_12 = x_19.clone();
+        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        }
+        _ => {
+        let x_20 = c_l_lake_instinhabitedpackage_default_closed_9();
+        let x_7 = x_18.clone();
+        let x_8 = x_16.clone();
+        let x_9 = x_6.clone();
+        let x_10 = x_6.clone();
+        let x_11 = x_6.clone();
+        let x_12 = x_20.clone();
+        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        }
+        }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_0 "Lake.instInhabitedPackage.default._closed_0" = {
+        let x_1 = nat(0);
+        let x_2 = boxed(0);
+        f_l_lean_name_num_override(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_1 "Lake.instInhabitedPackage.default._closed_1" = { s("") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_10 "Lake.instInhabitedPackage.default._closed_10" = {
+        let x_1 = c_l_lake_instinhabitedpackage_default_closed_3();
+        nat(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len() as u64)
+    } }
+    /// `Lake.instInhabitedPackage.default._closed_11`
+    pub(crate) fn c_l_lake_instinhabitedpackage_default_closed_11() -> u8 {
+        let x_1 = c_l_lake_instinhabitedpackage_default_closed_10();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)) as u8
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_13 "Lake.instInhabitedPackage.default._closed_13" = {
+        let x_1 = boxed(1);
+        let v242_x_1 = c_l_lake_instinhabitedpackage_default_closed_10();
+        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v242_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_3 = 0usize;
+        let x_4 = c_l_lake_instinhabitedpackage_default_closed_3();
+        f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(&x_4, x_3, x_2, x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_2 "Lake.instInhabitedPackage.default._closed_2" = { f_l_lake_instinhabitedpackageconfig_default_redarg() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_3 "Lake.instInhabitedPackage.default._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_9 "Lake.instInhabitedPackage.default._closed_9" = {
+        let x_1 = s(".tar.gz");
+        let v246_x_1 = G_L_SYSTEM_PLATFORM_TARGET.get().clone();
+        let v245_x_1 = s("-");
+        let v243_x_1 = 0u8;
+        let v243_x_2 = boxed(0);
+        let v245_x_2 = f_l_lean_name_tostring(v243_x_2.clone(), v243_x_1);
+        let v246_x_2 = s(&format!("{}{}", <lean_obj::LString as lean_obj::Value>::cast_ref(&v245_x_2).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(&v245_x_1).as_str()));
+        let x_2 = s(&format!("{}{}", <lean_obj::LString as lean_obj::Value>::cast_ref(&v246_x_2).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(&v246_x_1).as_str()));
+        s(&format!("{}{}", <lean_obj::LString as lean_obj::Value>::cast_ref(&x_2).as_str(), <lean_obj::LString as lean_obj::Value>::cast_ref(&x_1).as_str()))
+    } }
+}

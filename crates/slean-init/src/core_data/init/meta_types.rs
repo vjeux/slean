@@ -65,3 +65,14 @@ pub fn inst_coe_list_nat_occurrences_lam(idxs: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
     Occurrences::pos(lean_types::List::<Nat>::from_obj(idxs)).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{nat, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_meta_instcoelistnatoccurrences_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instCoeListNatOccurrences___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instCoeListNatOccurrences")] pub c_l_lean_meta_instcoelistnatoccurrences "Lean.Meta.instCoeListNatOccurrences" = { obj(p_l_lean_meta_instcoelistnatoccurrences_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.defaultMaxSteps")] pub c_l_lean_meta_simp_defaultmaxsteps "Lean.Meta.Simp.defaultMaxSteps" = { nat(100000) } }
+}

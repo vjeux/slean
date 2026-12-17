@@ -337,3 +337,35 @@ pub fn widget_instance_dec_red_arg(j: Obj) -> Obj {
     let r = <lean_types::lean::widget::types::WidgetInstance as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<Rt>(&j, &st);
     except(r.map(Value::into_obj))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        pap fn p_l_lean_widget_instrpcencodablemsgembed_dec_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablemsgembed_enc_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgEmbed_enc_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14 "Lean.Widget.instImpl._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14" = {
+        let v1818_x_1 = s("LazyTraceChildren");
+        let v1818_x_2 = s("Widget");
+        let v1818_x_3 = s("Lean");
+        f_l_lean_name_mkstr3(v1818_x_3.clone(), v1818_x_2.clone(), v1818_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablemsgembed "Lean.Widget.instRpcEncodableMsgEmbed" = {
+        let v1848_x_1 = obj(p_l_lean_widget_instrpcencodablemsgembed_dec_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_boxed_0());
+        let v1848_x_2 = obj(p_l_lean_widget_instrpcencodablemsgembed_enc_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_0());
+        ctor(0, [v1848_x_2.clone(), v1848_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablewidgetinstance "Lean.Widget.instRpcEncodableWidgetInstance" = {
+        let v1860_x_1 = obj(p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0());
+        let v1860_x_2 = obj(p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0());
+        ctor(0, [v1860_x_2.clone(), v1860_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_insttypenamelazytracechildren "Lean.Widget.instTypeNameLazyTraceChildren" = {
+        c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
+    } }
+}

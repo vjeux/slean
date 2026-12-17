@@ -562,3 +562,44 @@ pub mod instance_lambdas {
         DataValue::of_syntax(Syntax::from_obj(s)).into_obj()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_insttostringprod_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringProd___redArg___lam__0" / 3;
+        pap fn p_l_lean_datavalue_str_0() -> lean_obj::closure::Closure = "l_Lean_DataValue_str" / 1;
+        pap fn p_l_lean_instcoebooldatavalue_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeBoolDataValue___lam__0___boxed" / 1;
+        pap fn p_l_lean_instcoeintdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeIntDataValue___lam__0" / 1;
+        pap fn p_l_lean_instcoenamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeNameDataValue___lam__0" / 1;
+        pap fn p_l_lean_instcoenatdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeNatDataValue___lam__0" / 1;
+        pap fn p_l_lean_instcoestringdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeStringDataValue___lam__0" / 1;
+        pap fn p_l_lean_instcoesyntaxdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeSyntaxDataValue___lam__0" / 1;
+        pap fn p_l_lean_kvmap_eqv_boxed_0() -> lean_obj::closure::Closure = "l_Lean_KVMap_eqv___boxed" / 2;
+        pap fn p_l_lean_kvmap_insttostring_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_KVMap_instToString___lam__0" / 2;
+        pap fn p_l_lean_kvmap_instvaluesyntax_lam_1_0() -> lean_obj::closure::Closure = "l_Lean_KVMap_instValueSyntax___lam__1" / 1;
+        pap fn p_l_lean_name_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Name_instToString___lam__0" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instcoebooldatavalue "Lean.instCoeBoolDataValue" = { obj(p_l_lean_instcoebooldatavalue_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoeintdatavalue "Lean.instCoeIntDataValue" = { obj(p_l_lean_instcoeintdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoenamedatavalue "Lean.instCoeNameDataValue" = { obj(p_l_lean_instcoenamedatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoenatdatavalue "Lean.instCoeNatDataValue" = { obj(p_l_lean_instcoenatdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoestringdatavalue "Lean.instCoeStringDataValue" = { obj(p_l_lean_instcoestringdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoesyntaxdatavalue "Lean.instCoeSyntaxDataValue" = { c_l_lean_instcoesyntaxdatavalue_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instcoesyntaxdatavalue_closed_0 "Lean.instCoeSyntaxDataValue._closed_0" = { obj(p_l_lean_instcoesyntaxdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insttostringdatavalue "Lean.instToStringDataValue" = { c_l_lean_insttostringdatavalue_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttostringdatavalue_closed_0 "Lean.instToStringDataValue._closed_0" = { obj(p_l_lean_datavalue_str_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_kvmap_instbeq "Lean.KVMap.instBEq" = { obj(p_l_lean_kvmap_eqv_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_kvmap_insttostring "Lean.KVMap.instToString" = {
+        let v855_x_1 = c_l_lean_insttostringdatavalue_closed_0();
+        let v855_x_2 = obj(p_l_lean_name_insttostring_lam_0_0());
+        let v856_x_1 = obj(p_l_insttostringprod_redarg_lam_0_2(v855_x_2.clone(), v855_x_1.clone()));
+        obj(p_l_lean_kvmap_insttostring_lam_0_1(v856_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_kvmap_instvaluesyntax "Lean.KVMap.instValueSyntax" = {
+        let v858_x_1 = obj(p_l_lean_kvmap_instvaluesyntax_lam_1_0());
+        let v858_x_2 = c_l_lean_instcoesyntaxdatavalue_closed_0();
+        ctor(0, [v858_x_2.clone(), v858_x_1.clone()], 0).finish()
+    } }
+}

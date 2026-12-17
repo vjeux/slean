@@ -1156,3 +1156,19 @@ pub fn dbg_show_tokens(
     }
     lean_obj::LString::new(&out)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_server_fileworker_insttypenamesemantictokensstate "Lean.Server.FileWorker.instTypeNameSemanticTokensState" = {
+        let v1666_x_1 = s("SemanticTokensState");
+        let v1666_x_2 = s("FileWorker");
+        let v1666_x_3 = s("Server");
+        let v1666_x_4 = s("Lean");
+        f_l_lean_name_mkstr4(v1666_x_4.clone(), v1666_x_3.clone(), v1666_x_2.clone(), v1666_x_1.clone())
+    } }
+}

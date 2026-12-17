@@ -1382,3 +1382,16 @@ pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> u8 {
         lean_types::init::prelude::Name::cast_ref(kind),
     ) as u8
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "Lake.Toml.key.formatter._closed_0._boxed_const_1" = { let x_1 = 46u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1 "_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1" = {
+        let x_1 = 61u32;
+        boxed(x_1 as usize)
+    } }
+}

@@ -1715,8 +1715,9 @@ pub fn entry_eval_ground_core_red(
 ) -> Res<lean_obj::Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
     let config = <EvalStepConfig as lean_obj::Value>::cast_ref(config);
-    let methods =
-        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods());
+    let methods = Methods::from_obj(
+        crate::sym::simp::simp_m::lean_consts::c_l_lean_meta_sym_simp_instinhabitedmethods(),
+    );
     let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
     crate::sym::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
         eval_ground_core(d, config, Expr::from_obj(e))

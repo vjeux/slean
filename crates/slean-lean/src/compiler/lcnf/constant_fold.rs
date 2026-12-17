@@ -3400,3 +3400,21 @@ pub fn inst_literal_uint64_lam_0(v: &Obj) -> Obj {
 pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint64(x))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
+        let x_1 = 1u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
+        let x_1 = 4294967295u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
+        let x_1 = 0u32;
+        boxed(x_1 as usize)
+    } }
+}

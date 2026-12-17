@@ -559,3 +559,38 @@ pub mod closed_terms {
         TO_STRING_SEVERITY.get().clone()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+    }
+    lean_obj::lean_const! { pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
+        let v733_x_1 = s("MessageData");
+        let v733_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
+        f_l_lean_name_mkstr2(v733_x_2.clone(), v733_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.139" = { s("Lean") } }
+    lean_obj::lean_const! { pub c_l_lean_termm_x21 "Lean.termM!_" = {
+        let v1741_x_1 = nat(0);
+        let v1752_x_1 = s("term");
+        let v1741_x_2 = f_l_lean_name_mkstr1(v1752_x_1.clone());
+        let v1742_x_1 = ctor(7, [v1741_x_2.clone(), v1741_x_1.clone()], 0).finish();
+        let v1750_x_1 = s("interpolatedStr");
+        let v1742_x_2 = f_l_lean_name_mkstr1(v1750_x_1.clone());
+        let v1743_x_1 = ctor(1, [v1742_x_2.clone(), v1742_x_1.clone()], 0).finish();
+        let v1748_x_1 = s("m!");
+        let v1743_x_2 = ctor(5, [v1748_x_1.clone()], 0).finish();
+        let v1746_x_1 = s("andthen");
+        let v1743_x_3 = f_l_lean_name_mkstr1(v1746_x_1.clone());
+        let v1744_x_1 = ctor(2, [v1743_x_3.clone(), v1743_x_2.clone(), v1743_x_1.clone()], 0).finish();
+        let v1744_x_2 = nat(1024);
+        let v1740_x_1 = s("termM!_");
+        let v1740_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
+        let v1744_x_3 = f_l_lean_name_mkstr2(v1740_x_2.clone(), v1740_x_1.clone());
+        ctor(3, [v1744_x_3.clone(), v1744_x_2.clone(), v1744_x_1.clone()], 0).finish()
+    } }
+}

@@ -526,3 +526,58 @@ pub fn entry_internal_inst_repr_status_repr(
         lean_types::derive::prec_of(prec),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    /// `Lean.Cadical.State.adding`
+    pub fn c_l_lean_cadical_state_adding() -> u16 {
+        8u16
+    }
+    /// `Lean.Cadical.State.configuring`
+    pub fn c_l_lean_cadical_state_configuring() -> u16 {
+        2u16
+    }
+    /// `Lean.Cadical.State.deleting`
+    pub fn c_l_lean_cadical_state_deleting() -> u16 {
+        128u16
+    }
+    /// `Lean.Cadical.State.inconclusive`
+    pub fn c_l_lean_cadical_state_inconclusive() -> u16 {
+        256u16
+    }
+    /// `Lean.Cadical.State.initializing`
+    pub fn c_l_lean_cadical_state_initializing() -> u16 {
+        1u16
+    }
+    /// `Lean.Cadical.State.satisfied`
+    pub fn c_l_lean_cadical_state_satisfied() -> u16 {
+        32u16
+    }
+    /// `Lean.Cadical.State.solving`
+    pub fn c_l_lean_cadical_state_solving() -> u16 {
+        16u16
+    }
+    /// `Lean.Cadical.State.steady`
+    pub fn c_l_lean_cadical_state_steady() -> u16 {
+        4u16
+    }
+    /// `Lean.Cadical.State.unsatisfied`
+    pub fn c_l_lean_cadical_state_unsatisfied() -> u16 {
+        64u16
+    }
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid`
+    pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_invalid() -> u16 {
+        129u16
+    }
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready`
+    pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_ready() -> u16 {
+        358u16
+    }
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid`
+    pub fn c_l_private_lean_cadical_basic_0_lean_cadical_state_valid() -> u16 {
+        366u16
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_cadical_internal_0_lean_cadical_internal_solverimpl "_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl" = { boxed(0) } }
+}

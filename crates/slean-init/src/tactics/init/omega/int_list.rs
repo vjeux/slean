@@ -144,3 +144,21 @@ pub fn inst_hmul_int_lam(i: &lean_obj::Obj, xs: lean_obj::Obj) -> lean_obj::Obj 
     use lean_obj::Value as _;
     smul(List::from_obj(xs), Int::cast_ref(i)).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_omega_intlist_add_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_add" / 2;
+        pap fn p_l_lean_omega_intlist_insthmulint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_instHMulInt___lam__0___boxed" / 2;
+        pap fn p_l_lean_omega_intlist_mul_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_mul___boxed" / 2;
+        pap fn p_l_lean_omega_intlist_neg_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_neg" / 1;
+        pap fn p_l_lean_omega_intlist_sub_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_sub" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instAdd")] pub c_l_lean_omega_intlist_instadd "Lean.Omega.IntList.instAdd" = { obj(p_l_lean_omega_intlist_add_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instHMulInt")] pub c_l_lean_omega_intlist_insthmulint "Lean.Omega.IntList.instHMulInt" = { obj(p_l_lean_omega_intlist_insthmulint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instMul")] pub c_l_lean_omega_intlist_instmul "Lean.Omega.IntList.instMul" = { obj(p_l_lean_omega_intlist_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instNeg")] pub c_l_lean_omega_intlist_instneg "Lean.Omega.IntList.instNeg" = { obj(p_l_lean_omega_intlist_neg_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instSub")] pub c_l_lean_omega_intlist_instsub "Lean.Omega.IntList.instSub" = { obj(p_l_lean_omega_intlist_sub_0()) } }
+}

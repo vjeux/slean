@@ -521,3 +521,13 @@ pub fn recursor_get_major_induct_go(n: lean_obj::Nat, e: lean_types::lean::expr:
         e = binding_body_bang(&e);
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_reducibilityhints_instord "Lean.ReducibilityHints.instOrd" = { obj(p_l_lean_reducibilityhints_compare_boxed_0()) } }
+}

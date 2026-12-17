@@ -970,3 +970,15 @@ mod tests {
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_parseimports_instandthenparser_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_instAndThenParser___lam__0" / 4;
+        pap fn p_l_lean_parseimports_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_skip___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_parseimports_instandthenparser "Lean.ParseImports.instAndThenParser" = { obj(p_l_lean_parseimports_instandthenparser_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_parseimports_instinhabitedparser "Lean.ParseImports.instInhabitedParser" = { obj(p_l_lean_parseimports_skip_boxed_0()) } }
+}

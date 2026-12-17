@@ -1087,3 +1087,151 @@ mod tests {
         assert_eq!(field(&s, 5).apply1(w).unbox(), Some(0));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_instmonadattachbaseio_aux_3_boxed_0() -> lean_obj::closure::Closure = "l_instMonadAttachBaseIO___aux__3___boxed" / 3;
+        pap fn p_l_instmonadbaseio_aux_11_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__11___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_13_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__13___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__1___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_3_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__3___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_5_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__5___boxed" / 3;
+        pap fn p_l_instmonadbaseio_aux_7_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__7___boxed" / 5;
+        pap fn p_l_instmonadbaseio_aux_9_boxed_0() -> lean_obj::closure::Closure = "l_instMonadBaseIO___aux__9___boxed" / 5;
+        pap fn p_l_instmonadfinallybaseio_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_instMonadFinallyBaseIO___aux__1___boxed" / 5;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__0___boxed" / 1;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__1___boxed" / 1;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__2___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__3___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__4___boxed" / 2;
+        pap fn p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_IO_FS_instInhabitedStream_default___lam__5___boxed" / 2;
+        pap fn p_l_io_instmaxtaskstate_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMaxTaskState___lam__0___boxed" / 2;
+        pap fn p_l_io_instmintaskstate_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMinTaskState___lam__0___boxed" / 2;
+        pap fn p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
+        pap fn p_l_io_taskstate_tostring_boxed_0() -> lean_obj::closure::Closure = "l_IO_TaskState_toString___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadAttachBaseIO")] pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadBaseIO")] pub c_l_instmonadbaseio "instMonadBaseIO" = {
+        let v447_x_1 = obj(p_l_instmonadbaseio_aux_13_boxed_0());
+        let v445_x_1 = obj(p_l_instmonadbaseio_aux_11_boxed_0());
+        let v445_x_2 = obj(p_l_instmonadbaseio_aux_9_boxed_0());
+        let v445_x_3 = obj(p_l_instmonadbaseio_aux_7_boxed_0());
+        let v445_x_4 = obj(p_l_instmonadbaseio_aux_5_boxed_0());
+        let v440_x_1 = obj(p_l_instmonadbaseio_aux_3_boxed_0());
+        let v440_x_2 = obj(p_l_instmonadbaseio_aux_1_boxed_0());
+        let v445_x_5 = ctor(0, [v440_x_2.clone(), v440_x_1.clone()], 0).finish();
+        let v447_x_2 = ctor(0, [v445_x_5.clone(), v445_x_4.clone(), v445_x_3.clone(), v445_x_2.clone(), v445_x_1.clone()], 0).finish();
+        ctor(0, [v447_x_2.clone(), v447_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadFinallyBaseIO")] pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream")] pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream.default")] pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
+        let v644_x_1 = 0u8;
+        let v644_x_2 = boxed(v644_x_1 as usize);
+        let v645_x_1 = obj(p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(v644_x_2.clone()));
+        let v645_x_2 = obj(p_l_io_fs_instinhabitedstream_default_lam_2_boxed_0());
+        let v645_x_3 = obj(p_l_io_fs_instinhabitedstream_default_lam_0_boxed_0());
+        let v645_x_4 = obj(p_l_io_fs_instinhabitedstream_default_lam_3_boxed_0());
+        let v645_x_5 = obj(p_l_io_fs_instinhabitedstream_default_lam_4_boxed_0());
+        let v645_x_6 = obj(p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0());
+        ctor(0, [v645_x_6.clone(), v645_x_5.clone(), v645_x_4.clone(), v645_x_3.clone(), v645_x_2.clone(), v645_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLESystemTime")] pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLTSystemTime")] pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLETaskState")] pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLTTaskState")] pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMaxTaskState")] pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMinTaskState")] pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO")] pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instToStringTaskState")] pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.RealWorld.nonemptyType")] pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny._auto_1")] pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_0 "IO.waitAny._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_1 "IO.waitAny._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_10 "IO.waitAny._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_14 "IO.waitAny._auto_1._closed_14" = { s("Term") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_2 "IO.waitAny._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_41 "IO.waitAny._auto_1._closed_41" = {
+        let v665_x_1 = s("_");
+        let v666_x_1 = f_l_lean_mkatom(v665_x_1.clone());
+        let v666_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v667_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v666_x_2.clone()).push(v666_x_1.clone()));
+        let v663_x_1 = s("hole");
+        let v663_x_2 = c_l_io_waitany_auto_1_closed_14();
+        let v663_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v663_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v667_x_2 = f_l_lean_name_mkstr4(v663_x_4.clone(), v663_x_3.clone(), v663_x_2.clone(), v663_x_1.clone());
+        let v667_x_3 = boxed(2);
+        let v669_x_1 = ctor(1, [v667_x_3.clone(), v667_x_2.clone(), v667_x_1.clone()], 0).finish();
+        let v669_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v670_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v669_x_2.clone()).push(v669_x_1.clone()));
+        let v670_x_2 = c_l_io_waitany_auto_1_closed_9();
+        let v670_x_3 = boxed(2);
+        let v671_x_1 = ctor(1, [v670_x_3.clone(), v670_x_2.clone(), v670_x_1.clone()], 0).finish();
+        let v660_x_1 = boxed(0);
+        let v659_x_1 = s("zero_lt_succ");
+        let v659_x_2 = s("Nat");
+        let v660_x_2 = f_l_lean_name_mkstr2(v659_x_2.clone(), v659_x_1.clone());
+        let v656_x_1 = nat(16);
+        let v656_x_2 = nat(0);
+        let v656_x_3 = s("Nat.zero_lt_succ");
+        let v660_x_3 = ctor(0, [v656_x_3.clone(), v656_x_2.clone(), v656_x_1.clone()], 0).finish();
+        let v660_x_4 = boxed(2);
+        let v661_x_1 = ctor(3, [v660_x_4.clone(), v660_x_3.clone(), v660_x_2.clone(), v660_x_1.clone()], 0).finish();
+        let v661_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v671_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v661_x_2.clone()).push(v661_x_1.clone()));
+        let v672_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v671_x_2.clone()).push(v671_x_1.clone()));
+        let v654_x_1 = s("app");
+        let v654_x_2 = c_l_io_waitany_auto_1_closed_14();
+        let v654_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v654_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v672_x_2 = f_l_lean_name_mkstr4(v654_x_4.clone(), v654_x_3.clone(), v654_x_2.clone(), v654_x_1.clone());
+        let v672_x_3 = boxed(2);
+        let v673_x_1 = ctor(1, [v672_x_3.clone(), v672_x_2.clone(), v672_x_1.clone()], 0).finish();
+        let v651_x_1 = c_l_io_waitany_auto_1_closed_10();
+        let v652_x_1 = f_l_lean_mkatom(v651_x_1.clone());
+        let v652_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v673_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v652_x_2.clone()).push(v652_x_1.clone()));
+        let v674_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v673_x_2.clone()).push(v673_x_1.clone()));
+        let v650_x_1 = c_l_io_waitany_auto_1_closed_10();
+        let v650_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v650_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v650_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v674_x_2 = f_l_lean_name_mkstr4(v650_x_4.clone(), v650_x_3.clone(), v650_x_2.clone(), v650_x_1.clone());
+        let v674_x_3 = boxed(2);
+        let v675_x_1 = ctor(1, [v674_x_3.clone(), v674_x_2.clone(), v674_x_1.clone()], 0).finish();
+        let v675_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v676_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v675_x_2.clone()).push(v675_x_1.clone()));
+        let v676_x_2 = c_l_io_waitany_auto_1_closed_9();
+        let v676_x_3 = boxed(2);
+        let v677_x_1 = ctor(1, [v676_x_3.clone(), v676_x_2.clone(), v676_x_1.clone()], 0).finish();
+        let v677_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let v678_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v677_x_2.clone()).push(v677_x_1.clone()));
+        let v682_x_1 = s("tacticSeq1Indented");
+        let v682_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v682_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v682_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let v678_x_2 = f_l_lean_name_mkstr4(v682_x_4.clone(), v682_x_3.clone(), v682_x_2.clone(), v682_x_1.clone());
+        let v678_x_3 = boxed(2);
+        let v680_x_1 = ctor(1, [v678_x_3.clone(), v678_x_2.clone(), v678_x_1.clone()], 0).finish();
+        let v680_x_2 = c_l_io_waitany_auto_1_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v680_x_2.clone()).push(v680_x_1.clone()));
+        let v679_x_1 = s("tacticSeq");
+        let v679_x_2 = c_l_io_waitany_auto_1_closed_2();
+        let v679_x_3 = c_l_io_waitany_auto_1_closed_1();
+        let v679_x_4 = c_l_io_waitany_auto_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v679_x_4.clone(), v679_x_3.clone(), v679_x_2.clone(), v679_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_5 "IO.waitAny._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_9 "IO.waitAny._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+}

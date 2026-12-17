@@ -29,6 +29,7 @@ pub mod message;
 pub mod name;
 pub mod native_lib;
 pub mod opaque;
+pub mod opaque_type;
 pub mod ord_hash_set;
 pub mod ordered_tag_attribute;
 pub mod rb_array;

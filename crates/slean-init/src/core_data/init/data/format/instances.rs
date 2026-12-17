@@ -64,3 +64,13 @@ pub fn inst_to_format_array(
     });
     ToFormat::from_obj(f.into_obj())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttoformatraw_lam_0_0() -> lean_obj::closure::Closure = "l_instToFormatRaw___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToFormatRaw")] pub c_l_insttoformatraw "instToFormatRaw" = { obj(p_l_insttoformatraw_lam_0_0()) } }
+}

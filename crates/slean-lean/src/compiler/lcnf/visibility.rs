@@ -596,3 +596,22 @@ pub fn collect_used_decls_export(
     }
     go(&code, s)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_checktemplatevisibility "Lean.Compiler.LCNF.checkTemplateVisibility" = {
+        let v5_x_1 = obj(p_l_lean_compiler_lcnf_checktemplatevisibility_lam_0_boxed_0());
+        let v4_x_1 = s("checkTemplateVisibility");
+        let v5_x_2 = f_l_lean_name_mkstr1(v4_x_1.clone());
+        let v5_x_3 = 0u8;
+        let v5_x_4 = 0u8;
+        let v5_x_5 = nat(0);
+        ctor(0, [v5_x_5.clone(), v5_x_2.clone(), v5_x_1.clone()], 3).u8(0, v5_x_4).u8(1, v5_x_4).u8(2, v5_x_3).finish()
+    } }
+}

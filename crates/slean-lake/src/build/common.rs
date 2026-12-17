@@ -3307,3 +3307,9 @@ mod tests {
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { pub c_l_lake_buildo_lam_2_boxed_const_1 "Lake.buildO._lam_2._boxed_const_1" = { let x_1 = { 1723u64 }; lean_obj::ffi::IntoBoxed::into_boxed(x_1) } }
+}

@@ -43,3 +43,19 @@ pub fn mk_var_rename(new2old: &LArray<Nat>) -> VarRename {
     }
     VarRename::mk(old2new)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_meta_grind_instandthenvarcollector_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instAndThenVarCollector___lam__0" / 3;
+        pap fn p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0___boxed" / 3;
+        pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_grind_instandthenvarcollector "Lean.Meta.Grind.instAndThenVarCollector" = { obj(p_l_lean_meta_grind_instandthenvarcollector_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_meta_grind_instcoefunvarrenameforallvar "Lean.Meta.Grind.instCoeFunVarRenameForallVar" = {
+        let v952_x_1 = obj(p_l_uint64_ofnat_boxed_0());
+        obj(p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(v952_x_1.clone()))
+    } }
+}

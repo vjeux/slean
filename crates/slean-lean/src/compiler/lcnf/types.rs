@@ -976,3 +976,22 @@ pub mod const_entries {
         c(&["lcVoid"])
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_term_u25fe "Lean.Compiler.«term◾»" = {
+        let v107_x_1 = s("◾");
+        let v108_x_1 = ctor(5, [v107_x_1.clone()], 0).finish();
+        let v108_x_2 = nat(1024);
+        let v105_x_1 = s("term◾");
+        let v105_x_2 = s("Compiler");
+        let v105_x_3 = s("Lean");
+        let v108_x_3 = f_l_lean_name_mkstr3(v105_x_3.clone(), v105_x_2.clone(), v105_x_1.clone());
+        ctor(3, [v108_x_3.clone(), v108_x_2.clone(), v108_x_1.clone()], 0).finish()
+    } }
+}

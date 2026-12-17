@@ -152,3 +152,77 @@ pub fn transition_spec_to_epoch_day(spec: TransitionSpec, year: Int) -> UnitVal 
     };
     UnitVal::from_obj(Int::from_i64(day).into_obj())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_std_time_internal_instinhabitedunitval_default_redarg() -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default___redArg";
+        fn f_l_std_time_timezone_zonerules_fixedoffsetzone(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone";
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_compareon_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
+        pap fn p_l_std_time_second_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_timezone_instordoffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instOrdOffset___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimeZone")] pub c_l_std_time_instinhabitedtimezone "Std.Time.instInhabitedTimeZone" = { c_l_std_time_instinhabitedtimezone_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimeZone.default")] pub c_l_std_time_instinhabitedtimezone_default "Std.Time.instInhabitedTimeZone.default" = {
+        let v7576_x_1 = 0u8;
+        let v7576_x_2 = s("");
+        let v7576_x_3 = c_l_std_time_timezone_offset_toisostring_closed_4();
+        ctor(0, [v7576_x_3.clone(), v7576_x_2.clone(), v7576_x_2.clone()], 1).u8(0, v7576_x_1).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.GMT")] pub c_l_std_time_timezone_gmt "Std.Time.TimeZone.GMT" = {
+        let v7852_x_1 = 0u8;
+        let v7852_x_2 = s("GMT");
+        let v7852_x_3 = s("Greenwich Mean Time");
+        let v7852_x_4 = c_l_std_time_timezone_offset_zero();
+        ctor(0, [v7852_x_4.clone(), v7852_x_3.clone(), v7852_x_2.clone()], 1).u8(0, v7852_x_1).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedLocalTimeType")] pub c_l_std_time_timezone_instinhabitedlocaltimetype "Std.Time.TimeZone.instInhabitedLocalTimeType" = { c_l_std_time_timezone_instinhabitedlocaltimetype_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedLocalTimeType.default")] pub c_l_std_time_timezone_instinhabitedlocaltimetype_default "Std.Time.TimeZone.instInhabitedLocalTimeType.default" = {
+        let v7855_x_1 = 0u8;
+        let v7855_x_2 = 0u8;
+        let v7855_x_3 = s("");
+        let v7855_x_4 = 0u8;
+        let v7853_x_1 = nat(0);
+        let v7855_x_5 = f_lean_nat_to_int(v7853_x_1.clone());
+        ctor(0, [v7855_x_5.clone(), v7855_x_3.clone(), v7855_x_3.clone()], 3).u8(0, v7855_x_4).u8(1, v7855_x_2).u8(2, v7855_x_1).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedOffset")] pub c_l_std_time_timezone_instinhabitedoffset "Std.Time.TimeZone.instInhabitedOffset" = { let v7856_x_1 = nat(0); f_lean_nat_to_int(v7856_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition")] pub c_l_std_time_timezone_instinhabitedtransition "Std.Time.TimeZone.instInhabitedTransition" = { c_l_std_time_timezone_instinhabitedtransition_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition.default")] pub c_l_std_time_timezone_instinhabitedtransition_default "Std.Time.TimeZone.instInhabitedTransition.default" = {
+        let v7858_x_1 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
+        let v7858_x_2 = f_l_std_time_internal_instinhabitedunitval_default_redarg();
+        ctor(0, [v7858_x_2.clone(), v7858_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedZoneRules")] pub c_l_std_time_timezone_instinhabitedzonerules "Std.Time.TimeZone.instInhabitedZoneRules" = { c_l_std_time_timezone_instinhabitedzonerules_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedZoneRules.default")] pub c_l_std_time_timezone_instinhabitedzonerules_default "Std.Time.TimeZone.instInhabitedZoneRules.default" = {
+        let v7860_x_1 = boxed(0);
+        let _x_1 = nat(0);
+        let v7860_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v7860_x_3 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
+        ctor(0, [v7860_x_3.clone(), v7860_x_2.clone(), v7860_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instOrdOffset")] pub c_l_std_time_timezone_instordoffset "Std.Time.TimeZone.instOrdOffset" = {
+        let v7863_x_1 = obj(p_l_std_time_timezone_instordoffset_lam_0_boxed_0());
+        let v7863_x_2 = obj(p_l_std_time_second_instordoffset_aux_1_boxed_0());
+        obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7863_x_2.clone(), v7863_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_timezone_offset_toisostring_closed_4 "Std.Time.TimeZone.Offset.toIsoString._closed_4" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.Offset.zero")] pub c_l_std_time_timezone_offset_zero "Std.Time.TimeZone.Offset.zero" = { c_l_std_time_timezone_offset_toisostring_closed_4() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.UTC")] pub c_l_std_time_timezone_utc "Std.Time.TimeZone.UTC" = {
+        let v7865_x_1 = 0u8;
+        let v7865_x_2 = s("UTC");
+        let v7865_x_3 = c_l_std_time_timezone_offset_zero();
+        ctor(0, [v7865_x_3.clone(), v7865_x_2.clone(), v7865_x_2.clone()], 1).u8(0, v7865_x_1).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.ZoneRules.UTC")] pub c_l_std_time_timezone_zonerules_utc "Std.Time.TimeZone.ZoneRules.UTC" = {
+        let v7868_x_1 = s("UTC");
+        let v7869_x_1 = ctor(1, [v7868_x_1.clone()], 0).finish();
+        let v7866_x_1 = nat(0);
+        let v7869_x_2 = f_lean_nat_to_int(v7866_x_1.clone());
+        f_l_std_time_timezone_zonerules_fixedoffsetzone(v7869_x_2.clone(), v7869_x_1.clone(), v7869_x_1.clone())
+    } }
+}
+pub mod database;

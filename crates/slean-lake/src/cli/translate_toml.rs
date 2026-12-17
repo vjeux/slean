@@ -540,3 +540,27 @@ pub fn to_toml_partial_build_key(k: Obj) -> Obj {
     let s = crate::build::key::partial_to_string(k);
     Obj::new_ctor(0, [Obj::boxed(0), s.into_obj()], 0).finish()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lake_instsmartinsertbackend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instSmartInsertBackend___lam__0___boxed" / 3;
+        pap fn p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlArrayLeanOption___lam__0___boxed" / 1;
+        pap fn p_l_lake_insttotomlbackend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlBackend___lam__0___boxed" / 1;
+        pap fn p_l_lake_insttotomlbuildtype_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlBuildType___lam__0___boxed" / 1;
+        pap fn p_l_lake_insttotomldependency_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlDependency___lam__0" / 1;
+        pap fn p_l_lake_insttotomlglob_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlGlob___lam__0" / 1;
+        pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0" / 1;
+        pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lake_instsmartinsertbackend "Lake.instSmartInsertBackend" = { obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_insttotomlleanver "Lake.instToTomlLeanVer" = { obj(p_l_lake_insttotomlleanver_lam_0_0()) } }
+}

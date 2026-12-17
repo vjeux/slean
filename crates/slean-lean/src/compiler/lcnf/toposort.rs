@@ -160,3 +160,26 @@ pub mod entries {
         Ok(toposort_decls(m, pu, LArray::from_obj(decls))?.into_obj())
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_compiler_lcnf_phase_topurity(a0: u8) -> u8 = "l_Lean_Compiler_LCNF_Phase_toPurity";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_compiler_lcnf_toposortpass_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed" / 7;
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_toposortpass "Lean.Compiler.LCNF.toposortPass" = {
+        let v99_x_1 = 2u8;
+        let v100_x_1 = f_l_lean_compiler_lcnf_phase_topurity(v99_x_1);
+        let v100_x_2 = boxed(v100_x_1 as usize);
+        let v101_x_1 = obj(p_l_lean_compiler_lcnf_toposortpass_lam_0_boxed_1(v100_x_2.clone()));
+        let v98_x_1 = s("toposort");
+        let v101_x_2 = f_l_lean_name_mkstr1(v98_x_1.clone());
+        let v101_x_3 = 0u8;
+        let v101_x_4 = 2u8;
+        let v101_x_5 = nat(0);
+        ctor(0, [v101_x_5.clone(), v101_x_2.clone(), v101_x_1.clone()], 3).u8(0, v101_x_4).u8(1, v101_x_4).u8(2, v101_x_3).finish()
+    } }
+}

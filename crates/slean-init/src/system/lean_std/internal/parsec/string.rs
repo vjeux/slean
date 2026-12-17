@@ -174,3 +174,26 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_5(it: &Obj) -> u32 {
     let (s, i) = iterator(it);
     char_at(s, i).map_or(65, u32::from)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__0___boxed" / 1;
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_1_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__1" / 1;
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__2___boxed" / 1;
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__3___boxed" / 1;
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__4" / 2;
+        pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw")] pub c_l_std_internal_parsec_string_instinputsigmastringposcharraw "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw" = {
+        let v5581_x_1 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0());
+        let v5581_x_2 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0());
+        let v5581_x_3 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_3_boxed_0());
+        let v5581_x_4 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_2_boxed_0());
+        let v5581_x_5 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_1_0());
+        let v5581_x_6 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_0_boxed_0());
+        ctor(0, [v5581_x_6.clone(), v5581_x_5.clone(), v5581_x_4.clone(), v5581_x_3.clone(), v5581_x_2.clone(), v5581_x_1.clone()], 0).finish()
+    } }
+}

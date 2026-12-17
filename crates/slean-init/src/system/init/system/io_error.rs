@@ -425,3 +425,16 @@ mod tests {
         assert_eq!(super::down_case_first_str(""), "");
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        pap fn p_lean_io_error_to_string_0() -> lean_obj::closure::Closure = "lean_io_error_to_string" / 1;
+        pap fn p_lean_mk_io_user_error_0() -> lean_obj::closure::Closure = "lean_mk_io_user_error" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instCoeStringError")] pub c_l_instcoestringerror "instCoeStringError" = { obj(p_lean_mk_io_user_error_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedError")] pub c_l_instinhabitederror "instInhabitedError" = { let v391_x_1 = s("(`Inhabited.default` for `IO.Error`)"); ctor(18, [v391_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.Error.instToString")] pub c_l_io_error_insttostring "IO.Error.instToString" = { obj(p_lean_io_error_to_string_0()) } }
+}

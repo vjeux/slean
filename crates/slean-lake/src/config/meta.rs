@@ -1125,3 +1125,184 @@ fn get_string_bang(n: &Name) -> String {
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lake_configdecl "Lake.configDecl" = {
+        let v72_x_1 = s("optDeriving");
+        let v72_x_2 = c_l_lake_configdecl_closed_31();
+        let v72_x_3 = c_l_lake_configdecl_closed_25();
+        let v72_x_4 = c_l_lake_configdecl_closed_24();
+        let v73_x_1 = f_l_lean_name_mkstr4(v72_x_4.clone(), v72_x_3.clone(), v72_x_2.clone(), v72_x_1.clone());
+        let v74_x_1 = ctor(8, [v73_x_1.clone()], 0).finish();
+        let v64_x_1 = c_l_lake_configfield();
+        let v63_x_1 = s("ppGroup");
+        let v64_x_2 = f_l_lean_name_mkstr1(v63_x_1.clone());
+        let v65_x_1 = ctor(1, [v64_x_2.clone(), v64_x_1.clone()], 0).finish();
+        let v59_x_1 = s("colGe");
+        let v60_x_1 = f_l_lean_name_mkstr1(v59_x_1.clone());
+        let v61_x_1 = ctor(0, [v60_x_1.clone()], 0).finish();
+        let v55_x_1 = s("ppLine");
+        let v56_x_1 = f_l_lean_name_mkstr1(v55_x_1.clone());
+        let v61_x_2 = ctor(0, [v56_x_1.clone()], 0).finish();
+        let v61_x_3 = c_l_lake_configfield_closed_4();
+        let v65_x_2 = ctor(2, [v61_x_3.clone(), v61_x_2.clone(), v61_x_1.clone()], 0).finish();
+        let v65_x_3 = c_l_lake_configfield_closed_4();
+        let v66_x_1 = ctor(2, [v65_x_3.clone(), v65_x_2.clone(), v65_x_1.clone()], 0).finish();
+        let v53_x_1 = s("manyIndent");
+        let v66_x_2 = f_l_lean_name_mkstr1(v53_x_1.clone());
+        let v67_x_1 = ctor(1, [v66_x_2.clone(), v66_x_1.clone()], 0).finish();
+        let v48_x_1 = s("structCtor");
+        let v48_x_2 = c_l_lake_configdecl_closed_31();
+        let v48_x_3 = c_l_lake_configdecl_closed_25();
+        let v48_x_4 = c_l_lake_configdecl_closed_24();
+        let v49_x_1 = f_l_lean_name_mkstr4(v48_x_4.clone(), v48_x_3.clone(), v48_x_2.clone(), v48_x_1.clone());
+        let v50_x_1 = ctor(8, [v49_x_1.clone()], 0).finish();
+        let v50_x_2 = c_l_lake_configfield_closed_11();
+        let v51_x_1 = ctor(1, [v50_x_2.clone(), v50_x_1.clone()], 0).finish();
+        let v43_x_1 = c_l_lake_configdecl_closed_44();
+        let v44_x_1 = ctor(5, [v43_x_1.clone()], 0).finish();
+        let v42_x_1 = c_l_lake_configdecl_closed_44();
+        let v42_x_2 = c_l_lake_configdecl_closed_41();
+        let v44_x_2 = f_l_lean_name_mkstr2(v42_x_2.clone(), v42_x_1.clone());
+        let v44_x_3 = c_l_lake_configdecl_closed_44();
+        let v45_x_1 = ctor(9, [v44_x_3.clone(), v44_x_2.clone(), v44_x_1.clone()], 0).finish();
+        let v41_x_1 = c_l_lake_configfield_closed_32();
+        let v40_x_1 = c_l_lake_configfield_closed_31();
+        let v40_x_2 = c_l_lake_configdecl_closed_41();
+        let v41_x_2 = f_l_lean_name_mkstr2(v40_x_2.clone(), v40_x_1.clone());
+        let v41_x_3 = c_l_lake_configfield_closed_31();
+        let v45_x_2 = ctor(9, [v41_x_3.clone(), v41_x_2.clone(), v41_x_1.clone()], 0).finish();
+        let v39_x_1 = s("orelse");
+        let v45_x_3 = f_l_lean_name_mkstr1(v39_x_1.clone());
+        let v51_x_2 = ctor(2, [v45_x_3.clone(), v45_x_2.clone(), v45_x_1.clone()], 0).finish();
+        let v51_x_3 = c_l_lake_configfield_closed_4();
+        let v67_x_2 = ctor(2, [v51_x_3.clone(), v51_x_2.clone(), v51_x_1.clone()], 0).finish();
+        let v67_x_3 = c_l_lake_configfield_closed_4();
+        let v68_x_1 = ctor(2, [v67_x_3.clone(), v67_x_2.clone(), v67_x_1.clone()], 0).finish();
+        let v68_x_2 = c_l_lake_configfield_closed_11();
+        let v70_x_1 = ctor(1, [v68_x_2.clone(), v68_x_1.clone()], 0).finish();
+        let v31_x_1 = s("extends");
+        let v31_x_2 = c_l_lake_configdecl_closed_31();
+        let v31_x_3 = c_l_lake_configdecl_closed_25();
+        let v31_x_4 = c_l_lake_configdecl_closed_24();
+        let v32_x_1 = f_l_lean_name_mkstr4(v31_x_4.clone(), v31_x_3.clone(), v31_x_2.clone(), v31_x_1.clone());
+        let v33_x_1 = ctor(8, [v32_x_1.clone()], 0).finish();
+        let v33_x_2 = c_l_lake_configfield_closed_11();
+        let v34_x_1 = ctor(1, [v33_x_2.clone(), v33_x_1.clone()], 0).finish();
+        let v26_x_1 = s("optType");
+        let v26_x_2 = s("Term");
+        let v26_x_3 = c_l_lake_configdecl_closed_25();
+        let v26_x_4 = c_l_lake_configdecl_closed_24();
+        let v27_x_1 = f_l_lean_name_mkstr4(v26_x_4.clone(), v26_x_3.clone(), v26_x_2.clone(), v26_x_1.clone());
+        let v29_x_1 = ctor(8, [v27_x_1.clone()], 0).finish();
+        let v20_x_1 = s("bracketedBinder");
+        let v21_x_1 = f_l_lean_name_mkstr1(v20_x_1.clone());
+        let v22_x_1 = ctor(0, [v21_x_1.clone()], 0).finish();
+        let v16_x_1 = s("ppSpace");
+        let v17_x_1 = f_l_lean_name_mkstr1(v16_x_1.clone());
+        let v22_x_2 = ctor(0, [v17_x_1.clone()], 0).finish();
+        let v22_x_3 = c_l_lake_configfield_closed_4();
+        let v23_x_1 = ctor(2, [v22_x_3.clone(), v22_x_2.clone(), v22_x_1.clone()], 0).finish();
+        let v14_x_1 = s("many");
+        let v23_x_2 = f_l_lean_name_mkstr1(v14_x_1.clone());
+        let v29_x_2 = ctor(1, [v23_x_2.clone(), v23_x_1.clone()], 0).finish();
+        let v29_x_3 = c_l_lake_configfield_closed_4();
+        let v34_x_2 = ctor(2, [v29_x_3.clone(), v29_x_2.clone(), v29_x_1.clone()], 0).finish();
+        let v34_x_3 = c_l_lake_configfield_closed_4();
+        let v35_x_1 = ctor(2, [v34_x_3.clone(), v34_x_2.clone(), v34_x_1.clone()], 0).finish();
+        let v12_x_1 = s("ppIndent");
+        let v35_x_2 = f_l_lean_name_mkstr1(v12_x_1.clone());
+        let v36_x_1 = ctor(1, [v35_x_2.clone(), v35_x_1.clone()], 0).finish();
+        let v77_x_1 = s("declId");
+        let v9_x_1 = f_l_lean_name_mkstr1(v77_x_1.clone());
+        let v10_x_1 = ctor(0, [v9_x_1.clone()], 0).finish();
+        let v58_x_1 = s("configuration ");
+        let v69_x_1 = ctor(5, [v58_x_1.clone()], 0).finish();
+        let v28_x_1 = s("declModifiers");
+        let v38_x_1 = f_l_lean_name_mkstr1(v28_x_1.clone());
+        let v69_x_2 = ctor(0, [v38_x_1.clone()], 0).finish();
+        let v69_x_3 = c_l_lake_configfield_closed_4();
+        let v10_x_2 = ctor(2, [v69_x_3.clone(), v69_x_2.clone(), v69_x_1.clone()], 0).finish();
+        let v10_x_3 = c_l_lake_configfield_closed_4();
+        let v36_x_2 = ctor(2, [v10_x_3.clone(), v10_x_2.clone(), v10_x_1.clone()], 0).finish();
+        let v36_x_3 = c_l_lake_configfield_closed_4();
+        let v70_x_2 = ctor(2, [v36_x_3.clone(), v36_x_2.clone(), v36_x_1.clone()], 0).finish();
+        let v70_x_3 = c_l_lake_configfield_closed_4();
+        let v74_x_2 = ctor(2, [v70_x_3.clone(), v70_x_2.clone(), v70_x_1.clone()], 0).finish();
+        let v74_x_3 = c_l_lake_configfield_closed_4();
+        let v75_x_1 = ctor(2, [v74_x_3.clone(), v74_x_2.clone(), v74_x_1.clone()], 0).finish();
+        let v75_x_2 = nat(1022);
+        let v8_x_1 = s("configDecl");
+        let v8_x_2 = c_l_lake_configfield_closed_1();
+        let v75_x_3 = f_l_lean_name_mkstr2(v8_x_2.clone(), v8_x_1.clone());
+        ctor(3, [v75_x_3.clone(), v75_x_2.clone(), v75_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_24 "Lake.configDecl._closed_24" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_25 "Lake.configDecl._closed_25" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_31 "Lake.configDecl._closed_31" = { s("Command") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_41 "Lake.configDecl._closed_41" = { s("token") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_44 "Lake.configDecl._closed_44" = { s(" where ") } }
+    lean_obj::lean_const! { pub c_l_lake_configfield "Lake.configField" = {
+        let v101_x_1 = nat(0);
+        let v100_x_1 = s("term");
+        let v101_x_2 = f_l_lean_name_mkstr1(v100_x_1.clone());
+        let v102_x_1 = ctor(7, [v101_x_2.clone(), v101_x_1.clone()], 0).finish();
+        let v102_x_2 = c_l_lake_configfield_closed_32();
+        let v102_x_3 = c_l_lake_configfield_closed_4();
+        let v103_x_1 = ctor(2, [v102_x_3.clone(), v102_x_2.clone(), v102_x_1.clone()], 0).finish();
+        let v103_x_2 = c_l_lake_configfield_closed_11();
+        let v104_x_1 = ctor(1, [v103_x_2.clone(), v103_x_1.clone()], 0).finish();
+        let v95_x_1 = s("declSig");
+        let v96_x_1 = f_l_lean_name_mkstr1(v95_x_1.clone());
+        let v98_x_1 = ctor(0, [v96_x_1.clone()], 0).finish();
+        let v91_x_1 = 0u8;
+        let v90_x_1 = s(", ");
+        let v91_x_2 = ctor(5, [v90_x_1.clone()], 0).finish();
+        let v91_x_3 = s(",");
+        let v91_x_4 = c_l_lake_configfield_closed_14();
+        let v92_x_1 = ctor(11, [v91_x_4.clone(), v91_x_3.clone(), v91_x_2.clone()], 1).u8(0, v91_x_1).finish();
+        let v82_x_1 = s(" @ ");
+        let v83_x_1 = ctor(5, [v82_x_1.clone()], 0).finish();
+        let v83_x_2 = c_l_lake_configfield_closed_14();
+        let v83_x_3 = c_l_lake_configfield_closed_4();
+        let v84_x_1 = ctor(2, [v83_x_3.clone(), v83_x_2.clone(), v83_x_1.clone()], 0).finish();
+        let v84_x_2 = c_l_lake_configfield_closed_6();
+        let v85_x_1 = ctor(1, [v84_x_2.clone(), v84_x_1.clone()], 0).finish();
+        let v85_x_2 = c_l_lake_configfield_closed_11();
+        let v87_x_1 = ctor(1, [v85_x_2.clone(), v85_x_1.clone()], 0).finish();
+        let v108_x_1 = s("nestedDeclModifiers");
+        let v109_x_1 = f_l_lean_name_mkstr1(v108_x_1.clone());
+        let v87_x_2 = ctor(0, [v109_x_1.clone()], 0).finish();
+        let v87_x_3 = c_l_lake_configfield_closed_4();
+        let v92_x_2 = ctor(2, [v87_x_3.clone(), v87_x_2.clone(), v87_x_1.clone()], 0).finish();
+        let v92_x_3 = c_l_lake_configfield_closed_4();
+        let v93_x_1 = ctor(2, [v92_x_3.clone(), v92_x_2.clone(), v92_x_1.clone()], 0).finish();
+        let v93_x_2 = c_l_lake_configfield_closed_6();
+        let v98_x_2 = ctor(1, [v93_x_2.clone(), v93_x_1.clone()], 0).finish();
+        let v98_x_3 = c_l_lake_configfield_closed_4();
+        let v104_x_2 = ctor(2, [v98_x_3.clone(), v98_x_2.clone(), v98_x_1.clone()], 0).finish();
+        let v104_x_3 = c_l_lake_configfield_closed_4();
+        let v105_x_1 = ctor(2, [v104_x_3.clone(), v104_x_2.clone(), v104_x_1.clone()], 0).finish();
+        let v86_x_1 = c_l_lake_configfield_closed_0();
+        let v86_x_2 = c_l_lake_configfield_closed_1();
+        let v105_x_2 = f_l_lean_name_mkstr2(v86_x_2.clone(), v86_x_1.clone());
+        let v105_x_3 = c_l_lake_configfield_closed_0();
+        ctor(9, [v105_x_3.clone(), v105_x_2.clone(), v105_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_0 "Lake.configField._closed_0" = { s("configField") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_1 "Lake.configField._closed_1" = { s("Lake") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_11 "Lake.configField._closed_11" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_14 "Lake.configField._closed_14" = { let v80_x_1 = s("ident"); let x_1 = f_l_lean_name_mkstr1(v80_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_31 "Lake.configField._closed_31" = { s(" := ") } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_32 "Lake.configField._closed_32" = { let x_1 = c_l_lake_configfield_closed_31(); ctor(5, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_4 "Lake.configField._closed_4" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_configfield_closed_6 "Lake.configField._closed_6" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
+}

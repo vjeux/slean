@@ -593,3 +593,26 @@ pub mod exports {
         super::eval_rewrite_seq(t, stx)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+        let v2071_x_1 = boxed(0);
+        let v2077_x_1 = s("Config");
+        let v2077_x_2 = s("Rewrite");
+        let v2077_x_3 = s("Meta");
+        let v2077_x_4 = s("Lean");
+        let v2071_x_2 = f_l_lean_name_mkstr4(v2077_x_4.clone(), v2077_x_3.clone(), v2077_x_2.clone(), v2077_x_1.clone());
+        let v2072_x_1 = f_l_lean_expr_const_override(v2071_x_2.clone(), v2071_x_1.clone());
+        let v2073_x_1 = ctor(1, [v2072_x_1.clone()], 0).finish();
+        let v2073_x_2 = obj(p_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0());
+        ctor(0, [v2073_x_2.clone(), v2073_x_1.clone()], 0).finish()
+    } }
+}

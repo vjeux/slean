@@ -845,3 +845,18 @@ mod str_tests {
         assert_eq!(str_of(r#"\q""#).0, Err("illegal \\u escape".into()));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_1 "Lean.Json.Parser.escapedChar._boxed_const_1" = { let x_1 = 65533u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_2 "Lean.Json.Parser.escapedChar._boxed_const_2" = { let x_1 = 9u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_3 "Lean.Json.Parser.escapedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_4 "Lean.Json.Parser.escapedChar._boxed_const_4" = { let x_1 = 10u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_5 "Lean.Json.Parser.escapedChar._boxed_const_5" = { let x_1 = 12u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_6 "Lean.Json.Parser.escapedChar._boxed_const_6" = { let x_1 = 8u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_7 "Lean.Json.Parser.escapedChar._boxed_const_7" = { let x_1 = 47u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_8 "Lean.Json.Parser.escapedChar._boxed_const_8" = { let x_1 = 34u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_9 "Lean.Json.Parser.escapedChar._boxed_const_9" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+}

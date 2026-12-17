@@ -130,3 +130,37 @@ pub fn inst_to_string_uint64_lam(n: u64) -> Obj {
 pub fn inst_to_string_usize_lam(n: usize) -> Obj {
     LString::new(&n.to_string()).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttostringbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringBool___lam__0___boxed" / 1;
+        pap fn p_l_insttostringchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringChar___lam__0___boxed" / 1;
+        pap fn p_l_insttostringformat_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringFormat___lam__0" / 1;
+        pap fn p_l_insttostringpunit_lam_0_0() -> lean_obj::closure::Closure = "l_instToStringPUnit___lam__0" / 1;
+        pap fn p_l_insttostringstring_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringString___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt16___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt32___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt64___lam__0___boxed" / 1;
+        pap fn p_l_insttostringuint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt8___lam__0___boxed" / 1;
+        pap fn p_l_insttostringusize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUSize___lam__0___boxed" / 1;
+        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
+        pap fn p_l_substring_raw_internal_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_Internal_toString___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringChar")] pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFormat")] pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_insttostringnat_closed_0 "instToStringNat._closed_0" = { obj(p_l_nat_reprfast_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt16")] pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt32")] pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt64")] pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt8")] pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUSize")] pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
+}

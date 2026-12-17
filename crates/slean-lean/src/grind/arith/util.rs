@@ -323,3 +323,13 @@ static INT_MODULE_VIRTUAL_PARENT_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::Lean
 pub fn get_int_module_virtual_parent() -> Expr {
     INT_MODULE_VIRTUAL_PARENT_EXPR.get().clone()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____`
+    pub fn c_l_private_lean_meta_tactic_grind_arith_util_0_lean_meta_grind_arith_intmodulemarker()
+    -> u8 {
+        1u8
+    }
+}

@@ -979,7 +979,7 @@ fn add_import_closure() -> Obj {
 pub(crate) fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
     // v4.37's constants module does not close over it (spec 036 FR4): built, as before v4.36.
 
-    List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
+    List::from_obj(crate::tactic::meta::tactic::library_search::lean_consts::c_l_lean_meta_librarysearch_droppedkeys())
 }
 
 /// `droppedKeys` built value by value.
@@ -1052,4 +1052,34 @@ pub fn rw_find_decls(
         )
     })?;
     Ok(LArray::from_obj(r.into_obj()))
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_rewrites_droppedkeys "Lean.Meta.Rewrites.droppedKeys" = {
+        let v1058_x_1 = boxed(0);
+        let v1055_x_1 = c_l_lean_meta_rewrites_droppedkeys_closed_0();
+        let v1055_x_2 = boxed(3);
+        let v1056_x_1 = ctor(1, [v1055_x_2.clone(), v1055_x_1.clone()], 0).finish();
+        let v1056_x_2 = boxed(3);
+        let v1057_x_1 = ctor(1, [v1056_x_2.clone(), v1056_x_1.clone()], 0).finish();
+        let v1054_x_1 = nat(3);
+        let v1053_x_1 = s("Eq");
+        let v1054_x_2 = f_l_lean_name_mkstr1(v1053_x_1.clone());
+        let v1057_x_2 = ctor(0, [v1054_x_2.clone(), v1054_x_1.clone()], 0).finish();
+        let v1058_x_2 = ctor(1, [v1057_x_2.clone(), v1057_x_1.clone()], 0).finish();
+        let v1059_x_1 = ctor(1, [v1058_x_2.clone(), v1058_x_1.clone()], 0).finish();
+        let v1059_x_2 = c_l_lean_meta_rewrites_droppedkeys_closed_0();
+        ctor(1, [v1059_x_2.clone(), v1059_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_rewrites_droppedkeys_closed_0 "Lean.Meta.Rewrites.droppedKeys._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = boxed(3);
+        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
 }

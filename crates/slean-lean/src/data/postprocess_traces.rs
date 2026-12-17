@@ -978,3 +978,56 @@ pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
 pub const PLUGIN_ABI: &[&str] = &[
     "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18",
 ];
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        pap fn p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PostprocessTraces_instInhabitedTracePostprocessor___lam__0___boxed" / 4;
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_MESSAGEDATA_NIL: lean_obj::Obj = "l_Lean_MessageData_nil";
+    }
+    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_instinhabitedtracepostprocessor "Lean.PostprocessTraces.instInhabitedTracePostprocessor" = {
+        obj(p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_instinhabitedtracetree "Lean.PostprocessTraces.instInhabitedTraceTree" = {
+        let v1555_x_1 = G_L_LEAN_MESSAGEDATA_NIL.get().clone();
+        ctor(1, [v1555_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
+        let v1584_x_1 = nat(0);
+        let v1583_x_1 = s("command");
+        let v1584_x_2 = f_l_lean_name_mkstr1(v1583_x_1.clone());
+        let v1585_x_1 = ctor(7, [v1584_x_2.clone(), v1584_x_1.clone()], 0).finish();
+        let v1578_x_1 = s("ppLine");
+        let v1579_x_1 = f_l_lean_name_mkstr1(v1578_x_1.clone());
+        let v1580_x_1 = ctor(0, [v1579_x_1.clone()], 0).finish();
+        let v1575_x_1 = s(" in");
+        let v1576_x_1 = ctor(5, [v1575_x_1.clone()], 0).finish();
+        let v1572_x_1 = nat(0);
+        let v1592_x_1 = s("term");
+        let v1572_x_2 = f_l_lean_name_mkstr1(v1592_x_1.clone());
+        let v1573_x_1 = ctor(7, [v1572_x_2.clone(), v1572_x_1.clone()], 0).finish();
+        let v1590_x_1 = s("postprocess_traces ");
+        let v1573_x_2 = ctor(5, [v1590_x_1.clone()], 0).finish();
+        let v1573_x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        let v1576_x_2 = ctor(2, [v1573_x_3.clone(), v1573_x_2.clone(), v1573_x_1.clone()], 0).finish();
+        let v1576_x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        let v1580_x_2 = ctor(2, [v1576_x_3.clone(), v1576_x_2.clone(), v1576_x_1.clone()], 0).finish();
+        let v1580_x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        let v1585_x_2 = ctor(2, [v1580_x_3.clone(), v1580_x_2.clone(), v1580_x_1.clone()], 0).finish();
+        let v1585_x_3 = c_l_lean_postprocesstraces_postprocesstracescmd_closed_5();
+        let v1586_x_1 = ctor(2, [v1585_x_3.clone(), v1585_x_2.clone(), v1585_x_1.clone()], 0).finish();
+        let v1586_x_2 = nat(1022);
+        let v1587_x_1 = s("postprocessTracesCmd");
+        let v1587_x_2 = s("PostprocessTraces");
+        let v1587_x_3 = s("Lean");
+        let v1586_x_3 = f_l_lean_name_mkstr3(v1587_x_3.clone(), v1587_x_2.clone(), v1587_x_1.clone());
+        ctor(3, [v1586_x_3.clone(), v1586_x_2.clone(), v1586_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_postprocesstraces_postprocesstracescmd_closed_5 "Lean.PostprocessTraces.postprocessTracesCmd._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+}

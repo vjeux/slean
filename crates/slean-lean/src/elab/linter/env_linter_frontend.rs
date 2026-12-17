@@ -1245,3 +1245,31 @@ pub mod builtin_env_linter_attr {
         pap fn builtin_env_linter_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_EnvLinter_Basic_0__Lean_Linter_EnvLinter_initFn___lam__2_00___x40_Lean_Linter_EnvLinter_Basic_3183030336____hygCtx___hyg_2____boxed" / 5;
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_linter_envlinter_builtin_env_linter "Lean.Linter.EnvLinter.builtin_env_linter" = {
+        let v913_x_1 = s("ident");
+        let v914_x_1 = f_l_lean_name_mkstr1(v913_x_1.clone());
+        let v915_x_1 = ctor(0, [v914_x_1.clone()], 0).finish();
+        let v911_x_1 = 0u8;
+        let v911_x_2 = s("builtin_env_linter ");
+        let v915_x_2 = ctor(6, [v911_x_2.clone()], 1).u8(0, v911_x_1).finish();
+        let v909_x_1 = s("andthen");
+        let v915_x_3 = f_l_lean_name_mkstr1(v909_x_1.clone());
+        let v907_x_1 = ctor(2, [v915_x_3.clone(), v915_x_2.clone(), v915_x_1.clone()], 0).finish();
+        let v907_x_2 = nat(1022);
+        let v906_x_1 = s("builtin_env_linter");
+        let v906_x_2 = s("EnvLinter");
+        let v906_x_3 = s("Linter");
+        let v906_x_4 = s("Lean");
+        let v907_x_3 = f_l_lean_name_mkstr4(v906_x_4.clone(), v906_x_3.clone(), v906_x_2.clone(), v906_x_1.clone());
+        ctor(3, [v907_x_3.clone(), v907_x_2.clone(), v907_x_1.clone()], 0).finish()
+    } }
+}

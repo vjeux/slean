@@ -807,3 +807,169 @@ pub fn init_fn_test_tasks_ref() -> Result<Obj, lean_types::init::system::io_erro
 pub fn init_fn_sync_promises_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_empty_map()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+    }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_commandwait_for_cancel_once_command "Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_" = {
+        let v1675_x_1 = s("num");
+        let v1676_x_1 = f_l_lean_name_mkstr1(v1675_x_1.clone());
+        let v1677_x_1 = ctor(0, [v1676_x_1.clone()], 0).finish();
+        let v1673_x_1 = s("wait_for_cancel_once_command");
+        let v1677_x_2 = ctor(5, [v1673_x_1.clone()], 0).finish();
+        let v1677_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v1670_x_1 = ctor(2, [v1677_x_3.clone(), v1677_x_2.clone(), v1677_x_1.clone()], 0).finish();
+        let v1670_x_2 = nat(1022);
+        let v1669_x_1 = s("commandWait_for_cancel_once_command_");
+        let v1669_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1669_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1669_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1669_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1670_x_3 = f_l_lean_name_mkstr5(v1669_x_5.clone(), v1669_x_4.clone(), v1669_x_3.clone(), v1669_x_2.clone(), v1669_x_1.clone());
+        ctor(3, [v1670_x_3.clone(), v1670_x_2.clone(), v1670_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3 "Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_._closed_3" = {
+        let x_1 = s("andthen");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticblock_until_cancelled "Lean.Server.Test.Cancel.tacticBlock_until_cancelled_" = {
+        let v1682_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v1681_x_1 = 0u8;
+        let v1681_x_2 = s("block_until_cancelled");
+        let v1682_x_2 = ctor(6, [v1681_x_2.clone()], 1).u8(0, v1681_x_1).finish();
+        let v1682_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v1683_x_1 = ctor(2, [v1682_x_3.clone(), v1682_x_2.clone(), v1682_x_1.clone()], 0).finish();
+        let v1683_x_2 = nat(1022);
+        let v1679_x_1 = s("tacticBlock_until_cancelled_");
+        let v1679_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1679_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1679_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1679_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1683_x_3 = f_l_lean_name_mkstr5(v1679_x_5.clone(), v1679_x_4.clone(), v1679_x_3.clone(), v1679_x_2.clone(), v1679_x_1.clone());
+        ctor(3, [v1683_x_3.clone(), v1683_x_2.clone(), v1683_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticunblock "Lean.Server.Test.Cancel.tacticUnblock" = {
+        let v1687_x_1 = 0u8;
+        let v1687_x_2 = s("unblock");
+        let v1688_x_1 = ctor(6, [v1687_x_2.clone()], 1).u8(0, v1687_x_1).finish();
+        let v1688_x_2 = nat(1024);
+        let v1685_x_1 = s("tacticUnblock");
+        let v1685_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1685_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1685_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1685_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1688_x_3 = f_l_lean_name_mkstr5(v1685_x_5.clone(), v1685_x_4.clone(), v1685_x_3.clone(), v1685_x_2.clone(), v1685_x_1.clone());
+        ctor(3, [v1688_x_3.clone(), v1688_x_2.clone(), v1688_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once "Lean.Server.Test.Cancel.tacticWait_for_cancel_once" = {
+        let v1697_x_1 = 0u8;
+        let v1697_x_2 = s("wait_for_cancel_once");
+        let v1698_x_1 = ctor(6, [v1697_x_2.clone()], 1).u8(0, v1697_x_1).finish();
+        let v1698_x_2 = nat(1024);
+        let v1695_x_1 = s("tacticWait_for_cancel_once");
+        let v1695_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1695_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1695_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1695_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1698_x_3 = f_l_lean_name_mkstr5(v1695_x_5.clone(), v1695_x_4.clone(), v1695_x_3.clone(), v1695_x_2.clone(), v1695_x_1.clone());
+        ctor(3, [v1698_x_3.clone(), v1698_x_2.clone(), v1698_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_cancel_once_async" = {
+        let v1692_x_1 = 0u8;
+        let v1692_x_2 = s("wait_for_cancel_once_async");
+        let v1693_x_1 = ctor(6, [v1692_x_2.clone()], 1).u8(0, v1692_x_1).finish();
+        let v1693_x_2 = nat(1024);
+        let v1690_x_1 = s("tacticWait_for_cancel_once_async");
+        let v1690_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1690_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1690_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1690_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1693_x_3 = f_l_lean_name_mkstr5(v1690_x_5.clone(), v1690_x_4.clone(), v1690_x_3.clone(), v1690_x_2.clone(), v1690_x_1.clone());
+        ctor(3, [v1693_x_3.clone(), v1693_x_2.clone(), v1693_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_1" = { s("Server") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_2" = { s("Test") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3 "Lean.Server.Test.Cancel.tacticWait_for_cancel_once._closed_3" = { s("Cancel") } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_main_cancel_once_async "Lean.Server.Test.Cancel.tacticWait_for_main_cancel_once_async" = {
+        let v1702_x_1 = 0u8;
+        let v1702_x_2 = s("wait_for_main_cancel_once_async");
+        let v1703_x_1 = ctor(6, [v1702_x_2.clone()], 1).u8(0, v1702_x_1).finish();
+        let v1703_x_2 = nat(1024);
+        let v1700_x_1 = s("tacticWait_for_main_cancel_once_async");
+        let v1700_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1700_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1700_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1700_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1703_x_3 = f_l_lean_name_mkstr5(v1700_x_5.clone(), v1700_x_4.clone(), v1700_x_3.clone(), v1700_x_2.clone(), v1700_x_1.clone());
+        ctor(3, [v1703_x_3.clone(), v1703_x_2.clone(), v1703_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_sync "Lean.Server.Test.Cancel.tacticWait_for_sync_" = {
+        let v1708_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v1707_x_1 = 0u8;
+        let v1707_x_2 = s("wait_for_sync ");
+        let v1708_x_2 = ctor(6, [v1707_x_2.clone()], 1).u8(0, v1707_x_1).finish();
+        let v1708_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v1709_x_1 = ctor(2, [v1708_x_3.clone(), v1708_x_2.clone(), v1708_x_1.clone()], 0).finish();
+        let v1709_x_2 = nat(1022);
+        let v1705_x_1 = s("tacticWait_for_sync_");
+        let v1705_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1705_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1705_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1705_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1709_x_3 = f_l_lean_name_mkstr5(v1705_x_5.clone(), v1705_x_4.clone(), v1705_x_3.clone(), v1705_x_2.clone(), v1705_x_1.clone());
+        ctor(3, [v1709_x_3.clone(), v1709_x_2.clone(), v1709_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_test_task "Lean.Server.Test.Cancel.tacticWait_for_test_task_" = {
+        let v1716_x_1 = c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6();
+        let v1713_x_1 = 0u8;
+        let v1713_x_2 = s("wait_for_test_task ");
+        let v1716_x_2 = ctor(6, [v1713_x_2.clone()], 1).u8(0, v1713_x_1).finish();
+        let v1716_x_3 = c_l_lean_server_test_cancel_commandwait_for_cancel_once_command_00_closed_3();
+        let v1717_x_1 = ctor(2, [v1716_x_3.clone(), v1716_x_2.clone(), v1716_x_1.clone()], 0).finish();
+        let v1717_x_2 = nat(1022);
+        let v1711_x_1 = s("tacticWait_for_test_task_");
+        let v1711_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1711_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1711_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1711_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1717_x_3 = f_l_lean_name_mkstr5(v1711_x_5.clone(), v1711_x_4.clone(), v1711_x_3.clone(), v1711_x_2.clone(), v1711_x_1.clone());
+        ctor(3, [v1717_x_3.clone(), v1717_x_2.clone(), v1717_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_test_cancel_tacticwait_for_test_task_00_closed_6 "Lean.Server.Test.Cancel.tacticWait_for_test_task_._closed_6" = {
+        let v1715_x_1 = s("str");
+        let x_1 = f_l_lean_name_mkstr1(v1715_x_1.clone());
+        ctor(0, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_unblock "Lean.Server.Test.Cancel.tacticWait_for_unblock" = {
+        let v1726_x_1 = 0u8;
+        let v1726_x_2 = s("wait_for_unblock");
+        let v1727_x_1 = ctor(6, [v1726_x_2.clone()], 1).u8(0, v1726_x_1).finish();
+        let v1727_x_2 = nat(1024);
+        let v1724_x_1 = s("tacticWait_for_unblock");
+        let v1724_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1724_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1724_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1724_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1727_x_3 = f_l_lean_name_mkstr5(v1724_x_5.clone(), v1724_x_4.clone(), v1724_x_3.clone(), v1724_x_2.clone(), v1724_x_1.clone());
+        ctor(3, [v1727_x_3.clone(), v1727_x_2.clone(), v1727_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_server_test_cancel_tacticwait_for_unblock_async "Lean.Server.Test.Cancel.tacticWait_for_unblock_async" = {
+        let v1721_x_1 = 0u8;
+        let v1721_x_2 = s("wait_for_unblock_async");
+        let v1722_x_1 = ctor(6, [v1721_x_2.clone()], 1).u8(0, v1721_x_1).finish();
+        let v1722_x_2 = nat(1024);
+        let v1719_x_1 = s("tacticWait_for_unblock_async");
+        let v1719_x_2 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_3();
+        let v1719_x_3 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_2();
+        let v1719_x_4 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_1();
+        let v1719_x_5 = c_l_lean_server_test_cancel_tacticwait_for_cancel_once_closed_0();
+        let v1722_x_3 = f_l_lean_name_mkstr5(v1719_x_5.clone(), v1719_x_4.clone(), v1719_x_3.clone(), v1719_x_2.clone(), v1719_x_1.clone());
+        ctor(3, [v1722_x_3.clone(), v1722_x_2.clone(), v1722_x_1.clone()], 0).finish()
+    } }
+}

@@ -79,9 +79,6 @@ pub fn entry_points() -> Vec<*const ()> {
     exports::entry_points()
 }
 
-#[path = "gen/constants.rs"]
-pub mod gen_constants;
-
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
     module "Std.Internal.Order.Basic";

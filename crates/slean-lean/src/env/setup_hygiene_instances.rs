@@ -86,3 +86,86 @@ pub fn unhygienic_with_fresh_macro_scope(x: Obj, ctx: &Obj, s: Obj) -> Obj {
     let ctx = Context::mk(Context::cast_ref(ctx).r#ref().clone(), fresh);
     Closure::from_obj(x).apply2(ctx.into_obj(), next.into_obj())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
+        pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+        pap fn p_l_id_instmonad_lam_3_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__3" / 4;
+        pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
+        pap fn p_l_lean_unhygienic_instmonadquotation_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__0___boxed" / 3;
+        pap fn p_l_lean_unhygienic_instmonadquotation_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__1___boxed" / 5;
+        pap fn p_l_lean_unhygienic_instmonadquotation_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__2___boxed" / 3;
+        pap fn p_l_lean_unhygienic_instmonadquotation_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__3___boxed" / 4;
+        pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+        pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+        pap fn p_l_statet_bind_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_bind" / 8;
+        pap fn p_l_statet_instmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_instMonad___redArg___lam__1" / 6;
+        pap fn p_l_statet_instmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_instMonad___redArg___lam__4" / 6;
+        pap fn p_l_statet_instmonad_redarg_lam_7_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_instMonad___redArg___lam__7" / 6;
+        pap fn p_l_statet_instmonad_redarg_lam_9_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_instMonad___redArg___lam__9" / 6;
+        pap fn p_l_statet_map_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_map" / 8;
+        pap fn p_l_statet_pure_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_pure" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_unhygienic_instmonadquotation "Lean.Unhygienic.instMonadQuotation" = {
+        let v1787_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_3_boxed_0());
+        let v1784_x_1 = s("UnhygienicMain");
+        let v1786_x_1 = f_l_lean_name_mkstr1(v1784_x_1.clone());
+        let v1786_x_2 = c_l_lean_unhygienic_instmonadquotation_closed_23();
+        let v1787_x_2 = obj(p_l_readert_pure_boxed_5(boxed(0), boxed(0), v1786_x_2.clone(), boxed(0), v1786_x_1.clone()));
+        let v1782_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_2_boxed_0());
+        let v1782_x_2 = c_l_lean_unhygienic_instmonadquotation_closed_24();
+        let v1782_x_3 = c_l_lean_unhygienic_instmonadquotation_closed_23();
+        let v1787_x_3 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1782_x_3.clone(), boxed(0), boxed(0), v1782_x_2.clone(), v1782_x_1.clone()));
+        let v1781_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_1_boxed_0());
+        let v1780_x_1 = obj(p_l_lean_unhygienic_instmonadquotation_lam_0_boxed_0());
+        let v1780_x_2 = c_l_lean_unhygienic_instmonadquotation_closed_24();
+        let v1780_x_3 = c_l_lean_unhygienic_instmonadquotation_closed_23();
+        let v1781_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1780_x_3.clone(), boxed(0), boxed(0), v1780_x_2.clone(), v1780_x_1.clone()));
+        let v1787_x_4 = ctor(0, [v1781_x_2.clone(), v1781_x_1.clone()], 0).finish();
+        ctor(0, [v1787_x_4.clone(), v1787_x_3.clone(), v1787_x_2.clone(), v1787_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_unhygienic_instmonadquotation_closed_13 "Lean.Unhygienic.instMonadQuotation._closed_13" = {
+        let x_1 = obj(p_l_id_instmonad_lam_6_0());
+        let v1769_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
+        let v1769_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
+        let v1769_x_3 = obj(p_l_id_instmonad_lam_3_0());
+        let v1769_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
+        let v1768_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
+        let v1768_x_2 = obj(p_l_id_instmonad_lam_0_0());
+        let v1769_x_5 = ctor(0, [v1768_x_2.clone(), v1768_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v1769_x_5.clone(), v1769_x_4.clone(), v1769_x_3.clone(), v1769_x_2.clone(), v1769_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_unhygienic_instmonadquotation_closed_23 "Lean.Unhygienic.instMonadQuotation._closed_23" = {
+        let v1779_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let x_1 = obj(p_l_statet_bind_3(boxed(0), boxed(0), v1779_x_1.clone()));
+        let v1773_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1778_x_1 = obj(p_l_statet_instmonad_redarg_lam_9_1(v1773_x_1.clone()));
+        let v1772_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1778_x_2 = obj(p_l_statet_instmonad_redarg_lam_7_1(v1772_x_1.clone()));
+        let v1771_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1778_x_3 = obj(p_l_statet_instmonad_redarg_lam_4_1(v1771_x_1.clone()));
+        let v1777_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1778_x_4 = obj(p_l_statet_pure_3(boxed(0), boxed(0), v1777_x_1.clone()));
+        let v1770_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1775_x_1 = obj(p_l_statet_instmonad_redarg_lam_1_1(v1770_x_1.clone()));
+        let v1774_x_1 = c_l_lean_unhygienic_instmonadquotation_closed_13();
+        let v1775_x_2 = obj(p_l_statet_map_3(boxed(0), boxed(0), v1774_x_1.clone()));
+        let v1778_x_5 = ctor(0, [v1775_x_2.clone(), v1775_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v1778_x_5.clone(), v1778_x_4.clone(), v1778_x_3.clone(), v1778_x_2.clone(), v1778_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_unhygienic_instmonadquotation_closed_24 "Lean.Unhygienic.instMonadQuotation._closed_24" = {
+        let x_1 = c_l_lean_unhygienic_instmonadquotation_closed_23();
+        obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), x_1.clone()))
+    } }
+}

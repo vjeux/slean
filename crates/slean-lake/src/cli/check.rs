@@ -1690,3 +1690,12 @@ pub fn run_check(
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
+}

@@ -56,9 +56,10 @@ impl FnSite {
         &self.attr.as_ref().expect("an attributed function").1
     }
 
-    /// A function of a generated file (derived instances, generated constants).
+    /// A function of a generated file (derived instances) or a closed constant (spec 016 FR70: a
+    /// module's `lean_consts`).
     pub fn generated(&self) -> bool {
-        self.rust.starts_with("derived::") || self.rust.starts_with("gen_constants::")
+        self.rust.starts_with("derived::") || self.rust.contains("lean_consts::")
     }
 
     fn rename(&self) -> impl Fn(&str) -> String + '_ {
@@ -244,9 +245,6 @@ fn module_of(rel: &Path) -> Option<String> {
     // The derived instances' files are re-exported at `derived::` (`pub use file::*`).
     if s.starts_with("gen/derived/") {
         return Some("derived".into());
-    }
-    if s == "gen/constants.rs" {
-        return Some("gen_constants".into());
     }
     let s = s.strip_suffix(".rs")?;
     let s = s.strip_suffix("/mod").unwrap_or(s);
@@ -1143,7 +1141,7 @@ pub(crate) fn render_text(c: &CrateSource) -> String {
     for f in c.exports() {
         if f.rust.starts_with("derived::") {
             derived.push_str(&entry_line(f));
-        } else if f.rust.starts_with("gen_constants::") {
+        } else if f.rust.contains("lean_consts::") {
             constants.push_str(&entry_line(f));
         } else {
             s.push_str(&entry_line(f));
@@ -2484,13 +2482,14 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 016 FR70: a compact generated constant (`lean_obj::lean_const!`, lean-obj's exported
-    /// macro) is scanned from its expansion: the function it defines, with its attributes.
+    /// spec 016 FR70: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
+    /// module's `lean_consts` is scanned from its expansion: the function it defines, with its
+    /// attributes.
     #[test]
     fn compact_constants_are_functions_of_their_crate() {
         let root = std::env::temp_dir().join(format!("lean-scan-cst-{}", std::process::id()));
         let obj = root.join("crates/lean-obj/src");
-        let src = root.join("crates/c/src/gen");
+        let src = root.join("crates/c/src");
         std::fs::create_dir_all(&obj).unwrap();
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(
@@ -2498,21 +2497,18 @@ mod tests {
             include_str!("../../crates/lean-obj/src/cst.rs"),
         )
         .unwrap();
+        std::fs::write(src.join("lib.rs"), "pub mod m;\n").unwrap();
         std::fs::write(
-            root.join("crates/c/src/lib.rs"),
-            "#[path = \"gen/constants.rs\"]\npub mod gen_constants;\n",
-        )
-        .unwrap();
-        std::fs::write(
-            src.join("constants.rs"),
-            "use lean_obj::cst::boxed;\nlean_obj::lean_const! { pub c_l_m_x \"M.x\" = { boxed(0) } }\nlean_obj::lean_const! {\n/// doc\n#[lean_obj::lean_export(\"M.y\")]\npub c_l_m_y = { let x_1 = boxed(1); x_1 } }\n",
+            src.join("m.rs"),
+            "pub mod lean_consts {\n    use lean_obj::cst::boxed;\n    lean_obj::lean_const! { pub c_l_m_x \"M.x\" = { boxed(0) } }\n    lean_obj::lean_const! {\n    /// doc\n    #[lean_obj::lean_export(\"M.y\")]\n    pub(crate) c_l_m_y = { let x_1 = boxed(1); x_1 } }\n}\n",
         )
         .unwrap();
         let c = scan(&root.join("crates/c")).unwrap();
         let fns: Vec<&str> = c.fns.iter().map(|f| f.rust.as_str()).collect();
-        assert_eq!(fns, ["gen_constants::c_l_m_x", "gen_constants::c_l_m_y"]);
+        assert_eq!(fns, ["m::lean_consts::c_l_m_x", "m::lean_consts::c_l_m_y"]);
         let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
         assert_eq!(leans, ["M.y"]);
+        assert!(c.fns.iter().all(|f| f.generated()));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

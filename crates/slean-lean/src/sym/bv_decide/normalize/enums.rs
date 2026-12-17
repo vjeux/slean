@@ -1497,3 +1497,19 @@ pub fn entry_get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Na
 pub fn entry_enums_run(m: &mut PreM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(enums_run(m)? as usize))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5___boxed" / 12;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
+        let v1159_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0());
+        let v1158_x_1 = s("enums");
+        let v1159_x_2 = f_l_lean_name_mkstr1(v1158_x_1.clone());
+        ctor(0, [v1159_x_2.clone(), v1159_x_1.clone()], 0).finish()
+    } }
+}

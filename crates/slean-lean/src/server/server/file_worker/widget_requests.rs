@@ -1152,3 +1152,46 @@ pub fn inst_rpc_encodable_highlighted_subexpr_info() -> lean_obj::Obj {
     });
     lean_obj::Obj::new_ctor(0, [enc.into_obj(), dec.into_obj()], 0).finish()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableGetGoToLocationParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablegetgotolocationparams_enc_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableGetGoToLocationParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1564534894____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablehighlightedmsgembed_dec_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablehighlightedmsgembed_enc_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2377472685____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodablehighlightmatchesparams_dec_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableHighlightMatchesParams_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablehighlightmatchesparams_enc_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableHighlightMatchesParams_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_4177755762____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinfopopup_dec_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInfoPopup_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinfopopup_enc_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInfoPopup_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_2734021171____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgToInteractive_dec_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgToInteractive_enc_00___x40_Lean_Server_FileWorker_WidgetRequests_1923616455____hygCtx___hyg_1_" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablegetgotolocationparams "Lean.Widget.instRpcEncodableGetGoToLocationParams" = {
+        let v1821_x_1 = obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_dec_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
+        let v1821_x_2 = obj(p_l_lean_widget_instrpcencodablegetgotolocationparams_enc_00_x40_lean_server_fileworker_widgetrequests_1564534894_hygctx_hyg_1_boxed_0());
+        ctor(0, [v1821_x_2.clone(), v1821_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablehighlightedmsgembed "Lean.Widget.instRpcEncodableHighlightedMsgEmbed" = {
+        let v1827_x_1 = obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_dec_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_boxed_0());
+        let v1827_x_2 = obj(p_l_lean_widget_instrpcencodablehighlightedmsgembed_enc_00_x40_lean_server_fileworker_widgetrequests_2377472685_hygctx_hyg_1_0());
+        ctor(0, [v1827_x_2.clone(), v1827_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablehighlightmatchesparams "Lean.Widget.instRpcEncodableHighlightMatchesParams" = {
+        let v1830_x_1 = obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_dec_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_boxed_0());
+        let v1830_x_2 = obj(p_l_lean_widget_instrpcencodablehighlightmatchesparams_enc_00_x40_lean_server_fileworker_widgetrequests_4177755762_hygctx_hyg_1_0());
+        ctor(0, [v1830_x_2.clone(), v1830_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinfopopup "Lean.Widget.instRpcEncodableInfoPopup" = {
+        let v1833_x_1 = obj(p_l_lean_widget_instrpcencodableinfopopup_dec_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_boxed_0());
+        let v1833_x_2 = obj(p_l_lean_widget_instrpcencodableinfopopup_enc_00_x40_lean_server_fileworker_widgetrequests_2734021171_hygctx_hyg_1_0());
+        ctor(0, [v1833_x_2.clone(), v1833_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablemsgtointeractive "Lean.Widget.instRpcEncodableMsgToInteractive" = {
+        let v1851_x_1 = obj(p_l_lean_widget_instrpcencodablemsgtointeractive_dec_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_boxed_0());
+        let v1851_x_2 = obj(p_l_lean_widget_instrpcencodablemsgtointeractive_enc_00_x40_lean_server_fileworker_widgetrequests_1923616455_hygctx_hyg_1_0());
+        ctor(0, [v1851_x_2.clone(), v1851_x_1.clone()], 0).finish()
+    } }
+}

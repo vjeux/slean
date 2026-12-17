@@ -290,3 +290,62 @@ lean_obj::import! {
     pap fn int_to_bit_vec_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 6;
     pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+        pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode_evalTerm___boxed" / 8;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_10_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._closed_10._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = {
+        s("BVDecide")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_1_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._closed_1._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = {
+        s("Tactic")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_6_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._closed_6._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2" = {
+        s("Lean")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig" = {
+        let v2140_x_1 = boxed(0);
+        let v2144_x_1 = s("BVDecideConfig");
+        let v2144_x_2 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_10_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let v2144_x_3 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_1_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let v2144_x_4 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_closed_0();
+        let v2144_x_5 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_6_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let v2140_x_2 = f_l_lean_name_mkstr5(v2144_x_5.clone(), v2144_x_4.clone(), v2144_x_3.clone(), v2144_x_2.clone(), v2144_x_1.clone());
+        let v2141_x_1 = f_l_lean_expr_const_override(v2140_x_2.clone(), v2140_x_1.clone());
+        let v2142_x_1 = ctor(1, [v2141_x_1.clone()], 0).finish();
+        let v2142_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig_evalexpr_boxed_0());
+        ctor(0, [v2142_x_2.clone(), v2142_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode" = {
+        let v2146_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
+        let v2147_x_1 = ctor(1, [v2146_x_1.clone()], 0).finish();
+        let v2147_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode_evalexpr_boxed_0());
+        ctor(0, [v2147_x_2.clone(), v2147_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode" = {
+        let v2149_x_1 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1();
+        let v2149_x_2 = obj(p_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_boxed_0());
+        ctor(0, [v2149_x_2.clone(), v2149_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_closed_1 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode._closed_1" = {
+        let x_1 = boxed(0);
+        let v2151_x_1 = s("SolverMode");
+        let v2151_x_2 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_10_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let v2151_x_3 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_1_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let v2151_x_4 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_closed_0();
+        let v2151_x_5 = c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_initfn_closed_6_00_x40_lean_meta_tactic_bvdecide_attr_921759773_hygctx_hyg_2();
+        let x_2 = f_l_lean_name_mkstr5(v2151_x_5.clone(), v2151_x_4.clone(), v2151_x_3.clone(), v2151_x_2.clone(), v2151_x_1.clone());
+        f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode_evalterm_closed_0 "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm._closed_0" = {
+        s("Elab")
+    } }
+}

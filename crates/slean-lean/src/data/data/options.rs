@@ -967,3 +967,166 @@ pub fn init_fn_option_decls_ref() -> Result<Obj, lean_types::init::system::io_er
         .as_obj()
         .clone())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_formatkvmap_0() -> lean_obj::closure::Closure = "l_Lean_formatKVMap" / 1;
+        pap fn p_l_lean_insttoformatdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatDataValue___lam__0" / 1;
+        pap fn p_l_lean_insttoformatprodnamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatProdNameDataValue___lam__0" / 1;
+        pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedoptiondecls "Lean.instInhabitedOptionDecls" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_insttoformatdatavalue "Lean.instToFormatDataValue" = { obj(p_l_lean_insttoformatdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insttoformatkvmap "Lean.instToFormatKVMap" = { obj(p_l_lean_formatkvmap_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insttoformatprodnamedatavalue "Lean.instToFormatProdNameDataValue" = { obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_option_register_auto_1 "Lean.Option.register._auto_1" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { pub c_l_lean_option_registerbuiltinoption "Lean.Option.registerBuiltinOption" = {
+        let v1257_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
+        let v1256_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
+        let v1253_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
+        let v1250_x_1 = c_l_lean_option_registerbuiltinoption_closed_24();
+        let v1248_x_1 = c_l_lean_option_registerbuiltinoption_closed_21();
+        let v1243_x_1 = s("register_builtin_option");
+        let v1244_x_1 = ctor(5, [v1243_x_1.clone()], 0).finish();
+        let v1238_x_1 = s("visibility");
+        let v1239_x_1 = f_l_lean_name_mkstr1(v1238_x_1.clone());
+        let v1240_x_1 = ctor(0, [v1239_x_1.clone()], 0).finish();
+        let v1240_x_2 = c_l_lean_option_registerbuiltinoption_closed_6();
+        let v1241_x_1 = ctor(1, [v1240_x_2.clone(), v1240_x_1.clone()], 0).finish();
+        let v1261_x_1 = s("docComment");
+        let v1262_x_1 = f_l_lean_name_mkstr1(v1261_x_1.clone());
+        let v1236_x_1 = ctor(0, [v1262_x_1.clone()], 0).finish();
+        let v1236_x_2 = c_l_lean_option_registerbuiltinoption_closed_6();
+        let v1241_x_2 = ctor(1, [v1236_x_2.clone(), v1236_x_1.clone()], 0).finish();
+        let v1241_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1244_x_2 = ctor(2, [v1241_x_3.clone(), v1241_x_2.clone(), v1241_x_1.clone()], 0).finish();
+        let v1244_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1248_x_2 = ctor(2, [v1244_x_3.clone(), v1244_x_2.clone(), v1244_x_1.clone()], 0).finish();
+        let v1248_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1250_x_2 = ctor(2, [v1248_x_3.clone(), v1248_x_2.clone(), v1248_x_1.clone()], 0).finish();
+        let v1250_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1253_x_2 = ctor(2, [v1250_x_3.clone(), v1250_x_2.clone(), v1250_x_1.clone()], 0).finish();
+        let v1253_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1256_x_2 = ctor(2, [v1253_x_3.clone(), v1253_x_2.clone(), v1253_x_1.clone()], 0).finish();
+        let v1256_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1257_x_2 = ctor(2, [v1256_x_3.clone(), v1256_x_2.clone(), v1256_x_1.clone()], 0).finish();
+        let v1257_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1258_x_1 = ctor(2, [v1257_x_3.clone(), v1257_x_2.clone(), v1257_x_1.clone()], 0).finish();
+        let v1258_x_2 = nat(1022);
+        let v1246_x_1 = s("registerBuiltinOption");
+        let v1246_x_2 = c_l_lean_option_registerbuiltinoption_closed_0();
+        let v1246_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let v1258_x_3 = f_l_lean_name_mkstr3(v1246_x_3.clone(), v1246_x_2.clone(), v1246_x_1.clone());
+        ctor(3, [v1258_x_3.clone(), v1258_x_2.clone(), v1258_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_0 "Lean.Option.registerBuiltinOption._closed_0" = { s("Option") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_21 "Lean.Option.registerBuiltinOption._closed_21" = {
+        let v1247_x_1 = s("ident");
+        let x_1 = f_l_lean_name_mkstr1(v1247_x_1.clone());
+        ctor(0, [x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_24 "Lean.Option.registerBuiltinOption._closed_24" = { let x_1 = s(" : "); ctor(5, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_28 "Lean.Option.registerBuiltinOption._closed_28" = {
+        let x_1 = nat(0);
+        let v1252_x_1 = s("term");
+        let x_2 = f_l_lean_name_mkstr1(v1252_x_1.clone());
+        ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_31 "Lean.Option.registerBuiltinOption._closed_31" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_4 "Lean.Option.registerBuiltinOption._closed_4" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_6 "Lean.Option.registerBuiltinOption._closed_6" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_option_registeroption "Lean.Option.registerOption" = {
+        let v1266_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
+        let v1265_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
+        let v1275_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
+        let v1274_x_1 = c_l_lean_option_registerbuiltinoption_closed_24();
+        let v1273_x_1 = c_l_lean_option_registerbuiltinoption_closed_21();
+        let v1271_x_1 = s("register_option");
+        let v1272_x_1 = ctor(5, [v1271_x_1.clone()], 0).finish();
+        let v1268_x_1 = s("declModifiers");
+        let v1269_x_1 = f_l_lean_name_mkstr1(v1268_x_1.clone());
+        let v1272_x_2 = ctor(0, [v1269_x_1.clone()], 0).finish();
+        let v1272_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1273_x_2 = ctor(2, [v1272_x_3.clone(), v1272_x_2.clone(), v1272_x_1.clone()], 0).finish();
+        let v1273_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1274_x_2 = ctor(2, [v1273_x_3.clone(), v1273_x_2.clone(), v1273_x_1.clone()], 0).finish();
+        let v1274_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1275_x_2 = ctor(2, [v1274_x_3.clone(), v1274_x_2.clone(), v1274_x_1.clone()], 0).finish();
+        let v1275_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1265_x_2 = ctor(2, [v1275_x_3.clone(), v1275_x_2.clone(), v1275_x_1.clone()], 0).finish();
+        let v1265_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1266_x_2 = ctor(2, [v1265_x_3.clone(), v1265_x_2.clone(), v1265_x_1.clone()], 0).finish();
+        let v1266_x_3 = c_l_lean_option_registerbuiltinoption_closed_4();
+        let v1267_x_1 = ctor(2, [v1266_x_3.clone(), v1266_x_2.clone(), v1266_x_1.clone()], 0).finish();
+        let v1267_x_2 = nat(1022);
+        let v1264_x_1 = s("registerOption");
+        let v1264_x_2 = c_l_lean_option_registerbuiltinoption_closed_0();
+        let v1264_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let v1267_x_3 = f_l_lean_name_mkstr3(v1264_x_3.clone(), v1264_x_2.clone(), v1264_x_1.clone());
+        ctor(3, [v1267_x_3.clone(), v1267_x_2.clone(), v1267_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_optiondecl_declname_autoparam "Lean.OptionDecl.declName._autoParam" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_0 "Lean.OptionDecl.declName._autoParam._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_1 "Lean.OptionDecl.declName._autoParam._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_10 "Lean.OptionDecl.declName._autoParam._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_2 "Lean.OptionDecl.declName._autoParam._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_28 "Lean.OptionDecl.declName._autoParam._closed_28" = {
+        let v1283_x_1 = s("decl_name%");
+        let v1284_x_1 = f_l_lean_mkatom(v1283_x_1.clone());
+        let v1284_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        let v1285_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1284_x_2.clone()).push(v1284_x_1.clone()));
+        let v1281_x_1 = s("declName");
+        let v1281_x_2 = s("Term");
+        let v1281_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let v1281_x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let v1285_x_2 = f_l_lean_name_mkstr4(v1281_x_4.clone(), v1281_x_3.clone(), v1281_x_2.clone(), v1281_x_1.clone());
+        let v1285_x_3 = boxed(2);
+        let v1286_x_1 = ctor(1, [v1285_x_3.clone(), v1285_x_2.clone(), v1285_x_1.clone()], 0).finish();
+        let v1277_x_1 = c_l_lean_optiondecl_declname_autoparam_closed_10();
+        let v1278_x_1 = f_l_lean_mkatom(v1277_x_1.clone());
+        let v1278_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        let v1286_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1278_x_2.clone()).push(v1278_x_1.clone()));
+        let v1287_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1286_x_2.clone()).push(v1286_x_1.clone()));
+        let v1276_x_1 = c_l_lean_optiondecl_declname_autoparam_closed_10();
+        let v1276_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let v1276_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let v1276_x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let v1287_x_2 = f_l_lean_name_mkstr4(v1276_x_4.clone(), v1276_x_3.clone(), v1276_x_2.clone(), v1276_x_1.clone());
+        let v1287_x_3 = boxed(2);
+        let v1288_x_1 = ctor(1, [v1287_x_3.clone(), v1287_x_2.clone(), v1287_x_1.clone()], 0).finish();
+        let v1288_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        let v1289_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1288_x_2.clone()).push(v1288_x_1.clone()));
+        let v1298_x_1 = s("null");
+        let v1289_x_2 = f_l_lean_name_mkstr1(v1298_x_1.clone());
+        let v1289_x_3 = boxed(2);
+        let v1290_x_1 = ctor(1, [v1289_x_3.clone(), v1289_x_2.clone(), v1289_x_1.clone()], 0).finish();
+        let v1290_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        let v1291_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1290_x_2.clone()).push(v1290_x_1.clone()));
+        let v1296_x_1 = s("tacticSeq1Indented");
+        let v1296_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let v1296_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let v1296_x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let v1291_x_2 = f_l_lean_name_mkstr4(v1296_x_4.clone(), v1296_x_3.clone(), v1296_x_2.clone(), v1296_x_1.clone());
+        let v1291_x_3 = boxed(2);
+        let v1292_x_1 = ctor(1, [v1291_x_3.clone(), v1291_x_2.clone(), v1291_x_1.clone()], 0).finish();
+        let v1292_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1292_x_2.clone()).push(v1292_x_1.clone()));
+        let v1294_x_1 = s("tacticSeq");
+        let v1294_x_2 = c_l_lean_optiondecl_declname_autoparam_closed_2();
+        let v1294_x_3 = c_l_lean_optiondecl_declname_autoparam_closed_1();
+        let v1294_x_4 = c_l_lean_optiondecl_declname_autoparam_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v1294_x_4.clone(), v1294_x_3.clone(), v1294_x_2.clone(), v1294_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_5 "Lean.OptionDecl.declName._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
+}

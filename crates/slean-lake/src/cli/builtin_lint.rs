@@ -1383,3 +1383,11 @@ pub fn run_package_code_quality_checks_port(
 ) -> Result<Obj, IoError> {
     run_package_code_quality_checks(sp.into_obj(), env.into_obj(), m)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_builtinlint_run_boxed_const_1 "Lake.BuiltinLint.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_builtinlint_run_boxed_const_2 "Lake.BuiltinLint.run._boxed_const_2" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+}

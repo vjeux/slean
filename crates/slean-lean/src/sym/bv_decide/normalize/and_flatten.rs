@@ -139,3 +139,19 @@ pub fn and_flattening_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 pub fn entry_and_flattening_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(and_flattening_run(m)? as usize))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_andFlatteningPass___lam__0___boxed" / 12;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass "Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass" = {
+        let v1146_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_andflatteningpass_lam_0_boxed_0());
+        let v1145_x_1 = s("andFlattening");
+        let v1146_x_2 = f_l_lean_name_mkstr1(v1145_x_1.clone());
+        ctor(0, [v1146_x_2.clone(), v1146_x_1.clone()], 0).finish()
+    } }
+}

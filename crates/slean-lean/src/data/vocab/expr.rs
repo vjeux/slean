@@ -1277,3 +1277,27 @@ pub fn get_arg_bang_prime(e: &Expr, i: &Nat, n: &Nat) -> Expr {
     };
     get_rev_arg_bang_prime(e, Nat::from_u64(r))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_binderinfo_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_BinderInfo_hash___boxed" / 1;
+        pap fn p_l_lean_expr_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Expr_hash___boxed" / 1;
+        pap fn p_l_lean_instcoeexprexprstructeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeExprExprStructEq___lam__0___boxed" / 1;
+        pap fn p_l_lean_instreprdata_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instReprData__1___lam__0___boxed" / 2;
+        pap fn p_l_lean_literal_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Literal_hash___boxed" / 1;
+        pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_expr_insthashable "Lean.Expr.instHashable" = { obj(p_l_lean_expr_hash_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoeexprexprstructeq "Lean.instCoeExprExprStructEq" = { obj(p_l_lean_instcoeexprexprstructeq_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insthashablebinderinfo "Lean.instHashableBinderInfo" = { obj(p_l_lean_binderinfo_hash_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insthashableliteral "Lean.instHashableLiteral" = { obj(p_l_lean_literal_hash_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instltliteral "Lean.instLTLiteral" = { boxed(0) } }
+    lean_obj::lean_const! { pub c_l_lean_instreprdata_1 "Lean.instReprData_1" = { obj(p_l_lean_instreprdata_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instreprfvarid "Lean.instReprFVarId" = { c_l_lean_instreprfvarid_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instreprfvarid_closed_0 "Lean.instReprFVarId._closed_0" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instreprmvarid "Lean.instReprMVarId" = { c_l_lean_instreprfvarid_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lean_mdata_empty "Lean.MData.empty" = { boxed(0) } }
+}

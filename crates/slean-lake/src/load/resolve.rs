@@ -1376,3 +1376,12 @@ pub fn guard_by_size_impl(
 ) -> Obj {
     lean_obj::closure::Closure::cast_ref(pure.as_obj()).apply2(Obj::boxed(0), Obj::boxed(0))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `_private.Lake.Load.Resolve.0.Lake.restartCode`
+    pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
+        4u32
+    }
+}

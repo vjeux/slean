@@ -483,7 +483,7 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
     };
     // v4.36 ports the constant (generated); other versions read the compiled original's.
     let javascript_hash =
-        Module::cast_ref(&crate::gen_constants::c_l_lean_errordescriptionwidget())
+        Module::cast_ref(&crate::env::log::lean_consts::c_l_lean_errordescriptionwidget())
             .javascript_hash();
     let code = slean_init::core_data::init::data::to_string::name::name_to_string(error_name, true);
     let mut url = String::from(
@@ -547,4 +547,15 @@ pub fn inst_monad_log_of_monad_lift(
 pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj) -> Obj {
     let x = lean_obj::closure::Closure::cast_ref(&log_message).apply1(msg);
     lean_obj::closure::Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, s};
+    lean_obj::lean_const! { pub c_l_lean_errordescriptionwidget "Lean.errorDescriptionWidget" = {
+        let v625_x_1 = 14043757810349425459u64;
+        let v625_x_2 = s("\nimport { createElement } from 'react';\n\nexport default function ({ code, explanationUrl }) {\n  const sansText = { fontFamily: 'var(--vscode-font-family)' }\n\n  const codeSpan = createElement('span', {}, [\n    createElement('span', { style: sansText }, 'Error code: '), code])\n  const brSpan = createElement('span', {}, '\\n')\n  const linkSpan = createElement('span', { style: sansText },\n    createElement('a', { href: explanationUrl, target: '_blank', rel: 'noreferrer noopener' },\n      'View explanation'))\n\n  const all = createElement('div', { style: { marginTop: '1em' } }, [codeSpan, brSpan, linkSpan])\n  return all\n}");
+        ctor(0, [v625_x_2.clone()], 8).u64(0, v625_x_1).finish()
+    } }
 }

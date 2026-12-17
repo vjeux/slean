@@ -67,3 +67,16 @@ pub fn inst_to_string_config_lang() -> Obj {
 pub fn inst_repr_config_lang() -> Obj {
     repr_config_lang_pap().into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.ConfigLang.default`
+    pub fn c_l_lake_configlang_default() -> u8 {
+        1u8
+    }
+    /// `Lake.instInhabitedConfigLang`
+    pub fn c_l_lake_instinhabitedconfiglang() -> u8 {
+        1u8
+    }
+}

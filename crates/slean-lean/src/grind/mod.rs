@@ -111,6 +111,7 @@ pub mod propagate_inj;
 pub mod propagator_attr;
 pub mod prove_eq;
 pub mod refl_cmp;
+pub mod register_command;
 pub mod simp;
 pub mod simp_util;
 pub mod solver_actions;

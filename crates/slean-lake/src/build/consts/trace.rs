@@ -260,3 +260,16 @@ lean_obj::import! {
     pap fn mtime_max_lam_0_pap() -> Closure = "l_Lake_MTime_instMax___lam__0___boxed" / 2;
     pap fn text_file_path_lam_0_pap() -> Closure = "l_Lake_instCoeTextFilePathFilePath___lam__0___boxed" / 1;
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.Hash.instNilTrace`
+    pub fn c_l_lake_hash_instniltrace() -> u64 {
+        1723u64
+    }
+    /// `Lake.Hash.nil`
+    pub fn c_l_lake_hash_nil() -> u64 {
+        1723u64
+    }
+}

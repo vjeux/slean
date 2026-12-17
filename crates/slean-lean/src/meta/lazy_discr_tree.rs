@@ -2328,3 +2328,13 @@ pub mod exports {
         Value::from_obj(t.into_obj())
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_meta_lazydiscrtree_key_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_Key_hash___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
+}

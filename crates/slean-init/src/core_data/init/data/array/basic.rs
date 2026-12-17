@@ -455,3 +455,65 @@ pub fn array_inst_beq(
 ) -> lean_types::init::prelude::BEq<LArray<Obj>> {
     lean_types::init::prelude::BEq::from_obj(p_inst_beq_lam_boxed().apply1(beq.into_obj()))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_array_instfunctor_lam_1_0() -> lean_obj::closure::Closure = "l_Array_instFunctor___lam__1" / 4;
+        pap fn p_l_array_map_0() -> lean_obj::closure::Closure = "l_Array_map" / 4;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.back._auto_1")] pub c_l_array_back_auto_1 "Array.back._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.eraseIdx._auto_1")] pub c_l_array_eraseidx_auto_1 "Array.eraseIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.insertIdx._auto_1")] pub c_l_array_insertidx_auto_1 "Array.insertIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.instFunctor")] pub c_l_array_instfunctor "Array.instFunctor" = {
+        let v3_x_1 = obj(p_l_array_instfunctor_lam_1_0());
+        let v3_x_2 = obj(p_l_array_map_0());
+        ctor(0, [v3_x_2.clone(), v3_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_1")] pub c_l_array_swap_auto_1 "Array.swap._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_0 "Array.swap._auto_1._closed_0" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_17 "Array.swap._auto_1._closed_17" = {
+        let v82_x_1 = s("get_elem_tactic");
+        let v69_x_1 = f_l_lean_mkatom(v82_x_1.clone());
+        let v69_x_2 = c_l_array_swap_auto_1_closed_3();
+        let v70_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v69_x_2.clone()).push(v69_x_1.clone()));
+        let v80_x_1 = s("tacticGet_elem_tactic");
+        let v70_x_2 = f_l_lean_name_mkstr1(v80_x_1.clone());
+        let v70_x_3 = boxed(2);
+        let v71_x_1 = ctor(1, [v70_x_3.clone(), v70_x_2.clone(), v70_x_1.clone()], 0).finish();
+        let v71_x_2 = c_l_array_swap_auto_1_closed_3();
+        let v72_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v71_x_2.clone()).push(v71_x_1.clone()));
+        let v84_x_1 = s("null");
+        let v72_x_2 = f_l_lean_name_mkstr1(v84_x_1.clone());
+        let v72_x_3 = boxed(2);
+        let v73_x_1 = ctor(1, [v72_x_3.clone(), v72_x_2.clone(), v72_x_1.clone()], 0).finish();
+        let v73_x_2 = c_l_array_swap_auto_1_closed_3();
+        let v74_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v73_x_2.clone()).push(v73_x_1.clone()));
+        let v78_x_1 = s("tacticSeq1Indented");
+        let v78_x_2 = c_l_array_swap_auto_1_closed_0();
+        let v78_x_3 = c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1();
+        let v78_x_4 = c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0();
+        let v74_x_2 = f_l_lean_name_mkstr4(v78_x_4.clone(), v78_x_3.clone(), v78_x_2.clone(), v78_x_1.clone());
+        let v74_x_3 = boxed(2);
+        let v75_x_1 = ctor(1, [v74_x_3.clone(), v74_x_2.clone(), v74_x_1.clone()], 0).finish();
+        let v75_x_2 = c_l_array_swap_auto_1_closed_3();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v75_x_2.clone()).push(v75_x_1.clone()));
+        let v76_x_1 = s("tacticSeq");
+        let v76_x_2 = c_l_array_swap_auto_1_closed_0();
+        let v76_x_3 = c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1();
+        let v76_x_4 = c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v76_x_4.clone(), v76_x_3.clone(), v76_x_2.clone(), v76_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_3 "Array.swap._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_3")] pub c_l_array_swap_auto_3 "Array.swap._auto_3" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swapAt._auto_1")] pub c_l_array_swapat_auto_1 "Array.swapAt._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_1" = { s("Parser") } }
+}

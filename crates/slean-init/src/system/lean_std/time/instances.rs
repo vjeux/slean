@@ -595,7 +595,7 @@ pub fn date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
 /// `instInhabitedDateTime._private_1._lam_0`): `PlainDateTime`'s `default`, whatever the unit.
 #[lean_obj::lean_export("Std.Time.instInhabitedDateTime._private_1._lam_0")]
 pub fn inst_inhabited_date_time_private_1_lam_0(_unit: Obj) -> Obj {
-    crate::gen_constants::c_l_std_time_instinhabitedplaindatetime_default()
+    crate::system::lean_std::time::calendar::lean_consts::c_l_std_time_instinhabitedplaindatetime_default()
 }
 
 /// `Duration.toNanoseconds y` as a `Nanosecond.Offset` (a unit value is its `Int`).
@@ -679,4 +679,1031 @@ pub fn inst_to_string_duration_lam_0(s: Obj) -> Obj {
 pub fn inst_repr_duration_1_lam_0(s: Obj, _prec: &Obj) -> Obj {
     let text = LString::from_obj(inst_to_string_duration_lam_0(s));
     Format::text(crate::core_data::init::data::repr::string_quote(text)).into_obj()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_std_time_internal_instinhabitedunitval_default_redarg() -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default___redArg";
+        fn f_lean_int_add(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_int_add";
+        fn f_lean_int_emod(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_int_emod";
+        fn f_lean_int_sub(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_int_sub";
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_int_add_boxed_0() -> lean_obj::closure::Closure = "l_Int_add___boxed" / 2;
+        pap fn p_l_int_ediv_boxed_0() -> lean_obj::closure::Closure = "l_Int_ediv___boxed" / 2;
+        pap fn p_l_int_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int_mul___boxed" / 2;
+        pap fn p_l_int_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int_neg___boxed" / 1;
+        pap fn p_l_int_repr_boxed_0() -> lean_obj::closure::Closure = "l_Int_repr___boxed" / 1;
+        pap fn p_l_int_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int_sub___boxed" / 2;
+        pap fn p_l_std_time_day_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_hour_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_10_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__10___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_11_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__11___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_12_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__12___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_13_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__13___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_14_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__14___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_15_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__15___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__16___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_17_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__17___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_18_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__18___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_19_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__19___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__1___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_20_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__20___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_22_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__22___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_23_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__23___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_24_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__24___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_25_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__25___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_26_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__26___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_28_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__28___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_29_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__29___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_2_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__2___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_30_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__30___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_31_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__31___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__32___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_33_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__33___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_34_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__34___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_35_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__35___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_36_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__36___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_37_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__37___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_38_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__38___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_39_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__39___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_3_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__3___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_40_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__40___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_41_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__41___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_4_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__4___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_5_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__5___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_6_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__6___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_7_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__7___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__8___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_9_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset__9___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthaddoffsetoffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHAddOffsetOffset___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_10_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__10___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_11_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__11___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_12_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__12___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_13_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__13___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_14_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__14___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_15_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__15___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__16___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_17_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__17___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_18_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__18___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_19_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__19___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__1___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_20_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__20___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_22_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__22___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_23_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__23___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_24_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__24___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_25_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__25___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_26_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__26___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_28_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__28___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_29_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__29___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_2_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__2___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_30_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__30___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_31_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__31___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__32___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_33_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__33___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_34_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__34___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_35_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__35___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_36_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__36___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_37_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__37___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_38_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__38___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_39_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__39___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_3_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__3___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_40_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__40___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_41_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__41___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_4_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__4___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_5_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__5___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_6_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__6___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_7_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__7___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__8___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__9___lam__0___boxed" / 2;
+        pap fn p_l_std_time_insthsuboffsetoffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset___lam__0___boxed" / 2;
+        pap fn p_l_std_time_instordhourmarker_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instOrdHourMarker___lam__0___boxed" / 2;
+        pap fn p_l_std_time_millisecond_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_minute_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_month_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_month_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_month_instordquarter_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instOrdQuarter___aux__1___boxed" / 2;
+        pap fn p_l_std_time_month_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_instordspan_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdSpan___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instReprOffset___lam__0___boxed" / 2;
+        pap fn p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_Aligned_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instReprOffset___lam__0___boxed" / 2;
+        pap fn p_l_std_time_week_ofyear_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_OfYear_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_year_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Year_instOrdOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_year_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Year_instReprOffset___lam__0___boxed" / 2;
+        pap fn p_l_std_time_year_insttostringera_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Year_instToStringEra___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes")] pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes" = {
+        let v5468_x_1 = nat(334);
+        let v5469_x_1 = f_lean_nat_to_int(v5468_x_1.clone());
+        let v5477_x_1 = nat(304);
+        let v5469_x_2 = f_lean_nat_to_int(v5477_x_1.clone());
+        let v5476_x_1 = nat(273);
+        let v5469_x_3 = f_lean_nat_to_int(v5476_x_1.clone());
+        let v5475_x_1 = nat(243);
+        let v5469_x_4 = f_lean_nat_to_int(v5475_x_1.clone());
+        let v5474_x_1 = nat(212);
+        let v5469_x_5 = f_lean_nat_to_int(v5474_x_1.clone());
+        let v5473_x_1 = nat(181);
+        let v5469_x_6 = f_lean_nat_to_int(v5473_x_1.clone());
+        let v5472_x_1 = nat(151);
+        let v5469_x_7 = f_lean_nat_to_int(v5472_x_1.clone());
+        let v5471_x_1 = nat(120);
+        let v5469_x_8 = f_lean_nat_to_int(v5471_x_1.clone());
+        let v5470_x_1 = nat(90);
+        let v5469_x_9 = f_lean_nat_to_int(v5470_x_1.clone());
+        let v5467_x_1 = nat(59);
+        let v5469_x_10 = f_lean_nat_to_int(v5467_x_1.clone());
+        let v5469_x_11 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_2();
+        let v5466_x_1 = nat(0);
+        let v5469_x_12 = f_lean_nat_to_int(v5466_x_1.clone());
+        let _x_13 = nat(12);
+        let v5469_x_14 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v5469_x_15 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_14.clone()).push(v5469_x_12.clone()));
+        let v5469_x_16 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_15.clone()).push(v5469_x_11.clone()));
+        let v5469_x_17 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_16.clone()).push(v5469_x_10.clone()));
+        let v5469_x_18 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_17.clone()).push(v5469_x_9.clone()));
+        let v5469_x_19 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_18.clone()).push(v5469_x_8.clone()));
+        let v5469_x_20 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_19.clone()).push(v5469_x_7.clone()));
+        let v5469_x_21 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_20.clone()).push(v5469_x_6.clone()));
+        let v5469_x_22 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_21.clone()).push(v5469_x_5.clone()));
+        let v5469_x_23 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_22.clone()).push(v5469_x_4.clone()));
+        let v5469_x_24 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_23.clone()).push(v5469_x_3.clone()));
+        let v5469_x_25 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_24.clone()).push(v5469_x_2.clone()));
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_25.clone()).push(v5469_x_1.clone()))
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap")] pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap" = {
+        let v5489_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5488_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5487_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5486_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5485_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5485_x_2 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_0();
+        let v5486_x_2 = f_lean_int_sub(&v5485_x_2, &v5485_x_1);
+        let v5487_x_2 = f_lean_int_emod(&v5486_x_2, &v5486_x_1);
+        let v5488_x_2 = f_lean_int_add(&v5487_x_2, &v5487_x_1);
+        let v5489_x_2 = f_lean_int_emod(&v5488_x_2, &v5488_x_1);
+        let v5490_x_1 = f_lean_int_add(&v5489_x_2, &v5489_x_1);
+        let v5484_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5483_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5482_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5481_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5480_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5479_x_1 = nat(28);
+        let v5480_x_2 = f_lean_nat_to_int(v5479_x_1.clone());
+        let v5481_x_2 = f_lean_int_sub(&v5480_x_2, &v5480_x_1);
+        let v5482_x_2 = f_lean_int_emod(&v5481_x_2, &v5481_x_1);
+        let v5483_x_2 = f_lean_int_add(&v5482_x_2, &v5482_x_1);
+        let v5484_x_2 = f_lean_int_emod(&v5483_x_2, &v5483_x_1);
+        let v5490_x_2 = f_lean_int_add(&v5484_x_2, &v5484_x_1);
+        let v5496_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5495_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5494_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5493_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
+        let v5492_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5492_x_2 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_2();
+        let v5493_x_2 = f_lean_int_sub(&v5492_x_2, &v5492_x_1);
+        let v5494_x_2 = f_lean_int_emod(&v5493_x_2, &v5493_x_1);
+        let v5495_x_2 = f_lean_int_add(&v5494_x_2, &v5494_x_1);
+        let v5496_x_2 = f_lean_int_emod(&v5495_x_2, &v5495_x_1);
+        let v5490_x_3 = f_lean_int_add(&v5496_x_2, &v5496_x_1);
+        let _x_4 = nat(12);
+        let v5490_x_5 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v5490_x_6 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_5.clone()).push(v5490_x_3.clone()));
+        let v5490_x_7 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_6.clone()).push(v5490_x_2.clone()));
+        let v5490_x_8 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_7.clone()).push(v5490_x_3.clone()));
+        let v5490_x_9 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_8.clone()).push(v5490_x_1.clone()));
+        let v5490_x_10 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_9.clone()).push(v5490_x_3.clone()));
+        let v5490_x_11 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_10.clone()).push(v5490_x_1.clone()));
+        let v5490_x_12 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_11.clone()).push(v5490_x_3.clone()));
+        let v5490_x_13 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_12.clone()).push(v5490_x_3.clone()));
+        let v5490_x_14 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_13.clone()).push(v5490_x_1.clone()));
+        let v5490_x_15 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_14.clone()).push(v5490_x_3.clone()));
+        let v5490_x_16 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_15.clone()).push(v5490_x_1.clone()));
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5490_x_16.clone()).push(v5490_x_3.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_0 "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap._closed_0" = {
+        let x_1 = nat(30);
+        f_lean_nat_to_int(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_2 "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap._closed_2" = {
+        let x_1 = nat(31);
+        f_lean_nat_to_int(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4 "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap._closed_4" = {
+        let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5491_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5478_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_0();
+        let v5478_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v5491_x_2 = f_lean_int_add(&v5478_x_2, &v5478_x_1);
+        let x_2 = f_lean_int_sub(&v5491_x_2, &v5491_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instAddOffset")] pub c_l_std_time_day_instaddoffset "Std.Time.Day.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset")] pub c_l_std_time_day_instinhabitedoffset "Std.Time.Day.instInhabitedOffset" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset._aux_1")] pub c_l_std_time_day_instinhabitedoffset_aux_1 "Std.Time.Day.instInhabitedOffset._aux_1" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_instinhabitedoffset_aux_1_closed_0 "Std.Time.Day.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOrdinal")] pub c_l_std_time_day_instinhabitedordinal "Std.Time.Day.instInhabitedOrdinal" = {
+        let v7127_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v7126_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v7125_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v7124_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v7123_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v7124_x_2 = f_lean_int_sub(&v7123_x_1, &v7123_x_1);
+        let v7125_x_2 = f_lean_int_emod(&v7124_x_2, &v7124_x_1);
+        let v7126_x_2 = f_lean_int_add(&v7125_x_2, &v7125_x_1);
+        let v7127_x_2 = f_lean_int_emod(&v7126_x_2, &v7126_x_1);
+        f_lean_int_add(&v7127_x_2, &v7127_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLEOffset")] pub c_l_std_time_day_instleoffset "Std.Time.Day.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLEOrdinal")] pub c_l_std_time_day_instleordinal "Std.Time.Day.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLTOffset")] pub c_l_std_time_day_instltoffset "Std.Time.Day.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLTOrdinal")] pub c_l_std_time_day_instltordinal "Std.Time.Day.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instNegOffset")] pub c_l_std_time_day_instnegoffset "Std.Time.Day.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_instofnatordinal_aux_1_closed_0 "Std.Time.Day.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_instofnatordinal_aux_1_closed_4 "Std.Time.Day.instOfNatOrdinal._aux_1._closed_4" = {
+        let x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v7131_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v7129_x_1 = nat(30);
+        let v7130_x_1 = f_lean_nat_to_int(v7129_x_1.clone());
+        let v7130_x_2 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v7131_x_2 = f_lean_int_add(&v7130_x_2, &v7130_x_1);
+        let x_2 = f_lean_int_sub(&v7131_x_2, &v7131_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instOrdOffset")] pub c_l_std_time_day_instordoffset "Std.Time.Day.instOrdOffset" = { obj(p_l_std_time_day_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instOrdOrdinal")] pub c_l_std_time_day_instordordinal "Std.Time.Day.instOrdOrdinal" = { obj(p_l_std_time_day_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instReprOffset")] pub c_l_std_time_day_instreproffset "Std.Time.Day.instReprOffset" = { c_l_std_time_day_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instReprOrdinal")] pub c_l_std_time_day_instreprordinal "Std.Time.Day.instReprOrdinal" = { c_l_std_time_day_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_instreprordinal_closed_0 "Std.Time.Day.instReprOrdinal._closed_0" = { obj(p_l_std_time_day_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instSubOffset")] pub c_l_std_time_day_instsuboffset "Std.Time.Day.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instToStringOffset")] pub c_l_std_time_day_insttostringoffset "Std.Time.Day.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.Ordinal.ofNat._auto_1")] pub c_l_std_time_day_ordinal_ofnat_auto_1 "Std.Time.Day.Ordinal.ofNat._auto_1" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.Ordinal.OfYear.ofNat._auto_3")] pub c_l_std_time_day_ordinal_ofyear_ofnat_auto_3 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_10" = { s("decide") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_26" = {
+        let v7141_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v7141_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9();
+        let v7141_x_3 = boxed(2);
+        let v7142_x_1 = ctor(1, [v7141_x_3.clone(), v7141_x_2.clone(), v7141_x_1.clone()], 0).finish();
+        let v7142_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v7143_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7142_x_2.clone()).push(v7142_x_1.clone()));
+        let v7140_x_1 = s("optConfig");
+        let v7140_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v7140_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v7140_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v7143_x_2 = f_l_lean_name_mkstr4(v7140_x_4.clone(), v7140_x_3.clone(), v7140_x_2.clone(), v7140_x_1.clone());
+        let v7143_x_3 = boxed(2);
+        let v7144_x_1 = ctor(1, [v7143_x_3.clone(), v7143_x_2.clone(), v7143_x_1.clone()], 0).finish();
+        let v7137_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
+        let v7138_x_1 = f_l_lean_mkatom(v7137_x_1.clone());
+        let v7138_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v7144_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7138_x_2.clone()).push(v7138_x_1.clone()));
+        let v7145_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7144_x_2.clone()).push(v7144_x_1.clone()));
+        let v7136_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
+        let v7136_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v7136_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v7136_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v7145_x_2 = f_l_lean_name_mkstr4(v7136_x_4.clone(), v7136_x_3.clone(), v7136_x_2.clone(), v7136_x_1.clone());
+        let v7145_x_3 = boxed(2);
+        let v7146_x_1 = ctor(1, [v7145_x_3.clone(), v7145_x_2.clone(), v7145_x_1.clone()], 0).finish();
+        let v7146_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v7147_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7146_x_2.clone()).push(v7146_x_1.clone()));
+        let v7147_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9();
+        let v7147_x_3 = boxed(2);
+        let v7148_x_1 = ctor(1, [v7147_x_3.clone(), v7147_x_2.clone(), v7147_x_1.clone()], 0).finish();
+        let v7148_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v7149_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7148_x_2.clone()).push(v7148_x_1.clone()));
+        let v7154_x_1 = s("tacticSeq1Indented");
+        let v7154_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v7154_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v7154_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v7149_x_2 = f_l_lean_name_mkstr4(v7154_x_4.clone(), v7154_x_3.clone(), v7154_x_2.clone(), v7154_x_1.clone());
+        let v7149_x_3 = boxed(2);
+        let v7150_x_1 = ctor(1, [v7149_x_3.clone(), v7149_x_2.clone(), v7149_x_1.clone()], 0).finish();
+        let v7150_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7150_x_2.clone()).push(v7150_x_1.clone()));
+        let v7152_x_1 = s("tacticSeq");
+        let v7152_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v7152_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v7152_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v7152_x_4.clone(), v7152_x_3.clone(), v7152_x_2.clone(), v7152_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instAddOffset")] pub c_l_std_time_hour_instaddoffset "Std.Time.Hour.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset")] pub c_l_std_time_hour_instinhabitedoffset "Std.Time.Hour.instInhabitedOffset" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset._aux_1")] pub c_l_std_time_hour_instinhabitedoffset_aux_1 "Std.Time.Hour.instInhabitedOffset._aux_1" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0 "Std.Time.Hour.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOrdinal")] pub c_l_std_time_hour_instinhabitedordinal "Std.Time.Hour.instInhabitedOrdinal" = {
+        let v7421_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v7420_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v7419_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v7418_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v7417_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v7418_x_2 = f_lean_int_sub(&v7417_x_1, &v7417_x_1);
+        let v7419_x_2 = f_lean_int_emod(&v7418_x_2, &v7418_x_1);
+        let v7420_x_2 = f_lean_int_add(&v7419_x_2, &v7419_x_1);
+        let v7421_x_2 = f_lean_int_emod(&v7420_x_2, &v7420_x_1);
+        f_lean_int_add(&v7421_x_2, &v7421_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLEOffset")] pub c_l_std_time_hour_instleoffset "Std.Time.Hour.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLEOrdinal")] pub c_l_std_time_hour_instleordinal "Std.Time.Hour.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLTOffset")] pub c_l_std_time_hour_instltoffset "Std.Time.Hour.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLTOrdinal")] pub c_l_std_time_hour_instltordinal "Std.Time.Hour.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instNegOffset")] pub c_l_std_time_hour_instnegoffset "Std.Time.Hour.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_hour_instofnatordinal_aux_1_closed_4 "Std.Time.Hour.instOfNatOrdinal._aux_1._closed_4" = {
+        let v7426_x_1 = nat(1);
+        let x_1 = f_lean_nat_to_int(v7426_x_1.clone());
+        let v7425_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v7423_x_1 = nat(23);
+        let v7424_x_1 = f_lean_nat_to_int(v7423_x_1.clone());
+        let v7424_x_2 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v7425_x_2 = f_lean_int_add(&v7424_x_2, &v7424_x_1);
+        let x_2 = f_lean_int_sub(&v7425_x_2, &v7425_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instOrdOffset")] pub c_l_std_time_hour_instordoffset "Std.Time.Hour.instOrdOffset" = { obj(p_l_std_time_hour_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instOrdOrdinal")] pub c_l_std_time_hour_instordordinal "Std.Time.Hour.instOrdOrdinal" = { obj(p_l_std_time_hour_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instReprOffset")] pub c_l_std_time_hour_instreproffset "Std.Time.Hour.instReprOffset" = { c_l_std_time_hour_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instReprOrdinal")] pub c_l_std_time_hour_instreprordinal "Std.Time.Hour.instReprOrdinal" = { c_l_std_time_hour_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_hour_instreprordinal_aux_1_closed_0 "Std.Time.Hour.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_hour_instreprordinal_closed_0 "Std.Time.Hour.instReprOrdinal._closed_0" = { obj(p_l_std_time_hour_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instSubOffset")] pub c_l_std_time_hour_instsuboffset "Std.Time.Hour.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instToStringOffset")] pub c_l_std_time_hour_insttostringoffset "Std.Time.Hour.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset")] pub c_l_std_time_insthaddoffsetoffset "Std.Time.instHAddOffsetOffset" = { obj(p_l_std_time_insthaddoffsetoffset_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_1")] pub c_l_std_time_insthaddoffsetoffset_1 "Std.Time.instHAddOffsetOffset_1" = { obj(p_l_std_time_insthaddoffsetoffset_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_10")] pub c_l_std_time_insthaddoffsetoffset_10 "Std.Time.instHAddOffsetOffset_10" = { obj(p_l_std_time_insthaddoffsetoffset_10_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_11")] pub c_l_std_time_insthaddoffsetoffset_11 "Std.Time.instHAddOffsetOffset_11" = { obj(p_l_std_time_insthaddoffsetoffset_11_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_12")] pub c_l_std_time_insthaddoffsetoffset_12 "Std.Time.instHAddOffsetOffset_12" = { obj(p_l_std_time_insthaddoffsetoffset_12_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_13")] pub c_l_std_time_insthaddoffsetoffset_13 "Std.Time.instHAddOffsetOffset_13" = { obj(p_l_std_time_insthaddoffsetoffset_13_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_14")] pub c_l_std_time_insthaddoffsetoffset_14 "Std.Time.instHAddOffsetOffset_14" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_insthaddoffsetoffset_14_closed_0 "Std.Time.instHAddOffsetOffset_14._closed_0" = { obj(p_l_std_time_insthaddoffsetoffset_14_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_15")] pub c_l_std_time_insthaddoffsetoffset_15 "Std.Time.instHAddOffsetOffset_15" = { obj(p_l_std_time_insthaddoffsetoffset_15_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_16")] pub c_l_std_time_insthaddoffsetoffset_16 "Std.Time.instHAddOffsetOffset_16" = { obj(p_l_std_time_insthaddoffsetoffset_16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_17")] pub c_l_std_time_insthaddoffsetoffset_17 "Std.Time.instHAddOffsetOffset_17" = { obj(p_l_std_time_insthaddoffsetoffset_17_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_18")] pub c_l_std_time_insthaddoffsetoffset_18 "Std.Time.instHAddOffsetOffset_18" = { obj(p_l_std_time_insthaddoffsetoffset_18_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_19")] pub c_l_std_time_insthaddoffsetoffset_19 "Std.Time.instHAddOffsetOffset_19" = { obj(p_l_std_time_insthaddoffsetoffset_19_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_2")] pub c_l_std_time_insthaddoffsetoffset_2 "Std.Time.instHAddOffsetOffset_2" = { obj(p_l_std_time_insthaddoffsetoffset_2_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_20")] pub c_l_std_time_insthaddoffsetoffset_20 "Std.Time.instHAddOffsetOffset_20" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_insthaddoffsetoffset_20_closed_0 "Std.Time.instHAddOffsetOffset_20._closed_0" = { obj(p_l_std_time_insthaddoffsetoffset_20_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_21")] pub c_l_std_time_insthaddoffsetoffset_21 "Std.Time.instHAddOffsetOffset_21" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_22")] pub c_l_std_time_insthaddoffsetoffset_22 "Std.Time.instHAddOffsetOffset_22" = { obj(p_l_std_time_insthaddoffsetoffset_22_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_23")] pub c_l_std_time_insthaddoffsetoffset_23 "Std.Time.instHAddOffsetOffset_23" = { obj(p_l_std_time_insthaddoffsetoffset_23_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_24")] pub c_l_std_time_insthaddoffsetoffset_24 "Std.Time.instHAddOffsetOffset_24" = { obj(p_l_std_time_insthaddoffsetoffset_24_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_25")] pub c_l_std_time_insthaddoffsetoffset_25 "Std.Time.instHAddOffsetOffset_25" = { obj(p_l_std_time_insthaddoffsetoffset_25_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_26")] pub c_l_std_time_insthaddoffsetoffset_26 "Std.Time.instHAddOffsetOffset_26" = { obj(p_l_std_time_insthaddoffsetoffset_26_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_27")] pub c_l_std_time_insthaddoffsetoffset_27 "Std.Time.instHAddOffsetOffset_27" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_28")] pub c_l_std_time_insthaddoffsetoffset_28 "Std.Time.instHAddOffsetOffset_28" = { obj(p_l_std_time_insthaddoffsetoffset_28_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_29")] pub c_l_std_time_insthaddoffsetoffset_29 "Std.Time.instHAddOffsetOffset_29" = { obj(p_l_std_time_insthaddoffsetoffset_29_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_3")] pub c_l_std_time_insthaddoffsetoffset_3 "Std.Time.instHAddOffsetOffset_3" = { obj(p_l_std_time_insthaddoffsetoffset_3_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_30")] pub c_l_std_time_insthaddoffsetoffset_30 "Std.Time.instHAddOffsetOffset_30" = { obj(p_l_std_time_insthaddoffsetoffset_30_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_31")] pub c_l_std_time_insthaddoffsetoffset_31 "Std.Time.instHAddOffsetOffset_31" = { obj(p_l_std_time_insthaddoffsetoffset_31_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_32")] pub c_l_std_time_insthaddoffsetoffset_32 "Std.Time.instHAddOffsetOffset_32" = { obj(p_l_std_time_insthaddoffsetoffset_32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_33")] pub c_l_std_time_insthaddoffsetoffset_33 "Std.Time.instHAddOffsetOffset_33" = { obj(p_l_std_time_insthaddoffsetoffset_33_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_34")] pub c_l_std_time_insthaddoffsetoffset_34 "Std.Time.instHAddOffsetOffset_34" = { obj(p_l_std_time_insthaddoffsetoffset_34_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_35")] pub c_l_std_time_insthaddoffsetoffset_35 "Std.Time.instHAddOffsetOffset_35" = { obj(p_l_std_time_insthaddoffsetoffset_35_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_36")] pub c_l_std_time_insthaddoffsetoffset_36 "Std.Time.instHAddOffsetOffset_36" = { obj(p_l_std_time_insthaddoffsetoffset_36_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_37")] pub c_l_std_time_insthaddoffsetoffset_37 "Std.Time.instHAddOffsetOffset_37" = { obj(p_l_std_time_insthaddoffsetoffset_37_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_38")] pub c_l_std_time_insthaddoffsetoffset_38 "Std.Time.instHAddOffsetOffset_38" = { obj(p_l_std_time_insthaddoffsetoffset_38_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_39")] pub c_l_std_time_insthaddoffsetoffset_39 "Std.Time.instHAddOffsetOffset_39" = { obj(p_l_std_time_insthaddoffsetoffset_39_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_4")] pub c_l_std_time_insthaddoffsetoffset_4 "Std.Time.instHAddOffsetOffset_4" = { obj(p_l_std_time_insthaddoffsetoffset_4_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_40")] pub c_l_std_time_insthaddoffsetoffset_40 "Std.Time.instHAddOffsetOffset_40" = { obj(p_l_std_time_insthaddoffsetoffset_40_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_41")] pub c_l_std_time_insthaddoffsetoffset_41 "Std.Time.instHAddOffsetOffset_41" = { obj(p_l_std_time_insthaddoffsetoffset_41_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_5")] pub c_l_std_time_insthaddoffsetoffset_5 "Std.Time.instHAddOffsetOffset_5" = { obj(p_l_std_time_insthaddoffsetoffset_5_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_6")] pub c_l_std_time_insthaddoffsetoffset_6 "Std.Time.instHAddOffsetOffset_6" = { obj(p_l_std_time_insthaddoffsetoffset_6_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_7")] pub c_l_std_time_insthaddoffsetoffset_7 "Std.Time.instHAddOffsetOffset_7" = { obj(p_l_std_time_insthaddoffsetoffset_7_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_8")] pub c_l_std_time_insthaddoffsetoffset_8 "Std.Time.instHAddOffsetOffset_8" = { obj(p_l_std_time_insthaddoffsetoffset_8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_9")] pub c_l_std_time_insthaddoffsetoffset_9 "Std.Time.instHAddOffsetOffset_9" = { obj(p_l_std_time_insthaddoffsetoffset_9_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset")] pub c_l_std_time_insthsuboffsetoffset "Std.Time.instHSubOffsetOffset" = { obj(p_l_std_time_insthsuboffsetoffset_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_1")] pub c_l_std_time_insthsuboffsetoffset_1 "Std.Time.instHSubOffsetOffset_1" = { obj(p_l_std_time_insthsuboffsetoffset_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_10")] pub c_l_std_time_insthsuboffsetoffset_10 "Std.Time.instHSubOffsetOffset_10" = { obj(p_l_std_time_insthsuboffsetoffset_10_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_11")] pub c_l_std_time_insthsuboffsetoffset_11 "Std.Time.instHSubOffsetOffset_11" = { obj(p_l_std_time_insthsuboffsetoffset_11_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_12")] pub c_l_std_time_insthsuboffsetoffset_12 "Std.Time.instHSubOffsetOffset_12" = { obj(p_l_std_time_insthsuboffsetoffset_12_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_13")] pub c_l_std_time_insthsuboffsetoffset_13 "Std.Time.instHSubOffsetOffset_13" = { obj(p_l_std_time_insthsuboffsetoffset_13_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_14")] pub c_l_std_time_insthsuboffsetoffset_14 "Std.Time.instHSubOffsetOffset_14" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_insthsuboffsetoffset_14_closed_0 "Std.Time.instHSubOffsetOffset_14._closed_0" = { obj(p_l_std_time_insthsuboffsetoffset_14_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_15")] pub c_l_std_time_insthsuboffsetoffset_15 "Std.Time.instHSubOffsetOffset_15" = { obj(p_l_std_time_insthsuboffsetoffset_15_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_16")] pub c_l_std_time_insthsuboffsetoffset_16 "Std.Time.instHSubOffsetOffset_16" = { obj(p_l_std_time_insthsuboffsetoffset_16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_17")] pub c_l_std_time_insthsuboffsetoffset_17 "Std.Time.instHSubOffsetOffset_17" = { obj(p_l_std_time_insthsuboffsetoffset_17_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_18")] pub c_l_std_time_insthsuboffsetoffset_18 "Std.Time.instHSubOffsetOffset_18" = { obj(p_l_std_time_insthsuboffsetoffset_18_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_19")] pub c_l_std_time_insthsuboffsetoffset_19 "Std.Time.instHSubOffsetOffset_19" = { obj(p_l_std_time_insthsuboffsetoffset_19_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_2")] pub c_l_std_time_insthsuboffsetoffset_2 "Std.Time.instHSubOffsetOffset_2" = { obj(p_l_std_time_insthsuboffsetoffset_2_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_20")] pub c_l_std_time_insthsuboffsetoffset_20 "Std.Time.instHSubOffsetOffset_20" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_insthsuboffsetoffset_20_closed_0 "Std.Time.instHSubOffsetOffset_20._closed_0" = { obj(p_l_std_time_insthsuboffsetoffset_20_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_21")] pub c_l_std_time_insthsuboffsetoffset_21 "Std.Time.instHSubOffsetOffset_21" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_22")] pub c_l_std_time_insthsuboffsetoffset_22 "Std.Time.instHSubOffsetOffset_22" = { obj(p_l_std_time_insthsuboffsetoffset_22_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_23")] pub c_l_std_time_insthsuboffsetoffset_23 "Std.Time.instHSubOffsetOffset_23" = { obj(p_l_std_time_insthsuboffsetoffset_23_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_24")] pub c_l_std_time_insthsuboffsetoffset_24 "Std.Time.instHSubOffsetOffset_24" = { obj(p_l_std_time_insthsuboffsetoffset_24_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_25")] pub c_l_std_time_insthsuboffsetoffset_25 "Std.Time.instHSubOffsetOffset_25" = { obj(p_l_std_time_insthsuboffsetoffset_25_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_26")] pub c_l_std_time_insthsuboffsetoffset_26 "Std.Time.instHSubOffsetOffset_26" = { obj(p_l_std_time_insthsuboffsetoffset_26_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_27")] pub c_l_std_time_insthsuboffsetoffset_27 "Std.Time.instHSubOffsetOffset_27" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_28")] pub c_l_std_time_insthsuboffsetoffset_28 "Std.Time.instHSubOffsetOffset_28" = { obj(p_l_std_time_insthsuboffsetoffset_28_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_29")] pub c_l_std_time_insthsuboffsetoffset_29 "Std.Time.instHSubOffsetOffset_29" = { obj(p_l_std_time_insthsuboffsetoffset_29_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_3")] pub c_l_std_time_insthsuboffsetoffset_3 "Std.Time.instHSubOffsetOffset_3" = { obj(p_l_std_time_insthsuboffsetoffset_3_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_30")] pub c_l_std_time_insthsuboffsetoffset_30 "Std.Time.instHSubOffsetOffset_30" = { obj(p_l_std_time_insthsuboffsetoffset_30_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_31")] pub c_l_std_time_insthsuboffsetoffset_31 "Std.Time.instHSubOffsetOffset_31" = { obj(p_l_std_time_insthsuboffsetoffset_31_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_32")] pub c_l_std_time_insthsuboffsetoffset_32 "Std.Time.instHSubOffsetOffset_32" = { obj(p_l_std_time_insthsuboffsetoffset_32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_33")] pub c_l_std_time_insthsuboffsetoffset_33 "Std.Time.instHSubOffsetOffset_33" = { obj(p_l_std_time_insthsuboffsetoffset_33_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_34")] pub c_l_std_time_insthsuboffsetoffset_34 "Std.Time.instHSubOffsetOffset_34" = { obj(p_l_std_time_insthsuboffsetoffset_34_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_35")] pub c_l_std_time_insthsuboffsetoffset_35 "Std.Time.instHSubOffsetOffset_35" = { obj(p_l_std_time_insthsuboffsetoffset_35_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_36")] pub c_l_std_time_insthsuboffsetoffset_36 "Std.Time.instHSubOffsetOffset_36" = { obj(p_l_std_time_insthsuboffsetoffset_36_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_37")] pub c_l_std_time_insthsuboffsetoffset_37 "Std.Time.instHSubOffsetOffset_37" = { obj(p_l_std_time_insthsuboffsetoffset_37_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_38")] pub c_l_std_time_insthsuboffsetoffset_38 "Std.Time.instHSubOffsetOffset_38" = { obj(p_l_std_time_insthsuboffsetoffset_38_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_39")] pub c_l_std_time_insthsuboffsetoffset_39 "Std.Time.instHSubOffsetOffset_39" = { obj(p_l_std_time_insthsuboffsetoffset_39_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_4")] pub c_l_std_time_insthsuboffsetoffset_4 "Std.Time.instHSubOffsetOffset_4" = { obj(p_l_std_time_insthsuboffsetoffset_4_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_40")] pub c_l_std_time_insthsuboffsetoffset_40 "Std.Time.instHSubOffsetOffset_40" = { obj(p_l_std_time_insthsuboffsetoffset_40_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_41")] pub c_l_std_time_insthsuboffsetoffset_41 "Std.Time.instHSubOffsetOffset_41" = { obj(p_l_std_time_insthsuboffsetoffset_41_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_5")] pub c_l_std_time_insthsuboffsetoffset_5 "Std.Time.instHSubOffsetOffset_5" = { obj(p_l_std_time_insthsuboffsetoffset_5_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_6")] pub c_l_std_time_insthsuboffsetoffset_6 "Std.Time.instHSubOffsetOffset_6" = { obj(p_l_std_time_insthsuboffsetoffset_6_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_7")] pub c_l_std_time_insthsuboffsetoffset_7 "Std.Time.instHSubOffsetOffset_7" = { obj(p_l_std_time_insthsuboffsetoffset_7_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_8")] pub c_l_std_time_insthsuboffsetoffset_8 "Std.Time.instHSubOffsetOffset_8" = { obj(p_l_std_time_insthsuboffsetoffset_8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_9")] pub c_l_std_time_insthsuboffsetoffset_9 "Std.Time.instHSubOffsetOffset_9" = { obj(p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdHourMarker")] pub c_l_std_time_instordhourmarker "Std.Time.instOrdHourMarker" = { obj(p_l_std_time_instordhourmarker_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instAddOffset")] pub c_l_std_time_millisecond_instaddoffset "Std.Time.Millisecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset")] pub c_l_std_time_millisecond_instinhabitedoffset "Std.Time.Millisecond.instInhabitedOffset" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset._aux_1")] pub c_l_std_time_millisecond_instinhabitedoffset_aux_1 "Std.Time.Millisecond.instInhabitedOffset._aux_1" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Millisecond.instInhabitedOffset._aux_1._closed_0" = {
+        f_l_std_time_internal_instinhabitedunitval_default_redarg()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOrdinal")] pub c_l_std_time_millisecond_instinhabitedordinal "Std.Time.Millisecond.instInhabitedOrdinal" = {
+        let v7635_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v7634_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v7633_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v7632_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v7631_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v7632_x_2 = f_lean_int_sub(&v7631_x_1, &v7631_x_1);
+        let v7633_x_2 = f_lean_int_emod(&v7632_x_2, &v7632_x_1);
+        let v7634_x_2 = f_lean_int_add(&v7633_x_2, &v7633_x_1);
+        let v7635_x_2 = f_lean_int_emod(&v7634_x_2, &v7634_x_1);
+        f_lean_int_add(&v7635_x_2, &v7635_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLEOffset")] pub c_l_std_time_millisecond_instleoffset "Std.Time.Millisecond.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLEOrdinal")] pub c_l_std_time_millisecond_instleordinal "Std.Time.Millisecond.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLTOffset")] pub c_l_std_time_millisecond_instltoffset "Std.Time.Millisecond.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLTOrdinal")] pub c_l_std_time_millisecond_instltordinal "Std.Time.Millisecond.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instNegOffset")] pub c_l_std_time_millisecond_instnegoffset "Std.Time.Millisecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4 "Std.Time.Millisecond.instOfNatOrdinal._aux_1._closed_4" = {
+        let v7640_x_1 = nat(1);
+        let x_1 = f_lean_nat_to_int(v7640_x_1.clone());
+        let v7639_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v7637_x_1 = nat(999);
+        let v7638_x_1 = f_lean_nat_to_int(v7637_x_1.clone());
+        let v7638_x_2 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v7639_x_2 = f_lean_int_add(&v7638_x_2, &v7638_x_1);
+        let x_2 = f_lean_int_sub(&v7639_x_2, &v7639_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instOrdOffset")] pub c_l_std_time_millisecond_instordoffset "Std.Time.Millisecond.instOrdOffset" = { obj(p_l_std_time_millisecond_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instOrdOrdinal")] pub c_l_std_time_millisecond_instordordinal "Std.Time.Millisecond.instOrdOrdinal" = { obj(p_l_std_time_millisecond_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instReprOffset")] pub c_l_std_time_millisecond_instreproffset "Std.Time.Millisecond.instReprOffset" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instReprOrdinal")] pub c_l_std_time_millisecond_instreprordinal "Std.Time.Millisecond.instReprOrdinal" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_millisecond_instreprordinal_aux_1_closed_0 "Std.Time.Millisecond.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_millisecond_instreprordinal_closed_0 "Std.Time.Millisecond.instReprOrdinal._closed_0" = { obj(p_l_std_time_millisecond_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instSubOffset")] pub c_l_std_time_millisecond_instsuboffset "Std.Time.Millisecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instToStringOffset")] pub c_l_std_time_millisecond_insttostringoffset "Std.Time.Millisecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instAddOffset")] pub c_l_std_time_minute_instaddoffset "Std.Time.Minute.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset")] pub c_l_std_time_minute_instinhabitedoffset "Std.Time.Minute.instInhabitedOffset" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset._aux_1")] pub c_l_std_time_minute_instinhabitedoffset_aux_1 "Std.Time.Minute.instInhabitedOffset._aux_1" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0 "Std.Time.Minute.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOrdinal")] pub c_l_std_time_minute_instinhabitedordinal "Std.Time.Minute.instInhabitedOrdinal" = {
+        let v7650_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v7649_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v7648_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v7647_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v7646_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v7647_x_2 = f_lean_int_sub(&v7646_x_1, &v7646_x_1);
+        let v7648_x_2 = f_lean_int_emod(&v7647_x_2, &v7647_x_1);
+        let v7649_x_2 = f_lean_int_add(&v7648_x_2, &v7648_x_1);
+        let v7650_x_2 = f_lean_int_emod(&v7649_x_2, &v7649_x_1);
+        f_lean_int_add(&v7650_x_2, &v7650_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLEOffset")] pub c_l_std_time_minute_instleoffset "Std.Time.Minute.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLEOrdinal")] pub c_l_std_time_minute_instleordinal "Std.Time.Minute.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLTOffset")] pub c_l_std_time_minute_instltoffset "Std.Time.Minute.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLTOrdinal")] pub c_l_std_time_minute_instltordinal "Std.Time.Minute.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instNegOffset")] pub c_l_std_time_minute_instnegoffset "Std.Time.Minute.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_minute_instofnatordinal_aux_1_closed_4 "Std.Time.Minute.instOfNatOrdinal._aux_1._closed_4" = {
+        let v7655_x_1 = nat(1);
+        let x_1 = f_lean_nat_to_int(v7655_x_1.clone());
+        let v7654_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v7652_x_1 = nat(59);
+        let v7653_x_1 = f_lean_nat_to_int(v7652_x_1.clone());
+        let v7653_x_2 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v7654_x_2 = f_lean_int_add(&v7653_x_2, &v7653_x_1);
+        let x_2 = f_lean_int_sub(&v7654_x_2, &v7654_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instOrdOffset")] pub c_l_std_time_minute_instordoffset "Std.Time.Minute.instOrdOffset" = { obj(p_l_std_time_minute_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instOrdOrdinal")] pub c_l_std_time_minute_instordordinal "Std.Time.Minute.instOrdOrdinal" = { obj(p_l_std_time_minute_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instReprOffset")] pub c_l_std_time_minute_instreproffset "Std.Time.Minute.instReprOffset" = { c_l_std_time_minute_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instReprOrdinal")] pub c_l_std_time_minute_instreprordinal "Std.Time.Minute.instReprOrdinal" = { c_l_std_time_minute_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_minute_instreprordinal_aux_1_closed_0 "Std.Time.Minute.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_minute_instreprordinal_closed_0 "Std.Time.Minute.instReprOrdinal._closed_0" = { obj(p_l_std_time_minute_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instSubOffset")] pub c_l_std_time_minute_instsuboffset "Std.Time.Minute.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instToStringOffset")] pub c_l_std_time_minute_insttostringoffset "Std.Time.Minute.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instAddOffset")] pub c_l_std_time_month_instaddoffset "Std.Time.Month.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instDivOffset")] pub c_l_std_time_month_instdivoffset "Std.Time.Month.instDivOffset" = { obj(p_l_int_ediv_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOffset")] pub c_l_std_time_month_instinhabitedoffset "Std.Time.Month.instInhabitedOffset" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOffset._aux_1")] pub c_l_std_time_month_instinhabitedoffset_aux_1 "Std.Time.Month.instInhabitedOffset._aux_1" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOrdinal")] pub c_l_std_time_month_instinhabitedordinal "Std.Time.Month.instInhabitedOrdinal" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instinhabitedordinal_closed_0 "Std.Time.Month.instInhabitedOrdinal._closed_0" = {
+        let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        f_lean_int_sub(&x_1, &x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instinhabitedordinal_closed_4 "Std.Time.Month.instInhabitedOrdinal._closed_4" = {
+        let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7664_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7663_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7662_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7662_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
+        let v7663_x_2 = f_lean_int_emod(&v7662_x_2, &v7662_x_1);
+        let v7664_x_2 = f_lean_int_add(&v7663_x_2, &v7663_x_1);
+        let x_2 = f_lean_int_emod(&v7664_x_2, &v7664_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedQuarter")] pub c_l_std_time_month_instinhabitedquarter "Std.Time.Month.instInhabitedQuarter" = {
+        let v7668_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7667_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v7666_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v7665_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v7665_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
+        let v7666_x_2 = f_lean_int_emod(&v7665_x_2, &v7665_x_1);
+        let v7667_x_2 = f_lean_int_add(&v7666_x_2, &v7666_x_1);
+        let v7668_x_2 = f_lean_int_emod(&v7667_x_2, &v7667_x_1);
+        f_lean_int_add(&v7668_x_2, &v7668_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEOffset")] pub c_l_std_time_month_instleoffset "Std.Time.Month.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEOrdinal")] pub c_l_std_time_month_instleordinal "Std.Time.Month.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEQuarter")] pub c_l_std_time_month_instlequarter "Std.Time.Month.instLEQuarter" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTOffset")] pub c_l_std_time_month_instltoffset "Std.Time.Month.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTOrdinal")] pub c_l_std_time_month_instltordinal "Std.Time.Month.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTQuarter")] pub c_l_std_time_month_instltquarter "Std.Time.Month.instLTQuarter" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instMulOffset")] pub c_l_std_time_month_instmuloffset "Std.Time.Month.instMulOffset" = { obj(p_l_int_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instNegOffset")] pub c_l_std_time_month_instnegoffset "Std.Time.Month.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instofnatordinal_aux_1_closed_0 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instofnatordinal_aux_1_closed_1 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_1" = { let x_1 = nat(11); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instofnatordinal_aux_1_closed_4 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_4" = {
+        let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7672_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7671_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
+        let v7671_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7672_x_2 = f_lean_int_add(&v7671_x_2, &v7671_x_1);
+        let x_2 = f_lean_int_sub(&v7672_x_2, &v7672_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instofnatquarter_aux_1_closed_0 "Std.Time.Month.instOfNatQuarter._aux_1._closed_0" = { let x_1 = nat(3); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instofnatquarter_aux_1_closed_3 "Std.Time.Month.instOfNatQuarter._aux_1._closed_3" = {
+        let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7674_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7673_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
+        let v7673_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7674_x_2 = f_lean_int_add(&v7673_x_2, &v7673_x_1);
+        let x_2 = f_lean_int_sub(&v7674_x_2, &v7674_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdOffset")] pub c_l_std_time_month_instordoffset "Std.Time.Month.instOrdOffset" = { obj(p_l_std_time_month_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdOrdinal")] pub c_l_std_time_month_instordordinal "Std.Time.Month.instOrdOrdinal" = { obj(p_l_std_time_month_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdQuarter")] pub c_l_std_time_month_instordquarter "Std.Time.Month.instOrdQuarter" = { obj(p_l_std_time_month_instordquarter_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprOffset")] pub c_l_std_time_month_instreproffset "Std.Time.Month.instReprOffset" = { c_l_std_time_month_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprOrdinal")] pub c_l_std_time_month_instreprordinal "Std.Time.Month.instReprOrdinal" = { c_l_std_time_month_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instreprordinal_aux_1_closed_0 "Std.Time.Month.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_instreprordinal_closed_0 "Std.Time.Month.instReprOrdinal._closed_0" = { obj(p_l_std_time_month_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprQuarter")] pub c_l_std_time_month_instreprquarter "Std.Time.Month.instReprQuarter" = { c_l_std_time_month_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instSubOffset")] pub c_l_std_time_month_instsuboffset "Std.Time.Month.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instToStringOffset")] pub c_l_std_time_month_insttostringoffset "Std.Time.Month.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.april")] pub c_l_std_time_month_ordinal_april "Std.Time.Month.Ordinal.april" = {
+        let v7685_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7684_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7683_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7682_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7681_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7680_x_1 = nat(4);
+        let v7681_x_2 = f_lean_nat_to_int(v7680_x_1.clone());
+        let v7682_x_2 = f_lean_int_sub(&v7681_x_2, &v7681_x_1);
+        let v7683_x_2 = f_lean_int_emod(&v7682_x_2, &v7682_x_1);
+        let v7684_x_2 = f_lean_int_add(&v7683_x_2, &v7683_x_1);
+        let v7685_x_2 = f_lean_int_emod(&v7684_x_2, &v7684_x_1);
+        f_lean_int_add(&v7685_x_2, &v7685_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.august")] pub c_l_std_time_month_ordinal_august "Std.Time.Month.Ordinal.august" = {
+        let v7691_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7690_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7689_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7688_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7687_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7686_x_1 = nat(8);
+        let v7687_x_2 = f_lean_nat_to_int(v7686_x_1.clone());
+        let v7688_x_2 = f_lean_int_sub(&v7687_x_2, &v7687_x_1);
+        let v7689_x_2 = f_lean_int_emod(&v7688_x_2, &v7688_x_1);
+        let v7690_x_2 = f_lean_int_add(&v7689_x_2, &v7689_x_1);
+        let v7691_x_2 = f_lean_int_emod(&v7690_x_2, &v7690_x_1);
+        f_lean_int_add(&v7691_x_2, &v7691_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.december")] pub c_l_std_time_month_ordinal_december "Std.Time.Month.Ordinal.december" = {
+        let v7697_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7696_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7695_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7694_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7693_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7692_x_1 = nat(12);
+        let v7693_x_2 = f_lean_nat_to_int(v7692_x_1.clone());
+        let v7694_x_2 = f_lean_int_sub(&v7693_x_2, &v7693_x_1);
+        let v7695_x_2 = f_lean_int_emod(&v7694_x_2, &v7694_x_1);
+        let v7696_x_2 = f_lean_int_add(&v7695_x_2, &v7695_x_1);
+        let v7697_x_2 = f_lean_int_emod(&v7696_x_2, &v7696_x_1);
+        f_lean_int_add(&v7697_x_2, &v7697_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.february")] pub c_l_std_time_month_ordinal_february "Std.Time.Month.Ordinal.february" = {
+        let v7703_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7702_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7701_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7700_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7699_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7698_x_1 = nat(2);
+        let v7699_x_2 = f_lean_nat_to_int(v7698_x_1.clone());
+        let v7700_x_2 = f_lean_int_sub(&v7699_x_2, &v7699_x_1);
+        let v7701_x_2 = f_lean_int_emod(&v7700_x_2, &v7700_x_1);
+        let v7702_x_2 = f_lean_int_add(&v7701_x_2, &v7701_x_1);
+        let v7703_x_2 = f_lean_int_emod(&v7702_x_2, &v7702_x_1);
+        f_lean_int_add(&v7703_x_2, &v7703_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.january")] pub c_l_std_time_month_ordinal_january "Std.Time.Month.Ordinal.january" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.july")] pub c_l_std_time_month_ordinal_july "Std.Time.Month.Ordinal.july" = {
+        let v7709_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7708_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7707_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7706_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7705_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7704_x_1 = nat(7);
+        let v7705_x_2 = f_lean_nat_to_int(v7704_x_1.clone());
+        let v7706_x_2 = f_lean_int_sub(&v7705_x_2, &v7705_x_1);
+        let v7707_x_2 = f_lean_int_emod(&v7706_x_2, &v7706_x_1);
+        let v7708_x_2 = f_lean_int_add(&v7707_x_2, &v7707_x_1);
+        let v7709_x_2 = f_lean_int_emod(&v7708_x_2, &v7708_x_1);
+        f_lean_int_add(&v7709_x_2, &v7709_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.june")] pub c_l_std_time_month_ordinal_june "Std.Time.Month.Ordinal.june" = {
+        let v7715_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7714_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7713_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7712_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7711_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7710_x_1 = nat(6);
+        let v7711_x_2 = f_lean_nat_to_int(v7710_x_1.clone());
+        let v7712_x_2 = f_lean_int_sub(&v7711_x_2, &v7711_x_1);
+        let v7713_x_2 = f_lean_int_emod(&v7712_x_2, &v7712_x_1);
+        let v7714_x_2 = f_lean_int_add(&v7713_x_2, &v7713_x_1);
+        let v7715_x_2 = f_lean_int_emod(&v7714_x_2, &v7714_x_1);
+        f_lean_int_add(&v7715_x_2, &v7715_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.march")] pub c_l_std_time_month_ordinal_march "Std.Time.Month.Ordinal.march" = {
+        let v7720_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7719_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7718_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7717_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7716_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7716_x_2 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
+        let v7717_x_2 = f_lean_int_sub(&v7716_x_2, &v7716_x_1);
+        let v7718_x_2 = f_lean_int_emod(&v7717_x_2, &v7717_x_1);
+        let v7719_x_2 = f_lean_int_add(&v7718_x_2, &v7718_x_1);
+        let v7720_x_2 = f_lean_int_emod(&v7719_x_2, &v7719_x_1);
+        f_lean_int_add(&v7720_x_2, &v7720_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.may")] pub c_l_std_time_month_ordinal_may "Std.Time.Month.Ordinal.may" = {
+        let v7726_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7725_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7724_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7723_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7722_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7721_x_1 = nat(5);
+        let v7722_x_2 = f_lean_nat_to_int(v7721_x_1.clone());
+        let v7723_x_2 = f_lean_int_sub(&v7722_x_2, &v7722_x_1);
+        let v7724_x_2 = f_lean_int_emod(&v7723_x_2, &v7723_x_1);
+        let v7725_x_2 = f_lean_int_add(&v7724_x_2, &v7724_x_1);
+        let v7726_x_2 = f_lean_int_emod(&v7725_x_2, &v7725_x_1);
+        f_lean_int_add(&v7726_x_2, &v7726_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.november")] pub c_l_std_time_month_ordinal_november "Std.Time.Month.Ordinal.november" = {
+        let v7731_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7730_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7729_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7728_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7727_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7727_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
+        let v7728_x_2 = f_lean_int_sub(&v7727_x_2, &v7727_x_1);
+        let v7729_x_2 = f_lean_int_emod(&v7728_x_2, &v7728_x_1);
+        let v7730_x_2 = f_lean_int_add(&v7729_x_2, &v7729_x_1);
+        let v7731_x_2 = f_lean_int_emod(&v7730_x_2, &v7730_x_1);
+        f_lean_int_add(&v7731_x_2, &v7731_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.october")] pub c_l_std_time_month_ordinal_october "Std.Time.Month.Ordinal.october" = {
+        let v7737_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7736_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7735_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7734_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7733_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7732_x_1 = nat(10);
+        let v7733_x_2 = f_lean_nat_to_int(v7732_x_1.clone());
+        let v7734_x_2 = f_lean_int_sub(&v7733_x_2, &v7733_x_1);
+        let v7735_x_2 = f_lean_int_emod(&v7734_x_2, &v7734_x_1);
+        let v7736_x_2 = f_lean_int_add(&v7735_x_2, &v7735_x_1);
+        let v7737_x_2 = f_lean_int_emod(&v7736_x_2, &v7736_x_1);
+        f_lean_int_add(&v7737_x_2, &v7737_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.ofNat._auto_1")] pub c_l_std_time_month_ordinal_ofnat_auto_1 "Std.Time.Month.Ordinal.ofNat._auto_1" = {
+        let v7743_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7743_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
+        let v7743_x_3 = boxed(2);
+        let v7744_x_1 = ctor(1, [v7743_x_3.clone(), v7743_x_2.clone(), v7743_x_1.clone()], 0).finish();
+        let v7744_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7745_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7744_x_2.clone()).push(v7744_x_1.clone()));
+        let v7742_x_1 = s("optConfig");
+        let v7742_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v7742_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v7742_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v7745_x_2 = f_l_lean_name_mkstr4(v7742_x_4.clone(), v7742_x_3.clone(), v7742_x_2.clone(), v7742_x_1.clone());
+        let v7745_x_3 = boxed(2);
+        let v7746_x_1 = ctor(1, [v7745_x_3.clone(), v7745_x_2.clone(), v7745_x_1.clone()], 0).finish();
+        let v7739_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
+        let v7740_x_1 = f_l_lean_mkatom(v7739_x_1.clone());
+        let v7740_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7746_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7740_x_2.clone()).push(v7740_x_1.clone()));
+        let v7747_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7746_x_2.clone()).push(v7746_x_1.clone()));
+        let v7738_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
+        let v7738_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v7738_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v7738_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v7747_x_2 = f_l_lean_name_mkstr4(v7738_x_4.clone(), v7738_x_3.clone(), v7738_x_2.clone(), v7738_x_1.clone());
+        let v7747_x_3 = boxed(2);
+        let v7748_x_1 = ctor(1, [v7747_x_3.clone(), v7747_x_2.clone(), v7747_x_1.clone()], 0).finish();
+        let v7748_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7749_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7748_x_2.clone()).push(v7748_x_1.clone()));
+        let v7749_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
+        let v7749_x_3 = boxed(2);
+        let v7750_x_1 = ctor(1, [v7749_x_3.clone(), v7749_x_2.clone(), v7749_x_1.clone()], 0).finish();
+        let v7750_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7751_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7750_x_2.clone()).push(v7750_x_1.clone()));
+        let v7757_x_1 = s("tacticSeq1Indented");
+        let v7757_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v7757_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v7757_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v7751_x_2 = f_l_lean_name_mkstr4(v7757_x_4.clone(), v7757_x_3.clone(), v7757_x_2.clone(), v7757_x_1.clone());
+        let v7751_x_3 = boxed(2);
+        let v7752_x_1 = ctor(1, [v7751_x_3.clone(), v7751_x_2.clone(), v7751_x_1.clone()], 0).finish();
+        let v7752_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v7753_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7752_x_2.clone()).push(v7752_x_1.clone()));
+        let v7755_x_1 = s("tacticSeq");
+        let v7755_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v7755_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v7755_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v7753_x_2 = f_l_lean_name_mkstr4(v7755_x_4.clone(), v7755_x_3.clone(), v7755_x_2.clone(), v7755_x_1.clone());
+        let v7753_x_3 = boxed(2);
+        ctor(1, [v7753_x_3.clone(), v7753_x_2.clone(), v7753_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_0 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_1 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_10 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_10" = { s("decide") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_2 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_5 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_month_ordinal_ofnat_auto_1_closed_9 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.september")] pub c_l_std_time_month_ordinal_september "Std.Time.Month.Ordinal.september" = {
+        let v7764_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7763_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7762_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7761_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v7760_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v7759_x_1 = nat(9);
+        let v7760_x_2 = f_lean_nat_to_int(v7759_x_1.clone());
+        let v7761_x_2 = f_lean_int_sub(&v7760_x_2, &v7760_x_1);
+        let v7762_x_2 = f_lean_int_emod(&v7761_x_2, &v7761_x_1);
+        let v7763_x_2 = f_lean_int_add(&v7762_x_2, &v7762_x_1);
+        let v7764_x_2 = f_lean_int_emod(&v7763_x_2, &v7763_x_1);
+        f_lean_int_add(&v7764_x_2, &v7764_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instAddOffset")] pub c_l_std_time_nanosecond_instaddoffset "Std.Time.Nanosecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset")] pub c_l_std_time_nanosecond_instinhabitedoffset "Std.Time.Nanosecond.instInhabitedOffset" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset._aux_1")] pub c_l_std_time_nanosecond_instinhabitedoffset_aux_1 "Std.Time.Nanosecond.instInhabitedOffset._aux_1" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Nanosecond.instInhabitedOffset._aux_1._closed_0" = {
+        f_l_std_time_internal_instinhabitedunitval_default_redarg()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOrdinal")] pub c_l_std_time_nanosecond_instinhabitedordinal "Std.Time.Nanosecond.instInhabitedOrdinal" = { let v7766_x_1 = nat(0); f_lean_nat_to_int(v7766_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedSpan")] pub c_l_std_time_nanosecond_instinhabitedspan "Std.Time.Nanosecond.instInhabitedSpan" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLEOffset")] pub c_l_std_time_nanosecond_instleoffset "Std.Time.Nanosecond.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLEOrdinal")] pub c_l_std_time_nanosecond_instleordinal "Std.Time.Nanosecond.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLESpan")] pub c_l_std_time_nanosecond_instlespan "Std.Time.Nanosecond.instLESpan" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTOffset")] pub c_l_std_time_nanosecond_instltoffset "Std.Time.Nanosecond.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTOrdinal")] pub c_l_std_time_nanosecond_instltordinal "Std.Time.Nanosecond.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTSpan")] pub c_l_std_time_nanosecond_instltspan "Std.Time.Nanosecond.instLTSpan" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instNegOffset")] pub c_l_std_time_nanosecond_instnegoffset "Std.Time.Nanosecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOffset")] pub c_l_std_time_nanosecond_instordoffset "Std.Time.Nanosecond.instOrdOffset" = { obj(p_l_std_time_nanosecond_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOrdinal")] pub c_l_std_time_nanosecond_instordordinal "Std.Time.Nanosecond.instOrdOrdinal" = { obj(p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdSpan")] pub c_l_std_time_nanosecond_instordspan "Std.Time.Nanosecond.instOrdSpan" = { obj(p_l_std_time_nanosecond_instordspan_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprOffset")] pub c_l_std_time_nanosecond_instreproffset "Std.Time.Nanosecond.instReprOffset" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprOrdinal")] pub c_l_std_time_nanosecond_instreprordinal "Std.Time.Nanosecond.instReprOrdinal" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0 "Std.Time.Nanosecond.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_nanosecond_instreprordinal_closed_0 "Std.Time.Nanosecond.instReprOrdinal._closed_0" = { obj(p_l_std_time_nanosecond_instreprordinal_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprSpan")] pub c_l_std_time_nanosecond_instreprspan "Std.Time.Nanosecond.instReprSpan" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instSubOffset")] pub c_l_std_time_nanosecond_instsuboffset "Std.Time.Nanosecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instToStringOffset")] pub c_l_std_time_nanosecond_insttostringoffset "Std.Time.Nanosecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instInhabitedOfDay")] pub c_l_std_time_nanosecond_ordinal_instinhabitedofday "Std.Time.Nanosecond.Ordinal.instInhabitedOfDay" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instLEOfDay")] pub c_l_std_time_nanosecond_ordinal_instleofday "Std.Time.Nanosecond.Ordinal.instLEOfDay" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instLTOfDay")] pub c_l_std_time_nanosecond_ordinal_instltofday "Std.Time.Nanosecond.Ordinal.instLTOfDay" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instOrdOfDay")] pub c_l_std_time_nanosecond_ordinal_instordofday "Std.Time.Nanosecond.Ordinal.instOrdOfDay" = { obj(p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instReprOfDay")] pub c_l_std_time_nanosecond_ordinal_instreprofday "Std.Time.Nanosecond.Ordinal.instReprOfDay" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instAddOffset")] pub c_l_std_time_second_instaddoffset "Std.Time.Second.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset")] pub c_l_std_time_second_instinhabitedoffset "Std.Time.Second.instInhabitedOffset" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset._aux_1")] pub c_l_std_time_second_instinhabitedoffset_aux_1 "Std.Time.Second.instInhabitedOffset._aux_1" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_second_instinhabitedoffset_aux_1_closed_0 "Std.Time.Second.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instLEOffset")] pub c_l_std_time_second_instleoffset "Std.Time.Second.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instLTOffset")] pub c_l_std_time_second_instltoffset "Std.Time.Second.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instNegOffset")] pub c_l_std_time_second_instnegoffset "Std.Time.Second.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instOrdOffset")] pub c_l_std_time_second_instordoffset "Std.Time.Second.instOrdOffset" = { obj(p_l_std_time_second_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instReprOffset")] pub c_l_std_time_second_instreproffset "Std.Time.Second.instReprOffset" = { obj(p_l_std_time_second_instreproffset_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instSubOffset")] pub c_l_std_time_second_instsuboffset "Std.Time.Second.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instToStringOffset")] pub c_l_std_time_second_insttostringoffset "Std.Time.Second.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instInhabitedOrdinal")] pub c_l_std_time_week_aligned_instinhabitedordinal "Std.Time.Week.Aligned.instInhabitedOrdinal" = {
+        let v7890_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7889_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v7888_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v7887_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v7887_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v7888_x_2 = f_lean_int_emod(&v7887_x_2, &v7887_x_1);
+        let v7889_x_2 = f_lean_int_add(&v7888_x_2, &v7888_x_1);
+        let v7890_x_2 = f_lean_int_emod(&v7889_x_2, &v7889_x_1);
+        f_lean_int_add(&v7890_x_2, &v7890_x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3 "Std.Time.Week.Aligned.instOfNatOrdinal._aux_1._closed_3" = {
+        let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7893_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7891_x_1 = nat(4);
+        let v7892_x_1 = f_lean_nat_to_int(v7891_x_1.clone());
+        let v7892_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7893_x_2 = f_lean_int_add(&v7892_x_2, &v7892_x_1);
+        let x_2 = f_lean_int_sub(&v7893_x_2, &v7893_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instOrdOrdinal")] pub c_l_std_time_week_aligned_instordordinal "Std.Time.Week.Aligned.instOrdOrdinal" = { obj(p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instReprOrdinal")] pub c_l_std_time_week_aligned_instreprordinal "Std.Time.Week.Aligned.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instAddOffset")] pub c_l_std_time_week_instaddoffset "Std.Time.Week.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset")] pub c_l_std_time_week_instinhabitedoffset "Std.Time.Week.instInhabitedOffset" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset._aux_1")] pub c_l_std_time_week_instinhabitedoffset_aux_1 "Std.Time.Week.instInhabitedOffset._aux_1" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_instinhabitedoffset_aux_1_closed_0 "Std.Time.Week.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOrdinal")] pub c_l_std_time_week_instinhabitedordinal "Std.Time.Week.instInhabitedOrdinal" = {
+        let v7899_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7898_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v7897_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v7896_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v7896_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v7897_x_2 = f_lean_int_emod(&v7896_x_2, &v7896_x_1);
+        let v7898_x_2 = f_lean_int_add(&v7897_x_2, &v7897_x_1);
+        let v7899_x_2 = f_lean_int_emod(&v7898_x_2, &v7898_x_1);
+        f_lean_int_add(&v7899_x_2, &v7899_x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instLEOffset")] pub c_l_std_time_week_instleoffset "Std.Time.Week.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instLTOffset")] pub c_l_std_time_week_instltoffset "Std.Time.Week.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instNegOffset")] pub c_l_std_time_week_instnegoffset "Std.Time.Week.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_instofnatordinal_aux_1_closed_3 "Std.Time.Week.instOfNatOrdinal._aux_1._closed_3" = {
+        let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7903_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7901_x_1 = nat(5);
+        let v7902_x_1 = f_lean_nat_to_int(v7901_x_1.clone());
+        let v7902_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7903_x_2 = f_lean_int_add(&v7902_x_2, &v7902_x_1);
+        let x_2 = f_lean_int_sub(&v7903_x_2, &v7903_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instOrdOffset")] pub c_l_std_time_week_instordoffset "Std.Time.Week.instOrdOffset" = { obj(p_l_std_time_week_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instOrdOrdinal")] pub c_l_std_time_week_instordordinal "Std.Time.Week.instOrdOrdinal" = { obj(p_l_std_time_week_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instReprOffset")] pub c_l_std_time_week_instreproffset "Std.Time.Week.instReprOffset" = { c_l_std_time_week_instreproffset_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_instreproffset_closed_0 "Std.Time.Week.instReprOffset._closed_0" = { obj(p_l_std_time_week_instreproffset_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instReprOrdinal")] pub c_l_std_time_week_instreprordinal "Std.Time.Week.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instSubOffset")] pub c_l_std_time_week_instsuboffset "Std.Time.Week.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instToStringOffset")] pub c_l_std_time_week_insttostringoffset "Std.Time.Week.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instInhabitedOrdinal")] pub c_l_std_time_week_ofyear_instinhabitedordinal "Std.Time.Week.OfYear.instInhabitedOrdinal" = {
+        let v7911_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7910_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v7909_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v7908_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v7908_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v7909_x_2 = f_lean_int_emod(&v7908_x_2, &v7908_x_1);
+        let v7910_x_2 = f_lean_int_add(&v7909_x_2, &v7909_x_1);
+        let v7911_x_2 = f_lean_int_emod(&v7910_x_2, &v7910_x_1);
+        f_lean_int_add(&v7911_x_2, &v7911_x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_instinhabitedordinal_closed_0 "Std.Time.Week.OfYear.instInhabitedOrdinal._closed_0" = {
+        let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        f_lean_int_sub(&x_1, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instLEOrdinal")] pub c_l_std_time_week_ofyear_instleordinal "Std.Time.Week.OfYear.instLEOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instLTOrdinal")] pub c_l_std_time_week_ofyear_instltordinal "Std.Time.Week.OfYear.instLTOrdinal" = { boxed(0) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0 "Std.Time.Week.OfYear.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4 "Std.Time.Week.OfYear.instOfNatOrdinal._aux_1._closed_4" = {
+        let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7914_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7912_x_1 = nat(52);
+        let v7913_x_1 = f_lean_nat_to_int(v7912_x_1.clone());
+        let v7913_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v7914_x_2 = f_lean_int_add(&v7913_x_2, &v7913_x_1);
+        let x_2 = f_lean_int_sub(&v7914_x_2, &v7914_x_1);
+        f_lean_int_add(&x_2, &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instOrdOrdinal")] pub c_l_std_time_week_ofyear_instordordinal "Std.Time.Week.OfYear.instOrdOrdinal" = { obj(p_l_std_time_week_ofyear_instordordinal_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instReprOrdinal")] pub c_l_std_time_week_ofyear_instreprordinal "Std.Time.Week.OfYear.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.Ordinal.ofNat._auto_1")] pub c_l_std_time_week_ofyear_ordinal_ofnat_auto_1 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1" = {
+        let v7921_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7921_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
+        let v7921_x_3 = boxed(2);
+        let v7922_x_1 = ctor(1, [v7921_x_3.clone(), v7921_x_2.clone(), v7921_x_1.clone()], 0).finish();
+        let v7922_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7923_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7922_x_2.clone()).push(v7922_x_1.clone()));
+        let v7920_x_1 = s("optConfig");
+        let v7920_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v7920_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v7920_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v7923_x_2 = f_l_lean_name_mkstr4(v7920_x_4.clone(), v7920_x_3.clone(), v7920_x_2.clone(), v7920_x_1.clone());
+        let v7923_x_3 = boxed(2);
+        let v7924_x_1 = ctor(1, [v7923_x_3.clone(), v7923_x_2.clone(), v7923_x_1.clone()], 0).finish();
+        let v7917_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
+        let v7918_x_1 = f_l_lean_mkatom(v7917_x_1.clone());
+        let v7918_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7924_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7918_x_2.clone()).push(v7918_x_1.clone()));
+        let v7925_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7924_x_2.clone()).push(v7924_x_1.clone()));
+        let v7916_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
+        let v7916_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v7916_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v7916_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v7925_x_2 = f_l_lean_name_mkstr4(v7916_x_4.clone(), v7916_x_3.clone(), v7916_x_2.clone(), v7916_x_1.clone());
+        let v7925_x_3 = boxed(2);
+        let v7926_x_1 = ctor(1, [v7925_x_3.clone(), v7925_x_2.clone(), v7925_x_1.clone()], 0).finish();
+        let v7926_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7927_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7926_x_2.clone()).push(v7926_x_1.clone()));
+        let v7927_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
+        let v7927_x_3 = boxed(2);
+        let v7928_x_1 = ctor(1, [v7927_x_3.clone(), v7927_x_2.clone(), v7927_x_1.clone()], 0).finish();
+        let v7928_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7929_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7928_x_2.clone()).push(v7928_x_1.clone()));
+        let v7935_x_1 = s("tacticSeq1Indented");
+        let v7935_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v7935_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v7935_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v7929_x_2 = f_l_lean_name_mkstr4(v7935_x_4.clone(), v7935_x_3.clone(), v7935_x_2.clone(), v7935_x_1.clone());
+        let v7929_x_3 = boxed(2);
+        let v7930_x_1 = ctor(1, [v7929_x_3.clone(), v7929_x_2.clone(), v7929_x_1.clone()], 0).finish();
+        let v7930_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v7931_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v7930_x_2.clone()).push(v7930_x_1.clone()));
+        let v7933_x_1 = s("tacticSeq");
+        let v7933_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v7933_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v7933_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v7931_x_2 = f_l_lean_name_mkstr4(v7933_x_4.clone(), v7933_x_3.clone(), v7933_x_2.clone(), v7933_x_1.clone());
+        let v7931_x_3 = boxed(2);
+        ctor(1, [v7931_x_3.clone(), v7931_x_2.clone(), v7931_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_10" = { s("decide") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_5" = {
+        let _x_1 = nat(0);
+        obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instAddOffset")] pub c_l_std_time_year_instaddoffset "Std.Time.Year.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instInhabitedOffset")] pub c_l_std_time_year_instinhabitedoffset "Std.Time.Year.instInhabitedOffset" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instInhabitedOffset._aux_1")] pub c_l_std_time_year_instinhabitedoffset_aux_1 "Std.Time.Year.instInhabitedOffset._aux_1" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instLEOffset")] pub c_l_std_time_year_instleoffset "Std.Time.Year.instLEOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instLTOffset")] pub c_l_std_time_year_instltoffset "Std.Time.Year.instLTOffset" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instNegOffset")] pub c_l_std_time_year_instnegoffset "Std.Time.Year.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instOrdOffset")] pub c_l_std_time_year_instordoffset "Std.Time.Year.instOrdOffset" = { obj(p_l_std_time_year_instordoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instReprOffset")] pub c_l_std_time_year_instreproffset "Std.Time.Year.instReprOffset" = { obj(p_l_std_time_year_instreproffset_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_std_time_year_instreproffset_aux_1_closed_0 "Std.Time.Year.instReprOffset._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instSubOffset")] pub c_l_std_time_year_instsuboffset "Std.Time.Year.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringEra")] pub c_l_std_time_year_insttostringera "Std.Time.Year.instToStringEra" = { obj(p_l_std_time_year_insttostringera_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringOffset")] pub c_l_std_time_year_insttostringoffset "Std.Time.Year.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
 }

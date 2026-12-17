@@ -469,3 +469,21 @@ pub fn inst_coe_binder_decl_binder() -> lean_obj::Obj {
 pub fn inst_coe_dep_arrow_term() -> lean_obj::Obj {
     inst_coe_raw_binder()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::import! {
+        fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
+        fn f_l_lean_parser_term_bracketedbinder(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_bracketedBinder";
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_TERM_BINDERIDENT: lean_obj::Obj = "l_Lean_Parser_Term_binderIdent";
+    }
+    lean_obj::lean_const! { pub c_l_lake_binder "Lake.binder" = {
+        let v1_x_1 = 0u8;
+        let v2_x_1 = f_l_lean_parser_term_bracketedbinder(v1_x_1);
+        let v2_x_2 = G_L_LEAN_PARSER_TERM_BINDERIDENT.get().clone();
+        f_l_lean_parser_orelse(v2_x_2.clone(), v2_x_1.clone())
+    } }
+}

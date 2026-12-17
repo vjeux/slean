@@ -3713,3 +3713,26 @@ pub fn entry_elab_reduce_config(
 ) -> CommandResult<ReduceConfig> {
     elab_reduce_config(m, cfg, init, log_exceptions)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig" = {
+        let v1925_x_1 = boxed(0);
+        let v1930_x_1 = s("ReduceConfig");
+        let v1930_x_2 = s("Command");
+        let v1930_x_3 = s("Meta");
+        let v1930_x_4 = s("Lean");
+        let v1925_x_2 = f_l_lean_name_mkstr4(v1930_x_4.clone(), v1930_x_3.clone(), v1930_x_2.clone(), v1930_x_1.clone());
+        let v1926_x_1 = f_l_lean_expr_const_override(v1925_x_2.clone(), v1925_x_1.clone());
+        let v1927_x_1 = ctor(1, [v1926_x_1.clone()], 0).finish();
+        let v1927_x_2 = obj(p_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig_evalexpr_boxed_0());
+        ctor(0, [v1927_x_2.clone(), v1927_x_1.clone()], 0).finish()
+    } }
+}

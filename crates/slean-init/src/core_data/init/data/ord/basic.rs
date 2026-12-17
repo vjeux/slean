@@ -107,3 +107,27 @@ pub fn inst_ord_int_lam(x: &Obj, y: &Obj) -> u8 {
 pub fn inst_ord_ordering_lam(x: u8) -> Obj {
     Nat::small(x as usize).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_compareon_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
+        pap fn p_l_instordbool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdBool___lam__0___boxed" / 2;
+        pap fn p_l_instordchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdChar___lam__0___boxed" / 2;
+        pap fn p_l_instordint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdInt___lam__0___boxed" / 2;
+        pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
+        pap fn p_l_instordordering_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdOrdering___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdBool")] pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdChar")] pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdInt")] pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdNat")] pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_instordnat_closed_0 "instOrdNat._closed_0" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrdOrdering")] pub c_l_instordordering "instOrdOrdering" = {
+        let v485_x_1 = obj(p_l_instordordering_lam_0_boxed_0());
+        let v485_x_2 = c_l_instordnat_closed_0();
+        obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v485_x_2.clone(), v485_x_1.clone()))
+    } }
+}

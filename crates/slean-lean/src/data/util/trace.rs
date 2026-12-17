@@ -1985,3 +1985,119 @@ macro_rules! builtin_trace_classes {
         }
     )*};
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_monadtrace_getinheritedtraceoptions_autoparam "Lean.MonadTrace.getInheritedTraceOptions._autoParam" = {
+        let v1219_x_1 = boxed(0);
+        let v1218_x_1 = s("get");
+        let v1218_x_2 = s("inheritedTraceOptions");
+        let v1219_x_2 = f_l_lean_name_mkstr2(v1218_x_2.clone(), v1218_x_1.clone());
+        let v1215_x_1 = nat(25);
+        let v1215_x_2 = nat(0);
+        let v1215_x_3 = s("inheritedTraceOptions.get");
+        let v1219_x_3 = ctor(0, [v1215_x_3.clone(), v1215_x_2.clone(), v1215_x_1.clone()], 0).finish();
+        let v1219_x_4 = boxed(2);
+        let v1220_x_1 = ctor(3, [v1219_x_4.clone(), v1219_x_3.clone(), v1219_x_2.clone(), v1219_x_1.clone()], 0).finish();
+        let v1220_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13();
+        let v1221_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1220_x_2.clone()).push(v1220_x_1.clone()));
+        let v1221_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11();
+        let v1221_x_3 = boxed(2);
+        let v1222_x_1 = ctor(1, [v1221_x_3.clone(), v1221_x_2.clone(), v1221_x_1.clone()], 0).finish();
+        let v1222_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1223_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1222_x_2.clone()).push(v1222_x_1.clone()));
+        let v1223_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9();
+        let v1223_x_3 = boxed(2);
+        let v1224_x_1 = ctor(1, [v1223_x_3.clone(), v1223_x_2.clone(), v1223_x_1.clone()], 0).finish();
+        let v1224_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1225_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1224_x_2.clone()).push(v1224_x_1.clone()));
+        let v1225_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7();
+        let v1225_x_3 = boxed(2);
+        let v1226_x_1 = ctor(1, [v1225_x_3.clone(), v1225_x_2.clone(), v1225_x_1.clone()], 0).finish();
+        let v1226_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1227_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1226_x_2.clone()).push(v1226_x_1.clone()));
+        let v1227_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4();
+        let v1227_x_3 = boxed(2);
+        ctor(1, [v1227_x_3.clone(), v1227_x_2.clone(), v1227_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_11" = {
+        let x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_13" = {
+        let v1213_x_1 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_10();
+        let x_1 = f_l_lean_mkatom(v1213_x_1.clone());
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_4" = {
+        let x_1 = s("tacticSeq");
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_5" = {
+        let _x_1 = nat(0);
+        obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_7" = {
+        let x_1 = s("tacticSeq1Indented");
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_2();
+        let x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9 "Lean.MonadTrace.getInheritedTraceOptions._autoParam._closed_9" = {
+        let x_1 = s("null");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_registertraceclass_auto_1 "Lean.registerTraceClass._auto_1" = {
+        let v1653_x_1 = s("decl_name%");
+        let v1654_x_1 = f_l_lean_mkatom(v1653_x_1.clone());
+        let v1654_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1655_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1654_x_2.clone()).push(v1654_x_1.clone()));
+        let v1651_x_1 = s("declName");
+        let v1651_x_2 = s("Term");
+        let v1651_x_3 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_1();
+        let v1651_x_4 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        let v1655_x_2 = f_l_lean_name_mkstr4(v1651_x_4.clone(), v1651_x_3.clone(), v1651_x_2.clone(), v1651_x_1.clone());
+        let v1655_x_3 = boxed(2);
+        let v1656_x_1 = ctor(1, [v1655_x_3.clone(), v1655_x_2.clone(), v1655_x_1.clone()], 0).finish();
+        let v1656_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_13();
+        let v1657_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1656_x_2.clone()).push(v1656_x_1.clone()));
+        let v1657_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_11();
+        let v1657_x_3 = boxed(2);
+        let v1658_x_1 = ctor(1, [v1657_x_3.clone(), v1657_x_2.clone(), v1657_x_1.clone()], 0).finish();
+        let v1658_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1646_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1658_x_2.clone()).push(v1658_x_1.clone()));
+        let v1646_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_9();
+        let v1646_x_3 = boxed(2);
+        let v1647_x_1 = ctor(1, [v1646_x_3.clone(), v1646_x_2.clone(), v1646_x_1.clone()], 0).finish();
+        let v1647_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1648_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1647_x_2.clone()).push(v1647_x_1.clone()));
+        let v1648_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_7();
+        let v1648_x_3 = boxed(2);
+        let v1649_x_1 = ctor(1, [v1648_x_3.clone(), v1648_x_2.clone(), v1648_x_1.clone()], 0).finish();
+        let v1649_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_5();
+        let v1650_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1649_x_2.clone()).push(v1649_x_1.clone()));
+        let v1650_x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_4();
+        let v1650_x_3 = boxed(2);
+        ctor(1, [v1650_x_3.clone(), v1650_x_2.clone(), v1650_x_1.clone()], 0).finish()
+    } }
+}

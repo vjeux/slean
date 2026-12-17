@@ -240,3 +240,13 @@ pub fn name_inst_to_string_lam(n: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     name_to_string(Name::from_obj(n), true).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_name_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Name_instToString___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instToString")] pub c_l_lean_name_insttostring "Lean.Name.instToString" = { obj(p_l_lean_name_insttostring_lam_0_0()) } }
+}

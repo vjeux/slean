@@ -96,3 +96,10 @@ pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
 pub fn with_share_common(self_: Obj, a: Obj) -> Obj {
     Closure::from_obj(self_).apply(vec![Obj::boxed(0), a])
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.StateFactoryPointed")] pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
+}

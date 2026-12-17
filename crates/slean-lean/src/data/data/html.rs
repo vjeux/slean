@@ -2940,3 +2940,27 @@ pub fn named_character_references() -> lean_obj::LArray<lean_types::Prod<LString
             .collect(),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        pap fn p_l_lean_insttoexprhtml_toexpr_0() -> lean_obj::closure::Closure = "l_Lean_instToExprHtml_toExpr" / 1;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140 "Lean.instImpl._closed_2._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140" = {
+        let x_1 = s("Html");
+        let x_2 = s("Lean");
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_insttoexprhtml "Lean.instToExprHtml" = {
+        let v773_x_1 = boxed(0);
+        let v773_x_2 = c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140();
+        let v772_x_1 = f_l_lean_expr_const_override(v773_x_2.clone(), v773_x_1.clone());
+        let v772_x_2 = obj(p_l_lean_insttoexprhtml_toexpr_0());
+        ctor(0, [v772_x_2.clone(), v772_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
+}

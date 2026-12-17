@@ -1780,3 +1780,43 @@ pub fn inst_repr_match_result_lam_0(r: &Obj, _prec: &Obj) -> Obj {
     }
     .into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+        pap fn p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_term_quotation_commandelab_stx_quot "Lean.Elab.Term.Quotation.commandElab_stx_quot_" = {
+        let v574_x_1 = s("ident");
+        let v574_x_2 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_2();
+        let v574_x_3 = s("Parser");
+        let v574_x_4 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_0();
+        let v575_x_1 = f_l_lean_name_mkstr4(v574_x_4.clone(), v574_x_3.clone(), v574_x_2.clone(), v574_x_1.clone());
+        let v576_x_1 = ctor(8, [v575_x_1.clone()], 0).finish();
+        let v573_x_1 = s("elab_stx_quot");
+        let v576_x_2 = ctor(5, [v573_x_1.clone()], 0).finish();
+        let v571_x_1 = s("andthen");
+        let v576_x_3 = f_l_lean_name_mkstr1(v571_x_1.clone());
+        let v577_x_1 = ctor(2, [v576_x_3.clone(), v576_x_2.clone(), v576_x_1.clone()], 0).finish();
+        let v577_x_2 = nat(1022);
+        let v569_x_1 = s("commandElab_stx_quot_");
+        let v569_x_2 = s("Quotation");
+        let v569_x_3 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_2();
+        let v569_x_4 = s("Elab");
+        let v569_x_5 = c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_0();
+        let v577_x_3 = f_l_lean_name_mkstr5(v569_x_5.clone(), v569_x_4.clone(), v569_x_3.clone(), v569_x_2.clone(), v569_x_1.clone());
+        ctor(3, [v577_x_3.clone(), v577_x_2.clone(), v577_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_term_quotation_instreprmatchresult "Lean.Elab.Term.Quotation.instReprMatchResult" = { obj(p_l_lean_elab_term_quotation_instreprmatchresult_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_0 "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.floatOutAntiquotTerms._lam_0._closed_0" = {
+        s("Lean")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_quotation_0_lean_elab_term_quotation_floatoutantiquotterms_lam_0_closed_2 "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.floatOutAntiquotTerms._lam_0._closed_2" = {
+        s("Term")
+    } }
+}

@@ -1020,3 +1020,48 @@ pub mod exports {
         super::numeral_to_coe(m, &e)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_initfn_closed_5_00_x40_lean_elab_tactic_normcast_1508164376_hygctx_hyg_2 "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_5._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2" = {
+        s("Lean")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig" = {
+        let v2050_x_1 = boxed(0);
+        let v2054_x_1 = s("Config");
+        let v2054_x_2 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3();
+        let v2054_x_3 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_2();
+        let v2054_x_4 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_initfn_closed_5_00_x40_lean_elab_tactic_normcast_1508164376_hygctx_hyg_2();
+        let v2050_x_2 = f_l_lean_name_mkstr4(v2054_x_4.clone(), v2054_x_3.clone(), v2054_x_2.clone(), v2054_x_1.clone());
+        let v2051_x_1 = f_l_lean_expr_const_override(v2050_x_2.clone(), v2050_x_1.clone());
+        let v2052_x_1 = ctor(1, [v2051_x_1.clone()], 0).finish();
+        let v2052_x_2 = obj(p_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_boxed_0());
+        ctor(0, [v2052_x_2.clone(), v2052_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_2 "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_2" = {
+        s("Meta")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3 "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_3" = {
+        s("Simp")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig" = {
+        let v2056_x_1 = boxed(0);
+        let v2060_x_1 = s("NormCastConfig");
+        let v2060_x_2 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_3();
+        let v2060_x_3 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig_evalexpr_closed_2();
+        let v2060_x_4 = c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_initfn_closed_5_00_x40_lean_elab_tactic_normcast_1508164376_hygctx_hyg_2();
+        let v2056_x_2 = f_l_lean_name_mkstr4(v2060_x_4.clone(), v2060_x_3.clone(), v2060_x_2.clone(), v2060_x_1.clone());
+        let v2057_x_1 = f_l_lean_expr_const_override(v2056_x_2.clone(), v2056_x_1.clone());
+        let v2058_x_1 = ctor(1, [v2057_x_1.clone()], 0).finish();
+        let v2058_x_2 = obj(p_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig_evalexpr_boxed_0());
+        ctor(0, [v2058_x_2.clone(), v2058_x_1.clone()], 0).finish()
+    } }
+}

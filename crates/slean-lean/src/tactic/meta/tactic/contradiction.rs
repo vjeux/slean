@@ -547,3 +547,20 @@ pub fn restore_state_lam(
     crate::meta::basic_state::saved_state_restore(m, &s)?;
     Ok(lean_obj::Obj::boxed(0))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_ElimEmptyInductive_instMonadBacktrackSavedStateM___lam__0___boxed" / 7;
+        pap fn p_l_lean_meta_savestate_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_saveState___boxed" / 5;
+        pap fn p_l_statereft_x27_lift_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem "Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM" = {
+        let v940_x_1 = obj(p_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem_lam_0_boxed_0());
+        let v939_x_1 = obj(p_l_lean_meta_savestate_boxed_0());
+        let v940_x_2 = obj(p_l_statereft_x27_lift_boxed_5(boxed(0), boxed(0), boxed(0), boxed(0), v939_x_1.clone()));
+        ctor(0, [v940_x_2.clone(), v940_x_1.clone()], 0).finish()
+    } }
+}

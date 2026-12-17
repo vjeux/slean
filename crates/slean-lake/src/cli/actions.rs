@@ -377,3 +377,10 @@ pub fn workspace_eval_lean_file(
     let child = lean_types::externs::init::system::io::spawn(spawn)?;
     lean_types::externs::init::system::io::child_wait(&stdio, &child)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+}

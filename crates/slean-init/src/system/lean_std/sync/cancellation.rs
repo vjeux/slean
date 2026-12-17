@@ -508,3 +508,13 @@ pub fn inst_to_string_cancellation_reason_lam_0(r: &Obj) -> Obj {
     };
     lean_obj::LString::new(&s).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_std_insttostringcancellationreason_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_instToStringCancellationReason___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringCancellationReason")] pub c_l_std_insttostringcancellationreason "Std.instToStringCancellationReason" = { obj(p_l_std_insttostringcancellationreason_lam_0_boxed_0()) } }
+}

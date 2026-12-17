@@ -185,3 +185,13 @@ pub mod exports {
 
 #[allow(dead_code)]
 fn _unused(_: LArray<Expr>) {}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_meta_transparencymode_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_TransparencyMode_hash___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_transparencymode_insthashable_lean "Lean.Meta.TransparencyMode.instHashable_lean" = { obj(p_l_lean_meta_transparencymode_hash_boxed_0()) } }
+}

@@ -270,3 +270,13 @@ pub mod exports {
         super::single_goal_at_insert_pos(&tree, &file_map, &c)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_autotry_0_lean_elab_tactic_autotry_computeappendsep_boxed_const_1 "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1" = {
+        let x_1 = 32u32;
+        boxed(x_1 as usize)
+    } }
+}

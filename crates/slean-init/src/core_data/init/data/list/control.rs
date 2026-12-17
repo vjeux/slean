@@ -163,3 +163,18 @@ pub fn list_inst_functor_map_const_lam(a: Obj, l: Obj) -> Obj {
     let n = List::<Obj>::cast_ref(&l).len();
     List::from_vec(vec![a; n]).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_list_instfunctor_lam_0_0() -> lean_obj::closure::Closure = "l_List_instFunctor___lam__0" / 4;
+        pap fn p_l_list_maptr_0() -> lean_obj::closure::Closure = "l_List_mapTR" / 4;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("List.instFunctor")] pub c_l_list_instfunctor "List.instFunctor" = {
+        let v5289_x_1 = obj(p_l_list_instfunctor_lam_0_0());
+        let v5289_x_2 = obj(p_l_list_maptr_0());
+        ctor(0, [v5289_x_2.clone(), v5289_x_1.clone()], 0).finish()
+    } }
+}

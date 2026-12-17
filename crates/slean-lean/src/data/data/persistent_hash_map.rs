@@ -928,3 +928,13 @@ pub fn to_array<K: Value, V: Value>(
         lean_obj::retype(m),
     ))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_persistenthashmap_insttostringstats "Lean.PersistentHashMap.instToStringStats" = { obj(p_l_lean_persistenthashmap_stats_tostring_0()) } }
+}

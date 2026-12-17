@@ -54,7 +54,7 @@ pub fn error_description_widget() -> lean_obj::Obj {
         }
     }
 
-    crate::gen_constants::c_l_lean_errordescriptionwidget()
+    crate::env::log::lean_consts::c_l_lean_errordescriptionwidget()
 }
 
 /// `expandNamedErrorMacro stx`: ``(Lean.<fn> $[$ref]? $(quote id.getId) m! $msg)`` for an

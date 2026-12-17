@@ -331,3 +331,23 @@ pub mod exports {
         super::classify_type(m, &ty).map(|l| l as u8)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::ctor;
+    lean_obj::import! {
+        fn f_l_lean_instinhabitedscopedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedScopedEnvExtension_default___redArg";
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT: lean_obj::Obj = "l_Lean_Meta_instInhabitedSimpEntry_default";
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_normcast_instinhabitednormcastextension "Lean.Meta.NormCast.instInhabitedNormCastExtension" = {
+        c_l_lean_meta_normcast_instinhabitednormcastextension_default()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_normcast_instinhabitednormcastextension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default" = {
+        let v1048_x_1 = G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT.get().clone();
+        let v1049_x_1 = f_l_lean_instinhabitedscopedenvextension_default_redarg(v1048_x_1.clone());
+        ctor(0, [v1049_x_1.clone(), v1049_x_1.clone(), v1049_x_1.clone()], 0).finish()
+    } }
+}

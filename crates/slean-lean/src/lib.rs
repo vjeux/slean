@@ -52,7 +52,5 @@ pub fn entry_points() -> Vec<*const ()> {
 pub mod derived;
 #[path = "gen/exports.rs"]
 pub mod exports;
-#[path = "gen/constants.rs"]
-pub mod gen_constants;
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;

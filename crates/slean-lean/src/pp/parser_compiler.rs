@@ -895,3 +895,93 @@ pub fn register_parser_compiler_lam_1(
         Ok(Obj::boxed(0))
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__0___boxed" / 3;
+        pap fn p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__1___boxed" / 2;
+        pap fn p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__2___boxed" / 2;
+        pap fn p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__3___boxed" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
+    }
+    lean_obj::lean_const! { pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute" = {
+        c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default" = {
+        let v1523_x_1 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_3_boxed_0());
+        let v1523_x_2 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_2_boxed_0());
+        let v1523_x_3 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_1_boxed_0());
+        let v1523_x_4 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_0_boxed_0());
+        let v1523_x_5 = boxed(0);
+        let v1523_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        let v1524_x_1 = ctor(0, [v1523_x_6.clone(), v1523_x_5.clone(), v1523_x_4.clone(), v1523_x_3.clone(), v1523_x_2.clone(), v1523_x_1.clone()], 0).finish();
+        let v1524_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
+        ctor(0, [v1524_x_2.clone(), v1524_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_parsercompiler_registercombinatorattribute_auto_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1" = {
+        let v1532_x_1 = s("decl_name%");
+        let v1533_x_1 = f_l_lean_mkatom(v1532_x_1.clone());
+        let v1533_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();
+        let v1534_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1533_x_2.clone()).push(v1533_x_1.clone()));
+        let v1530_x_1 = s("declName");
+        let v1530_x_2 = s("Term");
+        let v1530_x_3 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_1();
+        let v1530_x_4 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_0();
+        let v1534_x_2 = f_l_lean_name_mkstr4(v1530_x_4.clone(), v1530_x_3.clone(), v1530_x_2.clone(), v1530_x_1.clone());
+        let v1534_x_3 = boxed(2);
+        let v1535_x_1 = ctor(1, [v1534_x_3.clone(), v1534_x_2.clone(), v1534_x_1.clone()], 0).finish();
+        let v1526_x_1 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_10();
+        let v1527_x_1 = f_l_lean_mkatom(v1526_x_1.clone());
+        let v1527_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();
+        let v1535_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1527_x_2.clone()).push(v1527_x_1.clone()));
+        let v1536_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1535_x_2.clone()).push(v1535_x_1.clone()));
+        let v1525_x_1 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_10();
+        let v1525_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_2();
+        let v1525_x_3 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_1();
+        let v1525_x_4 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_0();
+        let v1536_x_2 = f_l_lean_name_mkstr4(v1525_x_4.clone(), v1525_x_3.clone(), v1525_x_2.clone(), v1525_x_1.clone());
+        let v1536_x_3 = boxed(2);
+        let v1537_x_1 = ctor(1, [v1536_x_3.clone(), v1536_x_2.clone(), v1536_x_1.clone()], 0).finish();
+        let v1537_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();
+        let v1538_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1537_x_2.clone()).push(v1537_x_1.clone()));
+        let v1548_x_1 = s("null");
+        let v1538_x_2 = f_l_lean_name_mkstr1(v1548_x_1.clone());
+        let v1538_x_3 = boxed(2);
+        let v1539_x_1 = ctor(1, [v1538_x_3.clone(), v1538_x_2.clone(), v1538_x_1.clone()], 0).finish();
+        let v1539_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();
+        let v1540_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1539_x_2.clone()).push(v1539_x_1.clone()));
+        let v1546_x_1 = s("tacticSeq1Indented");
+        let v1546_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_2();
+        let v1546_x_3 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_1();
+        let v1546_x_4 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_0();
+        let v1540_x_2 = f_l_lean_name_mkstr4(v1546_x_4.clone(), v1546_x_3.clone(), v1546_x_2.clone(), v1546_x_1.clone());
+        let v1540_x_3 = boxed(2);
+        let v1541_x_1 = ctor(1, [v1540_x_3.clone(), v1540_x_2.clone(), v1540_x_1.clone()], 0).finish();
+        let v1541_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();
+        let v1542_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1541_x_2.clone()).push(v1541_x_1.clone()));
+        let v1544_x_1 = s("tacticSeq");
+        let v1544_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_2();
+        let v1544_x_3 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_1();
+        let v1544_x_4 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_0();
+        let v1542_x_2 = f_l_lean_name_mkstr4(v1544_x_4.clone(), v1544_x_3.clone(), v1544_x_2.clone(), v1544_x_1.clone());
+        let v1542_x_3 = boxed(2);
+        ctor(1, [v1542_x_3.clone(), v1542_x_2.clone(), v1542_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_0 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_10 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_2 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1._closed_5" = {
+        let _x_1 = nat(0);
+        obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    } }
+}

@@ -2113,3 +2113,84 @@ pub fn simp_global_config() -> lean_types::lean::meta::basic::ConfigWithKey {
         .get()
         .clone()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_meta_config_toconfigwithkey(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Config_toConfigWithKey";
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_logat_at_00lean_log_at_00lean_logwarning_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_1_spec_1_spec_3_lam_0_closed_1 "Lean.logAt._at_.Lean.log._at_.Lean.logWarning._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_1.spec_1.spec_3._lam_0._closed_1" = {
+        s("Tactic")
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_instbeqsimptheorem "Lean.Meta.instBEqSimpTheorem" = { obj(p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_meta_mksimpext_auto_1 "Lean.Meta.mkSimpExt._auto_1" = {
+        let v1031_x_1 = s("decl_name%");
+        let v1032_x_1 = f_l_lean_mkatom(v1031_x_1.clone());
+        let v1032_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
+        let v1033_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1032_x_2.clone()).push(v1032_x_1.clone()));
+        let v1029_x_1 = s("declName");
+        let v1029_x_2 = s("Term");
+        let v1029_x_3 = c_l_lean_meta_mksimpext_auto_1_closed_0();
+        let v1029_x_4 = c_l_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_closed_6_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4();
+        let v1033_x_2 = f_l_lean_name_mkstr4(v1029_x_4.clone(), v1029_x_3.clone(), v1029_x_2.clone(), v1029_x_1.clone());
+        let v1033_x_3 = boxed(2);
+        let v1034_x_1 = ctor(1, [v1033_x_3.clone(), v1033_x_2.clone(), v1033_x_1.clone()], 0).finish();
+        let v1025_x_1 = c_l_lean_meta_mksimpext_auto_1_closed_8();
+        let v1026_x_1 = f_l_lean_mkatom(v1025_x_1.clone());
+        let v1026_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
+        let v1034_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1026_x_2.clone()).push(v1026_x_1.clone()));
+        let v1036_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1034_x_2.clone()).push(v1034_x_1.clone()));
+        let v1047_x_1 = c_l_lean_meta_mksimpext_auto_1_closed_8();
+        let v1047_x_2 = c_l_lean_logat_at_00lean_log_at_00lean_logwarning_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_1_spec_1_spec_3_lam_0_closed_1();
+        let v1047_x_3 = c_l_lean_meta_mksimpext_auto_1_closed_0();
+        let v1047_x_4 = c_l_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_closed_6_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4();
+        let v1036_x_2 = f_l_lean_name_mkstr4(v1047_x_4.clone(), v1047_x_3.clone(), v1047_x_2.clone(), v1047_x_1.clone());
+        let v1036_x_3 = boxed(2);
+        let v1037_x_1 = ctor(1, [v1036_x_3.clone(), v1036_x_2.clone(), v1036_x_1.clone()], 0).finish();
+        let v1037_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
+        let v1038_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1037_x_2.clone()).push(v1037_x_1.clone()));
+        let v1046_x_1 = s("null");
+        let v1038_x_2 = f_l_lean_name_mkstr1(v1046_x_1.clone());
+        let v1038_x_3 = boxed(2);
+        let v1039_x_1 = ctor(1, [v1038_x_3.clone(), v1038_x_2.clone(), v1038_x_1.clone()], 0).finish();
+        let v1039_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
+        let v1040_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1039_x_2.clone()).push(v1039_x_1.clone()));
+        let v1044_x_1 = s("tacticSeq1Indented");
+        let v1044_x_2 = c_l_lean_logat_at_00lean_log_at_00lean_logwarning_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_1_spec_1_spec_3_lam_0_closed_1();
+        let v1044_x_3 = c_l_lean_meta_mksimpext_auto_1_closed_0();
+        let v1044_x_4 = c_l_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_closed_6_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4();
+        let v1040_x_2 = f_l_lean_name_mkstr4(v1044_x_4.clone(), v1044_x_3.clone(), v1044_x_2.clone(), v1044_x_1.clone());
+        let v1040_x_3 = boxed(2);
+        let v1041_x_1 = ctor(1, [v1040_x_3.clone(), v1040_x_2.clone(), v1040_x_1.clone()], 0).finish();
+        let v1041_x_2 = c_l_lean_meta_mksimpext_auto_1_closed_3();
+        let v1042_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1041_x_2.clone()).push(v1041_x_1.clone()));
+        let v1035_x_1 = s("tacticSeq");
+        let v1035_x_2 = c_l_lean_logat_at_00lean_log_at_00lean_logwarning_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_1_spec_1_spec_3_lam_0_closed_1();
+        let v1035_x_3 = c_l_lean_meta_mksimpext_auto_1_closed_0();
+        let v1035_x_4 = c_l_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_closed_6_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4();
+        let v1042_x_2 = f_l_lean_name_mkstr4(v1035_x_4.clone(), v1035_x_3.clone(), v1035_x_2.clone(), v1035_x_1.clone());
+        let v1042_x_3 = boxed(2);
+        ctor(1, [v1042_x_3.clone(), v1042_x_2.clone(), v1042_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_0 "Lean.Meta.mkSimpExt._auto_1._closed_0" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_3 "Lean.Meta.mkSimpExt._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_mksimpext_auto_1_closed_8 "Lean.Meta.mkSimpExt._auto_1._closed_8" = { s("exact") } }
+    lean_obj::lean_const! { pub c_l_lean_meta_simpglobalconfig "Lean.Meta.simpGlobalConfig" = {
+        let v1093_x_1 = 0u8;
+        let v1093_x_2 = 0u8;
+        let v1093_x_3 = 2u8;
+        let v1093_x_4 = 1u8;
+        let v1093_x_5 = 0u8;
+        let v1094_x_1 = ctor(0, [], 20).u8(0, v1093_x_5).u8(1, v1093_x_5).u8(2, v1093_x_5).u8(3, v1093_x_5).u8(4, v1093_x_5).u8(5, v1093_x_4).u8(6, v1093_x_4).u8(7, v1093_x_5).u8(8, v1093_x_4).u8(9, v1093_x_3).u8(10, v1093_x_2).u8(11, v1093_x_4).u8(12, v1093_x_5).u8(13, v1093_x_4).u8(14, v1093_x_1).u8(15, v1093_x_4).u8(16, v1093_x_5).u8(17, v1093_x_4).u8(18, v1093_x_4).u8(19, v1093_x_5).finish();
+        f_l_lean_meta_config_toconfigwithkey(v1094_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_closed_6_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4 "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4" = {
+        s("Lean")
+    } }
+}

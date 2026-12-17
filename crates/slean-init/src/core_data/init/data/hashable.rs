@@ -58,3 +58,33 @@ pub fn inst_hashable_punit_lam(_u: Obj) -> u64 {
 pub fn inst_hashable_uint64_lam(n: u64) -> u64 {
     n
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insthashablebool_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashableBool___lam__0___boxed" / 1;
+        pap fn p_l_insthashableint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashableInt___lam__0___boxed" / 1;
+        pap fn p_l_insthashablepempty_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashablePEmpty___lam__0___boxed" / 1;
+        pap fn p_l_insthashablepunit_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashablePUnit___lam__0___boxed" / 1;
+        pap fn p_l_insthashableuint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashableUInt64___lam__0___boxed" / 1;
+        pap fn p_l_uint16_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt16_toUInt64___boxed" / 1;
+        pap fn p_l_uint32_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt32_toUInt64___boxed" / 1;
+        pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
+        pap fn p_l_uint8_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_toUInt64___boxed" / 1;
+        pap fn p_l_usize_touint64_boxed_0() -> lean_obj::closure::Closure = "l_USize_toUInt64___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableBool")] pub c_l_insthashablebool "instHashableBool" = { obj(p_l_insthashablebool_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableChar")] pub c_l_insthashablechar "instHashableChar" = { c_l_insthashableuint32_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt")] pub c_l_insthashableint "instHashableInt" = { obj(p_l_insthashableint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableNat")] pub c_l_insthashablenat "instHashableNat" = { obj(p_l_uint64_ofnat_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePEmpty")] pub c_l_insthashablepempty "instHashablePEmpty" = { obj(p_l_insthashablepempty_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePUnit")] pub c_l_insthashablepunit "instHashablePUnit" = { obj(p_l_insthashablepunit_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt16")] pub c_l_insthashableuint16 "instHashableUInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt32")] pub c_l_insthashableuint32 "instHashableUInt32" = { c_l_insthashableuint32_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_insthashableuint32_closed_0 "instHashableUInt32._closed_0" = { obj(p_l_uint32_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt64")] pub c_l_insthashableuint64 "instHashableUInt64" = { obj(p_l_insthashableuint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt8")] pub c_l_insthashableuint8 "instHashableUInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUSize")] pub c_l_insthashableusize "instHashableUSize" = { obj(p_l_usize_touint64_boxed_0()) } }
+}

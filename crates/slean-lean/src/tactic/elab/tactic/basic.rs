@@ -2619,3 +2619,256 @@ pub fn entry_handle_ex(
         },
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg";
+        fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
+        fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+        pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+        pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+        pap fn p_l_lean_elab_tactic_instalternativetacticm_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instAlternativeTacticM___lam__0___boxed" / 12;
+        pap fn p_l_lean_elab_tactic_instmonadtacticm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instMonadTacticM___lam__0___boxed" / 11;
+        pap fn p_l_lean_elab_tactic_instmonadtacticm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instMonadTacticM___lam__1___boxed" / 13;
+        pap fn p_l_lean_elab_tactic_orelse_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_orElse___boxed" / 12;
+        pap fn p_l_lean_elab_term_instmonadtermelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadTermElabM___lam__0___boxed" / 9;
+        pap fn p_l_lean_elab_term_instmonadtermelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadTermElabM___lam__1___boxed" / 11;
+        pap fn p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0" / 3;
+        pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+        pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+        pap fn p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed" / 4;
+        pap fn p_l_readert_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__2" / 5;
+        pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+        pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed" / 4;
+        pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__2" / 5;
+        pap fn p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadFunctor___aux__1___boxed" / 7;
+        pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM: lean_obj::Obj = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM";
+        pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
+        pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_instalternativetacticm "Lean.Elab.Tactic.instAlternativeTacticM" = {
+        let v521_x_1 = f_l_instmonadeio_redarg();
+        let x_1 = f_l_statereft_x27_instmonad_redarg(v521_x_1.clone());
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0());
+        let x_8 = obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0());
+        let x_9 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_15 = ctor(0, [x_11.clone(), x_7.clone(), x_14.clone(), x_13.clone(), x_12.clone()], 0).finish();
+        let x_16 = ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = boxed(0);
+        let x_27 = obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0());
+        let x_28 = obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0());
+        let x_29 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_24.clone()));
+        let x_33 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_23.clone()));
+        let x_34 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_22.clone()));
+        let x_186 = ctor(0, [x_31.clone(), x_27.clone(), x_34.clone(), x_33.clone(), x_32.clone()], 0).finish();
+        let x_35 = x_186.clone();
+        let x_185 = ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_185.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = x_37.ctor().expect("a constructor object").field(0).clone();
+        let _x_39 = boxed(0);
+        let x_41 = x_38.ctor().expect("a constructor object").field(0).clone();
+        let x_42 = x_38.ctor().expect("a constructor object").field(2).clone();
+        let x_43 = x_38.ctor().expect("a constructor object").field(3).clone();
+        let x_44 = x_38.ctor().expect("a constructor object").field(4).clone();
+        let _x_45 = boxed(0);
+        let x_47 = obj(p_l_lean_elab_term_instmonadtermelabm_lam_0_boxed_0());
+        let x_48 = obj(p_l_lean_elab_term_instmonadtermelabm_lam_1_boxed_0());
+        let x_49 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_41.clone()));
+        let x_50 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_41.clone()));
+        let x_51 = ctor(0, [x_49.clone(), x_50.clone()], 0).finish();
+        let x_52 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_44.clone()));
+        let x_53 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_43.clone()));
+        let x_54 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_42.clone()));
+        let x_180 = ctor(0, [x_51.clone(), x_47.clone(), x_54.clone(), x_53.clone(), x_52.clone()], 0).finish();
+        let x_55 = x_180.clone();
+        let x_179 = ctor(0, [x_55.clone(), x_48.clone()], 0).finish();
+        let x_56 = x_179.clone();
+        let x_57 = f_l_statereft_x27_instmonad_redarg(x_56.clone());
+        let x_58 = x_57.ctor().expect("a constructor object").field(0).clone();
+        let x_59 = x_58.ctor().expect("a constructor object").field(0).clone();
+        let x_60 = x_58.ctor().expect("a constructor object").field(2).clone();
+        let x_61 = x_58.ctor().expect("a constructor object").field(3).clone();
+        let x_62 = x_58.ctor().expect("a constructor object").field(4).clone();
+        let _x_63 = boxed(0);
+        let x_65 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_62.clone()));
+        let x_66 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_61.clone()));
+        let x_67 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_60.clone()));
+        let x_68 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_59.clone()));
+        let x_69 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_59.clone()));
+        let x_70 = ctor(0, [x_68.clone(), x_69.clone()], 0).finish();
+        let x_71 = obj(p_l_readert_pure_boxed_3(boxed(0), boxed(0), x_57.clone()));
+        let x_176 = ctor(0, [x_70.clone(), x_71.clone(), x_67.clone(), x_66.clone(), x_65.clone()], 0).finish();
+        let x_72 = x_176.clone();
+        let x_73 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_74 = x_73.ctor().expect("a constructor object").field(0).clone();
+        let x_75 = x_73.ctor().expect("a constructor object").field(2).clone();
+        let x_76 = x_73.ctor().expect("a constructor object").field(3).clone();
+        let x_77 = x_73.ctor().expect("a constructor object").field(4).clone();
+        let x_78 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_74.clone()));
+        let x_79 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_74.clone()));
+        let x_80 = ctor(0, [x_78.clone(), x_79.clone()], 0).finish();
+        let x_81 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_77.clone()));
+        let x_82 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_76.clone()));
+        let x_83 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_75.clone()));
+        let x_84 = ctor(0, [x_80.clone(), x_7.clone(), x_83.clone(), x_82.clone(), x_81.clone()], 0).finish();
+        let x_85 = ctor(0, [x_84.clone(), x_8.clone()], 0).finish();
+        let x_86 = f_l_statereft_x27_instmonad_redarg(x_85.clone());
+        let x_87 = x_86.ctor().expect("a constructor object").field(0).clone();
+        let _x_88 = boxed(0);
+        let x_90 = x_87.ctor().expect("a constructor object").field(0).clone();
+        let x_91 = x_87.ctor().expect("a constructor object").field(2).clone();
+        let x_92 = x_87.ctor().expect("a constructor object").field(3).clone();
+        let x_93 = x_87.ctor().expect("a constructor object").field(4).clone();
+        let _x_94 = boxed(0);
+        let x_96 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_90.clone()));
+        let x_97 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_90.clone()));
+        let x_98 = ctor(0, [x_96.clone(), x_97.clone()], 0).finish();
+        let x_99 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_93.clone()));
+        let x_100 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_92.clone()));
+        let x_101 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_91.clone()));
+        let x_171 = ctor(0, [x_98.clone(), x_27.clone(), x_101.clone(), x_100.clone(), x_99.clone()], 0).finish();
+        let x_102 = x_171.clone();
+        let x_170 = ctor(0, [x_102.clone(), x_28.clone()], 0).finish();
+        let x_103 = x_170.clone();
+        let x_104 = f_l_statereft_x27_instmonad_redarg(x_103.clone());
+        let x_105 = x_104.ctor().expect("a constructor object").field(0).clone();
+        let _x_106 = boxed(0);
+        let x_108 = x_105.ctor().expect("a constructor object").field(0).clone();
+        let x_109 = x_105.ctor().expect("a constructor object").field(2).clone();
+        let x_110 = x_105.ctor().expect("a constructor object").field(3).clone();
+        let x_111 = x_105.ctor().expect("a constructor object").field(4).clone();
+        let _x_112 = boxed(0);
+        let x_114 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_108.clone()));
+        let x_115 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_108.clone()));
+        let x_116 = ctor(0, [x_114.clone(), x_115.clone()], 0).finish();
+        let x_117 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_111.clone()));
+        let x_118 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_110.clone()));
+        let x_119 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_109.clone()));
+        let x_165 = ctor(0, [x_116.clone(), x_47.clone(), x_119.clone(), x_118.clone(), x_117.clone()], 0).finish();
+        let x_120 = x_165.clone();
+        let x_164 = ctor(0, [x_120.clone(), x_48.clone()], 0).finish();
+        let x_121 = x_164.clone();
+        let x_122 = f_l_statereft_x27_instmonad_redarg(x_121.clone());
+        let x_123 = x_122.ctor().expect("a constructor object").field(0).clone();
+        let _x_124 = boxed(0);
+        let x_126 = x_123.ctor().expect("a constructor object").field(0).clone();
+        let x_127 = x_123.ctor().expect("a constructor object").field(2).clone();
+        let x_128 = x_123.ctor().expect("a constructor object").field(3).clone();
+        let x_129 = x_123.ctor().expect("a constructor object").field(4).clone();
+        let _x_130 = boxed(0);
+        let x_132 = obj(p_l_lean_elab_tactic_instmonadtacticm_lam_0_boxed_0());
+        let x_133 = obj(p_l_lean_elab_tactic_instmonadtacticm_lam_1_boxed_0());
+        let x_134 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_126.clone()));
+        let x_135 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_126.clone()));
+        let x_136 = ctor(0, [x_134.clone(), x_135.clone()], 0).finish();
+        let x_137 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_129.clone()));
+        let x_138 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_128.clone()));
+        let x_139 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_127.clone()));
+        let x_159 = ctor(0, [x_136.clone(), x_132.clone(), x_139.clone(), x_138.clone(), x_137.clone()], 0).finish();
+        let x_140 = x_159.clone();
+        let x_158 = ctor(0, [x_140.clone(), x_133.clone()], 0).finish();
+        let x_141 = x_158.clone();
+        let v499_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_14();
+        let v500_x_1 = obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(v499_x_1.clone()));
+        let v498_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_14();
+        let v500_x_2 = obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(v498_x_1.clone()));
+        let x_142 = ctor(0, [v500_x_2.clone(), v500_x_1.clone()], 0).finish();
+        let x_143 = G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM.get().clone();
+        let x_144 = x_143.ctor().expect("a constructor object").field(0).clone();
+        let x_145 = obj(p_l_readert_instmonadfunctor_redarg_lam_0_0());
+        let x_146 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_0();
+        let x_147 = obj(p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(boxed(0), boxed(0), boxed(0)));
+        let x_148 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_1();
+        let x_149 = f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(x_147.clone(), x_148.clone(), x_144.clone());
+        let x_150 = f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(x_145.clone(), x_146.clone(), x_149.clone());
+        let x_151 = x_150.ctor().expect("a constructor object").field(0).clone();
+        let v1939_x_1 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_0();
+        let v1938_x_1 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_1();
+        let v1943_x_1 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_0();
+        let v1942_x_1 = c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_1();
+        let v1942_x_2 = G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM.get().clone();
+        let v1943_x_2 = obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(v1942_x_2.clone(), v1942_x_1.clone()));
+        let v1938_x_2 = obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(v1943_x_2.clone(), v1943_x_1.clone()));
+        let v1939_x_2 = obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(v1938_x_2.clone(), v1938_x_1.clone()));
+        let x_152 = obj(p_l_lean_instaddmessagecontextofmonadlift_redarg_lam_0_2(v1939_x_2.clone(), v1939_x_1.clone()));
+        let x_153 = f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(x_152.clone(), x_141.clone());
+        let x_154 = ctor(0, [x_142.clone(), x_151.clone(), x_153.clone()], 0).finish();
+        let x_155 = obj(p_l_lean_elab_tactic_instalternativetacticm_lam_0_boxed_2(x_141.clone(), x_154.clone()));
+        let x_156 = obj(p_l_lean_elab_tactic_orelse_boxed_0());
+        ctor(0, [x_72.clone(), x_155.clone(), x_156.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instalternativetacticm_closed_11 "Lean.Elab.Tactic.instAlternativeTacticM._closed_11" = {
+        let v495_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_8();
+        let x_1 = obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(v495_x_1.clone()));
+        let v506_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_8();
+        let x_2 = obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(v506_x_1.clone()));
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instalternativetacticm_closed_14 "Lean.Elab.Tactic.instAlternativeTacticM._closed_14" = {
+        let v497_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_11();
+        let x_1 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(v497_x_1.clone()));
+        let v496_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_11();
+        let x_2 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(v496_x_1.clone()));
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instalternativetacticm_closed_2 "Lean.Elab.Tactic.instAlternativeTacticM._closed_2" = {
+        let v494_x_1 = G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM.get().clone();
+        let x_1 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(v494_x_1.clone()));
+        let v493_x_1 = G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM.get().clone();
+        let x_2 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(v493_x_1.clone()));
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instalternativetacticm_closed_5 "Lean.Elab.Tactic.instAlternativeTacticM._closed_5" = {
+        let v503_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_2();
+        let x_1 = obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(v503_x_1.clone()));
+        let v502_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_2();
+        let x_2 = obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(v502_x_1.clone()));
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_instalternativetacticm_closed_8 "Lean.Elab.Tactic.instAlternativeTacticM._closed_8" = {
+        let v505_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_5();
+        let x_1 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(v505_x_1.clone()));
+        let v504_x_1 = c_l_lean_elab_tactic_instalternativetacticm_closed_5();
+        let x_2 = obj(p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(v504_x_1.clone()));
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_0 "Lean.Elab.Tactic.withTacticInfoContext._redArg._closed_0" = { obj(p_l_readert_instmonadlift_redarg_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_withtacticinfocontext_redarg_closed_1 "Lean.Elab.Tactic.withTacticInfoContext._redArg._closed_1" = {
+        obj(p_l_statereft_x27_lift_boxed_3(boxed(0), boxed(0), boxed(0)))
+    } }
+}

@@ -353,7 +353,7 @@ pub fn port_paths(text: &str) -> BTreeMap<String, String> {
             let p = p.split(" (").next().unwrap_or(p).trim();
             (d.trim().to_string(), p.to_string())
         })
-        .filter(|(_, p)| !p.is_empty() && !p.starts_with("gen_constants::") && !p.contains(' '))
+        .filter(|(_, p)| !p.is_empty() && !p.contains("lean_consts::") && !p.contains(' '))
         .collect()
 }
 
@@ -3370,7 +3370,7 @@ mod tests {
             Some("Lean.A.h")
         );
         let ports = port_paths(
-            "Lean.A.f = a::entries::f (via M)\n# unreferenced (x): Lean.A.g\nLean.A.h = gen_constants::d_h\n",
+            "Lean.A.f = a::entries::f (via M)\n# unreferenced (x): Lean.A.g\nLean.A.h = a::lean_consts::c_h\n",
         );
         let all: BTreeMap<String, (String, String)> = ports
             .into_iter()

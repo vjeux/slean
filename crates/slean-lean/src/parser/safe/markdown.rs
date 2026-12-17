@@ -1632,3 +1632,141 @@ pub mod startup {
         Ok(empty_ref())
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+        pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+        pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+        pap fn p_l_lean_doc_instmarkdownblockelabinlineelabblock_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__0___boxed" / 5;
+        pap fn p_l_lean_doc_instmarkdownblockelabinlineelabblock_lam_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__1___boxed" / 11;
+        pap fn p_l_lean_doc_instmarkdowninlineelabinline_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownInlineElabInline___lam__0___boxed" / 5;
+        pap fn p_l_lean_doc_instmarkdowninlineelabinline_lam_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownInlineElabInline___lam__1___boxed" / 10;
+        pap fn p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Doc_instMarkdownInlineEmpty___lam__0___boxed" / 7;
+        pap fn p_l_lean_doc_insttomarkdownsnippet_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instToMarkdownSnippet___lam__0___boxed" / 7;
+        pap fn p_l_lean_doc_insttomarkdownsnippet_lam_1_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instToMarkdownSnippet___lam__1___boxed" / 9;
+        pap fn p_l_lean_doc_insttomarkdownversodocstring_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instToMarkdownVersoDocString___lam__0___boxed" / 7;
+        pap fn p_l_lean_doc_insttomarkdownversodocstring_lam_1_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_instToMarkdownVersoDocString___lam__1___boxed" / 9;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_doc_instmarkdownblockelabinlineelabblock "Lean.Doc.instMarkdownBlockElabInlineElabBlock" = {
+        let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = obj(p_l_lean_doc_instmarkdownblockelabinlineelabblock_lam_0_boxed_0());
+        let x_8 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2();
+        let x_9 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3();
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_11 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_12 = ctor(0, [x_10.clone(), x_11.clone()], 0).finish();
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_15 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_16 = ctor(0, [x_12.clone(), x_8.clone(), x_15.clone(), x_14.clone(), x_13.clone()], 0).finish();
+        let x_17 = ctor(0, [x_16.clone(), x_9.clone()], 0).finish();
+        let x_18 = f_l_statereft_x27_instmonad_redarg(x_17.clone());
+        obj(p_l_lean_doc_instmarkdownblockelabinlineelabblock_lam_1_boxed_3(x_18.clone(), x_17.clone(), x_7.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_doc_instmarkdowninlineelabinline "Lean.Doc.instMarkdownInlineElabInline" = {
+        let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = obj(p_l_lean_doc_instmarkdowninlineelabinline_lam_0_boxed_0());
+        let x_8 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2();
+        let x_9 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3();
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_11 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_12 = ctor(0, [x_10.clone(), x_11.clone()], 0).finish();
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_15 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_16 = ctor(0, [x_12.clone(), x_8.clone(), x_15.clone(), x_14.clone(), x_13.clone()], 0).finish();
+        let x_17 = ctor(0, [x_16.clone(), x_9.clone()], 0).finish();
+        let x_18 = f_l_statereft_x27_instmonad_redarg(x_17.clone());
+        obj(p_l_lean_doc_instmarkdowninlineelabinline_lam_1_boxed_3(x_18.clone(), x_17.clone(), x_7.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_doc_instmarkdowninlineempty "Lean.Doc.instMarkdownInlineEmpty" = { obj(p_l_lean_doc_instmarkdowninlineempty_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_doc_insttomarkdownsnippet "Lean.Doc.instToMarkdownSnippet" = {
+        let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2();
+        let x_8 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3();
+        let x_9 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_15 = ctor(0, [x_11.clone(), x_7.clone(), x_14.clone(), x_13.clone(), x_12.clone()], 0).finish();
+        let x_16 = ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = c_l_lean_doc_instmarkdowninlineelabinline();
+        let x_19 = c_l_lean_doc_instmarkdownblockelabinlineelabblock();
+        let v185_x_1 = c_l_lean_doc_instmarkdownblockelabinlineelabblock();
+        let v185_x_2 = c_l_lean_doc_instmarkdowninlineelabinline();
+        let x_20 = obj(p_l_lean_doc_insttomarkdownsnippet_lam_0_boxed_2(v185_x_2.clone(), v185_x_1.clone()));
+        obj(p_l_lean_doc_insttomarkdownsnippet_lam_1_boxed_4(x_18.clone(), x_19.clone(), x_17.clone(), x_20.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_doc_insttomarkdownversodocstring "Lean.Doc.instToMarkdownVersoDocString" = {
+        let x_1 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2();
+        let x_8 = c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3();
+        let x_9 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_15 = ctor(0, [x_11.clone(), x_7.clone(), x_14.clone(), x_13.clone(), x_12.clone()], 0).finish();
+        let x_16 = ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = c_l_lean_doc_instmarkdowninlineelabinline();
+        let x_19 = c_l_lean_doc_instmarkdownblockelabinlineelabblock();
+        let v186_x_1 = c_l_lean_doc_instmarkdownblockelabinlineelabblock();
+        let v186_x_2 = c_l_lean_doc_instmarkdowninlineelabinline();
+        let x_20 = obj(p_l_lean_doc_insttomarkdownversodocstring_lam_0_boxed_2(v186_x_2.clone(), v186_x_1.clone()));
+        obj(p_l_lean_doc_insttomarkdownversodocstring_lam_1_boxed_4(x_18.clone(), x_19.clone(), x_17.clone(), x_20.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_doc_partmarkdown_redarg_closed_0_boxed_const_1 "Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_1" = {
+        let x_1 = f_l_instmonadeio_redarg();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_2" = {
+        obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_3 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_3" = {
+        obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_markdown_0_lean_doc_markerprefixspecial_closed_0_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.markerPrefixSpecial._closed_0._boxed_const_1" = {
+        let x_1 = 32u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_markdown_0_lean_doc_midlinespecial_closed_2_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1" = {
+        let x_1 = 91u32;
+        boxed(x_1 as usize)
+    } }
+}

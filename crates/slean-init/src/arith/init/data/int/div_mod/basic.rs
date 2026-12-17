@@ -124,3 +124,15 @@ mod tests {
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_int_ediv_boxed_0() -> lean_obj::closure::Closure = "l_Int_ediv___boxed" / 2;
+        pap fn p_l_int_emod_boxed_0() -> lean_obj::closure::Closure = "l_Int_emod___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDiv")] pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMod")] pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
+}

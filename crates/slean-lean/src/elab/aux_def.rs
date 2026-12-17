@@ -193,3 +193,83 @@ pub mod entries {
         super::elab_aux_def(m, stx)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_command_aux_def "Lean.Elab.Command.aux_def" = {
+        let v221_x_1 = c_l_lean_elab_command_aux_def_closed_38();
+        let v219_x_1 = s(":=");
+        let v220_x_1 = ctor(5, [v219_x_1.clone()], 0).finish();
+        let v216_x_1 = c_l_lean_elab_command_aux_def_closed_38();
+        let v212_x_1 = s(":");
+        let v213_x_1 = ctor(5, [v212_x_1.clone()], 0).finish();
+        let v207_x_1 = s("ident");
+        let v207_x_2 = c_l_lean_elab_command_aux_def_closed_14();
+        let v207_x_3 = c_l_lean_elab_command_aux_def_closed_13();
+        let v207_x_4 = c_l_lean_elab_command_aux_def_closed_0();
+        let v208_x_1 = f_l_lean_name_mkstr4(v207_x_4.clone(), v207_x_3.clone(), v207_x_2.clone(), v207_x_1.clone());
+        let v209_x_1 = ctor(8, [v208_x_1.clone()], 0).finish();
+        let v205_x_1 = s("many1");
+        let v209_x_2 = f_l_lean_name_mkstr1(v205_x_1.clone());
+        let v210_x_1 = ctor(1, [v209_x_2.clone(), v209_x_1.clone()], 0).finish();
+        let v202_x_1 = c_l_lean_elab_command_aux_def_closed_3();
+        let v203_x_1 = ctor(5, [v202_x_1.clone()], 0).finish();
+        let v199_x_1 = s("visibility");
+        let v200_x_1 = f_l_lean_name_mkstr1(v199_x_1.clone());
+        let v201_x_1 = ctor(0, [v200_x_1.clone()], 0).finish();
+        let v193_x_1 = s("attributes");
+        let v193_x_2 = c_l_lean_elab_command_aux_def_closed_14();
+        let v193_x_3 = c_l_lean_elab_command_aux_def_closed_13();
+        let v193_x_4 = c_l_lean_elab_command_aux_def_closed_0();
+        let v194_x_1 = f_l_lean_name_mkstr4(v193_x_4.clone(), v193_x_3.clone(), v193_x_2.clone(), v193_x_1.clone());
+        let v195_x_1 = ctor(8, [v194_x_1.clone()], 0).finish();
+        let v195_x_2 = c_l_lean_elab_command_aux_def_closed_8();
+        let v196_x_1 = ctor(1, [v195_x_2.clone(), v195_x_1.clone()], 0).finish();
+        let v189_x_1 = s("docComment");
+        let v190_x_1 = f_l_lean_name_mkstr1(v189_x_1.clone());
+        let v191_x_1 = ctor(0, [v190_x_1.clone()], 0).finish();
+        let v191_x_2 = c_l_lean_elab_command_aux_def_closed_8();
+        let v196_x_2 = ctor(1, [v191_x_2.clone(), v191_x_1.clone()], 0).finish();
+        let v196_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v201_x_2 = ctor(2, [v196_x_3.clone(), v196_x_2.clone(), v196_x_1.clone()], 0).finish();
+        let v201_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v203_x_2 = ctor(2, [v201_x_3.clone(), v201_x_2.clone(), v201_x_1.clone()], 0).finish();
+        let v203_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v210_x_2 = ctor(2, [v203_x_3.clone(), v203_x_2.clone(), v203_x_1.clone()], 0).finish();
+        let v210_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v213_x_2 = ctor(2, [v210_x_3.clone(), v210_x_2.clone(), v210_x_1.clone()], 0).finish();
+        let v213_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v216_x_2 = ctor(2, [v213_x_3.clone(), v213_x_2.clone(), v213_x_1.clone()], 0).finish();
+        let v216_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v220_x_2 = ctor(2, [v216_x_3.clone(), v216_x_2.clone(), v216_x_1.clone()], 0).finish();
+        let v220_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v221_x_2 = ctor(2, [v220_x_3.clone(), v220_x_2.clone(), v220_x_1.clone()], 0).finish();
+        let v221_x_3 = c_l_lean_elab_command_aux_def_closed_6();
+        let v222_x_1 = ctor(2, [v221_x_3.clone(), v221_x_2.clone(), v221_x_1.clone()], 0).finish();
+        let v222_x_2 = nat(1022);
+        let v217_x_1 = c_l_lean_elab_command_aux_def_closed_3();
+        let v217_x_2 = s("Command");
+        let v217_x_3 = s("Elab");
+        let v217_x_4 = c_l_lean_elab_command_aux_def_closed_0();
+        let v222_x_3 = f_l_lean_name_mkstr4(v217_x_4.clone(), v217_x_3.clone(), v217_x_2.clone(), v217_x_1.clone());
+        ctor(3, [v222_x_3.clone(), v222_x_2.clone(), v222_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_0 "Lean.Elab.Command.aux_def._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_13 "Lean.Elab.Command.aux_def._closed_13" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_14 "Lean.Elab.Command.aux_def._closed_14" = { s("Term") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_3 "Lean.Elab.Command.aux_def._closed_3" = { s("aux_def") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_38 "Lean.Elab.Command.aux_def._closed_38" = {
+        let x_1 = nat(0);
+        let v215_x_1 = s("term");
+        let x_2 = f_l_lean_name_mkstr1(v215_x_1.clone());
+        ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_6 "Lean.Elab.Command.aux_def._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_aux_def_closed_8 "Lean.Elab.Command.aux_def._closed_8" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
+}

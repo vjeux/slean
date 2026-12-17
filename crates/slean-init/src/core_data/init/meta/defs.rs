@@ -2270,3 +2270,170 @@ pub fn tsyntax_inst_coe_ident_term_lam(s: &lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_quote_string_lam(val: lean_obj::Obj) -> lean_obj::Obj {
     syntax_mk_str_lit(LString::from_obj(val), SourceInfo::none()).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj, s};
+    lean_obj::import! {
+        fn f_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+        fn f_lean_string_append(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_string_append";
+        fn f_lean_version_get_is_release(a0: lean_obj::Obj) -> u8 = "lean_version_get_is_release";
+        fn f_lean_version_get_major(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_major";
+        fn f_lean_version_get_minor(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_minor";
+        fn f_lean_version_get_patch(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_patch";
+        fn f_lean_version_get_special_desc(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_special_desc";
+        pap fn p_l_id_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_id___boxed" / 2;
+        pap fn p_l_lean_instquoteboolmkstr1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteBoolMkStr1___lam__0___boxed" / 1;
+        pap fn p_l_lean_instquotecharcharlitkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteCharCharLitKind___lam__0___boxed" / 1;
+        pap fn p_l_lean_instquotenamemkstr1_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteNameMkStr1___lam__0" / 1;
+        pap fn p_l_lean_instquotenatnumlitkind_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteNatNumLitKind___lam__0" / 1;
+        pap fn p_l_lean_instquoterawmkstr1_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteRawMkStr1___lam__0" / 1;
+        pap fn p_l_lean_instquotestringstrlitkind_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instQuoteStringStrLitKind___lam__0" / 1;
+        pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
+        pap fn p_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil___lam__0" / 1;
+        pap fn p_l_lean_syntax_structeq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_structEq___boxed" / 2;
+        pap fn p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___lam__0___boxed" / 1;
+        pap fn p_l_lean_tsyntax_instcoeidentterm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed" / 1;
+    }
+    /// `Lean.idBeginEscape`
+    #[lean_obj::lean_export("Lean.idBeginEscape")]
+    pub fn c_l_lean_idbeginescape() -> u32 {
+        171u32
+    }
+    /// `Lean.idEndEscape`
+    #[lean_obj::lean_export("Lean.idEndEscape")]
+    pub fn c_l_lean_idendescape() -> u32 {
+        187u32
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteBoolMkStr1")] pub c_l_lean_instquoteboolmkstr1 "Lean.instQuoteBoolMkStr1" = { obj(p_l_lean_instquoteboolmkstr1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteCharCharLitKind")] pub c_l_lean_instquotecharcharlitkind "Lean.instQuoteCharCharLitKind" = { obj(p_l_lean_instquotecharcharlitkind_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteNameMkStr1")] pub c_l_lean_instquotenamemkstr1 "Lean.instQuoteNameMkStr1" = { obj(p_l_lean_instquotenamemkstr1_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteNatNumLitKind")] pub c_l_lean_instquotenatnumlitkind "Lean.instQuoteNatNumLitKind" = { obj(p_l_lean_instquotenatnumlitkind_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteRawMkStr1")] pub c_l_lean_instquoterawmkstr1 "Lean.instQuoteRawMkStr1" = { obj(p_l_lean_instquoterawmkstr1_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteStringStrLitKind")] pub c_l_lean_instquotestringstrlitkind "Lean.instQuoteStringStrLitKind" = { obj(p_l_lean_instquotestringstrlitkind_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteTermMkStr1")] pub c_l_lean_instquotetermmkstr1 "Lean.instQuoteTermMkStr1" = { obj(p_l_id_boxed_1(boxed(0))) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instRepr")] pub c_l_lean_name_instrepr "Lean.Name.instRepr" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.origin")] pub c_l_lean_origin "Lean.origin" = { c_l_lean_origin_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_origin_closed_0 "Lean.origin._closed_0" = { s("leanprover/lean4") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_1")] pub c_l_lean_syntax_decodequotedchar_boxed_const_1 "Lean.Syntax.decodeQuotedChar._boxed_const_1" = { let x_1 = 9u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_2")] pub c_l_lean_syntax_decodequotedchar_boxed_const_2 "Lean.Syntax.decodeQuotedChar._boxed_const_2" = { let x_1 = 10u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_3")] pub c_l_lean_syntax_decodequotedchar_boxed_const_3 "Lean.Syntax.decodeQuotedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_4")] pub c_l_lean_syntax_decodequotedchar_boxed_const_4 "Lean.Syntax.decodeQuotedChar._boxed_const_4" = { let x_1 = 39u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_5")] pub c_l_lean_syntax_decodequotedchar_boxed_const_5 "Lean.Syntax.decodeQuotedChar._boxed_const_5" = { let x_1 = 34u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_6")] pub c_l_lean_syntax_decodequotedchar_boxed_const_6 "Lean.Syntax.decodeQuotedChar._boxed_const_6" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instBEq")] pub c_l_lean_syntax_instbeq "Lean.Syntax.instBEq" = { obj(p_l_lean_syntax_structeq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil")] pub c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
+        obj(p_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil_lam_0_0())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil")] pub c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
+        obj(p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.toolchain")] pub c_l_lean_toolchain "Lean.toolchain" = {
+        let x_1 = c_l_lean_versionstring_closed_0();
+        let x_2 = c_l_lean_versionstring_closed_1();
+        match x_2 {
+        0 => {
+        let x_3 = c_l_lean_version_isrelease();
+        match x_3 {
+        0 => {
+        c_l_lean_toolchain_closed_2()
+        }
+        1 => {
+        c_l_lean_toolchain_closed_7()
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+        }
+        1 => {
+        let x_6 = c_l_lean_version_isrelease();
+        match x_6 {
+        0 => {
+        x_1
+        }
+        1 => {
+        c_l_lean_toolchain_closed_5()
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_toolchain_closed_2 "Lean.toolchain._closed_2" = {
+        let x_1 = c_l_lean_version_specialdesc();
+        let v5227_x_1 = s(":");
+        let v5227_x_2 = c_l_lean_origin_closed_0();
+        let x_2 = f_lean_string_append(v5227_x_2.clone(), &v5227_x_1);
+        f_lean_string_append(x_2.clone(), &x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_toolchain_closed_5 "Lean.toolchain._closed_5" = {
+        let x_1 = c_l_lean_versionstringcore();
+        let v5229_x_1 = s(":v");
+        let v5229_x_2 = c_l_lean_origin_closed_0();
+        let x_2 = f_lean_string_append(v5229_x_2.clone(), &v5229_x_1);
+        f_lean_string_append(x_2.clone(), &x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_toolchain_closed_7 "Lean.toolchain._closed_7" = {
+        let x_1 = c_l_lean_version_specialdesc();
+        let v5230_x_1 = s("-");
+        let v5230_x_2 = c_l_lean_toolchain_closed_5();
+        let x_2 = f_lean_string_append(v5230_x_2.clone(), &v5230_x_1);
+        f_lean_string_append(x_2.clone(), &x_1)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeCharLitTerm")] pub c_l_lean_tsyntax_instcoecharlitterm "Lean.TSyntax.instCoeCharLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeIdentLevel")] pub c_l_lean_tsyntax_instcoeidentlevel "Lean.TSyntax.instCoeIdentLevel" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeIdentTerm")] pub c_l_lean_tsyntax_instcoeidentterm "Lean.TSyntax.instCoeIdentTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_tsyntax_instcoeidentterm_closed_0 "Lean.TSyntax.instCoeIdentTerm._closed_0" = { obj(p_l_lean_tsyntax_instcoeidentterm_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNameLitTerm")] pub c_l_lean_tsyntax_instcoenamelitterm "Lean.TSyntax.instCoeNameLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitPrec")] pub c_l_lean_tsyntax_instcoenumlitprec "Lean.TSyntax.instCoeNumLitPrec" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitPrio")] pub c_l_lean_tsyntax_instcoenumlitprio "Lean.TSyntax.instCoeNumLitPrio" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitTerm")] pub c_l_lean_tsyntax_instcoenumlitterm "Lean.TSyntax.instCoeNumLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeScientificLitTerm")] pub c_l_lean_tsyntax_instcoescientificlitterm "Lean.TSyntax.instCoeScientificLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeStrLitTerm")] pub c_l_lean_tsyntax_instcoestrlitterm "Lean.TSyntax.instCoeStrLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+    /// `Lean.version.isRelease`
+    #[lean_obj::lean_export("Lean.version.isRelease")]
+    pub fn c_l_lean_version_isrelease() -> u8 {
+        let v5266_x_1 = lean_obj::Obj::boxed(0);
+        f_lean_version_get_is_release(v5266_x_1.clone())
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.major")] pub c_l_lean_version_major "Lean.version.major" = { let v5267_x_1 = boxed(0); f_lean_version_get_major(v5267_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.minor")] pub c_l_lean_version_minor "Lean.version.minor" = { let v5268_x_1 = boxed(0); f_lean_version_get_minor(v5268_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.patch")] pub c_l_lean_version_patch "Lean.version.patch" = { let v5269_x_1 = boxed(0); f_lean_version_get_patch(v5269_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.specialDesc")] pub c_l_lean_version_specialdesc "Lean.version.specialDesc" = { let v5270_x_1 = boxed(0); f_lean_version_get_special_desc(v5270_x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_versionstring_closed_0 "Lean.versionString._closed_0" = { s("") } }
+    /// `Lean.versionString._closed_1`
+    pub(crate) fn c_l_lean_versionstring_closed_1() -> u8 {
+        let x_1 = c_l_lean_versionstring_closed_0();
+        let x_2 = c_l_lean_version_specialdesc();
+        (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_2).as_str()
+            == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_1).as_str()) as u8
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.versionStringCore")] pub c_l_lean_versionstringcore "Lean.versionStringCore" = {
+        let v5277_x_1 = c_l_lean_version_patch();
+        let v5278_x_1 = f_l_nat_reprfast(v5277_x_1.clone());
+        let v5276_x_1 = c_l_lean_versionstringcore_closed_1();
+        let v5274_x_1 = c_l_lean_version_minor();
+        let v5275_x_1 = f_l_nat_reprfast(v5274_x_1.clone());
+        let v5273_x_1 = c_l_lean_versionstringcore_closed_1();
+        let v5272_x_1 = c_l_lean_version_major();
+        let v5273_x_2 = f_l_nat_reprfast(v5272_x_1.clone());
+        let v5275_x_2 = f_lean_string_append(v5273_x_2.clone(), &v5273_x_1);
+        let v5276_x_2 = f_lean_string_append(v5275_x_2.clone(), &v5275_x_1);
+        let v5278_x_2 = f_lean_string_append(v5276_x_2.clone(), &v5276_x_1);
+        f_lean_string_append(v5278_x_2.clone(), &v5278_x_1)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_versionstringcore_closed_1 "Lean.versionStringCore._closed_1" = { s(".") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeInterpStrQuotedChar._boxed_const_1")] pub c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.decodeInterpStrQuotedChar._boxed_const_1" = {
+        let x_1 = 123u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_1")] pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_1" = {
+        let x_1 = 48u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2")] pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2" = {
+        let x_1 = 57u32;
+        boxed(x_1 as usize)
+    } }
+}

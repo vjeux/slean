@@ -307,3 +307,16 @@ mod tests {
         assert_eq!(to_cnf(&b).clauses().len(), 2);
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.empty")] pub c_l_std_tactic_bvdecide_lrat_internal_assignment_empty "Std.Tactic.BVDecide.LRAT.Internal.Assignment.empty" = {
+        let v6964_x_1 = boxed(0);
+        let v6964_x_2 = nat(16);
+        let v6965_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6964_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6964_x_1.clone(); n])) };
+        let v6965_x_2 = nat(0);
+        ctor(0, [v6965_x_2.clone(), v6965_x_1.clone()], 0).finish()
+    } }
+}

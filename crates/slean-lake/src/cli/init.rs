@@ -931,3 +931,21 @@ mod initialize {
 pub use initialize::{
     create_lean_action_workflow_port, init, init_pkg_port, new, validate_pkg_name_port,
 };
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    /// `Lake.instInhabitedInitTemplate`
+    pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
+        0u8
+    }
+    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1" = {
+        let x_1 = 92u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1" = {
+        let x_1 = 47u32;
+        boxed(x_1 as usize)
+    } }
+}

@@ -1055,3 +1055,25 @@ pub fn join_sep(inst: ToFormat<lean_obj::Obj>, xs: List<lean_obj::Obj>, sep: For
 pub fn inst_to_format_format_lam(f: &lean_obj::Obj) -> lean_obj::Obj {
     f.clone()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{nat, obj};
+    lean_obj::import! {
+        pap fn p_l_std_format_instappend_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Format_instAppend___lam__0" / 2;
+        pap fn p_l_std_format_instcoestring_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Format_instCoeString___lam__0" / 1;
+        pap fn p_l_std_insttoformatformat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_instToFormatFormat___lam__0___boxed" / 1;
+        pap fn p_l_std_insttoformatstring_lam_0_0() -> lean_obj::closure::Closure = "l_Std_instToFormatString___lam__0" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.defIndent")] pub c_l_std_format_defindent "Std.Format.defIndent" = { nat(2) } }
+    /// `Std.Format.defUnicode`
+    #[lean_obj::lean_export("Std.Format.defUnicode")]
+    pub fn c_l_std_format_defunicode() -> u8 {
+        1u8
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.instAppend")] pub c_l_std_format_instappend "Std.Format.instAppend" = { obj(p_l_std_format_instappend_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.instCoeString")] pub c_l_std_format_instcoestring "Std.Format.instCoeString" = { obj(p_l_std_format_instcoestring_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToFormatFormat")] pub c_l_std_insttoformatformat "Std.instToFormatFormat" = { obj(p_l_std_insttoformatformat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToFormatString")] pub c_l_std_insttoformatstring "Std.instToFormatString" = { obj(p_l_std_insttoformatstring_lam_0_0()) } }
+}

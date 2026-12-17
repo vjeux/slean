@@ -540,3 +540,39 @@ pub fn with_goal_ctx_generic(
         }
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_widget_instrpcencodableinteractivegoal_dec_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivegoal_enc_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivegoals_dec_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivegoals_enc_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_dec_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_enc_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_enc_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivegoal "Lean.Widget.instRpcEncodableInteractiveGoal" = {
+        let v1836_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivegoal_dec_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_boxed_0());
+        let v1836_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivegoal_enc_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_0());
+        ctor(0, [v1836_x_2.clone(), v1836_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivegoals "Lean.Widget.instRpcEncodableInteractiveGoals" = {
+        let v1839_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivegoals_dec_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_boxed_0());
+        let v1839_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivegoals_enc_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_0());
+        ctor(0, [v1839_x_2.clone(), v1839_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivehypothesisbundle "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle" = {
+        let v1842_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_dec_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_boxed_0());
+        let v1842_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_enc_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_0());
+        ctor(0, [v1842_x_2.clone(), v1842_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivetermgoal "Lean.Widget.instRpcEncodableInteractiveTermGoal" = {
+        let v1845_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0());
+        let v1845_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0());
+        ctor(0, [v1845_x_2.clone(), v1845_x_1.clone()], 0).finish()
+    } }
+}

@@ -58,3 +58,18 @@ pub fn resolve_deferred(m: &mut MetaM<'_>, i: InlayHint) -> Result<InlayHint, Ex
         .map_err(Exception::from_obj)?;
     Ok(i.with_to_inlay_hint_info(InlayHintInfo::from_obj(info)))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttypenameinlayhint "Lean.Elab.instTypeNameInlayHint" = {
+        let v346_x_1 = s("InlayHint");
+        let v346_x_2 = s("Elab");
+        let v346_x_3 = s("Lean");
+        f_l_lean_name_mkstr3(v346_x_3.clone(), v346_x_2.clone(), v346_x_1.clone())
+    } }
+}

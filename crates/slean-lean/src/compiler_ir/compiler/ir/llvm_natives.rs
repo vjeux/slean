@@ -584,3 +584,36 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&out.stderr), expected);
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lean.LLVM.AttributeIndex.AttributeFunctionIndex`
+    pub fn c_l_lean_llvm_attributeindex_attributefunctionindex() -> u64 {
+        18446744073709551615u64
+    }
+    /// `Lean.LLVM.AttributeIndex.AttributeReturnIndex`
+    pub fn c_l_lean_llvm_attributeindex_attributereturnindex() -> u64 {
+        0u64
+    }
+    /// `Lean.LLVM.CodegenFileType.AssemblyFile`
+    pub fn c_l_lean_llvm_codegenfiletype_assemblyfile() -> u64 {
+        0u64
+    }
+    /// `Lean.LLVM.CodegenFileType.ObjectFile`
+    pub fn c_l_lean_llvm_codegenfiletype_objectfile() -> u64 {
+        1u64
+    }
+    /// `Lean.LLVM.IntPredicate.EQ`
+    pub fn c_l_lean_llvm_intpredicate_eq() -> u64 {
+        32u64
+    }
+    /// `Lean.LLVM.IntPredicate.NE`
+    pub fn c_l_lean_llvm_intpredicate_ne() -> u64 {
+        33u64
+    }
+    /// `Lean.LLVM.IntPredicate.UGT`
+    pub fn c_l_lean_llvm_intpredicate_ugt() -> u64 {
+        34u64
+    }
+}

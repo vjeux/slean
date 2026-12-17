@@ -728,3 +728,50 @@ pub fn find_q_visit(p: Obj, u: Level) -> LOption<Level> {
 pub fn data_override(u: &Level) -> u64 {
     computed::level_data(u)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        fn f_l_lean_level_succ_override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_succ___override";
+        pap fn p_l_lean_instreprdata_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instReprData___lam__0___boxed" / 2;
+        pap fn p_l_lean_level_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Level_beq___boxed" / 2;
+        pap fn p_l_lean_level_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Level_hash___boxed" / 1;
+        pap fn p_l_lean_level_instquotemkstr1_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Level_instQuoteMkStr1___lam__1" / 2;
+        pap fn p_l_lean_level_insttoformat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Level_instToFormat___lam__0___boxed" / 1;
+        pap fn p_l_lean_level_insttoformat_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Level_instToFormat___lam__1" / 2;
+        pap fn p_l_lean_level_insttostring_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Level_instToString___lam__1" / 2;
+        pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
+        pap fn p_l_uint64_deceq_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_decEq___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instbeqdata "Lean.instBEqData" = { obj(p_l_uint64_deceq_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instemptycollectionlmvaridset "Lean.instEmptyCollectionLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_instemptycollectionlmvaridset_aux_1 "Lean.instEmptyCollectionLMVarIdSet._aux_1" = { boxed(1) } }
+    /// `Lean.instInhabitedData`
+    pub fn c_l_lean_instinhabiteddata() -> u64 {
+        0u64
+    }
+    /// `Lean.instInhabitedData._aux_1`
+    pub fn c_l_lean_instinhabiteddata_aux_1() -> u64 {
+        0u64
+    }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedlmvaridset "Lean.instInhabitedLMVarIdSet" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedlmvaridset_aux_1 "Lean.instInhabitedLMVarIdSet._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_instreprdata "Lean.instReprData" = { obj(p_l_lean_instreprdata_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instreprlmvarid "Lean.instReprLMVarId" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_level_instbeq "Lean.Level.instBEq" = { obj(p_l_lean_level_beq_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_level_insthashable "Lean.Level.instHashable" = { obj(p_l_lean_level_hash_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_level_instquotemkstr1 "Lean.Level.instQuoteMkStr1" = {
+        let v902_x_1 = c_l_lean_level_insttoformat_closed_0();
+        obj(p_l_lean_level_instquotemkstr1_lam_1_1(v902_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_level_insttoformat "Lean.Level.instToFormat" = { let v903_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttoformat_lam_1_1(v903_x_1.clone())) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_level_insttoformat_closed_0 "Lean.Level.instToFormat._closed_0" = { obj(p_l_lean_level_insttoformat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_level_insttostring "Lean.Level.instToString" = { let v904_x_1 = c_l_lean_level_insttoformat_closed_0(); obj(p_l_lean_level_insttostring_lam_1_1(v904_x_1.clone())) } }
+    lean_obj::lean_const! { pub c_l_lean_level_one "Lean.Level.one" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_level_one_closed_0 "Lean.Level.one._closed_0" = { let x_1 = boxed(0); f_l_lean_level_succ_override(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_level_zero_override "Lean.Level.zero._override" = { boxed(0) } }
+    lean_obj::lean_const! { pub c_l_lean_levelone "Lean.levelOne" = { c_l_lean_level_one_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lean_levelzero "Lean.levelZero" = { boxed(0) } }
+}

@@ -221,3 +221,136 @@ pub fn parser_cache_key_hash(k: &Obj) -> u64 {
 pub fn inst_hashable_parser_cache_key() -> lean_types::init::prelude::Hashable<ParserCacheKey> {
     lean_types::init::prelude::Hashable::from_obj(parser_cache_key_hash_pap().into_obj())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_parser_mkinputcontext_auto_1 "Lean.Parser.mkInputContext._auto_1" = {
+        let v1453_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
+        let v1452_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
+        let v1451_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
+        let v1450_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
+        let v1447_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
+        let v1447_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1448_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1447_x_2.clone()).push(v1447_x_1.clone()));
+        let v1446_x_1 = s("optConfig");
+        let v1446_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_0();
+        let v1446_x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let v1446_x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        let v1448_x_2 = f_l_lean_name_mkstr4(v1446_x_4.clone(), v1446_x_3.clone(), v1446_x_2.clone(), v1446_x_1.clone());
+        let v1448_x_3 = boxed(2);
+        let v1449_x_1 = ctor(1, [v1448_x_3.clone(), v1448_x_2.clone(), v1448_x_1.clone()], 0).finish();
+        let v1443_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_8();
+        let v1444_x_1 = f_l_lean_mkatom(v1443_x_1.clone());
+        let v1444_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1449_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1444_x_2.clone()).push(v1444_x_1.clone()));
+        let v1450_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1449_x_2.clone()).push(v1449_x_1.clone()));
+        let v1451_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1450_x_2.clone()).push(v1450_x_1.clone()));
+        let v1452_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1451_x_2.clone()).push(v1451_x_1.clone()));
+        let v1453_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1452_x_2.clone()).push(v1452_x_1.clone()));
+        let v1454_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1453_x_2.clone()).push(v1453_x_1.clone()));
+        let v1463_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_8();
+        let v1463_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_0();
+        let v1463_x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let v1463_x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        let v1454_x_2 = f_l_lean_name_mkstr4(v1463_x_4.clone(), v1463_x_3.clone(), v1463_x_2.clone(), v1463_x_1.clone());
+        let v1454_x_3 = boxed(2);
+        let v1455_x_1 = ctor(1, [v1454_x_3.clone(), v1454_x_2.clone(), v1454_x_1.clone()], 0).finish();
+        let v1455_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1456_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1455_x_2.clone()).push(v1455_x_1.clone()));
+        let v1456_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_7();
+        let v1456_x_3 = boxed(2);
+        let v1457_x_1 = ctor(1, [v1456_x_3.clone(), v1456_x_2.clone(), v1456_x_1.clone()], 0).finish();
+        let v1457_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1458_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1457_x_2.clone()).push(v1457_x_1.clone()));
+        let v1458_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_5();
+        let v1458_x_3 = boxed(2);
+        let v1459_x_1 = ctor(1, [v1458_x_3.clone(), v1458_x_2.clone(), v1458_x_1.clone()], 0).finish();
+        let v1459_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1460_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1459_x_2.clone()).push(v1459_x_1.clone()));
+        let v1460_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_2();
+        let v1460_x_3 = boxed(2);
+        ctor(1, [v1460_x_3.clone(), v1460_x_2.clone(), v1460_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_0 "Lean.Parser.mkInputContext._auto_1._closed_0" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_14 "Lean.Parser.mkInputContext._auto_1._closed_14" = {
+        let x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_7();
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_2 "Lean.Parser.mkInputContext._auto_1._closed_2" = {
+        let x_1 = s("tacticSeq");
+        let x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_0();
+        let x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_3 "Lean.Parser.mkInputContext._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_5 "Lean.Parser.mkInputContext._auto_1._closed_5" = {
+        let x_1 = s("tacticSeq1Indented");
+        let x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_0();
+        let x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_7 "Lean.Parser.mkInputContext._auto_1._closed_7" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_8 "Lean.Parser.mkInputContext._auto_1._closed_8" = { s("simp") } }
+    lean_obj::lean_const! { pub c_l_lean_parser_mkparserattributeimpl_auto_1 "Lean.Parser.mkParserAttributeImpl._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_3 "Lean.Parser.mkParserOfConstantUnsafe._closed_3" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_4 "Lean.Parser.mkParserOfConstantUnsafe._closed_4" = { s("Parser") } }
+    lean_obj::lean_const! { pub c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1 "Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1" = {
+        c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_parser_registerbuiltinparserattribute_auto_1 "Lean.Parser.registerBuiltinParserAttribute._auto_1" = {
+        c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_0 "Lean.Parser.registerBuiltinParserAttribute._auto_1._closed_0" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18 "Lean.Parser.registerBuiltinParserAttribute._auto_1._closed_18" = {
+        let v1480_x_1 = s("decl_name%");
+        let v1481_x_1 = f_l_lean_mkatom(v1480_x_1.clone());
+        let v1481_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1466_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1481_x_2.clone()).push(v1481_x_1.clone()));
+        let v1478_x_1 = s("declName");
+        let v1478_x_2 = s("Term");
+        let v1478_x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let v1478_x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        let v1466_x_2 = f_l_lean_name_mkstr4(v1478_x_4.clone(), v1478_x_3.clone(), v1478_x_2.clone(), v1478_x_1.clone());
+        let v1466_x_3 = boxed(2);
+        let v1467_x_1 = ctor(1, [v1466_x_3.clone(), v1466_x_2.clone(), v1466_x_1.clone()], 0).finish();
+        let v1474_x_1 = c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_0();
+        let v1475_x_1 = f_l_lean_mkatom(v1474_x_1.clone());
+        let v1475_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1467_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1475_x_2.clone()).push(v1475_x_1.clone()));
+        let v1468_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1467_x_2.clone()).push(v1467_x_1.clone()));
+        let v1465_x_1 = c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_0();
+        let v1465_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_0();
+        let v1465_x_3 = c_l_lean_parser_mkparserofconstantunsafe_closed_4();
+        let v1465_x_4 = c_l_lean_parser_mkparserofconstantunsafe_closed_3();
+        let v1468_x_2 = f_l_lean_name_mkstr4(v1465_x_4.clone(), v1465_x_3.clone(), v1465_x_2.clone(), v1465_x_1.clone());
+        let v1468_x_3 = boxed(2);
+        let v1469_x_1 = ctor(1, [v1468_x_3.clone(), v1468_x_2.clone(), v1468_x_1.clone()], 0).finish();
+        let v1469_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1470_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1469_x_2.clone()).push(v1469_x_1.clone()));
+        let v1470_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_7();
+        let v1470_x_3 = boxed(2);
+        let v1471_x_1 = ctor(1, [v1470_x_3.clone(), v1470_x_2.clone(), v1470_x_1.clone()], 0).finish();
+        let v1471_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let v1472_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1471_x_2.clone()).push(v1471_x_1.clone()));
+        let v1472_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_5();
+        let v1472_x_3 = boxed(2);
+        let v1473_x_1 = ctor(1, [v1472_x_3.clone(), v1472_x_2.clone(), v1472_x_1.clone()], 0).finish();
+        let v1473_x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_3();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1473_x_2.clone()).push(v1473_x_1.clone()));
+        let x_2 = c_l_lean_parser_mkinputcontext_auto_1_closed_2();
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_parser_registerparsercategory_auto_1 "Lean.Parser.registerParserCategory._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+}

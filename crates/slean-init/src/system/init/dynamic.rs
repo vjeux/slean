@@ -43,3 +43,10 @@ pub fn get_q_impl(any: &Obj, inst: &TypeName<Obj>) -> Option<Obj> {
 pub fn mk_impl(inst: TypeName<Obj>, obj: Obj) -> Obj {
     Prod::<Name, Obj>::new(Name::from_obj(inst.into_obj()), obj).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Dynamic.0.DynamicPointed")] pub c_l_private_init_dynamic_0_dynamicpointed "_private.Init.Dynamic.0.DynamicPointed" = { boxed(0) } }
+}

@@ -188,3 +188,21 @@ mod tests {
         assert_eq!(u_size_to_fin(7).val().to_u64(), Some(7));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_uint32_add_boxed_0() -> lean_obj::closure::Closure = "l_UInt32_add___boxed" / 2;
+        pap fn p_l_uint32_sub_boxed_0() -> lean_obj::closure::Closure = "l_UInt32_sub___boxed" / 2;
+        pap fn p_l_usize_add_boxed_0() -> lean_obj::closure::Closure = "l_USize_add___boxed" / 2;
+        pap fn p_l_usize_sub_boxed_0() -> lean_obj::closure::Closure = "l_USize_sub___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt32")] pub c_l_instadduint32 "instAddUInt32" = { obj(p_l_uint32_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddUSize")] pub c_l_instaddusize "instAddUSize" = { obj(p_l_usize_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUSize")] pub c_l_instleusize "instLEUSize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUSize")] pub c_l_instltusize "instLTUSize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt32")] pub c_l_instsubuint32 "instSubUInt32" = { obj(p_l_uint32_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubUSize")] pub c_l_instsubusize "instSubUSize" = { obj(p_l_usize_sub_boxed_0()) } }
+}

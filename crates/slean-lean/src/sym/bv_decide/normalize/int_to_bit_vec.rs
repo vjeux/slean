@@ -234,3 +234,21 @@ pub fn int_to_bit_vec_pass_lam_0(_m: &mut lean_types::monad::SimpM<'_>, _e: &Obj
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
     Ok(SResult::rfl(false, false).into_obj())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__0___boxed" / 11;
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__1___boxed" / 13;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass" = {
+        let v1161_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0());
+        let v1164_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(v1161_x_1.clone()));
+        let v1163_x_1 = s("intToBitVec");
+        let v1164_x_2 = f_l_lean_name_mkstr1(v1163_x_1.clone());
+        ctor(0, [v1164_x_2.clone(), v1164_x_1.clone()], 0).finish()
+    } }
+}

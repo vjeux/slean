@@ -328,3 +328,131 @@ fn lean_calls_free_lift(
 }
 
 fn _unused(_: Nat) {}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_widget_addwidgetspec "Lean.Widget.addWidgetSpec" = {
+        let v1798_x_1 = c_l_lean_widget_widgetinstancespec();
+        let v1796_x_1 = s("attrKind");
+        let v1796_x_2 = s("Term");
+        let v1796_x_3 = s("Parser");
+        let v1796_x_4 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1797_x_1 = f_l_lean_name_mkstr4(v1796_x_4.clone(), v1796_x_3.clone(), v1796_x_2.clone(), v1796_x_1.clone());
+        let v1798_x_2 = ctor(8, [v1797_x_1.clone()], 0).finish();
+        let v1798_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1799_x_1 = ctor(2, [v1798_x_3.clone(), v1798_x_2.clone(), v1798_x_1.clone()], 0).finish();
+        let v1794_x_1 = c_l_lean_widget_addwidgetspec_closed_0();
+        let v1794_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1794_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1799_x_2 = f_l_lean_name_mkstr3(v1794_x_3.clone(), v1794_x_2.clone(), v1794_x_1.clone());
+        let v1799_x_3 = c_l_lean_widget_addwidgetspec_closed_0();
+        ctor(9, [v1799_x_3.clone(), v1799_x_2.clone(), v1799_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_addwidgetspec_closed_0 "Lean.Widget.addWidgetSpec._closed_0" = { s("addWidgetSpec") } }
+    lean_obj::lean_const! { pub c_l_lean_widget_erasewidgetspec "Lean.Widget.eraseWidgetSpec" = {
+        let v1805_x_1 = c_l_lean_widget_widgetinstancespec_closed_8();
+        let v1804_x_1 = s("-");
+        let v1805_x_2 = ctor(5, [v1804_x_1.clone()], 0).finish();
+        let v1805_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1806_x_1 = ctor(2, [v1805_x_3.clone(), v1805_x_2.clone(), v1805_x_1.clone()], 0).finish();
+        let v1802_x_1 = c_l_lean_widget_erasewidgetspec_closed_0();
+        let v1802_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1802_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1806_x_2 = f_l_lean_name_mkstr3(v1802_x_3.clone(), v1802_x_2.clone(), v1802_x_1.clone());
+        let v1806_x_3 = c_l_lean_widget_erasewidgetspec_closed_0();
+        ctor(9, [v1806_x_3.clone(), v1806_x_2.clone(), v1806_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_erasewidgetspec_closed_0 "Lean.Widget.eraseWidgetSpec._closed_0" = { s("eraseWidgetSpec") } }
+    lean_obj::lean_const! { pub c_l_lean_widget_showpanelwidgetscmd "Lean.Widget.showPanelWidgetsCmd" = {
+        let v1863_x_1 = s("]");
+        let v1864_x_1 = ctor(5, [v1863_x_1.clone()], 0).finish();
+        let v1871_x_1 = 0u8;
+        let v1870_x_1 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
+        let v1871_x_2 = ctor(5, [v1870_x_1.clone()], 0).finish();
+        let v1871_x_3 = c_l_lean_widget_showpanelwidgetscmd_closed_6();
+        let v1871_x_4 = c_l_lean_widget_showwidgetspec();
+        let v1872_x_1 = ctor(11, [v1871_x_4.clone(), v1871_x_3.clone(), v1871_x_2.clone()], 1).u8(0, v1871_x_1).finish();
+        let v1868_x_1 = s("[");
+        let v1869_x_1 = ctor(5, [v1868_x_1.clone()], 0).finish();
+        let v1867_x_1 = s("show_panel_widgets ");
+        let v1869_x_2 = ctor(5, [v1867_x_1.clone()], 0).finish();
+        let v1869_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1872_x_2 = ctor(2, [v1869_x_3.clone(), v1869_x_2.clone(), v1869_x_1.clone()], 0).finish();
+        let v1872_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1864_x_2 = ctor(2, [v1872_x_3.clone(), v1872_x_2.clone(), v1872_x_1.clone()], 0).finish();
+        let v1864_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1865_x_1 = ctor(2, [v1864_x_3.clone(), v1864_x_2.clone(), v1864_x_1.clone()], 0).finish();
+        let v1865_x_2 = nat(1024);
+        let v1862_x_1 = s("showPanelWidgetsCmd");
+        let v1862_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1862_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1865_x_3 = f_l_lean_name_mkstr3(v1862_x_3.clone(), v1862_x_2.clone(), v1862_x_1.clone());
+        ctor(3, [v1865_x_3.clone(), v1865_x_2.clone(), v1865_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_showpanelwidgetscmd_closed_6 "Lean.Widget.showPanelWidgetsCmd._closed_6" = { s(", ") } }
+    lean_obj::lean_const! { pub c_l_lean_widget_showwidgetspec "Lean.Widget.showWidgetSpec" = {
+        let v1876_x_1 = c_l_lean_widget_erasewidgetspec();
+        let v1876_x_2 = c_l_lean_widget_addwidgetspec();
+        let v1875_x_1 = s("orelse");
+        let v1876_x_3 = f_l_lean_name_mkstr1(v1875_x_1.clone());
+        let v1877_x_1 = ctor(2, [v1876_x_3.clone(), v1876_x_2.clone(), v1876_x_1.clone()], 0).finish();
+        let v1873_x_1 = c_l_lean_widget_showwidgetspec_closed_0();
+        let v1873_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1873_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1877_x_2 = f_l_lean_name_mkstr3(v1873_x_3.clone(), v1873_x_2.clone(), v1873_x_1.clone());
+        let v1877_x_3 = c_l_lean_widget_showwidgetspec_closed_0();
+        ctor(9, [v1877_x_3.clone(), v1877_x_2.clone(), v1877_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_showwidgetspec_closed_0 "Lean.Widget.showWidgetSpec._closed_0" = { s("showWidgetSpec") } }
+    lean_obj::lean_const! { pub c_l_lean_widget_widgetcmd "Lean.Widget.widgetCmd" = {
+        let v1882_x_1 = c_l_lean_widget_widgetinstancespec();
+        let v1881_x_1 = s("#widget ");
+        let v1882_x_2 = ctor(5, [v1881_x_1.clone()], 0).finish();
+        let v1882_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1883_x_1 = ctor(2, [v1882_x_3.clone(), v1882_x_2.clone(), v1882_x_1.clone()], 0).finish();
+        let v1883_x_2 = nat(1022);
+        let v1879_x_1 = s("widgetCmd");
+        let v1879_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1879_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1883_x_3 = f_l_lean_name_mkstr3(v1879_x_3.clone(), v1879_x_2.clone(), v1879_x_1.clone());
+        ctor(3, [v1883_x_3.clone(), v1883_x_2.clone(), v1883_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_widget_widgetinstancespec "Lean.Widget.widgetInstanceSpec" = {
+        let v1889_x_1 = nat(0);
+        let v1888_x_1 = s("term");
+        let v1889_x_2 = f_l_lean_name_mkstr1(v1888_x_1.clone());
+        let v1890_x_1 = ctor(7, [v1889_x_2.clone(), v1889_x_1.clone()], 0).finish();
+        let v1886_x_1 = s("with ");
+        let v1890_x_2 = ctor(5, [v1886_x_1.clone()], 0).finish();
+        let v1890_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1891_x_1 = ctor(2, [v1890_x_3.clone(), v1890_x_2.clone(), v1890_x_1.clone()], 0).finish();
+        let v1884_x_1 = s("optional");
+        let v1891_x_2 = f_l_lean_name_mkstr1(v1884_x_1.clone());
+        let v1892_x_1 = ctor(1, [v1891_x_2.clone(), v1891_x_1.clone()], 0).finish();
+        let v1892_x_2 = c_l_lean_widget_widgetinstancespec_closed_8();
+        let v1892_x_3 = c_l_lean_widget_widgetinstancespec_closed_5();
+        let v1893_x_1 = ctor(2, [v1892_x_3.clone(), v1892_x_2.clone(), v1892_x_1.clone()], 0).finish();
+        let v1894_x_1 = c_l_lean_widget_widgetinstancespec_closed_0();
+        let v1894_x_2 = c_l_lean_widget_widgetinstancespec_closed_2();
+        let v1894_x_3 = c_l_lean_widget_widgetinstancespec_closed_1();
+        let v1893_x_2 = f_l_lean_name_mkstr3(v1894_x_3.clone(), v1894_x_2.clone(), v1894_x_1.clone());
+        let v1893_x_3 = c_l_lean_widget_widgetinstancespec_closed_0();
+        ctor(9, [v1893_x_3.clone(), v1893_x_2.clone(), v1893_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_widgetinstancespec_closed_0 "Lean.Widget.widgetInstanceSpec._closed_0" = { s("widgetInstanceSpec") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_widgetinstancespec_closed_1 "Lean.Widget.widgetInstanceSpec._closed_1" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_widgetinstancespec_closed_2 "Lean.Widget.widgetInstanceSpec._closed_2" = { s("Widget") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_widgetinstancespec_closed_5 "Lean.Widget.widgetInstanceSpec._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_widget_widgetinstancespec_closed_8 "Lean.Widget.widgetInstanceSpec._closed_8" = {
+        let v1897_x_1 = s("ident");
+        let x_1 = f_l_lean_name_mkstr1(v1897_x_1.clone());
+        ctor(0, [x_1.clone()], 0).finish()
+    } }
+}

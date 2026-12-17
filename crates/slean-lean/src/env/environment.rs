@@ -6265,3 +6265,18 @@ lean_obj::import! {
     /// `List.repr` (Init's compiled code) with an element `Repr` instance.
     fn list_repr_names(inst: Obj, l: Obj) -> Obj = "l_List_repr___redArg";
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_nat_deceq_boxed_0() -> lean_obj::closure::Closure = "l_Nat_decEq___boxed" / 2;
+        pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
+        pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_getmaxheight_boxed_const_1 "Lean.getMaxHeight._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_instbeqmoduleidx "Lean.instBEqModuleIdx" = { obj(p_l_nat_deceq_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insthashablemoduleidx "Lean.instHashableModuleIdx" = { obj(p_l_uint64_ofnat_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insttostringmoduleidx "Lean.instToStringModuleIdx" = { obj(p_l_nat_reprfast_0()) } }
+}

@@ -29,6 +29,7 @@ pub mod meta;
 pub mod meta_classes;
 pub mod module;
 pub mod monad;
+pub mod opaque;
 pub mod out_format;
 pub mod package;
 pub mod package_config;

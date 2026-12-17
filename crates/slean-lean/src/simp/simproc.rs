@@ -1602,3 +1602,74 @@ pub fn add_builtin(
             .map(drop)
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_simp_mksimprocext_auto_1 "Lean.Meta.Simp.mkSimprocExt._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_0 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_0" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_26 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_26" = {
+        let v1077_x_1 = s("decl_name%");
+        let v1078_x_1 = f_l_lean_mkatom(v1077_x_1.clone());
+        let v1078_x_2 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_3();
+        let v1079_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1078_x_2.clone()).push(v1078_x_1.clone()));
+        let v1075_x_1 = s("declName");
+        let v1075_x_2 = s("Term");
+        let v1075_x_3 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_0();
+        let v1075_x_4 = c_l_private_lean_meta_tactic_simp_simproc_0_lean_meta_simp_initfn_closed_5_00_x40_lean_meta_tactic_simp_simproc_1881898657_hygctx_hyg_2();
+        let v1079_x_2 = f_l_lean_name_mkstr4(v1075_x_4.clone(), v1075_x_3.clone(), v1075_x_2.clone(), v1075_x_1.clone());
+        let v1079_x_3 = boxed(2);
+        let v1080_x_1 = ctor(1, [v1079_x_3.clone(), v1079_x_2.clone(), v1079_x_1.clone()], 0).finish();
+        let v1071_x_1 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_8();
+        let v1072_x_1 = f_l_lean_mkatom(v1071_x_1.clone());
+        let v1072_x_2 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_3();
+        let v1080_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1072_x_2.clone()).push(v1072_x_1.clone()));
+        let v1082_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1080_x_2.clone()).push(v1080_x_1.clone()));
+        let v1092_x_1 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_8();
+        let v1092_x_2 = c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2();
+        let v1092_x_3 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_0();
+        let v1092_x_4 = c_l_private_lean_meta_tactic_simp_simproc_0_lean_meta_simp_initfn_closed_5_00_x40_lean_meta_tactic_simp_simproc_1881898657_hygctx_hyg_2();
+        let v1082_x_2 = f_l_lean_name_mkstr4(v1092_x_4.clone(), v1092_x_3.clone(), v1092_x_2.clone(), v1092_x_1.clone());
+        let v1082_x_3 = boxed(2);
+        let v1083_x_1 = ctor(1, [v1082_x_3.clone(), v1082_x_2.clone(), v1082_x_1.clone()], 0).finish();
+        let v1083_x_2 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_3();
+        let v1084_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1083_x_2.clone()).push(v1083_x_1.clone()));
+        let v1091_x_1 = s("null");
+        let v1084_x_2 = f_l_lean_name_mkstr1(v1091_x_1.clone());
+        let v1084_x_3 = boxed(2);
+        let v1085_x_1 = ctor(1, [v1084_x_3.clone(), v1084_x_2.clone(), v1084_x_1.clone()], 0).finish();
+        let v1085_x_2 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_3();
+        let v1086_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1085_x_2.clone()).push(v1085_x_1.clone()));
+        let v1089_x_1 = s("tacticSeq1Indented");
+        let v1089_x_2 = c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2();
+        let v1089_x_3 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_0();
+        let v1089_x_4 = c_l_private_lean_meta_tactic_simp_simproc_0_lean_meta_simp_initfn_closed_5_00_x40_lean_meta_tactic_simp_simproc_1881898657_hygctx_hyg_2();
+        let v1086_x_2 = f_l_lean_name_mkstr4(v1089_x_4.clone(), v1089_x_3.clone(), v1089_x_2.clone(), v1089_x_1.clone());
+        let v1086_x_3 = boxed(2);
+        let v1087_x_1 = ctor(1, [v1086_x_3.clone(), v1086_x_2.clone(), v1086_x_1.clone()], 0).finish();
+        let v1087_x_2 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_3();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1087_x_2.clone()).push(v1087_x_1.clone()));
+        let v1081_x_1 = s("tacticSeq");
+        let v1081_x_2 = c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2();
+        let v1081_x_3 = c_l_lean_meta_simp_mksimprocext_auto_1_closed_0();
+        let v1081_x_4 = c_l_private_lean_meta_tactic_simp_simproc_0_lean_meta_simp_initfn_closed_5_00_x40_lean_meta_tactic_simp_simproc_1881898657_hygctx_hyg_2();
+        let x_2 = f_l_lean_name_mkstr4(v1081_x_4.clone(), v1081_x_3.clone(), v1081_x_2.clone(), v1081_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_3 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_simp_mksimprocext_auto_1_closed_8 "Lean.Meta.Simp.mkSimprocExt._auto_1._closed_8" = { s("exact") } }
+    lean_obj::lean_const! { pub c_l_lean_meta_simp_registersimprocattr_auto_1 "Lean.Meta.Simp.registerSimprocAttr._auto_1" = { c_l_lean_meta_simp_mksimprocext_auto_1_closed_26() } }
+    lean_obj::lean_const! { pub(crate) c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_meta_simp_simproccore_spec_1_closed_2 "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Meta.Simp.simprocCore.spec_1._closed_2" = {
+        s("Tactic")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_simp_simproc_0_lean_meta_simp_initfn_closed_5_00_x40_lean_meta_tactic_simp_simproc_1881898657_hygctx_hyg_2 "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._closed_5._@.Lean.Meta.Tactic.Simp.Simproc.1881898657._hygCtx._hyg.2" = {
+        s("Lean")
+    } }
+}

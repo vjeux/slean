@@ -1452,3 +1452,17 @@ pub fn init_fn_instance_attr_doc() -> Result<(), lean_types::init::system::io_er
 }
 
 const DOC_INIT_FN_INSTANCE_ATTR_DOC: &str = "Registers type class instances.\n\nThe `instance` command, which expands to `@[instance] def`, is usually preferred over using this\nattribute directly. However it might sometimes still be necessary to use this attribute directly,\nin particular for `opaque` instances.\n\nTo assign priorities to instances, `@[instance prio]` can be used (where `prio` is a priority).\nThis corresponds to the `instance (priority := prio)` notation.";
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_insttoformatname_lean_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatName__lean___lam__0" / 1;
+        pap fn p_l_lean_meta_insttoformatunificationhints_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_instToFormatUnificationHints___lam__0" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_insttoformatunificationhints "Lean.Meta.instToFormatUnificationHints" = {
+        let v990_x_1 = obj(p_l_lean_insttoformatname_lean_lam_0_0());
+        obj(p_l_lean_meta_insttoformatunificationhints_lam_0_1(v990_x_1.clone()))
+    } }
+}

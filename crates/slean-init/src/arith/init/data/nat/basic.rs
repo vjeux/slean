@@ -64,3 +64,17 @@ pub fn nat_inst_max_lam(x: &Obj, y: &Obj) -> Obj {
         x.clone()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_nat_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Nat_instMax___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMax")] pub c_l_nat_instmax "Nat.instMax" = { obj(p_l_nat_instmax_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLe")] pub c_l_nat_insttransle "Nat.instTransLe" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLeLt")] pub c_l_nat_insttranslelt "Nat.instTransLeLt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLt")] pub c_l_nat_insttranslt "Nat.instTransLt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLtLe")] pub c_l_nat_insttransltle "Nat.instTransLtLe" = { boxed(0) } }
+}

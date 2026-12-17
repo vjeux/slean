@@ -160,3 +160,35 @@ pub fn dyadic_shift_right_nat_lam(x: Obj, y: Obj) -> Obj {
 }
 
 use lean_types::init::data::dyadic::basic::DyadicView;
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_dyadic_add_0() -> lean_obj::closure::Closure = "l_Dyadic_add" / 2;
+        pap fn p_l_dyadic_insthshiftleftnat_lam_0_0() -> lean_obj::closure::Closure = "l_Dyadic_instHShiftLeftNat___lam__0" / 2;
+        pap fn p_l_dyadic_insthshiftrightnat_lam_0_0() -> lean_obj::closure::Closure = "l_Dyadic_instHShiftRightNat___lam__0" / 2;
+        pap fn p_l_dyadic_instnatcast_lam_0_0() -> lean_obj::closure::Closure = "l_Dyadic_instNatCast___lam__0" / 1;
+        pap fn p_l_dyadic_mul_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_mul___boxed" / 2;
+        pap fn p_l_dyadic_neg_0() -> lean_obj::closure::Closure = "l_Dyadic_neg" / 1;
+        pap fn p_l_dyadic_ofint_0() -> lean_obj::closure::Closure = "l_Dyadic_ofInt" / 1;
+        pap fn p_l_dyadic_pow_0() -> lean_obj::closure::Closure = "l_Dyadic_pow" / 2;
+        pap fn p_l_dyadic_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftLeft___boxed" / 2;
+        pap fn p_l_dyadic_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftRight___boxed" / 2;
+        pap fn p_l_dyadic_sub_0() -> lean_obj::closure::Closure = "l_Dyadic_sub" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instAdd")] pub c_l_dyadic_instadd "Dyadic.instAdd" = { obj(p_l_dyadic_add_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftInt")] pub c_l_dyadic_insthshiftleftint "Dyadic.instHShiftLeftInt" = { obj(p_l_dyadic_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftNat")] pub c_l_dyadic_insthshiftleftnat "Dyadic.instHShiftLeftNat" = { obj(p_l_dyadic_insthshiftleftnat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftRightInt")] pub c_l_dyadic_insthshiftrightint "Dyadic.instHShiftRightInt" = { obj(p_l_dyadic_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftRightNat")] pub c_l_dyadic_insthshiftrightnat "Dyadic.instHShiftRightNat" = { obj(p_l_dyadic_insthshiftrightnat_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instIntCast")] pub c_l_dyadic_instintcast "Dyadic.instIntCast" = { obj(p_l_dyadic_ofint_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instLE")] pub c_l_dyadic_instle "Dyadic.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instLT")] pub c_l_dyadic_instlt "Dyadic.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instMul")] pub c_l_dyadic_instmul "Dyadic.instMul" = { obj(p_l_dyadic_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instNatCast")] pub c_l_dyadic_instnatcast "Dyadic.instNatCast" = { obj(p_l_dyadic_instnatcast_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instNeg")] pub c_l_dyadic_instneg "Dyadic.instNeg" = { obj(p_l_dyadic_neg_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instPowNat")] pub c_l_dyadic_instpownat "Dyadic.instPowNat" = { obj(p_l_dyadic_pow_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instSub")] pub c_l_dyadic_instsub "Dyadic.instSub" = { obj(p_l_dyadic_sub_0()) } }
+}

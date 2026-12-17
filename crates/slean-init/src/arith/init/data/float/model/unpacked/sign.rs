@@ -46,3 +46,19 @@ pub fn sign_inst_ord_lam(a: u8, b: u8) -> u8 {
         std::cmp::Ordering::Greater => 2,
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_float_model_unpackedfloat_sign_instmul_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_Sign_instMul___lam__0___boxed" / 2;
+        pap fn p_l_float_model_unpackedfloat_sign_instneg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_Sign_instNeg___lam__0___boxed" / 1;
+        pap fn p_l_float_model_unpackedfloat_sign_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_Sign_instOrd___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instDiv")] pub c_l_float_model_unpackedfloat_sign_instdiv "Float.Model.UnpackedFloat.Sign.instDiv" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instMul")] pub c_l_float_model_unpackedfloat_sign_instmul "Float.Model.UnpackedFloat.Sign.instMul" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_unpackedfloat_sign_instmul_closed_0 "Float.Model.UnpackedFloat.Sign.instMul._closed_0" = { obj(p_l_float_model_unpackedfloat_sign_instmul_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instNeg")] pub c_l_float_model_unpackedfloat_sign_instneg "Float.Model.UnpackedFloat.Sign.instNeg" = { obj(p_l_float_model_unpackedfloat_sign_instneg_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instOrd")] pub c_l_float_model_unpackedfloat_sign_instord "Float.Model.UnpackedFloat.Sign.instOrd" = { obj(p_l_float_model_unpackedfloat_sign_instord_lam_0_boxed_0()) } }
+}

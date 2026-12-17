@@ -294,3 +294,29 @@ pub fn domain_map_insert_many_loop(pairs: &lean_obj::Obj, m: lean_obj::Obj) -> l
     }
     m
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_list_forin_x27_loop_at_00std_dhashmap_internal_raw_u2080_const_insertmany_at_00_private_lean_docstring_links_0_lean_domainmap_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg";
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_links_0_lean_domainmap "_private.Lean.DocString.Links.0.Lean.domainMap" = {
+        let v1919_x_1 = boxed(0);
+        let v1919_x_2 = nat(16);
+        let v1920_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1919_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v1919_x_1.clone(); n])) };
+        let v1920_x_2 = nat(0);
+        let v1921_x_1 = ctor(0, [v1920_x_2.clone(), v1920_x_1.clone()], 0).finish();
+        let v1917_x_1 = boxed(0);
+        let v1916_x_1 = s("Manual.errorExplanation");
+        let v1916_x_2 = s("errorExplanation");
+        let v1917_x_2 = ctor(0, [v1916_x_2.clone(), v1916_x_1.clone()], 0).finish();
+        let v1918_x_1 = ctor(1, [v1917_x_2.clone(), v1917_x_1.clone()], 0).finish();
+        let v1914_x_1 = s("Verso.Genre.Manual.section");
+        let v1914_x_2 = s("section");
+        let v1918_x_2 = ctor(0, [v1914_x_2.clone(), v1914_x_1.clone()], 0).finish();
+        let v1921_x_2 = ctor(1, [v1918_x_2.clone(), v1918_x_1.clone()], 0).finish();
+        f_l_list_forin_x27_loop_at_00std_dhashmap_internal_raw_u2080_const_insertmany_at_00_private_lean_docstring_links_0_lean_domainmap_spec_0_spec_1_redarg(&v1921_x_2, v1921_x_1.clone())
+    } }
+}

@@ -131,3 +131,25 @@ lean_obj::import! {
     /// `MetavarContext.findLevelIndex? mctx` as a closure (its boxed entry).
     pap fn find_level_index_q(mctx: Obj) -> lean_obj::closure::Closure = "l_Lean_MetavarContext_findLevelIndex_x3f___boxed" / 2;
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_instinhabitedppfns_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__0___boxed" / 3;
+        pap fn p_l_lean_instinhabitedppfns_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__1___boxed" / 3;
+        pap fn p_l_lean_instinhabitedppfns_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__2___boxed" / 3;
+        pap fn p_l_lean_instinhabitedppfns_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__3___boxed" / 3;
+        pap fn p_l_lean_instinhabitedppfns_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedPPFns_default___lam__4___boxed" / 3;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedppfns "Lean.instInhabitedPPFns" = { c_l_lean_instinhabitedppfns_default() } }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedppfns_default "Lean.instInhabitedPPFns.default" = {
+        let v750_x_1 = obj(p_l_lean_instinhabitedppfns_default_lam_4_boxed_0());
+        let v750_x_2 = obj(p_l_lean_instinhabitedppfns_default_lam_3_boxed_0());
+        let v750_x_3 = obj(p_l_lean_instinhabitedppfns_default_lam_2_boxed_0());
+        let v750_x_4 = obj(p_l_lean_instinhabitedppfns_default_lam_1_boxed_0());
+        let v750_x_5 = obj(p_l_lean_instinhabitedppfns_default_lam_0_boxed_0());
+        ctor(0, [v750_x_5.clone(), v750_x_4.clone(), v750_x_3.clone(), v750_x_2.clone(), v750_x_1.clone()], 0).finish()
+    } }
+}

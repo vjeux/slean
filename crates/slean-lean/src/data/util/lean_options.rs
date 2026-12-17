@@ -183,3 +183,45 @@ pub mod instance_lambdas {
         crate::data::data::json_from_to::name_map_to_json(Value::from_obj(inst), o).into_obj()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeBoolLeanOptionValue___lam__0___boxed" / 1;
+        pap fn p_l_lean_instcoenatleanoptionvalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeNatLeanOptionValue___lam__0" / 1;
+        pap fn p_l_lean_instcoestringleanoptionvalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeStringLeanOptionValue___lam__0" / 1;
+        pap fn p_l_lean_instfromjsonleanoptions_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instFromJsonLeanOptions___lam__0" / 2;
+        pap fn p_l_lean_instfromjsonleanoptionvalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instFromJsonLeanOptionValue___lam__0" / 1;
+        pap fn p_l_lean_insttojsonleanoptions_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instToJsonLeanOptions___lam__0" / 2;
+        pap fn p_l_lean_insttojsonleanoptionvalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToJsonLeanOptionValue___lam__0" / 1;
+        pap fn p_l_lean_leanoptions_append_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptions_append" / 2;
+        pap fn p_l_lean_leanoptions_appendarray_boxed_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptions_appendArray___boxed" / 2;
+        pap fn p_l_lean_leanoptionvalue_ofdatavalue_x3f_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptionValue_ofDataValue_x3f" / 1;
+        pap fn p_l_lean_leanoptionvalue_todatavalue_0() -> lean_obj::closure::Closure = "l_Lean_LeanOptionValue_toDataValue" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instappendleanoptions "Lean.instAppendLeanOptions" = { obj(p_l_lean_leanoptions_append_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoeboolleanoptionvalue "Lean.instCoeBoolLeanOptionValue" = { obj(p_l_lean_instcoeboolleanoptionvalue_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoenatleanoptionvalue "Lean.instCoeNatLeanOptionValue" = { obj(p_l_lean_instcoenatleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instcoestringleanoptionvalue "Lean.instCoeStringLeanOptionValue" = { obj(p_l_lean_instcoestringleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instemptycollectionleanoptions "Lean.instEmptyCollectionLeanOptions" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_instfromjsonleanoptions "Lean.instFromJsonLeanOptions" = {
+        let v722_x_1 = c_l_lean_instfromjsonleanoptionvalue_closed_0();
+        obj(p_l_lean_instfromjsonleanoptions_lam_0_1(v722_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_instfromjsonleanoptionvalue "Lean.instFromJsonLeanOptionValue" = { c_l_lean_instfromjsonleanoptionvalue_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instfromjsonleanoptionvalue_closed_0 "Lean.instFromJsonLeanOptionValue._closed_0" = { obj(p_l_lean_instfromjsonleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insthappendleanoptionsarrayleanoption "Lean.instHAppendLeanOptionsArrayLeanOption" = { obj(p_l_lean_leanoptions_appendarray_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_insttojsonleanoptions "Lean.instToJsonLeanOptions" = {
+        let v780_x_1 = c_l_lean_insttojsonleanoptionvalue_closed_0();
+        obj(p_l_lean_insttojsonleanoptions_lam_0_1(v780_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_insttojsonleanoptionvalue "Lean.instToJsonLeanOptionValue" = { c_l_lean_insttojsonleanoptionvalue_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttojsonleanoptionvalue_closed_0 "Lean.instToJsonLeanOptionValue._closed_0" = { obj(p_l_lean_insttojsonleanoptionvalue_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_instvalueleanoptionvalue "Lean.instValueLeanOptionValue" = {
+        let v785_x_1 = obj(p_l_lean_leanoptionvalue_ofdatavalue_x3f_0());
+        let v785_x_2 = obj(p_l_lean_leanoptionvalue_todatavalue_0());
+        ctor(0, [v785_x_2.clone(), v785_x_1.clone()], 0).finish()
+    } }
+}

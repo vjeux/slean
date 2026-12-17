@@ -2005,6 +2005,423 @@ pub fn inst_decode_toml_target_lam_0(v: Obj, es: Obj) -> Obj {
     partial_build_key_decode_toml_o(v, es)
 }
 
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
+        pap fn p_l_lake_backend_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_Backend_decodeToml" / 2;
+        pap fn p_l_lake_buildtype_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_BuildType_decodeToml" / 2;
+        pap fn p_l_lake_cacheconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheConfig_decodeToml" / 2;
+        pap fn p_l_lake_cacheserviceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceConfig_decodeToml" / 2;
+        pap fn p_l_lake_cacheservicekind_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceKind_decodeToml" / 2;
+        pap fn p_l_lake_decodefieldcore_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeFieldCore___boxed" / 9;
+        pap fn p_l_lake_decodeleanoptions_0() -> lean_obj::closure::Closure = "l_Lake_decodeLeanOptions" / 2;
+        pap fn p_l_lake_decodetablevalue_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeTableValue" / 4;
+        pap fn p_l_lake_decodetoml_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeToml" / 4;
+        pap fn p_l_lake_instdecodetomloption_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
+        pap fn p_l_lake_instdecodetomltarget_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
+        pap fn p_l_lake_lakeconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LakeConfig_decodeToml" / 2;
+        pap fn p_l_lake_leanconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LeanConfig_decodeToml" / 2;
+        pap fn p_l_lake_toml_value_decodearray_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
+        pap fn p_l_lake_toml_value_decodebool_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeBool" / 2;
+        pap fn p_l_lake_toml_value_decodestring_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeString" / 2;
+        pap fn p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_instDecodeTomlFilePath___lam__0" / 2;
+        pap fn p_l_lake_workspaceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_decodeToml" / 2;
+    }
+    lean_obj::global! {
+        pub static G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultService___proj";
+        pub static G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultUploadService___proj";
+        pub static G_L_LAKE_CACHECONFIG_SERVICES_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_services___proj";
+        pub static G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_apiEndpoint___proj";
+        pub static G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_artifactEndpoint___proj";
+        pub static G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_kind___proj";
+        pub static G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_name___proj";
+        pub static G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint___proj";
+        pub static G_L_LAKE_LAKECONFIG_CACHE_PROJ: lean_obj::Obj = "l_Lake_LakeConfig_cache___proj";
+        pub static G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_allowNonModules___proj";
+        pub static G_L_LAKE_LEANCONFIG_BACKEND_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_backend___proj";
+        pub static G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_buildType___proj";
+        pub static G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_dynlibs___proj";
+        pub static G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_leanOptions___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLeanArgs___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLeancArgs___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkArgs___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkLibs___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkObjs___proj";
+        pub static G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreServerOptions___proj";
+        pub static G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_platformIndependent___proj";
+        pub static G_L_LAKE_LEANCONFIG_PLUGINS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_plugins___proj";
+        pub static G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_precompileImports___proj";
+        pub static G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_requiresModuleSystem___proj";
+        pub static G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeanArgs___proj";
+        pub static G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeancArgs___proj";
+        pub static G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLinkArgs___proj";
+        pub static G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ: lean_obj::Obj = "l_Lake_WorkspaceConfig_packagesDir___proj";
+    }
+    lean_obj::lean_const! { pub c_l_lake_cacheconfig_instdecodetoml "Lake.CacheConfig.instDecodeToml" = {
+        let v4_x_1 = obj(p_l_lake_cacheconfig_decodetoml_0());
+        obj(p_l_lake_decodetablevalue_2(boxed(0), v4_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lake_cacheserviceconfig_instdecodetoml "Lake.CacheServiceConfig.instDecodeToml" = {
+        let v6_x_1 = obj(p_l_lake_cacheserviceconfig_decodetoml_0());
+        obj(p_l_lake_decodetablevalue_2(boxed(0), v6_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_dependencysrc_decodetoml_closed_7 "Lake.DependencySrc.decodeToml._closed_7" = { let x_1 = s("type"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lake_lakeconfig_instdecodetoml "Lake.LakeConfig.instDecodeToml" = {
+        let v265_x_1 = obj(p_l_lake_lakeconfig_decodetoml_0());
+        obj(p_l_lake_decodetablevalue_2(boxed(0), v265_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lake_leanconfig_instdecodetoml "Lake.LeanConfig.instDecodeToml" = {
+        let v270_x_1 = obj(p_l_lake_leanconfig_decodetoml_0());
+        obj(p_l_lake_decodetablevalue_2(boxed(0), v270_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_leanoption_decodetoml_closed_5 "Lake.LeanOption.decodeToml._closed_5" = { let x_1 = s("name"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lake_workspaceconfig_instdecodetoml "Lake.WorkspaceConfig.instDecodeToml" = {
+        let v400_x_1 = obj(p_l_lake_workspaceconfig_decodetoml_0());
+        obj(p_l_lake_decodetablevalue_2(boxed(0), v400_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo" = {
+        let v418_x_1 = boxed(1);
+        let v417_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
+        let v417_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v417_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+        let v418_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v417_x_3.clone(), v417_x_2.clone(), v417_x_1.clone()));
+        let v418_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+        let v411_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v418_x_3.clone(), v418_x_2.clone(), v418_x_1.clone());
+        let v419_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ.get().clone();
+        let v419_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v419_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+        let v411_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v419_x_3.clone(), v419_x_2.clone(), v419_x_1.clone()));
+        let v411_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+        let v414_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v411_x_3.clone(), v411_x_2.clone(), v411_x_1.clone());
+        let v413_x_1 = G_L_LAKE_CACHECONFIG_SERVICES_PROJ.get().clone();
+        let v409_x_1 = c_l_lake_cacheserviceconfig_instdecodetoml();
+        let v412_x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v409_x_1.clone()));
+        let v413_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v412_x_1.clone()));
+        let v413_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+        let v414_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v413_x_3.clone(), v413_x_2.clone(), v413_x_1.clone()));
+        let v414_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v414_x_3.clone(), v414_x_2.clone(), v414_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2 "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_2" = {
+        let x_1 = s("service");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4 "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_4" = {
+        let x_1 = s("defaultUploadService");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6 "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_6" = {
+        let x_1 = s("defaultService");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo" = {
+        let v422_x_1 = boxed(1);
+        let v421_x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
+        let v421_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v421_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+        let v422_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v421_x_3.clone(), v421_x_2.clone(), v421_x_1.clone()));
+        let v422_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+        let v424_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v422_x_3.clone(), v422_x_2.clone(), v422_x_1.clone());
+        let v423_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+        let v423_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+        let v423_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+        let v424_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v423_x_3.clone(), v423_x_2.clone(), v423_x_1.clone()));
+        let v424_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+        let v426_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v424_x_3.clone(), v424_x_2.clone(), v424_x_1.clone());
+        let v425_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+        let v425_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+        let v425_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+        let v426_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v425_x_3.clone(), v425_x_2.clone(), v425_x_1.clone()));
+        let v426_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+        let v428_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v426_x_3.clone(), v426_x_2.clone(), v426_x_1.clone());
+        let v427_x_1 = G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ.get().clone();
+        let v427_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v427_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+        let v428_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v427_x_3.clone(), v427_x_2.clone(), v427_x_1.clone()));
+        let v428_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+        let v430_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v428_x_3.clone(), v428_x_2.clone(), v428_x_1.clone());
+        let v429_x_1 = G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ.get().clone();
+        let v429_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v429_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+        let v430_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v429_x_3.clone(), v429_x_2.clone(), v429_x_1.clone()));
+        let v430_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+        let v432_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v430_x_3.clone(), v430_x_2.clone(), v430_x_1.clone());
+        let v431_x_1 = G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ.get().clone();
+        let v431_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v431_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+        let v432_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v431_x_3.clone(), v431_x_2.clone(), v431_x_1.clone()));
+        let v432_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v432_x_3.clone(), v432_x_2.clone(), v432_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_0" = {
+        obj(p_l_lake_toml_value_decodestring_0())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_12" = {
+        let x_1 = obj(p_l_lake_cacheservicekind_decodetoml_0());
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_2" = {
+        let x_1 = s("revisionEndpoint");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_4" = {
+        let x_1 = s("artifactEndpoint");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_6" = {
+        let x_1 = s("apiEndpoint");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_8" = {
+        let x_1 = s("kind");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_9" = {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo" = {
+        let v439_x_1 = boxed(1);
+        let v438_x_1 = G_L_LAKE_LAKECONFIG_CACHE_PROJ.get().clone();
+        let v437_x_1 = c_l_lake_cacheconfig_instdecodetoml();
+        let v438_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v437_x_1.clone()));
+        let v438_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+        let v439_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v438_x_3.clone(), v438_x_2.clone(), v438_x_1.clone()));
+        let v439_x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v439_x_3.clone(), v439_x_2.clone(), v439_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1 "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_1" = {
+        let x_1 = s("cache");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo" = {
+        let v461_x_1 = boxed(1);
+        let v460_x_1 = G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ.get().clone();
+        let v459_x_1 = obj(p_l_lake_buildtype_decodetoml_0());
+        let v460_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v459_x_1.clone()));
+        let v460_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+        let v461_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v460_x_3.clone(), v460_x_2.clone(), v460_x_1.clone()));
+        let v461_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+        let v463_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v461_x_3.clone(), v461_x_2.clone(), v461_x_1.clone());
+        let v462_x_1 = G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ.get().clone();
+        let v462_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+        let v462_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+        let v463_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v462_x_3.clone(), v462_x_2.clone(), v462_x_1.clone()));
+        let v463_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+        let v465_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v463_x_3.clone(), v463_x_2.clone(), v463_x_1.clone());
+        let v464_x_1 = G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ.get().clone();
+        let v464_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v464_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+        let v465_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v464_x_3.clone(), v464_x_2.clone(), v464_x_1.clone()));
+        let v465_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+        let v467_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v465_x_3.clone(), v465_x_2.clone(), v465_x_1.clone());
+        let v466_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ.get().clone();
+        let v466_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v466_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+        let v467_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v466_x_3.clone(), v466_x_2.clone(), v466_x_1.clone()));
+        let v467_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+        let v469_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v467_x_3.clone(), v467_x_2.clone(), v467_x_1.clone());
+        let v468_x_1 = G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ.get().clone();
+        let v468_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v468_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+        let v469_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v468_x_3.clone(), v468_x_2.clone(), v468_x_1.clone()));
+        let v469_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+        let v471_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v469_x_3.clone(), v469_x_2.clone(), v469_x_1.clone());
+        let v470_x_1 = G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ.get().clone();
+        let v470_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+        let v470_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+        let v471_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v470_x_3.clone(), v470_x_2.clone(), v470_x_1.clone()));
+        let v471_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+        let v473_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v471_x_3.clone(), v471_x_2.clone(), v471_x_1.clone());
+        let v472_x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ.get().clone();
+        let v472_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v472_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+        let v473_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v472_x_3.clone(), v472_x_2.clone(), v472_x_1.clone()));
+        let v473_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+        let v475_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v473_x_3.clone(), v473_x_2.clone(), v473_x_1.clone());
+        let v474_x_1 = G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ.get().clone();
+        let v474_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let v474_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+        let v475_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v474_x_3.clone(), v474_x_2.clone(), v474_x_1.clone()));
+        let v475_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+        let v478_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v475_x_3.clone(), v475_x_2.clone(), v475_x_1.clone());
+        let v477_x_1 = G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ.get().clone();
+        let v477_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let v477_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+        let v478_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v477_x_3.clone(), v477_x_2.clone(), v477_x_1.clone()));
+        let v478_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+        let v480_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v478_x_3.clone(), v478_x_2.clone(), v478_x_1.clone());
+        let v479_x_1 = G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ.get().clone();
+        let v479_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v479_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+        let v480_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v479_x_3.clone(), v479_x_2.clone(), v479_x_1.clone()));
+        let v480_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+        let v482_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v480_x_3.clone(), v480_x_2.clone(), v480_x_1.clone());
+        let v481_x_1 = G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ.get().clone();
+        let v481_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let v481_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+        let v482_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v481_x_3.clone(), v481_x_2.clone(), v481_x_1.clone()));
+        let v482_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+        let v485_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v482_x_3.clone(), v482_x_2.clone(), v482_x_1.clone());
+        let v484_x_1 = G_L_LAKE_LEANCONFIG_BACKEND_PROJ.get().clone();
+        let v483_x_1 = obj(p_l_lake_backend_decodetoml_0());
+        let v484_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v483_x_1.clone()));
+        let v484_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+        let v485_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v484_x_3.clone(), v484_x_2.clone(), v484_x_1.clone()));
+        let v485_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+        let v488_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v485_x_3.clone(), v485_x_2.clone(), v485_x_1.clone());
+        let v487_x_1 = G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ.get().clone();
+        let v446_x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
+        let v486_x_1 = obj(p_l_lake_instdecodetomloption_redarg_lam_0_1(v446_x_1.clone()));
+        let v487_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v486_x_1.clone()));
+        let v487_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+        let v488_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v487_x_3.clone(), v487_x_2.clone(), v487_x_1.clone()));
+        let v488_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+        let v490_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v488_x_3.clone(), v488_x_2.clone(), v488_x_1.clone());
+        let v489_x_1 = G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ.get().clone();
+        let v489_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let v489_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+        let v490_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v489_x_3.clone(), v489_x_2.clone(), v489_x_1.clone()));
+        let v490_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+        let v492_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v490_x_3.clone(), v490_x_2.clone(), v490_x_1.clone());
+        let v491_x_1 = G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ.get().clone();
+        let v491_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let v491_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+        let v492_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v491_x_3.clone(), v491_x_2.clone(), v491_x_1.clone()));
+        let v492_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+        let v494_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone());
+        let v493_x_1 = G_L_LAKE_LEANCONFIG_PLUGINS_PROJ.get().clone();
+        let v493_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let v493_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
+        let v494_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v493_x_3.clone(), v493_x_2.clone(), v493_x_1.clone()));
+        let v494_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
+        let v497_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v494_x_3.clone(), v494_x_2.clone(), v494_x_1.clone());
+        let v495_x_1 = G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ.get().clone();
+        let v495_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let v495_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+        let v497_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v495_x_3.clone(), v495_x_2.clone(), v495_x_1.clone()));
+        let v497_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+        let v499_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v497_x_3.clone(), v497_x_2.clone(), v497_x_1.clone());
+        let v498_x_1 = G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ.get().clone();
+        let v498_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let v498_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+        let v499_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v498_x_3.clone(), v498_x_2.clone(), v498_x_1.clone()));
+        let v499_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v499_x_3.clone(), v499_x_2.clone(), v499_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_0" = {
+        obj(p_l_lake_toml_value_decodebool_0())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_11" = {
+        let x_1 = s("dynlibs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_13" = {
+        let x_1 = s("precompileImports");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_15" = {
+        let x_1 = s("platformIndependent");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_17" = {
+        let x_1 = s("backend");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_19" = {
+        let x_1 = s("weakLinkArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_21" = {
+        let x_1 = s("moreLinkArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_23" = {
+        let x_1 = s("moreLinkLibs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_25" = {
+        let x_1 = s("moreLinkObjs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_27" = {
+        let x_1 = s("weakLeancArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_29" = {
+        let x_1 = s("moreServerOptions");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_31" = {
+        let x_1 = s("moreLeancArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_33" = {
+        let x_1 = s("weakLeanArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_35" = {
+        let x_1 = s("moreLeanArgs");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_37" = {
+        let x_1 = s("leanOptions");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_39" = {
+        let x_1 = s("buildType");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_43" = {
+        let x_1 = obj(p_l_lake_decodeleanoptions_0());
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_46" = {
+        let v452_x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+        let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v452_x_1.clone()));
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_5" = {
+        let x_1 = s("allowNonModules");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_57" = {
+        let v440_x_1 = obj(p_l_lake_instdecodetomltarget_redarg_lam_0_0());
+        let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v440_x_1.clone()));
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_7" = {
+        let x_1 = s("requiresModuleSystem");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_72" = {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
+        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_9" = {
+        let x_1 = s("plugins");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo" = {
+        let v504_x_1 = boxed(1);
+        let v503_x_1 = G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ.get().clone();
+        let v501_x_1 = obj(p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0());
+        let v503_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v501_x_1.clone()));
+        let v503_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+        let v504_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v503_x_3.clone(), v503_x_2.clone(), v503_x_1.clone()));
+        let v504_x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v504_x_3.clone(), v504_x_2.clone(), v504_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1 "_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_1" = {
+        let x_1 = s("packagesDir");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+}
+
 #[cfg(test)]
 mod tests {
     use lean_obj::{LArray, LString, Obj, Value};

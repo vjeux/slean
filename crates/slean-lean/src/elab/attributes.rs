@@ -303,3 +303,33 @@ fn with_decl_attrs_stx(
         attrs
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_elab_insttoformatattribute_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Elab_instToFormatAttribute___lam__0" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttoformatattribute "Lean.Elab.instToFormatAttribute" = { obj(p_l_lean_elab_insttoformatattribute_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_elab_mkattrkindglobal "Lean.Elab.mkAttrKindGlobal" = {
+        let _x_1 = nat(0);
+        let v394_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v393_x_1 = s("null");
+        let v394_x_2 = f_l_lean_name_mkstr1(v393_x_1.clone());
+        let v394_x_3 = boxed(2);
+        let v395_x_1 = ctor(1, [v394_x_3.clone(), v394_x_2.clone(), v394_x_1.clone()], 0).finish();
+        let _x_2 = nat(1);
+        let v395_x_3 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v396_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v395_x_3.clone()).push(v395_x_1.clone()));
+        let v390_x_1 = s("attrKind");
+        let v390_x_2 = s("Term");
+        let v390_x_3 = s("Parser");
+        let v390_x_4 = s("Lean");
+        let v396_x_2 = f_l_lean_name_mkstr4(v390_x_4.clone(), v390_x_3.clone(), v390_x_2.clone(), v390_x_1.clone());
+        let v396_x_3 = boxed(2);
+        ctor(1, [v396_x_3.clone(), v396_x_2.clone(), v396_x_1.clone()], 0).finish()
+    } }
+}

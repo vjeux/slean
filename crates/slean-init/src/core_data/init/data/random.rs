@@ -186,7 +186,7 @@ fn rand_nat_std(g: StdGen, lo: &Nat, hi: &Nat) -> (Nat, StdGen) {
 /// `instRandomGenStdGen`'s `range := fun _ => stdRange`.
 #[lean_obj::lean_export("instRandomGenStdGen._lam_0", boxed)]
 pub fn inst_random_gen_std_gen_lam_0(_g: &Obj) -> Obj {
-    crate::gen_constants::c_l_stdrange()
+    crate::core_data::init::data::random::lean_consts::c_l_stdrange()
 }
 
 /// `instReprStdGen`'s `reprPrec | ⟨s1, s2⟩, _ => Std.Format.bracket "⟨" (repr s1 ++ ", " ++ repr
@@ -242,4 +242,26 @@ pub fn io_rand(lo: &Nat, hi: &Nat) -> Nat {
     let (v, state) = rand_nat_std(state, lo, hi);
     r.set(state.into_obj());
     v
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj};
+    lean_obj::import! {
+        fn f_l_mkstdgen(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_mkStdGen";
+        pap fn p_l_instrandomgenstdgen_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instRandomGenStdGen___lam__0___boxed" / 1;
+        pap fn p_l_instreprstdgen_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprStdGen___lam__0___boxed" / 2;
+        pap fn p_l_stdnext_0() -> lean_obj::closure::Closure = "l_stdNext" / 1;
+        pap fn p_l_stdsplit_0() -> lean_obj::closure::Closure = "l_stdSplit" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedStdGen")] pub c_l_instinhabitedstdgen "instInhabitedStdGen" = { let v399_x_1 = nat(0); f_l_mkstdgen(&v399_x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instRandomGenStdGen")] pub c_l_instrandomgenstdgen "instRandomGenStdGen" = {
+        let v509_x_1 = obj(p_l_stdsplit_0());
+        let v509_x_2 = obj(p_l_stdnext_0());
+        let v509_x_3 = obj(p_l_instrandomgenstdgen_lam_0_boxed_0());
+        ctor(0, [v509_x_3.clone(), v509_x_2.clone(), v509_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprStdGen")] pub c_l_instreprstdgen "instReprStdGen" = { obj(p_l_instreprstdgen_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("stdRange")] pub c_l_stdrange "stdRange" = { let v7993_x_1 = nat(2147483562); let v7993_x_2 = nat(1); ctor(0, [v7993_x_2.clone(), v7993_x_1.clone()], 0).finish() } }
 }

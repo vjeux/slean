@@ -221,3 +221,59 @@ pub fn elab_reprove(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     }
     Ok(())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_command_reprove "Lean.Elab.Command.reprove" = {
+        let v266_x_1 = s("tacticSeq");
+        let v267_x_1 = f_l_lean_name_mkstr1(v266_x_1.clone());
+        let v268_x_1 = ctor(0, [v267_x_1.clone()], 0).finish();
+        let v262_x_1 = s(" by ");
+        let v263_x_1 = ctor(5, [v262_x_1.clone()], 0).finish();
+        let v257_x_1 = s("ident");
+        let v258_x_1 = f_l_lean_name_mkstr1(v257_x_1.clone());
+        let v259_x_1 = ctor(0, [v258_x_1.clone()], 0).finish();
+        let v255_x_1 = s("many1");
+        let v259_x_2 = f_l_lean_name_mkstr1(v255_x_1.clone());
+        let v260_x_1 = ctor(1, [v259_x_2.clone(), v259_x_1.clone()], 0).finish();
+        let v274_x_1 = s("reprove ");
+        let v260_x_2 = ctor(5, [v274_x_1.clone()], 0).finish();
+        let v260_x_3 = c_l_lean_elab_command_reprove_closed_6();
+        let v263_x_2 = ctor(2, [v260_x_3.clone(), v260_x_2.clone(), v260_x_1.clone()], 0).finish();
+        let v263_x_3 = c_l_lean_elab_command_reprove_closed_6();
+        let v268_x_2 = ctor(2, [v263_x_3.clone(), v263_x_2.clone(), v263_x_1.clone()], 0).finish();
+        let v268_x_3 = c_l_lean_elab_command_reprove_closed_6();
+        let v269_x_1 = ctor(2, [v268_x_3.clone(), v268_x_2.clone(), v268_x_1.clone()], 0).finish();
+        let v269_x_2 = nat(1022);
+        let v271_x_1 = s("reprove");
+        let v271_x_2 = s("Command");
+        let v271_x_3 = s("Elab");
+        let v271_x_4 = s("Lean");
+        let v269_x_3 = f_l_lean_name_mkstr4(v271_x_4.clone(), v271_x_3.clone(), v271_x_2.clone(), v271_x_1.clone());
+        ctor(3, [v269_x_3.clone(), v269_x_2.clone(), v269_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_reprove_closed_6 "Lean.Elab.Command.reprove._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_testexterncmd "Lean.testExternCmd" = {
+        let v1764_x_1 = nat(0);
+        let v1763_x_1 = s("term");
+        let v1764_x_2 = f_l_lean_name_mkstr1(v1763_x_1.clone());
+        let v1755_x_1 = ctor(7, [v1764_x_2.clone(), v1764_x_1.clone()], 0).finish();
+        let v1761_x_1 = s("test_extern ");
+        let v1755_x_2 = ctor(5, [v1761_x_1.clone()], 0).finish();
+        let v1759_x_1 = s("andthen");
+        let v1755_x_3 = f_l_lean_name_mkstr1(v1759_x_1.clone());
+        let v1756_x_1 = ctor(2, [v1755_x_3.clone(), v1755_x_2.clone(), v1755_x_1.clone()], 0).finish();
+        let v1756_x_2 = nat(1022);
+        let v1757_x_1 = s("testExternCmd");
+        let v1757_x_2 = s("Lean");
+        let v1756_x_3 = f_l_lean_name_mkstr2(v1757_x_2.clone(), v1757_x_1.clone());
+        ctor(3, [v1756_x_3.clone(), v1756_x_2.clone(), v1756_x_1.clone()], 0).finish()
+    } }
+}

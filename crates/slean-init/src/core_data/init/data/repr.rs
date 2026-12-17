@@ -364,3 +364,59 @@ pub fn list_repr_red_arg(inst: Obj, l: Obj) -> Obj {
     });
     bracket(LString::new("["), body, LString::new("]")).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat, obj};
+    lean_obj::import! {
+        fn f_l_list_maptr_loop_at_00_private_init_data_repr_0_nat_reprarray_spec_0(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_mapTR_loop___at___00__private_Init_Data_Repr_0__Nat_reprArray_spec__0";
+        fn f_l_list_range(a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_range";
+        fn f_lean_array_mk(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_array_mk";
+        pap fn p_l_bool_repr_boxed_0() -> lean_obj::closure::Closure = "l_Bool_repr___boxed" / 2;
+        pap fn p_l_instreprchar_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprChar___lam__0___boxed" / 2;
+        pap fn p_l_instreprempty_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprEmpty___lam__0___boxed" / 2;
+        pap fn p_l_instreprnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprNat___lam__0___boxed" / 2;
+        pap fn p_l_instreprpunit_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprPUnit___lam__0___boxed" / 2;
+        pap fn p_l_instreprraw_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprRaw__1___lam__0___boxed" / 2;
+        pap fn p_l_instreprraw_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprRaw___lam__0___boxed" / 2;
+        pap fn p_l_instreprstring_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprString___lam__0___boxed" / 2;
+        pap fn p_l_instrepruint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUInt16___lam__0___boxed" / 2;
+        pap fn p_l_instrepruint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUInt32___lam__0___boxed" / 2;
+        pap fn p_l_instrepruint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUInt64___lam__0___boxed" / 2;
+        pap fn p_l_instrepruint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUInt8___lam__0___boxed" / 2;
+        pap fn p_l_instreprunit_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUnit___lam__0___boxed" / 2;
+        pap fn p_l_instreprusize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprUSize___lam__0___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomBool")] pub c_l_instrepratombool "instReprAtomBool" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomChar")] pub c_l_instrepratomchar "instReprAtomChar" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt")] pub c_l_instrepratomint "instReprAtomInt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomNat")] pub c_l_instrepratomnat "instReprAtomNat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomString")] pub c_l_instrepratomstring "instReprAtomString" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt16")] pub c_l_instrepratomuint16 "instReprAtomUInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt32")] pub c_l_instrepratomuint32 "instReprAtomUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt64")] pub c_l_instrepratomuint64 "instReprAtomUInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt8")] pub c_l_instrepratomuint8 "instReprAtomUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUSize")] pub c_l_instrepratomusize "instReprAtomUSize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprBool")] pub c_l_instreprbool "instReprBool" = { obj(p_l_bool_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprChar")] pub c_l_instreprchar "instReprChar" = { obj(p_l_instreprchar_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprEmpty")] pub c_l_instreprempty "instReprEmpty" = { obj(p_l_instreprempty_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprNat")] pub c_l_instreprnat "instReprNat" = { obj(p_l_instreprnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprPUnit")] pub c_l_instreprpunit "instReprPUnit" = { obj(p_l_instreprpunit_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprRaw")] pub c_l_instreprraw "instReprRaw" = { obj(p_l_instreprraw_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprRaw_1")] pub c_l_instreprraw_1 "instReprRaw_1" = { obj(p_l_instreprraw_1_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprString")] pub c_l_instreprstring "instReprString" = { obj(p_l_instreprstring_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt16")] pub c_l_instrepruint16 "instReprUInt16" = { obj(p_l_instrepruint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt32")] pub c_l_instrepruint32 "instReprUInt32" = { obj(p_l_instrepruint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt64")] pub c_l_instrepruint64 "instReprUInt64" = { obj(p_l_instrepruint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt8")] pub c_l_instrepruint8 "instReprUInt8" = { obj(p_l_instrepruint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUnit")] pub c_l_instreprunit "instReprUnit" = { obj(p_l_instreprunit_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprUSize")] pub c_l_instreprusize "instReprUSize" = { obj(p_l_instreprusize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Repr.0.Nat.reprArray")] pub c_l_private_init_data_repr_0_nat_reprarray "_private.Init.Data.Repr.0.Nat.reprArray" = {
+        let v5441_x_1 = boxed(0);
+        let v5440_x_1 = nat(128);
+        let v5441_x_2 = f_l_list_range(v5440_x_1.clone());
+        let v5442_x_1 = f_l_list_maptr_loop_at_00_private_init_data_repr_0_nat_reprarray_spec_0(v5441_x_2.clone(), v5441_x_1.clone());
+        f_lean_array_mk(v5442_x_1.clone())
+    } }
+}

@@ -12,3 +12,11 @@ pub fn list_as_string(l: List<Boxed<u32>>) -> LString {
         .collect();
     LString::new(&s)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{nat, s};
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instInhabited")] pub c_l_string_instinhabited "String.instInhabited" = { s("") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instOfNatRaw")] pub c_l_string_instofnatraw "String.instOfNatRaw" = { nat(0) } }
+}

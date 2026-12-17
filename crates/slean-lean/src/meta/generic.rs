@@ -3516,3 +3516,67 @@ fn vs_coord_aux(
         )),
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
+        fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+        fn f_l_private_lean_meta_basic_0_lean_meta_config_tokey(a0: &lean_obj::Obj) -> u64 = "l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey";
+    }
+    /// `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`
+    pub fn c_l_lean_meta_canunfoldpredicateconfig_atmatcher() -> u8 {
+        1u8
+    }
+    /// `Lean.Meta.CanUnfoldPredicateConfig.default`
+    pub fn c_l_lean_meta_canunfoldpredicateconfig_default() -> u8 {
+        0u8
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
+        let v987_x_1 = s("FunInfo");
+        let v987_x_2 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        let v987_x_3 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        f_l_lean_name_mkstr3(v987_x_3.clone(), v987_x_2.clone(), v987_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._closed_0._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._closed_1._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = { s("Meta") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedconfig_default_closed_0 "Lean.Meta.instInhabitedConfig.default._closed_0" = {
+        let x_1 = 2u8;
+        let x_2 = 0u8;
+        let x_3 = 1u8;
+        let x_4 = 1u8;
+        let x_5 = 0u8;
+        ctor(0, [], 20).u8(0, x_5).u8(1, x_5).u8(2, x_5).u8(3, x_5).u8(4, x_5).u8(5, x_4).u8(6, x_4).u8(7, x_5).u8(8, x_4).u8(9, x_3).u8(10, x_2).u8(11, x_4).u8(12, x_4).u8(13, x_4).u8(14, x_1).u8(15, x_4).u8(16, x_4).u8(17, x_4).u8(18, x_4).u8(19, x_5).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1 "Lean.Meta.instInhabitedConfigWithKey._private_1._closed_1" = {
+        let v988_x_1 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
+        let x_1 = f_l_private_lean_meta_basic_0_lean_meta_config_tokey(&v988_x_1);
+        let x_2 = c_l_lean_meta_instinhabitedconfig_default_closed_0();
+        ctor(0, [x_2.clone()], 8).u64(0, x_1).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_insttypenamefuninfo "Lean.Meta.instTypeNameFunInfo" = { c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24() } }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.373817412._hygCtx._hyg.13" = {
+        let v2118_x_1 = s("RealizeValueResult");
+        let v2116_x_1 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        let v2115_x_1 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        let v2114_x_1 = nat(0);
+        let v2113_x_1 = s("Basic");
+        let v2111_x_1 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        let v2110_x_1 = c_l_lean_meta_instimpl_closed_0_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
+        let v2109_x_1 = s("_private");
+        let v2109_x_2 = boxed(0);
+        let v2110_x_2 = f_l_lean_name_str_override(v2109_x_2.clone(), v2109_x_1.clone());
+        let v2111_x_2 = f_l_lean_name_str_override(v2110_x_2.clone(), v2110_x_1.clone());
+        let v2113_x_2 = f_l_lean_name_str_override(v2111_x_2.clone(), v2111_x_1.clone());
+        let v2114_x_2 = f_l_lean_name_str_override(v2113_x_2.clone(), v2113_x_1.clone());
+        let v2115_x_2 = f_l_lean_name_num_override(v2114_x_2.clone(), v2114_x_1.clone());
+        let v2116_x_2 = f_l_lean_name_str_override(v2115_x_2.clone(), v2115_x_1.clone());
+        let v2118_x_2 = f_l_lean_name_str_override(v2116_x_2.clone(), v2116_x_1.clone());
+        f_l_lean_name_str_override(v2118_x_2.clone(), v2118_x_1.clone())
+    } }
+}

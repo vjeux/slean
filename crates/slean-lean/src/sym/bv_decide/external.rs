@@ -766,3 +766,19 @@ pub fn entry_run_interruptible(
 > {
     run_interruptible(m, timeout, args)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat};
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1" = {
+        let v1141_x_1 = nat(2);
+        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1141_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1" = {
+        let v1142_x_1 = nat(0);
+        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1142_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
+        boxed(x_1 as usize)
+    } }
+}

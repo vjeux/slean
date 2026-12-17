@@ -232,7 +232,7 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
 }
 
 /// spec 016 FR46: which of `names`, instances of `module` named like a derived instance
-/// (`calls::constants::is_derived_instance`), an `instance` command wrote by hand. A
+/// ([`is_derived_instance`]), an `instance` command wrote by hand. A
 /// `deriving` clause's instance has its range (`Lean.declRangeExt`) on the clause (`deriving
 /// Inhabited, BEq`); a hand-written one's starts at its command (`instance : BEq KVMap where`,
 /// after any docstring, attributes and modifiers). A clause on a `def` or `abbrev` (delta
@@ -1068,6 +1068,34 @@ fn ctor_field_names(tdb: &crate::types::TypeDb, ctor: &str, num_params: u32) -> 
     out
 }
 
+/// Whether `name` is a derived instance of one of the classes lean-derive generates (spec 002
+/// FR17): its instance object (`…inst<Class>…`), an instance function under it or its
+/// `.default`. Those are lean-derive's.
+pub fn is_derived_instance(name: &str) -> bool {
+    const CLASSES: [&str; 8] = [
+        "BEq",
+        "Hashable",
+        "Repr",
+        "ToJson",
+        "FromJson",
+        "Inhabited",
+        "DecidableEq",
+        "Ord",
+    ];
+    name.split('.').any(|c| {
+        c.strip_prefix("inst")
+            .is_some_and(|rest| CLASSES.iter().any(|k| rest.starts_with(k)))
+    })
+}
+
+/// spec 016 FR53: whether the C symbol `s` names a function the compiler made (a specialization, a
+/// lambda, a `_redArg` form) rather than a declaration of the source.
+pub fn compiler_made(s: &str) -> bool {
+    s.ends_with("___redArg")
+        || s.contains("___lam__")
+        || (s.contains("___at___") && s.contains("_spec"))
+}
+
 // ---------------------------------------------------------------------------------------------
 // Signature shapes, for the skeleton generator.
 
@@ -1075,7 +1103,6 @@ fn ctor_field_names(tdb: &crate::types::TypeDb, ctor: &str, num_params: u32) -> 
 // in `aux_calls.rs` so Windows checkouts succeed (spec 035 FR11).
 #[path = "calls/aux_calls.rs"]
 pub mod aux;
-pub mod constants;
 pub mod exports;
 pub mod ground;
 pub mod sig;

@@ -642,3 +642,18 @@ pub fn info_state_substitute_lazy(
         false,
     ))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
+        let v345_x_1 = s("LinterInfoGroup");
+        let v345_x_2 = s("Elab");
+        let v345_x_3 = s("Lean");
+        f_l_lean_name_mkstr3(v345_x_3.clone(), v345_x_2.clone(), v345_x_1.clone())
+    } }
+}

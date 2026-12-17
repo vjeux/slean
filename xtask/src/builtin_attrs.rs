@@ -146,48 +146,6 @@ fn dotted(comps: &[Comp]) -> Result<String, String> {
     Ok(parts.join("."))
 }
 
-/// The line of the declaration `decl` in its module's source: a `builtin_simproc…`,
-/// `builtin_dsimproc…` or `builtin_cbv_simproc…` command naming it (by a dotted suffix of its
-/// name, as the source's namespace leaves it), else the command (a `declare_…` macro) naming its
-/// namespace, which declares it, else the first line naming it.
-fn decl_line(src: &str, decl: &str) -> Option<usize> {
-    let comps: Vec<&str> = decl.split('.').collect();
-    let suffixes: Vec<String> = (1..=comps.len())
-        .map(|k| comps[comps.len() - k..].join("."))
-        .collect();
-    let tokens = |l: &str| -> Vec<String> {
-        l.split(|c: char| c.is_whitespace() || c == '(' || c == ')')
-            .filter(|t| !t.is_empty())
-            .map(str::to_string)
-            .collect()
-    };
-    let names_it = |l: &str| tokens(l).iter().any(|t| suffixes.contains(t));
-    let lines: Vec<&str> = src.lines().collect();
-    let command = |l: &str| {
-        let t = l.trim_start();
-        t.starts_with("builtin_simproc")
-            || t.starts_with("builtin_dsimproc")
-            || t.starts_with("builtin_cbv_simproc")
-            || t.starts_with("builtin_grind_propagator")
-    };
-    let namespace = comps[..comps.len().saturating_sub(1)].join(".");
-    lines
-        .iter()
-        .position(|l| command(l) && names_it(l))
-        .or_else(|| {
-            (!namespace.is_empty())
-                .then(|| {
-                    lines.iter().position(|l| {
-                        let t = l.trim_start();
-                        t.starts_with("declare_") && tokens(t).iter().any(|w| *w == namespace)
-                    })
-                })
-                .flatten()
-        })
-        .or_else(|| lines.iter().position(|l| names_it(l)))
-        .map(|i| i + 1)
-}
-
 // ----- spec 002 FR19: keyed attributes, doc strings and declaration ranges -----
 
 /// A position of a declaration range as the attributes write it: line, column, UTF-16 column.
@@ -553,61 +511,6 @@ pub(crate) fn fr19_module(
         format!("{}.lean", module.replace('.', "/"))
     };
     Ok((out, src_rel))
-}
-
-/// spec 002 FR19 for spec 016 FR46's generated constants: the attribute block `--fr19` writes on
-/// a port, for each generated constant (`ports`: declaration, function) whose declaration has
-/// registration steps in the crate's glue (`exports`, its generated exports): parsers, keyed
-/// attributes, doc strings and ranges (`fr19_module`). By function: the block, and whether it
-/// carries Lean's doc string (then it replaces the function's doc comment).
-pub(crate) fn fr19_constant_attributes(
-    search: &[PathBuf],
-    exports: &str,
-    ports: &[(String, String)],
-) -> HashMap<String, (String, bool)> {
-    let wanted: HashMap<&str, &str> = ports
-        .iter()
-        .map(|(d, f)| (d.as_str(), f.as_str()))
-        .collect();
-    let mut out = HashMap::new();
-    for g in crate::glue_symbols::glue_modules_of(exports) {
-        let decls: std::collections::BTreeSet<&str> = g
-            .builtins
-            .iter()
-            .map(|(_, d, _)| d.as_str())
-            .filter(|d| wanted.contains_key(d))
-            .collect();
-        if decls.is_empty() {
-            continue;
-        }
-        let Ok((fr19, src_rel)) = fr19_module(search, &g.module) else {
-            continue;
-        };
-        // The source, for a declaration without ranges: its line (as `--fr19` writes it).
-        let src = crate::gen_check::lean_sysroot()
-            .ok()
-            .and_then(|s| std::fs::read_to_string(s.join("src").join("lean").join(&src_rel)).ok())
-            .unwrap_or_default();
-        for decl in decls {
-            let fallback = decl_line(&src, decl).unwrap_or(0);
-            match fr19
-                .get(decl)
-                .map(|d| (d, fr19_attribute(d, &src_rel, fallback, "")))
-            {
-                Some((d, Ok(block))) => {
-                    out.insert(wanted[decl].to_string(), (block, d.doc.is_some()));
-                }
-                Some((_, Err(e))) => {
-                    eprintln!("abi-gen --constants: {decl}: no FR19 attribute: {e}")
-                }
-                None => eprintln!(
-                    "abi-gen --constants: {decl}: no FR19 attribute: no _regBuiltin entry in {}",
-                    g.module
-                ),
-            }
-        }
-    }
-    out
 }
 
 #[cfg(test)]

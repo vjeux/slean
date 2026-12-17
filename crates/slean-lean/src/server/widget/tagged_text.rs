@@ -489,3 +489,13 @@ fn rewrite_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
 pub fn rewrite_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
     rewrite_m_go(&Dict::new(&inst), &f, t)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" = {
+        let x_1 = 32u32;
+        boxed(x_1 as usize)
+    } }
+}

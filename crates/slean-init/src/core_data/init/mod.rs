@@ -9,6 +9,7 @@ pub mod grind_instances;
 pub mod meta;
 pub mod meta_types;
 pub mod notation;
+pub mod notation_extra;
 pub mod prelude;
 pub mod syntax;
 pub mod task;

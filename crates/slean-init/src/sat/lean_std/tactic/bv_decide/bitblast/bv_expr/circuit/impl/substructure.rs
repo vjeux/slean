@@ -157,3 +157,21 @@ pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
     let ret = go(aig_empty(), expr, cache_empty());
     Entrypoint::from_obj(ret.result().clone())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
+        let v6955_x_1 = boxed(0);
+        let v6955_x_2 = nat(16);
+        let v6956_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6955_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6955_x_1.clone(); n])) };
+        let v6956_x_2 = nat(0);
+        let v6957_x_1 = ctor(0, [v6956_x_2.clone(), v6956_x_1.clone()], 0).finish();
+        let v6954_x_1 = boxed(0);
+        let _x_2 = nat(1);
+        let v6954_x_3 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v6957_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6954_x_3.clone()).push(v6954_x_1.clone()));
+        ctor(0, [v6957_x_2.clone(), v6957_x_1.clone()], 0).finish()
+    } }
+}

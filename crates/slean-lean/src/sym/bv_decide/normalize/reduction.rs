@@ -97,3 +97,19 @@ pub fn reduction_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 pub fn entry_reduction_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(reduction_run(m)? as usize))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_reductionpass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_reductionPass___lam__1___boxed" / 12;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_reductionpass "Lean.Meta.Tactic.BVDecide.Normalize.reductionPass" = {
+        let v1168_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_reductionpass_lam_1_boxed_0());
+        let v1167_x_1 = s("reductionPass");
+        let v1168_x_2 = f_l_lean_name_mkstr1(v1167_x_1.clone());
+        ctor(0, [v1168_x_2.clone(), v1168_x_1.clone()], 0).finish()
+    } }
+}

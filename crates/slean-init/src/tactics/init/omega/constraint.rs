@@ -235,3 +235,24 @@ mod to_string_tests {
         assert_eq!(s(Some(-1), Some(5)), "[-1, 5]");
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::import! {
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_lean_omega_constraint_insttostring_private_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_Constraint_instToString___private__1___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.impossible")] pub c_l_lean_omega_constraint_impossible "Lean.Omega.Constraint.impossible" = {
+        let v5445_x_1 = nat(0);
+        let v1323_x_1 = f_lean_nat_to_int(v5445_x_1.clone());
+        let v1324_x_1 = ctor(1, [v1323_x_1.clone()], 0).finish();
+        let v1321_x_1 = nat(1);
+        let v1322_x_1 = f_lean_nat_to_int(v1321_x_1.clone());
+        let v1324_x_2 = ctor(1, [v1322_x_1.clone()], 0).finish();
+        ctor(0, [v1324_x_2.clone(), v1324_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.instToString")] pub c_l_lean_omega_constraint_insttostring "Lean.Omega.Constraint.instToString" = { obj(p_l_lean_omega_constraint_insttostring_private_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.trivial")] pub c_l_lean_omega_constraint_trivial "Lean.Omega.Constraint.trivial" = { let v1326_x_1 = boxed(0); ctor(0, [v1326_x_1.clone(), v1326_x_1.clone()], 0).finish() } }
+}

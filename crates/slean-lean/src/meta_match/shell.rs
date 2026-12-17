@@ -1176,3 +1176,14 @@ pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj
         crate::data::data::options::private_name("Lean.Shell", "Lean.verbose"),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" = {
+        let x_1 = 1u32;
+        boxed(x_1 as usize)
+    } }
+}

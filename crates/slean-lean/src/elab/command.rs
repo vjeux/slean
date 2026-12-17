@@ -2766,3 +2766,132 @@ pub fn lift_core_m_as<T: Value>(m: &mut CommandM<'_>, x: Obj) -> CommandResult<T
 pub fn run_term_elab_m_as<T: Value>(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<T> {
     run_term_elab_m(m, elab_fn).map(T::from_obj)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_command_linter_name_autoparam "Lean.Elab.Command.Linter.name._autoParam" = { c_l_lean_elab_command_linter_name_autoparam_closed_28() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_0 "Lean.Elab.Command.Linter.name._autoParam._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_1 "Lean.Elab.Command.Linter.name._autoParam._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_10 "Lean.Elab.Command.Linter.name._autoParam._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_11 "Lean.Elab.Command.Linter.name._autoParam._closed_11" = {
+        let x_1 = c_l_lean_elab_command_linter_name_autoparam_closed_10();
+        let x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_2();
+        let x_3 = c_l_lean_elab_command_linter_name_autoparam_closed_1();
+        let x_4 = c_l_lean_elab_command_linter_name_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_13 "Lean.Elab.Command.Linter.name._autoParam._closed_13" = {
+        let v237_x_1 = c_l_lean_elab_command_linter_name_autoparam_closed_10();
+        let x_1 = f_l_lean_mkatom(v237_x_1.clone());
+        let x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_14 "Lean.Elab.Command.Linter.name._autoParam._closed_14" = { s("Term") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_2 "Lean.Elab.Command.Linter.name._autoParam._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_20 "Lean.Elab.Command.Linter.name._autoParam._closed_20" = {
+        let v241_x_1 = s("decl_name%");
+        let v242_x_1 = f_l_lean_mkatom(v241_x_1.clone());
+        let v242_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v242_x_2.clone()).push(v242_x_1.clone()));
+        let v239_x_1 = s("declName");
+        let v239_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_14();
+        let v239_x_3 = c_l_lean_elab_command_linter_name_autoparam_closed_1();
+        let v239_x_4 = c_l_lean_elab_command_linter_name_autoparam_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v239_x_4.clone(), v239_x_3.clone(), v239_x_2.clone(), v239_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_28 "Lean.Elab.Command.Linter.name._autoParam._closed_28" = {
+        let v243_x_1 = c_l_lean_elab_command_linter_name_autoparam_closed_20();
+        let v243_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_13();
+        let v244_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v243_x_2.clone()).push(v243_x_1.clone()));
+        let v244_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_11();
+        let v244_x_3 = boxed(2);
+        let v245_x_1 = ctor(1, [v244_x_3.clone(), v244_x_2.clone(), v244_x_1.clone()], 0).finish();
+        let v245_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v246_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v245_x_2.clone()).push(v245_x_1.clone()));
+        let v246_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_9();
+        let v246_x_3 = boxed(2);
+        let v247_x_1 = ctor(1, [v246_x_3.clone(), v246_x_2.clone(), v246_x_1.clone()], 0).finish();
+        let v247_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v248_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v247_x_2.clone()).push(v247_x_1.clone()));
+        let v248_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_7();
+        let v248_x_3 = boxed(2);
+        let v249_x_1 = ctor(1, [v248_x_3.clone(), v248_x_2.clone(), v248_x_1.clone()], 0).finish();
+        let v249_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v249_x_2.clone()).push(v249_x_1.clone()));
+        let x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_4();
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_4 "Lean.Elab.Command.Linter.name._autoParam._closed_4" = {
+        let x_1 = s("tacticSeq");
+        let x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_2();
+        let x_3 = c_l_lean_elab_command_linter_name_autoparam_closed_1();
+        let x_4 = c_l_lean_elab_command_linter_name_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_5 "Lean.Elab.Command.Linter.name._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_7 "Lean.Elab.Command.Linter.name._autoParam._closed_7" = {
+        let x_1 = s("tacticSeq1Indented");
+        let x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_2();
+        let x_3 = c_l_lean_elab_command_linter_name_autoparam_closed_1();
+        let x_4 = c_l_lean_elab_command_linter_name_autoparam_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_linter_name_autoparam_closed_9 "Lean.Elab.Command.Linter.name._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_elab_command_modulelinter_name_autoparam "Lean.Elab.Command.ModuleLinter.name._autoParam" = { c_l_lean_elab_command_linter_name_autoparam_closed_28() } }
+    lean_obj::lean_const! { pub c_l_lean_elab_command_wrapasyncassnapshot_auto_1 "Lean.Elab.Command.wrapAsyncAsSnapshot._auto_1" = {
+        let v294_x_1 = boxed(0);
+        let v293_x_1 = c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6();
+        let v294_x_2 = f_l_lean_name_mkstr1(v293_x_1.clone());
+        let v292_x_1 = nat(8);
+        let v292_x_2 = nat(0);
+        let v292_x_3 = c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6();
+        let v294_x_3 = ctor(0, [v292_x_3.clone(), v292_x_2.clone(), v292_x_1.clone()], 0).finish();
+        let v294_x_4 = boxed(2);
+        let v278_x_1 = ctor(3, [v294_x_4.clone(), v294_x_3.clone(), v294_x_2.clone(), v294_x_1.clone()], 0).finish();
+        let v290_x_1 = s(".");
+        let v291_x_1 = f_l_lean_mkatom(v290_x_1.clone());
+        let v288_x_1 = c_l_lean_elab_command_linter_name_autoparam_closed_20();
+        let v288_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v291_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v288_x_2.clone()).push(v288_x_1.clone()));
+        let v278_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v291_x_2.clone()).push(v291_x_1.clone()));
+        let v279_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v278_x_2.clone()).push(v278_x_1.clone()));
+        let v277_x_1 = s("proj");
+        let v277_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_14();
+        let v277_x_3 = c_l_lean_elab_command_linter_name_autoparam_closed_1();
+        let v277_x_4 = c_l_lean_elab_command_linter_name_autoparam_closed_0();
+        let v279_x_2 = f_l_lean_name_mkstr4(v277_x_4.clone(), v277_x_3.clone(), v277_x_2.clone(), v277_x_1.clone());
+        let v279_x_3 = boxed(2);
+        let v280_x_1 = ctor(1, [v279_x_3.clone(), v279_x_2.clone(), v279_x_1.clone()], 0).finish();
+        let v280_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_13();
+        let v281_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v280_x_2.clone()).push(v280_x_1.clone()));
+        let v281_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_11();
+        let v281_x_3 = boxed(2);
+        let v282_x_1 = ctor(1, [v281_x_3.clone(), v281_x_2.clone(), v281_x_1.clone()], 0).finish();
+        let v282_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v283_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v282_x_2.clone()).push(v282_x_1.clone()));
+        let v283_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_9();
+        let v283_x_3 = boxed(2);
+        let v284_x_1 = ctor(1, [v283_x_3.clone(), v283_x_2.clone(), v283_x_1.clone()], 0).finish();
+        let v284_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v285_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v284_x_2.clone()).push(v284_x_1.clone()));
+        let v285_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_7();
+        let v285_x_3 = boxed(2);
+        let v286_x_1 = ctor(1, [v285_x_3.clone(), v285_x_2.clone(), v285_x_1.clone()], 0).finish();
+        let v286_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_5();
+        let v287_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v286_x_2.clone()).push(v286_x_1.clone()));
+        let v287_x_2 = c_l_lean_elab_command_linter_name_autoparam_closed_4();
+        let v287_x_3 = boxed(2);
+        ctor(1, [v287_x_3.clone(), v287_x_2.clone(), v287_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6 "Lean.Elab.Command.wrapAsyncAsSnapshot._auto_1._closed_6" = { s("toString") } }
+}

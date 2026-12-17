@@ -744,3 +744,31 @@ fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::cl
         lean_types::Prod::new(caps[0].clone(), s).into_obj()
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::lean_const! { pub c_l_lean_meta_hint_textinsertionwidget "Lean.Meta.Hint.textInsertionWidget" = {
+        let v981_x_1 = 14102652505372521831u64;
+        let v981_x_2 = s("\nimport * as React from 'react';\nimport { EditorContext, EnvPosContext } from '@leanprover/infoview';\n\nconst e = React.createElement;\nexport default function ({ range, suggestion, acceptSuggestionProps }) {\n  const pos = React.useContext(EnvPosContext)\n  const editorConnection = React.useContext(EditorContext)\n  function onClick() {\n    editorConnection.api.applyEdit({\n      changes: { [pos.uri]: [{ range, newText: suggestion }] }\n    })\n  }\n\n  if (acceptSuggestionProps.kind === 'text') {\n    return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: 'link pointer dim font-code',\n        style: { color: 'var(--vscode-textLink-foreground)' }\n      },\n      acceptSuggestionProps.linkText)\n  } else if (acceptSuggestionProps.kind === 'icon') {\n    if (acceptSuggestionProps.gaps) {\n      const icon = e('span', {\n        className: `codicon codicon-${acceptSuggestionProps.codiconName}`,\n        style: {\n          verticalAlign: 'sub',\n          fontSize: 'var(--vscode-editor-font-size)'\n        }\n      })\n      return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: `link pointer dim font-code`,\n        style: { color: 'var(--vscode-textLink-foreground)' }\n      }, ' ', icon, ' ')\n    } else {\n      return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: `link pointer dim font-code codicon codicon-${acceptSuggestionProps.codiconName}`,\n        style: {\n          color: 'var(--vscode-textLink-foreground)',\n          verticalAlign: 'sub',\n          fontSize: 'var(--vscode-editor-font-size)'\n        }\n      })\n    }\n\n  }\n  throw new Error('Unexpected `acceptSuggestionProps` kind: ' + acceptSuggestionProps.kind)\n}");
+        ctor(0, [v981_x_2.clone()], 8).u64(0, v981_x_1).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_meta_hint_trythisdiffwidget "Lean.Meta.Hint.tryThisDiffWidget" = {
+        let v983_x_1 = 6746466929124820407u64;
+        let v983_x_2 = s("\nimport * as React from 'react';\nimport { EditorContext, EnvPosContext } from '@leanprover/infoview';\n\nconst e = React.createElement;\nexport default function ({ diff, range, suggestion }) {\n  const pos = React.useContext(EnvPosContext)\n  const editorConnection = React.useContext(EditorContext)\n  const insStyle = {\n    style: { color: 'var(--vscode-textLink-foreground)' }\n  }\n  const delStyle = {\n    style: { color: 'var(--vscode-editorError-foreground)', textDecoration: 'line-through' }\n  }\n  const defStyle = {\n    style: { color: 'var(--vscode-editor-foreground)' }\n  }\n  function onClick() {\n    editorConnection.api.applyEdit({\n      changes: { [pos.uri]: [{ range, newText: suggestion }] }\n    })\n  }\n\n  const spans = diff.map (comp =>\n    comp.type === 'deletion' ? e('span', delStyle, comp.text) :\n    comp.type === 'insertion' ? e('span', insStyle, comp.text) :\n      e('span', defStyle, comp.text)\n  )\n  const fullDiff = e('span',\n    { onClick,\n      title: 'Apply suggestion',\n      className: 'link pointer dim font-code',\n      style: { display: 'inline-block', verticalAlign: 'text-top' } },\n    spans)\n  return fullDiff\n}");
+        ctor(0, [v983_x_2.clone()], 8).u64(0, v983_x_1).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" = {
+        let x_1 = 818u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" = {
+        let x_1 = 821u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" = {
+        let x_1 = 65u32;
+        boxed(x_1 as usize)
+    } }
+}

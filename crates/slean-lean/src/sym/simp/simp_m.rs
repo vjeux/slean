@@ -597,3 +597,17 @@ pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
 pub fn inst_inhabited_simp_m() -> lean_obj::Obj {
     inst_inhabited_simp_m_red_arg()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_instInhabitedMethods_default___lam__0___boxed" / 11;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_sym_simp_instinhabitedmethods "Lean.Meta.Sym.Simp.instInhabitedMethods" = { c_l_lean_meta_sym_simp_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { pub c_l_lean_meta_sym_simp_instinhabitedmethods_default "Lean.Meta.Sym.Simp.instInhabitedMethods.default" = {
+        let v1126_x_1 = obj(p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0());
+        ctor(0, [v1126_x_1.clone(), v1126_x_1.clone()], 0).finish()
+    } }
+}

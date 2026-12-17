@@ -250,3 +250,13 @@ pub fn init_fn_env_linter_snapshot_ext()
         lean_obj::Shared::new(env_linter_snapshot_export_pap().into_obj()).into_inner(),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lean_linter_instemptycollectionlintersets "Lean.Linter.instEmptyCollectionLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_linter_instemptycollectionlintersets_aux_1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_linter_instinhabitedlintersets "Lean.Linter.instInhabitedLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_linter_instinhabitedlintersets_aux_1 "Lean.Linter.instInhabitedLinterSets._aux_1" = { boxed(1) } }
+}

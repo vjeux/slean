@@ -940,3 +940,19 @@ pub fn package_target_key_lit() -> ParserDescr {
         ),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_instCoePackageCommandCommand___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoeinputdircommandcommand "Lake.DSL.instCoeInputDirCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoeinputfilecommandcommand "Lake.DSL.instCoeInputFileCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoeleanexecommandcommand "Lake.DSL.instCoeLeanExeCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoeleanlibcommandcommand "Lake.DSL.instCoeLeanLibCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoepackagecommandcommand "Lake.DSL.instCoePackageCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_dsl_instcoepackagecommandcommand_closed_0 "Lake.DSL.instCoePackageCommandCommand._closed_0" = { obj(p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_instcoerequiredeclcommand "Lake.DSL.instCoeRequireDeclCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
+}

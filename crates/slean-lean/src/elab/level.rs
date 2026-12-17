@@ -279,3 +279,65 @@ pub fn inst_monad_ref_lam_1(
     let ctx = Context::from_obj(ctx.clone()).with_ref(Syntax::from_obj(r));
     lean_obj::closure::Closure::cast_ref(&x).apply2(ctx.into_obj(), s)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_estatem_bind_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
+        pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_2_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn p_l_estatem_map_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_map" / 7;
+        pap fn p_l_estatem_pure_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
+        pap fn p_l_estatem_seqright_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_seqRight" / 7;
+        pap fn p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__0___boxed" / 2;
+        pap fn p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__1___boxed" / 3;
+        pap fn p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadNameGeneratorLevelElabM___lam__2___boxed" / 3;
+        pap fn p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadOptionsLevelElabM___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__1___boxed" / 5;
+        pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadnamegeneratorlevelelabm "Lean.Elab.Level.instMonadNameGeneratorLevelElabM" = {
+        let v372_x_1 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_2_boxed_0());
+        let v371_x_1 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_1_boxed_0());
+        let v371_x_2 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_0_boxed_0());
+        let v371_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
+        let v372_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v371_x_3.clone(), boxed(0), boxed(0), v371_x_2.clone(), v371_x_1.clone()));
+        ctor(0, [v372_x_2.clone(), v372_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadoptionslevelelabm "Lean.Elab.Level.instMonadOptionsLevelElabM" = {
+        let v375_x_1 = obj(p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0());
+        let v375_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();
+        let v375_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
+        let v376_x_1 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v375_x_3.clone(), boxed(0), boxed(0), v375_x_2.clone(), v375_x_1.clone()));
+        ctor(0, [v376_x_1.clone(), v376_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10 "Lean.Elab.Level.instMonadOptionsLevelElabM._closed_10" = {
+        let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));
+        let v383_x_1 = obj(p_l_estatem_seqright_2(boxed(0), boxed(0)));
+        let v383_x_2 = obj(p_l_estatem_instmonad_redarg_lam_2_0());
+        let v383_x_3 = obj(p_l_estatem_instmonad_redarg_lam_1_0());
+        let v383_x_4 = obj(p_l_estatem_pure_2(boxed(0), boxed(0)));
+        let v380_x_1 = obj(p_l_estatem_instmonad_redarg_lam_0_0());
+        let v380_x_2 = obj(p_l_estatem_map_2(boxed(0), boxed(0)));
+        let v383_x_5 = ctor(0, [v380_x_2.clone(), v380_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v383_x_5.clone(), v383_x_4.clone(), v383_x_3.clone(), v383_x_2.clone(), v383_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11 "Lean.Elab.Level.instMonadOptionsLevelElabM._closed_11" = {
+        let x_1 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
+        obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadreflevelelabm "Lean.Elab.Level.instMonadRefLevelElabM" = {
+        let v388_x_1 = obj(p_l_lean_elab_level_instmonadreflevelelabm_lam_1_boxed_0());
+        let v387_x_1 = obj(p_l_lean_elab_level_instmonadreflevelelabm_lam_0_boxed_0());
+        let v387_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();
+        let v387_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
+        let v388_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v387_x_3.clone(), boxed(0), boxed(0), v387_x_2.clone(), v387_x_1.clone()));
+        ctor(0, [v388_x_2.clone(), v388_x_1.clone()], 0).finish()
+    } }
+}

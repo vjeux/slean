@@ -485,3 +485,26 @@ pub mod exports {
         )))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_1 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_10 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10" = { let x_1 = 55u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_11 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11" = { let x_1 = 54u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_12 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12" = { let x_1 = 53u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_13 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13" = { let x_1 = 52u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_14 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14" = { let x_1 = 51u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_15 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15" = { let x_1 = 50u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_16 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16" = { let x_1 = 49u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_17 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_2 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2" = { let x_1 = 102u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_3 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3" = { let x_1 = 101u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_4 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4" = { let x_1 = 100u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_5 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5" = { let x_1 = 99u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_6 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6" = { let x_1 = 98u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_7 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7" = { let x_1 = 97u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_8 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8" = { let x_1 = 57u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_9 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9" = { let x_1 = 56u32; boxed(x_1 as usize) } }
+}

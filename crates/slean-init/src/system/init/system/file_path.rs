@@ -331,3 +331,41 @@ pub fn option_char_beq_spec(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
     let v = |o: &lean_obj::Obj| o.ctor().map(|c| c.field(0).unbox());
     (v(x) == v(y)) as u8
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        fn f_lean_system_platform_windows(a0: lean_obj::Obj) -> u8 = "lean_system_platform_windows";
+        pap fn p_l_system_filepath_join_0() -> lean_obj::closure::Closure = "l_System_FilePath_join" / 2;
+        pap fn p_l_system_instcoestringfilepath_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_System_instCoeStringFilePath___lam__0___boxed" / 1;
+        pap fn p_l_system_instreprfilepath_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_System_instReprFilePath___lam__0___boxed" / 2;
+        pap fn p_l_system_insttostringfilepath_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_System_instToStringFilePath___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.instDiv")] pub c_l_system_filepath_instdiv "System.FilePath.instDiv" = { c_l_system_filepath_instdiv_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_system_filepath_instdiv_closed_0 "System.FilePath.instDiv._closed_0" = { obj(p_l_system_filepath_join_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.instHDivString")] pub c_l_system_filepath_insthdivstring "System.FilePath.instHDivString" = { c_l_system_filepath_instdiv_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.isAbsolute._closed_0._boxed_const_1")] pub c_l_system_filepath_isabsolute_closed_0_boxed_const_1 "System.FilePath.isAbsolute._closed_0._boxed_const_1" = { let x_1 = 58u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.pathSeparators._closed_0._boxed_const_1")] pub c_l_system_filepath_pathseparators_closed_0_boxed_const_1 "System.FilePath.pathSeparators._closed_0._boxed_const_1" = { let x_1 = 47u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.pathSeparators._closed_1._boxed_const_1")] pub c_l_system_filepath_pathseparators_closed_1_boxed_const_1 "System.FilePath.pathSeparators._closed_1._boxed_const_1" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.instCoeStringFilePath")] pub c_l_system_instcoestringfilepath "System.instCoeStringFilePath" = { obj(p_l_system_instcoestringfilepath_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.instReprFilePath")] pub c_l_system_instreprfilepath "System.instReprFilePath" = { obj(p_l_system_instreprfilepath_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.instToStringFilePath")] pub c_l_system_insttostringfilepath "System.instToStringFilePath" = { obj(p_l_system_insttostringfilepath_lam_0_boxed_0()) } }
+    /// `System.SearchPath.separator`
+    #[lean_obj::lean_export("System.SearchPath.separator")]
+    pub fn c_l_system_searchpath_separator() -> u32 {
+        let x_1 = {
+            let x_1 = {
+                let x_1 = lean_obj::Obj::boxed(0);
+                f_lean_system_platform_windows(x_1.clone())
+            };
+            x_1
+        };
+        match x_1 {
+            0 => 58u32,
+            1 => 59u32,
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}

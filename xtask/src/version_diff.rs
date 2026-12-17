@@ -281,7 +281,7 @@ pub(crate) fn compat_status(
 }
 
 /// Active hand-written ports of every crate: `crate -> Vec<(lean_decl, rust_path)>`.
-/// Skips `derived::*`, `gen_constants::*`, and `= module` (auto-generated per version by abi-gen).
+/// Skips `derived::*`, the closed constants (`…::lean_consts::*`, spec 016 FR70), and `= module`.
 fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
     let mut out = BTreeMap::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
@@ -305,7 +305,7 @@ fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
                 || rust.is_empty()
                 || rust == "module"
                 || rust.starts_with("derived::")
-                || rust.starts_with("gen_constants::")
+                || rust.contains("lean_consts::")
                 || rust.starts_with("gen::")
             {
                 continue;
@@ -1007,7 +1007,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let _ = writeln!(
         md,
-        "- **Hand-ported declarations audited:** `{total_decls_checked}` (across `Init`, `Std`, `Lean`, `Lake`; auto-generated `derived::*` and `gen_constants::*` excluded)"
+        "- **Hand-ported declarations audited:** `{total_decls_checked}` (across `Init`, `Std`, `Lean`, `Lake`; generated `derived::*` and the closed constants (`lean_consts`) excluded)"
     );
     let _ = writeln!(
         md,

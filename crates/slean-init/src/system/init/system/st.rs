@@ -39,3 +39,10 @@ pub fn prim_ref_modify_get_unsafe(r: &Ref<Obj, Obj>, f: Obj) -> Obj {
     let _ = lean_types::externs::init::system::st::r_ref_put_(r, a);
     b
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("ST.RefPointed")] pub c_l_st_refpointed "ST.RefPointed" = { boxed(0) } }
+}

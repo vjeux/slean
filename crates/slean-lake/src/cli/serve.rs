@@ -302,3 +302,12 @@ pub fn setup_file_entry(
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.noConfigFileCode`
+    pub fn c_l_lake_noconfigfilecode() -> u32 {
+        2u32
+    }
+}

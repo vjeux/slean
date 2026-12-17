@@ -45,3 +45,13 @@ pub fn inst_to_string_error_lam_0(e: &Obj) -> Obj {
     use lean_types::lean_std::internal::parsec::basic::Error;
     lean_obj::LString::new(&super::string::error_text(Error::cast_ref(e))).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_instToStringError___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.instToStringError")] pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
+}

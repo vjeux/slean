@@ -327,3 +327,35 @@ pub fn inst_inhabited() -> lean_obj::Nat {
 pub fn inst_empty_collection() -> lean_obj::Nat {
     root()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_function_comp_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
+        pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
+        pap fn p_l_lean_subexpr_instfromjsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonFVarId___lam__0" / 1;
+        pap fn p_l_lean_subexpr_insttojsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instToJsonFVarId___lam__0" / 1;
+        pap fn p_l_lean_subexpr_pos_instfromjson_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instFromJson___lam__0" / 1;
+        pap fn p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instRepr___lam__0___boxed" / 2;
+        pap fn p_l_lean_subexpr_pos_insttojson_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_instToJson___lam__0" / 1;
+        pap fn p_l_lean_subexpr_pos_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_Pos_toString___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_instfromjsonfvarid "Lean.SubExpr.instFromJsonFVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_instfromjsonfvarid_closed_0 "Lean.SubExpr.instFromJsonFVarId._closed_0" = { obj(p_l_lean_subexpr_instfromjsonfvarid_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_instfromjsonmvarid "Lean.SubExpr.instFromJsonMVarId" = { c_l_lean_subexpr_instfromjsonfvarid_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_insttojsonfvarid "Lean.SubExpr.instToJsonFVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_insttojsonfvarid_closed_0 "Lean.SubExpr.instToJsonFVarId._closed_0" = { obj(p_l_lean_subexpr_insttojsonfvarid_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_insttojsonmvarid "Lean.SubExpr.instToJsonMVarId" = { c_l_lean_subexpr_insttojsonfvarid_closed_0() } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_pos_instfromjson "Lean.SubExpr.Pos.instFromJson" = { obj(p_l_lean_subexpr_pos_instfromjson_lam_0_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_pos_instord "Lean.SubExpr.Pos.instOrd" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_pos_instrepr "Lean.SubExpr.Pos.instRepr" = { obj(p_l_lean_subexpr_pos_instrepr_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_pos_insttojson "Lean.SubExpr.Pos.instToJson" = {
+        let v1733_x_1 = c_l_lean_subexpr_pos_insttostring_closed_0();
+        let v1733_x_2 = obj(p_l_lean_subexpr_pos_insttojson_lam_0_0());
+        obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v1733_x_2.clone(), v1733_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_subexpr_pos_insttostring "Lean.SubExpr.Pos.instToString" = { c_l_lean_subexpr_pos_insttostring_closed_0() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_subexpr_pos_insttostring_closed_0 "Lean.SubExpr.Pos.instToString._closed_0" = { obj(p_l_lean_subexpr_pos_tostring_boxed_0()) } }
+}

@@ -175,3 +175,18 @@ pub fn code_with_infos_merge_pos_map(
         TaggedText::from_obj(tt.into_obj()),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed" / 2;
+        pap fn p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablesubexprinfo "Lean.Widget.instRpcEncodableSubexprInfo" = {
+        let v1857_x_1 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_dec_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_boxed_0());
+        let v1857_x_2 = obj(p_l_lean_widget_instrpcencodablesubexprinfo_enc_00_x40_lean_widget_interactivecode_3233133395_hygctx_hyg_1_0());
+        ctor(0, [v1857_x_2.clone(), v1857_x_1.clone()], 0).finish()
+    } }
+}

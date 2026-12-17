@@ -2504,3 +2504,12 @@ pub fn with_logged_io_lam_9(
     );
     apply(&bind, vec![wlio_e(), wlio_e(), set, k8.into_obj()])
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lake.instInhabitedVerbosity`
+    pub fn c_l_lake_instinhabitedverbosity() -> u8 {
+        1u8
+    }
+}

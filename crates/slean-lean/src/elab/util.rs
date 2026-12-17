@@ -1925,3 +1925,68 @@ pub fn mk_elab_attribute_eval_key_entry(
     )
     .map(lean_obj::Value::into_obj)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_0 "Lean.Elab.expandOptNamedPrio._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_1 "Lean.Elab.expandOptNamedPrio._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {
+        let v404_x_1 = s("decl_name%");
+        let v405_x_1 = f_l_lean_mkatom(v404_x_1.clone());
+        let v405_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();
+        let v406_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v405_x_2.clone()).push(v405_x_1.clone()));
+        let v402_x_1 = s("declName");
+        let v402_x_2 = s("Term");
+        let v402_x_3 = c_l_lean_elab_expandoptnamedprio_closed_1();
+        let v402_x_4 = c_l_lean_elab_expandoptnamedprio_closed_0();
+        let v406_x_2 = f_l_lean_name_mkstr4(v402_x_4.clone(), v402_x_3.clone(), v402_x_2.clone(), v402_x_1.clone());
+        let v406_x_3 = boxed(2);
+        let v407_x_1 = ctor(1, [v406_x_3.clone(), v406_x_2.clone(), v406_x_1.clone()], 0).finish();
+        let v398_x_1 = c_l_lean_elab_mkelabattribute_auto_1_closed_8();
+        let v399_x_1 = f_l_lean_mkatom(v398_x_1.clone());
+        let v399_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();
+        let v407_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v399_x_2.clone()).push(v399_x_1.clone()));
+        let v409_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v407_x_2.clone()).push(v407_x_1.clone()));
+        let v420_x_1 = c_l_lean_elab_mkelabattribute_auto_1_closed_8();
+        let v420_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_0();
+        let v420_x_3 = c_l_lean_elab_expandoptnamedprio_closed_1();
+        let v420_x_4 = c_l_lean_elab_expandoptnamedprio_closed_0();
+        let v409_x_2 = f_l_lean_name_mkstr4(v420_x_4.clone(), v420_x_3.clone(), v420_x_2.clone(), v420_x_1.clone());
+        let v409_x_3 = boxed(2);
+        let v410_x_1 = ctor(1, [v409_x_3.clone(), v409_x_2.clone(), v409_x_1.clone()], 0).finish();
+        let v410_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();
+        let v411_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v410_x_2.clone()).push(v410_x_1.clone()));
+        let v419_x_1 = s("null");
+        let v411_x_2 = f_l_lean_name_mkstr1(v419_x_1.clone());
+        let v411_x_3 = boxed(2);
+        let v412_x_1 = ctor(1, [v411_x_3.clone(), v411_x_2.clone(), v411_x_1.clone()], 0).finish();
+        let v412_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();
+        let v413_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v412_x_2.clone()).push(v412_x_1.clone()));
+        let v417_x_1 = s("tacticSeq1Indented");
+        let v417_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_0();
+        let v417_x_3 = c_l_lean_elab_expandoptnamedprio_closed_1();
+        let v417_x_4 = c_l_lean_elab_expandoptnamedprio_closed_0();
+        let v413_x_2 = f_l_lean_name_mkstr4(v417_x_4.clone(), v417_x_3.clone(), v417_x_2.clone(), v417_x_1.clone());
+        let v413_x_3 = boxed(2);
+        let v414_x_1 = ctor(1, [v413_x_3.clone(), v413_x_2.clone(), v413_x_1.clone()], 0).finish();
+        let v414_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_3();
+        let v415_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v414_x_2.clone()).push(v414_x_1.clone()));
+        let v408_x_1 = s("tacticSeq");
+        let v408_x_2 = c_l_lean_elab_mkelabattribute_auto_1_closed_0();
+        let v408_x_3 = c_l_lean_elab_expandoptnamedprio_closed_1();
+        let v408_x_4 = c_l_lean_elab_expandoptnamedprio_closed_0();
+        let v415_x_2 = f_l_lean_name_mkstr4(v408_x_4.clone(), v408_x_3.clone(), v408_x_2.clone(), v408_x_1.clone());
+        let v415_x_3 = boxed(2);
+        ctor(1, [v415_x_3.clone(), v415_x_2.clone(), v415_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_0 "Lean.Elab.mkElabAttribute._auto_1._closed_0" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_3 "Lean.Elab.mkElabAttribute._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_mkelabattribute_auto_1_closed_8 "Lean.Elab.mkElabAttribute._auto_1._closed_8" = { s("exact") } }
+}

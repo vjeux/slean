@@ -468,3 +468,21 @@ pub fn entry_cegar_m_run(
         rr,
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::lean_const! { pub c_l_std_sat_aig_empty_at_00_private_lean_meta_tactic_bvdecide_prover_cegar_basic_0_lean_meta_tactic_bvdecide_cegarm_theorystate_new_spec_0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new.spec_0" = {
+        let v2177_x_1 = boxed(0);
+        let v2177_x_2 = nat(16);
+        let v2178_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v2177_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v2177_x_1.clone(); n])) };
+        let v2178_x_2 = nat(0);
+        let v2179_x_1 = ctor(0, [v2178_x_2.clone(), v2178_x_1.clone()], 0).finish();
+        let v2176_x_1 = boxed(0);
+        let _x_2 = nat(1);
+        let v2176_x_3 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v2179_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2176_x_3.clone()).push(v2176_x_1.clone()));
+        ctor(0, [v2179_x_2.clone(), v2179_x_1.clone()], 0).finish()
+    } }
+}

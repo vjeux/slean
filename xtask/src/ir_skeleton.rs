@@ -383,10 +383,10 @@ fn runtime_symbols() -> &'static BTreeSet<String> {
     SYMS.get_or_init(runtime_c_symbols)
 }
 
-/// spec 016 FR46, spec 002 FR30: the C symbols slean's runtime crates define: slean-rt-core's
-/// `lean.h` exports ([`runtime_lean_h_exports`]), its `extern "C"` functions and `export_name`s, and
-/// slean-rt-std's `native fn` exports. A generated constant may call any of them.
-pub(crate) fn runtime_c_symbols() -> BTreeSet<String> {
+/// spec 002 FR30: the C symbols slean's runtime crates define: slean-rt-core's `lean.h` exports
+/// ([`runtime_lean_h_exports`]), its `extern "C"` functions and `export_name`s, and slean-rt-std's
+/// `native fn` exports.
+fn runtime_c_symbols() -> BTreeSet<String> {
     let root = crate::util::repo_root();
     let mut out: BTreeSet<String> = runtime_lean_h_exports().clone();
     let mut files: Vec<PathBuf> = std::fs::read_dir(root.join("crates/slean-rt-core/src"))

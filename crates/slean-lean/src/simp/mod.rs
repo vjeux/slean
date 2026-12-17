@@ -28,4 +28,5 @@ pub mod specializations;
 pub mod types;
 
 pub mod options_startup;
+pub mod register_command;
 pub mod simp_trace_startup;

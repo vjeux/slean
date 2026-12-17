@@ -437,3 +437,82 @@ pub mod exports {
         ))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1" = {
+        c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_10 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_10" = { s("omega") } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_2 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_26" = {
+        let v2124_x_1 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let v2124_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_9();
+        let v2124_x_3 = boxed(2);
+        let v2125_x_1 = ctor(1, [v2124_x_3.clone(), v2124_x_2.clone(), v2124_x_1.clone()], 0).finish();
+        let v2125_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let v2126_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2125_x_2.clone()).push(v2125_x_1.clone()));
+        let v2123_x_1 = s("optConfig");
+        let v2123_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_2();
+        let v2123_x_3 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_1();
+        let v2123_x_4 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0();
+        let v2126_x_2 = f_l_lean_name_mkstr4(v2123_x_4.clone(), v2123_x_3.clone(), v2123_x_2.clone(), v2123_x_1.clone());
+        let v2126_x_3 = boxed(2);
+        let v2127_x_1 = ctor(1, [v2126_x_3.clone(), v2126_x_2.clone(), v2126_x_1.clone()], 0).finish();
+        let v2120_x_1 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_10();
+        let v2121_x_1 = f_l_lean_mkatom(v2120_x_1.clone());
+        let v2121_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let v2127_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2121_x_2.clone()).push(v2121_x_1.clone()));
+        let v2128_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2127_x_2.clone()).push(v2127_x_1.clone()));
+        let v2119_x_1 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_10();
+        let v2119_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_2();
+        let v2119_x_3 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_1();
+        let v2119_x_4 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0();
+        let v2128_x_2 = f_l_lean_name_mkstr4(v2119_x_4.clone(), v2119_x_3.clone(), v2119_x_2.clone(), v2119_x_1.clone());
+        let v2128_x_3 = boxed(2);
+        let v2129_x_1 = ctor(1, [v2128_x_3.clone(), v2128_x_2.clone(), v2128_x_1.clone()], 0).finish();
+        let v2129_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let v2130_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2129_x_2.clone()).push(v2129_x_1.clone()));
+        let v2130_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_9();
+        let v2130_x_3 = boxed(2);
+        let v2131_x_1 = ctor(1, [v2130_x_3.clone(), v2130_x_2.clone(), v2130_x_1.clone()], 0).finish();
+        let v2131_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let v2132_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2131_x_2.clone()).push(v2131_x_1.clone()));
+        let v2137_x_1 = s("tacticSeq1Indented");
+        let v2137_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_2();
+        let v2137_x_3 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_1();
+        let v2137_x_4 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0();
+        let v2132_x_2 = f_l_lean_name_mkstr4(v2137_x_4.clone(), v2137_x_3.clone(), v2137_x_2.clone(), v2137_x_1.clone());
+        let v2132_x_3 = boxed(2);
+        let v2133_x_1 = ctor(1, [v2132_x_3.clone(), v2132_x_2.clone(), v2132_x_1.clone()], 0).finish();
+        let v2133_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v2133_x_2.clone()).push(v2133_x_1.clone()));
+        let v2135_x_1 = s("tacticSeq");
+        let v2135_x_2 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_2();
+        let v2135_x_3 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_1();
+        let v2135_x_4 = c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v2135_x_4.clone(), v2135_x_3.clone(), v2135_x_2.clone(), v2135_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_5 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_5" = {
+        let _x_1 = nat(0);
+        obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_9 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1._closed_9" = {
+        let x_1 = s("null");
+        f_l_lean_name_mkstr1(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3" = {
+        c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1_closed_26()
+    } }
+}

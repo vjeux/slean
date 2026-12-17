@@ -2163,10 +2163,10 @@ mod tails_tests {
 }
 
 /// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
-/// instances) or `NAME = gen_constants::c_…` (spec 016's generated constants), pending forms
-/// included. Anything else inside a block is hand-written, and a regeneration would drop it.
+/// instances), pending forms included. Anything else inside a block is hand-written, and a
+/// regeneration would drop it.
 fn is_generated_line(l: &str) -> bool {
-    l.contains(" = derived::") || l.contains(" = gen_constants::") || l.contains(" = gen_")
+    l.contains(" = derived::") || l.contains(" = gen_")
 }
 
 /// The last branch that failed alone: holder, tip, failure signature, main.

@@ -1210,7 +1210,7 @@ impl<'a> Lams<'a> {
         else {
             return Err(format!("{c}: an extern"));
         };
-        if !(self.is_constant)(c) || crate::calls::constants::compiler_made(&c.mangle("l_")) {
+        if !(self.is_constant)(c) || crate::calls::compiler_made(&c.mangle("l_")) {
             self.called_now.insert(c.clone());
         }
         if params.len() != args.len() {
@@ -1474,7 +1474,7 @@ impl<'a> Lams<'a> {
                                 return Err(format!("{c}: not a definition"));
                             };
                             if !(self.is_constant)(c)
-                                || crate::calls::constants::compiler_made(&c.mangle("l_"))
+                                || crate::calls::compiler_made(&c.mangle("l_"))
                             {
                                 self.called_now.insert(c.clone());
                             }

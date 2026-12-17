@@ -2283,7 +2283,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn tools_are_links_to_the_multicall_binary() {
-        use std::os::unix::fs::MetadataExt;
         let tmp = std::env::temp_dir().join(format!("slean-tool-links-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();

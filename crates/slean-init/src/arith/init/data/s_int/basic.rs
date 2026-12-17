@@ -199,3 +199,380 @@ signed_ord_dec_eq! {
 pub fn int_inst_decidable_eq(a: &lean_obj::Int, b: &lean_obj::Int) -> bool {
     a.cmp(b) == std::cmp::Ordering::Equal
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat, obj};
+    lean_obj::import! {
+        fn f_l_int_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Int_pow";
+        fn f_lean_int16_neg(a0: u16) -> u16 = "lean_int16_neg";
+        fn f_lean_int32_neg(a0: u32) -> u32 = "lean_int32_neg";
+        fn f_lean_int64_neg(a0: u64) -> u64 = "lean_int64_neg";
+        fn f_lean_int8_neg(a0: u8) -> u8 = "lean_int8_neg";
+        fn f_lean_int_neg(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_int_neg";
+        fn f_lean_int_sub(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_int_sub";
+        fn f_lean_isize_of_int(a0: &lean_obj::Obj) -> usize = "lean_isize_of_int";
+        fn f_lean_nat_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_nat_pow";
+        fn f_lean_nat_sub(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_nat_sub";
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_insthashableint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instHashableInt64___lam__0___boxed" / 1;
+        pap fn p_l_instmaxint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxInt16___lam__0___boxed" / 2;
+        pap fn p_l_instmaxint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxInt32___lam__0___boxed" / 2;
+        pap fn p_l_instmaxint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxInt64___lam__0___boxed" / 2;
+        pap fn p_l_instmaxint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxInt8___lam__0___boxed" / 2;
+        pap fn p_l_instmaxisize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxISize___lam__0___boxed" / 2;
+        pap fn p_l_instminint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinInt16___lam__0___boxed" / 2;
+        pap fn p_l_instminint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinInt32___lam__0___boxed" / 2;
+        pap fn p_l_instminint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinInt64___lam__0___boxed" / 2;
+        pap fn p_l_instminint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinInt8___lam__0___boxed" / 2;
+        pap fn p_l_instminisize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinISize___lam__0___boxed" / 2;
+        pap fn p_l_instreprint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprInt16___lam__0___boxed" / 2;
+        pap fn p_l_instreprint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprInt32___lam__0___boxed" / 2;
+        pap fn p_l_instreprint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprInt64___lam__0___boxed" / 2;
+        pap fn p_l_instreprint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprInt8___lam__0___boxed" / 2;
+        pap fn p_l_instreprisize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instReprISize___lam__0___boxed" / 2;
+        pap fn p_l_insttostringint16_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringInt16___lam__0___boxed" / 1;
+        pap fn p_l_insttostringint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringInt32___lam__0___boxed" / 1;
+        pap fn p_l_insttostringint64_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringInt64___lam__0___boxed" / 1;
+        pap fn p_l_insttostringint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringInt8___lam__0___boxed" / 1;
+        pap fn p_l_insttostringisize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringISize___lam__0___boxed" / 1;
+        pap fn p_l_int16_add_boxed_0() -> lean_obj::closure::Closure = "l_Int16_add___boxed" / 2;
+        pap fn p_l_int16_complement_boxed_0() -> lean_obj::closure::Closure = "l_Int16_complement___boxed" / 1;
+        pap fn p_l_int16_div_boxed_0() -> lean_obj::closure::Closure = "l_Int16_div___boxed" / 2;
+        pap fn p_l_int16_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int16_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_int16_land_boxed_0() -> lean_obj::closure::Closure = "l_Int16_land___boxed" / 2;
+        pap fn p_l_int16_lor_boxed_0() -> lean_obj::closure::Closure = "l_Int16_lor___boxed" / 2;
+        pap fn p_l_int16_mod_boxed_0() -> lean_obj::closure::Closure = "l_Int16_mod___boxed" / 2;
+        pap fn p_l_int16_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int16_mul___boxed" / 2;
+        pap fn p_l_int16_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int16_neg___boxed" / 1;
+        pap fn p_l_int16_pow_boxed_0() -> lean_obj::closure::Closure = "l_Int16_pow___boxed" / 2;
+        pap fn p_l_int16_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int16_shiftLeft___boxed" / 2;
+        pap fn p_l_int16_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int16_shiftRight___boxed" / 2;
+        pap fn p_l_int16_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int16_sub___boxed" / 2;
+        pap fn p_l_int16_xor_boxed_0() -> lean_obj::closure::Closure = "l_Int16_xor___boxed" / 2;
+        pap fn p_l_int32_add_boxed_0() -> lean_obj::closure::Closure = "l_Int32_add___boxed" / 2;
+        pap fn p_l_int32_complement_boxed_0() -> lean_obj::closure::Closure = "l_Int32_complement___boxed" / 1;
+        pap fn p_l_int32_div_boxed_0() -> lean_obj::closure::Closure = "l_Int32_div___boxed" / 2;
+        pap fn p_l_int32_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int32_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_int32_land_boxed_0() -> lean_obj::closure::Closure = "l_Int32_land___boxed" / 2;
+        pap fn p_l_int32_lor_boxed_0() -> lean_obj::closure::Closure = "l_Int32_lor___boxed" / 2;
+        pap fn p_l_int32_mod_boxed_0() -> lean_obj::closure::Closure = "l_Int32_mod___boxed" / 2;
+        pap fn p_l_int32_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int32_mul___boxed" / 2;
+        pap fn p_l_int32_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int32_neg___boxed" / 1;
+        pap fn p_l_int32_pow_boxed_0() -> lean_obj::closure::Closure = "l_Int32_pow___boxed" / 2;
+        pap fn p_l_int32_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int32_shiftLeft___boxed" / 2;
+        pap fn p_l_int32_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int32_shiftRight___boxed" / 2;
+        pap fn p_l_int32_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int32_sub___boxed" / 2;
+        pap fn p_l_int32_xor_boxed_0() -> lean_obj::closure::Closure = "l_Int32_xor___boxed" / 2;
+        pap fn p_l_int64_add_boxed_0() -> lean_obj::closure::Closure = "l_Int64_add___boxed" / 2;
+        pap fn p_l_int64_complement_boxed_0() -> lean_obj::closure::Closure = "l_Int64_complement___boxed" / 1;
+        pap fn p_l_int64_div_boxed_0() -> lean_obj::closure::Closure = "l_Int64_div___boxed" / 2;
+        pap fn p_l_int64_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int64_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_int64_land_boxed_0() -> lean_obj::closure::Closure = "l_Int64_land___boxed" / 2;
+        pap fn p_l_int64_lor_boxed_0() -> lean_obj::closure::Closure = "l_Int64_lor___boxed" / 2;
+        pap fn p_l_int64_mod_boxed_0() -> lean_obj::closure::Closure = "l_Int64_mod___boxed" / 2;
+        pap fn p_l_int64_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int64_mul___boxed" / 2;
+        pap fn p_l_int64_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int64_neg___boxed" / 1;
+        pap fn p_l_int64_pow_boxed_0() -> lean_obj::closure::Closure = "l_Int64_pow___boxed" / 2;
+        pap fn p_l_int64_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int64_shiftLeft___boxed" / 2;
+        pap fn p_l_int64_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int64_shiftRight___boxed" / 2;
+        pap fn p_l_int64_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int64_sub___boxed" / 2;
+        pap fn p_l_int64_xor_boxed_0() -> lean_obj::closure::Closure = "l_Int64_xor___boxed" / 2;
+        pap fn p_l_int8_add_boxed_0() -> lean_obj::closure::Closure = "l_Int8_add___boxed" / 2;
+        pap fn p_l_int8_complement_boxed_0() -> lean_obj::closure::Closure = "l_Int8_complement___boxed" / 1;
+        pap fn p_l_int8_div_boxed_0() -> lean_obj::closure::Closure = "l_Int8_div___boxed" / 2;
+        pap fn p_l_int8_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int8_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_int8_land_boxed_0() -> lean_obj::closure::Closure = "l_Int8_land___boxed" / 2;
+        pap fn p_l_int8_lor_boxed_0() -> lean_obj::closure::Closure = "l_Int8_lor___boxed" / 2;
+        pap fn p_l_int8_mod_boxed_0() -> lean_obj::closure::Closure = "l_Int8_mod___boxed" / 2;
+        pap fn p_l_int8_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int8_mul___boxed" / 2;
+        pap fn p_l_int8_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int8_neg___boxed" / 1;
+        pap fn p_l_int8_pow_boxed_0() -> lean_obj::closure::Closure = "l_Int8_pow___boxed" / 2;
+        pap fn p_l_int8_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int8_shiftLeft___boxed" / 2;
+        pap fn p_l_int8_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int8_shiftRight___boxed" / 2;
+        pap fn p_l_int8_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int8_sub___boxed" / 2;
+        pap fn p_l_int8_xor_boxed_0() -> lean_obj::closure::Closure = "l_Int8_xor___boxed" / 2;
+        pap fn p_l_isize_add_boxed_0() -> lean_obj::closure::Closure = "l_ISize_add___boxed" / 2;
+        pap fn p_l_isize_complement_boxed_0() -> lean_obj::closure::Closure = "l_ISize_complement___boxed" / 1;
+        pap fn p_l_isize_div_boxed_0() -> lean_obj::closure::Closure = "l_ISize_div___boxed" / 2;
+        pap fn p_l_isize_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ISize_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_isize_land_boxed_0() -> lean_obj::closure::Closure = "l_ISize_land___boxed" / 2;
+        pap fn p_l_isize_lor_boxed_0() -> lean_obj::closure::Closure = "l_ISize_lor___boxed" / 2;
+        pap fn p_l_isize_mod_boxed_0() -> lean_obj::closure::Closure = "l_ISize_mod___boxed" / 2;
+        pap fn p_l_isize_mul_boxed_0() -> lean_obj::closure::Closure = "l_ISize_mul___boxed" / 2;
+        pap fn p_l_isize_neg_boxed_0() -> lean_obj::closure::Closure = "l_ISize_neg___boxed" / 1;
+        pap fn p_l_isize_pow_boxed_0() -> lean_obj::closure::Closure = "l_ISize_pow___boxed" / 2;
+        pap fn p_l_isize_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_ISize_shiftLeft___boxed" / 2;
+        pap fn p_l_isize_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_ISize_shiftRight___boxed" / 2;
+        pap fn p_l_isize_sub_boxed_0() -> lean_obj::closure::Closure = "l_ISize_sub___boxed" / 2;
+        pap fn p_l_isize_xor_boxed_0() -> lean_obj::closure::Closure = "l_ISize_xor___boxed" / 2;
+        pap fn p_l_uint16_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt16_toUInt64___boxed" / 1;
+        pap fn p_l_uint32_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt32_toUInt64___boxed" / 1;
+        pap fn p_l_uint8_touint64_boxed_0() -> lean_obj::closure::Closure = "l_UInt8_toUInt64___boxed" / 1;
+        pap fn p_l_usize_touint64_boxed_0() -> lean_obj::closure::Closure = "l_USize_toUInt64___boxed" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_SYSTEM_PLATFORM_NUMBITS: lean_obj::Obj = "l_System_Platform_numBits";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt16")] pub c_l_instaddint16 "instAddInt16" = { obj(p_l_int16_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt32")] pub c_l_instaddint32 "instAddInt32" = { obj(p_l_int32_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt64")] pub c_l_instaddint64 "instAddInt64" = { obj(p_l_int64_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt8")] pub c_l_instaddint8 "instAddInt8" = { obj(p_l_int8_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddISize")] pub c_l_instaddisize "instAddISize" = { obj(p_l_isize_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt16")] pub c_l_instandopint16 "instAndOpInt16" = { obj(p_l_int16_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt32")] pub c_l_instandopint32 "instAndOpInt32" = { obj(p_l_int32_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt64")] pub c_l_instandopint64 "instAndOpInt64" = { obj(p_l_int64_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt8")] pub c_l_instandopint8 "instAndOpInt8" = { obj(p_l_int8_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpISize")] pub c_l_instandopisize "instAndOpISize" = { obj(p_l_isize_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt16")] pub c_l_instcomplementint16 "instComplementInt16" = { obj(p_l_int16_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt32")] pub c_l_instcomplementint32 "instComplementInt32" = { obj(p_l_int32_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt64")] pub c_l_instcomplementint64 "instComplementInt64" = { obj(p_l_int64_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt8")] pub c_l_instcomplementint8 "instComplementInt8" = { obj(p_l_int8_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instComplementISize")] pub c_l_instcomplementisize "instComplementISize" = { obj(p_l_isize_complement_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt16")] pub c_l_instdivint16 "instDivInt16" = { obj(p_l_int16_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt32")] pub c_l_instdivint32 "instDivInt32" = { obj(p_l_int32_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt64")] pub c_l_instdivint64 "instDivInt64" = { obj(p_l_int64_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt8")] pub c_l_instdivint8 "instDivInt8" = { obj(p_l_int8_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivISize")] pub c_l_instdivisize "instDivISize" = { obj(p_l_isize_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt16")] pub c_l_insthashableint16 "instHashableInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt32")] pub c_l_insthashableint32 "instHashableInt32" = { obj(p_l_uint32_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt64")] pub c_l_insthashableint64 "instHashableInt64" = { obj(p_l_insthashableint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt8")] pub c_l_insthashableint8 "instHashableInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableISize")] pub c_l_insthashableisize "instHashableISize" = { obj(p_l_usize_touint64_boxed_0()) } }
+    /// `instInhabitedInt16`
+    #[lean_obj::lean_export("instInhabitedInt16")]
+    pub fn c_l_instinhabitedint16() -> u16 {
+        let v392_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v392_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u16
+    }
+    /// `instInhabitedInt32`
+    #[lean_obj::lean_export("instInhabitedInt32")]
+    pub fn c_l_instinhabitedint32() -> u32 {
+        let v393_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v393_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u32
+    }
+    /// `instInhabitedInt64`
+    #[lean_obj::lean_export("instInhabitedInt64")]
+    pub fn c_l_instinhabitedint64() -> u64 {
+        let v394_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v394_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u64
+    }
+    /// `instInhabitedInt8`
+    #[lean_obj::lean_export("instInhabitedInt8")]
+    pub fn c_l_instinhabitedint8() -> u8 {
+        let v395_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v395_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u8
+    }
+    /// `instInhabitedISize`
+    #[lean_obj::lean_export("instInhabitedISize")]
+    pub fn c_l_instinhabitedisize() -> usize {
+        let v396_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v396_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as usize
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt16")] pub c_l_instleint16 "instLEInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt32")] pub c_l_instleint32 "instLEInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt64")] pub c_l_instleint64 "instLEInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt8")] pub c_l_instleint8 "instLEInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEISize")] pub c_l_instleisize "instLEISize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt16")] pub c_l_instltint16 "instLTInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt32")] pub c_l_instltint32 "instLTInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt64")] pub c_l_instltint64 "instLTInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt8")] pub c_l_instltint8 "instLTInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTISize")] pub c_l_instltisize "instLTISize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt16")] pub c_l_instmaxint16 "instMaxInt16" = { obj(p_l_instmaxint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt32")] pub c_l_instmaxint32 "instMaxInt32" = { obj(p_l_instmaxint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt64")] pub c_l_instmaxint64 "instMaxInt64" = { obj(p_l_instmaxint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt8")] pub c_l_instmaxint8 "instMaxInt8" = { obj(p_l_instmaxint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxISize")] pub c_l_instmaxisize "instMaxISize" = { obj(p_l_instmaxisize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt16")] pub c_l_instminint16 "instMinInt16" = { obj(p_l_instminint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt32")] pub c_l_instminint32 "instMinInt32" = { obj(p_l_instminint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt64")] pub c_l_instminint64 "instMinInt64" = { obj(p_l_instminint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt8")] pub c_l_instminint8 "instMinInt8" = { obj(p_l_instminint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinISize")] pub c_l_instminisize "instMinISize" = { obj(p_l_instminisize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModInt16")] pub c_l_instmodint16 "instModInt16" = { obj(p_l_int16_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModInt32")] pub c_l_instmodint32 "instModInt32" = { obj(p_l_int32_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModInt64")] pub c_l_instmodint64 "instModInt64" = { obj(p_l_int64_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModInt8")] pub c_l_instmodint8 "instModInt8" = { obj(p_l_int8_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instModISize")] pub c_l_instmodisize "instModISize" = { obj(p_l_isize_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt16")] pub c_l_instmulint16 "instMulInt16" = { obj(p_l_int16_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt32")] pub c_l_instmulint32 "instMulInt32" = { obj(p_l_int32_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt64")] pub c_l_instmulint64 "instMulInt64" = { obj(p_l_int64_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt8")] pub c_l_instmulint8 "instMulInt8" = { obj(p_l_int8_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulISize")] pub c_l_instmulisize "instMulISize" = { obj(p_l_isize_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt16")] pub c_l_instoropint16 "instOrOpInt16" = { obj(p_l_int16_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt32")] pub c_l_instoropint32 "instOrOpInt32" = { obj(p_l_int32_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt64")] pub c_l_instoropint64 "instOrOpInt64" = { obj(p_l_int64_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt8")] pub c_l_instoropint8 "instOrOpInt8" = { obj(p_l_int8_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpISize")] pub c_l_instoropisize "instOrOpISize" = { obj(p_l_isize_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt16Nat")] pub c_l_instpowint16nat "instPowInt16Nat" = { obj(p_l_int16_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt32Nat")] pub c_l_instpowint32nat "instPowInt32Nat" = { obj(p_l_int32_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt64Nat")] pub c_l_instpowint64nat "instPowInt64Nat" = { obj(p_l_int64_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt8Nat")] pub c_l_instpowint8nat "instPowInt8Nat" = { obj(p_l_int8_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instPowISizeNat")] pub c_l_instpowisizenat "instPowISizeNat" = { obj(p_l_isize_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt16")] pub c_l_instrepratomint16 "instReprAtomInt16" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt32")] pub c_l_instrepratomint32 "instReprAtomInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt64")] pub c_l_instrepratomint64 "instReprAtomInt64" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt8")] pub c_l_instrepratomint8 "instReprAtomInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomISize")] pub c_l_instrepratomisize "instReprAtomISize" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt16")] pub c_l_instreprint16 "instReprInt16" = { obj(p_l_instreprint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt32")] pub c_l_instreprint32 "instReprInt32" = { obj(p_l_instreprint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt64")] pub c_l_instreprint64 "instReprInt64" = { obj(p_l_instreprint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt8")] pub c_l_instreprint8 "instReprInt8" = { obj(p_l_instreprint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprISize")] pub c_l_instreprisize "instReprISize" = { obj(p_l_instreprisize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt16")] pub c_l_instshiftleftint16 "instShiftLeftInt16" = { obj(p_l_int16_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt32")] pub c_l_instshiftleftint32 "instShiftLeftInt32" = { obj(p_l_int32_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt64")] pub c_l_instshiftleftint64 "instShiftLeftInt64" = { obj(p_l_int64_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt8")] pub c_l_instshiftleftint8 "instShiftLeftInt8" = { obj(p_l_int8_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftISize")] pub c_l_instshiftleftisize "instShiftLeftISize" = { obj(p_l_isize_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt16")] pub c_l_instshiftrightint16 "instShiftRightInt16" = { obj(p_l_int16_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt32")] pub c_l_instshiftrightint32 "instShiftRightInt32" = { obj(p_l_int32_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt64")] pub c_l_instshiftrightint64 "instShiftRightInt64" = { obj(p_l_int64_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt8")] pub c_l_instshiftrightint8 "instShiftRightInt8" = { obj(p_l_int8_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightISize")] pub c_l_instshiftrightisize "instShiftRightISize" = { obj(p_l_isize_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt16")] pub c_l_instsubint16 "instSubInt16" = { obj(p_l_int16_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt32")] pub c_l_instsubint32 "instSubInt32" = { obj(p_l_int32_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt64")] pub c_l_instsubint64 "instSubInt64" = { obj(p_l_int64_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt8")] pub c_l_instsubint8 "instSubInt8" = { obj(p_l_int8_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubISize")] pub c_l_instsubisize "instSubISize" = { obj(p_l_isize_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt16")] pub c_l_insttostringint16 "instToStringInt16" = { obj(p_l_insttostringint16_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt32")] pub c_l_insttostringint32 "instToStringInt32" = { obj(p_l_insttostringint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt64")] pub c_l_insttostringint64 "instToStringInt64" = { obj(p_l_insttostringint64_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt8")] pub c_l_insttostringint8 "instToStringInt8" = { obj(p_l_insttostringint8_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringISize")] pub c_l_insttostringisize "instToStringISize" = { obj(p_l_insttostringisize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt16")] pub c_l_instxoropint16 "instXorOpInt16" = { obj(p_l_int16_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt32")] pub c_l_instxoropint32 "instXorOpInt32" = { obj(p_l_int32_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt64")] pub c_l_instxoropint64 "instXorOpInt64" = { obj(p_l_int64_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt8")] pub c_l_instxoropint8 "instXorOpInt8" = { obj(p_l_int8_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpISize")] pub c_l_instxoropisize "instXorOpISize" = { obj(p_l_isize_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int16.instNeg")] pub c_l_int16_instneg "Int16.instNeg" = { obj(p_l_int16_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int16.instOrd")] pub c_l_int16_instord "Int16.instOrd" = { obj(p_l_int16_instord_lam_0_boxed_0()) } }
+    /// `Int16.maxValue`
+    #[lean_obj::lean_export("Int16.maxValue")]
+    pub fn c_l_int16_maxvalue() -> u16 {
+        let v604_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32767));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v604_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u16
+    }
+    /// `Int16.minValue`
+    #[lean_obj::lean_export("Int16.minValue")]
+    pub fn c_l_int16_minvalue() -> u16 {
+        let v605_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32768));
+        let v606_x_1 = ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v605_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u16;
+        f_lean_int16_neg(v606_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int16.size")] pub c_l_int16_size "Int16.size" = { nat(65536) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int32.instNeg")] pub c_l_int32_instneg "Int32.instNeg" = { obj(p_l_int32_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int32.instOrd")] pub c_l_int32_instord "Int32.instOrd" = { obj(p_l_int32_instord_lam_0_boxed_0()) } }
+    /// `Int32.maxValue`
+    #[lean_obj::lean_export("Int32.maxValue")]
+    pub fn c_l_int32_maxvalue() -> u32 {
+        let v609_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483647));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v609_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u32
+    }
+    /// `Int32.minValue`
+    #[lean_obj::lean_export("Int32.minValue")]
+    pub fn c_l_int32_minvalue() -> u32 {
+        let v610_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483648));
+        let v611_x_1 = ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v610_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u32;
+        f_lean_int32_neg(v611_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int32.size")] pub c_l_int32_size "Int32.size" = { nat(4294967296) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int64.instNeg")] pub c_l_int64_instneg "Int64.instNeg" = { obj(p_l_int64_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int64.instOrd")] pub c_l_int64_instord "Int64.instOrd" = { obj(p_l_int64_instord_lam_0_boxed_0()) } }
+    /// `Int64.maxValue`
+    #[lean_obj::lean_export("Int64.maxValue")]
+    pub fn c_l_int64_maxvalue() -> u64 {
+        let v614_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775807));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v614_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u64
+    }
+    /// `Int64.minValue`
+    #[lean_obj::lean_export("Int64.minValue")]
+    pub fn c_l_int64_minvalue() -> u64 {
+        let v616_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775808));
+        let v617_x_1 = ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v616_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u64;
+        f_lean_int64_neg(v617_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int64.size")] pub c_l_int64_size "Int64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int8.instNeg")] pub c_l_int8_instneg "Int8.instNeg" = { obj(p_l_int8_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int8.instOrd")] pub c_l_int8_instord "Int8.instOrd" = { obj(p_l_int8_instord_lam_0_boxed_0()) } }
+    /// `Int8.maxValue`
+    #[lean_obj::lean_export("Int8.maxValue")]
+    pub fn c_l_int8_maxvalue() -> u8 {
+        let v621_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(127));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v621_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u8
+    }
+    /// `Int8.minValue`
+    #[lean_obj::lean_export("Int8.minValue")]
+    pub fn c_l_int8_minvalue() -> u8 {
+        let v622_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(128));
+        let v623_x_1 = ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v622_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as u8;
+        f_lean_int8_neg(v623_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int8.size")] pub c_l_int8_size "Int8.size" = { nat(256) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ISize.instNeg")] pub c_l_isize_instneg "ISize.instNeg" = { obj(p_l_isize_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ISize.instOrd")] pub c_l_isize_instord "ISize.instOrd" = { obj(p_l_isize_instord_lam_0_boxed_0()) } }
+    /// `ISize.maxValue`
+    #[lean_obj::lean_export("ISize.maxValue")]
+    pub fn c_l_isize_maxvalue() -> usize {
+        let v688_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let v689_x_1 = f_lean_nat_to_int(v688_x_1.clone());
+        let v689_x_2 = c_l_isize_maxvalue_closed_2();
+        let v690_x_1 = f_lean_int_sub(&v689_x_2, &v689_x_1);
+        f_lean_isize_of_int(&v690_x_1)
+    }
+    lean_obj::lean_const! { pub(crate) c_l_isize_maxvalue_closed_2 "ISize.maxValue._closed_2" = {
+        let v687_x_1 = nat(1);
+        let v687_x_2 = G_L_SYSTEM_PLATFORM_NUMBITS.get().clone();
+        let x_1 = f_lean_nat_sub(&v687_x_2, &v687_x_1);
+        let v686_x_1 = nat(2);
+        let x_2 = f_lean_nat_to_int(v686_x_1.clone());
+        f_l_int_pow(&x_2, &x_1)
+    } }
+    /// `ISize.minValue`
+    #[lean_obj::lean_export("ISize.minValue")]
+    pub fn c_l_isize_minvalue() -> usize {
+        let v691_x_1 = c_l_isize_maxvalue_closed_2();
+        let v692_x_1 = f_lean_int_neg(&v691_x_1);
+        f_lean_isize_of_int(&v692_x_1)
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ISize.size")] pub c_l_isize_size "ISize.size" = { let v693_x_1 = G_L_SYSTEM_PLATFORM_NUMBITS.get().clone(); let v693_x_2 = nat(2); f_lean_nat_pow(&v693_x_2, &v693_x_1) } }
+}

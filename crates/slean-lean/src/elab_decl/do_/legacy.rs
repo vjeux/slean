@@ -5368,3 +5368,12 @@ fn code_block_to_message_data_loop(us: &MessageData, c: Code) -> MessageData {
         _ => text(""),
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    /// `Lean.Elab.Term.Do.ToTerm.instInhabitedKind`
+    pub fn c_l_lean_elab_term_do_toterm_instinhabitedkind() -> u8 {
+        0u8
+    }
+}

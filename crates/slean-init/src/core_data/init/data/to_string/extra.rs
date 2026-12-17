@@ -24,3 +24,19 @@ pub fn inst_to_string_byte_array_lam(inst: Obj, bs: &Obj) -> Obj {
     let l = List::from_vec(bytes.iter().map(|&b| Obj::boxed(b as usize)).collect());
     list_to_string(ToString::from_obj(inst), l).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_insttostringbytearray_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringByteArray___lam__0___boxed" / 2;
+        pap fn p_l_insttostringuint8_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instToStringUInt8___lam__0___boxed" / 1;
+        pap fn p_l_int_repr_boxed_0() -> lean_obj::closure::Closure = "l_Int_repr___boxed" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringByteArray")] pub c_l_insttostringbytearray "instToStringByteArray" = {
+        let v570_x_1 = obj(p_l_insttostringuint8_lam_0_boxed_0());
+        obj(p_l_insttostringbytearray_lam_0_boxed_1(v570_x_1.clone()))
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt")] pub c_l_insttostringint "instToStringInt" = { obj(p_l_int_repr_boxed_0()) } }
+}

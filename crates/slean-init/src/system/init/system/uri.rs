@@ -247,3 +247,156 @@ mod tests {
         assert_eq!(escape("plain-name_1.lean"), "plain-name_1.lean");
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor};
+    /// `System.Uri.UriEscape.letterA`
+    #[lean_obj::lean_export("System.Uri.UriEscape.letterA")]
+    pub fn c_l_system_uri_uriescape_lettera() -> u8 {
+        65u8
+    }
+    /// `System.Uri.UriEscape.lettera`
+    #[lean_obj::lean_export("System.Uri.UriEscape.lettera")]
+    pub fn c_l_system_uri_uriescape_lettera_2() -> u8 {
+        97u8
+    }
+    /// `System.Uri.UriEscape.letterF`
+    #[lean_obj::lean_export("System.Uri.UriEscape.letterF")]
+    pub fn c_l_system_uri_uriescape_letterf() -> u8 {
+        70u8
+    }
+    /// `System.Uri.UriEscape.letterf`
+    #[lean_obj::lean_export("System.Uri.UriEscape.letterf")]
+    pub fn c_l_system_uri_uriescape_letterf_2() -> u8 {
+        102u8
+    }
+    /// `System.Uri.UriEscape.nine`
+    #[lean_obj::lean_export("System.Uri.UriEscape.nine")]
+    pub fn c_l_system_uri_uriescape_nine() -> u8 {
+        57u8
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars")] pub c_l_system_uri_uriescape_rfc3986reservedchars "System.Uri.UriEscape.rfc3986ReservedChars" = {
+        let v8053_x_1 = boxed(0);
+        let v8053_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1();
+        let v8054_x_1 = ctor(1, [v8053_x_2.clone(), v8053_x_1.clone()], 0).finish();
+        let v8054_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1();
+        let v8064_x_1 = ctor(1, [v8054_x_2.clone(), v8054_x_1.clone()], 0).finish();
+        let v8064_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1();
+        let v8065_x_1 = ctor(1, [v8064_x_2.clone(), v8064_x_1.clone()], 0).finish();
+        let v8065_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1();
+        let v8066_x_1 = ctor(1, [v8065_x_2.clone(), v8065_x_1.clone()], 0).finish();
+        let v8066_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1();
+        let v8067_x_1 = ctor(1, [v8066_x_2.clone(), v8066_x_1.clone()], 0).finish();
+        let v8067_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1();
+        let v8068_x_1 = ctor(1, [v8067_x_2.clone(), v8067_x_1.clone()], 0).finish();
+        let v8068_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1();
+        let v8069_x_1 = ctor(1, [v8068_x_2.clone(), v8068_x_1.clone()], 0).finish();
+        let v8069_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1();
+        let v8070_x_1 = ctor(1, [v8069_x_2.clone(), v8069_x_1.clone()], 0).finish();
+        let v8070_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1();
+        let v8071_x_1 = ctor(1, [v8070_x_2.clone(), v8070_x_1.clone()], 0).finish();
+        let v8071_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1();
+        let v8055_x_1 = ctor(1, [v8071_x_2.clone(), v8071_x_1.clone()], 0).finish();
+        let v8055_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1();
+        let v8056_x_1 = ctor(1, [v8055_x_2.clone(), v8055_x_1.clone()], 0).finish();
+        let v8056_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1();
+        let v8057_x_1 = ctor(1, [v8056_x_2.clone(), v8056_x_1.clone()], 0).finish();
+        let v8057_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1();
+        let v8058_x_1 = ctor(1, [v8057_x_2.clone(), v8057_x_1.clone()], 0).finish();
+        let v8058_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1();
+        let v8059_x_1 = ctor(1, [v8058_x_2.clone(), v8058_x_1.clone()], 0).finish();
+        let v8059_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1();
+        let v8060_x_1 = ctor(1, [v8059_x_2.clone(), v8059_x_1.clone()], 0).finish();
+        let v8060_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1();
+        let v8061_x_1 = ctor(1, [v8060_x_2.clone(), v8060_x_1.clone()], 0).finish();
+        let v8061_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1();
+        let v8062_x_1 = ctor(1, [v8061_x_2.clone(), v8061_x_1.clone()], 0).finish();
+        let v8062_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1();
+        let v8063_x_1 = ctor(1, [v8062_x_2.clone(), v8062_x_1.clone()], 0).finish();
+        let v8063_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1();
+        ctor(1, [v8063_x_2.clone(), v8063_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_0._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_0._boxed_const_1" = {
+        let x_1 = 32u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_10._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_10._boxed_const_1" = {
+        let x_1 = 61u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_11._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_11._boxed_const_1" = {
+        let x_1 = 38u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_12._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_12._boxed_const_1" = {
+        let x_1 = 64u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_13._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_13._boxed_const_1" = {
+        let x_1 = 93u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_14._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_14._boxed_const_1" = {
+        let x_1 = 91u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_15._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_15._boxed_const_1" = {
+        let x_1 = 35u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_16._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_16._boxed_const_1" = {
+        let x_1 = 63u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_17._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_17._boxed_const_1" = {
+        let x_1 = 58u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_18._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_18._boxed_const_1" = {
+        let x_1 = 59u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_1._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_1._boxed_const_1" = {
+        let x_1 = 37u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_2._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_2._boxed_const_1" = {
+        let x_1 = 42u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_3._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_3._boxed_const_1" = {
+        let x_1 = 41u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_4._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_4._boxed_const_1" = {
+        let x_1 = 40u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_5._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_5._boxed_const_1" = {
+        let x_1 = 39u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1" = {
+        let x_1 = 33u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1" = {
+        let x_1 = 44u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1" = {
+        let x_1 = 36u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1" = {
+        let x_1 = 43u32;
+        boxed(x_1 as usize)
+    } }
+    /// `System.Uri.UriEscape.zero`
+    #[lean_obj::lean_export("System.Uri.UriEscape.zero")]
+    pub fn c_l_system_uri_uriescape_zero() -> u8 {
+        48u8
+    }
+}

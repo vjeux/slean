@@ -120,3 +120,52 @@ pub fn inst_monad_option_seq_left_lam(x: &Obj, y: Obj) -> Obj {
 pub fn inst_monad_option_seq_right_lam(x: &Obj, y: Obj) -> Obj {
     if is_none(x) { Obj::boxed(0) } else { force(&y) }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_instalternativeoption_lam_0_0() -> lean_obj::closure::Closure = "l_instAlternativeOption___lam__0" / 1;
+        pap fn p_l_instalternativeoption_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_instAlternativeOption___lam__1___boxed" / 3;
+        pap fn p_l_instfunctoroption_lam_0_0() -> lean_obj::closure::Closure = "l_instFunctorOption___lam__0" / 4;
+        pap fn p_l_instmonadexceptofunitoption_lam_0_0() -> lean_obj::closure::Closure = "l_instMonadExceptOfUnitOption___lam__0" / 2;
+        pap fn p_l_instmonadoption_lam_0_0() -> lean_obj::closure::Closure = "l_instMonadOption___lam__0" / 2;
+        pap fn p_l_instmonadoption_lam_1_0() -> lean_obj::closure::Closure = "l_instMonadOption___lam__1" / 4;
+        pap fn p_l_instmonadoption_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_instMonadOption___lam__2___boxed" / 4;
+        pap fn p_l_instmonadoption_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_instMonadOption___lam__3___boxed" / 4;
+        pap fn p_l_option_bind_0() -> lean_obj::closure::Closure = "l_Option_bind" / 4;
+        pap fn p_l_option_map_0() -> lean_obj::closure::Closure = "l_Option_map" / 4;
+        pap fn p_l_option_trycatch_boxed_0() -> lean_obj::closure::Closure = "l_Option_tryCatch___boxed" / 3;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAlternativeOption")] pub c_l_instalternativeoption "instAlternativeOption" = {
+        let v328_x_1 = obj(p_l_instalternativeoption_lam_1_boxed_0());
+        let v328_x_2 = obj(p_l_instalternativeoption_lam_0_0());
+        let v328_x_3 = c_l_instmonadoption_closed_4();
+        ctor(0, [v328_x_3.clone(), v328_x_2.clone(), v328_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instFunctorOption")] pub c_l_instfunctoroption "instFunctorOption" = { c_l_instfunctoroption_closed_2() } }
+    lean_obj::lean_const! { pub(crate) c_l_instfunctoroption_closed_2 "instFunctorOption._closed_2" = {
+        let x_1 = obj(p_l_instfunctoroption_lam_0_0());
+        let x_2 = obj(p_l_option_map_0());
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadExceptOfUnitOption")] pub c_l_instmonadexceptofunitoption "instMonadExceptOfUnitOption" = {
+        let v450_x_1 = obj(p_l_option_trycatch_boxed_0());
+        let v450_x_2 = obj(p_l_instmonadexceptofunitoption_lam_0_0());
+        ctor(0, [v450_x_2.clone(), v450_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadOption")] pub c_l_instmonadoption "instMonadOption" = {
+        let v457_x_1 = obj(p_l_option_bind_0());
+        let v457_x_2 = c_l_instmonadoption_closed_4();
+        ctor(0, [v457_x_2.clone(), v457_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_instmonadoption_closed_4 "instMonadOption._closed_4" = {
+        let x_1 = obj(p_l_instmonadoption_lam_3_boxed_0());
+        let x_2 = obj(p_l_instmonadoption_lam_2_boxed_0());
+        let x_3 = obj(p_l_instmonadoption_lam_1_0());
+        let x_4 = obj(p_l_instmonadoption_lam_0_0());
+        let x_5 = c_l_instfunctoroption_closed_2();
+        ctor(0, [x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+}

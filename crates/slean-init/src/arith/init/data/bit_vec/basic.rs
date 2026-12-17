@@ -623,3 +623,14 @@ mod tests {
         assert_eq!(shape(&repr(nat(0), bv(0))), r##"((("0x" "0") "#") "0")"##);
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat};
+    lean_obj::import! {
+        fn f_l_bitvec_ofnat(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_ofNat";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("BitVec.nil")] pub c_l_bitvec_nil "BitVec.nil" = { let v104_x_1 = nat(0); f_l_bitvec_ofnat(&v104_x_1, &v104_x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("BitVec.toHex._boxed_const_1")] pub c_l_bitvec_tohex_boxed_const_1 "BitVec.toHex._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+}

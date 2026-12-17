@@ -2067,3 +2067,182 @@ pub fn inst_smul_of_mul_lam(
 ) -> lean_obj::Obj {
     crate::core_data::init::control::plumbing::ap2(&mul, x, y)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_lean_nat_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_nat_pow";
+        fn f_lean_system_platform_nbits(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_system_platform_nbits";
+        pap fn p_l_estatem_bind_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
+        pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_2_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn p_l_estatem_map_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_map" / 7;
+        pap fn p_l_estatem_pure_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
+        pap fn p_l_estatem_seqright_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_seqRight" / 7;
+        pap fn p_l_instmaxuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxUInt32___lam__0___boxed" / 2;
+        pap fn p_l_instminnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinNat___lam__0___boxed" / 2;
+        pap fn p_l_instminuint32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinUInt32___lam__0___boxed" / 2;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__0___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__1___boxed" / 2;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__2___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__3___boxed" / 3;
+        pap fn p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instInhabitedMethods_default___lam__4___boxed" / 3;
+        pap fn p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadQuotationMacroM___lam__0___boxed" / 2;
+        pap fn p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadQuotationMacroM___lam__1___boxed" / 2;
+        pap fn p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadRefMacroM___lam__0___boxed" / 3;
+        pap fn p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_instMonadRefMacroM___lam__1___boxed" / 5;
+        pap fn p_l_lean_macro_withfreshmacroscope_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Macro_withFreshMacroScope___boxed" / 4;
+        pap fn p_l_lean_name_append_0() -> lean_obj::closure::Closure = "l_Lean_Name_append" / 2;
+        pap fn p_l_lean_name_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_beq___boxed" / 2;
+        pap fn p_l_lean_name_hash_override_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_hash___override___boxed" / 1;
+        pap fn p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__0___boxed" / 5;
+        pap fn p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_instMonadQuotationUnexpandM___lam__1___boxed" / 4;
+        pap fn p_l_nat_add_boxed_0() -> lean_obj::closure::Closure = "l_Nat_add___boxed" / 2;
+        pap fn p_l_nat_div_boxed_0() -> lean_obj::closure::Closure = "l_Nat_div___boxed" / 2;
+        pap fn p_l_nat_mod_boxed_0() -> lean_obj::closure::Closure = "l_Nat_mod___boxed" / 2;
+        pap fn p_l_nat_mul_boxed_0() -> lean_obj::closure::Closure = "l_Nat_mul___boxed" / 2;
+        pap fn p_l_nat_pow_boxed_0() -> lean_obj::closure::Closure = "l_Nat_pow___boxed" / 2;
+        pap fn p_l_nat_sub_boxed_0() -> lean_obj::closure::Closure = "l_Nat_sub___boxed" / 2;
+        pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+        pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
+        pap fn p_l_string_hash_boxed_0() -> lean_obj::closure::Closure = "l_String_hash___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_estatem_instmonad_redarg_closed_9 "EStateM.instMonad._redArg._closed_9" = {
+        let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));
+        let v197_x_1 = obj(p_l_estatem_seqright_2(boxed(0), boxed(0)));
+        let v197_x_2 = obj(p_l_estatem_instmonad_redarg_lam_2_0());
+        let v197_x_3 = obj(p_l_estatem_instmonad_redarg_lam_1_0());
+        let v197_x_4 = obj(p_l_estatem_pure_2(boxed(0), boxed(0)));
+        let v194_x_1 = obj(p_l_estatem_instmonad_redarg_lam_0_0());
+        let v194_x_2 = obj(p_l_estatem_map_2(boxed(0), boxed(0)));
+        let v197_x_5 = ctor(0, [v194_x_2.clone(), v194_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v197_x_5.clone(), v197_x_4.clone(), v197_x_3.clone(), v197_x_2.clone(), v197_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddNat")] pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHashableString")] pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNat")] pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNonemptyType")] pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw")] pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw_1")] pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
+        let v398_x_1 = nat(0);
+        let v398_x_2 = c_l_instinhabitedraw_1_closed_0();
+        ctor(0, [v398_x_2.clone(), v398_x_1.clone(), v398_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_instinhabitedraw_1_closed_0 "instInhabitedRaw_1._closed_0" = { s("") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedSort")] pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
+    /// `instInhabitedUInt16`
+    #[lean_obj::lean_export("instInhabitedUInt16")]
+    pub fn c_l_instinhabiteduint16() -> u16 {
+        0u16
+    }
+    /// `instInhabitedUInt32`
+    #[lean_obj::lean_export("instInhabitedUInt32")]
+    pub fn c_l_instinhabiteduint32() -> u32 {
+        0u32
+    }
+    /// `instInhabitedUInt64`
+    #[lean_obj::lean_export("instInhabitedUInt64")]
+    pub fn c_l_instinhabiteduint64() -> u64 {
+        0u64
+    }
+    /// `instInhabitedUInt8`
+    #[lean_obj::lean_export("instInhabitedUInt8")]
+    pub fn c_l_instinhabiteduint8() -> u8 {
+        0u8
+    }
+    /// `instInhabitedUSize`
+    #[lean_obj::lean_export("instInhabitedUSize")]
+    pub fn c_l_instinhabitedusize() -> usize {
+        let v400_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        ({
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v400_x_1);
+            n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]))
+        }) as usize
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLENat")] pub c_l_instlenat "instLENat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt8")] pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTNat")] pub c_l_instltnat "instLTNat" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt32")] pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt8")] pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt32")] pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinNat")] pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt32")] pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulNat")] pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNatPowNat")] pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubNat")] pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.defaultMaxRecDepth")] pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendName")] pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableName")] pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMacroScopesView")] pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
+        let v1287_x_1 = boxed(0);
+        let v1287_x_2 = boxed(0);
+        ctor(0, [v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedParserDescr")] pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedSourceInfo")] pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods")] pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default")] pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
+        let v1301_x_1 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0());
+        let v1301_x_2 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0());
+        let v1301_x_3 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0());
+        let v1301_x_4 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_1_boxed_0());
+        let v1301_x_5 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0());
+        ctor(0, [v1301_x_5.clone(), v1301_x_4.clone(), v1301_x_3.clone(), v1301_x_2.clone(), v1301_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethodsRef")] pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM")] pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
+        let v1305_x_1 = obj(p_l_lean_macro_withfreshmacroscope_boxed_0());
+        let v1305_x_2 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0());
+        let v1305_x_3 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0());
+        let v1305_x_4 = c_l_lean_macro_instmonadrefmacrom();
+        ctor(0, [v1305_x_4.clone(), v1305_x_3.clone(), v1305_x_2.clone(), v1305_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM")] pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
+        let v1310_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0());
+        let v1309_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0());
+        let v1308_x_1 = c_l_estatem_instmonad_redarg_closed_9();
+        let v1309_x_2 = obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), v1308_x_1.clone()));
+        let v1309_x_3 = c_l_estatem_instmonad_redarg_closed_9();
+        let v1310_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1309_x_3.clone(), boxed(0), boxed(0), v1309_x_2.clone(), v1309_x_1.clone()));
+        ctor(0, [v1310_x_2.clone(), v1310_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.MethodsRefPointed")] pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.anonymous._override")] pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instBEq")] pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM")] pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
+        let v5143_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0());
+        let v5141_x_1 = s("_fakeMod");
+        let v5142_x_1 = f_l_lean_name_mkstr1(v5141_x_1.clone());
+        let v5142_x_2 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5143_x_2 = obj(p_l_readert_pure_boxed_5(boxed(0), boxed(0), v5142_x_2.clone(), boxed(0), v5142_x_1.clone()));
+        let v5139_x_1 = nat(0);
+        let v5139_x_2 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5143_x_3 = obj(p_l_readert_pure_boxed_5(boxed(0), boxed(0), v5139_x_2.clone(), boxed(0), v5139_x_1.clone()));
+        let v5138_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_0_boxed_0());
+        let v5137_x_1 = c_l_estatem_instmonad_redarg_closed_9();
+        let v5138_x_2 = obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), v5137_x_1.clone()));
+        let v5143_x_4 = ctor(0, [v5138_x_2.clone(), v5138_x_1.clone()], 0).finish();
+        ctor(0, [v5143_x_4.clone(), v5143_x_3.clone(), v5143_x_2.clone(), v5143_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reservedMacroScope")] pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDiv")] pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMod")] pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.size")] pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.size")] pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.size")] pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.size")] pub c_l_uint8_size "UInt8.size" = { nat(256) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Unit.unit")] pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("USize.size")] pub c_l_usize_size "USize.size" = {
+        let v8052_x_1 = boxed(0);
+        let v8258_x_1 = f_lean_system_platform_nbits(v8052_x_1.clone());
+        let v8258_x_2 = nat(2);
+        f_lean_nat_pow(&v8258_x_2, &v8258_x_1)
+    } }
+}

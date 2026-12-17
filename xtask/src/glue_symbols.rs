@@ -87,59 +87,6 @@ fn symbols_named_in(text: &str, glue: bool, out: &mut BTreeSet<String>) {
     }
 }
 
-/// One `lean_obj::export!` block of a crate's generated exports: its module and its builtin
-/// registrations.
-#[derive(Default, Debug)]
-pub(crate) struct GlueModule {
-    pub(crate) module: String,
-    /// The `builtin <fn> "<decl>" <Kind>` registrations of its init steps: (fn, decl, kind). Each
-    /// resolves through `lean_obj::builtin::find(module, decl, kind)` first, by name only when no
-    /// registry entry exists.
-    pub(crate) builtins: Vec<(String, String, String)>,
-}
-
-/// The module blocks of one crate's generated exports (`text`).
-pub(crate) fn glue_modules_of(text: &str) -> Vec<GlueModule> {
-    let mut out = vec![];
-    let mut cur: Option<GlueModule> = None;
-    for line in text.lines() {
-        let t = line.trim_start();
-        if let Some(rest) = t.strip_prefix("module ")
-            && let Some((_, m)) = rest.split_once(" = \"")
-        {
-            out.extend(cur.take());
-            cur = Some(GlueModule {
-                module: m.trim_end_matches("\";").to_string(),
-                ..Default::default()
-            });
-        } else if let Some(g) = cur.as_mut()
-            && t.starts_with("init_steps ")
-        {
-            // `builtin <fn> "<decl>" <Kind>` registrations resolve through the builtin registry
-            // first and by name only without an entry (elaborator core, Dec 12).
-            for part in t.split("builtin ").skip(1) {
-                let mut w = part.splitn(2, ' ');
-                let sym = w.next().unwrap_or("").to_string();
-                let rest = w.next().unwrap_or("");
-                if let Some((_, r)) = rest.split_once('"')
-                    && let Some((decl, r)) = r.split_once('"')
-                {
-                    let kind: String = r
-                        .trim_start()
-                        .chars()
-                        .take_while(|c| c.is_ascii_alphanumeric())
-                        .collect();
-                    if !sym.is_empty() && !kind.is_empty() {
-                        g.builtins.push((sym, decl.to_string(), kind));
-                    }
-                }
-            }
-        }
-    }
-    out.extend(cur);
-    out
-}
-
 /// The function symbols the generated exports define (`fn l_…(` in their port blocks).
 pub(crate) fn glue_functions(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
@@ -228,27 +175,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod builtin_tests {
-    /// spec 016 FR44: a module block's builtin registrations are read from its init steps, each
-    /// with its declaration and kind (the registry decides); a block without init steps has none
-    /// (positive control).
-    #[test]
-    fn builtin_registrations_are_read_from_init_steps() {
-        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps runtime [init l_Lean_A_initFn -> l_Lean_A_x, builtin l_Lean_A_reg_docString__1 \"Lean.A.f\" DocString] meta [];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
-        let g = super::glue_modules_of(text);
-        let a = g.iter().find(|m| m.module == "Lean.A").unwrap();
-        let b = g.iter().find(|m| m.module == "Lean.B").unwrap();
-        assert_eq!(
-            a.builtins,
-            [(
-                "l_Lean_A_reg_docString__1".to_string(),
-                "Lean.A.f".to_string(),
-                "DocString".to_string()
-            )]
-        );
-        assert!(b.builtins.is_empty(), "{g:?}");
-    }
-}
+mod builtin_tests {}
 
 /// The `l_…` / `initialize_…` identifiers a C file mentions.
 fn references(text: &str) -> BTreeSet<String> {

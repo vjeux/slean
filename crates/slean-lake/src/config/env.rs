@@ -621,3 +621,24 @@ pub fn inst_inhabited_env() -> Obj {
     // `noCache`, `noSystemCache`
     Obj::new_ctor(0, fields, 2).u8(0, 0).u8(1, 0).finish()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::global! {
+        pub static G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLakeInstall_default";
+        pub static G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLeanInstall_default";
+    }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedenv "Lake.instInhabitedEnv" = { c_l_lake_instinhabitedenv_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedenv_default "Lake.instInhabitedEnv.default" = {
+        let v210_x_1 = boxed(0);
+        let v210_x_2 = 0u8;
+        let v210_x_3 = boxed(1);
+        let v210_x_4 = s("");
+        let v210_x_5 = boxed(0);
+        let v210_x_6 = G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT.get().clone();
+        let v210_x_7 = G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT.get().clone();
+        ctor(0, [v210_x_7.clone(), v210_x_6.clone(), v210_x_5.clone(), v210_x_4.clone(), v210_x_4.clone(), v210_x_3.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_5.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_1.clone(), v210_x_4.clone()], 2).u8(0, v210_x_2).u8(1, v210_x_2).finish()
+    } }
+}

@@ -1,4 +1,4 @@
-//! The compiled lambdas of instances that abi-gen's constants build (`gen_constants`): the methods
+//! The compiled lambdas of instances that closed constants build (modules' `lean_consts`): the methods
 //! of `instCoeExprExprStructEq` and `instReprData_1` (src/Lean/Expr.lean) and of
 //! `OpenDecl.instToString` (src/Lean/Data/OpenDecl.lean), in Rust (the oracle's all-Rust
 //! finish line: their closures named the compiled lambdas).
@@ -150,4 +150,35 @@ pub fn show_message_response_to_json(o: Obj) -> Obj {
     type T = lean_types::Option<lean_types::lean::data::lsp::window::MessageActionItem>;
     <T as lean_types::derive::ToJson>::to_json::<crate::data::derive_rt::Rt>(&T::from_obj(o))
         .into_obj()
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        pap fn p_l_lean_insttoexprdeclarationrange_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRange___lam__0" / 1;
+        pap fn p_l_lean_insttoexprdeclarationranges_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRanges___lam__0" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_insttoexprdeclarationrange "Lean.instToExprDeclarationRange" = {
+        let v763_x_1 = boxed(0);
+        let v762_x_1 = s("DeclarationRange");
+        let v762_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
+        let v763_x_2 = f_l_lean_name_mkstr2(v762_x_2.clone(), v762_x_1.clone());
+        let v764_x_1 = f_l_lean_mkconst(v763_x_2.clone(), v763_x_1.clone());
+        let v764_x_2 = obj(p_l_lean_insttoexprdeclarationrange_lam_0_0());
+        ctor(0, [v764_x_2.clone(), v764_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprdeclarationrange_lam_0_closed_0 "Lean.instToExprDeclarationRange._lam_0._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub c_l_lean_insttoexprdeclarationranges "Lean.instToExprDeclarationRanges" = {
+        let v768_x_1 = boxed(0);
+        let v767_x_1 = s("DeclarationRanges");
+        let v767_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
+        let v768_x_2 = f_l_lean_name_mkstr2(v767_x_2.clone(), v767_x_1.clone());
+        let v769_x_1 = f_l_lean_mkconst(v768_x_2.clone(), v768_x_1.clone());
+        let v769_x_2 = obj(p_l_lean_insttoexprdeclarationranges_lam_0_0());
+        ctor(0, [v769_x_2.clone(), v769_x_1.clone()], 0).finish()
+    } }
 }

@@ -234,3 +234,98 @@ pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exce
         false,
     )))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
+    }
+    lean_obj::lean_const! { pub c_l_lean_mklabelattr_auto_1 "Lean.mkLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { pub c_l_lean_mklabelext_auto_1 "Lean.mkLabelExt._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_0 "Lean.mkLabelExt._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_1 "Lean.mkLabelExt._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_10 "Lean.mkLabelExt._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_2 "Lean.mkLabelExt._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_28 "Lean.mkLabelExt._auto_1._closed_28" = {
+        let v1197_x_1 = s("decl_name%");
+        let v1198_x_1 = f_l_lean_mkatom(v1197_x_1.clone());
+        let v1198_x_2 = c_l_lean_mklabelext_auto_1_closed_5();
+        let v1199_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1198_x_2.clone()).push(v1198_x_1.clone()));
+        let v1195_x_1 = s("declName");
+        let v1195_x_2 = s("Term");
+        let v1195_x_3 = c_l_lean_mklabelext_auto_1_closed_1();
+        let v1195_x_4 = c_l_lean_mklabelext_auto_1_closed_0();
+        let v1199_x_2 = f_l_lean_name_mkstr4(v1195_x_4.clone(), v1195_x_3.clone(), v1195_x_2.clone(), v1195_x_1.clone());
+        let v1199_x_3 = boxed(2);
+        let v1200_x_1 = ctor(1, [v1199_x_3.clone(), v1199_x_2.clone(), v1199_x_1.clone()], 0).finish();
+        let v1191_x_1 = c_l_lean_mklabelext_auto_1_closed_10();
+        let v1192_x_1 = f_l_lean_mkatom(v1191_x_1.clone());
+        let v1192_x_2 = c_l_lean_mklabelext_auto_1_closed_5();
+        let v1200_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1192_x_2.clone()).push(v1192_x_1.clone()));
+        let v1201_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1200_x_2.clone()).push(v1200_x_1.clone()));
+        let v1190_x_1 = c_l_lean_mklabelext_auto_1_closed_10();
+        let v1190_x_2 = c_l_lean_mklabelext_auto_1_closed_2();
+        let v1190_x_3 = c_l_lean_mklabelext_auto_1_closed_1();
+        let v1190_x_4 = c_l_lean_mklabelext_auto_1_closed_0();
+        let v1201_x_2 = f_l_lean_name_mkstr4(v1190_x_4.clone(), v1190_x_3.clone(), v1190_x_2.clone(), v1190_x_1.clone());
+        let v1201_x_3 = boxed(2);
+        let v1202_x_1 = ctor(1, [v1201_x_3.clone(), v1201_x_2.clone(), v1201_x_1.clone()], 0).finish();
+        let v1202_x_2 = c_l_lean_mklabelext_auto_1_closed_5();
+        let v1203_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1202_x_2.clone()).push(v1202_x_1.clone()));
+        let v1212_x_1 = s("null");
+        let v1203_x_2 = f_l_lean_name_mkstr1(v1212_x_1.clone());
+        let v1203_x_3 = boxed(2);
+        let v1204_x_1 = ctor(1, [v1203_x_3.clone(), v1203_x_2.clone(), v1203_x_1.clone()], 0).finish();
+        let v1204_x_2 = c_l_lean_mklabelext_auto_1_closed_5();
+        let v1205_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1204_x_2.clone()).push(v1204_x_1.clone()));
+        let v1210_x_1 = s("tacticSeq1Indented");
+        let v1210_x_2 = c_l_lean_mklabelext_auto_1_closed_2();
+        let v1210_x_3 = c_l_lean_mklabelext_auto_1_closed_1();
+        let v1210_x_4 = c_l_lean_mklabelext_auto_1_closed_0();
+        let v1205_x_2 = f_l_lean_name_mkstr4(v1210_x_4.clone(), v1210_x_3.clone(), v1210_x_2.clone(), v1210_x_1.clone());
+        let v1205_x_3 = boxed(2);
+        let v1206_x_1 = ctor(1, [v1205_x_3.clone(), v1205_x_2.clone(), v1205_x_1.clone()], 0).finish();
+        let v1206_x_2 = c_l_lean_mklabelext_auto_1_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1206_x_2.clone()).push(v1206_x_1.clone()));
+        let v1208_x_1 = s("tacticSeq");
+        let v1208_x_2 = c_l_lean_mklabelext_auto_1_closed_2();
+        let v1208_x_3 = c_l_lean_mklabelext_auto_1_closed_1();
+        let v1208_x_4 = c_l_lean_mklabelext_auto_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v1208_x_4.clone(), v1208_x_3.clone(), v1208_x_2.clone(), v1208_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_5 "Lean.mkLabelExt._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub c_l_lean_parser_command_registerlabelattr "Lean.Parser.Command.registerLabelAttr" = {
+        let v1345_x_1 = s("ident");
+        let v1346_x_1 = f_l_lean_name_mkstr1(v1345_x_1.clone());
+        let v1347_x_1 = ctor(0, [v1346_x_1.clone()], 0).finish();
+        let v1342_x_1 = s("register_label_attr ");
+        let v1343_x_1 = ctor(5, [v1342_x_1.clone()], 0).finish();
+        let v1355_x_1 = s("docComment");
+        let v1339_x_1 = f_l_lean_name_mkstr1(v1355_x_1.clone());
+        let v1340_x_1 = ctor(0, [v1339_x_1.clone()], 0).finish();
+        let v1353_x_1 = s("optional");
+        let v1340_x_2 = f_l_lean_name_mkstr1(v1353_x_1.clone());
+        let v1343_x_2 = ctor(1, [v1340_x_2.clone(), v1340_x_1.clone()], 0).finish();
+        let v1343_x_3 = c_l_lean_parser_command_registerlabelattr_closed_5();
+        let v1347_x_2 = ctor(2, [v1343_x_3.clone(), v1343_x_2.clone(), v1343_x_1.clone()], 0).finish();
+        let v1347_x_3 = c_l_lean_parser_command_registerlabelattr_closed_5();
+        let v1348_x_1 = ctor(2, [v1347_x_3.clone(), v1347_x_2.clone(), v1347_x_1.clone()], 0).finish();
+        let v1348_x_2 = nat(1022);
+        let v1350_x_1 = s("registerLabelAttr");
+        let v1350_x_2 = s("Command");
+        let v1350_x_3 = c_l_lean_mklabelext_auto_1_closed_1();
+        let v1350_x_4 = s("_root_");
+        let v1350_x_5 = c_l_lean_mklabelext_auto_1_closed_0();
+        let v1348_x_3 = f_l_lean_name_mkstr6(v1350_x_5.clone(), v1350_x_4.clone(), v1350_x_5.clone(), v1350_x_3.clone(), v1350_x_2.clone(), v1350_x_1.clone());
+        ctor(3, [v1348_x_3.clone(), v1348_x_2.clone(), v1348_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_registerlabelattr_closed_5 "Lean.Parser.Command.registerLabelAttr._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_registerlabelattr_auto_1 "Lean.registerLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+}

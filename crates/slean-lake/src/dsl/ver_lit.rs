@@ -280,3 +280,74 @@ pub fn to_result_expr(
         ExceptView::_Phantom(..) => unreachable!(),
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+        pap fn p_l_lake_dsl_comparatorop_toexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_ComparatorOp_toExpr___boxed" / 1;
+        pap fn p_l_lake_dsl_inputver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_InputVer_toExpr" / 1;
+        pap fn p_l_lake_dsl_semvercore_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_SemVerCore_toExpr" / 1;
+        pap fn p_l_lake_dsl_stdver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_StdVer_toExpr" / 1;
+        pap fn p_l_lake_dsl_vercomparator_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerComparator_toExpr" / 1;
+        pap fn p_l_lake_dsl_verrange_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerRange_toExpr" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprcomparatorop "Lake.DSL.instToExprComparatorOp" = {
+        let v115_x_1 = boxed(0);
+        let v114_x_1 = s("ComparatorOp");
+        let v114_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v115_x_2 = f_l_lean_name_mkstr2(v114_x_2.clone(), v114_x_1.clone());
+        let v116_x_1 = f_l_lean_mkconst(v115_x_2.clone(), v115_x_1.clone());
+        let v116_x_2 = obj(p_l_lake_dsl_comparatorop_toexpr_boxed_0());
+        ctor(0, [v116_x_2.clone(), v116_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprinputver "Lake.DSL.instToExprInputVer" = {
+        let v119_x_1 = boxed(0);
+        let v118_x_1 = s("InputVer");
+        let v118_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v119_x_2 = f_l_lean_name_mkstr2(v118_x_2.clone(), v118_x_1.clone());
+        let v120_x_1 = f_l_lean_mkconst(v119_x_2.clone(), v119_x_1.clone());
+        let v120_x_2 = obj(p_l_lake_dsl_inputver_toexpr_0());
+        ctor(0, [v120_x_2.clone(), v120_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprsemvercore "Lake.DSL.instToExprSemVerCore" = {
+        let v123_x_1 = boxed(0);
+        let v122_x_1 = s("SemVerCore");
+        let v122_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v123_x_2 = f_l_lean_name_mkstr2(v122_x_2.clone(), v122_x_1.clone());
+        let v124_x_1 = f_l_lean_mkconst(v123_x_2.clone(), v123_x_1.clone());
+        let v124_x_2 = obj(p_l_lake_dsl_semvercore_toexpr_0());
+        ctor(0, [v124_x_2.clone(), v124_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprstdver "Lake.DSL.instToExprStdVer" = {
+        let v127_x_1 = boxed(0);
+        let v126_x_1 = s("StdVer");
+        let v126_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v127_x_2 = f_l_lean_name_mkstr2(v126_x_2.clone(), v126_x_1.clone());
+        let v128_x_1 = f_l_lean_mkconst(v127_x_2.clone(), v127_x_1.clone());
+        let v128_x_2 = obj(p_l_lake_dsl_stdver_toexpr_0());
+        ctor(0, [v128_x_2.clone(), v128_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprvercomparator "Lake.DSL.instToExprVerComparator" = {
+        let v131_x_1 = boxed(0);
+        let v130_x_1 = s("VerComparator");
+        let v130_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v131_x_2 = f_l_lean_name_mkstr2(v130_x_2.clone(), v130_x_1.clone());
+        let v132_x_1 = f_l_lean_mkconst(v131_x_2.clone(), v131_x_1.clone());
+        let v132_x_2 = obj(p_l_lake_dsl_vercomparator_toexpr_0());
+        ctor(0, [v132_x_2.clone(), v132_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lake_dsl_insttoexprverrange "Lake.DSL.instToExprVerRange" = {
+        let v135_x_1 = boxed(0);
+        let v134_x_1 = s("VerRange");
+        let v134_x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        let v135_x_2 = f_l_lean_name_mkstr2(v134_x_2.clone(), v134_x_1.clone());
+        let v136_x_1 = f_l_lean_mkconst(v135_x_2.clone(), v135_x_1.clone());
+        let v136_x_2 = obj(p_l_lake_dsl_verrange_toexpr_0());
+        ctor(0, [v136_x_2.clone(), v136_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_dsl_semvercore_toexpr_closed_0 "Lake.DSL.SemVerCore.toExpr._closed_0" = { s("Lake") } }
+}

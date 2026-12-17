@@ -887,3 +887,13 @@ pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj) -> Obj
     let attached = app_e1(&attach, x);
     Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, attached])
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_id_finally_lam_0_0() -> lean_obj::closure::Closure = "l_Id_finally___lam__0" / 4;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.finally")] pub c_l_id_finally "Id.finally" = { obj(p_l_id_finally_lam_0_0()) } }
+}

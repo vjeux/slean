@@ -103,3 +103,127 @@ pub fn list_filter_tr_loop_red_arg(p: Obj, xs: Obj, acc: Obj) -> Obj {
     );
     List::from_vec(out).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("List.lex._auto_1")] pub c_l_list_lex_auto_1 "List.lex._auto_1" = {
+        let v5327_x_1 = s(")");
+        let v5328_x_1 = f_l_lean_mkatom(v5327_x_1.clone());
+        let v5323_x_1 = c_l_list_lex_auto_1_closed_40();
+        let v5321_x_1 = s("<");
+        let v5322_x_1 = f_l_lean_mkatom(v5321_x_1.clone());
+        let v5319_x_1 = c_l_list_lex_auto_1_closed_40();
+        let v5319_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5322_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5319_x_2.clone()).push(v5319_x_1.clone()));
+        let v5323_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5322_x_2.clone()).push(v5322_x_1.clone()));
+        let v5324_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5323_x_2.clone()).push(v5323_x_1.clone()));
+        let v5311_x_1 = s("term_<_");
+        let v5324_x_2 = f_l_lean_name_mkstr1(v5311_x_1.clone());
+        let v5324_x_3 = boxed(2);
+        let v5325_x_1 = ctor(1, [v5324_x_3.clone(), v5324_x_2.clone(), v5324_x_1.clone()], 0).finish();
+        let v5306_x_1 = c_l_list_lex_auto_1_closed_28();
+        let v5298_x_1 = s("(");
+        let v5299_x_1 = f_l_lean_mkatom(v5298_x_1.clone());
+        let v5299_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5306_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5299_x_2.clone()).push(v5299_x_1.clone()));
+        let v5308_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5306_x_2.clone()).push(v5306_x_1.clone()));
+        let v5296_x_1 = s("hygienicLParen");
+        let v5296_x_2 = c_l_list_lex_auto_1_closed_14();
+        let v5296_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5296_x_4 = c_l_list_lex_auto_1_closed_0();
+        let v5308_x_2 = f_l_lean_name_mkstr4(v5296_x_4.clone(), v5296_x_3.clone(), v5296_x_2.clone(), v5296_x_1.clone());
+        let v5308_x_3 = boxed(2);
+        let v5309_x_1 = ctor(1, [v5308_x_3.clone(), v5308_x_2.clone(), v5308_x_1.clone()], 0).finish();
+        let v5309_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5325_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5309_x_2.clone()).push(v5309_x_1.clone()));
+        let v5328_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5325_x_2.clone()).push(v5325_x_1.clone()));
+        let v5329_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5328_x_2.clone()).push(v5328_x_1.clone()));
+        let v5294_x_1 = s("paren");
+        let v5294_x_2 = c_l_list_lex_auto_1_closed_14();
+        let v5294_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5294_x_4 = c_l_list_lex_auto_1_closed_0();
+        let v5329_x_2 = f_l_lean_name_mkstr4(v5294_x_4.clone(), v5294_x_3.clone(), v5294_x_2.clone(), v5294_x_1.clone());
+        let v5329_x_3 = boxed(2);
+        let v5330_x_1 = ctor(1, [v5329_x_3.clone(), v5329_x_2.clone(), v5329_x_1.clone()], 0).finish();
+        let v5291_x_1 = c_l_list_lex_auto_1_closed_10();
+        let v5292_x_1 = f_l_lean_mkatom(v5291_x_1.clone());
+        let v5292_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5330_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5292_x_2.clone()).push(v5292_x_1.clone()));
+        let v5331_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5330_x_2.clone()).push(v5330_x_1.clone()));
+        let v5290_x_1 = c_l_list_lex_auto_1_closed_10();
+        let v5290_x_2 = c_l_list_lex_auto_1_closed_2();
+        let v5290_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5290_x_4 = c_l_list_lex_auto_1_closed_0();
+        let v5331_x_2 = f_l_lean_name_mkstr4(v5290_x_4.clone(), v5290_x_3.clone(), v5290_x_2.clone(), v5290_x_1.clone());
+        let v5331_x_3 = boxed(2);
+        let v5332_x_1 = ctor(1, [v5331_x_3.clone(), v5331_x_2.clone(), v5331_x_1.clone()], 0).finish();
+        let v5332_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5333_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5332_x_2.clone()).push(v5332_x_1.clone()));
+        let v5341_x_1 = s("null");
+        let v5333_x_2 = f_l_lean_name_mkstr1(v5341_x_1.clone());
+        let v5333_x_3 = boxed(2);
+        let v5334_x_1 = ctor(1, [v5333_x_3.clone(), v5333_x_2.clone(), v5333_x_1.clone()], 0).finish();
+        let v5334_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5335_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5334_x_2.clone()).push(v5334_x_1.clone()));
+        let v5339_x_1 = s("tacticSeq1Indented");
+        let v5339_x_2 = c_l_list_lex_auto_1_closed_2();
+        let v5339_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5339_x_4 = c_l_list_lex_auto_1_closed_0();
+        let v5335_x_2 = f_l_lean_name_mkstr4(v5339_x_4.clone(), v5339_x_3.clone(), v5339_x_2.clone(), v5339_x_1.clone());
+        let v5335_x_3 = boxed(2);
+        let v5336_x_1 = ctor(1, [v5335_x_3.clone(), v5335_x_2.clone(), v5335_x_1.clone()], 0).finish();
+        let v5336_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5337_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5336_x_2.clone()).push(v5336_x_1.clone()));
+        let v5318_x_1 = s("tacticSeq");
+        let v5318_x_2 = c_l_list_lex_auto_1_closed_2();
+        let v5318_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5318_x_4 = c_l_list_lex_auto_1_closed_0();
+        let v5337_x_2 = f_l_lean_name_mkstr4(v5318_x_4.clone(), v5318_x_3.clone(), v5318_x_2.clone(), v5318_x_1.clone());
+        let v5337_x_3 = boxed(2);
+        ctor(1, [v5337_x_3.clone(), v5337_x_2.clone(), v5337_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_0 "List.lex._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_1 "List.lex._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_10 "List.lex._auto_1._closed_10" = { s("exact") } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_14 "List.lex._auto_1._closed_14" = { s("Term") } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_2 "List.lex._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_28 "List.lex._auto_1._closed_28" = {
+        let v5304_x_1 = boxed(0);
+        let v5304_x_2 = boxed(0);
+        let v5303_x_1 = nat(11);
+        let v5303_x_2 = nat(0);
+        let v5303_x_3 = s("[anonymous]");
+        let v5304_x_3 = ctor(0, [v5303_x_3.clone(), v5303_x_2.clone(), v5303_x_1.clone()], 0).finish();
+        let v5304_x_4 = boxed(2);
+        let v5305_x_1 = ctor(3, [v5304_x_4.clone(), v5304_x_3.clone(), v5304_x_2.clone(), v5304_x_1.clone()], 0).finish();
+        let v5305_x_2 = c_l_list_lex_auto_1_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5305_x_2.clone()).push(v5305_x_1.clone()));
+        let v5301_x_1 = s("hygieneInfo");
+        let x_2 = f_l_lean_name_mkstr1(v5301_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_40 "List.lex._auto_1._closed_40" = {
+        let v5317_x_1 = c_l_list_lex_auto_1_closed_28();
+        let v5315_x_1 = s("·");
+        let v5316_x_1 = f_l_lean_mkatom(v5315_x_1.clone());
+        let v5316_x_2 = c_l_list_lex_auto_1_closed_5();
+        let v5317_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5316_x_2.clone()).push(v5316_x_1.clone()));
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5317_x_2.clone()).push(v5317_x_1.clone()));
+        let v5313_x_1 = s("cdot");
+        let v5313_x_2 = c_l_list_lex_auto_1_closed_14();
+        let v5313_x_3 = c_l_list_lex_auto_1_closed_1();
+        let v5313_x_4 = c_l_list_lex_auto_1_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v5313_x_4.clone(), v5313_x_3.clone(), v5313_x_2.clone(), v5313_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_list_lex_auto_1_closed_5 "List.lex._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+}

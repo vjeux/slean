@@ -2143,3 +2143,49 @@ pub fn add_attr_entry(
     let new_entries = lean_types::List::cons(e.fst().clone(), s.new_entries().clone());
     AttributeExtensionState::mk(new_entries, map)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        pap fn p_l_lean_instinhabitedattributeimpl_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedAttributeImpl_default___lam__0___boxed" / 6;
+        pap fn p_l_lean_instinhabitedattributeimpl_default_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instInhabitedAttributeImpl_default___lam__1___boxed" / 5;
+        pap fn p_l_lean_instinhabitedtagattribute_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__0___boxed" / 3;
+        pap fn p_l_lean_instinhabitedtagattribute_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__1___boxed" / 2;
+        pap fn p_l_lean_instinhabitedtagattribute_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__2___boxed" / 2;
+        pap fn p_l_lean_instinhabitedtagattribute_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedTagAttribute_default___lam__3___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedattributeimpl "Lean.instInhabitedAttributeImpl" = { c_l_lean_instinhabitedattributeimpl_default() } }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedattributeimpl_default "Lean.instInhabitedAttributeImpl.default" = {
+        let v735_x_1 = c_l_lean_instinhabitedattributeimplcore_default();
+        let v736_x_1 = obj(p_l_lean_instinhabitedattributeimpl_default_lam_1_boxed_1(v735_x_1.clone()));
+        let v736_x_2 = obj(p_l_lean_instinhabitedattributeimpl_default_lam_0_boxed_0());
+        let v736_x_3 = c_l_lean_instinhabitedattributeimplcore_default();
+        ctor(0, [v736_x_3.clone(), v736_x_2.clone(), v736_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instinhabitedattributeimplcore_default "Lean.instInhabitedAttributeImplCore.default" = {
+        let v741_x_1 = 0u8;
+        let v741_x_2 = s("");
+        let v741_x_3 = boxed(0);
+        let v739_x_1 = s("default");
+        let v739_x_2 = s("instInhabitedAttributeImplCore");
+        let v739_x_3 = s("Lean");
+        let v741_x_4 = f_l_lean_name_mkstr3(v739_x_3.clone(), v739_x_2.clone(), v739_x_1.clone());
+        ctor(0, [v741_x_4.clone(), v741_x_3.clone(), v741_x_2.clone()], 1).u8(0, v741_x_1).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedtagattribute "Lean.instInhabitedTagAttribute" = { c_l_lean_instinhabitedtagattribute_default() } }
+    lean_obj::lean_const! { pub c_l_lean_instinhabitedtagattribute_default "Lean.instInhabitedTagAttribute.default" = {
+        let v756_x_1 = obj(p_l_lean_instinhabitedtagattribute_default_lam_3_boxed_0());
+        let v756_x_2 = obj(p_l_lean_instinhabitedtagattribute_default_lam_2_boxed_0());
+        let v756_x_3 = obj(p_l_lean_instinhabitedtagattribute_default_lam_1_boxed_0());
+        let v756_x_4 = obj(p_l_lean_instinhabitedtagattribute_default_lam_0_boxed_0());
+        let v756_x_5 = boxed(0);
+        let v756_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        let v757_x_1 = ctor(0, [v756_x_6.clone(), v756_x_5.clone(), v756_x_4.clone(), v756_x_3.clone(), v756_x_2.clone(), v756_x_1.clone()], 0).finish();
+        let v757_x_2 = c_l_lean_instinhabitedattributeimpl_default();
+        ctor(0, [v757_x_2.clone(), v757_x_1.clone()], 0).finish()
+    } }
+}

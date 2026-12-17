@@ -214,3 +214,13 @@ pub mod exports {
         super::mk_string_lit_ne_proof(m, s1.as_str(), s2.as_str())
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_init_data_range_basic_0_std_legacy_range_forin_x27_loop_at_00lean_meta_mkstringlitneproof_spec_1_redarg_boxed_const_1 "_private.Init.Data.Range.Basic.0.Std.Legacy.Range.forIn'.loop._at_.Lean.Meta.mkStringLitNeProof.spec_1._redArg._boxed_const_1" = {
+        let x_1 = 65u32;
+        boxed(x_1 as usize)
+    } }
+}

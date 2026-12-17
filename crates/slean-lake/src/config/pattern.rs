@@ -347,3 +347,17 @@ pub fn pattern_star_red_arg() -> Obj {
 pub fn pattern_star() -> Obj {
     pattern_star_red_arg()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::ctor;
+    lean_obj::import! {
+        fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
+    }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpathpatdescr "Lake.instInhabitedPathPatDescr" = { c_l_lake_instinhabitedpathpatdescr_default() } }
+    lean_obj::lean_const! { pub c_l_lake_instinhabitedpathpatdescr_default "Lake.instInhabitedPathPatDescr.default" = {
+        let v248_x_1 = f_l_lake_instinhabitedpattern_default_1_redarg();
+        ctor(0, [v248_x_1.clone()], 0).finish()
+    } }
+}

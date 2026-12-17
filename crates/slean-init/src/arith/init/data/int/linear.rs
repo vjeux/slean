@@ -522,3 +522,10 @@ mod tests {
         assert_eq!(show(&r), (vec![], 0));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::nat;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.Internal.Linear.hugeFuel")] pub c_l_int_internal_linear_hugefuel "Int.Internal.Linear.hugeFuel" = { nat(100000000) } }
+}

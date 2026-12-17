@@ -2544,3 +2544,26 @@ fn get_local_hyps(m: &MetaM<'_>) -> Vec<Expr> {
         .map(|d| Expr::fvar(d.fvar_id().clone()))
         .collect()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig" = {
+        let v2062_x_1 = boxed(0);
+        let v2069_x_1 = s("OmegaConfig");
+        let v2069_x_2 = s("Omega");
+        let v2069_x_3 = s("Meta");
+        let v2069_x_4 = s("Lean");
+        let v2062_x_2 = f_l_lean_name_mkstr4(v2069_x_4.clone(), v2069_x_3.clone(), v2069_x_2.clone(), v2069_x_1.clone());
+        let v2063_x_1 = f_l_lean_expr_const_override(v2062_x_2.clone(), v2062_x_1.clone());
+        let v2064_x_1 = ctor(1, [v2063_x_1.clone()], 0).finish();
+        let v2064_x_2 = obj(p_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig_evalexpr_boxed_0());
+        ctor(0, [v2064_x_2.clone(), v2064_x_1.clone()], 0).finish()
+    } }
+}

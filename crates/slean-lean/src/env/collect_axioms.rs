@@ -423,3 +423,13 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     );
     crate::env::environment::olean_entries_uniform(entries.into_obj()).into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{nat, obj};
+    lean_obj::lean_const! { pub c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate "_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState" = {
+        let _x_1 = nat(0);
+        obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    } }
+}

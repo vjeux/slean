@@ -31,3 +31,21 @@ mod tests {
         assert!(!test_bit(&big, &nat(1).shiftl(&nat(80))));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_nat_land_boxed_0() -> lean_obj::closure::Closure = "l_Nat_land___boxed" / 2;
+        pap fn p_l_nat_lor_boxed_0() -> lean_obj::closure::Closure = "l_Nat_lor___boxed" / 2;
+        pap fn p_l_nat_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Nat_shiftLeft___boxed" / 2;
+        pap fn p_l_nat_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Nat_shiftRight___boxed" / 2;
+        pap fn p_l_nat_xor_boxed_0() -> lean_obj::closure::Closure = "l_Nat_xor___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instAndOp")] pub c_l_nat_instandop "Nat.instAndOp" = { obj(p_l_nat_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instOrOp")] pub c_l_nat_instorop "Nat.instOrOp" = { obj(p_l_nat_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftLeft")] pub c_l_nat_instshiftleft "Nat.instShiftLeft" = { obj(p_l_nat_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftRight")] pub c_l_nat_instshiftright "Nat.instShiftRight" = { obj(p_l_nat_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instXorOp")] pub c_l_nat_instxorop "Nat.instXorOp" = { obj(p_l_nat_xor_boxed_0()) } }
+}

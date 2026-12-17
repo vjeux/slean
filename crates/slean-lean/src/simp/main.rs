@@ -2895,3 +2895,20 @@ pub mod exports {
         Ok(super::fold_raw_nat_lit(m, e))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
+        pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
+        pap fn p_l_lean_meta_simp_withnewlemmas_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_withNewLemmas___boxed" / 11;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_simp_instmonadsimpsimpm "Lean.Meta.Simp.instMonadSimpSimpM" = {
+        let v1069_x_1 = obj(p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0());
+        let v1069_x_2 = obj(p_l_lean_meta_simp_dsimp_boxed_0());
+        let v1069_x_3 = obj(p_l_lean_meta_simp_withnewlemmas_boxed_0());
+        ctor(0, [v1069_x_3.clone(), v1069_x_2.clone(), v1069_x_1.clone()], 0).finish()
+    } }
+}

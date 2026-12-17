@@ -1610,3 +1610,23 @@ pub mod entries {
         command_quot,
     );
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lean_doc_escapeversoimagealt_closed_0_boxed_const_1 "Lean.Doc.escapeVersoImageAlt._closed_0._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_doc_escapeversolinkurl_closed_0_boxed_const_1 "Lean.Doc.escapeVersoLinkUrl._closed_0._boxed_const_1" = { let x_1 = 41u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_boldquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.boldQuot._boxed_const_1" = {
+        let x_1 = 42u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_emphquot_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.emphQuot._boxed_const_1" = {
+        let x_1 = 95u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_docstring_syntax_0_lean_doc_parser_inlinecode_lam_2_closed_3_boxed_const_1 "_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.inlineCode._lam_2._closed_3._boxed_const_1" = {
+        let x_1 = 96u32;
+        boxed(x_1 as usize)
+    } }
+}

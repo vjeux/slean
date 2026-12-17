@@ -515,3 +515,19 @@ pub fn entry_bv_ac_normalize_run(
     })?;
     Ok(lean_obj::Obj::boxed(changed as usize))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1___boxed" / 12;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass" = {
+        let v1150_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass_lam_1_boxed_0());
+        let v1149_x_1 = s("bv_ac_nf");
+        let v1150_x_2 = f_l_lean_name_mkstr1(v1149_x_1.clone());
+        ctor(0, [v1150_x_2.clone(), v1150_x_1.clone()], 0).finish()
+    } }
+}

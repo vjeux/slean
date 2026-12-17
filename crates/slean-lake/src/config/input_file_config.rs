@@ -136,3 +136,140 @@ pub mod input_config_lams {
         0
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: usize, a7: usize, a8: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold";
+        pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
+        pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+        pap fn p_l_id_instmonad_lam_3_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__3" / 4;
+        pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
+        pap fn p_l_lake_inputfileconfig_instconfiginfo_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_InputFileConfig_instConfigInfo___lam__0" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lake_inputdirconfig_fields "Lake.InputDirConfig._fields" = {
+        let v181_x_1 = 0u8;
+        let v181_x_2 = 1u8;
+        let v180_x_1 = s("filter");
+        let v181_x_3 = f_l_lean_name_mkstr1(v180_x_1.clone());
+        let v182_x_1 = ctor(0, [v181_x_3.clone(), v181_x_3.clone()], 2).u8(0, v181_x_2).u8(1, v181_x_1).finish();
+        let v182_x_2 = c_l_lake_inputfileconfig_fields_closed_8();
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v182_x_2.clone()).push(v182_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lake_inputdirconfig_instconfiginfo "Lake.InputDirConfig.instConfigInfo" = {
+        let x_1 = c_l_lake_inputdirconfig_fields();
+        let x_5 = boxed(1);
+        let x_6 = c_l_lake_inputdirconfig_instconfiginfo_closed_1();
+        match x_6 {
+        0 => {
+        let x_2 = x_5.clone();
+        let x_3 = nat(1);
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone()], 0).finish()
+        }
+        1 => {
+        let x_7 = c_l_lake_inputdirconfig_instconfiginfo_closed_3();
+        let x_2 = x_7.clone();
+        let x_3 = nat(1);
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone()], 0).finish()
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputdirconfig_instconfiginfo_closed_0 "Lake.InputDirConfig.instConfigInfo._closed_0" = {
+        let x_1 = c_l_lake_inputdirconfig_fields();
+        nat(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len() as u64)
+    } }
+    /// `Lake.InputDirConfig.instConfigInfo._closed_1`
+    pub(crate) fn c_l_lake_inputdirconfig_instconfiginfo_closed_1() -> u8 {
+        let x_1 = c_l_lake_inputdirconfig_instconfiginfo_closed_0();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)) as u8
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputdirconfig_instconfiginfo_closed_3 "Lake.InputDirConfig.instConfigInfo._closed_3" = {
+        let x_1 = boxed(1);
+        let v183_x_1 = c_l_lake_inputdirconfig_instconfiginfo_closed_0();
+        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v183_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_3 = 0usize;
+        let x_4 = c_l_lake_inputdirconfig_fields();
+        let x_5 = c_l_lake_inputfileconfig_instconfiginfo_closed_12();
+        let x_6 = c_l_lake_inputfileconfig_instconfiginfo_closed_10();
+        f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), x_6.clone(), x_5.clone(), x_4.clone(), x_3, x_2, x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lake_inputfileconfig_fields "Lake.InputFileConfig._fields" = { c_l_lake_inputfileconfig_fields_closed_8() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_fields_closed_8 "Lake.InputFileConfig._fields._closed_8" = {
+        let v191_x_1 = 0u8;
+        let v191_x_2 = 1u8;
+        let v190_x_1 = s("text");
+        let v191_x_3 = f_l_lean_name_mkstr1(v190_x_1.clone());
+        let x_1 = ctor(0, [v191_x_3.clone(), v191_x_3.clone()], 2).u8(0, v191_x_2).u8(1, v191_x_1).finish();
+        let v187_x_1 = 0u8;
+        let v187_x_2 = 1u8;
+        let v186_x_1 = s("path");
+        let v187_x_3 = f_l_lean_name_mkstr1(v186_x_1.clone());
+        let v188_x_1 = ctor(0, [v187_x_3.clone(), v187_x_3.clone()], 2).u8(0, v187_x_2).u8(1, v187_x_1).finish();
+        let _x_1 = nat(0);
+        let v188_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v188_x_2.clone()).push(v188_x_1.clone()));
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lake_inputfileconfig_instconfiginfo "Lake.InputFileConfig.instConfigInfo" = {
+        let x_1 = c_l_lake_inputfileconfig_fields();
+        let x_5 = boxed(1);
+        let x_6 = c_l_lake_inputfileconfig_instconfiginfo_closed_11();
+        match x_6 {
+        0 => {
+        let x_2 = x_5.clone();
+        let x_3 = nat(1);
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone()], 0).finish()
+        }
+        1 => {
+        let x_7 = c_l_lake_inputfileconfig_instconfiginfo_closed_14();
+        let x_2 = x_7.clone();
+        let x_3 = nat(1);
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone()], 0).finish()
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+        }
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_instconfiginfo_closed_0 "Lake.InputFileConfig.instConfigInfo._closed_0" = {
+        let x_1 = c_l_lake_inputfileconfig_fields();
+        nat(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len() as u64)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_instconfiginfo_closed_10 "Lake.InputFileConfig.instConfigInfo._closed_10" = {
+        let x_1 = obj(p_l_id_instmonad_lam_6_0());
+        let v201_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
+        let v201_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
+        let v201_x_3 = obj(p_l_id_instmonad_lam_3_0());
+        let v201_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
+        let v200_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
+        let v200_x_2 = obj(p_l_id_instmonad_lam_0_0());
+        let v201_x_5 = ctor(0, [v200_x_2.clone(), v200_x_1.clone()], 0).finish();
+        let x_2 = ctor(0, [v201_x_5.clone(), v201_x_4.clone(), v201_x_3.clone(), v201_x_2.clone(), v201_x_1.clone()], 0).finish();
+        ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    /// `Lake.InputFileConfig.instConfigInfo._closed_11`
+    pub(crate) fn c_l_lake_inputfileconfig_instconfiginfo_closed_11() -> u8 {
+        let x_1 = c_l_lake_inputfileconfig_instconfiginfo_closed_0();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)) as u8
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_instconfiginfo_closed_12 "Lake.InputFileConfig.instConfigInfo._closed_12" = { obj(p_l_lake_inputfileconfig_instconfiginfo_lam_0_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_inputfileconfig_instconfiginfo_closed_14 "Lake.InputFileConfig.instConfigInfo._closed_14" = {
+        let x_1 = boxed(1);
+        let v193_x_1 = c_l_lake_inputfileconfig_instconfiginfo_closed_0();
+        let x_2 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v193_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
+        let x_3 = 0usize;
+        let x_4 = c_l_lake_inputfileconfig_fields();
+        let x_5 = c_l_lake_inputfileconfig_instconfiginfo_closed_12();
+        let x_6 = c_l_lake_inputfileconfig_instconfiginfo_closed_10();
+        f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold(boxed(0), boxed(0), boxed(0), x_6.clone(), x_5.clone(), x_4.clone(), x_3, x_2, x_1.clone())
+    } }
+}

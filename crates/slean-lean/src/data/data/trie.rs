@@ -303,3 +303,81 @@ pub fn match_prefix(
         i += 1;
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { pub c_l_lean_data_trie_matchprefix_auto_1 "Lean.Data.Trie.matchPrefix._auto_1" = {
+        let v120_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let v119_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let v118_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let v117_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let v114_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
+        let v114_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let v115_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v114_x_2.clone()).push(v114_x_1.clone()));
+        let v113_x_1 = s("optConfig");
+        let v113_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let v113_x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let v113_x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        let v115_x_2 = f_l_lean_name_mkstr4(v113_x_4.clone(), v113_x_3.clone(), v113_x_2.clone(), v113_x_1.clone());
+        let v115_x_3 = boxed(2);
+        let v116_x_1 = ctor(1, [v115_x_3.clone(), v115_x_2.clone(), v115_x_1.clone()], 0).finish();
+        let v110_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_10();
+        let v111_x_1 = f_l_lean_mkatom(v110_x_1.clone());
+        let v111_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let v116_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v111_x_2.clone()).push(v111_x_1.clone()));
+        let v117_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v116_x_2.clone()).push(v116_x_1.clone()));
+        let v118_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v117_x_2.clone()).push(v117_x_1.clone()));
+        let v119_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v118_x_2.clone()).push(v118_x_1.clone()));
+        let v120_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v119_x_2.clone()).push(v119_x_1.clone()));
+        let v121_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v120_x_2.clone()).push(v120_x_1.clone()));
+        let v109_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_10();
+        let v109_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let v109_x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let v109_x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        let v121_x_2 = f_l_lean_name_mkstr4(v109_x_4.clone(), v109_x_3.clone(), v109_x_2.clone(), v109_x_1.clone());
+        let v121_x_3 = boxed(2);
+        let v122_x_1 = ctor(1, [v121_x_3.clone(), v121_x_2.clone(), v121_x_1.clone()], 0).finish();
+        let v122_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let v123_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v122_x_2.clone()).push(v122_x_1.clone()));
+        let v123_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_9();
+        let v123_x_3 = boxed(2);
+        let v124_x_1 = ctor(1, [v123_x_3.clone(), v123_x_2.clone(), v123_x_1.clone()], 0).finish();
+        let v124_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let v125_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v124_x_2.clone()).push(v124_x_1.clone()));
+        let v131_x_1 = s("tacticSeq1Indented");
+        let v131_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let v131_x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let v131_x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        let v125_x_2 = f_l_lean_name_mkstr4(v131_x_4.clone(), v131_x_3.clone(), v131_x_2.clone(), v131_x_1.clone());
+        let v125_x_3 = boxed(2);
+        let v126_x_1 = ctor(1, [v125_x_3.clone(), v125_x_2.clone(), v125_x_1.clone()], 0).finish();
+        let v126_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let v128_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v126_x_2.clone()).push(v126_x_1.clone()));
+        let v129_x_1 = s("tacticSeq");
+        let v129_x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_2();
+        let v129_x_3 = c_l_lean_data_trie_matchprefix_auto_1_closed_1();
+        let v129_x_4 = c_l_lean_data_trie_matchprefix_auto_1_closed_0();
+        let v128_x_2 = f_l_lean_name_mkstr4(v129_x_4.clone(), v129_x_3.clone(), v129_x_2.clone(), v129_x_1.clone());
+        let v128_x_3 = boxed(2);
+        ctor(1, [v128_x_3.clone(), v128_x_2.clone(), v128_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_0 "Lean.Data.Trie.matchPrefix._auto_1._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_1 "Lean.Data.Trie.matchPrefix._auto_1._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_10 "Lean.Data.Trie.matchPrefix._auto_1._closed_10" = { s("simp") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_16 "Lean.Data.Trie.matchPrefix._auto_1._closed_16" = {
+        let x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_5();
+        let x_2 = c_l_lean_data_trie_matchprefix_auto_1_closed_9();
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_2 "Lean.Data.Trie.matchPrefix._auto_1._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_5 "Lean.Data.Trie.matchPrefix._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_data_trie_matchprefix_auto_1_closed_9 "Lean.Data.Trie.matchPrefix._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+}

@@ -381,3 +381,11 @@ pub fn lift_logger_io(x: Obj) -> Result<Obj, Obj> {
 pub fn inst_monad_lift_logger_io() -> Obj {
     lift_logger_io_pap().into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lake_mainm_failure_redarg_boxed_const_1 "Lake.MainM.failure._redArg._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lake_mainm_trycatcherror_redarg_boxed_const_1 "Lake.MainM.tryCatchError._redArg._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+}

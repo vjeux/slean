@@ -69,3 +69,10 @@ mod tests {
         assert_eq!(*log.lock().expect("log"), vec![("base", 4)]);
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDvd")] pub c_l_nat_instdvd "Nat.instDvd" = { boxed(0) } }
+}

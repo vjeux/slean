@@ -3461,3 +3461,13 @@ pub fn emit_lhs_slot_export(
         ))),
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_ir_emitllvm_insttostringrefcountkind "Lean.IR.EmitLLVM.instToStringRefcountKind" = { obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0()) } }
+}

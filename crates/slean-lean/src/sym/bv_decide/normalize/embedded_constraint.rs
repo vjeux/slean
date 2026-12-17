@@ -189,3 +189,21 @@ pub fn entry_embedded_constraint_run(
             .map_err(Exception::from_obj)
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__0___boxed" / 12;
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__1___boxed" / 13;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass" = {
+        let v1152_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_0_boxed_0());
+        let v1155_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass_lam_1_boxed_1(v1152_x_1.clone()));
+        let v1154_x_1 = s("embeddedConstraintSubstitution");
+        let v1155_x_2 = f_l_lean_name_mkstr1(v1154_x_1.clone());
+        ctor(0, [v1155_x_2.clone(), v1155_x_1.clone()], 0).finish()
+    } }
+}

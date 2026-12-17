@@ -1127,3 +1127,23 @@ lean_obj::import! {
     pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
     pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toImpure___lam__0___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_toimpure "Lean.Compiler.LCNF.toImpure" = {
+        let v96_x_1 = obj(p_l_lean_compiler_lcnf_toimpure_lam_0_boxed_0());
+        let v95_x_1 = s("toImpure");
+        let v96_x_2 = f_l_lean_name_mkstr1(v95_x_1.clone());
+        let v96_x_3 = 1u8;
+        let v96_x_4 = 2u8;
+        let v96_x_5 = 1u8;
+        let v96_x_6 = nat(0);
+        ctor(0, [v96_x_6.clone(), v96_x_2.clone(), v96_x_1.clone()], 3).u8(0, v96_x_5).u8(1, v96_x_4).u8(2, v96_x_3).finish()
+    } }
+}

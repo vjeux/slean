@@ -84,3 +84,26 @@ pub fn inst_input_iterator_uint8_nat_lam_4(it: lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_input_iterator_uint8_nat_lam_5(it: &lean_obj::Obj) -> u8 {
     inst_input_iterator_uint8_nat_lam_2(it)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__0___boxed" / 1;
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_1_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__1" / 1;
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__2___boxed" / 1;
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__3___boxed" / 1;
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_4_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__4" / 2;
+        pap fn p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__5___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat")] pub c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat" = {
+        let v5573_x_1 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_5_boxed_0());
+        let v5573_x_2 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_4_0());
+        let v5573_x_3 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_3_boxed_0());
+        let v5573_x_4 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_2_boxed_0());
+        let v5573_x_5 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_1_0());
+        let v5573_x_6 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_0_boxed_0());
+        ctor(0, [v5573_x_6.clone(), v5573_x_5.clone(), v5573_x_4.clone(), v5573_x_3.clone(), v5573_x_2.clone(), v5573_x_1.clone()], 0).finish()
+    } }
+}

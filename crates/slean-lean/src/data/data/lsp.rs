@@ -1957,3 +1957,23 @@ pub fn inst_for_in_id_decls_lam_0(
     }
     acc
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, obj};
+    lean_obj::import! {
+        pap fn p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0___boxed" / 4;
+        pap fn p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0" / 1;
+        pap fn p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0() -> lean_obj::closure::Closure = "l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instemptycollectiondecls "Lean.Lsp.instEmptyCollectionDecls" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instemptycollectiondecls_aux_1 "Lean.Lsp.instEmptyCollectionDecls._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instemptycollectionmodulerefs "Lean.Lsp.instEmptyCollectionModuleRefs" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instemptycollectionmodulerefs_aux_1 "Lean.Lsp.instEmptyCollectionModuleRefs._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instforiniddeclsprodstringdeclinfo "Lean.Lsp.instForInIdDeclsProdStringDeclInfo" = { obj(p_l_lean_lsp_instforiniddeclsprodstringdeclinfo_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_instfromjsonshowmessageresponse "Lean.Lsp.instFromJsonShowMessageResponse" = {
+        obj(p_l_lean_option_fromjson_x3f_at_00lean_lsp_instfromjsonshowmessageresponse_spec_0_0())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_lsp_insttojsonshowmessageresponse "Lean.Lsp.instToJsonShowMessageResponse" = { obj(p_l_lean_option_tojson_at_00lean_lsp_insttojsonshowmessageresponse_spec_0_0()) } }
+}

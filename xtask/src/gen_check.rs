@@ -29,8 +29,7 @@ pub struct Generator {
 }
 
 /// The ABI generators' inputs: lean-abi-gen, abi-gen's driver, and the runtime's exports, over which the
-/// boxed forms of `@[extern]` declarations and the generated constants are built (ir_skeleton's
-/// `runtime_c_symbols`).
+/// boxed forms of `@[extern]` declarations are built (ir_skeleton's `runtime_c_symbols`).
 const ABI_INPUTS: &[&str] = &[
     "crates/lean-abi-gen/",
     "xtask/src/abi_gen.rs",
@@ -99,15 +98,6 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "/src/gen/derived/",
                 "/ports.txt",
             ]),
-        },
-        Generator {
-            // spec 016 FR46: each crate's closed constants and their ports.txt section, from the
-            // other entries, before the exports that port them.
-            name: "closed constants".into(),
-            args: strs(&["abi-gen", "--exports", "--constants"]),
-            inputs: with_ports(&["/ports.txt"]),
-            // Its module line in src/lib.rs is written once, as derived/mod.rs's is, not an output.
-            outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
         },
         Generator {
             name: "port exports".into(),
@@ -748,15 +738,10 @@ mod tests {
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
-        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17);
-        // its ports.txt reruns the closed constants (spec 016 FR46) before the exports.
+        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17).
         assert_eq!(
             names(&["crates/slean-lean/ports.txt"]),
-            vec!["safe views and glue", "closed constants", "port exports"]
-        );
-        assert_eq!(
-            names(&["crates/slean-lean/src/gen/constants.rs"]),
-            vec!["closed constants"]
+            vec!["safe views and glue", "port exports"]
         );
         // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
         assert_eq!(
@@ -806,7 +791,7 @@ mod tests {
                 &["crates/slean-lean/ports.txt"],
                 &["crates/slean-lean/ports.txt"]
             ),
-            vec!["safe views and glue", "closed constants", "port exports"]
+            vec!["safe views and glue", "port exports"]
         );
         assert!(
             both(
@@ -861,7 +846,7 @@ mod tests {
                 &["crates/slean-lean/ports.txt"],
                 &["crates/slean-lean/ports.txt"]
             ]),
-            vec!["safe views and glue", "closed constants", "port exports"]
+            vec!["safe views and glue", "port exports"]
         );
     }
 

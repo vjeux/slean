@@ -1782,3 +1782,251 @@ pub mod combinator_formatters {
         node_p(m, "element", o(body))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_html_syntax_contentwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_contentWith";
+        fn f_l_lean_html_syntax_elementwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_elementWith";
+        fn f_l_lean_html_syntax_interp(a0: u8) -> lean_obj::Obj = "l_Lean_Html_Syntax_interp";
+        fn f_l_lean_html_syntax_interpmany(a0: u8) -> lean_obj::Obj = "l_Lean_Html_Syntax_interpMany";
+        fn f_l_lean_html_syntax_rawsymbol(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_rawSymbol";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
+        fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
+        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
+        fn f_l_lean_parser_node(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_node";
+        fn f_l_lean_parser_nodeinfo(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_nodeInfo";
+        fn f_l_lean_parser_optional(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_optional";
+        fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
+        fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
+        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
+        fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+        fn f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany";
+        pap fn p_l_lean_html_syntax_tagname_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_tagName___lam__0___boxed" / 1;
+        pap fn p_l_lean_html_syntax_text_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_text___lam__2" / 3;
+        pap fn p_l_lean_parser_nodefn_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_nodeFn" / 4;
+        pap fn p_l_lean_parser_rawfn_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_rawFn___boxed" / 4;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___boxed" / 1;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameFirstChar___boxed" / 1;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_commentFn___boxed" / 2;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn" / 2;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed" / 1;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_2_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed" / 1;
+        pap fn p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___boxed" / 1;
+    }
+    lean_obj::global! {
+        pub static G_L_LEAN_PARSER_STRLIT: lean_obj::Obj = "l_Lean_Parser_strLit";
+    }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attr "Lean.Html.Syntax.attr" = {
+        let v655_x_1 = c_l_lean_html_syntax_attrval_closed_0();
+        let v654_x_1 = 1u8;
+        let v655_x_2 = f_l_lean_html_syntax_interpmany(v654_x_1);
+        let v656_x_1 = f_l_lean_parser_orelse(v655_x_2.clone(), v655_x_1.clone());
+        let v651_x_1 = c_l_lean_html_syntax_attrval();
+        let v661_x_1 = boxed(0);
+        let v661_x_2 = s("'='");
+        let v650_x_1 = ctor(1, [v661_x_2.clone(), v661_x_1.clone()], 0).finish();
+        let v650_x_2 = 1u8;
+        let v650_x_3 = s("=");
+        let v651_x_2 = f_l_lean_html_syntax_rawsymbol(v650_x_3.clone(), v650_x_2, v650_x_1.clone());
+        let v652_x_1 = f_l_lean_parser_andthen(v651_x_2.clone(), v651_x_1.clone());
+        let v653_x_1 = f_l_lean_parser_optional(v652_x_1.clone());
+        let v653_x_2 = c_l_lean_html_syntax_attrname();
+        let v656_x_2 = f_l_lean_parser_andthen(v653_x_2.clone(), v653_x_1.clone());
+        let v657_x_1 = f_l_lean_parser_orelse(v656_x_2.clone(), v656_x_1.clone());
+        let v657_x_2 = c_l_lean_html_syntax_attr_formatter_closed_1();
+        f_l_lean_parser_node(v657_x_2.clone(), v657_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_attr_formatter_closed_1 "Lean.Html.Syntax.attr.formatter._closed_1" = {
+        let x_1 = s("attr");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrkind "Lean.Html.Syntax.attrKind" = { c_l_lean_html_syntax_attr_formatter_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrname "Lean.Html.Syntax.attrName" = {
+        let v665_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0());
+        let v665_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0());
+        let v665_x_3 = s("attribute name");
+        let v665_x_4 = c_l_lean_html_syntax_attrname_formatter_closed_1();
+        f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(v665_x_4.clone(), v665_x_3.clone(), v665_x_2.clone(), v665_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_attrname_formatter_closed_1 "Lean.Html.Syntax.attrName.formatter._closed_1" = {
+        let x_1 = s("attrName");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrnamekind "Lean.Html.Syntax.attrNameKind" = { c_l_lean_html_syntax_attrname_formatter_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrval "Lean.Html.Syntax.attrVal" = {
+        let v667_x_1 = c_l_lean_html_syntax_attrval_closed_0();
+        let v667_x_2 = G_L_LEAN_PARSER_STRLIT.get().clone();
+        let v668_x_1 = f_l_lean_parser_orelse(v667_x_2.clone(), v667_x_1.clone());
+        let v668_x_2 = c_l_lean_html_syntax_attrval_formatter_closed_1();
+        f_l_lean_parser_node(v668_x_2.clone(), v668_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_attrval_closed_0 "Lean.Html.Syntax.attrVal._closed_0" = { let x_1 = 1u8; f_l_lean_html_syntax_interp(x_1) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_attrval_formatter_closed_1 "Lean.Html.Syntax.attrVal.formatter._closed_1" = {
+        let x_1 = s("attrVal");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrvalkind "Lean.Html.Syntax.attrValKind" = { c_l_lean_html_syntax_attrval_formatter_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_comment "Lean.Html.Syntax.comment" = {
+        let v672_x_1 = 0u8;
+        let v672_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0());
+        let v672_x_3 = boxed(v672_x_1 as usize);
+        let v673_x_1 = obj(p_l_lean_parser_rawfn_boxed_2(v672_x_2.clone(), v672_x_3.clone()));
+        let v673_x_2 = c_l_lean_html_syntax_comment_closed_1();
+        let v674_x_1 = obj(p_l_lean_parser_nodefn_2(v673_x_2.clone(), v673_x_1.clone()));
+        let v671_x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
+        let v671_x_2 = c_l_lean_html_syntax_comment_closed_1();
+        let v674_x_2 = f_l_lean_parser_nodeinfo(v671_x_2.clone(), v671_x_1.clone());
+        ctor(0, [v674_x_2.clone(), v674_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_comment_closed_1 "Lean.Html.Syntax.comment._closed_1" = {
+        let x_1 = s("comment");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_commentkind "Lean.Html.Syntax.commentKind" = { c_l_lean_html_syntax_comment_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_content "Lean.Html.Syntax.content" = {
+        let v676_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0());
+        f_l_lean_html_syntax_contentwith(v676_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_contentkind "Lean.Html.Syntax.contentKind" = {
+        let v678_x_1 = s("content");
+        let v678_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let v678_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let v678_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(v678_x_4.clone(), v678_x_3.clone(), v678_x_2.clone(), v678_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_element "Lean.Html.Syntax.element" = { let v679_x_1 = c_l_lean_html_syntax_content(); f_l_lean_html_syntax_elementwith(v679_x_1.clone()) } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_elementkind "Lean.Html.Syntax.elementKind" = {
+        let v681_x_1 = s("element");
+        let v681_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let v681_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let v681_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(v681_x_4.clone(), v681_x_3.clone(), v681_x_2.clone(), v681_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_html_x25 "Lean.Html.Syntax.«html%»" = {
+        let v691_x_1 = s("}");
+        let v692_x_1 = f_l_lean_parser_symbol(v691_x_1.clone());
+        let v692_x_2 = c_l_lean_html_syntax_content();
+        let v693_x_1 = f_l_lean_parser_andthen(v692_x_2.clone(), v692_x_1.clone());
+        let v689_x_1 = boxed(0);
+        let v689_x_2 = s("'{'");
+        let v690_x_1 = ctor(1, [v689_x_2.clone(), v689_x_1.clone()], 0).finish();
+        let v690_x_2 = 0u8;
+        let v690_x_3 = s("{");
+        let v693_x_2 = f_l_lean_html_syntax_rawsymbol(v690_x_3.clone(), v690_x_2, v690_x_1.clone());
+        let v682_x_1 = f_l_lean_parser_andthen(v693_x_2.clone(), v693_x_1.clone());
+        let v687_x_1 = c_l_lean_html_syntax_html_x25_closed_0();
+        let v682_x_2 = f_l_lean_parser_symbol(v687_x_1.clone());
+        let v683_x_1 = f_l_lean_parser_andthen(v682_x_2.clone(), v682_x_1.clone());
+        let v683_x_2 = nat(1024);
+        let v683_x_3 = c_l_lean_html_syntax_html_x25_closed_1();
+        let v684_x_1 = f_l_lean_parser_leadingnode(v683_x_3.clone(), v683_x_2.clone(), v683_x_1.clone());
+        let v686_x_1 = 0u8;
+        let v686_x_2 = 1u8;
+        let v686_x_3 = c_l_lean_html_syntax_html_x25_closed_1();
+        let v686_x_4 = c_l_lean_html_syntax_html_x25_closed_0();
+        let v684_x_2 = f_l_lean_parser_mkantiquot(v686_x_4.clone(), v686_x_3.clone(), v686_x_2, v686_x_1);
+        let v685_x_1 = f_l_lean_parser_withantiquot(v684_x_2.clone(), v684_x_1.clone());
+        let v685_x_2 = c_l_lean_html_syntax_html_x25_closed_1();
+        f_l_lean_parser_withcache(v685_x_2.clone(), v685_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_html_x25_closed_0 "Lean.Html.Syntax.«html%»._closed_0" = { s("html%") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_html_x25_closed_1 "Lean.Html.Syntax.«html%»._closed_1" = {
+        let x_1 = c_l_lean_html_syntax_html_x25_closed_0();
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_0 "Lean.Html.Syntax.interp.formatter._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_1 "Lean.Html.Syntax.interp.formatter._closed_1" = { s("Html") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_2 "Lean.Html.Syntax.interp.formatter._closed_2" = { s("Syntax") } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_tagname "Lean.Html.Syntax.tagName" = {
+        let v699_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0());
+        let v699_x_2 = obj(p_l_lean_html_syntax_tagname_lam_0_boxed_0());
+        let v699_x_3 = s("tag name");
+        let v699_x_4 = c_l_lean_html_syntax_tagname_formatter_closed_1();
+        f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(v699_x_4.clone(), v699_x_3.clone(), v699_x_2.clone(), v699_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_tagname_formatter_closed_1 "Lean.Html.Syntax.tagName.formatter._closed_1" = {
+        let x_1 = s("tagName");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_tagnamekind "Lean.Html.Syntax.tagNameKind" = { c_l_lean_html_syntax_tagname_formatter_closed_1() } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_text "Lean.Html.Syntax.text" = {
+        let v702_x_1 = c_l_lean_html_syntax_text_closed_1();
+        let v704_x_1 = obj(p_l_lean_html_syntax_text_lam_2_1(v702_x_1.clone()));
+        let v703_x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
+        let v703_x_2 = c_l_lean_html_syntax_text_closed_1();
+        let v704_x_2 = f_l_lean_parser_nodeinfo(v703_x_2.clone(), v703_x_1.clone());
+        ctor(0, [v704_x_2.clone(), v704_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_text_closed_1 "Lean.Html.Syntax.text._closed_1" = {
+        let x_1 = s("text");
+        let x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
+        let x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
+        let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_html_syntax_textkind "Lean.Html.Syntax.textKind" = { c_l_lean_html_syntax_text_closed_1() } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" = {
+        let x_1 = 61u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" = {
+        let x_1 = 39u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" = {
+        let x_1 = 34u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" = {
+        let x_1 = 32u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_2" = {
+        let x_1 = boxed(1);
+        let x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_2_boxed_0());
+        let x_3 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0());
+        ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" = {
+        let x_1 = 62u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" = {
+        let x_1 = 47u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" = {
+        let x_1 = 60u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" = {
+        let x_1 = 125u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" = {
+        let x_1 = 123u32;
+        boxed(x_1 as usize)
+    } }
+}

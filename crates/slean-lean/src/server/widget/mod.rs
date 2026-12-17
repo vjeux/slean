@@ -1,5 +1,6 @@
 //! `Lean.Widget.*` (`src/Lean/Widget`).
 
+pub mod basic;
 pub mod commands;
 pub mod diff;
 pub mod interactive_code;

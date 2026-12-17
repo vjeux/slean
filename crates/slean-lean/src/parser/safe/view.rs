@@ -1260,3 +1260,12 @@ pub mod getters {
         })
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_5_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1" = { let x_1 = 43u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_6_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1" = { let x_1 = 45u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_7_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
+}

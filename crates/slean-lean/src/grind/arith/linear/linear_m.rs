@@ -669,3 +669,79 @@ pub fn entry_with_ring_m(m: &mut LinearM<'_>, x: Obj) -> Res<Obj> {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
+        fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+        pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+        pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+        pap fn p_l_lean_meta_grind_arith_commring_ringm_getcommringstate_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRingState___boxed" / 12;
+        pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__0___boxed" / 13;
+        pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__2___boxed" / 13;
+        pap fn p_l_lean_meta_grind_arith_linear_withringm_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_withRingM___boxed" / 14;
+        pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+        pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+        pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+        pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+        pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM" = {
+        let v942_x_1 = f_l_instmonadeio_redarg();
+        let x_1 = f_l_statereft_x27_instmonad_redarg(v942_x_1.clone());
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0());
+        let x_8 = obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0());
+        let x_9 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_6.clone()));
+        let x_13 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_5.clone()));
+        let x_14 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_4.clone()));
+        let x_15 = ctor(0, [x_11.clone(), x_7.clone(), x_14.clone(), x_13.clone(), x_12.clone()], 0).finish();
+        let x_16 = ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = boxed(0);
+        let x_27 = obj(p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_0_boxed_0());
+        let x_28 = obj(p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_2_boxed_0());
+        let x_29 = obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0());
+        let x_30 = obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0());
+        let x_31 = obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_32 = obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_33 = ctor(0, [x_31.clone(), x_32.clone()], 0).finish();
+        let x_34 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(x_24.clone()));
+        let x_35 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(x_23.clone()));
+        let x_36 = obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(x_22.clone()));
+        let x_50 = ctor(0, [x_33.clone(), x_29.clone(), x_36.clone(), x_35.clone(), x_34.clone()], 0).finish();
+        let x_37 = x_50.clone();
+        let x_49 = ctor(0, [x_37.clone(), x_30.clone()], 0).finish();
+        let x_38 = x_49.clone();
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = f_l_statereft_x27_instmonad_redarg(x_40.clone());
+        let x_42 = f_l_readert_instmonad_redarg(x_41.clone());
+        let x_43 = f_l_readert_instmonad_redarg(x_42.clone());
+        let x_44 = f_l_statereft_x27_instmonad_redarg(x_43.clone());
+        let x_45 = obj(p_l_lean_meta_grind_arith_commring_ringm_getcommringstate_boxed_0());
+        let x_46 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_44.clone(), boxed(0), boxed(0), x_45.clone(), x_27.clone()));
+        let x_47 = obj(p_l_lean_meta_grind_arith_linear_withringm_boxed_2(boxed(0), x_46.clone()));
+        ctor(0, [x_47.clone(), x_28.clone()], 0).finish()
+    } }
+}

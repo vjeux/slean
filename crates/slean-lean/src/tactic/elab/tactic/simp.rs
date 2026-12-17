@@ -1737,7 +1737,7 @@ fn push_unused_simp_args_info(
     // v4.37's constants module does not close over this instance (spec 036 FR4): its name, as
     // before v4.36.
     let type_name =
-        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
+        Name::from_obj(crate::tactic::elab::tactic::simp::lean_consts::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
     let value = lean_types::Prod::new(type_name, mask).into_obj();
     let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));
     crate::elab::info_tree::main::push_info_leaf(m, info);
@@ -2625,4 +2625,87 @@ fn with_tracking_zeta_delta_set<T>(
         meta(t).state().update(|st| st.with_cache(c));
     }
     r
+}
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0 "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.ConfigEval.evalTermOrExprWithElab._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_3.spec_6._closed_0" = {
+        s("Lean")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_1 "Lean.Elab.ConfigEval.evalExprWithElab._at_.Lean.Elab.ConfigEval.evalTermOrExprWithElab._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_3.spec_6._closed_1" = {
+        s("Meta")
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9 "Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9" = {
+        let v508_x_1 = s("UnusedSimpArgsInfo");
+        let v508_x_2 = s("Tactic");
+        let v508_x_3 = s("Elab");
+        let v508_x_4 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0();
+        f_l_lean_name_mkstr4(v508_x_4.clone(), v508_x_3.clone(), v508_x_2.clone(), v508_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo "Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo" = {
+        c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_simponlybuiltins "Lean.Elab.Tactic.simpOnlyBuiltins" = {
+        let v549_x_1 = boxed(0);
+        let v548_x_1 = s("iff_self");
+        let v549_x_2 = f_l_lean_name_mkstr1(v548_x_1.clone());
+        let v550_x_1 = ctor(1, [v549_x_2.clone(), v549_x_1.clone()], 0).finish();
+        let v546_x_1 = s("eq_self");
+        let v550_x_2 = f_l_lean_name_mkstr1(v546_x_1.clone());
+        ctor(1, [v550_x_2.clone(), v550_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_simponlypos "Lean.Elab.Tactic.simpOnlyPos" = { nat(3) } }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_simpparamspos "Lean.Elab.Tactic.simpParamsPos" = { nat(4) } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem._lam_0._closed_0" = {
+        s("Simp")
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem._lam_0._closed_11" = {
+        s("Config")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig" = {
+        let v2087_x_1 = boxed(0);
+        let v2090_x_1 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11();
+        let v2090_x_2 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0();
+        let v2090_x_3 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_1();
+        let v2090_x_4 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0();
+        let v2087_x_2 = f_l_lean_name_mkstr4(v2090_x_4.clone(), v2090_x_3.clone(), v2090_x_2.clone(), v2090_x_1.clone());
+        let v2088_x_1 = f_l_lean_expr_const_override(v2087_x_2.clone(), v2087_x_1.clone());
+        let v2089_x_1 = ctor(1, [v2088_x_1.clone()], 0).finish();
+        let v2089_x_2 = obj(p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0());
+        ctor(0, [v2089_x_2.clone(), v2089_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1 "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1" = {
+        let v2081_x_1 = boxed(0);
+        let v2085_x_1 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_11();
+        let v2085_x_2 = s("DSimp");
+        let v2085_x_3 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_1();
+        let v2085_x_4 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0();
+        let v2081_x_2 = f_l_lean_name_mkstr4(v2085_x_4.clone(), v2085_x_3.clone(), v2085_x_2.clone(), v2085_x_1.clone());
+        let v2082_x_1 = f_l_lean_expr_const_override(v2081_x_2.clone(), v2081_x_1.clone());
+        let v2083_x_1 = ctor(1, [v2082_x_1.clone()], 0).finish();
+        let v2083_x_2 = obj(p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1_evalexpr_boxed_0());
+        ctor(0, [v2083_x_2.clone(), v2083_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx" = {
+        let v2092_x_1 = boxed(0);
+        let v2096_x_1 = s("ConfigCtx");
+        let v2096_x_2 = c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_lam_0_closed_0();
+        let v2096_x_3 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_1();
+        let v2096_x_4 = c_l_lean_elab_configeval_evalexprwithelab_at_00lean_elab_configeval_evaltermorexprwithelab_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_3_spec_6_closed_0();
+        let v2092_x_2 = f_l_lean_name_mkstr4(v2096_x_4.clone(), v2096_x_3.clone(), v2096_x_2.clone(), v2096_x_1.clone());
+        let v2093_x_1 = f_l_lean_expr_const_override(v2092_x_2.clone(), v2092_x_1.clone());
+        let v2094_x_1 = ctor(1, [v2093_x_1.clone()], 0).finish();
+        let v2094_x_2 = obj(p_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx_evalexpr_boxed_0());
+        ctor(0, [v2094_x_2.clone(), v2094_x_1.clone()], 0).finish()
+    } }
 }

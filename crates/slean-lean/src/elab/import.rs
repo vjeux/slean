@@ -1758,3 +1758,37 @@ mod frozen_import_tests {
         assert!(frozen_get(k).is_none());
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_1 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_1" = {
+        let x_1 = 33u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_2 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_2" = {
+        let x_1 = 42u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_3 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_3" = {
+        let x_1 = 63u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_4 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_4" = {
+        let x_1 = 124u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_5 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_5" = {
+        let x_1 = 34u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_6 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_6" = {
+        let x_1 = 62u32;
+        boxed(x_1 as usize)
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_import_0_lean_elab_osforbiddenchars_closed_0_boxed_const_7 "_private.Lean.Elab.Import.0.Lean.Elab.osForbiddenChars._closed_0._boxed_const_7" = {
+        let x_1 = 60u32;
+        boxed(x_1 as usize)
+    } }
+}

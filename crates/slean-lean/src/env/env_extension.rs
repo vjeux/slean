@@ -979,3 +979,25 @@ pub fn tde_inhabited_lam_3(_s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::nil().into_obj()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj};
+    lean_obj::import! {
+        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__0___boxed" / 3;
+        pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__1___boxed" / 2;
+        pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__2___boxed" / 2;
+        pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed" / 1;
+    }
+    lean_obj::lean_const! { pub c_l_lean_tagdeclarationextension_instinhabited_aux_1 "Lean.TagDeclarationExtension.instInhabited._aux_1" = {
+        let v1738_x_1 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0());
+        let v1738_x_2 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0());
+        let v1738_x_3 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_1_boxed_0());
+        let v1738_x_4 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_0_boxed_0());
+        let v1738_x_5 = boxed(0);
+        let v1738_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        ctor(0, [v1738_x_6.clone(), v1738_x_5.clone(), v1738_x_4.clone(), v1738_x_3.clone(), v1738_x_2.clone(), v1738_x_1.clone()], 0).finish()
+    } }
+}

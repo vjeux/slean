@@ -71,3 +71,34 @@ pub fn int_inst_min_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_int_cast_int_lam(n: &lean_obj::Obj) -> lean_obj::Obj {
     n.clone()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, nat, obj};
+    lean_obj::import! {
+        fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
+        pap fn p_l_instintcastint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instIntCastInt___lam__0___boxed" / 1;
+        pap fn p_l_int_add_boxed_0() -> lean_obj::closure::Closure = "l_Int_add___boxed" / 2;
+        pap fn p_l_int_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int_instMax___lam__0___boxed" / 2;
+        pap fn p_l_int_instmin_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Int_instMin___lam__0___boxed" / 2;
+        pap fn p_l_int_mul_boxed_0() -> lean_obj::closure::Closure = "l_Int_mul___boxed" / 2;
+        pap fn p_l_int_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int_neg___boxed" / 1;
+        pap fn p_l_int_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_Int_ofNat___boxed" / 1;
+        pap fn p_l_int_pow_boxed_0() -> lean_obj::closure::Closure = "l_Int_pow___boxed" / 2;
+        pap fn p_l_int_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int_sub___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instIntCastInt")] pub c_l_instintcastint "instIntCastInt" = { obj(p_l_instintcastint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNatCastInt")] pub c_l_instnatcastint "instNatCastInt" = { obj(p_l_int_ofnat_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instAdd")] pub c_l_int_instadd "Int.instAdd" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDvd")] pub c_l_int_instdvd "Int.instDvd" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instInhabited")] pub c_l_int_instinhabited "Int.instInhabited" = { let v629_x_1 = nat(0); f_lean_nat_to_int(v629_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instLEInt")] pub c_l_int_instleint "Int.instLEInt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instLTInt")] pub c_l_int_instltint "Int.instLTInt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMax")] pub c_l_int_instmax "Int.instMax" = { obj(p_l_int_instmax_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMin")] pub c_l_int_instmin "Int.instMin" = { obj(p_l_int_instmin_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMul")] pub c_l_int_instmul "Int.instMul" = { obj(p_l_int_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instNatPow")] pub c_l_int_instnatpow "Int.instNatPow" = { obj(p_l_int_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instNegInt")] pub c_l_int_instnegint "Int.instNegInt" = { obj(p_l_int_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instSub")] pub c_l_int_instsub "Int.instSub" = { obj(p_l_int_sub_boxed_0()) } }
+}

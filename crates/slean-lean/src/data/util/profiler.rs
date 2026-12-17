@@ -597,3 +597,58 @@ pub fn collide_samples_boxed_const_1() -> lean_obj::Obj {
 pub fn export_qsort_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+    }
+    lean_obj::lean_const! { pub c_l_lean_firefox_categories "Lean.Firefox.categories" = {
+        let v643_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v643_x_2 = s("green");
+        let v641_x_1 = s("Kernel");
+        let v643_x_3 = f_l_lean_name_mkstr1(v641_x_1.clone());
+        let v644_x_1 = ctor(0, [v643_x_3.clone(), v643_x_2.clone(), v643_x_1.clone()], 0).finish();
+        let v639_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v639_x_2 = s("yellow");
+        let v637_x_1 = s("Meta");
+        let v639_x_3 = f_l_lean_name_mkstr1(v637_x_1.clone());
+        let v644_x_2 = ctor(0, [v639_x_3.clone(), v639_x_2.clone(), v639_x_1.clone()], 0).finish();
+        let v635_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v635_x_2 = s("red");
+        let v633_x_1 = c_l_lean_firefox_categories_closed_5();
+        let v635_x_3 = f_l_lean_name_mkstr1(v633_x_1.clone());
+        let v644_x_3 = ctor(0, [v635_x_3.clone(), v635_x_2.clone(), v635_x_1.clone()], 0).finish();
+        let v632_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v632_x_2 = s("brown");
+        let v630_x_1 = s("block");
+        let v630_x_2 = c_l_lean_firefox_categories_closed_5();
+        let v632_x_3 = f_l_lean_name_mkstr2(v630_x_2.clone(), v630_x_1.clone());
+        let v644_x_4 = ctor(0, [v632_x_3.clone(), v632_x_2.clone(), v632_x_1.clone()], 0).finish();
+        let v648_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v648_x_2 = c_l_lean_firefox_categories_closed_2();
+        let v647_x_1 = s("async");
+        let v647_x_2 = c_l_lean_firefox_categories_closed_5();
+        let v648_x_3 = f_l_lean_name_mkstr2(v647_x_2.clone(), v647_x_1.clone());
+        let v644_x_5 = ctor(0, [v648_x_3.clone(), v648_x_2.clone(), v648_x_1.clone()], 0).finish();
+        let v645_x_1 = c_l_lean_firefox_categories_closed_3();
+        let v645_x_2 = c_l_lean_firefox_categories_closed_2();
+        let v629_x_1 = s("Other");
+        let v645_x_3 = f_l_lean_name_mkstr1(v629_x_1.clone());
+        let v644_x_6 = ctor(0, [v645_x_3.clone(), v645_x_2.clone(), v645_x_1.clone()], 0).finish();
+        let _x_7 = nat(6);
+        let v644_x_8 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v644_x_9 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_8.clone()).push(v644_x_6.clone()));
+        let v644_x_10 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_9.clone()).push(v644_x_5.clone()));
+        let v644_x_11 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_10.clone()).push(v644_x_4.clone()));
+        let v644_x_12 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_11.clone()).push(v644_x_3.clone()));
+        let v644_x_13 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_12.clone()).push(v644_x_2.clone()));
+        obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v644_x_13.clone()).push(v644_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_firefox_categories_closed_2 "Lean.Firefox.categories._closed_2" = { s("gray") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_firefox_categories_closed_3 "Lean.Firefox.categories._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_firefox_categories_closed_5 "Lean.Firefox.categories._closed_5" = { s("Elab") } }
+}

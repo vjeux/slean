@@ -798,3 +798,30 @@ pub mod exports {
         Ok(LOption::from_option(super::reduce_proj_beta_q(m, &e)?))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
+        pap fn p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM___lam__0___boxed" / 9;
+        pap fn p_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm "Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM" = { obj(p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig" = {
+        let v1960_x_1 = boxed(0);
+        let v1964_x_1 = s("Config");
+        let v1964_x_2 = s("VCGen");
+        let v1964_x_3 = s("Do");
+        let v1964_x_4 = s("Tactic");
+        let v1964_x_5 = s("Elab");
+        let v1964_x_6 = s("Lean");
+        let v1960_x_2 = f_l_lean_name_mkstr6(v1964_x_6.clone(), v1964_x_5.clone(), v1964_x_4.clone(), v1964_x_3.clone(), v1964_x_2.clone(), v1964_x_1.clone());
+        let v1961_x_1 = f_l_lean_expr_const_override(v1960_x_2.clone(), v1960_x_1.clone());
+        let v1962_x_1 = ctor(1, [v1961_x_1.clone()], 0).finish();
+        let v1962_x_2 = obj(p_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig_evalexpr_boxed_0());
+        ctor(0, [v1962_x_2.clone(), v1962_x_1.clone()], 0).finish()
+    } }
+}

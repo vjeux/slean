@@ -25,3 +25,50 @@ pub fn inst_beq_prod_lam(beq_a: Obj, beq_b: Obj, p: Obj, q: Obj) -> u8 {
         && beq_with(&beq_b, p.snd().clone(), q.snd().clone());
     eq as u8
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    }
+    /// `instDecidableFalse`
+    #[lean_obj::lean_export("instDecidableFalse")]
+    pub fn c_l_instdecidablefalse() -> u8 {
+        0u8
+    }
+    /// `instDecidableTrue`
+    #[lean_obj::lean_export("instDecidableTrue")]
+    pub fn c_l_instdecidabletrue() -> u8 {
+        1u8
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedProp")] pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedPUnit")] pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedTrue")] pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instTransIff")] pub c_l_insttransiff "instTransIff" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.dedicated")] pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.default")] pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.max")] pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("term∅")] pub c_l_term_u2205 "«term∅»" = {
+        let v8118_x_1 = s("∅");
+        let v8119_x_1 = ctor(5, [v8118_x_1.clone()], 0).finish();
+        let v8119_x_2 = nat(1024);
+        let v8116_x_1 = s("term∅");
+        let v8119_x_3 = f_l_lean_name_mkstr1(v8116_x_1.clone());
+        ctor(3, [v8119_x_3.clone(), v8119_x_2.clone(), v8119_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("term{}")] pub c_l_term_x7b_x7d "«term{}»" = {
+        let v8147_x_1 = s("}");
+        let v8148_x_1 = ctor(5, [v8147_x_1.clone()], 0).finish();
+        let v8145_x_1 = s("{");
+        let v8148_x_2 = ctor(5, [v8145_x_1.clone()], 0).finish();
+        let v8139_x_1 = s("andthen");
+        let v8148_x_3 = f_l_lean_name_mkstr1(v8139_x_1.clone());
+        let v8149_x_1 = ctor(2, [v8148_x_3.clone(), v8148_x_2.clone(), v8148_x_1.clone()], 0).finish();
+        let v8149_x_2 = nat(1024);
+        let v8143_x_1 = s("term{}");
+        let v8149_x_3 = f_l_lean_name_mkstr1(v8143_x_1.clone());
+        ctor(3, [v8149_x_3.clone(), v8149_x_2.clone(), v8149_x_1.clone()], 0).finish()
+    } }
+}

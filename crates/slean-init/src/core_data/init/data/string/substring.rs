@@ -266,3 +266,13 @@ pub fn substring_beq(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
 pub fn substring_beq_impl(ss1: SubstringRaw, ss2: SubstringRaw) -> bool {
     substring_beq(ss1, ss2)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::obj;
+    lean_obj::import! {
+        pap fn p_l_substring_raw_beq_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_beq___boxed" / 2;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Substring.Raw.hasBeq")] pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
+}

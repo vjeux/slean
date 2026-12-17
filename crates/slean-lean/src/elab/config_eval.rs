@@ -14,4 +14,5 @@ pub mod derive_helpers;
 pub mod engine;
 pub mod extra;
 pub mod instances;
+pub mod meta_instances;
 pub mod util;

@@ -34,3 +34,10 @@ pub fn result_bang(promise: &Promise<Obj>) -> lean_types::Task<Obj> {
         false,
     ))
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.System.Promise.0.IO.PromisePointed")] pub c_l_private_init_system_promise_0_io_promisepointed "_private.Init.System.Promise.0.IO.PromisePointed" = { boxed(0) } }
+}

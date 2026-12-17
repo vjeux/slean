@@ -959,3 +959,23 @@ pub fn detect_simple_ground_lam_0(
     }
     Ok(decls)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed" / 7;
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_detectsimpleground "Lean.Compiler.LCNF.detectSimpleGround" = {
+        let v26_x_1 = nat(0);
+        let v29_x_1 = obj(p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(v26_x_1.clone()));
+        let v28_x_1 = s("detectSimpleGround");
+        let v29_x_2 = f_l_lean_name_mkstr1(v28_x_1.clone());
+        let v29_x_3 = 0u8;
+        let v29_x_4 = 2u8;
+        let v29_x_5 = nat(0);
+        ctor(0, [v29_x_5.clone(), v29_x_2.clone(), v29_x_1.clone()], 3).u8(0, v29_x_4).u8(1, v29_x_4).u8(2, v29_x_3).finish()
+    } }
+}

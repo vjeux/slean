@@ -2056,7 +2056,7 @@ mod tests {
     }
 
     /// spec 004 FR6, spec 036 FR5: the versions check runs every abi-gen generator gen-check
-    /// knows for the version, closed constants included (positive control: grammar-gen, which is
+    /// knows for the version, the port exports included (positive control: grammar-gen, which is
     /// no abi-gen generator, is left out).
     #[test]
     fn every_abi_generator_runs_for_another_version() {
@@ -2069,7 +2069,7 @@ mod tests {
                     && s[s.len() - 2..] == ["--lean-version", "4.35.0"]
             })
         };
-        assert!(has(&["abi-gen", "--exports", "--constants"]), "{steps:?}");
+        assert!(has(&["abi-gen", "--exports", "--force"]), "{steps:?}");
         assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
         assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
         assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");

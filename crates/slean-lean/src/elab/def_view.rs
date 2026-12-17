@@ -672,3 +672,71 @@ pub fn body_processed_snapshot_lam_1(
     let children = map_children(&inst, &g, c.field(3).clone(), ctx);
     snapshot_tree(element, children)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
+        pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
+        pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+        pap fn p_l_id_instmonad_lam_3_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__3" / 4;
+        pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
+        pap fn p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeBodyProcessedSnapshot___lam__1___boxed" / 4;
+        pap fn p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot___lam__1___boxed" / 4;
+        pap fn p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot___lam__2___boxed" / 6;
+        pap fn p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
+        pap fn p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
+        pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
+    }
+    lean_obj::lean_const! { pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
+        let v344_x_1 = s("DefsParsedSnapshot");
+        let v344_x_2 = s("Elab");
+        let v344_x_3 = s("Lean");
+        f_l_lean_name_mkstr3(v344_x_3.clone(), v344_x_2.clone(), v344_x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10 "Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._closed_10" = {
+        let v360_x_1 = obj(p_l_id_instmonad_lam_6_0());
+        let v359_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
+        let v359_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
+        let v359_x_3 = obj(p_l_id_instmonad_lam_3_0());
+        let v359_x_4 = obj(p_l_id_instmonad_lam_2_boxed_0());
+        let v358_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
+        let v358_x_2 = obj(p_l_id_instmonad_lam_0_0());
+        let v359_x_5 = ctor(0, [v358_x_2.clone(), v358_x_1.clone()], 0).finish();
+        let v360_x_2 = ctor(0, [v359_x_5.clone(), v359_x_4.clone(), v359_x_3.clone(), v359_x_2.clone(), v359_x_1.clone()], 0).finish();
+        let x_1 = ctor(0, [v360_x_2.clone(), v360_x_1.clone()], 0).finish();
+        f_l_readert_instmonad_redarg(x_1.clone())
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12 "Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._closed_12" = {
+        let x_1 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
+        obj(p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_0_boxed_1(x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttosnapshottreedefsparsedsnapshot "Lean.Elab.instToSnapshotTreeDefsParsedSnapshot" = {
+        let v361_x_1 = c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot();
+        let v362_x_1 = obj(p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(v361_x_1.clone()));
+        let v363_x_1 = obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_0_boxed_1(v362_x_1.clone()));
+        let v363_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
+        obj(p_l_lean_elab_insttosnapshottreedefsparsedsnapshot_lam_1_boxed_2(v363_x_2.clone(), v363_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot "Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot" = {
+        let v367_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
+        let v352_x_1 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_12();
+        let v352_x_2 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
+        let v366_x_1 = obj(p_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_lam_1_boxed_2(v352_x_2.clone(), v352_x_1.clone()));
+        let v367_x_2 = obj(p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(v366_x_1.clone()));
+        let v365_x_1 = obj(p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0());
+        let v367_x_3 = obj(p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_0_boxed_1(v365_x_1.clone()));
+        let v367_x_4 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
+        obj(p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(v367_x_4.clone(), v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()))
+    } }
+    lean_obj::lean_const! { pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
+}

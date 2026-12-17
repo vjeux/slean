@@ -308,3 +308,19 @@ fn pkg_format_default_modules() -> Closure {
 fn pkg_format_bool() -> Closure {
     super::format_query::bool_q()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj};
+    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5" = {
+        let _x_1 = nat(0);
+        let v345_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v406_x_1 = boxed(0);
+        let v406_x_2 = nat(16);
+        let v407_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v406_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v406_x_1.clone(); n])) };
+        let v407_x_2 = nat(0);
+        let v345_x_2 = ctor(0, [v407_x_2.clone(), v407_x_1.clone()], 0).finish();
+        ctor(0, [v345_x_2.clone(), v345_x_1.clone()], 0).finish()
+    } }
+}

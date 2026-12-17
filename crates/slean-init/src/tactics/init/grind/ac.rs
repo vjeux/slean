@@ -196,3 +196,10 @@ pub fn union_fuel_entry(fuel: &Nat, s1: Seq, s2: Seq) -> Seq {
 pub fn union(s1: Seq, s2: Seq) -> Seq {
     union_fuel(HUGE_FUEL, s1, s2)
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::nat;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
+}

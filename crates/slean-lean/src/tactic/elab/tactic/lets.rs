@@ -259,3 +259,43 @@ pub mod exports {
         super::eval_lift_lets(t, &stx)
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
+        pap fn p_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig_evalExpr___boxed" / 6;
+        pap fn p_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig_evalExpr___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_initfn_closed_6_00_x40_lean_elab_tactic_lets_363591437_hygctx_hyg_4 "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.initFn._closed_6._@.Lean.Elab.Tactic.Lets.363591437._hygCtx._hyg.4" = {
+        s("Lean")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig" = {
+        let v2029_x_1 = boxed(0);
+        let v2033_x_1 = s("ExtractLetsConfig");
+        let v2033_x_2 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1();
+        let v2033_x_3 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_initfn_closed_6_00_x40_lean_elab_tactic_lets_363591437_hygctx_hyg_4();
+        let v2029_x_2 = f_l_lean_name_mkstr3(v2033_x_3.clone(), v2033_x_2.clone(), v2033_x_1.clone());
+        let v2030_x_1 = f_l_lean_expr_const_override(v2029_x_2.clone(), v2029_x_1.clone());
+        let v2031_x_1 = ctor(1, [v2030_x_1.clone()], 0).finish();
+        let v2031_x_2 = obj(p_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_boxed_0());
+        ctor(0, [v2031_x_2.clone(), v2031_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1 "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig.evalExpr._closed_1" = {
+        s("Meta")
+    } }
+    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig" = {
+        let v2035_x_1 = boxed(0);
+        let v2039_x_1 = s("LiftLetsConfig");
+        let v2039_x_2 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1();
+        let v2039_x_3 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_initfn_closed_6_00_x40_lean_elab_tactic_lets_363591437_hygctx_hyg_4();
+        let v2035_x_2 = f_l_lean_name_mkstr3(v2039_x_3.clone(), v2039_x_2.clone(), v2039_x_1.clone());
+        let v2036_x_1 = f_l_lean_expr_const_override(v2035_x_2.clone(), v2035_x_1.clone());
+        let v2037_x_1 = ctor(1, [v2036_x_1.clone()], 0).finish();
+        let v2037_x_2 = obj(p_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig_evalexpr_boxed_0());
+        ctor(0, [v2037_x_2.clone(), v2037_x_1.clone()], 0).finish()
+    } }
+}

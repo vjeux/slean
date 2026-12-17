@@ -182,3 +182,22 @@ pub mod entries {
         LArray::from_vec(super::filter_unreachable(alts))
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_compiler_lcnf_pass_mkperdeclaration(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_Pass_mkPerDeclaration";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        pap fn p_l_private_lean_compiler_lcnf_simpcase_0_lean_compiler_lcnf_decl_simpcase_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpCase_0__Lean_Compiler_LCNF_Decl_simpCase___boxed" / 6;
+    }
+    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simpcase "Lean.Compiler.LCNF.simpCase" = {
+        let v92_x_1 = nat(0);
+        let v92_x_2 = obj(p_l_private_lean_compiler_lcnf_simpcase_0_lean_compiler_lcnf_decl_simpcase_boxed_0());
+        let v92_x_3 = 2u8;
+        let v90_x_1 = s("simpCase");
+        let v92_x_4 = f_l_lean_name_mkstr1(v90_x_1.clone());
+        f_l_lean_compiler_lcnf_pass_mkperdeclaration(v92_x_4.clone(), v92_x_3, v92_x_2.clone(), v92_x_1.clone())
+    } }
+}

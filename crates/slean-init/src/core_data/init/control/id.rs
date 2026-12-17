@@ -126,3 +126,34 @@ pub fn for_in_to_list(for_in: ForIn<Obj, Obj>, xs: Obj) -> List<Obj> {
     let a = for_in_to_array(for_in, xs);
     List::from_vec(a.iter().cloned().collect())
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, obj};
+    lean_obj::import! {
+        pap fn p_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;
+        pap fn p_l_id_instmonad_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__1___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__2___boxed" / 2;
+        pap fn p_l_id_instmonad_lam_3_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__3" / 4;
+        pap fn p_l_id_instmonad_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__4___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__5___boxed" / 4;
+        pap fn p_l_id_instmonad_lam_6_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__6" / 4;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.hasBind")] pub c_l_id_hasbind "Id.hasBind" = { c_l_id_instmonad_closed_6() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonad")] pub c_l_id_instmonad "Id.instMonad" = {
+        let v312_x_1 = c_l_id_instmonad_closed_6();
+        let v311_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
+        let v311_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
+        let v311_x_3 = obj(p_l_id_instmonad_lam_3_0());
+        let v311_x_4 = c_l_id_instmonad_closed_2();
+        let v310_x_1 = obj(p_l_id_instmonad_lam_1_boxed_0());
+        let v310_x_2 = obj(p_l_id_instmonad_lam_0_0());
+        let v311_x_5 = ctor(0, [v310_x_2.clone(), v310_x_1.clone()], 0).finish();
+        let v312_x_2 = ctor(0, [v311_x_5.clone(), v311_x_4.clone(), v311_x_3.clone(), v311_x_2.clone(), v311_x_1.clone()], 0).finish();
+        ctor(0, [v312_x_2.clone(), v312_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_id_instmonad_closed_2 "Id.instMonad._closed_2" = { obj(p_l_id_instmonad_lam_2_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_id_instmonad_closed_6 "Id.instMonad._closed_6" = { obj(p_l_id_instmonad_lam_6_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonadAttach")] pub c_l_id_instmonadattach "Id.instMonadAttach" = { c_l_id_instmonad_closed_2() } }
+}

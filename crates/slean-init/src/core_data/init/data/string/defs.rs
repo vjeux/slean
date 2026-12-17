@@ -100,3 +100,26 @@ mod tests {
         assert_eq!(join(", ", &[]).as_str(), "");
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{ctor, nat, obj, s};
+    lean_obj::import! {
+        pap fn p_l_string_append_boxed_0() -> lean_obj::closure::Closure = "l_String_append___boxed" / 2;
+        pap fn p_l_string_insthaddrawslice_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instHAddRawSlice___lam__0___boxed" / 2;
+        pap fn p_l_string_insthaddsliceraw_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instHAddSliceRaw___lam__0___boxed" / 2;
+        pap fn p_l_string_insthsubrawslice_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_instHSubRawSlice___lam__0___boxed" / 2;
+        pap fn p_l_string_toslice_0() -> lean_obj::closure::Closure = "l_String_toSlice" / 1;
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAppendString")] pub c_l_instappendstring "instAppendString" = { obj(p_l_string_append_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instCoeSlice")] pub c_l_string_instcoeslice "String.instCoeSlice" = { obj(p_l_string_toslice_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRawSlice")] pub c_l_string_insthaddrawslice "String.instHAddRawSlice" = { obj(p_l_string_insthaddrawslice_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddSliceRaw")] pub c_l_string_insthaddsliceraw "String.instHAddSliceRaw" = { obj(p_l_string_insthaddsliceraw_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRawSlice")] pub c_l_string_insthsubrawslice "String.instHSubRawSlice" = { obj(p_l_string_insthsubrawslice_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instInhabitedSlice")] pub c_l_string_instinhabitedslice "String.instInhabitedSlice" = {
+        let v8005_x_1 = nat(0);
+        let v8005_x_2 = s("");
+        ctor(0, [v8005_x_2.clone(), v8005_x_1.clone(), v8005_x_1.clone()], 0).finish()
+    } }
+}

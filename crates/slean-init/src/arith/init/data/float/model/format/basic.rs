@@ -103,3 +103,74 @@ mod tests {
         assert_eq!(total_exponent(&nat(0), &int(7)).to_i64(), Some(8));
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary32")] pub c_l_float_model_format_binary32 "Float.Model.Format.binary32" = { let v247_x_1 = nat(8); let v247_x_2 = nat(23); ctor(0, [v247_x_2.clone(), v247_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary64")] pub c_l_float_model_format_binary64 "Float.Model.Format.binary64" = { let v248_x_1 = nat(11); let v248_x_2 = nat(52); ctor(0, [v248_x_2.clone(), v248_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.he._autoParam")] pub c_l_float_model_format_he_autoparam "Float.Model.Format.he._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.hm._autoParam")] pub c_l_float_model_format_hm_autoparam "Float.Model.Format.hm._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_0 "Float.Model.Format.hm._autoParam._closed_0" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_1 "Float.Model.Format.hm._autoParam._closed_1" = { s("Parser") } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_10 "Float.Model.Format.hm._autoParam._closed_10" = { s("decide") } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_2 "Float.Model.Format.hm._autoParam._closed_2" = { s("Tactic") } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_26 "Float.Model.Format.hm._autoParam._closed_26" = {
+        let v254_x_1 = c_l_float_model_format_hm_autoparam_closed_5();
+        let v254_x_2 = c_l_float_model_format_hm_autoparam_closed_9();
+        let v254_x_3 = boxed(2);
+        let v255_x_1 = ctor(1, [v254_x_3.clone(), v254_x_2.clone(), v254_x_1.clone()], 0).finish();
+        let v255_x_2 = c_l_float_model_format_hm_autoparam_closed_5();
+        let v256_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v255_x_2.clone()).push(v255_x_1.clone()));
+        let v253_x_1 = s("optConfig");
+        let v253_x_2 = c_l_float_model_format_hm_autoparam_closed_2();
+        let v253_x_3 = c_l_float_model_format_hm_autoparam_closed_1();
+        let v253_x_4 = c_l_float_model_format_hm_autoparam_closed_0();
+        let v256_x_2 = f_l_lean_name_mkstr4(v253_x_4.clone(), v253_x_3.clone(), v253_x_2.clone(), v253_x_1.clone());
+        let v256_x_3 = boxed(2);
+        let v257_x_1 = ctor(1, [v256_x_3.clone(), v256_x_2.clone(), v256_x_1.clone()], 0).finish();
+        let v250_x_1 = c_l_float_model_format_hm_autoparam_closed_10();
+        let v251_x_1 = f_l_lean_mkatom(v250_x_1.clone());
+        let v251_x_2 = c_l_float_model_format_hm_autoparam_closed_5();
+        let v257_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v251_x_2.clone()).push(v251_x_1.clone()));
+        let v258_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v257_x_2.clone()).push(v257_x_1.clone()));
+        let v249_x_1 = c_l_float_model_format_hm_autoparam_closed_10();
+        let v249_x_2 = c_l_float_model_format_hm_autoparam_closed_2();
+        let v249_x_3 = c_l_float_model_format_hm_autoparam_closed_1();
+        let v249_x_4 = c_l_float_model_format_hm_autoparam_closed_0();
+        let v258_x_2 = f_l_lean_name_mkstr4(v249_x_4.clone(), v249_x_3.clone(), v249_x_2.clone(), v249_x_1.clone());
+        let v258_x_3 = boxed(2);
+        let v259_x_1 = ctor(1, [v258_x_3.clone(), v258_x_2.clone(), v258_x_1.clone()], 0).finish();
+        let v259_x_2 = c_l_float_model_format_hm_autoparam_closed_5();
+        let v260_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v259_x_2.clone()).push(v259_x_1.clone()));
+        let v260_x_2 = c_l_float_model_format_hm_autoparam_closed_9();
+        let v260_x_3 = boxed(2);
+        let v261_x_1 = ctor(1, [v260_x_3.clone(), v260_x_2.clone(), v260_x_1.clone()], 0).finish();
+        let v261_x_2 = c_l_float_model_format_hm_autoparam_closed_5();
+        let v262_x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v261_x_2.clone()).push(v261_x_1.clone()));
+        let v267_x_1 = s("tacticSeq1Indented");
+        let v267_x_2 = c_l_float_model_format_hm_autoparam_closed_2();
+        let v267_x_3 = c_l_float_model_format_hm_autoparam_closed_1();
+        let v267_x_4 = c_l_float_model_format_hm_autoparam_closed_0();
+        let v262_x_2 = f_l_lean_name_mkstr4(v267_x_4.clone(), v267_x_3.clone(), v267_x_2.clone(), v267_x_1.clone());
+        let v262_x_3 = boxed(2);
+        let v263_x_1 = ctor(1, [v262_x_3.clone(), v262_x_2.clone(), v262_x_1.clone()], 0).finish();
+        let v263_x_2 = c_l_float_model_format_hm_autoparam_closed_5();
+        let x_1 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v263_x_2.clone()).push(v263_x_1.clone()));
+        let v265_x_1 = s("tacticSeq");
+        let v265_x_2 = c_l_float_model_format_hm_autoparam_closed_2();
+        let v265_x_3 = c_l_float_model_format_hm_autoparam_closed_1();
+        let v265_x_4 = c_l_float_model_format_hm_autoparam_closed_0();
+        let x_2 = f_l_lean_name_mkstr4(v265_x_4.clone(), v265_x_3.clone(), v265_x_2.clone(), v265_x_1.clone());
+        let x_3 = boxed(2);
+        ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_5 "Float.Model.Format.hm._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
+    lean_obj::lean_const! { pub(crate) c_l_float_model_format_hm_autoparam_closed_9 "Float.Model.Format.hm._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
+}
