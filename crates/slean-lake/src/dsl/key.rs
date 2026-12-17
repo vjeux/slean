@@ -39,6 +39,7 @@ fn facet_idents(stx: &Syntax) -> Option<Vec<Syntax>> {
 
 /// `_private.Lake.DSL.Key.0.Lake.DSL.expandFacets tgt facets` (`MacroM`): `tgt` with each facet
 /// applied (`BuildKey.facet`).
+#[lean_obj::lean_export("_private.Lake.DSL.Key.0.Lake.DSL.expandFacets", boxed)]
 pub fn expand_facets(
     tgt: TSyntax,
     facets: LArray<TSyntax>,
@@ -74,6 +75,7 @@ fn expand_facets_s(tgt: Syntax, facets: &[Syntax], ctx: &Obj) -> Syntax {
 /// `_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetLit pkg stx` (`MacroM`, under
 /// `withRef stx`): `BuildKey.packageModule $pkg $tgt` for `+tgt`, else
 /// `BuildKey.packageTarget $pkg $tgt`.
+#[lean_obj::lean_export("_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetLit", boxed)]
 pub fn expand_package_target_lit(
     pkg: TSyntax,
     stx: TSyntax,
@@ -144,6 +146,7 @@ fn partial_build_key(q: &Quot, key: Syntax) -> Syntax {
     decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit",
     lean_src = "Lake/DSL/Key.lean:37"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit", boxed)]
 pub fn expand_module_target_key_lit(
     stx: Syntax,
     ctx: &MacroContext,
@@ -183,6 +186,7 @@ pub fn expand_module_target_key_lit(
     decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit",
     lean_src = "Lake/DSL/Key.lean:47"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit", boxed)]
 pub fn expand_package_target_key_lit(
     stx: Syntax,
     ctx: &MacroContext,

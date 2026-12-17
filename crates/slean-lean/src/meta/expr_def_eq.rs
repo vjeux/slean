@@ -3585,6 +3585,7 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     /// `withImplicitConfig x` with `x` a Lean action.
+    #[lean_obj::lean_export("Lean.Meta.withImplicitConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn with_implicit_config_e(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -3592,6 +3593,7 @@ pub mod exports {
         super::with_implicit_config(m, |m| run_lean_action(m, &x))
     }
     /// `withExactInstancesConfig x` with `x` a Lean action.
+    #[lean_obj::lean_export("Lean.Meta.withExactInstancesConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn with_exact_instances_config_e(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -3599,6 +3601,7 @@ pub mod exports {
         super::with_exact_instances_config(m, |m| run_lean_action(m, &x))
     }
     /// `isDefEqBindingDomain fvars ds₂ k` with `k` a Lean action.
+    #[lean_obj::lean_export("Lean.Meta.isDefEqBindingDomain", boxed)]
     pub fn is_def_eq_binding_domain_e(
         m: &mut MetaM<'_>,
         fvars: LArray<Expr>,
@@ -3612,6 +3615,7 @@ pub mod exports {
         })
     }
     /// `whenUndefDo x k`: `x`'s answer, or `k` when it is `undef` (both Lean actions).
+    #[lean_obj::lean_export("Lean.Meta.whenUndefDo", boxed)]
     pub fn when_undef_do_e(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -3626,6 +3630,7 @@ pub mod exports {
     }
 
     /// `respectTransparencyAtTypes` in `CoreM`: both option flags set.
+    #[lean_obj::lean_export("Lean.Meta.respectTransparencyAtTypes", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn respect_transparency_at_types_core(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> MetaResult<bool> {
@@ -3634,6 +3639,7 @@ pub mod exports {
             && f & super::FLAG_RESPECT_TRANSPARENCY != 0)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkAuxMVar", boxed)]
     pub fn mk_aux_mvar(
         m: &mut MetaM<'_>,
         lctx: LocalContext,
@@ -3644,6 +3650,7 @@ pub mod exports {
         Ok(super::mk_aux_mvar(m, lctx, local_insts, ty, num_scope_args))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isListLevelDefEqAux", boxed)]
     pub fn is_list_level_def_eq_aux(
         m: &mut MetaM<'_>,
         us: List<Level>,
@@ -3665,15 +3672,22 @@ pub mod exports {
     fn arr(a: &LArray<Expr>) -> Vec<Expr> {
         a.iter().cloned().collect()
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEtaStruct", boxed)]
     pub fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_eta_struct(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqBinding", boxed)]
     pub fn is_def_eq_binding_e(m: &mut MetaM<'_>, a: Expr, b: &Expr) -> MetaResult<bool> {
         super::is_def_eq_binding(m, &a, b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesAndAssign", boxed)]
     pub fn check_types_and_assign_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::check_types_and_assign(m, &a, &b)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.synthInstanceTypedMVarAndUnify",
+        boxed
+    )]
     pub fn synth_instance_typed_mvar_and_unify_e(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -3681,48 +3695,63 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::synth_instance_typed_mvar_and_unify(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment", boxed)]
     pub fn process_assignment_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::process_assignment(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment'", boxed)]
     pub fn process_assignment_prime_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::process_assignment_prime(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.tryHeuristic", boxed)]
     pub fn try_heuristic_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::try_heuristic(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqOnFailure", boxed)]
     pub fn is_def_eq_on_failure_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_on_failure(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProj", boxed)]
     pub fn is_def_eq_proj_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_proj(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqApp", boxed)]
     pub fn is_def_eq_app_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_app(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqUnitLike", boxed)]
     pub fn is_def_eq_unit_like_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_unit_like(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqAppFallback", boxed)]
     pub fn is_def_eq_app_fallback_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_app_fallback(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isExprDefEqExpensive", boxed)]
     pub fn is_expr_def_eq_expensive_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_expr_def_eq_expensive(m, &a, &b)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEta", boxed, ret_repr = u8)]
     pub fn is_def_eq_eta_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_eta(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqDelta", boxed, ret_repr = u8)]
     pub fn is_def_eq_delta_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_delta(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProofIrrel", boxed, ret_repr = u8)]
     pub fn is_def_eq_proof_irrel_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_proof_irrel(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuick", boxed, ret_repr = u8)]
     pub fn is_def_eq_quick_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_quick(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickOther", boxed, ret_repr = u8)]
     pub fn is_def_eq_quick_other_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_quick_other(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqQuickMVarMVar", boxed, ret_repr = u8)]
     pub fn is_def_eq_quick_mvar_mvar_e(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -3730,9 +3759,11 @@ pub mod exports {
     ) -> MetaResult<LeanLBool> {
         super::is_def_eq_quick_mvar_mvar(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjInst", boxed, ret_repr = u8)]
     pub fn is_def_eq_proj_inst_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_proj_inst(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLateSpecialCases", boxed, ret_repr = u8)]
     pub fn is_def_eq_late_special_cases_e(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -3740,9 +3771,11 @@ pub mod exports {
     ) -> MetaResult<LeanLBool> {
         super::is_def_eq_late_special_cases(m, &a, &b).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.trySynthPending", boxed)]
     pub fn try_synth_pending_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::try_synth_pending(m, &e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqArgs", boxed)]
     pub fn is_def_eq_args_e(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -3751,6 +3784,10 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::is_def_eq_args(m, &f, &arr(args1), &arr(args2))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesForInstanceTypedMVarAssignment",
+        boxed
+    )]
     pub fn check_types_for_instance_typed_mvar_assignment_e(
         m: &mut MetaM<'_>,
         mvar_type: Expr,
@@ -3759,6 +3796,10 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::check_types_for_instance_typed_mvar_assignment(m, &mvar_type, &v_type, &v)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApproxAux",
+        boxed
+    )]
     pub fn process_assignment_fo_approx_aux_e(
         m: &mut MetaM<'_>,
         mvar: Expr,
@@ -3767,6 +3808,10 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::process_assignment_fo_approx_aux(m, &mvar, &arr(args), &v)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApprox",
+        boxed
+    )]
     pub fn process_assignment_fo_approx_e(
         m: &mut MetaM<'_>,
         mvar: Expr,
@@ -3775,9 +3820,11 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::process_assignment_fo_approx(m, &mvar, &arr(&args), &v)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArg", boxed)]
     pub fn simp_assignment_arg_e(m: &mut MetaM<'_>, arg: Expr) -> MetaResult<Expr> {
         super::simp_assignment_arg(m, &arg)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.assignConst", boxed)]
     pub fn assign_const_e(
         m: &mut MetaM<'_>,
         mvar: Expr,
@@ -3786,6 +3833,7 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::assign_const(m, &mvar, super::nat_usize(&num_args), &v)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDeltaCandidate?", boxed)]
     pub fn is_delta_candidate_q_e(
         m: &mut MetaM<'_>,
         t: &Expr,
@@ -3794,9 +3842,11 @@ pub mod exports {
             super::is_delta_candidate_q(m, t)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeft", boxed, ret_repr = u8)]
     pub fn is_def_eq_left_e(m: &mut MetaM<'_>, f: Name, t: Expr, s: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_left(m, &f, t, s).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqRight", boxed, ret_repr = u8)]
     pub fn is_def_eq_right_e(
         m: &mut MetaM<'_>,
         f: Name,
@@ -3805,6 +3855,7 @@ pub mod exports {
     ) -> MetaResult<LeanLBool> {
         super::is_def_eq_right(m, &f, t, s).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLeftRight", boxed, ret_repr = u8)]
     pub fn is_def_eq_left_right_e(
         m: &mut MetaM<'_>,
         f: Name,
@@ -3813,6 +3864,7 @@ pub mod exports {
     ) -> MetaResult<LeanLBool> {
         super::is_def_eq_left_right(m, &f, t, s).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.unfoldBothDefEq", boxed, ret_repr = u8)]
     pub fn unfold_both_def_eq_e(
         m: &mut MetaM<'_>,
         f: Name,
@@ -3821,12 +3873,15 @@ pub mod exports {
     ) -> MetaResult<LeanLBool> {
         super::unfold_both_def_eq(m, &f, &t, &s).map(ll)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.sameHeadSymbol", boxed)]
     pub fn same_head_symbol_e(t: &Expr, s: &Expr) -> bool {
         super::same_head_symbol(t, s)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssigned", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_assigned_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         Ok(super::is_assigned(m, e))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.expandDelayedAssigned?", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn expand_delayed_assigned_q_e(
         m: &mut MetaM<'_>,
         t: Expr,
@@ -3835,12 +3890,15 @@ pub mod exports {
             super::expand_delayed_assigned_q(m, &t)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isAssignable", boxed)]
     pub fn is_assignable_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_assignable(m, &e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.etaEq", boxed)]
     pub fn eta_eq_e(t: Expr, s: &Expr) -> bool {
         super::eta_eq(&t, s)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqMVarSelf", boxed)]
     pub fn is_def_eq_mvar_self_e(
         m: &mut MetaM<'_>,
         mvar: Expr,
@@ -3849,9 +3907,11 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::is_def_eq_mvar_self(m, &mvar, &arr(args1), &arr(args2))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.consumeLetIfZeta", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn consume_let_if_zeta_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         Ok(super::consume_let_if_zeta(m, &e).clone())
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqProjDelta", boxed)]
     pub fn is_def_eq_proj_delta_e(
         m: &mut MetaM<'_>,
         t: Expr,
@@ -3860,22 +3920,27 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::is_def_eq_proj_delta(m, &t, &s, super::nat_usize(i))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.whnfCoreAtDefEq", boxed)]
     pub fn whnf_core_at_def_eq_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_core_at_def_eq(m, e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular", boxed)]
     pub fn is_non_trivial_regular_e(
         m: &mut MetaM<'_>,
         info: lean_types::lean::declaration::DefinitionVal,
     ) -> MetaResult<bool> {
         super::is_non_trivial_regular(m, &info)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isNonTrivialRegular.isSimple", boxed, red_arg(x0 borrowed), red_arg_boxed)]
     pub fn is_simple_e(e: &Expr, allow_app: bool) -> bool {
         super::is_simple(e, allow_app)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheck", boxed)]
     pub fn type_occurs_check_e(mctx: MetavarContext, id: &MVarId, v: Expr) -> bool {
         super::type_occurs_check(&mctx, id, &v)
     }
     /// `typeOccursCheckImp mctx mvarId v` (private): the implementation `typeOccursCheck` runs.
+    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp", boxed)]
     pub fn type_occurs_check_imp_e(mctx: MetavarContext, id: &MVarId, v: Expr) -> bool {
         super::type_occurs_check(&mctx, id, &v)
     }
@@ -3883,6 +3948,7 @@ pub mod exports {
     /// implementation `CheckAssignmentQuick.check` runs (the same function; inlined user code
     /// calls it by name).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.CheckAssignmentQuick.checkImpl", boxed)]
     pub fn check_assignment_quick_impl(
         has_ctx_locals: bool,
         mctx: &MetavarContext,
@@ -3906,16 +3972,19 @@ pub mod exports {
     }
 
     /// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`).
+    #[lean_obj::lean_export("Lean.Meta.isExprDefEqAuxImpl", symbol = "lean_is_expr_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::is_expr_def_eq_aux_impl(m, t, s)
     }
 
     /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`).
+    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<bool> {
         super::checked_assign_impl(m, id, val)
     }
 
     /// `checkAssignment mvarId fvars v`.
+    #[lean_obj::lean_export("Lean.Meta.checkAssignment", boxed)]
     pub fn check_assignment(
         m: &mut MetaM<'_>,
         id: MVarId,
@@ -3927,26 +3996,31 @@ pub mod exports {
     }
 
     /// `isDefEqNat s t`.
+    #[lean_obj::lean_export("Lean.Meta.isDefEqNat", boxed, ret_repr = u8)]
     pub fn is_def_eq_nat(m: &mut MetaM<'_>, s: Expr, t: Expr) -> MetaResult<u8> {
         super::is_def_eq_nat(m, &s, &t).map(lbool_u8)
     }
 
     /// `isDefEqStringLit s t`.
+    #[lean_obj::lean_export("Lean.Meta.isDefEqStringLit", boxed, ret_repr = u8)]
     pub fn is_def_eq_string_lit(m: &mut MetaM<'_>, s: Expr, t: Expr) -> MetaResult<u8> {
         super::is_def_eq_string_lit(m, &s, &t).map(lbool_u8)
     }
 
     /// `isAbstractedUnassignedMVar e`.
+    #[lean_obj::lean_export("Lean.Meta.isAbstractedUnassignedMVar", boxed)]
     pub fn is_abstracted_unassigned_mvar(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_abstracted_unassigned_mvar(m, &e)
     }
 
     /// `isEtaUnassignedMVar e`.
+    #[lean_obj::lean_export("Lean.Meta.isEtaUnassignedMVar", boxed)]
     pub fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_eta_unassigned_mvar(m, &e)
     }
 
     /// `spineMVarsAdmissible e`.
+    #[lean_obj::lean_export("Lean.Meta.spineMVarsAdmissible", boxed)]
     pub fn spine_mvars_admissible(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::spine_mvars_admissible(m, &e)
     }
@@ -3960,7 +4034,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__1___boxed" / 8;
         pap fn p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM___private__3___boxed" / 9;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm "Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM")] pub c_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm "Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM" = {
         let v936_x_1 = obj(p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_3_boxed_0());
         let v936_x_2 = obj(p_l_lean_meta_checkassignment_instmonadcacheexprcheckassignmentm_private_1_boxed_0());
         ctor(0, [v936_x_2.clone(), v936_x_1.clone()], 0).finish()

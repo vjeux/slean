@@ -39,6 +39,7 @@ pub fn rel_path_from<'a>(root: &[u8], path: &'a [u8]) -> Option<&'a [u8]> {
 }
 
 /// `Lake.relPathFrom`.
+#[lean_obj::lean_export("Lake.relPathFrom", boxed)]
 pub fn rel_path_from_port(root: &FilePath, path: FilePath) -> FilePath {
     match rel_path_from(root.to_string().as_bytes(), path.to_string().as_bytes()) {
         // The rest starts at a character boundary of a valid string.
@@ -52,6 +53,7 @@ fn mk_rel_path_string_for(path: &str, windows: bool) -> Option<String> {
 }
 
 /// `Lake.mkRelPathString`: replaces `\` with `/` on Windows, else the path's string itself.
+#[lean_obj::lean_export("Lake.mkRelPathString")]
 pub fn mk_rel_path_string(path: FilePath) -> LString {
     match mk_rel_path_string_for(path.to_string().as_str(), cfg!(windows)) {
         Some(s) => LString::new(&s),
@@ -74,6 +76,7 @@ pub fn join_relative(a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// `Lake.joinRelative` (spec 035 FR11: honors Windows drive-letter & backslash absolute paths).
+#[lean_obj::lean_export("Lake.joinRelative")]
 pub fn join_relative_port(a: FilePath, b: FilePath) -> FilePath {
     match join_relative_str(a.to_string().as_str(), b.to_string().as_str()) {
         Joined::First => a,
@@ -121,6 +124,7 @@ fn remove_exts_for(s: &[u8], windows: bool) -> &[u8] {
 
 /// `modOfFilePath.removeExts s i e` (private): `s` up to `e`, moved to each `.` met going back from
 /// `i`, until a path separator or the start.
+#[lean_obj::lean_export("_private.Lake.Util.FilePath.0.Lake.modOfFilePath.removeExts", boxed)]
 pub fn mod_of_file_path_remove_exts(
     s: &LString,
     i: lean_types::init::prelude::PosRaw,
@@ -174,6 +178,7 @@ pub fn mod_components(path: &[u8]) -> Vec<&[u8]> {
 }
 
 /// `Lake.modOfFilePath`: each component a string component (`Name.str`), from the root.
+#[lean_obj::lean_export("Lake.modOfFilePath")]
 pub fn mod_of_file_path(path: FilePath) -> Name {
     mod_components(path.to_string().as_bytes())
         .into_iter()
@@ -238,16 +243,20 @@ lean_obj::import! {
 }
 
 /// `Lake.instDivFilePath_lake` and `Lake.instHDivFilePathString_lake`: `⟨joinRelative⟩`.
+#[lean_obj::lean_export("Lake.instHDivFilePathString_lake")]
+#[lean_obj::lean_export("Lake.instDivFilePath_lake")]
 pub fn inst_div_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(join_relative_pap())
 }
 
 /// `Lake.instToJsonFilePath_lake`: `⟨(toJson ·.toString)⟩`.
+#[lean_obj::lean_export("Lake.instToJsonFilePath_lake")]
 pub fn inst_to_json_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(to_json_pap())
 }
 
 /// `Lake.instToJsonFilePath_lake._lam_0`: `toJson (mkRelPathString p)`.
+#[lean_obj::lean_export("Lake.instToJsonFilePath_lake._lam_0")]
 pub fn inst_to_json_file_path_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value;
     let s = mk_rel_path_string(lean_types::init::system::file_path::FilePath::from_obj(p));

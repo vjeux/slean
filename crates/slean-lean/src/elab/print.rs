@@ -920,12 +920,17 @@ pub fn get_field_origin(
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.throwUnknownId", boxed)]
     pub fn throw_unknown_id(m: &mut CommandM<'_>, id: Name) -> R<()> {
         super::throw_unknown_id(m, &id)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Print.0.Lean.Elab.Command.levelParamsToMessageData"
+    )]
     pub fn level_params_to_message_data(level_params: List<Name>) -> MessageData {
         super::level_params_to_message_data(&level_params)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.mkHeader", boxed, repr(x4 = u8))]
     pub fn mk_header(
         m: &mut CommandM<'_>,
         kind: LString,
@@ -937,9 +942,11 @@ pub mod entries {
     ) -> R<MessageData> {
         super::mk_header(m, kind.as_str(), &id, &level_params, &ty, safety, sig)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.mkOmittedMsg")]
     pub fn mk_omitted_msg(value_q: lean_types::Option<Expr>) -> MessageData {
         super::mk_omitted_msg(&value_q)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomLike", boxed, repr(x4 = u8))]
     pub fn print_axiom_like(
         m: &mut CommandM<'_>,
         kind: LString,
@@ -951,6 +958,7 @@ pub mod entries {
         super::print_axiom_like(m, kind.as_str(), &id, &level_params, &ty, safety)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printDefLike", boxed, repr(x6 = u8))]
     pub fn print_def_like(
         m: &mut CommandM<'_>,
         sig_only: bool,
@@ -972,9 +980,11 @@ pub mod entries {
             safety,
         )
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printQuot", boxed)]
     pub fn print_quot(m: &mut CommandM<'_>, id: Name, level_params: List<Name>, ty: Expr) -> R<()> {
         super::print_quot(m, &id, &level_params, &ty)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printInduct", boxed)]
     pub fn print_induct(
         m: &mut CommandM<'_>,
         id: Name,
@@ -991,9 +1001,14 @@ pub mod entries {
     pub fn print_recursor_v434(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
         super::print_recursor(m, false, &rec_info)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", boxed)]
     pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
         super::print_recursor(m, sig_only, &rec_info)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg",
+        boxed
+    )]
     pub fn mk_rule_msg(
         m: &mut lean_types::monad::TermM<'_>,
         rec_info: RecursorVal,
@@ -1001,9 +1016,14 @@ pub mod entries {
     ) -> R<MessageData> {
         super::mk_rule_msg(m, &rec_info, &rule)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.positionsString",
+        boxed
+    )]
     pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
         super::positions_string(first_index, count)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.getFieldOrigin", boxed)]
     pub fn get_field_origin(
         m: &mut lean_types::monad::MetaM<'_>,
         struct_name: Name,
@@ -1011,9 +1031,11 @@ pub mod entries {
     ) -> R<lean_types::lean::structure::StructureFieldInfo> {
         super::get_field_origin(m, &struct_name, &field)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdCore", boxed)]
     pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: Name) -> R<()> {
         super::print_id_core(m, sig_only, &id)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printId", boxed)]
     pub fn print_id(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
         super::print_id(m, &id)
     }
@@ -1024,9 +1046,11 @@ pub mod entries {
         range = "118:32-121:66",
         selection = "118:36-118:45"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabPrint", boxed)]
     pub fn elab_print(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print(m, &stx)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdSig", boxed)]
     pub fn print_id_sig(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
         super::print_id_sig(m, &id)
     }
@@ -1035,9 +1059,11 @@ pub mod entries {
         decl = "Lean.Elab.Command.elabPrintSig",
         lean_src = "Lean/Elab/Print.lean:288"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabPrintSig", boxed)]
     pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_sig(m, stx)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomsOf", boxed)]
     pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
         super::print_axioms_of(m, &const_name)
     }
@@ -1048,10 +1074,12 @@ pub mod entries {
         range = "158:38-162:31",
         selection = "158:42-158:57"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabPrintAxioms", boxed)]
     pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print_axioms(m, &stx)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure", boxed)]
     pub fn print_structure(
         m: &mut CommandM<'_>,
         id: Name,
@@ -1063,6 +1091,7 @@ pub mod entries {
     ) -> R<()> {
         super::print_structure(m, &id, &level_params, &num_params, &ty, &ctor, is_unsafe)
     }
+    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printEqnsOf", boxed)]
     pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
         super::print_eqns_of(m, &const_name)
     }
@@ -1073,6 +1102,7 @@ pub mod entries {
         range = "173:36-176:21",
         selection = "173:40-173:53"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabPrintEqns", boxed)]
     pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_eqns(m, stx)
     }

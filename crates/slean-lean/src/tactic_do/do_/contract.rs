@@ -1005,6 +1005,11 @@ pub fn expand_def_contract(
 pub mod exports {
     /// `throwErrorAt ref msg` specialized at `elabDoAssertion` (`spec_1._redArg`; its third argument
     /// unused): the error at `ref`, with the message context added.
+    #[lean_obj::lean_export(
+        "Lean.throwErrorAt._at_.Lean.Elab.Tactic.Do.elabDoAssertion.spec_1._redArg",
+        via = "Lean.Elab.Term.TermElabM",
+        boxed
+    )]
     pub fn throw_error_at_spec(
         m: &mut lean_types::monad::TermM<'_>,
         r#ref: &lean_obj::Obj,
@@ -1031,6 +1036,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:92",
         doc
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.expandDefContract", boxed)]
     pub fn expand_def_contract(
         stx: Syntax,
         macro_ctx: &lean_types::init::prelude::Context,
@@ -1048,6 +1054,10 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.extractSpecSection",
+        boxed
+    )]
     pub fn extract_spec_section(
         v: Syntax,
         macro_ctx: &lean_types::init::prelude::Context,
@@ -1069,6 +1079,10 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.simpOnlyWith",
+        boxed
+    )]
     pub fn simp_only_with(
         m: &mut lean_types::monad::TermM<'_>,
         names: &LArray<Name>,
@@ -1087,6 +1101,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:196",
         doc
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabContractEPosts", boxed)]
     pub fn elab_contract_e_posts(
         m: &mut lean_types::monad::TermM<'_>,
         stx: &Syntax,
@@ -1101,6 +1116,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.elabDoAssertion",
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:230"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabDoAssertion", boxed)]
     pub fn elab_do_assertion(
         m: &mut lean_types::monad::DoElabM<'_>,
         stx: lean_types::init::prelude::TSyntax,
@@ -1111,6 +1127,7 @@ pub mod exports {
         super::elab_do_assertion(m, stx.raw(), dec)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.contractBinderIdents")]
     pub fn contract_binder_idents(binder: Syntax) -> LArray<TSyntax> {
         LArray::from_vec(
             super::contract_binder_idents(&binder)
@@ -1120,6 +1137,9 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.whereDeclsPath?"
+    )]
     pub fn where_decls_path_q(v: Syntax) -> lean_types::Option<lean_types::List<lean_obj::Nat>> {
         lean_types::Option::from_option(
             super::where_decls_path_q(&v).map(|p| {
@@ -1128,6 +1148,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.getPath",
+        boxed
+    )]
     pub fn get_path(s: Syntax, p: &lean_types::List<lean_obj::Nat>) -> Syntax {
         let p: Vec<usize> = p
             .iter()
@@ -1136,6 +1160,10 @@ pub mod exports {
         super::get_path(&s, &p)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.setPath",
+        boxed
+    )]
     pub fn set_path(s: Syntax, p: &lean_types::List<lean_obj::Nat>, r: &Syntax) -> Syntax {
         let p: Vec<usize> = p
             .iter()
@@ -1144,6 +1172,10 @@ pub mod exports {
         super::set_path(&s, &p, r.clone())
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.mkContractNotice",
+        boxed
+    )]
     pub fn mk_contract_notice(val: &Syntax) -> Syntax {
         super::mk_contract_notice(val)
     }
@@ -1156,6 +1188,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:220",
         doc
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabContractNotice", boxed)]
     pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
         crate::tactic_do::util::init();
         super::elab_contract_notice(c, stx)

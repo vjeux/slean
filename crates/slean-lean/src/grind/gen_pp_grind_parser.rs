@@ -127,6 +127,7 @@ pp_fns! {
 /// `Lean.Parser.Command.grindPattern.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.grindPattern", decl = "Lean.Parser.Command.grindPattern.formatter",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:41")]
+#[lean_obj::lean_export("Lean.Parser.Command.grindPattern.formatter", boxed)]
 pub fn command_grind_pattern_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N0.get().clone(),
         PP_C7.get().clone()).map(drop) }
@@ -134,6 +135,7 @@ pub fn command_grind_pattern_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Command.grindPatternCnstrs.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.grindPatternCnstrs",
         decl = "Lean.Parser.Command.grindPatternCnstrs.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:35")]
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstrs.formatter", boxed)]
 pub fn command_grind_pattern_cnstrs_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N1.get().clone(),
         PP_C12.get().clone()).map(drop) }
@@ -142,11 +144,13 @@ pub fn command_grind_pattern_cnstrs_formatter(m: &mut FormatterM<'_>) -> Result<
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.notValue",
         decl = "Lean.Parser.Command.GrindCnstr.notValue.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:16")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notValue.parenthesizer", boxed)]
 pub fn command_grind_cnstr_not_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N2.get().clone(),
         PP_C17.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.grindPatternCnstr.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstr.parenthesizer", boxed)]
 pub fn command_grind_pattern_cnstr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_is_value_parenthesizer(m) },
@@ -189,6 +193,7 @@ pub fn command_grind_pattern_cnstr_parenthesizer(m: &mut ParenthesizerM<'_>) -> 
 /// `Lean.Parser.Command.GrindCnstr.genLt.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.genLt",
         decl = "Lean.Parser.Command.GrindCnstr.genLt.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:21")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.genLt.parenthesizer", boxed)]
 pub fn command_grind_cnstr_gen_lt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N3.get().clone(),
         PP_C21.get().clone()).map(drop) }
@@ -196,6 +201,7 @@ pub fn command_grind_cnstr_gen_lt_parenthesizer(m: &mut ParenthesizerM<'_>) -> R
 /// `Lean.Parser.Command.GrindCnstr.depthLt.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.depthLt",
         decl = "Lean.Parser.Command.GrindCnstr.depthLt.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:20")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.depthLt.formatter", boxed)]
 pub fn command_grind_cnstr_depth_lt_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N4.get().clone(),
         PP_C26.get().clone()).map(drop) }
@@ -204,11 +210,13 @@ pub fn command_grind_cnstr_depth_lt_formatter(m: &mut FormatterM<'_>) -> Result<
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.maxInsts",
         decl = "Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:22")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer", boxed)]
 pub fn command_grind_cnstr_max_insts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N5.get().clone(),
         PP_C30.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.grindPatternCnstr.formatter`
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstr.formatter", boxed)]
 pub fn command_grind_pattern_cnstr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { command_grind_cnstr_is_value_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
@@ -240,6 +248,7 @@ pub fn command_grind_pattern_cnstr_formatter(m: &mut FormatterM<'_>) -> Result<(
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.isValue",
         decl = "Lean.Parser.Command.GrindCnstr.isValue.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:14")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isValue.parenthesizer", boxed)]
 pub fn command_grind_cnstr_is_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N6.get().clone(),
         PP_C34.get().clone()).map(drop) }
@@ -247,6 +256,7 @@ pub fn command_grind_cnstr_is_value_parenthesizer(m: &mut ParenthesizerM<'_>) ->
 /// `Lean.Parser.Command.GrindCnstr.check.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.check",
         decl = "Lean.Parser.Command.GrindCnstr.check.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:24")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.check.parenthesizer", boxed)]
 pub fn command_grind_cnstr_check_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N7.get().clone(),
         PP_C38.get().clone()).map(drop) }
@@ -254,6 +264,7 @@ pub fn command_grind_cnstr_check_parenthesizer(m: &mut ParenthesizerM<'_>) -> Re
 /// `Lean.Parser.Command.GrindCnstr.isGround.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.isGround",
         decl = "Lean.Parser.Command.GrindCnstr.isGround.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:18")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isGround.formatter", boxed)]
 pub fn command_grind_cnstr_is_ground_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N8.get().clone(),
         PP_C42.get().clone()).map(drop) }
@@ -262,6 +273,7 @@ pub fn command_grind_cnstr_is_ground_formatter(m: &mut FormatterM<'_>) -> Result
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.notStrictValue",
         decl = "Lean.Parser.Command.GrindCnstr.notStrictValue.formatter",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:17")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notStrictValue.formatter", boxed)]
 pub fn command_grind_cnstr_not_strict_value_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N9.get().clone(),
         PP_C46.get().clone()).map(drop) }
@@ -269,6 +281,7 @@ pub fn command_grind_cnstr_not_strict_value_formatter(m: &mut FormatterM<'_>) ->
 /// `Lean.Parser.Command.grindPattern.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.grindPattern",
         decl = "Lean.Parser.Command.grindPattern.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:41")]
+#[lean_obj::lean_export("Lean.Parser.Command.grindPattern.parenthesizer", boxed)]
 pub fn command_grind_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N0.get().clone(),
         PP_C54.get().clone()).map(drop) }
@@ -276,6 +289,7 @@ pub fn command_grind_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result
 /// `Lean.Parser.Command.GrindCnstr.isValue.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.isValue",
         decl = "Lean.Parser.Command.GrindCnstr.isValue.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:14")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isValue.formatter", boxed)]
 pub fn command_grind_cnstr_is_value_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N6.get().clone(),
         PP_C58.get().clone()).map(drop) }
@@ -283,6 +297,7 @@ pub fn command_grind_cnstr_is_value_formatter(m: &mut FormatterM<'_>) -> Result<
 /// `Lean.Parser.Command.GrindCnstr.check.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.check",
         decl = "Lean.Parser.Command.GrindCnstr.check.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:24")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.check.formatter", boxed)]
 pub fn command_grind_cnstr_check_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N7.get().clone(),
         PP_C62.get().clone()).map(drop) }
@@ -291,6 +306,7 @@ pub fn command_grind_cnstr_check_formatter(m: &mut FormatterM<'_>) -> Result<(),
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.isGround",
         decl = "Lean.Parser.Command.GrindCnstr.isGround.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:18")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isGround.parenthesizer", boxed)]
 pub fn command_grind_cnstr_is_ground_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N8.get().clone(),
         PP_C66.get().clone()).map(drop) }
@@ -299,6 +315,7 @@ pub fn command_grind_cnstr_is_ground_parenthesizer(m: &mut ParenthesizerM<'_>) -
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.isStrictValue",
         decl = "Lean.Parser.Command.GrindCnstr.isStrictValue.formatter",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:15")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isStrictValue.formatter", boxed)]
 pub fn command_grind_cnstr_is_strict_value_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N10.get().clone(),
         PP_C70.get().clone()).map(drop) }
@@ -306,6 +323,7 @@ pub fn command_grind_cnstr_is_strict_value_formatter(m: &mut FormatterM<'_>) -> 
 /// `Lean.Parser.Command.initGrindNorm.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.initGrindNorm",
         decl = "Lean.Parser.Command.initGrindNorm.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:143")]
+#[lean_obj::lean_export("Lean.Parser.Command.initGrindNorm.parenthesizer", boxed)]
 pub fn command_init_grind_norm_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N11.get().clone(),
         PP_C75.get().clone()).map(drop) }
@@ -313,6 +331,7 @@ pub fn command_init_grind_norm_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
 /// `Lean.Parser.Command.GrindCnstr.notDefEq.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.notDefEq",
         decl = "Lean.Parser.Command.GrindCnstr.notDefEq.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:25")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notDefEq.formatter", boxed)]
 pub fn command_grind_cnstr_not_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N12.get().clone(),
         PP_C80.get().clone()).map(drop) }
@@ -321,6 +340,7 @@ pub fn command_grind_cnstr_not_def_eq_formatter(m: &mut FormatterM<'_>) -> Resul
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.isStrictValue",
         decl = "Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:15")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer", boxed)]
 pub fn command_grind_cnstr_is_strict_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N10.get().clone(),
         PP_C84.get().clone()).map(drop) }
@@ -328,6 +348,7 @@ pub fn command_grind_cnstr_is_strict_value_parenthesizer(m: &mut ParenthesizerM<
 /// `Lean.Parser.Command.initGrindNorm.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.initGrindNorm", decl = "Lean.Parser.Command.initGrindNorm.formatter",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:143")]
+#[lean_obj::lean_export("Lean.Parser.Command.initGrindNorm.formatter", boxed)]
 pub fn command_init_grind_norm_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N11.get().clone(),
         PP_C89.get().clone()).map(drop) }
@@ -335,6 +356,7 @@ pub fn command_init_grind_norm_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Command.GrindCnstr.guard.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.guard",
         decl = "Lean.Parser.Command.GrindCnstr.guard.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:23")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.guard.formatter", boxed)]
 pub fn command_grind_cnstr_guard_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N13.get().clone(),
         PP_C93.get().clone()).map(drop) }
@@ -343,6 +365,7 @@ pub fn command_grind_cnstr_guard_formatter(m: &mut FormatterM<'_>) -> Result<(),
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.grindPatternCnstrs",
         decl = "Lean.Parser.Command.grindPatternCnstrs.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:35")]
+#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstrs.parenthesizer", boxed)]
 pub fn command_grind_pattern_cnstrs_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N1.get().clone(),
         PP_C98.get().clone()).map(drop) }
@@ -350,6 +373,7 @@ pub fn command_grind_pattern_cnstrs_parenthesizer(m: &mut ParenthesizerM<'_>) ->
 /// `Lean.Parser.Command.GrindCnstr.notValue.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.notValue",
         decl = "Lean.Parser.Command.GrindCnstr.notValue.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:16")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notValue.formatter", boxed)]
 pub fn command_grind_cnstr_not_value_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N2.get().clone(),
         PP_C102.get().clone()).map(drop) }
@@ -358,6 +382,7 @@ pub fn command_grind_cnstr_not_value_formatter(m: &mut FormatterM<'_>) -> Result
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.notStrictValue",
         decl = "Lean.Parser.Command.GrindCnstr.notStrictValue.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:17")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notStrictValue.parenthesizer", boxed)]
 pub fn command_grind_cnstr_not_strict_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N9.get().clone(),
         PP_C106.get().clone()).map(drop) }
@@ -365,6 +390,7 @@ pub fn command_grind_cnstr_not_strict_value_parenthesizer(m: &mut ParenthesizerM
 /// `Lean.Parser.Command.GrindCnstr.guard.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.guard",
         decl = "Lean.Parser.Command.GrindCnstr.guard.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:23")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.guard.parenthesizer", boxed)]
 pub fn command_grind_cnstr_guard_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N13.get().clone(),
         PP_C110.get().clone()).map(drop) }
@@ -372,6 +398,7 @@ pub fn command_grind_cnstr_guard_parenthesizer(m: &mut ParenthesizerM<'_>) -> Re
 /// `Lean.Parser.Command.GrindCnstr.sizeLt.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.sizeLt",
         decl = "Lean.Parser.Command.GrindCnstr.sizeLt.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:19")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.sizeLt.formatter", boxed)]
 pub fn command_grind_cnstr_size_lt_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N14.get().clone(),
         PP_C114.get().clone()).map(drop) }
@@ -379,6 +406,7 @@ pub fn command_grind_cnstr_size_lt_formatter(m: &mut FormatterM<'_>) -> Result<(
 /// `Lean.Parser.Command.GrindCnstr.defEq.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.defEq",
         decl = "Lean.Parser.Command.GrindCnstr.defEq.parenthesizer", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:26")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.defEq.parenthesizer", boxed)]
 pub fn command_grind_cnstr_def_eq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N15.get().clone(),
         PP_C119.get().clone()).map(drop) }
@@ -386,6 +414,7 @@ pub fn command_grind_cnstr_def_eq_parenthesizer(m: &mut ParenthesizerM<'_>) -> R
 /// `Lean.Parser.Command.GrindCnstr.maxInsts.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.maxInsts",
         decl = "Lean.Parser.Command.GrindCnstr.maxInsts.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:22")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.maxInsts.formatter", boxed)]
 pub fn command_grind_cnstr_max_insts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N5.get().clone(),
         PP_C123.get().clone()).map(drop) }
@@ -394,6 +423,7 @@ pub fn command_grind_cnstr_max_insts_formatter(m: &mut FormatterM<'_>) -> Result
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.depthLt",
         decl = "Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:20")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer", boxed)]
 pub fn command_grind_cnstr_depth_lt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N4.get().clone(),
         PP_C127.get().clone()).map(drop) }
@@ -401,6 +431,7 @@ pub fn command_grind_cnstr_depth_lt_parenthesizer(m: &mut ParenthesizerM<'_>) ->
 /// `Lean.Parser.Command.GrindCnstr.genLt.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.genLt",
         decl = "Lean.Parser.Command.GrindCnstr.genLt.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:21")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.genLt.formatter", boxed)]
 pub fn command_grind_cnstr_gen_lt_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N3.get().clone(),
         PP_C131.get().clone()).map(drop) }
@@ -409,6 +440,7 @@ pub fn command_grind_cnstr_gen_lt_formatter(m: &mut FormatterM<'_>) -> Result<()
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.notDefEq",
         decl = "Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:25")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer", boxed)]
 pub fn command_grind_cnstr_not_def_eq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N12.get().clone(),
         PP_C136.get().clone()).map(drop) }
@@ -416,6 +448,7 @@ pub fn command_grind_cnstr_not_def_eq_parenthesizer(m: &mut ParenthesizerM<'_>) 
 /// `Lean.Parser.Command.GrindCnstr.defEq.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.GrindCnstr.defEq",
         decl = "Lean.Parser.Command.GrindCnstr.defEq.formatter", lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:26")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.defEq.formatter", boxed)]
 pub fn command_grind_cnstr_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N15.get().clone(),
         PP_C141.get().clone()).map(drop) }
@@ -424,6 +457,7 @@ pub fn command_grind_cnstr_def_eq_formatter(m: &mut FormatterM<'_>) -> Result<()
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.GrindCnstr.sizeLt",
         decl = "Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer",
         lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:19")]
+#[lean_obj::lean_export("Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer", boxed)]
 pub fn command_grind_cnstr_size_lt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N14.get().clone(),
         PP_C145.get().clone()).map(drop) }

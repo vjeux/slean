@@ -616,9 +616,11 @@ pub fn mk_suggestions_message(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffJson")]
     pub fn mk_diff_json(ds: LArray<Edit>) -> lean_types::lean::data::json::basic::Json {
         super::mk_diff_json(&of_lean(&ds))
     }
+    #[lean_obj::lean_export("Lean.MessageData.hint", boxed)]
     pub fn message_data_hint(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         hint: lean_types::lean::message::MessageData,
@@ -638,6 +640,7 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Hint.readableDiff", boxed, repr(x2 = u8))]
     pub fn readable_diff(
         s: LString,
         t: LString,
@@ -649,9 +652,14 @@ pub mod exports {
             granularity as u8,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString")]
     pub fn mk_diff_string(ds: LArray<Edit>) -> LString {
         LString::new(&super::mk_diff_string(&of_lean(&ds)))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWords",
+        boxed
+    )]
     pub fn split_words(s: &LString) -> Prod<LArray<LString>, LArray<LString>> {
         let (w, ws) = super::split_words(s.as_str());
         Prod::new(
@@ -659,18 +667,27 @@ pub mod exports {
             LArray::from_vec(ws.iter().map(|x| LString::new(x)).collect()),
         )
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff"
+    )]
     pub fn mk_whitespace_diff(old_ws: LString, new_ws: LString) -> LArray<Edit> {
         to_lean(super::mk_whitespace_diff(old_ws.as_str(), new_ws.as_str()))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.wordDiff",
+        boxed
+    )]
     pub fn word_diff(s: &LString, t: &LString) -> LArray<Edit> {
         to_lean(super::word_diff(s.as_str(), t.as_str()))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.charDiff")]
     pub fn char_diff(s: LString, t: LString) -> LArray<Edit> {
         to_lean(super::join_char_diff(&char_diff_raw(
             s.as_str(),
             t.as_str(),
         )))
     }
+    #[lean_obj::lean_export("Lean.Meta.Hint.mkSuggestionsMessage", boxed)]
     pub fn mk_suggestions_message(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
@@ -681,10 +698,12 @@ pub mod exports {
         super::mk_suggestions_message(m, suggestions, r#ref, code_action_prefix_q, force_list)
     }
     /// `readableDiff.splitChars s`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars")]
     pub fn split_chars(s: LString) -> LArray<Boxed<u32>> {
         chars_of(s.as_str())
     }
     /// `readableDiff.maxDiff`: `#[(.delete, s), (.insert, s')]`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff")]
     pub fn max_diff(s: LString, t: LString) -> LArray<Edit> {
         to_lean(vec![
             (Action::Delete, s.as_str().to_string()),
@@ -692,6 +711,7 @@ pub mod exports {
         ])
     }
     /// `readableDiff.joinEdits ds`: consecutive edits of one kind grouped (`α` erased).
+    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn join_edits(
         ds: &LArray<Prod<Boxed<Action>, Obj>>,
     ) -> LArray<Prod<Boxed<Action>, LArray<Obj>>> {
@@ -707,6 +727,10 @@ pub mod exports {
         )
     }
     /// `readableDiff.joinCharDiff d`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff",
+        boxed
+    )]
     pub fn join_char_diff(d: &LArray<Prod<Boxed<Action>, Boxed<u32>>>) -> LArray<Edit> {
         let v: Vec<(Action, char)> = d
             .iter()
@@ -721,6 +745,10 @@ pub mod exports {
     }
     /// `readableDiff.splitWordsAux s b i r ws`: the words of `s` from `b` and the whitespace runs
     /// between them, scanning from `i`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux",
+        boxed
+    )]
     pub fn split_words_aux(
         s: &LString,
         b: lean_types::init::prelude::PosRaw,
@@ -749,25 +777,25 @@ fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::cl
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, s};
-    lean_obj::lean_const! { pub c_l_lean_meta_hint_textinsertionwidget "Lean.Meta.Hint.textInsertionWidget" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Hint.textInsertionWidget")] pub c_l_lean_meta_hint_textinsertionwidget "Lean.Meta.Hint.textInsertionWidget" = {
         let v981_x_1 = 14102652505372521831u64;
         let v981_x_2 = s("\nimport * as React from 'react';\nimport { EditorContext, EnvPosContext } from '@leanprover/infoview';\n\nconst e = React.createElement;\nexport default function ({ range, suggestion, acceptSuggestionProps }) {\n  const pos = React.useContext(EnvPosContext)\n  const editorConnection = React.useContext(EditorContext)\n  function onClick() {\n    editorConnection.api.applyEdit({\n      changes: { [pos.uri]: [{ range, newText: suggestion }] }\n    })\n  }\n\n  if (acceptSuggestionProps.kind === 'text') {\n    return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: 'link pointer dim font-code',\n        style: { color: 'var(--vscode-textLink-foreground)' }\n      },\n      acceptSuggestionProps.linkText)\n  } else if (acceptSuggestionProps.kind === 'icon') {\n    if (acceptSuggestionProps.gaps) {\n      const icon = e('span', {\n        className: `codicon codicon-${acceptSuggestionProps.codiconName}`,\n        style: {\n          verticalAlign: 'sub',\n          fontSize: 'var(--vscode-editor-font-size)'\n        }\n      })\n      return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: `link pointer dim font-code`,\n        style: { color: 'var(--vscode-textLink-foreground)' }\n      }, ' ', icon, ' ')\n    } else {\n      return e('span', {\n        onClick,\n        title: acceptSuggestionProps.hoverText,\n        className: `link pointer dim font-code codicon codicon-${acceptSuggestionProps.codiconName}`,\n        style: {\n          color: 'var(--vscode-textLink-foreground)',\n          verticalAlign: 'sub',\n          fontSize: 'var(--vscode-editor-font-size)'\n        }\n      })\n    }\n\n  }\n  throw new Error('Unexpected `acceptSuggestionProps` kind: ' + acceptSuggestionProps.kind)\n}");
         ctor(0, [v981_x_2.clone()], 8).u64(0, v981_x_1).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_hint_trythisdiffwidget "Lean.Meta.Hint.tryThisDiffWidget" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Hint.tryThisDiffWidget")] pub c_l_lean_meta_hint_trythisdiffwidget "Lean.Meta.Hint.tryThisDiffWidget" = {
         let v983_x_1 = 6746466929124820407u64;
         let v983_x_2 = s("\nimport * as React from 'react';\nimport { EditorContext, EnvPosContext } from '@leanprover/infoview';\n\nconst e = React.createElement;\nexport default function ({ diff, range, suggestion }) {\n  const pos = React.useContext(EnvPosContext)\n  const editorConnection = React.useContext(EditorContext)\n  const insStyle = {\n    style: { color: 'var(--vscode-textLink-foreground)' }\n  }\n  const delStyle = {\n    style: { color: 'var(--vscode-editorError-foreground)', textDecoration: 'line-through' }\n  }\n  const defStyle = {\n    style: { color: 'var(--vscode-editor-foreground)' }\n  }\n  function onClick() {\n    editorConnection.api.applyEdit({\n      changes: { [pos.uri]: [{ range, newText: suggestion }] }\n    })\n  }\n\n  const spans = diff.map (comp =>\n    comp.type === 'deletion' ? e('span', delStyle, comp.text) :\n    comp.type === 'insertion' ? e('span', insStyle, comp.text) :\n      e('span', defStyle, comp.text)\n  )\n  const fullDiff = e('span',\n    { onClick,\n      title: 'Apply suggestion',\n      className: 'link pointer dim font-code',\n      style: { display: 'inline-block', verticalAlign: 'text-top' } },\n    spans)\n  return fullDiff\n}");
         ctor(0, [v983_x_2.clone()], 8).u64(0, v983_x_1).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1")] pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" = {
         let x_1 = 818u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1")] pub c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" = {
         let x_1 = 821u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1")] pub c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" = {
         let x_1 = 65u32;
         boxed(x_1 as usize)
     } }

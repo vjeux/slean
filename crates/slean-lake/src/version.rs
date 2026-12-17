@@ -4,28 +4,33 @@
 use lean_obj::{LString, Nat};
 
 /// `version.major`.
+#[lean_obj::lean_export("Lake.version.major")]
 pub fn major() -> Nat {
     Nat::from_u64(5)
 }
 
 /// `version.minor`.
+#[lean_obj::lean_export("Lake.version.minor")]
 pub fn minor() -> Nat {
     Nat::from_u64(0)
 }
 
 /// `version.patch`.
+#[lean_obj::lean_export("Lake.version.patch")]
 pub fn patch() -> Nat {
     Nat::from_u64(0)
 }
 
 /// `version.isRelease`: `Lean.version.isRelease`, `lean_version_get_is_release ()` (inline in
 /// lean.h: the runtime's `LEAN_VERSION_IS_RELEASE`).
+#[lean_obj::lean_export("Lake.version.isRelease")]
 pub fn is_release() -> u8 {
     slean_rt::lean::LEAN_VERSION_IS_RELEASE
 }
 
 /// `version.specialDesc`: `src+<githash's first 7 characters>` for a release built from a known
 /// commit, else `src`.
+#[lean_obj::lean_export("Lake.version.specialDesc")]
 pub fn special_desc() -> LString {
     let githash = slean_init::core_data::init::meta::defs::githash();
     if is_release() != 0 && !githash.as_str().is_empty() {
@@ -37,11 +42,13 @@ pub fn special_desc() -> LString {
 }
 
 /// `versionStringCore`: `major.minor.patch`.
+#[lean_obj::lean_export("Lake.versionStringCore")]
 pub fn version_string_core() -> LString {
     LString::new(&format!("{}.{}.{}", major(), minor(), patch()))
 }
 
 /// `versionString`: the core version, with `-<specialDesc>` when there is one.
+#[lean_obj::lean_export("Lake.versionString")]
 pub fn version_string() -> LString {
     let desc = special_desc();
     if !desc.as_str().is_empty() {
@@ -56,6 +63,7 @@ pub fn version_string() -> LString {
 }
 
 /// `uiVersionString`: `Lake version <versionString> (Lean version <Lean.versionString>)`.
+#[lean_obj::lean_export("Lake.uiVersionString")]
 pub fn ui_version_string() -> LString {
     LString::new(&format!(
         "Lake version {} (Lean version {})",

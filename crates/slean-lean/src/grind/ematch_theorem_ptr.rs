@@ -9,6 +9,7 @@
 use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 
 /// `isSameEMatchTheoremPtr a b`: pointer equality.
+#[lean_obj::lean_export("Lean.Meta.Grind.isSameEMatchTheoremPtr", boxed)]
 pub fn is_same_ematch_theorem_ptr(a: &EMatchTheorem, b: &EMatchTheorem) -> bool {
     a.ptr_eq(b)
 }

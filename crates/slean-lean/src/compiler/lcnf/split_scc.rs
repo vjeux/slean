@@ -181,6 +181,7 @@ pub mod entries {
     use super::*;
 
     /// `splitScc`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.splitScc", boxed, repr(x0 = u8))]
     pub fn split_scc(
         m: &mut CompilerM<'_>,
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,

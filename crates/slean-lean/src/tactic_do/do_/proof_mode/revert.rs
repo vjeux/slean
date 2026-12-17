@@ -257,6 +257,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRevert",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Revert.lean:85"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMRevert", boxed)]
     pub fn elab_m_revert(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_revert(t, &stx)

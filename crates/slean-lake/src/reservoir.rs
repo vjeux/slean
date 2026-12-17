@@ -15,26 +15,31 @@ lean_obj::import! {
 }
 
 /// `instance : ToJson RegistrySrc := ⟨RegistrySrc.toJson⟩`.
+#[lean_obj::lean_export("Lake.RegistrySrc.instToJson")]
 pub fn registry_src_inst_to_json() -> Obj {
     registry_src_to_json_pap().into_obj()
 }
 
 /// `instance : FromJson RegistrySrc := ⟨RegistrySrc.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.RegistrySrc.instFromJson")]
 pub fn registry_src_inst_from_json() -> Obj {
     registry_src_from_json_q_pap().into_obj()
 }
 
 /// `instance : FromJson RegistryPkg := ⟨RegistryPkg.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.RegistryPkg.instFromJson")]
 pub fn registry_pkg_inst_from_json() -> Obj {
     registry_pkg_from_json_q_pap().into_obj()
 }
 
 /// `instance : FromJson RegistryVer := ⟨RegistryVer.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.instFromJsonRegistryVer")]
 pub fn inst_from_json_registry_ver() -> Obj {
     registry_ver_from_json_q_pap().into_obj()
 }
 
 /// `RegistryPkg.gitSrc? pkg`: the package's first Git source (`pkg.sources.find? (·.isGit)`).
+#[lean_obj::lean_export("Lake.RegistryPkg.gitSrc?", boxed)]
 pub fn registry_pkg_git_src_q(pkg: &Obj) -> Obj {
     let sources = LArray::<Obj>::cast_ref(pkg.ctor().expect("a RegistryPkg").field(2));
     match sources
@@ -69,11 +74,13 @@ fn pkg_url(lake_env: &Obj, owner: &LString, pkg: &LString) -> String {
 }
 
 /// `Reservoir.pkgApiUrl lakeEnv owner pkg`: the package's Reservoir API endpoint.
+#[lean_obj::lean_export("Lake.Reservoir.pkgApiUrl", boxed)]
 pub fn pkg_api_url(lake_env: Obj, owner: &LString, pkg: &LString) -> LString {
     LString::new(&pkg_url(&lake_env, owner, pkg))
 }
 
 /// `Reservoir.pkgVersionsApiUrl lakeEnv owner pkg`: the endpoint of the package's versions.
+#[lean_obj::lean_export("Lake.Reservoir.pkgVersionsApiUrl", boxed)]
 pub fn pkg_versions_api_url(lake_env: Obj, owner: &LString, pkg: &LString) -> LString {
     LString::new(&format!("{}/versions", pkg_url(&lake_env, owner, pkg)))
 }
@@ -138,6 +145,7 @@ fn decode_resp(
 
 /// `Reservoir.fetchPkg? lakeEnv owner pkg : LogIO (Option RegistryPkg)`: the package's Reservoir
 /// metadata, `none` when Reservoir does not know it (404).
+#[lean_obj::lean_export("Lake.Reservoir.fetchPkg?", world, boxed)]
 pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
@@ -170,6 +178,7 @@ pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Ob
 
 /// `Reservoir.fetchPkgVersions lakeEnv owner pkg : LogIO (Array RegistryVer)`: the package's
 /// versions on Reservoir.
+#[lean_obj::lean_export("Lake.Reservoir.fetchPkgVersions", world, boxed)]
 pub fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
@@ -253,6 +262,7 @@ fn opt(o: Option<Obj>) -> Obj {
 }
 
 /// `RegistrySrc.toJson src`: the source's data (`Json.obj`).
+#[lean_obj::lean_export("Lake.RegistrySrc.toJson")]
 pub fn registry_src_to_json(src: Obj) -> Json {
     let data = src.ctor().expect("a RegistrySrc").field(0).clone();
     jo::to_json(Raw::from_obj(data))
@@ -277,6 +287,7 @@ fn decode_src(val: &Json) -> Result<Obj, String> {
 
 /// `RegistrySrc.fromJson? val`: a Git source when `gitUrl` is set (with `repoUrl` as its GitHub
 /// URL when `host` is `github`, its default branch and subdirectory), another source otherwise.
+#[lean_obj::lean_export("Lake.RegistrySrc.fromJson?")]
 pub fn registry_src_from_json_q(val: Json) -> Except<LString, Obj> {
     caught("invalid registry source", decode_src(&val))
 }
@@ -301,6 +312,7 @@ fn json_array(j: &Obj) -> Result<Obj, String> {
 
 /// `RegistryPkg.fromJson? val`: the package's `name`, `fullName` and `sources` (none when
 /// missing), its data the whole object.
+#[lean_obj::lean_export("Lake.RegistryPkg.fromJson?")]
 pub fn registry_pkg_from_json_q(val: Json) -> Except<LString, Obj> {
     let decode = || {
         let obj = jo::json_object(&val)?;
@@ -323,6 +335,7 @@ pub fn registry_pkg_from_json_q(val: Json) -> Except<LString, Obj> {
 
 /// `RegistryVer.fromJson? val`: the version's `version` (a `StdVer`, `StdVer.parse` of a string)
 /// and `revision`.
+#[lean_obj::lean_export("Lake.RegistryVer.fromJson?")]
 pub fn registry_ver_from_json_q(val: Json) -> Except<LString, Obj> {
     let decode = || {
         let obj = jo::json_object(&val)?;

@@ -398,21 +398,33 @@ pub mod exports {
 
     use lean_types::lean::data::l_bool::LBool as LeanLBool;
 
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax", boxed)]
     pub fn strict_occurs_max(lvl: &Level, v: &Level) -> bool {
         super::strict_occurs_max(lvl, v)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.strictOccursMax.visit",
+        boxed
+    )]
     pub fn strict_occurs_max_visit(lvl: &Level, v: &Level) -> bool {
         super::strict_occurs_max_visit(lvl, v)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.mkMaxArgsDiff", boxed)]
     pub fn mk_max_args_diff(id: &LevelMVarId, v: Level, acc: Level) -> Level {
         super::mk_max_args_diff(id, &v, acc)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solveSelfMax", boxed)]
     pub fn solve_self_max(m: &mut MetaM<'_>, id: LevelMVarId, v: Level) -> MetaResult<()> {
         super::solve_self_max(m, &id, &v)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax", boxed)]
     pub fn try_approx_self_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
         super::try_approx_self_max(m, &u, &v)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxSelfMax.solve",
+        boxed
+    )]
     pub fn try_approx_self_max_solve(
         m: &mut MetaM<'_>,
         u: Level,
@@ -421,9 +433,14 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::try_approx_self_max_solve(m, &u, v2, &id)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax", boxed)]
     pub fn try_approx_max_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
         super::try_approx_max_max(m, &u, &v)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.tryApproxMaxMax.solve",
+        boxed
+    )]
     pub fn try_approx_max_max_solve(
         m: &mut MetaM<'_>,
         u1: Level,
@@ -433,9 +450,17 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::try_approx_max_max_solve(m, &u1, &u2, v2, &id)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.postponeIsLevelDefEq",
+        boxed
+    )]
     pub fn postpone_is_level_def_eq(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<()> {
         super::postpone_is_level_def_eq(m, &lhs, &rhs)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.isMVarWithGreaterDepth",
+        boxed
+    )]
     pub fn is_mvar_with_greater_depth(
         m: &mut MetaM<'_>,
         v: Level,
@@ -443,6 +468,7 @@ pub mod exports {
     ) -> MetaResult<bool> {
         super::is_mvar_with_greater_depth(m, &v, &id)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.LevelDefEq.0.Lean.Meta.solve", owned_slots = [0, 1, 2, 3], boxed, ret_repr = u8)]
     pub fn solve(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<LeanLBool> {
         Ok(match super::solve(m, &u, &v)? {
             LBool::False => LeanLBool::False,
@@ -453,6 +479,7 @@ pub mod exports {
     use super::*;
 
     /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
+    #[lean_obj::lean_export("Lean.Meta.isLevelDefEqAuxImpl", symbol = "lean_is_level_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
         super::is_level_def_eq_aux_impl(m, lhs, rhs)
     }

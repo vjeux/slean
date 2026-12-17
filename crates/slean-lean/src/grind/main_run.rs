@@ -104,6 +104,7 @@ fn collect_used_origins(e: &Expr, map: &LeanHashMap<Name, EMatchTheorem>) -> Vec
 
 /// `checkUnusedActivations mvarId counters`: with `grind.unusedLemmaThreshold` set, a warning
 /// listing the global E-matching theorems activated that often but unused by the proof.
+#[lean_obj::lean_export("Lean.Meta.Grind.checkUnusedActivations", boxed)]
 pub fn check_unused_activations(
     m: &mut GrindM<'_>,
     mvar_id: MVarId,
@@ -195,6 +196,7 @@ fn run_at_goal_body(
 }
 
 /// `GrindM.runAtGoal mvarId params k evalTactic?`.
+#[lean_obj::lean_export("Lean.Meta.Grind.GrindM.runAtGoal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn run_at_goal(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -213,6 +215,7 @@ pub fn run_at_goal(
 
 /// `main mvarId params`: `grind` on the goal (theorem instances marked under
 /// `grind.unusedLemmaThreshold`), its result, and the unused-activations warning on success.
+#[lean_obj::lean_export("Lean.Meta.Grind.main", boxed)]
 pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResult> {
     let opts = m.inner().ctx().to_cold().options().clone();
     let params = if unused_lemma_threshold(&opts) > 0 {
@@ -250,6 +253,7 @@ crate::name! {
 
 /// `traceEMatchDiagsCompact diag`: with `trace.grind.ematch.diagnostics.compact`, the global
 /// theorems instantiated, each with the global theorems whose instances produced its terms.
+#[lean_obj::lean_export("Lean.Meta.Grind.traceEMatchDiagsCompact", boxed)]
 pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     use lean_containers::persistent_array::PersistentArrayExt;
     use lean_types::lean::data::persistent_array::PersistentArray;
@@ -312,6 +316,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
 
 /// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
 /// diagnostics logged on success when `diagnostics` is on).
+#[lean_obj::lean_export("Lean.Meta.Grind.mkResult", boxed)]
 pub fn mk_result(
     m: &mut GrindM<'_>,
     params: &Params,
@@ -360,6 +365,7 @@ pub fn mk_result(
 /// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
 /// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
 /// `Ordering.eq` internalized.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGoalCore", boxed)]
 pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     use lean_containers::{PersistentArrayExt, PersistentHashSetExt};
     use lean_types::List;
@@ -488,12 +494,22 @@ lean_obj::import! {
 }
 
 /// `GrindM.run`'s `_lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.GrindM.run._redArg._lam_0",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn default_simproc_lam(_m: &mut lean_types::monad::SimpM<'_>, _e: &Obj) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
     Ok(SResult::rfl(false, false).into_obj())
 }
 
 /// `GrindM.run`'s `_lam_1`: `Sym.DSimp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.GrindM.run._redArg._lam_1",
+    via = "Lean.Meta.Sym.DSimp.DSimpM",
+    boxed
+)]
 pub fn default_dsimproc_lam(_m: &mut lean_types::monad::DSimpM<'_>, _e: &Obj) -> Res<Obj> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultApi as _};
     Ok(DResult::rfl(false).into_obj())
@@ -637,6 +653,7 @@ pub fn grind_m_run<R>(
 }
 
 /// `GrindM.run x params evalTactic?`'s C entry (`x` a compiled `GrindM` action).
+#[lean_obj::lean_export("Lean.Meta.Grind.GrindM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_grind_m_run(
     m: &mut MetaM<'_>,
     x: Obj,

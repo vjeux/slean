@@ -146,6 +146,10 @@ pub fn compile_spec(
                         PathBuf::from(format!("{}{part}", p.display())),
                     ));
                 }
+                // spec 001 DEC-9: a module of the module system writes its IR beside its `.olean`.
+                for ir in ["ir", "ir.sig"] {
+                    outs.push((ir.to_string(), p.with_extension(ir)));
+                }
             } else {
                 outs.push((name.to_string(), p));
             }
@@ -198,8 +202,9 @@ fn compile_with(
         _ => ctx.reference_id,
     };
     let mut k = KeyBuilder::new("module");
-    // 3: both sides padded to slean::ENV_SLOTS variables.
-    k.u64(3)
+    // 4: a module's `.ir` and `.ir.sig` are recorded and kept (spec 001 DEC-9). 3: both sides
+    // padded to slean::ENV_SLOTS variables.
+    k.u64(4)
         .u64(if slean_side {
             0
         } else {
@@ -247,8 +252,9 @@ fn compile_with(
         if !p.is_file() {
             continue;
         }
-        // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module.
-        if name.starts_with("olean") {
+        // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module; spec 001
+        // DEC-9: the `.ir` and `.ir.sig` too, to compare the IR.
+        if name.starts_with("olean") || name.starts_with("ir") {
             let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
             let hex = crate::hash::bytes(&bytes).hex();
             crate::olean_store::put(&hex, &bytes);
@@ -348,7 +354,8 @@ const NOT_KEPT: &str = "(no kept copy to compare as a module)";
 
 /// The outputs that differ between two compilations of one module (spec 040 FR58, spec 001
 /// DEC-8): `.olean` parts whose bytes differ are none when `slean_olean::equiv` finds the same
-/// module in the parts kept in `store`; `.ilean` and `.c` compare byte for byte.
+/// module in the parts kept in `store`, nor an `.ir` or a `.c` whose module's IR differs by the
+/// renumbering alone (spec 001 DEC-9); `.ilean` compares byte for byte.
 fn module_differences(a: &[(String, String)], b: &[(String, String)], store: &Path) -> Vec<String> {
     module_differences_with(a, b, store, &crate::olean_store::equivalent_parts)
 }
@@ -361,7 +368,10 @@ fn module_differences_with(
 ) -> Vec<String> {
     use crate::olean_store::Verdict;
     let differ = differing_outputs(a, b);
-    if !differ.iter().any(|n| n.starts_with("olean")) {
+    if !differ
+        .iter()
+        .any(|n| n.starts_with("olean") || n == "ir" || n == "c")
+    {
         return differ;
     }
     let as_map = |v: &[(String, String)]| -> std::collections::BTreeMap<String, String> {
@@ -370,11 +380,29 @@ fn module_differences_with(
             .map(|(n, h)| (format!("M.{n}"), h.clone()))
             .collect()
     };
-    let verdict =
-        crate::olean_store::compare_modules(&as_map(a), &as_map(b), store, open).remove("M");
+    let verdict = differ
+        .iter()
+        .any(|n| n.starts_with("olean"))
+        .then(|| {
+            crate::olean_store::compare_modules(&as_map(a), &as_map(b), store, open).remove("M")
+        })
+        .flatten();
+    // spec 001 DEC-9: the module's IR (its `.ir`, or its `.olean`'s IR declarations) compared up to
+    // the renumbering, for an `.ir` and a `.c` (emitted from that IR) whose bytes differ.
+    let ir = std::cell::OnceCell::new();
+    let ir_verdict = || ir.get_or_init(|| ir_differences(a, b, store)).clone();
     differ
         .into_iter()
         .filter_map(|n| {
+            if n == "ir" || n == "c" {
+                return match ir_verdict() {
+                    Some(Ok(())) => None,
+                    Some(Err(why)) => Some(format!(
+                        "{n} (the module's IR is not the reference's: {why})"
+                    )),
+                    None => Some(n),
+                };
+            }
             if !n.starts_with("olean") {
                 return Some(n);
             }
@@ -388,6 +416,50 @@ fn module_differences_with(
             }
         })
         .collect()
+}
+
+/// spec 001 DEC-9: whether the two compilations' IR is the same up to the renumbering
+/// (`crate::ir_equiv`): `Ok` when it differs only so, `Err` when it differs otherwise or is the
+/// reference's byte for byte (C or an `.ir` differing from identical IR is a difference of its
+/// own); `None` when a side's IR was not kept. The IR is the module's `.ir` (a module of the module
+/// system), else the IR declarations its `.olean` keeps.
+fn ir_differences(
+    a: &[(String, String)],
+    b: &[(String, String)],
+    store: &Path,
+) -> Option<Result<(), String>> {
+    let hash =
+        |v: &[(String, String)], n: &str| v.iter().find(|(m, _)| m == n).map(|x| x.1.clone());
+    let kept = |v: &[(String, String)], n: &str| crate::olean_store::get(store, &hash(v, n)?);
+    let read = |v: &[(String, String)]| -> Option<Result<slean_ir::load::ModuleIr, String>> {
+        let img = if hash(v, "ir").is_some() {
+            slean_olean::image::Image::open_chain(&[kept(v, "ir.sig")?, kept(v, "ir")?])
+        } else {
+            let mut parts = vec![];
+            for p in OLEAN_PARTS {
+                let n = format!("olean{p}");
+                if hash(v, &n).is_some() {
+                    parts.push(kept(v, &n)?);
+                }
+            }
+            if parts.is_empty() {
+                return None;
+            }
+            slean_olean::image::Image::open_chain(&parts)
+        };
+        Some(
+            img.map_err(|e| e.to_string())
+                .and_then(|img| slean_ir::load::decode_module(&img).map_err(|e| e.to_string())),
+        )
+    };
+    let (x, y) = (read(a)?, read(b)?);
+    Some(x.and_then(|x| {
+        let y = y?;
+        if x.decls == y.decls && x.init_decls == y.init_decls {
+            return Err("it is the reference's byte for byte".into());
+        }
+        crate::ir_equiv::equivalent(&x, &y)
+    }))
 }
 
 /// Compiles the module on both sides and compares.
@@ -538,6 +610,40 @@ mod tests {
         let d = module_differences_with(&r, &unkept, &store, &same);
         assert_eq!(d, [format!("olean {NOT_KEPT}")]);
         assert!(module_differences_with(&r, &r, &store, &other).is_empty());
+    }
+
+    /// spec 001 DEC-9: a module's C (or `.ir`) whose bytes differ is no difference only when the
+    /// module's IR differs from the reference's by the renumbering alone (tests/pkg/float, Mathlib's
+    /// Algebra.Order.Field.Power under native SynthInstance): C differing from IR that is the
+    /// reference's byte for byte stays a difference (positive control: one Uniq.lean.txt module
+    /// on both sides, its C differing), and so does C whose module's IR was not kept.
+    #[test]
+    fn c_differs_only_with_its_ir() {
+        let olean = std::fs::read(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../slean-olean/tests/data/equiv/uniq.olean"),
+        )
+        .unwrap();
+        let store =
+            std::env::temp_dir().join(format!("slean-oracle-modules-c-{}", std::process::id()));
+        crate::olean_store::set_dir(store.clone());
+        let store = crate::olean_store::dir()
+            .map(Path::to_path_buf)
+            .unwrap_or(store);
+        let h = crate::hash::bytes(&olean).hex();
+        crate::olean_store::put(&h, &olean);
+        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(());
+        let r = outs(&[("olean", &h), ("c", "c01")]);
+        let s = outs(&[("olean", &h), ("c", "c02")]);
+        let d = module_differences_with(&r, &s, &store, &same);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(
+            d[0].starts_with("c (") && d[0].contains("byte for byte"),
+            "{d:?}"
+        );
+        let unkept = outs(&[("olean", "ffff"), ("c", "c02")]);
+        let d = module_differences_with(&r, &unkept, &store, &same);
+        assert!(d.contains(&"c".to_string()), "{d:?}");
     }
 
     #[test]

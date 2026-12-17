@@ -429,6 +429,7 @@ pub fn collect(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> MetaResu
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.inCurrentModule", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn in_current_module(
         m: &mut lean_types::monad::CoreM<'_>,
         decl_name: &Name,
@@ -437,6 +438,7 @@ pub mod exports {
         Ok(super::in_current_module(&m.env(), decl_name))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.getEqDefDecl?", boxed, red_arg(x0, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn get_eq_def_decl_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -445,11 +447,16 @@ pub mod exports {
         super::get_eq_def_decl_q(m, &decl_name).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.main", boxed)]
     pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, config: Config) -> MetaResult<CollectResult> {
         crate::tactic_meta::init_ports();
         super::main(m, &mvar_id, &config)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Try.Collect.0.Lean.Meta.Try.collect.unsafe_1",
+        boxed
+    )]
     pub fn collect_unsafe_1(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -459,6 +466,7 @@ pub mod exports {
         super::collect(m, &mvar_id, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Try.collect", boxed)]
     pub fn collect(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -490,10 +498,12 @@ pub mod m_entries {
     }
 
     /// `getConfig`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.getConfig", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_config(m: &mut TryCollectorM<'_>) -> MetaResult<Config> {
         at_m(m, |_, st| Ok(super::get_config(st)))
     }
     /// `saveConst declName`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveConst", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn save_const(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
         at_m(m, |_, st| {
             super::save_const(st, &decl_name);
@@ -501,22 +511,27 @@ pub mod m_entries {
         })
     }
     /// `isEligible declName`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.isEligible", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn is_eligible(m: &mut TryCollectorM<'_>, decl_name: &Name) -> MetaResult<bool> {
         at_m(m, |m, st| super::is_eligible(m, st, decl_name))
     }
     /// `saveEqnCandidate declName`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveEqnCandidate", boxed)]
     pub fn save_eqn_candidate(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
         at_m(m, |m, st| super::save_eqn_candidate(m, st, &decl_name))
     }
     /// `saveUnfoldCandidate declName`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveUnfoldCandidate", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn save_unfold_candidate(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
         at_m(m, |m, st| super::save_unfold_candidate(m, st, &decl_name))
     }
     /// `visitConst declName`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.visitConst", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn visit_const(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
         at_m(m, |m, st| super::visit_const(m, st, &decl_name))
     }
     /// `saveFunInd e declName args`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveFunInd", boxed)]
     pub fn save_fun_ind(
         m: &mut TryCollectorM<'_>,
         e: Expr,
@@ -527,10 +542,12 @@ pub mod m_entries {
         at_m(m, |m, st| super::save_fun_ind(m, st, &e, &decl_name, &args))
     }
     /// `saveLibSearchCandidates e`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveLibSearchCandidates", boxed)]
     pub fn save_lib_search_candidates(m: &mut TryCollectorM<'_>, e: Expr) -> MetaResult<()> {
         at_m(m, |m, st| super::save_lib_search_candidates(m, st, &e))
     }
     /// `visitApp e declName args`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.visitApp", boxed)]
     pub fn visit_app(
         m: &mut TryCollectorM<'_>,
         e: Expr,
@@ -541,6 +558,7 @@ pub mod m_entries {
         at_m(m, |m, st| super::visit_app(m, st, &e, &decl_name, &args))
     }
     /// `checkInductive localDecl`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.checkInductive", boxed)]
     pub fn check_inductive(m: &mut TryCollectorM<'_>, local_decl: &LocalDecl) -> MetaResult<()> {
         at_m(m, |m, st| super::check_inductive(m, st, local_decl))
     }
@@ -553,6 +571,7 @@ pub mod ord_set_entries {
     use lean_types::lean::meta::tactic::r#try::collect::{OrdSet, OrdSetApi as _};
 
     /// `OrdSet.insert s a`: `s` when it has `a`, else `a` appended.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.OrdSet.insert", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn insert(
         inst_hash: Hashable<Obj>,
         inst_beq: BEq<Obj>,
@@ -578,6 +597,7 @@ pub mod ord_set_entries {
     }
 
     /// `OrdSet.isEmpty s`.
+    #[lean_obj::lean_export("Lean.Meta.Try.Collector.OrdSet.isEmpty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
     pub fn is_empty(_inst_hash: &Hashable<Obj>, _inst_beq: &BEq<Obj>, s: &OrdSet<Obj>) -> bool {
         s.elems().is_empty()
     }

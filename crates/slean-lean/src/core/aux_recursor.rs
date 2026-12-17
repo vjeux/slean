@@ -13,26 +13,31 @@ use lean_types::prelude::*;
 const EXPORTED: u8 = 0;
 
 /// `casesOnSuffix := "casesOn"`
+#[lean_obj::lean_export("Lean.casesOnSuffix")]
 pub fn cases_on_suffix() -> LString {
     LString::new("casesOn")
 }
 
 /// `recOnSuffix := "recOn"`
+#[lean_obj::lean_export("Lean.recOnSuffix")]
 pub fn rec_on_suffix() -> LString {
     LString::new("recOn")
 }
 
 /// `brecOnSuffix := "brecOn"`
+#[lean_obj::lean_export("Lean.brecOnSuffix")]
 pub fn brec_on_suffix() -> LString {
     LString::new("brecOn")
 }
 
 /// `belowSuffix := "below"`
+#[lean_obj::lean_export("Lean.belowSuffix")]
 pub fn below_suffix() -> LString {
     LString::new("below")
 }
 
 /// `mkCasesOnName indDeclName := Name.mkStr indDeclName casesOnSuffix`
+#[lean_obj::lean_export("Lean.mkCasesOnName")]
 pub fn mk_cases_on_name(ind_decl_name: Name) -> Name {
     Name::str(
         ind_decl_name,
@@ -43,6 +48,7 @@ pub fn mk_cases_on_name(ind_decl_name: Name) -> Name {
 }
 
 /// `mkRecOnName indDeclName := Name.mkStr indDeclName recOnSuffix`
+#[lean_obj::lean_export("Lean.mkRecOnName")]
 pub fn mk_rec_on_name(ind_decl_name: Name) -> Name {
     Name::str(
         ind_decl_name,
@@ -53,6 +59,7 @@ pub fn mk_rec_on_name(ind_decl_name: Name) -> Name {
 }
 
 /// `mkBRecOnName indDeclName := Name.mkStr indDeclName brecOnSuffix`
+#[lean_obj::lean_export("Lean.mkBRecOnName")]
 pub fn mk_b_rec_on_name(ind_decl_name: Name) -> Name {
     Name::str(
         ind_decl_name,
@@ -63,6 +70,7 @@ pub fn mk_b_rec_on_name(ind_decl_name: Name) -> Name {
 }
 
 /// `mkBelowName indDeclName := Name.mkStr indDeclName belowSuffix`
+#[lean_obj::lean_export("Lean.mkBelowName")]
 pub fn mk_below_name(ind_decl_name: Name) -> Name {
     Name::str(
         ind_decl_name,
@@ -80,6 +88,7 @@ fn tag_async_mode(ext: &'static Obj) -> &'static AsyncMode {
 }
 
 /// `markAuxRecursor env declName := auxRecExt.tag env declName`
+#[lean_obj::lean_export("Lean.markAuxRecursor")]
 pub fn mark_aux_recursor(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     crate::env::env_extension::tag(
         crate::lean_globals::lean::aux_recursor::AUX_REC_EXT
@@ -102,6 +111,7 @@ static EQ_NDREC_SYMM: LeanLazy<Name> = LeanLazy::new(|| eq_name("ndrec_symm"));
 static EQ_NDREC_ON: LeanLazy<Name> = LeanLazy::new(|| eq_name("ndrecOn"));
 
 /// `isAuxRecursor env declName`: tagged, or ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
+#[lean_obj::lean_export("Lean.isAuxRecursor", boxed)]
 pub fn is_aux_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::AUX_REC_EXT.get();
     crate::env::env_extension::is_tagged(ext, env, decl_name.clone(), tag_async_mode(ext))
@@ -112,6 +122,7 @@ pub fn is_aux_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 
 /// `isAuxRecursorWithSuffix env declName suffix`: a string name ending in `suffix` or
 /// `suffix_…`, and an auxiliary recursor.
+#[lean_obj::lean_export("Lean.isAuxRecursorWithSuffix", boxed)]
 pub fn is_aux_recursor_with_suffix(env: LeanEnvironment, decl_name: Name, suffix: LString) -> bool {
     let matches = match decl_name.view() {
         NameView::Str { str: s, .. } => {
@@ -124,6 +135,7 @@ pub fn is_aux_recursor_with_suffix(env: LeanEnvironment, decl_name: Name, suffix
 }
 
 /// `isCasesOnRecursor env declName := isAuxRecursorWithSuffix env declName casesOnSuffix`
+#[lean_obj::lean_export("Lean.isCasesOnRecursor", boxed)]
 pub fn is_cases_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
     is_aux_recursor_with_suffix(
         env,
@@ -135,6 +147,7 @@ pub fn is_cases_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 }
 
 /// `isRecOnRecursor env declName := isAuxRecursorWithSuffix env declName recOnSuffix`
+#[lean_obj::lean_export("Lean.isRecOnRecursor", boxed)]
 pub fn is_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
     is_aux_recursor_with_suffix(
         env,
@@ -146,6 +159,7 @@ pub fn is_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 }
 
 /// `isBRecOnRecursor env declName := isAuxRecursorWithSuffix env declName brecOnSuffix`
+#[lean_obj::lean_export("Lean.isBRecOnRecursor", boxed)]
 pub fn is_b_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
     is_aux_recursor_with_suffix(
         env,
@@ -157,6 +171,7 @@ pub fn is_b_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 }
 
 /// `markSparseCasesOn env declName := sparseCasesOnExt.tag env declName`
+#[lean_obj::lean_export("Lean.markSparseCasesOn")]
 pub fn mark_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     crate::env::env_extension::tag(
         crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT
@@ -168,17 +183,20 @@ pub fn mark_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> LeanEnviro
 }
 
 /// `isSparseCasesOn env declName := sparseCasesOnExt.isTagged env declName`
+#[lean_obj::lean_export("Lean.isSparseCasesOn", boxed)]
 pub fn is_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT.get();
     crate::env::env_extension::is_tagged(ext, env, decl_name, tag_async_mode(ext))
 }
 
 /// `isCasesOnLike env declName := isCasesOnRecursor env declName || isSparseCasesOn env declName`
+#[lean_obj::lean_export("Lean.isCasesOnLike", boxed)]
 pub fn is_cases_on_like(env: LeanEnvironment, decl_name: Name) -> bool {
     is_cases_on_recursor(env.clone(), decl_name.clone()) || is_sparse_cases_on(env, decl_name)
 }
 
 /// `NoConfusionInfo.arity`
+#[lean_obj::lean_export("Lean.NoConfusionInfo.arity", boxed)]
 pub fn arity(info: &NoConfusionInfo) -> Nat {
     match info.view() {
         NoConfusionInfoView::Regular { arity, .. } | NoConfusionInfoView::PerCtor { arity, .. } => {
@@ -195,6 +213,7 @@ fn no_confusion_async_mode(ext: &MapDeclarationExtension<NoConfusionInfo>) -> &A
 }
 
 /// `markNoConfusion env n info := noConfusionExt.insert env n info`
+#[lean_obj::lean_export("Lean.markNoConfusion")]
 pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -> LeanEnvironment {
     crate::core::rt::compat::map_ext_insert(
         crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT
@@ -208,6 +227,7 @@ pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -
 }
 
 /// `isNoConfusion env n := noConfusionExt.contains env n`
+#[lean_obj::lean_export("Lean.isNoConfusion", boxed)]
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT.get();
     crate::core::rt::compat::map_ext_contains(
@@ -224,6 +244,7 @@ pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
 }
 
 /// `getNoConfusionInfo env n := (noConfusionExt.find? env n).get!`
+#[lean_obj::lean_export("Lean.getNoConfusionInfo")]
 pub fn get_no_confusion_info(env: LeanEnvironment, n: Name) -> NoConfusionInfo {
     let ext = crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT.get();
     let inhabited = Inhabited::mk(

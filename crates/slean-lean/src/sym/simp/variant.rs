@@ -16,6 +16,7 @@ use lean_types::prelude::*;
 type VariantMap = HashMap<Name, SymSimpVariant>;
 
 /// `getSymSimpVariant? env name`: `(symSimpVariantExtension.getState env)[name]?`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSymSimpVariant?", boxed)]
 pub fn get_sym_simp_variant_q(
     env: LeanEnvironment,
     name: &Name,

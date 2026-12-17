@@ -101,11 +101,18 @@ pub mod entries {
     use super::*;
 
     /// `mkMissingFieldsHint.findLineEnd`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.findLineEnd",
+        boxed
+    )]
     pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
         super::find_line_end(s, p)
     }
 
     /// `mkMissingFieldsHint.mkFieldsHintView?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.mkFieldsHintView?"
+    )]
     pub fn mk_fields_hint_view_q(stx: Syntax) -> lean_types::Option<FieldsHintView> {
         lean_types::Option::from_option(super::mk_fields_hint_view_q(&stx))
     }
@@ -155,6 +162,7 @@ pub mod style_entries {
     use super::*;
 
     /// `mkMissingFieldsHint.isSingleLineStyle`.
+    #[lean_obj::lean_export("_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.isSingleLineStyle", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_single_line_style(
         m: &mut lean_types::monad::MetaM<'_>,
         stx: &Syntax,
@@ -202,6 +210,7 @@ fn line_of(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize 
 /// `Lean.Elab.Term.StructInst.mkMissingFieldsHint fields stx`: a "Add missing fields:" hint
 /// whose suggestion inserts `f := v` for each missing field, laid out in the instance's style
 /// (single line, or one per line at the fields' indentation).
+#[lean_obj::lean_export("Lean.Elab.Term.StructInst.mkMissingFieldsHint", boxed)]
 pub fn mk_missing_fields_hint(
     m: &mut lean_types::monad::MetaM<'_>,
     fields: lean_obj::LArray<
@@ -352,6 +361,7 @@ pub fn mk_missing_fields_hint(
 }
 
 /// `mkMissingFieldsHint._lam_0`: the code action's title.
+#[lean_obj::lean_export("Lean.Elab.Term.StructInst.mkMissingFieldsHint._lam_0", boxed)]
 pub fn code_action_title(_s: &lean_obj::Obj) -> lean_obj::LString {
     lean_obj::LString::new("Add missing fields")
 }
@@ -510,5 +520,5 @@ fn map_fields(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lean_elab_term_structinst_mkmissingfieldshint_boxed_const_1 "Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1" = { let x_1 = 32u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1")] pub c_l_lean_elab_term_structinst_mkmissingfieldshint_boxed_const_1 "Lean.Elab.Term.StructInst.mkMissingFieldsHint._boxed_const_1" = { let x_1 = 32u32; boxed(x_1 as usize) } }
 }

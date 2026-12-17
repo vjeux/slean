@@ -10,6 +10,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -22,6 +26,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.ConfigInteractive` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -34,6 +42,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.CutsatConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -46,6 +58,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.GrobnerConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_grobner_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -58,6 +74,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.LinarithConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_linarith_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -70,6 +90,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.NoopConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_noop_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -82,6 +106,10 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Grind.OrderConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_order_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -93,6 +121,12 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
     ).map(lean_obj::Value::from_obj)
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,
@@ -949,6 +983,12 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {
@@ -1023,6 +1063,12 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {

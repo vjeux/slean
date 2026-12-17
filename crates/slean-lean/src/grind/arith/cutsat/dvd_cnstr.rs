@@ -62,6 +62,7 @@ fn eager_refl_bool_true() -> Expr {
 
 /// `DvdCnstr.norm c`: the polynomial sorted, then the constraint divided by the gcd of its
 /// coefficients and `d` (sign of `d`) when that divides the constant.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.norm")]
 pub fn norm(c: DvdCnstr) -> DvdCnstr {
     let c = if super::util::poly_is_sorted(c.p()) {
         c
@@ -112,6 +113,7 @@ pub fn apply_eq(
 // ----- `DvdCnstr.applySubsts`
 
 /// `DvdCnstr.applySubsts c`: `applyEq` while the polynomial has a variable to substitute.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.applySubsts", owned_slots = [8], boxed)]
 pub fn apply_substs(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<DvdCnstr> {
     with_inc_rec_depth(g, |g| {
         let r = poly_find_var_to_subst(g, c.p().clone())?;
@@ -163,6 +165,7 @@ fn stored_dvd(g: &mut GoalM<'_>, x: &Nat) -> Res<LOption<DvdCnstr>> {
 }
 
 /// `DvdCnstr.assert c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.assert", owned_slots = [8], boxed)]
 pub fn assert(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
     with_inc_rec_depth(g, |g| assert_body(g, c))
 }
@@ -350,6 +353,7 @@ pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `DvdCnstr.applyEq`'s C entry signature (gen/exports.rs).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.applyEq", boxed)]
 pub fn entry_apply_eq(
     g: &mut GoalM<'_>,
     a: &Int,
@@ -362,11 +366,13 @@ pub fn entry_apply_eq(
 }
 
 /// `propagateIntDvd`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateIntDvd", boxed)]
 pub fn entry_propagate_int_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_int_dvd(g, &e)
 }
 
 /// `propagateNatDvd`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateNatDvd", boxed)]
 pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_dvd(g, &e)
 }
@@ -378,6 +384,7 @@ pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:138",
     down
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateDvd", boxed)]
 pub fn entry_propagate_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_dvd(g, &e)
 }

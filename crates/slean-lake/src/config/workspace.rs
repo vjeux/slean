@@ -27,27 +27,32 @@ fn root_dir(ws: &Obj) -> FilePath {
 }
 
 /// `Lake.Workspace.root`.
+#[lean_obj::lean_export("Lake.Workspace.root", boxed)]
 pub fn root(ws: &Obj) -> Obj {
     root_of(ws).clone()
 }
 
 /// `Lake.Workspace.dir`: the root package's directory.
+#[lean_obj::lean_export("Lake.Workspace.dir", boxed)]
 pub fn dir(ws: &Obj) -> FilePath {
     root_dir(ws)
 }
 
 /// `Lake.Workspace.lakeDir`: `root.dir / defaultLakeDir` (`.lake`).
+#[lean_obj::lean_export("Lake.Workspace.lakeDir", boxed)]
 pub fn lake_dir(ws: &Obj) -> FilePath {
     join_relative_port(root_dir(ws), FilePath::mk(LString::new(".lake")))
 }
 
 /// `Lake.Workspace.manifestFile`: the root package's manifest file.
+#[lean_obj::lean_export("Lake.Workspace.manifestFile", boxed)]
 pub fn manifest_file(ws: &Obj) -> FilePath {
     let rel = FilePath::cast_ref(field(root_of(ws), 9)).clone();
     join_relative_port(root_dir(ws), rel)
 }
 
 /// `Lake.Workspace.pkgsDir`: the root package's packages directory.
+#[lean_obj::lean_export("Lake.Workspace.pkgsDir", boxed)]
 pub fn pkgs_dir(ws: &Obj) -> FilePath {
     let cfg = field(root_of(ws), 6);
     let rel = FilePath::cast_ref(field(cfg, 0)).clone();
@@ -78,6 +83,7 @@ fn lake_env(ws: &Obj) -> &Obj {
 
 /// `Lake.computeLakeCache pkg lakeEnv`: the environment's cache (its system cache for a
 /// bootstrapped package), else `<lakeDir>/cache`.
+#[lean_obj::lean_export("Lake.computeLakeCache", boxed)]
 pub fn compute_lake_cache(pkg: Obj, env: &Obj) -> Obj {
     let i = if crate::config::package::bootstrap(&pkg) {
         9
@@ -95,21 +101,25 @@ pub fn compute_lake_cache(pkg: Obj, env: &Obj) -> Obj {
 }
 
 /// `Lake.Workspace.bootstrap`: the root package's.
+#[lean_obj::lean_export("_private.Lake.Config.Workspace.0.Lake.Workspace.bootstrap", boxed)]
 pub fn bootstrap(ws: &Obj) -> bool {
     crate::config::package::bootstrap(root_of(ws))
 }
 
 /// `Lake.Workspace.config`: the root package's `WorkspaceConfig`.
+#[lean_obj::lean_export("Lake.Workspace.config", boxed)]
 pub fn config(ws: &Obj) -> Obj {
     field(field(root_of(ws), 6), 0).clone()
 }
 
 /// `Lake.Workspace.relLakeDir`: `.lake`.
+#[lean_obj::lean_export("Lake.Workspace.relLakeDir", boxed)]
 pub fn rel_lake_dir(_ws: &Obj) -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
 /// `Lake.Workspace.relLakeDir._redArg`: `.lake`, whatever the workspace.
+#[lean_obj::lean_export("Lake.Workspace.relLakeDir._redArg", world, boxed)]
 pub fn rel_lake_dir_red_arg() -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
@@ -124,66 +134,79 @@ fn or_root(ws: &Obj, env_field: usize, pkg_field: usize) -> LOption<Boxed<bool>>
 }
 
 /// `Lake.Workspace.enableArtifactCache?`: the environment's setting, else the root package's.
+#[lean_obj::lean_export("Lake.Workspace.enableArtifactCache?", boxed)]
 pub fn enable_artifact_cache_q(ws: &Obj) -> LOption<Boxed<bool>> {
     or_root(ws, 6, 24)
 }
 
 /// `Lake.Workspace.enableArtifactCache`.
+#[lean_obj::lean_export("Lake.Workspace.enableArtifactCache", boxed)]
 pub fn enable_artifact_cache(ws: &Obj) -> bool {
     enable_artifact_cache_q(ws).get().is_some_and(|b| b.get())
 }
 
 /// `Lake.Workspace.isRootArtifactCacheWritable`.
+#[lean_obj::lean_export("Lake.Workspace.isRootArtifactCacheWritable", boxed)]
 pub fn is_root_artifact_cache_writable(ws: &Obj) -> bool {
     enable_artifact_cache(ws)
 }
 
 /// `Lake.Workspace.isRootArtifactCacheEnabled`.
+#[lean_obj::lean_export("Lake.Workspace.isRootArtifactCacheEnabled", boxed)]
 pub fn is_root_artifact_cache_enabled(ws: &Obj) -> bool {
     enable_artifact_cache(ws)
 }
 
 /// `Lake.Workspace.restoreAllArtifacts?`: the environment's setting, else the root package's.
+#[lean_obj::lean_export("Lake.Workspace.restoreAllArtifacts?", boxed)]
 pub fn restore_all_artifacts_q(ws: &Obj) -> LOption<Boxed<bool>> {
     or_root(ws, 7, 25)
 }
 
 /// `Lake.Workspace.cacheToolchain`: the environment's toolchain.
+#[lean_obj::lean_export("Lake.Workspace.cacheToolchain", boxed)]
 pub fn cache_toolchain(ws: &Obj) -> Obj {
     field(lake_env(ws), 19).clone()
 }
 
 /// `Lake.Workspace.defaultCacheService`.
+#[lean_obj::lean_export("Lake.Workspace.defaultCacheService", boxed)]
 pub fn default_cache_service(ws: &Obj) -> Obj {
     field(field(ws, 1), 1).clone()
 }
 
 /// `Lake.Workspace.defaultCacheUploadService?`.
+#[lean_obj::lean_export("Lake.Workspace.defaultCacheUploadService?", boxed)]
 pub fn default_cache_upload_service_q(ws: &Obj) -> LOption<Obj> {
     LOption::cast_ref(field(field(ws, 1), 2)).clone()
 }
 
 /// `Lake.Workspace.relPkgsDir`: the root package's.
+#[lean_obj::lean_export("Lake.Workspace.relPkgsDir", boxed)]
 pub fn rel_pkgs_dir(ws: &Obj) -> FilePath {
     crate::config::package::rel_pkgs_dir(root_of(ws).clone())
 }
 
 /// `Lake.Workspace.leanArgs`: the root package's additional Lean arguments.
+#[lean_obj::lean_export("Lake.Workspace.leanArgs", boxed)]
 pub fn lean_args(ws: &Obj) -> LArray<LString> {
     crate::config::package::more_lean_args(root_of(ws))
 }
 
 /// `Lake.Workspace.leanOptions`: the root package's.
+#[lean_obj::lean_export("Lake.Workspace.leanOptions", boxed)]
 pub fn lean_options(ws: &Obj) -> LeanOptions {
     crate::config::package::lean_options(root_of(ws))
 }
 
 /// `Lake.Workspace.serverOptions`: the root package's server options.
+#[lean_obj::lean_export("Lake.Workspace.serverOptions", boxed)]
 pub fn server_options(ws: &Obj) -> LeanOptions {
     crate::config::package::more_server_options(root_of(ws))
 }
 
 /// `Lake.Workspace.packageOverridesFile`: `package-overrides.json` in the Lake directory.
+#[lean_obj::lean_export("Lake.Workspace.packageOverridesFile", boxed)]
 pub fn package_overrides_file(ws: &Obj) -> FilePath {
     let dir = lake_dir(ws);
     crate::util::file_path::join_relative_port(
@@ -193,6 +216,7 @@ pub fn package_overrides_file(ws: &Obj) -> FilePath {
 }
 
 /// `Lake.Workspace.findPackageByName? name`: the first package of that base name.
+#[lean_obj::lean_export("Lake.Workspace.findPackageByName?")]
 pub fn find_package_by_name_q(name: Name, ws: Obj) -> LOption<Obj> {
     let found = packages(&ws)
         .iter()
@@ -209,16 +233,19 @@ fn fold_prepend(ws: &Obj, dir: impl Fn(Obj) -> FilePath) -> List<FilePath> {
 }
 
 /// `Lake.Workspace.binPath`.
+#[lean_obj::lean_export("Lake.Workspace.binPath", boxed)]
 pub fn bin_path(ws: &Obj) -> List<FilePath> {
     fold_prepend(ws, crate::config::package::bin_dir)
 }
 
 /// `Lake.Workspace.leanPath`.
+#[lean_obj::lean_export("Lake.Workspace.leanPath", boxed)]
 pub fn lean_path(ws: &Obj) -> List<FilePath> {
     fold_prepend(ws, crate::config::package::lean_lib_dir)
 }
 
 /// `Lake.Workspace.sharedLibPath`: each package's shared library directory, in order.
+#[lean_obj::lean_export("Lake.Workspace.sharedLibPath", boxed)]
 pub fn shared_lib_path(ws: &Obj) -> List<FilePath> {
     List::from_vec(
         packages(ws)
@@ -229,6 +256,7 @@ pub fn shared_lib_path(ws: &Obj) -> List<FilePath> {
 }
 
 /// `Lake.Workspace.leanSrcPath`: each library's source directory, the packages in reverse.
+#[lean_obj::lean_export("Lake.Workspace.leanSrcPath", boxed)]
 pub fn lean_src_path(ws: &Obj) -> List<FilePath> {
     let mut dirs: Vec<FilePath> = Vec::new();
     for pkg in packages(ws).iter() {
@@ -254,16 +282,19 @@ fn append(a: List<FilePath>, b: List<FilePath>) -> List<FilePath> {
 }
 
 /// `Lake.Workspace.augmentedPath`: the packages' binary directories, then the environment's.
+#[lean_obj::lean_export("Lake.Workspace.augmentedPath", boxed)]
 pub fn augmented_path(ws: &Obj) -> List<FilePath> {
     append(bin_path(ws), crate::config::env::env_path(lake_env(ws)))
 }
 
 /// `Lake.Workspace.augmentedLeanPath`.
+#[lean_obj::lean_export("Lake.Workspace.augmentedLeanPath", boxed)]
 pub fn augmented_lean_path(ws: &Obj) -> List<FilePath> {
     append(lean_path(ws), crate::config::env::lean_path(lake_env(ws)))
 }
 
 /// `Lake.Workspace.augmentedLeanSrcPath`.
+#[lean_obj::lean_export("Lake.Workspace.augmentedLeanSrcPath", boxed)]
 pub fn augmented_lean_src_path(ws: &Obj) -> List<FilePath> {
     append(
         lean_src_path(ws),
@@ -279,6 +310,7 @@ fn augmented_shared(ws: &Obj) -> List<FilePath> {
 }
 
 /// `Lake.Workspace.augmentedSharedLibPath`: Lean's, the packages', then the initial one.
+#[lean_obj::lean_export("Lake.Workspace.augmentedSharedLibPath")]
 pub fn augmented_shared_lib_path(ws: Obj) -> List<FilePath> {
     augmented_shared(&ws)
 }
@@ -291,6 +323,7 @@ fn search_path_string(p: &List<FilePath>) -> String {
 }
 
 /// `Lake.Workspace.augmentedEnvVars`: the variables `lake env` sets for the workspace.
+#[lean_obj::lean_export("Lake.Workspace.augmentedEnvVars")]
 pub fn augmented_env_vars(ws: Obj) -> LArray<Prod<LString, LOption<LString>>> {
     let env = lake_env(&ws).clone();
     let mut v: Vec<Prod<LString, LOption<LString>>> = crate::config::env::base_vars(env.clone())
@@ -339,6 +372,7 @@ pub fn augmented_env_vars(ws: Obj) -> LArray<Prod<LString, LOption<LString>>> {
 }
 
 /// `Lake.Workspace.clean`: clean every package.
+#[lean_obj::lean_export("Lake.Workspace.clean", io, boxed)]
 pub fn clean(ws: &Obj) -> Result<(), IoError> {
     for p in packages(ws).iter() {
         crate::config::package::clean(p.clone())?;
@@ -354,11 +388,13 @@ lean_obj::import! {
 }
 
 /// `Lake.OpaqueWorkspace.instCoeGet`: `⟨unsafeGet⟩`.
+#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeGet")]
 pub fn opaque_workspace_inst_coe_get() -> Obj {
     unsafe_get_pap().into_obj()
 }
 
 /// `Lake.OpaqueWorkspace.instCoeMk`: `⟨unsafeMk⟩`.
+#[lean_obj::lean_export("Lake.OpaqueWorkspace.instCoeMk")]
 pub fn opaque_workspace_inst_coe_mk() -> Obj {
     unsafe_mk_pap().into_obj()
 }

@@ -9,6 +9,12 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Elab.ConfigEval.EvalConfigItem.setConfig'._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.EvalConfigItem.setConfig'._redArg._lam_0",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "u8", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_eval_config_item_set_config_red_arg_lam_0<A1: lean_obj::Value, A2: lean_types::BoxedScalar,
         A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value,
         A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3,
@@ -29,6 +35,12 @@ pub fn lean_elab_config_eval_eval_config_item_set_config_red_arg_lam_0<A1: lean_
     x_13
 }
 /// `Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "u8", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_red_arg<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(
@@ -209,6 +221,10 @@ pub fn lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_
         "a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0._redArg._lam_0",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_red_arg_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -235,6 +251,12 @@ pub fn lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_
         x_15.clone()) } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1._redArg",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "u8", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj")
+)]
 pub fn lean_elab_config_eval_fold_configs_m_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value, A11: lean_obj::Value>(
@@ -266,6 +288,11 @@ pub fn lean_elab_config_eval_fold_configs_m_at_lean_elab_config_eval_fold_config
         x_19 } _ => unreachable!("a constructor the case lists") }
 }
 /// `WellFounded.opaqueFix₃._at_.String.Slice.contains._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_0.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_0.spec_1._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "u8")
+)]
 pub fn well_founded_opaque_fix_at_string_slice_contains_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_0_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_types::BoxedScalar>(x_1: &A1, x_2: A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -318,6 +345,12 @@ pub fn well_founded_opaque_fix_at_string_slice_contains_at_lean_elab_config_eval
         "a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1.spec_3._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Elab.ConfigEval.foldConfigsM._at_.Lean.Elab.ConfigEval.foldConfigM._at_.Lean.Elab.ConfigEval.EvalConfigItem.setConfig.spec_0.spec_1.spec_3._redArg",
+    world,
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "u8", x2 = "lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "usize", x5 = "usize", x6 = "lean_obj::Obj", x7 = "&lean_obj::Obj", x8 = "&lean_obj::Obj", x9 = "&lean_obj::Obj", x10 = "&lean_obj::Obj", x11 = "&lean_obj::Obj", x12 = "&lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_elab_config_eval_fold_configs_m_at_lean_elab_config_eval_fold_config_m_at_lean_elab_config_eval_eval_config_item_set_config_spec_0_spec_1_spec_3_red_arg<A1: lean_obj::Value,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_types::BoxedScalar,
         A6: lean_types::BoxedScalar, A7: lean_obj::Value, A8: lean_obj::Value, A9: lean_obj::Value, A10: lean_obj::Value,

@@ -7,11 +7,13 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 
 /// `Lake.LakeT.run ctx self`: `ReaderT.run self ctx`.
+#[lean_obj::lean_export("Lake.LakeT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn lake_t_run(ctx: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&x).apply(vec![ctx])
 }
 
 /// `Lake.LakeM.run ctx self`: `(ReaderT.run self ctx).run` (`Id`).
+#[lean_obj::lean_export("Lake.LakeM.run", erased = [0], red_arg(x1, x2))]
 pub fn lake_m_run(ctx: Obj, x: Obj) -> Obj {
     Closure::cast_ref(&x).apply(vec![ctx])
 }

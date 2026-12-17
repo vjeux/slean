@@ -64,6 +64,7 @@ fn note(msg: MessageData) -> MessageData {
 }
 
 /// `mkInductiveView modifiers stx`: the first `@[inductive_elab]` handler of the syntax kind.
+#[lean_obj::lean_export("Lean.Elab.Command.mkInductiveView", boxed)]
 pub fn mk_inductive_view(
     m: &mut TermM<'_>,
     modifiers: Modifiers,
@@ -100,6 +101,10 @@ pub fn mk_inductive_view(
 }
 
 /// `checkUnsafe rs`: the types of a block are all unsafe or all safe.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkUnsafe",
+    boxed
+)]
 pub fn check_unsafe(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> R<()> {
     let r0 = first_header(rs);
     let is_unsafe = modifiers_of(r0.view_()).is_unsafe();
@@ -128,6 +133,10 @@ pub fn check_unsafe(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> R<()
 }
 
 /// `checkClass rs`: no mutually inductive classes.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkClass",
+    boxed
+)]
 pub fn check_class(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> R<()> {
     if rs.len() > 1 {
         for r in rs.iter() {
@@ -146,6 +155,10 @@ pub fn check_class(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> R<()>
 }
 
 /// `checkNumParams rs`: the types of a block have as many parameters.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkNumParams",
+    boxed
+)]
 pub fn check_num_params(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> R<Nat> {
     let r0 = first_header(rs);
     let num_params = r0.num_params().clone();
@@ -173,6 +186,7 @@ pub fn check_num_params(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> 
 }
 
 /// `withExplicitToImplicit xs k`: `k` with the explicit variables among `xs` made implicit.
+#[lean_obj::lean_export("Lean.Elab.Command.withExplicitToImplicit", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_explicit_to_implicit(m: &mut TermM<'_>, xs: &LArray<Expr>, k: Obj) -> R<Obj> {
     with_explicit_to_implicit_core(m, xs, |m| {
         Closure::from_obj(k)
@@ -211,6 +225,10 @@ pub(crate) fn with_explicit_to_implicit_core<T>(
 
 /// `checkParamsAndResultType type firstType numParams`: the headers of a block agree on their
 /// parameters and resulting universe.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkParamsAndResultType",
+    boxed
+)]
 pub fn check_params_and_result_type(
     m: &mut TermM<'_>,
     ty: Expr,
@@ -291,6 +309,10 @@ pub fn check_params_and_result_type(
 }
 
 /// `checkHeaders rs numParams i firstType?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkHeaders",
+    boxed
+)]
 pub fn check_headers(
     m: &mut TermM<'_>,
     rs: &LArray<PreElabHeaderResult>,
@@ -308,6 +330,10 @@ pub fn check_headers(
 }
 
 /// `checkHeaders.checkHeader r numParams firstType?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkHeaders.checkHeader",
+    boxed
+)]
 pub fn check_header(
     m: &mut TermM<'_>,
     r: PreElabHeaderResult,
@@ -329,6 +355,10 @@ pub fn check_header(
 }
 
 /// `elabHeaders views`: the headers elaborated and checked for compatibility.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabHeaders",
+    boxed
+)]
 pub fn elab_headers(
     m: &mut TermM<'_>,
     views: LArray<InductiveView>,
@@ -345,6 +375,7 @@ pub fn elab_headers(
 
 /// `withInductiveLocalDecls rs x`: `x params indFVars` with an auxiliary declaration per type of
 /// the block, over the parameters of the first.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.withInductiveLocalDecls", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_inductive_local_decls(
     m: &mut TermM<'_>,
     rs: LArray<PreElabHeaderResult>,
@@ -367,6 +398,7 @@ pub fn with_inductive_local_decls(
 }
 
 /// `withInductiveLocalDecls.loop i indFVars`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.withInductiveLocalDecls.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_inductive_local_decls_loop(
     m: &mut TermM<'_>,
     rs: LArray<PreElabHeaderResult>,
@@ -453,6 +485,10 @@ fn names_eq(a: &LList<Name>, b: &LList<Name>) -> bool {
 }
 
 /// `InductiveElabStep1.checkLevelNames views`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.InductiveElabStep1.checkLevelNames",
+    boxed
+)]
 pub fn inductive_elab_step1_check_level_names(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -480,6 +516,10 @@ pub fn inductive_elab_step1_check_level_names(
 }
 
 /// `ElabHeaderResult.checkLevelNames rs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ElabHeaderResult.checkLevelNames",
+    boxed
+)]
 pub fn elab_header_result_check_level_names(
     m: &mut TermM<'_>,
     rs: &LArray<PreElabHeaderResult>,
@@ -503,6 +543,10 @@ pub fn elab_header_result_check_level_names(
 }
 
 /// `getResultingUniverse indTypes`: the resulting universe level of the first type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.getResultingUniverse",
+    boxed
+)]
 pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>) -> R<Level> {
     let Some(ind_type) = ind_types.iter().next().cloned() else {
         return throw_error(m, text("Unexpected empty inductive declaration"));
@@ -526,6 +570,10 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
 }
 
 /// `instantiateMVarsAtInductive indType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.instantiateMVarsAtInductive",
+    boxed
+)]
 pub fn instantiate_m_vars_at_inductive(
     m: &mut TermM<'_>,
     ind_type: InductiveType,
@@ -542,6 +590,10 @@ pub fn instantiate_m_vars_at_inductive(
 // ------------------------------------------------------------------------- index promotion
 
 /// `getArity indType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.getArity",
+    boxed
+)]
 pub fn get_arity(m: &mut MetaM<'_>, ind_type: InductiveType) -> R<Nat> {
     let (_, xs, _) =
         term::forall_telescope_reducing_ctx(m, ind_type.r#type().clone(), false, false)?;
@@ -549,6 +601,10 @@ pub fn get_arity(m: &mut MetaM<'_>, ind_type: InductiveType) -> R<Nat> {
 }
 
 /// `resetMaskAt mask i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.resetMaskAt",
+    boxed
+)]
 pub fn reset_mask_at(
     mask: LArray<lean_types::Boxed<bool>>,
     i: &Nat,
@@ -563,6 +619,10 @@ pub fn reset_mask_at(
 }
 
 /// `isDomainDefEq arrowType type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.isDomainDefEq",
+    boxed
+)]
 pub fn is_domain_def_eq(m: &mut MetaM<'_>, arrow_type: &Expr, ty: Expr) -> R<bool> {
     match arrow_type.view() {
         ExprView::ForallE { binder_type, .. } => {
@@ -574,6 +634,10 @@ pub fn is_domain_def_eq(m: &mut MetaM<'_>, arrow_type: &Expr, ty: Expr) -> R<boo
 
 /// `fixedIndicesToParams numParams indTypes indFVars`: how many parameters the block has once its
 /// fixed indices are promoted.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.fixedIndicesToParams",
+    boxed
+)]
 pub fn fixed_indices_to_params(
     m: &mut MetaM<'_>,
     num_params: Nat,
@@ -751,6 +815,7 @@ fn level_beq(a: &Level, b: &Level) -> bool {
 }
 
 /// `throwCannotInferResultingUniverse u reason`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.throwCannotInferResultingUniverse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn throw_cannot_infer_resulting_universe(
     m: &mut TermM<'_>,
     u: Level,
@@ -771,6 +836,10 @@ pub fn throw_cannot_infer_resulting_universe(
 
 /// `processResultingUniverseForInference u`: the resulting universe simplified to the `?r + k`
 /// form inference solves for (an error when it has several metavariables or another form).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.processResultingUniverseForInference",
+    boxed
+)]
 pub fn process_resulting_universe_for_inference(m: &mut TermM<'_>, u: Level) -> R<Level> {
     use lean_containers::TreeSetExt;
     if !crate::data::vocab::level::has_mvar(&u) {
@@ -811,6 +880,9 @@ pub fn process_resulting_universe_for_inference(m: &mut TermM<'_>, u: Level) -> 
 }
 
 /// `AccLevelState.push acc u offset`: records `u ≤ ?r + offset`, keeping the least offset.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.AccLevelState.push"
+)]
 pub fn acc_level_state_push(acc: AccLevelState, u: Level, offset: lean_obj::Int) -> AccLevelState {
     use lean_containers::hash_map::HashMapExt;
     let levels = LHashMap::<Level, lean_obj::Int>::from_obj(acc.levels().clone());
@@ -843,6 +915,10 @@ fn int_sub(a: &lean_obj::Int, b: &lean_obj::Int) -> lean_obj::Int {
 
 /// `isPropCandidate numParams indTypes indFVars`: whether the block is obviously meant to be an
 /// inductive predicate (one constructor at most, whose fields are all proofs, some of them).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.isPropCandidate",
+    boxed
+)]
 pub fn is_prop_candidate(
     m: &mut MetaM<'_>,
     num_params: Nat,
@@ -898,6 +974,10 @@ pub fn is_prop_candidate(
 }
 
 /// `ResultingUniverseResult.assign res`: the recorded assignment, its level normalized.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ResultingUniverseResult.assign",
+    boxed
+)]
 pub fn resulting_universe_result_assign(m: &mut MetaM<'_>, res: ResultingUniverseResult) -> R<()> {
     if let Some(p) = res.assign_q().get() {
         let (mvar_id, level) = (p.fst().clone(), p.snd().clone());
@@ -933,6 +1013,10 @@ fn int_of(n: i64) -> lean_obj::Int {
 
 /// `inferResultingUniverse views numParams indTypes indFVars typeLMVarIds`: the least resulting
 /// universe the constructors' fields allow, when the user left it to inference.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inferResultingUniverse",
+    boxed
+)]
 pub fn infer_resulting_universe(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -1142,6 +1226,10 @@ fn level_replace_eq(u: &Level, r: &Level, s: &Level) -> Level {
 
 /// `propagateUniversesToConstructors numParams indTypes inferResult`: the level metavariables of
 /// the constructors' fields that the resulting universe determines, assigned.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.propagateUniversesToConstructors",
+    boxed
+)]
 pub fn propagate_universes_to_constructors(
     m: &mut TermM<'_>,
     num_params: Nat,
@@ -1316,6 +1404,10 @@ fn extract_constraints(
 
 /// `levelMVarToParamAtInductives indTypes typeLMVarIds resultUniv`: the level metavariables of the
 /// types (and, among the constructors', those of `typeLMVarIds`) turned into parameters.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.levelMVarToParamAtInductives",
+    boxed
+)]
 pub fn level_m_var_to_param_at_inductives(
     m: &mut TermM<'_>,
     ind_types: LList<InductiveType>,
@@ -1391,6 +1483,7 @@ fn view_with_type_ref<T>(
 
 /// `checkResultingUniversePolymorphism views u numParams indTypes`: no resulting universe that
 /// may be `Prop` for some parameter values (unless every command allows it).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkResultingUniversePolymorphism", boxed, red_arg(x0 borrowed, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn check_resulting_universe_polymorphism(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -1463,6 +1556,10 @@ fn with_ctor_ref<T>(
 
 /// `checkResultingUniverses views elabs' numParams indTypes`: every constructor field fits in the
 /// resulting universe.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkResultingUniverses",
+    boxed
+)]
 pub fn check_resulting_universes(
     m: &mut TermM<'_>,
     views: LArray<InductiveView>,
@@ -1546,6 +1643,10 @@ pub fn check_resulting_universes(
 
 /// `updateParams vars indTypes`: the types and constructors abstracted over the used section
 /// variables (explicit ones made implicit in the constructors).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.updateParams",
+    boxed
+)]
 pub fn update_params(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -1589,6 +1690,10 @@ fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
 
 /// `collectLevelParamsInInductive indTypes`: the level parameters the types and constructors use,
 /// in order of occurrence.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.collectLevelParamsInInductive",
+    boxed
+)]
 pub fn collect_level_params_in_inductive(ind_types: &LList<InductiveType>) -> LArray<Name> {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::util::collect_level_params::StateApi;
@@ -1612,6 +1717,10 @@ pub fn collect_level_params_in_inductive(ind_types: &LList<InductiveType>) -> LA
 }
 
 /// `mkIndFVar2Const views indFVars levelNames`: each type's variable mapped to its constant.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkIndFVar2Const",
+    boxed
+)]
 pub fn mk_ind_f_var2_const(
     views: &LArray<InductiveView>,
     ind_f_vars: &LArray<Expr>,
@@ -1651,6 +1760,10 @@ fn mk_ind_f_var2_const_map(
 /// `replaceIndFVarsWithConsts views indFVars levelNames numVars numParams indTypes applyVariables`:
 /// the types' variables in the constructors replaced by their constants (applied to the section
 /// variables).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.replaceIndFVarsWithConsts",
+    boxed
+)]
 pub fn replace_ind_f_vars_with_consts(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -1710,6 +1823,7 @@ pub fn replace_ind_f_vars_with_consts(
 
 /// `mkReplaceIndFVars views indFVars levelParams vars e`: `e` with the types' variables replaced by
 /// their constants applied to `vars`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkReplaceIndFVars", boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_replace_ind_f_vars(
     m: &mut MetaM<'_>,
     views: &LArray<InductiveView>,
@@ -1745,6 +1859,7 @@ static_names! {
 }
 
 /// `buildFinalizeContext elabs' levelParams vars params views newIndFVars rs`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.buildFinalizeContext", boxed, red_arg(x0, x1, x2, x3 borrowed, x4, x5, x6 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn build_finalize_context(
     m: &mut TermM<'_>,
     elabs2: LArray<InductiveElabStep2>,
@@ -1815,6 +1930,7 @@ pub fn build_finalize_context(
 
 /// `replaceIndFVars numParams oldFVars calls e`: applications of the old variables replaced by the
 /// calls (applied to the arguments after the parameters).
+#[lean_obj::lean_export("Lean.Elab.Command.replaceIndFVars", boxed)]
 pub fn replace_ind_f_vars(
     num_params: Nat,
     old_f_vars: &LArray<Expr>,
@@ -1848,6 +1964,10 @@ pub fn replace_ind_f_vars(
 
 /// `addAndFinalizeInductiveDecl context`: the inductive declaration added, with its auxiliary
 /// recursors, then the finalization context.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addAndFinalizeInductiveDecl",
+    boxed
+)]
 pub fn add_and_finalize_inductive_decl(
     m: &mut TermM<'_>,
     context: AddAndFinalizeContext,
@@ -1885,6 +2005,7 @@ pub fn add_and_finalize_inductive_decl(
 
 /// `updateViewWithFunctorName view`: the type and its constructors renamed after the functor of
 /// the coinductive construction.
+#[lean_obj::lean_export("Lean.Elab.Command.updateViewWithFunctorName")]
 pub fn update_view_with_functor_name(view: InductiveView) -> InductiveView {
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     let new_ctors: Vec<_> = view
@@ -1905,6 +2026,7 @@ pub fn update_view_with_functor_name(view: InductiveView) -> InductiveView {
 }
 
 /// `InductiveViewToCoinductiveElab e`.
+#[lean_obj::lean_export("Lean.Elab.Command.InductiveViewToCoinductiveElab")]
 pub fn inductive_view_to_coinductive_elab(
     e: InductiveElabStep1,
 ) -> lean_types::lean::elab::coinductive::CoinductiveElabData {
@@ -1958,6 +2080,7 @@ fn is_prop(e: &Expr) -> bool {
 /// `mkInductiveDeclCore callback vars elabs rs scopeLevelNames`: the constructors elaborated, the
 /// parameters analyzed (section variables and promoted indices), the universes inferred and
 /// checked, then `callback` with the resulting context.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkInductiveDeclCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn mk_inductive_decl_core(
     m: &mut TermM<'_>,
     callback: Obj,
@@ -2297,6 +2420,7 @@ fn with_used_body(
 
 /// `withElaboratedHeaders vars elabs k`: the headers elaborated under the declaration's universe
 /// names, then `k vars elabs rs scopeLevelNames`.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.withElaboratedHeaders", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_elaborated_headers(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -2355,6 +2479,10 @@ pub fn with_elaborated_headers(
 }
 
 /// `mkInductiveDecl vars elabs`: the headers, then the core with `addAndFinalizeInductiveDecl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkInductiveDecl",
+    boxed
+)]
 pub fn mk_inductive_decl(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -2393,6 +2521,10 @@ static_names! {
 
 /// `mkAuxConstructions declNames`: `casesOn`, `recOn`, `ctorIdx`, the constructor eliminators,
 /// `noConfusion`, `below` and `brecOn`, as far as the environment has their prerequisites.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkAuxConstructions",
+    boxed
+)]
 pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<()> {
     use crate::core::rt::CoreOps;
     let env = m.inner().inner().env();
@@ -2442,6 +2574,10 @@ pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<(
 
 /// `elabInductiveViews vars elabs`: the inductive declaration added and compiled, then its
 /// auxiliary constructions, `sizeOf` instances, `below` and injectivity theorems.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViews",
+    boxed
+)]
 pub fn elab_inductive_views(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -2552,6 +2688,10 @@ fn throw_at_exposed_level_mvars(
 
 /// `ensureNoUnassignedLevelMVarsAtInductives views indTypes`: no universe metavariable left in the
 /// types and constructors (logged through their error infos, else reported at an expression).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ensureNoUnassignedLevelMVarsAtInductives",
+    boxed
+)]
 pub fn ensure_no_unassigned_level_m_vars_at_inductives(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -2652,6 +2792,10 @@ pub fn ensure_no_unassigned_level_m_vars_at_inductives(
 
 /// `elabFlatInductiveViews vars elabs`: the coinductive block's flat inductive (recursive
 /// occurrences as parameters) added and compiled, then its auxiliary constructions.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabFlatInductiveViews",
+    boxed
+)]
 pub fn elab_flat_inductive_views(
     m: &mut TermM<'_>,
     vars: LArray<Expr>,
@@ -2737,6 +2881,10 @@ pub fn elab_flat_inductive_views(
 
 /// `addTermInfoViews views`: the term info of the types and their constructors (after the
 /// docstrings, so hovers show them).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addTermInfoViews",
+    boxed
+)]
 pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R<()> {
     let (x, _scope_x) =
         crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
@@ -2826,6 +2974,10 @@ fn lift_term_elab_m<T: Value>(
 
 /// `applyDerivingHandlers views`: each `deriving` class's handlers, once per class, over the
 /// types of the block that derive it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.applyDerivingHandlers",
+    boxed
+)]
 pub fn apply_deriving_handlers(
     m: &mut lean_types::monad::CommandM<'_>,
     views: &LArray<InductiveView>,
@@ -2874,6 +3026,10 @@ pub fn apply_deriving_handlers(
 
 /// `elabInductiveViewsPostprocessing views`: deriving handlers, docstrings, the
 /// `afterCompilation` attributes and the term info of the block.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViewsPostprocessing",
+    boxed
+)]
 pub fn elab_inductive_views_postprocessing(
     m: &mut lean_types::monad::CommandM<'_>,
     views: LArray<InductiveView>,
@@ -2958,6 +3114,10 @@ fn with_mctx<T>(
 
 /// `elabInductiveViewsFinalize views res`: computed fields, then the elaborators' `prefinalize`
 /// steps, the `afterTypeChecking` attributes and the `finalize` steps, in the final local context.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabInductiveViewsFinalize",
+    boxed
+)]
 pub fn elab_inductive_views_finalize(
     m: &mut lean_types::monad::CommandM<'_>,
     views: LArray<InductiveView>,
@@ -3021,6 +3181,10 @@ static_names! {
 
 /// `elabHeadersAux views i acc`: the headers of `views[i:]` (parameters and resulting type),
 /// with the types' own names forbidden as auto-bound implicits.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.elabHeadersAux",
+    boxed
+)]
 pub fn elab_headers_aux(
     m: &mut TermM<'_>,
     views: LArray<InductiveView>,
@@ -3307,6 +3471,10 @@ fn for_each_where(
 
 /// `computeFixedIndexBitMask numParams indType indFVars`: which positions of the inductive's arity
 /// are fixed indices (the same variable in every constructor's result and recursive occurrence).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.computeFixedIndexBitMask",
+    boxed
+)]
 pub fn compute_fixed_index_bit_mask(
     m: &mut MetaM<'_>,
     num_params: Nat,
@@ -3403,6 +3571,7 @@ static_names! {
 
 /// `typelessBinder? stx`: the identifiers and binder kind of a binder without a type (`(x y)`,
 /// `{x}`, `⦃x⦄`, `[x]`), as the quotation patterns check them.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.typelessBinder?")]
 pub fn typeless_binder_q(
     stx: Syntax,
 ) -> LOption<
@@ -3762,6 +3931,7 @@ fn epiu_inner(
 /// `elabParamInfoUpdates params binders maybeParam` as an entry, generic in the monad (its
 /// `Monad`, `MonadError`, `MonadLCtx` and `MonadLiftT TermElabM` dictionaries): the action that
 /// runs the loop through the dictionaries.
+#[lean_obj::lean_export("Lean.Elab.Command.elabParamInfoUpdates", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
 pub fn elab_param_info_updates_entry(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_monad_error: lean_types::lean::exception::MonadError<Obj>,
@@ -3871,6 +4041,10 @@ fn level_mvar_id_eq(
 
 /// `accLevelAtCtor ctorParam r rOffset typeLMVarIds` (`StateT AccLevelState TermElabM`): the
 /// constraints from the universe of a constructor argument.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.accLevelAtCtor",
+    boxed
+)]
 pub fn acc_level_at_ctor(
     m: &mut TermM<'_>,
     ctor_param: Expr,
@@ -3899,6 +4073,10 @@ pub fn acc_level_at_ctor(
 
 /// `collectUniverseConstraints views r rOffset numParams indTypes typeLMVarIds`: the level
 /// constraints of every constructor argument after the parameters.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.collectUniverseConstraints",
+    boxed
+)]
 pub fn collect_universe_constraints(
     m: &mut TermM<'_>,
     views: &LArray<InductiveView>,
@@ -3940,6 +4118,10 @@ pub fn collect_universe_constraints(
 
 /// `ensureNoUnassignedMVarsAtInductives indTypes`: the unassigned metavariables of the types and
 /// constructors are reported (aborting the command when any is).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ensureNoUnassignedMVarsAtInductives",
+    boxed
+)]
 pub fn ensure_no_unassigned_m_vars_at_inductives(
     m: &mut TermM<'_>,
     ind_types: &LList<InductiveType>,
@@ -3997,6 +4179,10 @@ fn with_local_decls_dnd<T>(
 /// `mkFlatInductive views indFVars levelParams numVars numParams indTypes`: the flat inductive of
 /// a coinductive block, whose types take the recursive calls as extra parameters, added to the
 /// environment.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkFlatInductive",
+    boxed
+)]
 pub fn mk_flat_inductive(
     m: &mut TermM<'_>,
     views: LArray<InductiveView>,
@@ -4245,6 +4431,10 @@ fn command_trace(
 
 /// `checkNoInductiveNameConflicts elabs isCoinductive`: no two types or constructors of the block
 /// share a (user-facing) name.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.checkNoInductiveNameConflicts",
+    boxed
+)]
 pub fn check_no_inductive_name_conflicts(
     m: &mut lean_types::monad::CommandM<'_>,
     elabs: &LArray<InductiveElabStep1>,
@@ -4364,6 +4554,7 @@ fn run_term_elab_m<T: Value>(
 
 /// `elabInductives inductives`: the elaboration of a block of inductive types (coinductive
 /// predicates through their flat inductive).
+#[lean_obj::lean_export("Lean.Elab.Command.elabInductives", boxed)]
 pub fn elab_inductives(
     m: &mut lean_types::monad::CommandM<'_>,
     inductives: LArray<Prod<Modifiers, Syntax>>,
@@ -4472,6 +4663,7 @@ pub fn elab_inductives(
 }
 
 /// `elabInductive modifiers stx`.
+#[lean_obj::lean_export("Lean.Elab.Command.elabInductive", boxed)]
 pub fn elab_inductive(
     m: &mut lean_types::monad::CommandM<'_>,
     modifiers: Modifiers,
@@ -4485,6 +4677,7 @@ pub fn elab_inductive(
 }
 
 /// `elabMutualInductive elems`: a `mutual` block of inductive declarations (all `meta` or none).
+#[lean_obj::lean_export("Lean.Elab.Command.elabMutualInductive", boxed)]
 pub fn elab_mutual_inductive(
     m: &mut lean_types::monad::CommandM<'_>,
     elems: LArray<Syntax>,
@@ -4531,6 +4724,10 @@ fn lift_io_error(m: &mut TermM<'_>, err: lean_types::init::system::io_error::Err
 
 /// `addAuxRecs indTypes`: the auxiliary recursors the kernel added for nested inductives
 /// (`I.rec_1`, ...) registered in the elaborator's environment.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addAuxRecs",
+    boxed
+)]
 pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()> {
     use lean_types::lean::environment::AddConstAsyncResultApi;
     for ind_type in ind_types.iter() {
@@ -4588,6 +4785,10 @@ type LevelNatMap = lean_types::lean_std::data::hash_map::basic::HashMap<Level, N
 
 /// `simplifyResultingUniverse u paramConst`: a level equivalent to `u` at infinity (constant
 /// parts dominated by varying ones dropped), the form universe inference solves against.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.simplifyResultingUniverse",
+    boxed
+)]
 pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
     use lean_containers::hash_map::HashMapExt;
     use lean_types::lean::level::LevelView;
@@ -4739,6 +4940,7 @@ pub fn collect_used(
 
 /// `removeUnused elabs vars indTypes`: the local context without the variables of `vars` that
 /// neither the inductive types nor the elaborators' `collectUsedFVars` use.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.removeUnused", boxed, red_arg(x0 borrowed, x1 borrowed, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn remove_unused(
     m: &mut TermM<'_>,
     elabs: &LArray<InductiveElabStep2>,
@@ -4771,6 +4973,7 @@ pub fn remove_unused(
 
 /// `withUsed elabs vars indTypes k`: `k` with the used variables of `vars`, in the local context
 /// without the unused ones.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.withUsed", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_used(
     m: &mut TermM<'_>,
     elabs: &LArray<InductiveElabStep2>,
@@ -4872,6 +5075,10 @@ fn match_computed_field_modifiers(
 
 /// `applyComputedFields indViews`: the computed fields' implementations (`noncomputable` `def`s
 /// by pattern matching, elaborated together in a `mutual` block), then their overrides.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.applyComputedFields",
+    boxed
+)]
 pub fn apply_computed_fields(
     m: &mut lean_types::monad::CommandM<'_>,
     ind_views: &LArray<InductiveView>,
@@ -5168,6 +5375,7 @@ fn throw_checks(
 
 /// `checkValidInductiveModifier modifiers` (`[Monad m] [MonadError m]`): inductive types are
 /// neither `noncomputable` nor `partial`.
+#[lean_obj::lean_export("Lean.Elab.Command.checkValidInductiveModifier", erased = [0], red_arg(x1, x2, x3))]
 pub fn check_valid_inductive_modifier_generic(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -5192,6 +5400,7 @@ pub fn check_valid_inductive_modifier_generic(
 
 /// `checkValidCtorModifier modifiers` (`[Monad m] [MonadError m]`): constructors are neither
 /// `noncomputable`, `partial` nor `unsafe`, and have no attributes.
+#[lean_obj::lean_export("Lean.Elab.Command.checkValidCtorModifier", erased = [0], red_arg(x1, x2, x3))]
 pub fn check_valid_ctor_modifier(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -5224,6 +5433,7 @@ pub fn check_valid_ctor_modifier(
 
 /// `isInductiveCommand stx` (`[Monad m] [MonadEnv m]`): whether an `@[inductive_elab]`
 /// elaborator handles the command's kind.
+#[lean_obj::lean_export("Lean.Elab.Command.isInductiveCommand", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_inductive_command(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
@@ -5249,6 +5459,7 @@ pub fn is_inductive_command(
 
 /// `isMutualInductive stx` (`[Monad m] [MonadEnv m]`): whether every command of the `mutual`
 /// block is an inductive one (`allM`, stopping at the first that is not).
+#[lean_obj::lean_export("Lean.Elab.Command.isMutualInductive", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn is_mutual_inductive(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<Obj>,
@@ -5292,6 +5503,7 @@ fn all_inductive(
 
 /// `withCtorRef views ctorName k` (`[Monad m] [MonadRef m]`): `k` with the constructor's syntax
 /// as the reference, when one of the views declares it.
+#[lean_obj::lean_export("Lean.Elab.Command.withCtorRef", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn with_ctor_ref_generic(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_ref: lean_types::init::prelude::MonadRef<Obj>,
@@ -5317,6 +5529,7 @@ pub fn with_ctor_ref_generic(
 
 /// `InductiveView.withTypeRef view k` (`[Monad m] [MonadRef m]`): `k` with the type as the
 /// reference, else the view.
+#[lean_obj::lean_export("Lean.Elab.Command.InductiveView.withTypeRef", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn inductive_view_with_type_ref(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_ref: lean_types::init::prelude::MonadRef<Obj>,
@@ -5339,6 +5552,7 @@ pub fn inductive_view_with_type_ref(
 
 /// `withViewTypeRef views k` (`[Monad m] [MonadRef m]`): `k` with the first view's type as the
 /// reference, else the first view.
+#[lean_obj::lean_export("Lean.Elab.Command.withViewTypeRef", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn with_view_type_ref_generic(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_ref: lean_types::init::prelude::MonadRef<Obj>,
@@ -5388,19 +5602,19 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_ELAB_INSTINHABITEDMODIFIERS_DEFAULT: lean_obj::Obj = "l_Lean_Elab_instInhabitedModifiers_default";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabdescr "Lean.Elab.Command.instInhabitedInductiveElabDescr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr "Lean.Elab.Command.instInhabitedInductiveElabDescr" = {
         c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabdescr_default "Lean.Elab.Command.instInhabitedInductiveElabDescr.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabDescr.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabdescr_default "Lean.Elab.Command.instInhabitedInductiveElabDescr.default" = {
         c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_instinhabitedinductiveelabdescr_default_closed_0 "Lean.Elab.Command.instInhabitedInductiveElabDescr.default._closed_0" = {
         obj(p_l_lean_elab_command_instinhabitedinductiveelabdescr_default_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabstep1 "Lean.Elab.Command.instInhabitedInductiveElabStep1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1 "Lean.Elab.Command.instInhabitedInductiveElabStep1" = {
         c_l_lean_elab_command_instinhabitedinductiveelabstep1_default()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabstep1_default "Lean.Elab.Command.instInhabitedInductiveElabStep1.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep1.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep1_default "Lean.Elab.Command.instInhabitedInductiveElabStep1.default" = {
         let v229_x_1 = obj(p_l_lean_elab_command_instinhabitedinductiveelabstep1_default_lam_0_boxed_0());
         let _x_1 = nat(0);
         let v236_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
@@ -5413,10 +5627,10 @@ pub mod lean_consts {
         let v229_x_2 = ctor(0, [v236_x_7.clone(), v236_x_7.clone(), v236_x_6.clone(), v236_x_4.clone(), v236_x_4.clone(), v236_x_3.clone(), v236_x_7.clone(), v236_x_2.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_1.clone(), v236_x_2.clone(), v236_x_2.clone()], 4).u8(0, v236_x_5).u8(1, v236_x_5).u8(2, v236_x_5).u8(3, v236_x_5).finish();
         ctor(0, [v229_x_2.clone(), v229_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabstep2 "Lean.Elab.Command.instInhabitedInductiveElabStep2" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2 "Lean.Elab.Command.instInhabitedInductiveElabStep2" = {
         c_l_lean_elab_command_instinhabitedinductiveelabstep2_default()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_command_instinhabitedinductiveelabstep2_default "Lean.Elab.Command.instInhabitedInductiveElabStep2.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedInductiveElabStep2.default")] pub c_l_lean_elab_command_instinhabitedinductiveelabstep2_default "Lean.Elab.Command.instInhabitedInductiveElabStep2.default" = {
         let v230_x_1 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();
         let v233_x_1 = obj(p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_1_boxed_1(v230_x_1.clone()));
         let v233_x_2 = c_l_lean_elab_command_instinhabitedinductiveelabstep2_default_closed_0();

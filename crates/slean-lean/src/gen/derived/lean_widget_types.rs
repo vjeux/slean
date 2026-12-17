@@ -9,6 +9,9 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243429567_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::types::WidgetInstance,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -18,6 +21,10 @@ pub fn lean_widget_inst_rpc_encodable_widget_instance_enc_lean_widget_types_2243
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.WidgetInstance`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableWidgetInstance.dec._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_widget_instance_dec_lean_widget_types_2243429567_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {

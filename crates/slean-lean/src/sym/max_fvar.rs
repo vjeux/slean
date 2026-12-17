@@ -121,6 +121,7 @@ pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
 }
 
 /// The C entry's signature (gen/exports.rs): the monad handle first, `e` owned.
+#[lean_obj::lean_export("Lean.Meta.Sym.getMaxFVar?", boxed)]
 pub fn entry_get_max_fvar(s: &mut SymM<'_>, e: Expr) -> Res<LOption<FVarId>> {
     get_max_fvar(&e, s)
 }

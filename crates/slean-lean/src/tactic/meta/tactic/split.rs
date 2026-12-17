@@ -1232,6 +1232,7 @@ pub mod exports {
     use super::*;
 
     /// `withEqs lhs rhs k` (its type argument erased; `k` a Lean `MetaM` continuation).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_eqs(
         m: &mut MetaM<'_>,
         lhs: LArray<Expr>,
@@ -1256,6 +1257,10 @@ pub mod exports {
     }
 
     /// `generalizeMatchPropDiscrs mvarId discrs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchPropDiscrs",
+        boxed
+    )]
     pub fn generalize_match_prop_discrs(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1268,6 +1273,10 @@ pub mod exports {
     }
 
     /// `generalizeMatchDiscrs mvarId matcherDeclName motiveType discrs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs",
+        boxed
+    )]
     pub fn generalize_match_discrs(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1287,6 +1296,10 @@ pub mod exports {
     }
 
     /// `substDiscrEqs mvarId fvarSubst discrEqs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.substDiscrEqs",
+        boxed
+    )]
     pub fn subst_discr_eqs(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1298,19 +1311,26 @@ pub mod exports {
         super::subst_discr_eqs(m, &mvar_id, fvar_subst, &es)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.mkDiscrGenErrorMsg")]
     pub fn mk_discr_gen_error_msg(e: Expr) -> lean_types::lean::message::MessageData {
         super::mk_discr_gen_error_msg(&e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.throwDiscrGenError", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn throw_discr_gen_error(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::Obj> {
         crate::tactic::init_ports();
         super::throw_discr_gen_error(m, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.isDiscrGenException", boxed)]
     pub fn is_discr_gen_exception(ex: &Exception) -> bool {
         super::is_discr_gen_exception(ex)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore.pre",
+        boxed
+    )]
     pub fn simp_match_core_pre(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         match_decl_name: &Name,
@@ -1321,6 +1341,10 @@ pub mod exports {
         super::simp_match_core_pre(s, match_decl_name, match_eq_decl_name, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchCore",
+        boxed
+    )]
     pub fn simp_match_core(
         m: &mut MetaM<'_>,
         match_decl_name: Name,
@@ -1331,6 +1355,10 @@ pub mod exports {
         super::simp_match_core(m, match_decl_name, match_eq_decl_name, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchTargetCore",
+        boxed
+    )]
     pub fn simp_match_target_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1341,6 +1369,10 @@ pub mod exports {
         super::simp_match_target_core(m, &mvar_id, match_decl_name, match_eq_decl_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatch.pre",
+        boxed
+    )]
     pub fn simp_match_pre(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         e: Expr,
@@ -1349,6 +1381,7 @@ pub mod exports {
         super::simp_match_pre(s, e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.simpMatch", boxed)]
     pub fn simp_match(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1357,11 +1390,13 @@ pub mod exports {
         super::simp_match(m, e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.simpMatchTarget", boxed)]
     pub fn simp_match_target(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::simp_match_target(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.getSimpMatchContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_simp_match_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -1369,11 +1404,13 @@ pub mod exports {
         super::get_simp_match_context(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.splitMatch", boxed)]
     pub fn split_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         super::split_match(m, &mvar_id, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Split.applyMatchSplitter", boxed)]
     pub fn apply_match_splitter(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1390,6 +1427,7 @@ pub mod exports {
         super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.splitTarget?", boxed)]
     pub fn split_target_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1405,6 +1443,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.splitLocalDecl?", boxed)]
     pub fn split_local_decl_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1422,6 +1461,11 @@ pub mod exports {
 pub mod startup {
     /// `builtin_initialize discrGenExId : InternalExceptionId ← registerInternalExceptionId
     /// `discrGeneralizationFailure`: its `initFn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.initFn._@.Lean.Meta.Tactic.Split.806046213._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_discr_gen_ex_id() -> Result<
         lean_types::lean::internal_exception_id::InternalExceptionId,
         lean_types::init::system::io_error::Error,
@@ -1436,6 +1480,11 @@ pub mod startup {
 
     /// `builtin_initialize registerTraceClass `split.debug; registerTraceClass `split.failure`:
     /// its `initFn` (each class's reference the initializer itself).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Split.3995480609._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
         let r = || {
             crate::core::rt::names::hygienic_private_name(

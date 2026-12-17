@@ -46,6 +46,10 @@ fn is_atom(e: &Expr) -> bool {
 }
 
 /// `hashChild e` (private): an atom's structural hash, a compound's pointer hash.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.hashChild",
+    boxed
+)]
 pub fn hash_child(e: &Expr) -> u64 {
     if is_atom(e) {
         expr_hash(e)
@@ -55,6 +59,10 @@ pub fn hash_child(e: &Expr) -> u64 {
 }
 
 /// `alphaHash e` (private): `AlphaKey`'s hash, on the children's pointers.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaHash",
+    boxed
+)]
 pub fn alpha_hash(e: &Expr) -> u64 {
     match e.view() {
         ExprView::App { r#fn, arg } => mix_hash(hash_child(r#fn), hash_child(arg)),
@@ -97,6 +105,10 @@ fn nat_hash(n: &Nat) -> u64 {
 }
 
 /// `alphaEq e₁ e₂` (private): `AlphaKey`'s equality, on the children's pointers.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.alphaEq",
+    boxed
+)]
 pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
     match (e1.view(), e2.view()) {
         (ExprView::App { r#fn: f1, arg: a1 }, ExprView::App { r#fn: f2, arg: a2 }) => {
@@ -181,6 +193,7 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
 }
 
 /// `isGrindGadget declName`: the grind gadgets `unfoldReducible` keeps.
+#[lean_obj::lean_export("Lean.Meta.Sym.isGrindGadget", boxed)]
 pub fn is_grind_gadget(decl_name: &Name) -> bool {
     decl_name.key_eq(EQ_MATCH.get())
         || decl_name.key_eq(MATCH_COND.get())
@@ -189,6 +202,7 @@ pub fn is_grind_gadget(decl_name: &Name) -> bool {
 
 /// `isUnfoldReducibleCandidate env declName`: a reducible constant, not a gadget nor a
 /// projection function.
+#[lean_obj::lean_export("Lean.Meta.Sym.isUnfoldReducibleCandidate", boxed)]
 pub fn is_unfold_reducible_candidate(env: LeanEnvironment, decl_name: Name) -> bool {
     is_unfold_reducible_candidate_ref(&env, &decl_name)
 }
@@ -205,6 +219,10 @@ pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name
 }
 
 /// `isReducible ctx declName` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible",
+    boxed
+)]
 pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
     is_reducible_ref(&ctx, &decl_name)
 }
@@ -432,6 +450,7 @@ fn of_st(st: St) -> SymState {
 }
 
 /// `go e` (private), on its `EStateM Unit State` result.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go", boxed)]
 pub fn go(e: Expr, ctx: &Context, s: SymState) -> EResult<lean_obj::Obj, SymState, Expr> {
     let mut st = to_st(&s);
     drop(s);
@@ -442,6 +461,11 @@ pub fn go(e: Expr, ctx: &Context, s: SymState) -> EResult<lean_obj::Obj, SymStat
 }
 
 /// `save e r` (private), on its `EStateM Unit State` result.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save",
+    boxed,
+    red_arg(x0, x1, x3)
+)]
 pub fn save(
     e: Expr,
     r: Expr,
@@ -456,6 +480,7 @@ pub fn save(
 
 /// `shareCommonAlpha e cache`: `e` maximally shared up to alpha-equivalence; on a failed check,
 /// the cache accumulated so far.
+#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonAlpha", boxed)]
 pub fn share_common_alpha(
     e: Expr,
     cache: Cache,
@@ -574,6 +599,11 @@ fn run_inc(
 }
 
 /// `saveInc e` (private), on its `AlphaShareCommonM` result.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc",
+    boxed,
+    red_arg(x0, x2)
+)]
 pub fn save_inc(
     e: Expr,
     _ctx: &Context,
@@ -583,6 +613,10 @@ pub fn save_inc(
 }
 
 /// `shareCommonAlphaInc.go e` (private), on its `AlphaShareCommonM` result.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go",
+    boxed
+)]
 pub fn share_common_alpha_inc_go(
     e: Expr,
     ctx: &Context,
@@ -592,6 +626,7 @@ pub fn share_common_alpha_inc_go(
 }
 
 /// `shareCommonAlphaInc e`: incremental hash-consing for terms built around shared subterms.
+#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonAlphaInc", boxed)]
 pub fn share_common_alpha_inc(
     e: Expr,
     ctx: &Context,
@@ -609,17 +644,20 @@ lean_obj::import! {
 }
 
 /// `instHashableAlphaKey`: `⟨fun k => alphaHash k.expr⟩`.
+#[lean_obj::lean_export("Lean.Meta.Sym.instHashableAlphaKey")]
 pub fn inst_hashable_alpha_key() -> lean_obj::Obj {
     lean_obj::Value::into_obj(alpha_hash_pap())
 }
 
 /// `instBEqAlphaKey`: `⟨fun k₁ k₂ => alphaEq k₁.expr k₂.expr⟩`.
+#[lean_obj::lean_export("Lean.Meta.Sym.instBEqAlphaKey")]
 pub fn inst_beq_alpha_key() -> lean_obj::Obj {
     lean_obj::Value::into_obj(alpha_eq_pap())
 }
 
 /// `dummy` (private): the sentinel key `{ expr := mkConst `__dummy__ }` (`AlphaKey` is its one
 /// field, unboxed).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy")]
 pub fn dummy() -> Expr {
     crate::data::vocab::expr::mk_const(
         slean_init::core_data::init::prelude::name_mk_str1(lean_obj::LString::new("__dummy__")),
@@ -628,6 +666,7 @@ pub fn dummy() -> Expr {
 }
 
 /// `instHashableAlphaKey`'s private method body, `alphaHash k.expr` (`AlphaKey` unboxed).
+#[lean_obj::lean_export("Lean.Meta.Sym.instHashableAlphaKey._private_1", boxed)]
 pub fn inst_hashable_alpha_key_private_1(
     k: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
 ) -> u64 {
@@ -636,6 +675,7 @@ pub fn inst_hashable_alpha_key_private_1(
 }
 
 /// `instBEqAlphaKey`'s private method body, `alphaEq k₁.expr k₂.expr` (`AlphaKey` unboxed).
+#[lean_obj::lean_export("Lean.Meta.Sym.instBEqAlphaKey._private_1", boxed)]
 pub fn inst_beq_alpha_key_private_1(
     k1: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
     k2: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,

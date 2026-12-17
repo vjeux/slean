@@ -54,28 +54,53 @@ fn run_core_m(ctx: Obj, x: Closure) -> Obj {
 
 /// `ppExprWithInfos := fun ctx e => ctx.runMetaM <| withoutContext <| ppExprWithInfos e`
 /// (`initFn._lam_0`; `optsPerPos := {}`, `delab := Delaborator.delab`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn pp_fns_lam_0(ctx: Obj, e: Obj) -> Obj {
     run_meta_m(ctx, pp_expr_with_infos(e, Obj::boxed(1), delab()))
 }
 
 /// `ppConstNameWithInfos := fun ctx n => ctx.runMetaM <| withoutContext <| ppConstNameWithInfos
 /// n` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn pp_fns_lam_1(ctx: Obj, n: Obj) -> Obj {
     run_meta_m(ctx, pp_const_name_with_infos(n))
 }
 
 /// `ppLevel := fun ctx l => ctx.runMetaM <| withoutContext <| ppLevel l` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_2._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn pp_fns_lam_2(ctx: Obj, l: Obj) -> Obj {
     run_meta_m(ctx, pp_level(l))
 }
 
 /// `ppGoal := fun ctx mvarId => ctx.runMetaM <| withoutContext <| Meta.ppGoal mvarId`
 /// (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_3._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn pp_fns_lam_3(ctx: Obj, g: Obj) -> Obj {
     run_meta_m(ctx, pp_goal(g))
 }
 
 /// `ppTerm := fun ctx stx => ctx.runCoreM <| withoutContext <| ppTerm stx` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_4._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn pp_fns_lam_4(ctx: Obj, stx: Obj) -> Obj {
     run_core_m(ctx, pp_term(stx))
 }
@@ -83,6 +108,12 @@ pub fn pp_fns_lam_4(ctx: Obj, stx: Obj) -> Obj {
 /// `builtin_initialize ppFnsRef.set { ppExprWithInfos, ppConstNameWithInfos, ppTerm, ppLevel,
 /// ppGoal }` (src/Lean/PrettyPrinter.lean:111): its `initFn`, the fields the paps of the exported
 /// lambdas (FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_pp_fns_ref() -> Result<Obj, IoError> {
     use lean_types::lean::util::pp_ext::{PPFns, PPFnsApi as _};
     let sh = |c: Closure| lean_obj::Shared::new(c.into_obj()).into_inner();

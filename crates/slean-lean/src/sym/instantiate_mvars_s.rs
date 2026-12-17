@@ -24,6 +24,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
 }
 
 /// `instantiateMVarsS e`: `e` with its metavariables instantiated, maximally shared.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateMVarsS", boxed)]
 pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !(e.has_expr_mvar() || e.has_level_mvar()) {
         return Ok(e);
@@ -33,6 +34,7 @@ pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `instantiateMVarsIfMVarAppS e`: only when the head of `e` is a metavariable.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateMVarsIfMVarAppS", boxed)]
 pub fn instantiate_mvars_if_mvar_app_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let mut f = &e;
     while let ExprView::App { r#fn, .. } = f.view() {

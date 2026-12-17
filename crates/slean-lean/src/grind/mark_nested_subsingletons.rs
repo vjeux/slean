@@ -39,6 +39,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 }
 
 /// `isMarkedSubsingletonConst e`: `Grind.nestedProof` or `Grind.nestedDecidable`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isMarkedSubsingletonConst", boxed)]
 pub fn is_marked_subsingleton_const(e: &Expr) -> bool {
     match e.view() {
         ExprView::Const { decl_name, .. } => {
@@ -73,6 +74,7 @@ fn app_spine(e: &Expr) -> (Expr, Vec<Expr>) {
 
 /// `isMarkedSubsingletonApp e`: a marker applied to exactly its two arguments (over-applied
 /// markers are marked again).
+#[lean_obj::lean_export("Lean.Meta.Grind.isMarkedSubsingletonApp", boxed)]
 pub fn is_marked_subsingleton_app(e: &Expr) -> bool {
     let (f, n) = app_fn_num_args(e);
     is_marked_subsingleton_const(f) && n == 2
@@ -410,6 +412,7 @@ fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
 
 /// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked, under
 /// the profiler's "grind mark subsingleton" (Lean's `profileitM`; spec 025 FR11).
+#[lean_obj::lean_export("Lean.Meta.Grind.markNestedSubsingletons", boxed)]
 pub fn mark_nested_subsingletons(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(g, "grind mark subsingleton", move |g| {
         let mut cache = Cache::empty();
@@ -418,6 +421,7 @@ pub fn mark_nested_subsingletons(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `markProof e`: the proof `e` marked with `Lean.Grind.nestedProof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.markProof", boxed)]
 pub fn mark_proof(g: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     let (f, _) = app_fn_num_args(&e);
     if matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == NESTED_PROOF.get()) {

@@ -206,12 +206,15 @@ pub fn report_diag(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.reportDiag", boxed)]
     pub fn report_diag(m: &mut MetaM<'_>, diag: Diagnostics) -> R<()> {
         super::report_diag(m, &diag)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkDiagMessages", boxed)]
     pub fn mk_diag_messages(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<LArray<MessageData>> {
         Ok(LArray::from_vec(super::mk_diag_messages(m, diag)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkSimpDiagSummary", boxed)]
     pub fn mk_simp_diag_summary(
         m: &mut MetaM<'_>,
         counters: &lean_obj::Obj,

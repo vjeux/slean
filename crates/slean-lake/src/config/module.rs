@@ -73,6 +73,7 @@ fn ir_path(m: &Obj, ext: &str) -> FilePath {
 }
 
 /// `Lake.Module.leanFile`: `pkg.dir / pkg.srcDir / lib.srcDir`, the module's path, `.lean`.
+#[lean_obj::lean_export("Lake.Module.leanFile")]
 pub fn lean_file(m: Obj) -> FilePath {
     let (pkg, cfg, lib_cfg, name) = parts(&m);
     let src = join_relative_port(fp(field(pkg, 4)), normalize(fp(field(cfg, 4))));
@@ -85,51 +86,61 @@ pub fn lean_file(m: Obj) -> FilePath {
 }
 
 /// `Lake.Module.oleanFile`.
+#[lean_obj::lean_export("Lake.Module.oleanFile")]
 pub fn olean_file(m: Obj) -> FilePath {
     lib_path(&m, "olean")
 }
 
 /// `Lake.Module.oleanServerFile`.
+#[lean_obj::lean_export("Lake.Module.oleanServerFile")]
 pub fn olean_server_file(m: Obj) -> FilePath {
     lib_path(&m, "olean.server")
 }
 
 /// `Lake.Module.oleanPrivateFile`.
+#[lean_obj::lean_export("Lake.Module.oleanPrivateFile")]
 pub fn olean_private_file(m: Obj) -> FilePath {
     lib_path(&m, "olean.private")
 }
 
 /// `Lake.Module.ileanFile`.
+#[lean_obj::lean_export("Lake.Module.ileanFile")]
 pub fn ilean_file(m: Obj) -> FilePath {
     lib_path(&m, "ilean")
 }
 
 /// `Lake.Module.irSigFile`.
+#[lean_obj::lean_export("Lake.Module.irSigFile")]
 pub fn ir_sig_file(m: Obj) -> FilePath {
     lib_path(&m, "ir.sig")
 }
 
 /// `Lake.Module.irFile`.
+#[lean_obj::lean_export("Lake.Module.irFile")]
 pub fn ir_file(m: Obj) -> FilePath {
     lib_path(&m, "ir")
 }
 
 /// `Lake.Module.traceFile`.
+#[lean_obj::lean_export("Lake.Module.traceFile")]
 pub fn trace_file(m: Obj) -> FilePath {
     lib_path(&m, "trace")
 }
 
 /// `Lake.Module.irTraceFile`.
+#[lean_obj::lean_export("Lake.Module.irTraceFile")]
 pub fn ir_trace_file(m: Obj) -> FilePath {
     lib_path(&m, "ir.trace")
 }
 
 /// `Lake.Module.setupFile`.
+#[lean_obj::lean_export("Lake.Module.setupFile")]
 pub fn setup_file(m: Obj) -> FilePath {
     ir_path(&m, "setup.json")
 }
 
 /// `Lake.Module.cFile`.
+#[lean_obj::lean_export("Lake.Module.cFile")]
 pub fn c_file(m: Obj) -> FilePath {
     ir_path(&m, "c")
 }
@@ -189,33 +200,39 @@ fn mod_path(dir: &FilePath, name: Name, ext: &str) -> FilePath {
 }
 
 /// `Lake.Module.pkg`: its library's package.
+#[lean_obj::lean_export("Lake.Module.pkg", boxed)]
 pub fn module_pkg(m: &Obj) -> Obj {
     m_pkg(m).clone()
 }
 
 /// `Lake.Module.rootDir`: its library's root directory.
+#[lean_obj::lean_export("Lake.Module.rootDir")]
 pub fn module_root_dir(m: Obj) -> FilePath {
     lib_cfg::root_dir(m_lib(&m).clone())
 }
 
 /// `Lake.Module.fileName ext`: the name's last component with the extension.
+#[lean_obj::lean_export("Lake.Module.fileName", boxed)]
 pub fn module_file_name(ext: &LString, m: &Obj) -> LString {
     let base = name_get_string(m_name(m));
     LString::new(&add_extension(base.as_str(), ext.as_str()))
 }
 
 /// `Lake.Module.filePath dir ext`: `Lean.modToFilePath dir name ext`.
+#[lean_obj::lean_export("Lake.Module.filePath", boxed)]
 pub fn module_file_path(dir: &FilePath, ext: &LString, m: Obj) -> FilePath {
     slean_lean::data::util::path::mod_to_file_path(dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.srcPath ext`: in its library's source directory.
+#[lean_obj::lean_export("Lake.Module.srcPath", boxed)]
 pub fn module_src_path(ext: &LString, m: Obj) -> FilePath {
     let dir = lib_cfg::src_dir(m_lib(&m).clone());
     slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.relLeanFile`: its `.lean` source relative to the package directory.
+#[lean_obj::lean_export("Lake.Module.relLeanFile")]
 pub fn module_rel_lean_file(m: Obj) -> FilePath {
     let dir = FilePath::cast_ref(field(m_pkg(&m), 4)).clone();
     let src = module_src_path(&LString::new("lean"), m);
@@ -223,24 +240,28 @@ pub fn module_rel_lean_file(m: Obj) -> FilePath {
 }
 
 /// `Lake.Module.leanLibPath ext`: in its package's Lean library directory.
+#[lean_obj::lean_export("Lake.Module.leanLibPath", boxed)]
 pub fn module_lean_lib_path(ext: &LString, m: Obj) -> FilePath {
     let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
     slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.leanLibDir`: its prefix's directory in the Lean library directory.
+#[lean_obj::lean_export("Lake.Module.leanLibDir")]
 pub fn module_lean_lib_dir(m: Obj) -> FilePath {
     let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
     mod_path(&dir, name_get_prefix(m_name(&m)), "")
 }
 
 /// `Lake.Module.irPath ext`: in its package's IR directory.
+#[lean_obj::lean_export("Lake.Module.irPath", boxed)]
 pub fn module_ir_path(ext: &LString, m: Obj) -> FilePath {
     let dir = pkg_cfg::ir_dir(m_pkg(&m).clone());
     slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.irDir`: its prefix's directory in the IR directory.
+#[lean_obj::lean_export("Lake.Module.irDir")]
 pub fn module_ir_dir(m: Obj) -> FilePath {
     let dir = pkg_cfg::ir_dir(m_pkg(&m).clone());
     mod_path(&dir, name_get_prefix(m_name(&m)), "")
@@ -257,20 +278,21 @@ macro_rules! ir_files {
 
 ir_files! {
     /// `Lake.Module.irSetupFile`.
-    module_ir_setup_file = "irsetup.json";
+    #[lean_obj::lean_export("Lake.Module.irSetupFile")] module_ir_setup_file = "irsetup.json";
     /// `Lake.Module.coExportFile`.
-    module_co_export_file = "c.o.export";
+    #[lean_obj::lean_export("Lake.Module.coExportFile")] module_co_export_file = "c.o.export";
     /// `Lake.Module.coNoExportFile`.
-    module_co_no_export_file = "c.o.noexport";
+    #[lean_obj::lean_export("Lake.Module.coNoExportFile")] module_co_no_export_file = "c.o.noexport";
     /// `Lake.Module.bcFile`.
-    module_bc_file = "bc";
+    #[lean_obj::lean_export("Lake.Module.bcFile")] module_bc_file = "bc";
     /// `Lake.Module.bcoFile`.
-    module_bco_file = "bc.o";
+    #[lean_obj::lean_export("Lake.Module.bcoFile")] module_bco_file = "bc.o";
     /// `Lake.Module.ltarFile`.
-    module_ltar_file = "ltar";
+    #[lean_obj::lean_export("Lake.Module.ltarFile")] module_ltar_file = "ltar";
 }
 
 /// `Lake.Module.bcFile?`: the LLVM bitcode file, with an LLVM backend.
+#[lean_obj::lean_export("Lake.Module.bcFile?")]
 pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
     use lean_types::containers::OptionApi;
     if lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0)) {
@@ -281,6 +303,7 @@ pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
 }
 
 /// `Lake.Module.dynlibSuffix`: `-1`.
+#[lean_obj::lean_export("Lake.Module.dynlibSuffix")]
 pub fn module_dynlib_suffix() -> LString {
     LString::new("-1")
 }
@@ -296,6 +319,7 @@ lean_obj::import! {
 
 /// `Lake.Module.postponeCompile`: the module's `compiler.postponeCompile` option (its options are
 /// its library's).
+#[lean_obj::lean_export("Lake.Module.postponeCompile", boxed)]
 pub fn module_postpone_compile(m: &Obj) -> bool {
     use lean_types::containers::BoxedApi;
     let opts = lean_options_to_options(lib_cfg::lean_options(m_lib(m)));
@@ -306,6 +330,7 @@ pub fn module_postpone_compile(m: &Obj) -> bool {
 }
 
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.
+#[lean_obj::lean_export("Lake.Module.dynlibName")]
 pub fn module_dynlib_name(m: Obj) -> LString {
     let id = pkg_cfg::id_q(m_pkg(&m).clone());
     slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
@@ -315,6 +340,7 @@ pub fn module_dynlib_name(m: Obj) -> LString {
 }
 
 /// `Lake.Module.dynlibFile`: `<dynlibName>.<sharedLibExt>` in the Lean library directory.
+#[lean_obj::lean_export("Lake.Module.dynlibFile")]
 pub fn module_dynlib_file(m: Obj) -> FilePath {
     let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
     let file = format!(
@@ -345,52 +371,54 @@ macro_rules! from_lib_owned {
 
 from_lib_ref! {
     /// `Lake.Module.serverOptions`.
-    module_server_options -> LeanOptions = server_options;
+    #[lean_obj::lean_export("Lake.Module.serverOptions", boxed)] module_server_options -> LeanOptions = server_options;
     /// `Lake.Module.buildType`.
-    module_build_type -> u8 = build_type;
+    #[lean_obj::lean_export("Lake.Module.buildType", boxed)] module_build_type -> u8 = build_type;
     /// `Lake.Module.backend`.
-    module_backend -> u8 = backend;
+    #[lean_obj::lean_export("Lake.Module.backend", boxed)] module_backend -> u8 = backend;
     /// `Lake.Module.allowImportAll`.
-    module_allow_import_all -> bool = allow_import_all;
+    #[lean_obj::lean_export("Lake.Module.allowImportAll", boxed)] module_allow_import_all -> bool = allow_import_all;
     /// `Lake.Module.requiresModuleSystem`.
-    module_requires_module_system -> bool = requires_module_system;
+    #[lean_obj::lean_export("Lake.Module.requiresModuleSystem", boxed)] module_requires_module_system -> bool = requires_module_system;
     /// `Lake.Module.allowNonModules`.
-    module_allow_non_modules -> bool = allow_non_modules;
+    #[lean_obj::lean_export("Lake.Module.allowNonModules", boxed)] module_allow_non_modules -> bool = allow_non_modules;
     /// `Lake.Module.leanOptions`.
-    module_lean_options -> LeanOptions = lean_options;
+    #[lean_obj::lean_export("Lake.Module.leanOptions", boxed)] module_lean_options -> LeanOptions = lean_options;
     /// `Lake.Module.leanArgs`.
-    module_lean_args -> LArray<LString> = lean_args;
+    #[lean_obj::lean_export("Lake.Module.leanArgs", boxed)] module_lean_args -> LArray<LString> = lean_args;
     /// `Lake.Module.leancArgs`.
-    module_leanc_args -> LArray<LString> = leanc_args;
+    #[lean_obj::lean_export("Lake.Module.leancArgs", boxed)] module_leanc_args -> LArray<LString> = leanc_args;
     /// `Lake.Module.platformIndependent`.
-    module_platform_independent -> lean_types::Option<lean_types::Boxed<bool>> = platform_independent;
+    #[lean_obj::lean_export("Lake.Module.platformIndependent", boxed)] module_platform_independent -> lean_types::Option<lean_types::Boxed<bool>> = platform_independent;
     /// `Lake.Module.shouldPrecompileImports`.
-    module_should_precompile_imports -> bool = precompile_imports;
+    #[lean_obj::lean_export("Lake.Module.shouldPrecompileImports", boxed)] module_should_precompile_imports -> bool = precompile_imports;
     /// `Lake.Module.shouldPrecompile`.
-    module_should_precompile -> bool = precompile_modules;
+    #[lean_obj::lean_export("Lake.Module.shouldPrecompile", boxed)] module_should_precompile -> bool = precompile_modules;
 }
 
 from_lib_owned! {
     /// `Lake.Module.dynlibs`.
-    module_dynlibs -> LArray<Obj> = dynlibs;
+    #[lean_obj::lean_export("Lake.Module.dynlibs")] module_dynlibs -> LArray<Obj> = dynlibs;
     /// `Lake.Module.plugins`.
-    module_plugins -> LArray<Obj> = plugins;
+    #[lean_obj::lean_export("Lake.Module.plugins")] module_plugins -> LArray<Obj> = plugins;
     /// `Lake.Module.weakLeanArgs`.
-    module_weak_lean_args -> LArray<LString> = weak_lean_args;
+    #[lean_obj::lean_export("Lake.Module.weakLeanArgs")] module_weak_lean_args -> LArray<LString> = weak_lean_args;
     /// `Lake.Module.weakLeancArgs`.
-    module_weak_leanc_args -> LArray<LString> = weak_leanc_args;
+    #[lean_obj::lean_export("Lake.Module.weakLeancArgs")] module_weak_leanc_args -> LArray<LString> = weak_leanc_args;
     /// `Lake.Module.linkArgs`.
-    module_link_args -> LArray<LString> = link_args;
+    #[lean_obj::lean_export("Lake.Module.linkArgs")] module_link_args -> LArray<LString> = link_args;
     /// `Lake.Module.weakLinkArgs`.
-    module_weak_link_args -> LArray<LString> = weak_link_args;
+    #[lean_obj::lean_export("Lake.Module.weakLinkArgs")] module_weak_link_args -> LArray<LString> = weak_link_args;
 }
 
 /// `Lake.Module.nativeFacets shouldExport`: its library's.
+#[lean_obj::lean_export("Lake.Module.nativeFacets", boxed)]
 pub fn module_native_facets(m: Obj, should_export: bool) -> LArray<Obj> {
     lib_cfg::native_facets(m_lib(&m).clone(), should_export)
 }
 
 /// `Lake.Module.leanIncludeDir?`: the package's bootstrap include directory, when bootstrapped.
+#[lean_obj::lean_export("Lake.Module.leanIncludeDir?")]
 pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
     use lean_types::containers::OptionApi;
     let pkg = m_pkg(&m).clone();
@@ -402,6 +430,7 @@ pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
 }
 
 /// `Lake.ModuleSet.empty`: `∅`.
+#[lean_obj::lean_export("Lake.ModuleSet.empty")]
 pub fn module_set_empty() -> Obj {
     use lean_containers::HashSetExt;
     // The empty set's layout does not depend on the element type.
@@ -409,11 +438,13 @@ pub fn module_set_empty() -> Obj {
 }
 
 /// `Lake.OrdModuleSet.empty`: `OrdHashSet.empty`, an empty set and array.
+#[lean_obj::lean_export("Lake.OrdModuleSet.empty")]
 pub fn ord_module_set_empty() -> Obj {
     Obj::new_ctor(0, [module_set_empty(), LArray::<Obj>::new().into_obj()], 0).finish()
 }
 
 /// `Lake.ModuleMap.empty`.
+#[lean_obj::lean_export("Lake.ModuleMap.empty", erased = [0])]
 pub fn module_map_empty() -> Obj {
     use lean_containers::TreeMapExt;
     lean_types::lean_std::data::tree_map::basic::TreeMap::<Obj, Obj>::empty().into_obj()
@@ -424,6 +455,7 @@ fn module_of(lib: &Obj, name: Name) -> Obj {
 }
 
 /// `Lake.LeanLib.findModule? mod`: the module, if the library builds it.
+#[lean_obj::lean_export("Lake.LeanLib.findModule?")]
 pub fn lean_lib_find_module_q(m: Name, lib: Obj) -> lean_types::Option<Obj> {
     use lean_types::containers::OptionApi;
     if lib_cfg::is_buildable_module(&m, &lib) {
@@ -473,6 +505,7 @@ fn modules_in_dir(
 
 /// `Lake.LeanLib.getModuleArray self`: the library's modules, as its globs give them (`one`,
 /// `submodules`, `andSubmodules`: the module and its submodules in its source directory).
+#[lean_obj::lean_export("Lake.LeanLib.getModuleArray", io, boxed)]
 pub fn lean_lib_get_module_array(
     lib: Obj,
 ) -> Result<LArray<Obj>, lean_types::init::system::io_error::Error> {
@@ -497,6 +530,7 @@ pub fn lean_lib_get_module_array(
 }
 
 /// `Lake.LeanLib.rootModules`: the roots the library builds.
+#[lean_obj::lean_export("Lake.LeanLib.rootModules")]
 pub fn root_modules(lib: Obj) -> LArray<Obj> {
     let v = lib_cfg::roots(&lib)
         .iter()
@@ -507,6 +541,7 @@ pub fn root_modules(lib: Obj) -> LArray<Obj> {
 }
 
 /// `Lake.ModuleMap.empty._redArg`: [`module_map_empty`] without the erased type.
+#[lean_obj::lean_export("Lake.ModuleMap.empty._redArg", world, boxed)]
 pub fn module_map_empty_red_arg() -> Obj {
     module_map_empty()
 }
@@ -521,21 +556,25 @@ lean_obj::import! {
 }
 
 /// `Lake.instBEqModule`: `beq m n := m.name == n.name`.
+#[lean_obj::lean_export("Lake.instBEqModule")]
 pub fn inst_beq_module() -> Obj {
     beq_pap().into_obj()
 }
 
 /// `Lake.instHashableModule`: `hash m := hash m.name`.
+#[lean_obj::lean_export("Lake.instHashableModule")]
 pub fn inst_hashable_module() -> Obj {
     hash_pap().into_obj()
 }
 
 /// `Lake.instToJsonModule`: `⟨(toJson ·.name)⟩`.
+#[lean_obj::lean_export("Lake.instToJsonModule")]
 pub fn inst_to_json_module() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.instToStringModule`: `⟨(·.name.toString)⟩`.
+#[lean_obj::lean_export("Lake.instToStringModule")]
 pub fn inst_to_string_module() -> Obj {
     to_string_pap().into_obj()
 }
@@ -548,11 +587,13 @@ fn module_name_of(m: &Obj) -> &Name {
 }
 
 /// `Lake.instBEqModule._lam_0`: `m.name == n.name`.
+#[lean_obj::lean_export("Lake.instBEqModule._lam_0", boxed)]
 pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> u8 {
     lean_types::externs::init::prelude::name_beq(module_name_of(m), module_name_of(n)) as u8
 }
 
 /// `Lake.instHashableModule._lam_0`: `hash m.name`.
+#[lean_obj::lean_export("Lake.instHashableModule._lam_0", boxed)]
 pub fn inst_hashable_module_lam_0(m: &Obj) -> u64 {
     <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
         module_name_of(m).as_obj(),
@@ -560,6 +601,7 @@ pub fn inst_hashable_module_lam_0(m: &Obj) -> u64 {
 }
 
 /// `Lake.instToJsonModule._lam_0`: `toJson m.name` (its string).
+#[lean_obj::lean_export("Lake.instToJsonModule._lam_0")]
 pub fn inst_to_json_module_lam_0(m: Obj) -> Obj {
     let s = slean_init::core_data::init::data::to_string::name::name_to_string(
         module_name_of(&m).clone(),
@@ -569,6 +611,7 @@ pub fn inst_to_json_module_lam_0(m: Obj) -> Obj {
 }
 
 /// `Lake.instToStringModule._lam_0`: `m.name.toString`.
+#[lean_obj::lean_export("Lake.instToStringModule._lam_0")]
 pub fn inst_to_string_module_lam_0(m: Obj) -> Obj {
     slean_init::core_data::init::data::to_string::name::name_to_string(
         module_name_of(&m).clone(),

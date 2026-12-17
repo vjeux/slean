@@ -43,11 +43,13 @@ fn store_holds_root(dir: &str, pkg: &str) -> bool {
         .is_some_and(|s| s.roots.contains(pkg))
 }
 
-/// Registers [`store_holds_root`] with slean-data's `findOLean` (the driver at startup, and
-/// `lean_initialize` in a program linked against slean's `libleanshared`).
+/// Registers [`store_holds_root`] with slean-data's `findOLean`, [`virtual_file`] with slean-rt
+/// and [`held_part_bytes`] with slean-olean-abi's `CompactedRegion.read` (the driver at startup,
+/// and `lean_initialize` in a program linked against slean's `libleanshared`).
 pub fn install_store_hook() {
     crate::data::util::path::set_store_root_hook(store_holds_root);
     slean_rt::io::set_virtual_file_hook(virtual_file);
+    slean_olean_abi::externs::set_held_part_hook(held_part_bytes);
 }
 
 /// slean-db's `native::held_part_meta` as slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a
@@ -66,8 +68,8 @@ fn virtual_file(path: &[u8], need_size: bool) -> Option<slean_rt::io::VirtualFil
 /// spec 038 FR2: the bytes of the module part file a search-path directory's store holds at `path`
 /// (slean-db's `native::held_part`), which the file system lacks: slean-olean-abi's
 /// `CompactedRegion.read` of such a path (`readModuleData (← findOLean m)` in a store-only
-/// release).
-pub fn held_part_bytes(path: &str) -> Option<std::sync::Arc<[u8]>> {
+/// release), registered by [`install_store_hook`].
+fn held_part_bytes(path: &str) -> Option<std::sync::Arc<[u8]>> {
     slean_db::native::held_part_bytes(Path::new(path), &search)
 }
 
@@ -315,34 +317,6 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
     read_held(&held, &name, &olean, ir, limit)
 }
 
-thread_local! {
-    /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
-    static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// spec 038: runs `f` with the regions this thread saves (`CompactedRegion.save`, so
-/// `saveModuleData` and `saveModuleDataParts`) kept in memory instead of written: their paths and
-/// bytes, in the order they were saved. A `.slean` writer encodes them with no scratch file.
-pub fn capture_saves<R>(f: impl FnOnce() -> R) -> (R, Vec<(String, Vec<u8>)>) {
-    let prev = CAPTURED.with(|c| c.replace(Some(Vec::new())));
-    let r = f();
-    let got = CAPTURED.with(|c| c.replace(prev)).unwrap_or_default();
-    (r, got)
-}
-
-/// A region about to be written at `path`: kept by [`capture_saves`] when it runs on this thread
-/// (`None`), else given back to be written (slean-olean-abi's `CompactedRegion.save` asks).
-pub fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
-    CAPTURED.with(|c| match c.borrow_mut().as_mut() {
-        Some(v) => {
-            v.push((path.to_owned(), bytes));
-            None
-        }
-        None => Some(bytes),
-    })
-}
-
 /// spec 038 FR3: saves `data` as one region (`saveModuleData path key data`'s bytes) in a `.slean`
 /// at `path`, a one-part one-module store under the local profile (the REPL's pickles); written
 /// under a temporary name and renamed into place.
@@ -350,12 +324,13 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     let fail = |m: String| {
         crate::env::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
-    // The region's bytes, saved to memory (`capture_saves`): no file beside it.
+    // The region's bytes, saved to memory (slean-olean-abi's `capture_saves`): no file beside it.
     let fname = FilePath::mk(lean_obj::LString::new(
         &path.with_extension("olean").to_string_lossy(),
     ));
-    let (saved, captured) =
-        capture_saves(|| crate::env::module_data::save_module_data(&fname, key, data));
+    let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
+        crate::env::module_data::save_module_data(&fname, key, data)
+    });
     saved?;
     let (_, bytes) = captured
         .into_iter()

@@ -407,6 +407,7 @@ static INST_ADD_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_uses_pap()));
 
 /// `instAddUses`: `⟨Uses.add⟩` (the instance is its one method's closure; spec 002 FR16).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instAddUses")]
 pub fn inst_add_uses() -> lean_obj::Obj {
     INST_ADD_USES_V.get().clone()
 }
@@ -434,6 +435,7 @@ static INST_ADD_FVAR_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_fvar_uses_pap()));
 
 /// `instAddFVarUses`: `⟨FVarUses.add⟩`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.instAddFVarUses")]
 pub fn inst_add_fvar_uses() -> lean_obj::Obj {
     INST_ADD_FVAR_USES_V.get().clone()
 }
@@ -464,6 +466,7 @@ static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Sy
     });
 
 /// `BVarUses.single`'s auto-parameter: the syntax of its default `by get_elem_tactic`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.single._auto_1")]
 pub fn bvar_uses_single_auto_1() -> lean_types::init::prelude::Syntax {
     BVAR_USES_SINGLE_AUTO_V.get().clone()
 }
@@ -559,10 +562,12 @@ pub fn over1_of2(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.single", erased = [2], red_arg(x0, x1))]
     pub fn bvar_uses_single(num_bvars: Nat, n: Nat) -> super::LBVarUses {
         super::bvar_uses_single(&num_bvars, &n)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.pop", boxed)]
     pub fn bvar_uses_pop(
         _num_bvars: &Nat,
         b: super::LBVarUses,
@@ -572,6 +577,7 @@ pub mod exports {
         Prod::new(lean_types::Boxed::new(u), rest)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.add", boxed, red_arg(x1, x2))]
     pub fn bvar_uses_add(
         _num_bvars: &Nat,
         a: super::LBVarUses,
@@ -580,6 +586,7 @@ pub mod exports {
         super::bvar_uses_add(a, b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.instAddBVarUses")]
     pub fn inst_add_bvar_uses(num_bvars: Nat) -> lean_types::init::prelude::Add<super::LBVarUses> {
         use lean_obj::Value;
         lean_types::init::prelude::Add::from_obj(
@@ -587,6 +594,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.over1Of2", erased = [0, 1, 2], red_arg(x3, x4))]
     pub fn over1_of2(
         f: lean_obj::Obj,
         x: Prod<lean_obj::Obj, lean_obj::Obj>,
@@ -595,39 +603,51 @@ pub mod exports {
     }
 
     /// `FVarUses.add a b` on Lean's map.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.FVarUses.add", boxed)]
     pub fn fvar_uses_add(a: &super::LeanFVarUses, b: super::LeanFVarUses) -> super::LeanFVarUses {
         super::lean_fvar_uses_add(a, b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Uses.add", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
     pub fn uses_add(a: Uses, b: Uses) -> Uses {
         super::uses_add(a, b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Uses.toNat", boxed, repr(x0 = u8))]
     pub fn uses_to_nat(u: Uses) -> Nat {
         Nat::small(super::uses_to_nat(u))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Uses.fromNat", boxed, ret_repr = u8)]
     pub fn uses_from_nat(n: &Nat) -> Uses {
         super::uses_from_nat(n)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.addMData")]
     pub fn add_mdata(d: KVMap, e: Expr) -> Expr {
         super::add_mdata(&d, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.LetElim.0.Lean.Elab.Tactic.Do.okToDup",
+        boxed
+    )]
     pub fn ok_to_dup(e: &Expr) -> bool {
         super::ok_to_dup(e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.doNotDup", boxed, repr(x0 = u8))]
     pub fn do_not_dup(u: Uses, rhs: &Expr, elim_trivial: bool) -> bool {
         super::do_not_dup(u, rhs, elim_trivial)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elimLetsCore", boxed)]
     pub fn elim_lets_core(m: &mut MetaM<'_>, e: Expr, elim_trivial: bool) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::elim_lets_core(m, &e, elim_trivial)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elimLets", boxed)]
     pub fn elim_lets(m: &mut MetaM<'_>, mvar: MVarId, elim_trivial: bool) -> MetaResult<MVarId> {
         crate::tactic_do::util::init();
         super::elim_lets(m, &mvar, elim_trivial)

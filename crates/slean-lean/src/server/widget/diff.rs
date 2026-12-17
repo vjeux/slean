@@ -53,6 +53,7 @@ fn pos_map_merge_right(a: PosMap, b: &PosMap) -> PosMap {
 }
 
 /// `Lean.Widget.ExprDiffTag.toDiffTag useAfter tag`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toDiffTag", boxed, repr(x1 = u8), ret_repr = u8)]
 pub fn expr_diff_tag_to_diff_tag(use_after: bool, tag: ExprDiffTag) -> DiffTag {
     match (use_after, tag) {
         (true, ExprDiffTag::Change) => DiffTag::WasChanged,
@@ -65,6 +66,7 @@ pub fn expr_diff_tag_to_diff_tag(use_after: bool, tag: ExprDiffTag) -> DiffTag {
 }
 
 /// `Lean.Widget.ExprDiffTag.toString tag`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toString", boxed, repr(x0 = u8))]
 pub fn expr_diff_tag_to_string(tag: ExprDiffTag) -> LString {
     static CHANGE: LeanLazy<LString> = LeanLazy::new(|| LString::new("change"));
     static DELETE: LeanLazy<LString> = LeanLazy::new(|| LString::new("delete"));
@@ -92,18 +94,21 @@ pub fn expr_diff_append(a: ExprDiff, b: &ExprDiff) -> ExprDiff {
 }
 
 /// `Lean.Widget.ExprDiff.insertBeforeChange p d δ`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertBeforeChange", boxed, repr(x1 = u8))]
 pub fn expr_diff_insert_before_change(p: Nat, d: ExprDiffTag, delta: ExprDiff) -> ExprDiff {
     let before = pos_map_insert(delta.changes_before().clone(), p, d);
     diff_of(before, delta.changes_after().clone())
 }
 
 /// `Lean.Widget.ExprDiff.insertAfterChange p d δ`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertAfterChange", boxed, repr(x1 = u8))]
 pub fn expr_diff_insert_after_change(p: Nat, d: ExprDiffTag, delta: ExprDiff) -> ExprDiff {
     let after = pos_map_insert(delta.changes_after().clone(), p, d);
     diff_of(delta.changes_before().clone(), after)
 }
 
 /// `Lean.Widget.ExprDiff.withChangePos before after d`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChangePos", boxed, repr(x2 = u8))]
 pub fn expr_diff_with_change_pos(before: Nat, after: Nat, d: ExprDiffTag) -> ExprDiff {
     let changes_after = pos_map_singleton(after, d);
     let changes_before = pos_map_singleton(before, d);
@@ -111,6 +116,7 @@ pub fn expr_diff_with_change_pos(before: Nat, after: Nat, d: ExprDiffTag) -> Exp
 }
 
 /// `Lean.Widget.ExprDiff.withChange before after d`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChange", boxed, repr(x2 = u8))]
 pub fn expr_diff_with_change(before: SubExpr, after: SubExpr, d: ExprDiffTag) -> ExprDiff {
     with_change(&before, &after, d)
 }
@@ -120,6 +126,7 @@ fn with_change(before: &SubExpr, after: &SubExpr, d: ExprDiffTag) -> ExprDiff {
 }
 
 /// `Lean.Widget.ExprDiff.isEmpty d`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.isEmpty", boxed)]
 pub fn expr_diff_is_empty(d: &ExprDiff) -> bool {
     tree_raw::size(d.changes_after()) == 0 && tree_raw::size(d.changes_before()) == 0
 }
@@ -138,6 +145,7 @@ fn with_app(e: &Expr) -> (Expr, LArray<Expr>) {
 
 /// `Lean.Widget.exprDiffCore before after` (MetaM): the diff of two subexpressions, comparing
 /// function arguments recursively and binders by name, info and type.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore", boxed)]
 pub fn expr_diff_core(
     m: &mut MetaM<'_>,
     before: SubExpr,
@@ -267,6 +275,7 @@ pub fn expr_diff_core(
 /// `Lean.Widget.exprDiffCore.piDiff before after` (MetaM): binders identified by name, info and
 /// type; an `intros` (the binders of `after` a suffix of `before`'s) diffs the body against
 /// `after` and marks the dropped binders deleted.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore.piDiff", boxed)]
 pub fn expr_diff_core_pi_diff(
     m: &mut MetaM<'_>,
     before: SubExpr,
@@ -390,6 +399,7 @@ pub fn expr_diff_core_pi_diff(
 }
 
 /// `Lean.Widget.exprDiff e₀ e₁ useAfter` (MetaM): `useAfter = false` swaps the roles.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.exprDiff", boxed)]
 pub fn expr_diff(
     m: &mut MetaM<'_>,
     e0: Expr,
@@ -407,6 +417,7 @@ pub fn expr_diff(
 
 /// `Lean.Widget.addDiffTags useAfter diff info₁` (MetaM): `info₁`'s tags at changed positions
 /// get the matching diff tag (`CodeWithInfos.mergePosMap`).
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.addDiffTags", boxed)]
 pub fn add_diff_tags(
     _m: &mut MetaM<'_>,
     use_after: bool,
@@ -450,6 +461,7 @@ fn merge_tags(use_after: bool, cs: &Obj, tt: &TaggedText<SubexprInfo>) -> Tagged
 
 /// `Lean.Widget.diffHypothesesBundle useAfter ctx₀ h₁` (MetaM): a hypothesis whose name is in
 /// `ctx₀` with another fvar has its type diffed; one not in `ctx₀` is inserted (or removed).
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle", boxed)]
 pub fn diff_hypotheses_bundle(
     m: &mut MetaM<'_>,
     use_after: bool,
@@ -481,6 +493,10 @@ pub fn diff_hypotheses_bundle(
 }
 
 /// `Lean.Widget.diffHypothesesBundle.withTypeDiff useAfter t₀ h₁` (MetaM).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle.withTypeDiff",
+    boxed
+)]
 pub fn diff_hypotheses_bundle_with_type_diff(
     m: &mut MetaM<'_>,
     use_after: bool,
@@ -500,6 +516,7 @@ pub fn diff_hypotheses_bundle_with_type_diff(
 }
 
 /// `Lean.Widget.diffHypotheses useAfter lctx₀ hs₁` (MetaM).
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.diffHypotheses", boxed)]
 pub fn diff_hypotheses(
     m: &mut MetaM<'_>,
     use_after: bool,
@@ -520,6 +537,7 @@ fn of_goal(g: &MVarId) -> MessageData {
 
 /// `Lean.Widget.diffInteractiveGoal useAfter g₀ i₁` (MetaM): `i₁` decorated by comparison with
 /// the goal `g₀`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.diffInteractiveGoal", boxed)]
 pub fn diff_interactive_goal(
     m: &mut MetaM<'_>,
     use_after: bool,
@@ -577,6 +595,7 @@ fn show_tactic_diff_name() -> &'static Name {
 
 /// `Lean.Widget.diffInteractiveGoals useAfter info igs₁` (MetaM): the goals of `igs₁` decorated
 /// with how they differ from the goals on the other side of the tactic `info`.
+#[lean_obj::lean_export("Lean.Widget.diffInteractiveGoals", boxed)]
 pub fn diff_interactive_goals(
     m: &mut MetaM<'_>,
     use_after: bool,
@@ -643,6 +662,7 @@ pub fn diff_interactive_goals(
 fn _unused(_: List<Obj>, _: NameView<'_>) {}
 
 /// `instToStringExprDiffTag`: `⟨ExprDiffTag.toString⟩`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiffTag")]
 pub fn inst_to_string_expr_diff_tag() -> Obj {
     support::closure_fn(1, |mut a| {
         expr_diff_tag_to_string(Boxed::<ExprDiffTag>::from_obj(a.pop().expect("the tag")).get())
@@ -652,11 +672,13 @@ pub fn inst_to_string_expr_diff_tag() -> Obj {
 }
 
 /// `instEmptyCollectionExprDiff`: `⟨{}⟩`, both maps empty.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instEmptyCollectionExprDiff")]
 pub fn inst_empty_collection_expr_diff() -> Obj {
     empty_diff().into_obj()
 }
 
 /// `instAppendExprDiff`: `append a b`, both maps merged with `Std.TreeMap.mergeWith (fun _ _ b => b)`.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instAppendExprDiff")]
 pub fn inst_append_expr_diff() -> Obj {
     support::closure_fn(2, |mut a| {
         let b = ExprDiff::from_obj(a.pop().expect("the second diff"));
@@ -667,6 +689,7 @@ pub fn inst_append_expr_diff() -> Obj {
 }
 
 /// `instToStringExprDiff`: `before: [(p:tag), …]\nafter: […]`, the positions in order.
+#[lean_obj::lean_export("_private.Lean.Widget.Diff.0.Lean.Widget.instToStringExprDiff")]
 pub fn inst_to_string_expr_diff() -> Obj {
     fn f(p: &PosMap) -> String {
         let mut entries = Vec::new();

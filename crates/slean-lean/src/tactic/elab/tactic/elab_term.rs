@@ -860,6 +860,7 @@ pub mod exports {
             .collect()
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.sortMVarIdArrayByIndex", erased = [0], red_arg(x1, x2, x3))]
     pub fn sort_mvar_id_array_by_index(
         inst_mctx: lean_types::lean::metavar_context::MonadMCtx<Obj>,
         inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -880,6 +881,7 @@ pub mod exports {
         monad_bind(&inst_monad, get_mctx, f)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.sortMVarIdsByIndex", erased = [0], red_arg(x1, x2, x3))]
     pub fn sort_mvar_ids_by_index(
         inst_mctx: lean_types::lean::metavar_context::MonadMCtx<Obj>,
         inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -900,6 +902,7 @@ pub mod exports {
         Closure::from_obj(inst_lift.clone()).apply(vec![Obj::boxed(0), a.into_obj()])
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.collectFreshMVars", erased = [0], red_arg(x1, x2, x3))]
     pub fn collect_fresh_mvars(
         inst_monad: lean_types::init::prelude::Monad<Obj>,
         inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -948,6 +951,7 @@ pub mod exports {
         monad_bind(&inst_monad, lift_meta(&inst_lift, get_mctx), f)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.withCollectingNewGoalsFrom", boxed)]
     pub fn with_collecting_new_goals_from(
         t: &mut TacticM<'_>,
         k: Obj,
@@ -980,11 +984,13 @@ pub mod exports {
         range = "308:49-312:28",
         selection = "308:53-308:68"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalConstructor", boxed)]
     pub fn eval_constructor(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_constructor(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.filterOldMVars", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn filter_old_mvars(
         m: &mut MetaM<'_>,
         mvar_ids: &LArray<MVarId>,
@@ -995,6 +1001,7 @@ pub mod exports {
         Ok(LArray::from_vec(super::filter_old_mvars(m, &gs, saved)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalApplyLikeTactic", boxed)]
     pub fn eval_apply_like_tactic(t: &mut TacticM<'_>, tac: Obj, e: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         let tac = Closure::from_obj(tac);
@@ -1014,6 +1021,7 @@ pub mod exports {
         o.get().cloned()
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.runTermElab", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn run_term_elab(t: &mut TacticM<'_>, k: Obj, may_postpone: bool) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let k = Closure::from_obj(k);
@@ -1024,6 +1032,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabTerm", boxed)]
     pub fn elab_term(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1034,6 +1043,7 @@ pub mod exports {
         super::elab_term(t, &stx, opt(&expected), may_postpone)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabTermEnsuringType", boxed)]
     pub fn elab_term_ensuring_type(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1044,6 +1054,7 @@ pub mod exports {
         super::elab_term_ensuring_type(t, &stx, opt(&expected), may_postpone)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.logUnassignedAndAbort", boxed)]
     pub fn log_unassigned_and_abort(
         t: &mut TacticM<'_>,
         mvar_ids: &LArray<MVarId>,
@@ -1053,6 +1064,7 @@ pub mod exports {
         super::log_unassigned_and_abort(t, &ids)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.closeMainGoalUsing", boxed)]
     pub fn close_main_goal_using(
         t: &mut TacticM<'_>,
         tac_name: Name,
@@ -1080,11 +1092,13 @@ pub mod exports {
         range = "71:26-78:31",
         selection = "71:30-71:39"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalExact", boxed)]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_exact(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabTermWithHoles", boxed)]
     pub fn elab_term_with_holes(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1105,6 +1119,7 @@ pub mod exports {
         Ok(Prod::new(e, gs))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.refineCore", boxed)]
     pub fn refine_core(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1122,6 +1137,7 @@ pub mod exports {
         range = "189:27-192:50",
         selection = "189:31-189:41"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRefine", boxed)]
     pub fn eval_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_refine(t, &stx)
@@ -1134,6 +1150,7 @@ pub mod exports {
         range = "194:28-197:51",
         selection = "194:32-194:43"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRefine'", boxed)]
     pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_refine_prime(t, &stx)
@@ -1146,11 +1163,13 @@ pub mod exports {
         range = "199:31-212:31",
         selection = "199:35-199:49"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSpecialize", boxed)]
     pub fn eval_specialize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_specialize(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabTermForApply", boxed)]
     pub fn elab_term_for_apply(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1160,11 +1179,13 @@ pub mod exports {
         super::elab_term_for_apply(t, &stx, may_postpone)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.getFVarId", boxed)]
     pub fn get_fvar_id(t: &mut TacticM<'_>, id: Syntax) -> TacticResult<FVarId> {
         crate::tactic::init_ports();
         super::get_fvar_id(t, &id)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.getFVarIds", boxed)]
     pub fn get_fvar_ids(t: &mut TacticM<'_>, ids: LArray<Syntax>) -> TacticResult<LArray<FVarId>> {
         crate::tactic::init_ports();
         let ids: Vec<Syntax> = ids.iter().cloned().collect();
@@ -1178,6 +1199,7 @@ pub mod exports {
         range = "303:43-306:31",
         selection = "303:47-303:56"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalApply", boxed)]
     pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_apply(t, &stx)
@@ -1190,6 +1212,7 @@ pub mod exports {
         range = "344:44-359:31",
         selection = "344:48-344:58"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRename", boxed)]
     pub fn eval_rename(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rename(t, &stx)
@@ -1200,6 +1223,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalWithImplicit",
         lean_src = "Lean/Elab/Tactic/ElabTerm.lean:335"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithImplicit", boxed)]
     pub fn eval_with_implicit(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_with_implicit(t, stx)
@@ -1212,6 +1236,7 @@ pub mod exports {
         range = "314:51-315:36",
         selection = "314:55-314:72"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithReducible", boxed)]
     pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_with_reducible(t, stx)
@@ -1224,6 +1249,7 @@ pub mod exports {
         range = "317:63-318:48",
         selection = "317:67-317:96"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithReducibleAndInstances", boxed)]
     pub fn eval_with_reducible_and_instances(
         t: &mut TacticM<'_>,
         stx: &Syntax,
@@ -1239,11 +1265,13 @@ pub mod exports {
         range = "320:54-321:60",
         selection = "320:58-320:78"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithUnfoldingAll", boxed)]
     pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_with_unfolding_all(t, stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabAsFVar", boxed)]
     pub fn elab_as_fvar(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1258,6 +1286,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalWithUnfoldingNone",
         lean_src = "Lean/Elab/Tactic/ElabTerm.lean:341"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithUnfoldingNone", boxed)]
     pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_with_unfolding_none(t, stx)
@@ -1273,7 +1302,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig")] pub c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig" = {
         let v1966_x_1 = boxed(0);
         let v1970_x_1 = s("ConstructorConfig");
         let v1970_x_2 = s("Tactic");

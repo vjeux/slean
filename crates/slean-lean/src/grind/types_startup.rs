@@ -24,9 +24,9 @@ fn option(
 }
 
 macro_rules! bool_options {
-    ($($init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
+    ($($(#[$init_lean:meta])* $init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
         #[doc = concat!("`register_builtin_option ", $name, " : Bool`.")]
-        pub fn $init() -> Result<LeanOption<Obj>, IoError> {
+        $(#[$init_lean])* pub fn $init() -> Result<LeanOption<Obj>, IoError> {
             let (n, r) = option($name);
             crate::data::data::options::register_builtin_bool_option(n, $def, $descr, r)
         }
@@ -34,9 +34,9 @@ macro_rules! bool_options {
 }
 
 macro_rules! nat_options {
-    ($($init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
+    ($($(#[$init_lean:meta])* $init:ident = $name:literal, $def:literal, $descr:literal;)*) => {$(
         #[doc = concat!("`register_builtin_option ", $name, " : Nat`.")]
-        pub fn $init() -> Result<LeanOption<Obj>, IoError> {
+        $(#[$init_lean])* pub fn $init() -> Result<LeanOption<Obj>, IoError> {
             let (n, r) = option($name);
             crate::data::data::options::register_builtin_nat_option(
                 n,
@@ -49,27 +49,32 @@ macro_rules! nat_options {
 }
 
 bool_options! {
-    init_fn_grind_debug = "grind.debug", false, "check invariants after updates";
-    init_fn_backward_grind_normalizer = "backward.grind.normalizer", true,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4", io, boxed)] init_fn_grind_debug = "grind.debug", false, "check invariants after updates";
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4279394152._hygCtx._hyg.4", io, boxed)] init_fn_backward_grind_normalizer = "backward.grind.normalizer", true,
         "use the legacy `simp`-based `grind` normalizer instead of the `Sym.simp`-based one";
-    init_fn_grind_debug_proofs = "grind.debug.proofs", false,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.669249035._hygCtx._hyg.4", io, boxed)] init_fn_grind_debug_proofs = "grind.debug.proofs", false,
         "check proofs between the elements of all equivalence classes";
-    init_fn_grind_warning = "grind.warning", false, "generate a warning whenever `grind` is used";
-    init_fn_grind_ematch_diagnostics = "grind.ematch.diagnostics", false,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4176544910._hygCtx._hyg.4", io, boxed)] init_fn_grind_warning = "grind.warning", false, "generate a warning whenever `grind` is used";
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1317293615._hygCtx._hyg.4", io, boxed)] init_fn_grind_ematch_diagnostics = "grind.ematch.diagnostics", false,
         "enable E-matching theorem instantiation diagnostics";
 }
 
 nat_options! {
-    init_fn_grind_unused_lemma_threshold = "grind.unusedLemmaThreshold", 0,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4222408854._hygCtx._hyg.4", io, boxed)] init_fn_grind_unused_lemma_threshold = "grind.unusedLemmaThreshold", 0,
         "report E-matching lemmas activated at least this many times but not used in the proof (0 = disabled)";
-    init_fn_grind_ematch_diagnostics_cost_threshold = "grind.ematch.diagnostics.costThreshold", 10,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4", io, boxed)] init_fn_grind_ematch_diagnostics_cost_threshold = "grind.ematch.diagnostics.costThreshold", 10,
         "report E-matching instances that were at least this costly (roughly the size of their transitive closure of follow up instances)";
-    init_fn_grind_ematch_diagnostics_branch_threshold = "grind.ematch.diagnostics.branchThreshold", 10,
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4", io, boxed)] init_fn_grind_ematch_diagnostics_branch_threshold = "grind.ematch.diagnostics.branchThreshold", 10,
         "report E-matching instances that participated in at least this many other instances directly";
 }
 
 /// `private builtin_initialize solverExtensionsRef : IO.Ref (Array (SolverExtension
 /// SolverExtensionState)) ← IO.mkRef #[]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4050349543._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_solver_extensions_ref() -> Result<Obj, IoError> {
     let empty = lean_obj::LArray::<Obj>::new().into_obj();
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)

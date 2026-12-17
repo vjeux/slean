@@ -49,6 +49,10 @@ fn get_arg_bang(e: &Expr, i: usize) -> Expr {
 
 /// `isLitApp e`: a numeral application whose arguments are not visited (`OfNat.ofNat _ n _`,
 /// `Char.ofNat n`, `OfScientific.ofScientific _ _ m _ e` with raw literals).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.isLitApp",
+    boxed
+)]
 pub fn is_lit_app(e: &Expr) -> bool {
     (crate::data::vocab::expr::is_app_of_arity(e, OF_NAT.get(), Nat::small(3))
         && is_raw_nat_lit(&get_arg_bang(e, 1)))
@@ -59,6 +63,10 @@ pub fn is_lit_app(e: &Expr) -> bool {
 }
 
 /// `simpStep e`: the structural step, on `e`'s children.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpStep",
+    boxed
+)]
 pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     match e.view() {
         ExprView::Lit { a0 } => {
@@ -150,6 +158,7 @@ fn simp_step_then_post(d: &mut SimpM<'_>, e1: Expr) -> Res<SResult> {
 /// `simpImpl e₁` (`@[export lean_sym_simp]`): `pre`, then (unless it is final) the structural
 /// step and `post`, each non-final step simplified again and chained by `Eq.trans`; cached by
 /// `e₁`'s address (persistent or transient), within the step budget.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpImpl", symbol = "lean_sym_simp", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
 pub fn simp_impl(d: &mut SimpM<'_>, e1: Expr) -> Res<SResult> {
     with_inc_rec_depth(d, |d| {
         let num_steps = d.inner().with_state(|st| st.num_steps().clone());

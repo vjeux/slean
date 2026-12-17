@@ -166,11 +166,13 @@ pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `passPipeline`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_pass_pipeline(m: &mut PreProcessM<'_>) -> Res<lean_types::List<Pass>> {
     Ok(pass_pipeline(m))
 }
 
 /// `bvNormalize hyps?`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
 pub fn entry_bv_normalize(
     m: &mut PreProcessM<'_>,
     hyps: &lean_types::Option<lean_obj::LArray<Hyp>>,
@@ -179,11 +181,16 @@ pub fn entry_bv_normalize(
 }
 
 /// `bvNormalize.runPipeline`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
+    boxed
+)]
 pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
     run_pipeline(m)
 }
 
 /// `withCaches x`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.withCaches", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_with_caches(m: &mut PreProcessM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     with_caches(m, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)

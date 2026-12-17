@@ -106,6 +106,7 @@ fn push_lit_skip(kind_name: &str, start: usize, c: &ParserContext, s: ParserStat
 // Trailing functions
 
 /// `Lake.Toml.isControlChar c`: a TOML control character (tabs and spaces excluded).
+#[lean_obj::lean_export("Lake.Toml.isControlChar", boxed)]
 pub fn is_control_char(c: char) -> bool {
     c == '\x7F' || (c < '\x20' && c != '\t')
 }
@@ -115,11 +116,13 @@ fn is_control_u32(c: u32) -> bool {
 }
 
 /// `Lake.Toml.wsFn`: optional horizontal whitespace.
+#[lean_obj::lean_export("Lake.Toml.wsFn", boxed)]
 pub fn ws_fn(c: &ParserContext, s: ParserState) -> ParserState {
     b::take_while_fn(b::CharPred::Rust(|c| c == 0x20 || c == 0x09), c, s)
 }
 
 /// `crlfAuxFn` (private): the LF of a CRLF newline.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.crlfAuxFn", boxed)]
 pub fn crlf_aux_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let err_msg = "invalid newline; no LF after CR";
     let i = t::state_pos(&s);
@@ -133,6 +136,7 @@ pub fn crlf_aux_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `Lake.Toml.newlineFn`: a newline.
+#[lean_obj::lean_export("Lake.Toml.newlineFn", boxed)]
 pub fn newline_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
@@ -149,17 +153,20 @@ pub fn newline_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `commentBodyFn` (private): the body of a comment.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.commentBodyFn", boxed)]
 pub fn comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     b::take_until_fn(b::CharPred::Rust(is_control_u32), c, s)
 }
 
 /// `Lake.Toml.commentFn`: a line comment.
+#[lean_obj::lean_export("Lake.Toml.commentFn", boxed)]
 pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let s = ch_fn('#', strs(&["comment"]), c, s);
     then(s, |s| comment_body_fn(c, s))
 }
 
 /// `Lake.Toml.wsNewlineFn`: optional whitespace and newlines.
+#[lean_obj::lean_export("Lake.Toml.wsNewlineFn", boxed)]
 pub fn ws_newline_fn(c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let i = t::state_pos(&s);
@@ -181,6 +188,7 @@ pub fn ws_newline_fn(c: &ParserContext, mut s: ParserState) -> ParserState {
 }
 
 /// `Lake.Toml.trailingFn`: optional whitespace, newlines and comments.
+#[lean_obj::lean_export("Lake.Toml.trailingFn", boxed)]
 pub fn trailing_fn(c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let i = t::state_pos(&s);
@@ -210,6 +218,7 @@ pub fn trailing_fn(c: &ParserContext, mut s: ParserState) -> ParserState {
 // Strings
 
 /// `Lake.Toml.isEscapeChar c`: a TOML character escape.
+#[lean_obj::lean_export("Lake.Toml.isEscapeChar", boxed)]
 pub fn is_escape_char(c: char) -> bool {
     matches!(c, 'b' | 't' | 'n' | 'f' | 'r' | '"' | '\\')
 }
@@ -226,6 +235,7 @@ fn hex_digits(n: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
 }
 
 /// `escapeSeqFn stringGap` (private): a TOML escape sequence after a `\`.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.escapeSeqFn", boxed)]
 pub fn escape_seq_fn(string_gap: bool, c: ParserContext, s: ParserState) -> ParserState {
     escape_seq(string_gap, &c, s)
 }
@@ -266,6 +276,7 @@ fn escape_seq(string_gap: bool, c: &ParserContext, s: ParserState) -> ParserStat
 }
 
 /// `basicStringAuxFn startPos` (private): the rest of a basic string.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.basicStringAuxFn")]
 pub fn basic_string_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     basic_string_aux(t::pos_usize(&start_pos), &c, s)
 }
@@ -293,6 +304,7 @@ fn basic_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> Pars
 }
 
 /// `Lake.Toml.basicStringFn`: a basic string.
+#[lean_obj::lean_export("Lake.Toml.basicStringFn")]
 pub fn basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
     let start = t::state_pos(&s);
     let s = ch_fn('"', strs(&["basic string"]), &c, s);
@@ -300,6 +312,7 @@ pub fn basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `literalStringAuxFn startPos` (private): the rest of a literal string.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.literalStringAuxFn", boxed)]
 pub fn literal_string_aux_fn(start_pos: PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     literal_string_aux(t::pos_usize(&start_pos), c, s)
 }
@@ -322,6 +335,7 @@ fn literal_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> Pa
 }
 
 /// `Lake.Toml.literalStringFn`: a literal string.
+#[lean_obj::lean_export("Lake.Toml.literalStringFn", boxed)]
 pub fn literal_string_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let start = t::state_pos(&s);
     let s = ch_fn('\'', strs(&["literal string"]), c, s);
@@ -390,6 +404,7 @@ fn depth(n: &Nat) -> u64 {
 }
 
 /// `mlLiteralStringAuxFn startPos quoteDepth` (private): the rest of a multi-line literal string.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.mlLiteralStringAuxFn", boxed)]
 pub fn ml_literal_string_aux_fn(
     start_pos: PosRaw,
     quote_depth: Nat,
@@ -413,6 +428,7 @@ fn three_quotes(quote: char, what: &str, c: &ParserContext, s: ParserState) -> P
 }
 
 /// `Lake.Toml.mlLiteralStringFn`: a multi-line literal string.
+#[lean_obj::lean_export("Lake.Toml.mlLiteralStringFn")]
 pub fn ml_literal_string_fn(c: ParserContext, s: ParserState) -> ParserState {
     let start = t::state_pos(&s);
     let s = three_quotes('\'', "multi-line literal string", &c, s);
@@ -420,6 +436,7 @@ pub fn ml_literal_string_fn(c: ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `mlBasicStringAuxFn startPos quoteDepth` (private): the rest of a multi-line basic string.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.mlBasicStringAuxFn")]
 pub fn ml_basic_string_aux_fn(
     start_pos: PosRaw,
     quote_depth: Nat,
@@ -430,6 +447,7 @@ pub fn ml_basic_string_aux_fn(
 }
 
 /// `Lake.Toml.mlBasicStringFn`: a multi-line basic string.
+#[lean_obj::lean_export("Lake.Toml.mlBasicStringFn")]
 pub fn ml_basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
     let start = t::state_pos(&s);
     let s = three_quotes('"', "multi-line basic string", &c, s);
@@ -440,6 +458,7 @@ pub fn ml_basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
 // Numerals (date-times, floats and integers)
 
 /// `hourMinFn` (private): `HH:MM`.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.hourMinFn", boxed)]
 pub fn hour_min_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let s = digit_pair_fn(strs(&["hour digit"]), c, s);
     let s = then(s, |s| ch_fn(':', quoted(':'), c, s));
@@ -447,6 +466,7 @@ pub fn hour_min_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `timeTailFn allowOffset` (private): the fraction and offset of a time.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.timeTailFn", boxed)]
 pub fn time_tail_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
@@ -470,6 +490,10 @@ pub fn time_tail_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> Pa
 }
 
 /// `timeTailFn.timeOffsetFn allowOffset curr nextPos` (private): a time offset.
+#[lean_obj::lean_export(
+    "_private.Lake.Toml.Grammar.0.Lake.Toml.timeTailFn.timeOffsetFn",
+    boxed
+)]
 pub fn time_tail_fn_time_offset_fn(
     allow_offset: bool,
     curr: char,
@@ -505,6 +529,7 @@ fn time_offset(
 }
 
 /// `timeAuxFn allowOffset` (private): `MM:SS` and the tail of a time.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.timeAuxFn", boxed)]
 pub fn time_aux_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let s = digit_pair_fn(strs(&["minute digit"]), c, s);
     let s = then(s, |s| ch_fn(':', quoted(':'), c, s));
@@ -513,6 +538,7 @@ pub fn time_aux_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> Par
 }
 
 /// `Lake.Toml.timeFn allowOffset`: a time.
+#[lean_obj::lean_export("Lake.Toml.timeFn", boxed)]
 pub fn time_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let s = digit_pair_fn(strs(&["hour"]), c, s);
     let s = then(s, |s| ch_fn(':', quoted(':'), c, s));
@@ -520,6 +546,7 @@ pub fn time_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> ParserS
 }
 
 /// `optTimeFn` (private): the optional time of a date-time.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.optTimeFn", boxed)]
 pub fn opt_time_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
@@ -543,6 +570,7 @@ pub fn opt_time_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `dateTimeAuxFn` (private): `MM-DD` and the optional time of a date-time.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.dateTimeAuxFn", boxed)]
 pub fn date_time_aux_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let s = digit_pair_fn(strs(&["month digit"]), c, s);
     let s = then(s, |s| ch_fn('-', quoted('-'), c, s));
@@ -551,6 +579,7 @@ pub fn date_time_aux_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `Lake.Toml.dateTimeFn`: a date-time.
+#[lean_obj::lean_export("Lake.Toml.dateTimeFn", boxed)]
 pub fn date_time_fn(c: &ParserContext, mut s: ParserState) -> ParserState {
     for _ in 0..4 {
         s = digit_fn(strs(&["year digit"]), c, s);
@@ -567,6 +596,7 @@ fn is_digit(c: char) -> bool {
 }
 
 /// `decExpFn` (private): a decimal exponent after the `e`.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decExpFn", boxed)]
 pub fn dec_exp_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let expected = strs(&["decimal exponent"]);
     let i = t::state_pos(&s);
@@ -584,6 +614,7 @@ pub fn dec_exp_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `optDecExpFn` (private): an optional decimal exponent.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.optDecExpFn", boxed)]
 pub fn opt_dec_exp_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
@@ -599,6 +630,7 @@ pub fn opt_dec_exp_fn(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `decNumberTailAuxFn startPos curr nextPos` (private): the fraction or exponent of a decimal
 /// number, then the literal.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberTailAuxFn", boxed)]
 pub fn dec_number_tail_aux_fn(
     start_pos: PosRaw,
     curr: char,
@@ -646,6 +678,7 @@ fn dec_number_tail_aux(
 }
 
 /// `decNumberTailFn startPos` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberTailFn")]
 pub fn dec_number_tail_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     dec_number_tail(t::pos_usize(&start_pos), &c, s)
 }
@@ -717,6 +750,7 @@ fn dec_number(
 }
 
 /// `decNumberSepFn startPos curr nextPos` (private): after the digits of a decimal number.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberSepFn", boxed)]
 pub fn dec_number_sep_fn(
     start_pos: PosRaw,
     curr: char,
@@ -729,11 +763,13 @@ pub fn dec_number_sep_fn(
 }
 
 /// `decNumberAuxFn startPos` (private): the digits of a decimal number.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberAuxFn")]
 pub fn dec_number_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     dec_number(t::pos_usize(&start_pos), DecNumber::Aux, &c, s)
 }
 
 /// `decNumberFn startPos` (private): a digit, then a decimal number.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberFn")]
 pub fn dec_number_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     dec_number(t::pos_usize(&start_pos), DecNumber::Fn, &c, s)
 }
@@ -751,16 +787,19 @@ fn special_float(
 }
 
 /// `infAuxFn startPos` (private): the rest of `inf`.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.infAuxFn")]
 pub fn inf_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     special_float("nf", "'inf'", t::pos_usize(&start_pos), &c, s)
 }
 
 /// `nanAuxFn startPos` (private): the rest of `nan`.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.nanAuxFn")]
 pub fn nan_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     special_float("an", "'nan'", t::pos_usize(&start_pos), &c, s)
 }
 
 /// `decimalFn startPos` (private): a decimal number or a special float after a sign.
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decimalFn")]
 pub fn decimal_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     decimal(t::pos_usize(&start_pos), &c, s)
 }
@@ -787,6 +826,7 @@ fn decimal(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `decNumeralAuxFn startPos` (private): after a leading non-zero digit: an integer, a float, a
 /// time (`HH:`) or a date-time (`YYYY-`).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumeralAuxFn")]
 pub fn dec_numeral_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
     dec_numeral_aux(t::pos_usize(&start_pos), &c, s)
 }
@@ -928,6 +968,7 @@ fn numeral_body(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `Lake.Toml.numeralFn`: a numeral (an integer, a float or a date-time), atomically.
+#[lean_obj::lean_export("Lake.Toml.numeralFn")]
 pub fn numeral_fn(c: ParserContext, s: ParserState) -> ParserState {
     let ini_pos = t::state_pos(&s);
     let s = numeral_body(&c, s);
@@ -942,16 +983,19 @@ pub fn numeral_fn(c: ParserContext, s: ParserState) -> ParserState {
 // Parsers
 
 /// `Lake.Toml.trailingWs`: `trailing wsFn`.
+#[lean_obj::lean_export("Lake.Toml.trailingWs")]
 pub fn trailing_ws() -> Parser {
     trailing(ws_fn_pap().into_obj())
 }
 
 /// `Lake.Toml.trailingSep`: `trailing trailingFn`.
+#[lean_obj::lean_export("Lake.Toml.trailingSep")]
 pub fn trailing_sep() -> Parser {
     trailing(trailing_fn_pap().into_obj())
 }
 
 /// `Lake.Toml.unquotedKeyFn`: an unquoted key.
+#[lean_obj::lean_export("Lake.Toml.unquotedKeyFn", boxed)]
 pub fn unquoted_key_fn(c: &ParserContext, s: ParserState) -> ParserState {
     take_while1(
         |x| char::from_u32(x).is_some_and(|x| x.is_ascii_alphanumeric() || x == '_' || x == '-'),
@@ -973,31 +1017,37 @@ fn toml_lit(name: &str, p: Closure, trailing_fn: Closure) -> Parser {
 }
 
 /// `Lake.Toml.unquotedKey`.
+#[lean_obj::lean_export("Lake.Toml.unquotedKey")]
 pub fn unquoted_key() -> Parser {
     toml_lit("unquotedKey", unquoted_key_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.basicString`.
+#[lean_obj::lean_export("Lake.Toml.basicString")]
 pub fn basic_string() -> Parser {
     toml_lit("basicString", basic_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.literalString`.
+#[lean_obj::lean_export("Lake.Toml.literalString")]
 pub fn literal_string() -> Parser {
     toml_lit("literalString", literal_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.mlBasicString`.
+#[lean_obj::lean_export("Lake.Toml.mlBasicString")]
 pub fn ml_basic_string() -> Parser {
     toml_lit("mlBasicString", ml_basic_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.mlLiteralString`.
+#[lean_obj::lean_export("Lake.Toml.mlLiteralString")]
 pub fn ml_literal_string() -> Parser {
     toml_lit("mlLiteralString", ml_literal_string_fn_pap(), skip_fn_pap())
 }
 
 /// `Lake.Toml.quotedKey`: `basicString <|> literalString`.
+#[lean_obj::lean_export("Lake.Toml.quotedKey")]
 pub fn quoted_key() -> Parser {
     slean_lean::parser::safe::entries::orelse(
         BASIC_STRING.get().clone(),
@@ -1025,6 +1075,7 @@ fn seq(ps: Vec<Parser>) -> Parser {
 }
 
 /// `Lake.Toml.simpleKey`.
+#[lean_obj::lean_export("Lake.Toml.simpleKey")]
 pub fn simple_key() -> Parser {
     toml_node(
         "simpleKey",
@@ -1042,6 +1093,7 @@ fn ch_atom_default(c: char) -> Parser {
 }
 
 /// `Lake.Toml.key`.
+#[lean_obj::lean_export("Lake.Toml.key")]
 pub fn key() -> Parser {
     let sep = seq(vec![
         TRAILING_WS.get().clone(),
@@ -1064,6 +1116,7 @@ pub fn key() -> Parser {
 }
 
 /// `Lake.Toml.stdTable`.
+#[lean_obj::lean_export("Lake.Toml.stdTable")]
 pub fn std_table() -> Parser {
     let open =
         slean_lean::parser::safe::entries::atomic(slean_lean::parser::safe::entries::andthen(
@@ -1087,6 +1140,7 @@ pub fn std_table() -> Parser {
 }
 
 /// `Lake.Toml.arrayTable`.
+#[lean_obj::lean_export("Lake.Toml.arrayTable")]
 pub fn array_table() -> Parser {
     let open =
         slean_lean::parser::safe::entries::atomic(slean_lean::parser::safe::entries::andthen(
@@ -1108,11 +1162,13 @@ pub fn array_table() -> Parser {
 }
 
 /// `Lake.Toml.table`: `stdTable <|> arrayTable`.
+#[lean_obj::lean_export("Lake.Toml.table")]
 pub fn table() -> Parser {
     slean_lean::parser::safe::entries::orelse(STD_TABLE.get().clone(), ARRAY_TABLE.get().clone())
 }
 
 /// `keyvalCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore")]
 pub fn keyval_core(val: Parser) -> Parser {
     toml_node(
         "keyval",
@@ -1128,6 +1184,7 @@ pub fn keyval_core(val: Parser) -> Parser {
 }
 
 /// `expressionCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.expressionCore")]
 pub fn expression_core(val: Parser) -> Parser {
     slean_lean::parser::safe::entries::with_antiquot(
         slean_lean::parser::safe::entries::mk_antiquot(
@@ -1141,11 +1198,13 @@ pub fn expression_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.header`.
+#[lean_obj::lean_export("Lake.Toml.header")]
 pub fn header() -> Parser {
     toml_lit("header", skip_fn_pap(), trailing_fn_pap())
 }
 
 /// `tomlCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.tomlCore")]
 pub fn toml_core(val: Parser) -> Parser {
     let line = slean_lean::parser::safe::entries::andthen(
         expression_core(val),
@@ -1162,6 +1221,7 @@ pub fn toml_core(val: Parser) -> Parser {
 }
 
 /// `inlineTableCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.inlineTableCore")]
 pub fn inline_table_core(val: Parser) -> Parser {
     let open = ch_atom('{', strs(&["inline-table"]), trailing_fn_pap().into_obj());
     let item =
@@ -1179,6 +1239,7 @@ pub fn inline_table_core(val: Parser) -> Parser {
 }
 
 /// `arrayCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.arrayCore")]
 pub fn array_core(val: Parser) -> Parser {
     let open = ch_atom('[', strs(&["array"]), trailing_fn_pap().into_obj());
     let item = slean_lean::parser::safe::entries::andthen(val, TRAILING_SEP.get().clone());
@@ -1195,6 +1256,7 @@ pub fn array_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.string`.
+#[lean_obj::lean_export("Lake.Toml.string")]
 pub fn string() -> Parser {
     let alts = slean_lean::parser::safe::entries::orelse(
         ML_BASIC_STRING.get().clone(),
@@ -1223,16 +1285,19 @@ fn keyword(name: &str) -> Parser {
 }
 
 /// `Lake.Toml.true`.
+#[lean_obj::lean_export("Lake.Toml.true")]
 pub fn true_() -> Parser {
     keyword("true")
 }
 
 /// `Lake.Toml.false`.
+#[lean_obj::lean_export("Lake.Toml.false")]
 pub fn false_() -> Parser {
     keyword("false")
 }
 
 /// `Lake.Toml.boolean`.
+#[lean_obj::lean_export("Lake.Toml.boolean")]
 pub fn boolean() -> Parser {
     toml_node(
         "boolean",
@@ -1242,6 +1307,7 @@ pub fn boolean() -> Parser {
 }
 
 /// `Lake.Toml.numeralAntiquot`.
+#[lean_obj::lean_export("Lake.Toml.numeralAntiquot")]
 pub fn numeral_antiquot() -> Parser {
     let anti = |name: &str| {
         slean_lean::parser::safe::entries::mk_antiquot(LString::new(name), kind(name), false, false)
@@ -1261,6 +1327,7 @@ pub fn numeral_antiquot() -> Parser {
 }
 
 /// `Lake.Toml.numeral`: a value starting with a numeral (a date-time, a float or an integer).
+#[lean_obj::lean_export("Lake.Toml.numeral")]
 pub fn numeral() -> Parser {
     slean_lean::parser::safe::entries::with_antiquot(
         NUMERAL_ANTIQUOT.get().clone(),
@@ -1269,6 +1336,7 @@ pub fn numeral() -> Parser {
 }
 
 /// `Lake.Toml.numeralOfKind name kind`: a numeral of the kind.
+#[lean_obj::lean_export("Lake.Toml.numeralOfKind")]
 pub fn numeral_of_kind(name: LString, kind: Name) -> Parser {
     let check = slean_lean::parser::safe::entries::check_stack_top(
         numeral_of_kind_lam_0_pap(kind.into_obj()).into_obj(),
@@ -1281,36 +1349,43 @@ pub fn numeral_of_kind(name: LString, kind: Name) -> Parser {
 }
 
 /// `Lake.Toml.float`.
+#[lean_obj::lean_export("Lake.Toml.float")]
 pub fn float() -> Parser {
     numeral_of_kind(LString::new("float"), kind("float"))
 }
 
 /// `Lake.Toml.decInt`.
+#[lean_obj::lean_export("Lake.Toml.decInt")]
 pub fn dec_int() -> Parser {
     numeral_of_kind(LString::new("decimal integer"), kind("decInt"))
 }
 
 /// `Lake.Toml.binNum`.
+#[lean_obj::lean_export("Lake.Toml.binNum")]
 pub fn bin_num() -> Parser {
     numeral_of_kind(LString::new("binary number"), kind("binNum"))
 }
 
 /// `Lake.Toml.octNum`.
+#[lean_obj::lean_export("Lake.Toml.octNum")]
 pub fn oct_num() -> Parser {
     numeral_of_kind(LString::new("octal number"), kind("octNum"))
 }
 
 /// `Lake.Toml.hexNum`.
+#[lean_obj::lean_export("Lake.Toml.hexNum")]
 pub fn hex_num() -> Parser {
     numeral_of_kind(LString::new("hexadecimal number"), kind("hexNum"))
 }
 
 /// `Lake.Toml.dateTime`.
+#[lean_obj::lean_export("Lake.Toml.dateTime")]
 pub fn date_time() -> Parser {
     numeral_of_kind(LString::new("date-time"), kind("dateTime"))
 }
 
 /// `valCore val` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.valCore")]
 pub fn val_core(val: Parser) -> Parser {
     slean_lean::parser::safe::entries::orelse(
         STRING.get().clone(),
@@ -1328,6 +1403,7 @@ pub fn val_core(val: Parser) -> Parser {
 }
 
 /// `Lake.Toml.val`.
+#[lean_obj::lean_export("Lake.Toml.val")]
 pub fn val() -> Parser {
     super::parser_util::rec_node_with_antiquot(
         LString::new("val"),
@@ -1338,26 +1414,31 @@ pub fn val() -> Parser {
 }
 
 /// `Lake.Toml.array`.
+#[lean_obj::lean_export("Lake.Toml.array")]
 pub fn array() -> Parser {
     array_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.inlineTable`.
+#[lean_obj::lean_export("Lake.Toml.inlineTable")]
 pub fn inline_table() -> Parser {
     inline_table_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.keyval`.
+#[lean_obj::lean_export("Lake.Toml.keyval")]
 pub fn keyval() -> Parser {
     keyval_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.expression`.
+#[lean_obj::lean_export("Lake.Toml.expression")]
 pub fn expression() -> Parser {
     expression_core(VAL.get().clone())
 }
 
 /// `Lake.Toml.toml`.
+#[lean_obj::lean_export("Lake.Toml.toml")]
 pub fn toml() -> Parser {
     slean_lean::parser::safe::entries::with_cache(kind("toml"), toml_core(VAL.get().clone()))
 }
@@ -1375,6 +1456,7 @@ mod tests {
 }
 
 /// `Lake.Toml.numeralOfKind._lam_0 kind stx`: `stx.isOfKind kind` (the stack check).
+#[lean_obj::lean_export("Lake.Toml.numeralOfKind._lam_0", boxed)]
 pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> u8 {
     use lean_obj::Value as _;
     slean_init::core_data::init::prelude::syntax_is_of_kind(
@@ -1387,10 +1469,10 @@ pub fn numeral_of_kind_lam_0(kind: &lean_obj::Obj, stx: lean_obj::Obj) -> u8 {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "Lake.Toml.key.formatter._closed_0._boxed_const_1" = { let x_1 = 46u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1 "_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.key.formatter._closed_0._boxed_const_1")] pub c_l_lake_toml_key_formatter_closed_0_boxed_const_1 "Lake.Toml.key.formatter._closed_0._boxed_const_1" = { let x_1 = 46u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_0._boxed_const_1")] pub c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_0._boxed_const_1" = { let x_1 = 91u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Toml.stdTable.formatter._closed_5._boxed_const_1")] pub c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1 "Lake.Toml.stdTable.formatter._closed_5._boxed_const_1" = { let x_1 = 93u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1")] pub c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1 "_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1" = {
         let x_1 = 61u32;
         boxed(x_1 as usize)
     } }

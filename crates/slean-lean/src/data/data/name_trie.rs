@@ -38,6 +38,7 @@ fn cmp() -> Cmp {
 }
 
 /// `NamePart.cmp a b`.
+#[lean_obj::lean_export("Lean.NamePart.cmp", boxed, ret_repr = u8)]
 pub fn name_part_cmp(
     a: &lean_types::lean::data::name_trie::NamePart,
     b: &lean_types::lean::data::name_trie::NamePart,
@@ -71,6 +72,7 @@ fn to_key(n: &Name) -> Vec<Obj> {
 }
 
 /// `toKey n` (private): the name's parts from the first, as `NamePart`s.
+#[lean_obj::lean_export("_private.Lean.Data.NameTrie.0.Lean.toKey", boxed)]
 pub fn to_key_list(n: &Name) -> lean_types::List<Obj> {
     to_key(n)
         .into_iter()
@@ -81,6 +83,7 @@ pub fn to_key_list(n: &Name) -> lean_types::List<Obj> {
 }
 
 /// `toKey.loop n parts`: `n`'s parts, from the first, in front of `parts`.
+#[lean_obj::lean_export("_private.Lean.Data.NameTrie.0.Lean.toKey.loop", boxed)]
 pub fn to_key_loop(
     n: &Name,
     parts: lean_types::List<lean_types::lean::data::name_trie::NamePart>,
@@ -91,16 +94,19 @@ pub fn to_key_loop(
 }
 
 /// `NameTrie.insert t n b`.
+#[lean_obj::lean_export("Lean.NameTrie.insert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn insert(t: Obj, n: &Name, b: Obj) -> Obj {
     let ks = to_key(n);
     let list = lean_types::List::from_vec(ks);
     super::prefix_tree::insert_obj(&cmp(), t, &list, b)
 }
 /// `NameTrie.empty`.
+#[lean_obj::lean_export("Lean.NameTrie.empty", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn empty() -> Obj {
     empty_obj()
 }
 /// `NameTrie.find? t k`.
+#[lean_obj::lean_export("Lean.NameTrie.find?", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn find_q(t: Obj, k: &Name) -> LOption<Obj> {
     LOption::from_obj(find_obj(&cmp(), &t, &to_key(k)))
 }
@@ -109,6 +115,7 @@ pub fn find_q(t: Obj, k: &Name) -> LOption<Obj> {
 /// `NamePart`. Every environment lookup that misses the kernel map asks this of the
 /// asynchronous constants' trie (`AsyncConsts.findPrefix?`), so the key's `NamePart` objects
 /// were allocated and freed on each name resolution.
+#[lean_obj::lean_export("Lean.NameTrie.findLongestPrefix?", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn find_longest_prefix_q(t: Obj, k: &Name) -> LOption<Obj> {
     let depth = name_depth(k);
     let parts = (0..depth).map(|i| name_ancestor(k, depth - 1 - i).obj());
@@ -314,21 +321,25 @@ fn node_part_cmp(node: &Obj, part: &Obj) -> Ordering {
     }
 }
 /// `NameTrie.foldMatchingM t k init f`.
+#[lean_obj::lean_export("Lean.NameTrie.foldMatchingM", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5 borrowed, x6, x7), red_arg_boxed)]
 pub fn fold_matching_m(inst: Monad<Obj>, t: Obj, k: &Name, init: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &cmp(), &t, &to_key(k), init, &f)
 }
 /// `NameTrie.foldM t init f`.
+#[lean_obj::lean_export("Lean.NameTrie.foldM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn fold_m(inst: Monad<Obj>, t: Obj, init: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &cmp(), &t, &[], init, &f)
 }
 /// `NameTrie.forMatchingM t k f`.
+#[lean_obj::lean_export("Lean.NameTrie.forMatchingM", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn for_matching_m(inst: Monad<Obj>, t: Obj, k: &Name, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &cmp(), &t, &to_key(k), Obj::boxed(0), &ignore_acc(f))
 }
 /// `NameTrie.forM t f`.
+#[lean_obj::lean_export("Lean.NameTrie.forM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn for_m(inst: Monad<Obj>, t: Obj, f: Obj) -> Obj {
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &cmp(), &t, &[], Obj::boxed(0), &ignore_acc(f))
@@ -355,10 +366,12 @@ fn collect(t: &Obj, ks: &[Obj]) -> LArray<Obj> {
     LArray::from_vec(out)
 }
 /// `NameTrie.matchingToArray t k`.
+#[lean_obj::lean_export("Lean.NameTrie.matchingToArray", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn matching_to_array(t: Obj, k: &Name) -> LArray<Obj> {
     collect(&t, &to_key(k))
 }
 /// `NameTrie.toArray t`.
+#[lean_obj::lean_export("Lean.NameTrie.toArray", erased = [0], red_arg(x1))]
 pub fn to_array(t: Obj) -> LArray<Obj> {
     collect(&t, &[])
 }
@@ -390,6 +403,7 @@ pub fn inst_inhabited_name_part() -> lean_obj::Obj {
 
 /// `instToStringNamePart`'s `toString` (its `_lam_0`): a string part as is, a numeric one in
 /// decimal (`Nat.reprFast`).
+#[lean_obj::lean_export("Lean.instToStringNamePart._lam_0")]
 pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
     let c = p.ctor().expect("a NamePart");
     if c.tag() == 0 {
@@ -402,6 +416,7 @@ pub fn inst_to_string_name_part_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `instToStringNamePart`: the native closure of its `toString`.
+#[lean_obj::lean_export("Lean.instToStringNamePart")]
 pub fn inst_to_string_name_part() -> lean_obj::Obj {
     lean_obj::Value::into_obj(name_part_to_string_pap())
 }

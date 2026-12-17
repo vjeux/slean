@@ -74,14 +74,21 @@ pub mod entries {
     use super::*;
 
     /// `getRecommendedSpellingString`.
+    #[lean_obj::lean_export("Lean.Parser.Term.Doc.getRecommendedSpellingString")]
     pub fn get_recommended_spelling_string(env: LeanEnvironment, decl_name: Name) -> LString {
         LString::new(&super::get_recommended_spelling_string(env, decl_name))
     }
     /// `getRecommendedSpellingString.bullet` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet"
+    )]
     pub fn bullet(spelling: RecommendedSpelling) -> LString {
         LString::new(&super::bullet(&spelling))
     }
     /// `getRecommendedSpellingString.indentLine` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine"
+    )]
     pub fn indent_line(s: LString) -> LString {
         LString::new(&super::indent_line(s.as_str()))
     }
@@ -98,6 +105,7 @@ lean_obj::global! {
 /// `getRecommendedSpellingsForName env declName` (src/Lean/Parser/Term/Doc.lean): the recommended
 /// spellings of `declName` from every module (each sorted by `Name.quickLt`), then the current
 /// module's.
+#[lean_obj::lean_export("Lean.Parser.Term.Doc.getRecommendedSpellingsForName")]
 pub fn get_recommended_spellings_for_name(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: lean_types::init::prelude::Name,
@@ -108,6 +116,7 @@ pub fn get_recommended_spellings_for_name(
 /// `addRecommendedSpelling env rec names` (src/Lean/Parser/Term/Doc.lean): `rec` added to
 /// `recommendedSpellingExt`, then `(rec, names)` to `recommendedSpellingByNameExt` (each
 /// `PersistentEnvExtension.addEntry` with its defaults).
+#[lean_obj::lean_export("Lean.Parser.Term.Doc.addRecommendedSpelling")]
 pub fn add_recommended_spelling(
     env: LeanEnvironment,
     rec: RecommendedSpelling,

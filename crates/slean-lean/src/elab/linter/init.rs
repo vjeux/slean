@@ -117,6 +117,7 @@ pub mod set_entries {
     use super::*;
 
     /// `insertLinterSetEntry`.
+    #[lean_obj::lean_export("Lean.Linter.insertLinterSetEntry")]
     pub fn insert_linter_set_entry(
         map: lean_obj::Obj,
         set_name: Name,
@@ -125,6 +126,7 @@ pub mod set_entries {
         super::insert_linter_set_entry(LinterSets::from_obj(map), &set_name, &options).into_obj()
     }
     /// `addBuiltinLinterSet`.
+    #[lean_obj::lean_export("Lean.Linter.addBuiltinLinterSet", io, boxed)]
     pub fn add_builtin_linter_set(
         set_name: Name,
         linter_names: NameSet,
@@ -132,6 +134,7 @@ pub mod set_entries {
         super::add_builtin_linter_set(set_name, linter_names)
     }
     /// `LinterOptions.getSet o opt`.
+    #[lean_obj::lean_export("Lean.Linter.LinterOptions.getSet", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
     pub fn get_set(
         o: &LinterOptions,
         opt: &lean_types::lean::data::options::Option<lean_obj::Obj>,
@@ -182,16 +185,19 @@ pub mod tag_entries {
     use super::*;
 
     /// `addEnvLinterOption`.
+    #[lean_obj::lean_export("Lean.Linter.addEnvLinterOption", io, boxed)]
     pub fn add_env_linter_option(
         opt: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
         super::add_env_linter_option(opt.into_obj())
     }
     /// `linterMessageTag`.
+    #[lean_obj::lean_export("Lean.Linter.linterMessageTag")]
     pub fn linter_message_tag() -> Name {
         super::linter_message_tag()
     }
     /// `MessageData.isLinterMessage`.
+    #[lean_obj::lean_export("Lean.MessageData.isLinterMessage", boxed)]
     pub fn is_linter_message(msg: lean_types::lean::message::MessageData) -> bool {
         super::is_linter_message(&msg)
     }
@@ -206,6 +212,7 @@ lean_obj::global! {
 /// `getEnvLinterSnapshotEntry? env declName optName` (src/Lean/Linter/Init.lean):
 /// `envLinterSnapshotExt.find? env declName >>= (·.find? optName)` (`find?`'s defaults:
 /// `asyncMode := ext.toEnvExtension.asyncMode`, `level := .exported`).
+#[lean_obj::lean_export("Lean.Linter.getEnvLinterSnapshotEntry?", boxed)]
 pub fn get_env_linter_snapshot_entry_q(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: Name,
@@ -438,6 +445,7 @@ pub mod generic_entries {
     use lean_obj::Obj;
 
     /// `Options.toLinterOptions o`.
+    #[lean_obj::lean_export("Lean.Options.toLinterOptions", erased = [0], red_arg(x1, x2, x3))]
     pub fn to_linter_options(
         monad: lean_types::init::prelude::Monad<Obj>,
         menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -446,6 +454,7 @@ pub mod generic_entries {
         to_linter_options_generic(&monad, &menv, o)
     }
     /// `getLinterOptions`.
+    #[lean_obj::lean_export("Lean.Linter.getLinterOptions", erased = [0], red_arg(x1, x2, x3))]
     pub fn get_linter_options(
         monad: lean_types::init::prelude::Monad<Obj>,
         mopts: lean_types::lean::data::options::MonadOptions<Obj>,
@@ -454,6 +463,7 @@ pub mod generic_entries {
         get_linter_options_generic(&monad, &mopts, &menv)
     }
     /// `logLint linterOption stx msg`.
+    #[lean_obj::lean_export("Lean.Linter.logLint", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
     pub fn log_lint(
         monad: lean_types::init::prelude::Monad<Obj>,
         mlog: lean_types::lean::log::MonadLog<Obj>,
@@ -467,6 +477,7 @@ pub mod generic_entries {
     }
     /// `logLintIf linterOption stx msg`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Linter.logLintIf", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn log_lint_if(
         monad: lean_types::init::prelude::Monad<Obj>,
         mlog: lean_types::lean::log::MonadLog<Obj>,

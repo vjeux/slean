@@ -43,6 +43,7 @@ fn subarray_size(s: &Obj) -> Nat {
 
 /// `Zipper.prependNode node z`: the node's entries, or its collision keys and values, as a frame
 /// in front of `z`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Zipper.prependNode", erased = [0, 1], red_arg(x2, x3))]
 pub fn prepend_node(node: PNode, z: Zipper<Obj, Obj>) -> Obj {
     prepend_node_obj(node.as_obj(), z.into_obj())
 }
@@ -68,6 +69,7 @@ fn skip_step(it: Obj) -> Obj {
 
 /// `Zipper.step it`: the next pair of the first frame (`yield`), a step into a child node or past
 /// a null entry or an exhausted frame (`skip`), or `done`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Zipper.step", erased = [0, 1], red_arg(x2))]
 pub fn step(it: IterM<Zipper<Obj, Obj>, Obj, lean_types::Prod<Obj, Obj>>) -> Obj {
     step_obj(it.into_obj())
 }
@@ -119,11 +121,13 @@ fn step_obj(it: Obj) -> Obj {
 }
 
 /// `instance : Iterator (Zipper α β) Id (α × β)`: its step function, `Zipper.step`.
+#[lean_obj::lean_export("Lean.PersistentHashMap.instIterator", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn inst_iterator() -> Obj {
     crate::data::data::lsp::closure_fn(1, |mut args| step_obj(args.remove(0))).into_obj()
 }
 
 /// `Node.measure node`: the entries reachable from the node, nested children included.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Node.measure", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn node_measure(node: &PNode) -> Nat {
     node_measure_obj(node.as_obj())
 }
@@ -139,6 +143,7 @@ fn node_measure_obj(node: &Obj) -> Nat {
 
 /// `Node.measure.measureEntries es i`: the entries of `es` from `i`, a child node counting 2 plus
 /// its own.
+#[lean_obj::lean_export("_private.Lean.Data.Iterators.Producers.PersistentHashMap.0.Lean.PersistentHashMap.Node.measure.measureEntries", erased = [0, 1], boxed, red_arg(x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn measure_entries(es: &LArray<PEntry>, i: &Nat) -> Nat {
     measure_entries_obj(es.as_obj(), i)
 }
@@ -159,6 +164,7 @@ fn measure_entries_obj(es: &Obj, i: &Nat) -> Nat {
 }
 
 /// `Entry.measure entry`: 1, or 2 plus the child node's measure.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Entry.measure", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn entry_measure(entry: &PEntry) -> Nat {
     entry_measure_obj(entry.as_obj())
 }
@@ -171,6 +177,7 @@ fn entry_measure_obj(entry: &Obj) -> Nat {
 }
 
 /// `subarrayMeasure es`: the entries' measures, summed (`es.toList.map (·.measure) |>.sum`).
+#[lean_obj::lean_export("Lean.PersistentHashMap.subarrayMeasure", erased = [0, 1], red_arg(x2))]
 pub fn subarray_measure(es: Obj) -> Nat {
     let c = es.ctor().expect("a Subarray");
     let arr = LArray::<Obj>::cast_ref(c.field(0));
@@ -193,6 +200,7 @@ pub fn subarray_measure(es: Obj) -> Nat {
 
 /// `Zipper.measure z`: the remaining work, each frame counting 1 plus its entries (nested children
 /// included) or its collision values.
+#[lean_obj::lean_export("Lean.PersistentHashMap.Zipper.measure", erased = [0, 1], red_arg(x2))]
 pub fn zipper_measure(z: Zipper<Obj, Obj>) -> Nat {
     let mut z = z.into_obj();
     let mut frames = Vec::new();
@@ -213,6 +221,7 @@ pub fn zipper_measure(z: Zipper<Obj, Obj>) -> Nat {
 }
 
 /// `instFinitenessRelation` (private): its relation and proofs are erased.
+#[lean_obj::lean_export("_private.Lean.Data.Iterators.Producers.PersistentHashMap.0.Lean.PersistentHashMap.instFinitenessRelation", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn inst_finiteness_relation() -> Obj {
     Obj::boxed(0)
 }
@@ -253,6 +262,7 @@ fn iterate(inst: &Obj, lift: &Obj, f: &Obj, it: Obj, acc: Obj) -> Obj {
 }
 
 /// `instance [Monad n] : IteratorLoop (Zipper α β) Id n`: the default loop.
+#[lean_obj::lean_export("Lean.PersistentHashMap.instIteratorLoop", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_iterator_loop(inst: Monad<Obj>) -> Obj {
     Closure::from_fn_with(vec![inst.into_obj()], 6, |c, args| {
         iterate(&c[0], &args[0], &args[5], args[3].clone(), args[4].clone())
@@ -261,6 +271,7 @@ pub fn inst_iterator_loop(inst: Monad<Obj>) -> Obj {
 }
 
 /// `PersistentHashMap.iter map`: the iterator from the root's frame.
+#[lean_obj::lean_export("Lean.PersistentHashMap.iter", erased = [0, 1], boxed, red_arg(x4))]
 pub fn iter(_beq: &BEq<Obj>, _hashable: &Hashable<Obj>, map: PersistentHashMap<Obj, Obj>) -> Obj {
     prepend_node_obj(map.as_obj(), Obj::boxed(0))
 }

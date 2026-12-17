@@ -341,6 +341,7 @@ pub mod entries {
     use super::*;
 
     /// `foldConfigM init cfg k onErr` (`[Monad m] [MonadRef m]`).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.foldConfigM", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
     pub fn fold_config_m(
         monad: lean_types::init::prelude::Monad<Obj>,
         mref: lean_types::init::prelude::MonadRef<Obj>,
@@ -353,6 +354,7 @@ pub mod entries {
     }
 
     /// `foldConfigsM init cfgs k onErr` (`[Monad m] [MonadRef m]`).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.foldConfigsM", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
     pub fn fold_configs_m(
         monad: lean_types::init::prelude::Monad<Obj>,
         mref: lean_types::init::prelude::MonadRef<Obj>,
@@ -367,42 +369,52 @@ pub mod entries {
     use lean_obj::Obj;
 
     /// `ConfigEval.throwUnsupportedExpr`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.throwUnsupportedExpr", erased = [0, 1], red_arg(x2))]
     pub fn throw_unsupported_expr(inst: lean_types::init::prelude::MonadExceptOf<Obj>) -> Obj {
         super::throw_unsupported_expr_inst(inst)
     }
     /// `ConfigItem.isAnonymous`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.isAnonymous", boxed)]
     pub fn is_anonymous(item: &ConfigItem) -> bool {
         super::is_anonymous(item)
     }
     /// `ConfigItem.root`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.root", boxed)]
     pub fn root(item: &ConfigItem) -> Syntax {
         super::root(item)
     }
     /// `ConfigItem.getRootStr`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getRootStr", boxed)]
     pub fn get_root_str(item: &ConfigItem) -> LString {
         super::get_root_str(item)
     }
     /// `ConfigItem.prevRoot?`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.prevRoot?", boxed)]
     pub fn prev_root_q(item: &ConfigItem) -> lean_types::Option<Syntax> {
         lean_types::Option::from_option(super::prev_root_q(item))
     }
     /// `ConfigItem.prevRoot`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.prevRoot", boxed)]
     pub fn prev_root(item: &ConfigItem) -> Syntax {
         super::prev_root(item)
     }
     /// `ConfigItem.getCurrOptionName`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getCurrOptionName")]
     pub fn get_curr_option_name(item: ConfigItem) -> Name {
         super::get_curr_option_name(&item)
     }
     /// `ConfigItem.shift`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.shift")]
     pub fn shift(item: ConfigItem) -> ConfigItem {
         super::shift(item)
     }
     /// `ConfigItem.checkNotBool`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.checkNotBool", boxed)]
     pub fn check_not_bool(m: &mut TermM<'_>, item: ConfigItem) -> R<()> {
         super::check_not_bool(m, &item)
     }
     /// `ConfigItem.throwInvalidOption`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.throwInvalidOption", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_invalid_option(
         m: &mut TermM<'_>,
         item: ConfigItem,
@@ -411,6 +423,7 @@ pub mod entries {
         super::throw_invalid_option(m, &item, struct_name.get())
     }
     /// `ConfigItem.throwCannotSetOption`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.throwCannotSetOption", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_cannot_set_option(
         m: &mut TermM<'_>,
         item: ConfigItem,
@@ -419,14 +432,19 @@ pub mod entries {
         super::throw_cannot_set_option(m, &item, struct_name.get())
     }
     /// `ConfigItem.addConstInfo`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addConstInfo", boxed)]
     pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: Name) -> R<()> {
         super::add_const_info(m, item, &proj_fn)
     }
     /// `ConfigItem.addCompletionInfo`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addCompletionInfo", boxed)]
     pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: Name) -> R<()> {
         super::add_completion_info(m, item, &struct_name)
     }
     /// `stripParens` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Basic.0.Lean.Elab.ConfigEval.stripParens"
+    )]
     pub fn strip_parens(
         t: lean_types::init::prelude::TSyntax,
     ) -> lean_types::init::prelude::TSyntax {
@@ -435,6 +453,7 @@ pub mod entries {
         )
     }
     /// `EvalExpr.withWHNF f e errMsg`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.withWHNF", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_whnf(
         m: &mut lean_types::monad::MetaM<'_>,
         f: Obj,
@@ -881,6 +900,7 @@ pub mod drive_entries {
     type Eval = lean_types::lean::elab::config_eval::types::EvalConfigItem<Obj>;
 
     /// `EvalConfigItem.trySet`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.trySet", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn try_set(
         m: &mut TermM<'_>,
         eval: Eval,
@@ -891,6 +911,7 @@ pub mod drive_entries {
         super::try_set(m, &eval.into_obj(), config, item, log)
     }
     /// `EvalConfigItem.defaultOnErr`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.defaultOnErr", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn default_on_err(
         m: &mut TermM<'_>,
         cfg: Obj,
@@ -900,6 +921,7 @@ pub mod drive_entries {
         super::default_on_err(m, cfg, cfg_item, cfg_type.get())
     }
     /// `EvalConfigItem.setConfig`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.setConfig", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn set_config(
         m: &mut TermM<'_>,
         eval: Eval,
@@ -911,6 +933,7 @@ pub mod drive_entries {
         super::set_config(m, &eval.into_obj(), init, &cfg, &on_err, log)
     }
     /// `EvalConfigItem.setConfigs`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.setConfigs", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn set_configs(
         m: &mut TermM<'_>,
         eval: Eval,
@@ -923,6 +946,7 @@ pub mod drive_entries {
         super::set_configs(m, &eval.into_obj(), init, &v, &on_err, log)
     }
     /// `EvalConfigItem.setConfig'`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.setConfig'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn set_config_prime(
         m: &mut lean_types::monad::CoreM<'_>,
         eval: Eval,
@@ -934,6 +958,7 @@ pub mod drive_entries {
         super::set_config_prime(m, eval.into_obj(), init, cfg, on_err, log)
     }
     /// `EvalConfigItem.setConfigs'`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.setConfigs'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn set_configs_prime(
         m: &mut lean_types::monad::CoreM<'_>,
         eval: Eval,
@@ -1087,14 +1112,17 @@ pub mod eval_entries {
     type TS = lean_types::init::prelude::TSyntax;
 
     /// `evalTermWithRef`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalTermWithRef", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_term_with_ref(m: &mut TermM<'_>, inst: ETerm, stx: TS) -> R<Obj> {
         super::eval_term_with_ref(m, &inst.into_obj(), &Syntax::from_obj(stx.into_obj()))
     }
     /// `evalExprWithElab`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalExprWithElab", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_expr_with_elab(m: &mut TermM<'_>, inst: EExpr, stx: TS) -> R<Obj> {
         super::eval_expr_with_elab(m, &inst.into_obj(), &Syntax::from_obj(stx.into_obj()))
     }
     /// `evalTermOrExprWithElab`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalTermOrExprWithElab", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn eval_term_or_expr_with_elab(
         m: &mut TermM<'_>,
         inst_term: ETerm,
@@ -1131,6 +1159,7 @@ fn with_save_info_context_at(m: &mut TermM<'_>, x: lean_obj::Obj) -> R<lean_obj:
 
 /// `runConfigElab mx : CoreM α` (src/Lean/Elab/ConfigEval/Basic.lean): `MetaM.run' <|
 /// TermElabM.run' <| withSaveInfoContext mx`, on fresh meta and term contexts and states.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.runConfigElab", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn run_config_elab(
     m: &mut lean_types::monad::CoreM<'_>,
     mx: lean_obj::Obj,
@@ -1167,6 +1196,11 @@ pub fn run_config_elab(
 pub mod types_startup {
     /// `builtin_initialize unsupportedExprExceptionId : InternalExceptionId ←
     /// registerInternalExceptionId `ConfigEval.unsupportedExpr`: its `initFn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Types.0.Lean.Elab.ConfigEval.initFn._@.Lean.Elab.ConfigEval.Types.3111895740._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_unsupported_expr_exception_id() -> Result<
         lean_types::lean::internal_exception_id::InternalExceptionId,
         lean_types::init::system::io_error::Error,

@@ -128,6 +128,7 @@ pub fn add_frame_proc_attr(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getFrameProcFromDeclImpl", io, boxed)]
     pub fn get_frame_proc_from_decl_impl(
         decl_name: Name,
         ctx: &ImportContext,
@@ -136,6 +137,7 @@ pub mod exports {
         super::get_frame_proc_from_decl_impl(&decl_name, ctx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.toFrameProcEntry", io, boxed)]
     pub fn to_frame_proc_entry(
         decl_name: Name,
         ctx: &ImportContext,
@@ -144,6 +146,7 @@ pub mod exports {
         super::to_frame_proc_entry(&decl_name, ctx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.addFrameProcAttr", boxed, repr(x1 = u8))]
     pub fn add_frame_proc_attr(
         m: &mut CoreM<'_>,
         decl_name: Name,

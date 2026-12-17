@@ -64,20 +64,24 @@ pub fn metavar_context_set_synth_norm_memo(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Environment.synthCache", boxed)]
     pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
         super::environment_synth_cache(env)
     }
+    #[lean_obj::lean_export("Lean.Environment.setSynthCache")]
     pub fn environment_set_synth_cache(
         env: LeanEnvironment,
         c: SynthInstanceCache,
     ) -> LeanEnvironment {
         super::environment_set_synth_cache(env, c)
     }
+    #[lean_obj::lean_export("Lean.MetavarContext.synthNormMemo?", boxed)]
     pub fn metavar_context_synth_norm_memo_q(
         mctx: &MetavarContext,
     ) -> lean_types::Option<SynthNormClosureMemo> {
         super::metavar_context_synth_norm_memo_q(mctx)
     }
+    #[lean_obj::lean_export("Lean.MetavarContext.setSynthNormMemo")]
     pub fn metavar_context_set_synth_norm_memo(
         mctx: MetavarContext,
         memo: SynthNormClosureMemo,

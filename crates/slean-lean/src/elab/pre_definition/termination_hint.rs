@@ -11,26 +11,31 @@ use lean_types::lean::elab::pre_definition::termination_hint::{
 use lean_types::lean::expr::Expr;
 
 /// `isInductiveFixpoint p`.
+#[lean_obj::lean_export("Lean.Elab.isInductiveFixpoint", boxed, repr(x0 = u8))]
 pub fn is_inductive_fixpoint(p: PartialFixpointType) -> bool {
     p == PartialFixpointType::InductiveFixpoint
 }
 
 /// `isCoinductiveFixpoint p`.
+#[lean_obj::lean_export("Lean.Elab.isCoinductiveFixpoint", boxed, repr(x0 = u8))]
 pub fn is_coinductive_fixpoint(p: PartialFixpointType) -> bool {
     p == PartialFixpointType::CoinductiveFixpoint
 }
 
 /// `isPartialFixpoint p`.
+#[lean_obj::lean_export("Lean.Elab.isPartialFixpoint", boxed, repr(x0 = u8))]
 pub fn is_partial_fixpoint(p: PartialFixpointType) -> bool {
     p == PartialFixpointType::PartialFixpoint
 }
 
 /// `isLatticeTheoretic p`: an inductive or coinductive fixpoint.
+#[lean_obj::lean_export("Lean.Elab.isLatticeTheoretic", boxed, repr(x0 = u8))]
 pub fn is_lattice_theoretic(p: PartialFixpointType) -> bool {
     is_inductive_fixpoint(p) || is_coinductive_fixpoint(p)
 }
 
 /// `TerminationHints.isNotNone hints`: whether any hint is given.
+#[lean_obj::lean_export("Lean.Elab.TerminationHints.isNotNone", boxed)]
 pub fn termination_hints_is_not_none(hints: &TerminationHints) -> bool {
     hints.termination_by_q_q().get().is_some()
         || hints.termination_by_q().get().is_some()
@@ -40,6 +45,7 @@ pub fn termination_hints_is_not_none(hints: &TerminationHints) -> bool {
 
 /// `TerminationHints.rememberExtraParams headerParams hints value`: the number of parameters
 /// past the header (`value`'s head lambdas beyond `headerParams`, truncated at 0).
+#[lean_obj::lean_export("Lean.Elab.TerminationHints.rememberExtraParams", boxed)]
 pub fn termination_hints_remember_extra_params(
     header_params: &Nat,
     hints: TerminationHints,
@@ -51,6 +57,7 @@ pub fn termination_hints_remember_extra_params(
 
 /// `TerminationHints.ensureNone hints reason`: a warning for hints present on a function that
 /// does not use them (when `warnIfRedundant`).
+#[lean_obj::lean_export("Lean.Elab.TerminationHints.ensureNone", boxed)]
 pub fn termination_hints_ensure_none(
     m: &mut lean_types::monad::CoreM<'_>,
     hints: TerminationHints,
@@ -360,6 +367,7 @@ fn elab_termination_hints_core(
 /// `elabTerminationHints stx` in any `[Monad m] [MonadError m]` (the compiled generic definition,
 /// which callers in other modules reach): the hints in `pure`, or the first failed check's
 /// `throwErrorAt ref msg` in `m`.
+#[lean_obj::lean_export("Lean.Elab.elabTerminationHints", erased = [0], red_arg(x1, x2, x3))]
 pub fn elab_termination_hints_generic(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
@@ -428,6 +436,7 @@ fn mk_termination_hints(
 }
 
 /// `TerminationHints.none`: no hints (`Inhabited`'s default as well).
+#[lean_obj::lean_export("Lean.Elab.TerminationHints.none")]
 pub fn termination_hints_none() -> TerminationHints {
     // version-diff 4.34..4.35 (V4_35): the field added in v4.35 is gated where the hints are
     // built (`if_else_ge_4_35!`).
@@ -446,6 +455,7 @@ pub fn termination_hints_none() -> TerminationHints {
 /// `TerminationBy.checkVars funName extraParams tb`: unless synthetic, `termination_by` binds at
 /// most `extraParams` variables (with a hint when the first one names the function, as before
 /// Lean v4.6.0).
+#[lean_obj::lean_export("Lean.Elab.TerminationBy.checkVars", boxed)]
 pub fn termination_by_check_vars(
     m: &mut lean_types::monad::MetaM<'_>,
     fun_name: lean_types::init::prelude::Name,

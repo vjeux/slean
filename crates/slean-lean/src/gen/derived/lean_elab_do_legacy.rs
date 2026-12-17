@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Elab.Term.Do.instInhabitedAlt`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.instInhabitedAlt", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_elab_term_do_inst_inhabited_alt<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -19,6 +20,7 @@ pub fn lean_elab_term_do_inst_inhabited_alt<A2: lean_obj::Value>(x_2: A2) -> lea
     x_3
 }
 /// `Lean.Elab.Term.Do.instInhabitedAlt.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.instInhabitedAlt.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_elab_term_do_inst_inhabited_alt_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -29,6 +31,7 @@ pub fn lean_elab_term_do_inst_inhabited_alt_default<A2: lean_obj::Value>(x_2: A2
     x_3
 }
 /// `Lean.Elab.Term.Do.instInhabitedAltExpr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.instInhabitedAltExpr", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_elab_term_do_inst_inhabited_alt_expr<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -39,6 +42,7 @@ pub fn lean_elab_term_do_inst_inhabited_alt_expr<A2: lean_obj::Value>(x_2: A2) -
     x_3
 }
 /// `Lean.Elab.Term.Do.instInhabitedAltExpr.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Elab.Term.Do.instInhabitedAltExpr.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_elab_term_do_inst_inhabited_alt_expr_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);

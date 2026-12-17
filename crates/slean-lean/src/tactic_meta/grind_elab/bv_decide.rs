@@ -116,6 +116,10 @@ fn opt_tsyntax(s: Option<Syntax>) -> lean_types::Option<TSyntax> {
     decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvDecide",
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:29"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvDecide",
+    boxed
+)]
 pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     let Some((cfg, types)) = (stx_is_of_kind(&stx, K_BV_DECIDE.get()))
@@ -213,6 +217,10 @@ fn initial_state(target: Target) -> PreProcessState {
     decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVNormalize",
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:88"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVNormalize",
+    boxed
+)]
 pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::monad::Layer;
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
@@ -264,6 +272,7 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush",
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:103"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_obj::monad::Layer;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::TargetView;
@@ -316,6 +325,7 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `elabBVDecideConfig`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.elabBVDecideConfig", boxed, red_arg(x0, x1, x2, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_elab_bv_decide_config(
     m: &mut lean_types::monad::TermM<'_>,
     cfg: TSyntax,
@@ -444,6 +454,10 @@ crate::name! {
     "Lean.Parser.Tactic.Grind.bvCheck",
     decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck",
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:74"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck",
+    boxed
 )]
 pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
@@ -681,6 +695,10 @@ fn bv_trace_with_haves(
     "Lean.Parser.Tactic.Grind.bvTrace",
     decl = "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvTrace",
     lean_src = "Lean/Elab/Tactic/Grind/BVDecide.lean:41"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvTrace",
+    boxed
 )]
 pub fn eval_bv_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;

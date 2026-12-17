@@ -2338,22 +2338,27 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     /// `withSimpIndexConfig x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpIndexConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_simp_index_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_simp_index_config(m, |m| run_simp_action(m, &x))
     }
     /// `withSimpMetaConfig x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpMetaConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_simp_meta_config_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_simp_meta_config(m, |m| run_simp_action(m, &x))
     }
     /// `withFreshCache x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withFreshCache", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_fresh_cache_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_fresh_cache(m, |m| run_simp_action(m, &x))
     }
     /// `withParent parent f`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withParent", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_parent_e(m: &mut SimpM<'_>, parent: Expr, f: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_parent(m, &parent, |m| run_simp_action(m, &f))
     }
     /// `withIncDischargeDepth x`: `dischargeDepth + 1` (UInt32, wrapping).
+    #[lean_obj::lean_export("Lean.Meta.Simp.withIncDischargeDepth", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_inc_discharge_depth_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx());
         let d = ctx.discharge_depth().wrapping_add(1);
@@ -2361,6 +2366,7 @@ pub mod exports {
         m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
     }
     /// `withSimpTheorems s x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withSimpTheorems", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_simp_theorems_e(
         m: &mut SimpM<'_>,
         s: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
@@ -2370,11 +2376,13 @@ pub mod exports {
         m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
     }
     /// `withInDSimp x`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withInDSimp", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_in_dsimp_e(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         let ctx = crate::core::rt::core_m::copy_of(m.simp_ctx()).with_in_d_simp(true);
         m.with_simp_ctx(&ctx, |m| run_simp_action(m, &x))
     }
     /// `withUserConfig f x`: the context's user options mapped by the Lean function `f`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withUserConfig", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_user_config_e(
         m: &mut SimpM<'_>,
         f: lean_obj::Obj,
@@ -2390,6 +2398,7 @@ pub mod exports {
     }
     /// `withDischarger discharge? wellBehavedDischarge x`: in a fresh cache, the methods with
     /// the Lean discharger and its flag.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withDischarger", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_discharger_e(
         m: &mut SimpM<'_>,
         discharge_q: lean_obj::Obj,
@@ -2407,6 +2416,7 @@ pub mod exports {
         })
     }
     /// `getMethods`: the methods of the reader (`MethodsRef.toMethods`).
+    #[lean_obj::lean_export("Lean.Meta.Simp.getMethods", monad = MetaSimpM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_methods_e(
         m: &mut SimpM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
@@ -2414,6 +2424,7 @@ pub mod exports {
     }
     /// `modifyDiag f`: with diagnostics enabled, the state's diagnostics mapped by the Lean
     /// function `f`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.modifyDiag", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn modify_diag_e(m: &mut SimpM<'_>, f: lean_obj::Obj) -> R<()> {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
         if crate::simp::types::diag_enabled(m) {
@@ -2429,6 +2440,7 @@ pub mod exports {
     /// `getUserConfigOption opt` (with its `KVMap.Value` instance): the option's value in the
     /// context's user options, else in the options (`getOptions`, checked: it panics inside a
     /// computation recording its dependencies) with its default.
+    #[lean_obj::lean_export("Lean.Meta.Simp.getUserConfigOption", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x4 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn get_user_config_option_e(
         m: &mut SimpM<'_>,
         inst: lean_types::lean::data::kv_map::Value<lean_obj::Obj>,
@@ -2446,10 +2458,12 @@ pub mod exports {
         Ok(crate::data::data::options::option_get(inst, &opts, &opt))
     }
     /// `getUserConfig`: the context's user options.
+    #[lean_obj::lean_export("Lean.Meta.Simp.getUserConfig", monad = MetaSimpM, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_user_config_e(m: &mut SimpM<'_>) -> R<lean_types::lean::data::options::Options> {
         Ok(m.simp_ctx().user_config().clone())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.simpCore", boxed)]
     pub fn meta_simp_core(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2461,6 +2475,7 @@ pub mod exports {
         let (r, s) = super::meta_simp_core(m, e, ctx, simprocs, discharge_q, s)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.simp", boxed)]
     pub fn meta_simp(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2472,6 +2487,7 @@ pub mod exports {
         let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.dsimp", boxed)]
     pub fn meta_dsimp(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2489,6 +2505,7 @@ pub mod exports {
     fn opt<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
         lean_types::Option::from_option(o)
     }
+    #[lean_obj::lean_export("Lean.Meta.simpTargetCore", boxed)]
     pub fn simp_target_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2509,6 +2526,7 @@ pub mod exports {
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
+    #[lean_obj::lean_export("Lean.Meta.simpTarget", boxed)]
     pub fn simp_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2529,6 +2547,7 @@ pub mod exports {
         )?;
         Ok(lean_types::Prod::new(opt(g), s))
     }
+    #[lean_obj::lean_export("Lean.Meta.simpStep", boxed)]
     pub fn meta_simp_step(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2556,6 +2575,7 @@ pub mod exports {
             s,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.simpLocalDecl", boxed)]
     pub fn simp_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2581,6 +2601,7 @@ pub mod exports {
             s,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.simpGoal", boxed)]
     pub fn simp_goal(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2607,6 +2628,7 @@ pub mod exports {
             s,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.simpTargetStar", boxed)]
     pub fn simp_target_star(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2618,6 +2640,7 @@ pub mod exports {
         let (r, s) = super::simp_target_star(m, mvar_id, ctx, simprocs, discharge_q, stats)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.dsimpGoal", boxed)]
     pub fn dsimp_goal(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2639,6 +2662,7 @@ pub mod exports {
         Ok(lean_types::Prod::new(opt(g), s))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.withCatchingRuntimeEx", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_catching_runtime_ex(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_catching_runtime_ex(m, |m| {
             lean_obj::closure::Closure::cast_ref(&x)
@@ -2646,12 +2670,17 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.recordSimpUses",
+        boxed
+    )]
     pub fn record_simp_uses(
         m: &mut MetaM<'_>,
         s: &lean_types::lean::meta::tactic::simp::types::State,
     ) -> R<()> {
         super::record_simp_uses(m, s)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mainCore", boxed)]
     pub fn main_core(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2662,6 +2691,7 @@ pub mod exports {
         let (r, s) = super::main_core(m, e, ctx, s, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.main", boxed)]
     pub fn main(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2672,6 +2702,7 @@ pub mod exports {
         let (r, s) = super::main(m, e, ctx, stats, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dsimpMainCore", boxed)]
     pub fn dsimp_main_core(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2682,6 +2713,7 @@ pub mod exports {
         let (r, s) = super::dsimp_main_core(m, e, ctx, s, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.dsimpMain", boxed)]
     pub fn dsimp_main(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2701,6 +2733,7 @@ pub mod exports {
     ) -> lean_types::Option<lean_types::Prod<FVarId, MVarId>> {
         lean_types::Option::from_option(o.map(|(a, b)| lean_types::Prod::new(a, b)))
     }
+    #[lean_obj::lean_export("Lean.Meta.applySimpResultToTarget", boxed)]
     pub fn apply_simp_result_to_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2709,6 +2742,7 @@ pub mod exports {
     ) -> R<MVarId> {
         super::apply_simp_result_to_target(m, mvar_id, target, &r)
     }
+    #[lean_obj::lean_export("Lean.Meta.applySimpResult", boxed)]
     pub fn apply_simp_result(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2726,6 +2760,7 @@ pub mod exports {
             may_close_goal,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.applySimpResultToFVarId", boxed)]
     pub fn apply_simp_result_to_fvar_id(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2741,6 +2776,7 @@ pub mod exports {
             may_close_goal,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.applySimpResultToLocalDeclCore", boxed)]
     pub fn apply_simp_result_to_local_decl_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2753,6 +2789,7 @@ pub mod exports {
             m, mvar_id, fvar_id, r,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.applySimpResultToLocalDecl", boxed)]
     pub fn apply_simp_result_to_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -2771,29 +2808,39 @@ pub mod exports {
 
     // The helpers' own entries (the module's sweep).
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.throwCongrHypothesisFailed", erased = [0], boxed, red_arg(void), red_arg_boxed)]
     pub fn throw_congr_hypothesis_failed_obj(_m: &mut MetaM<'_>) -> R<lean_obj::Obj> {
         super::throw_congr_hypothesis_failed()
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.unfoldDefinitionAny?",
+        boxed
+    )]
     pub fn unfold_definition_any_q_e(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(
             super::unfold_definition_any_q(m, &e)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduceProjFn?", monad = MetaSimpM, boxed)]
     pub fn reduce_proj_fn_q_e(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::reduce_proj_fn_q(
             m, &e,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.unfold?", monad = MetaSimpM, boxed)]
     pub fn unfold_q_e(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::unfold_q(m, &e)?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduceStep", monad = MetaSimpM, boxed)]
     pub fn reduce_step_e(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         super::reduce_step(m, e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.reduce", monad = MetaSimpM, owned_slots = [5], boxed)]
     pub fn reduce_e(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         super::reduce(m, e)
     }
     /// `withNewLemmas xs f` (`f` a `SimpM α`).
+    #[lean_obj::lean_export("Lean.Meta.Simp.withNewLemmas", erased = [0], monad = MetaSimpM, boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_new_lemmas_obj(
         m: &mut SimpM<'_>,
         xs: &lean_obj::LArray<Expr>,
@@ -2806,9 +2853,11 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPost", monad = MetaSimpM, boxed)]
     pub fn visit_post_e(m: &mut SimpM<'_>, e: Expr, cfg: &SimpConfig, r: SimpResult) -> Res {
         super::visit_post(m, &e, cfg, r)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPostContinue", monad = MetaSimpM, boxed)]
     pub fn visit_post_continue_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -2817,6 +2866,7 @@ pub mod exports {
     ) -> Res {
         super::visit_post_continue(m, &e, cfg, r)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.simpLoop.visitPreContinue", monad = MetaSimpM, boxed)]
     pub fn visit_pre_continue_e(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -2828,51 +2878,67 @@ pub mod exports {
     use super::*;
     type Res = R<SimpResult>;
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpImpl", symbol = "lean_simp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_impl(m, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpProj", monad = MetaSimpM, boxed)]
     pub fn simp_proj(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_proj(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpLambda", monad = MetaSimpM, boxed)]
     pub fn simp_lambda(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_lambda(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpArrow", monad = MetaSimpM, boxed)]
     pub fn simp_arrow(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_arrow(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpForall", monad = MetaSimpM, boxed)]
     pub fn simp_forall(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_forall(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpLet", monad = MetaSimpM, boxed)]
     pub fn simp_let(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_let(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpConst", monad = MetaSimpM, boxed)]
     pub fn simp_const(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_const(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpStep", monad = MetaSimpM, boxed)]
     pub fn simp_step(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_step(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpApp", monad = MetaSimpM, boxed)]
     pub fn simp_app(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_app(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.congr", monad = MetaSimpM, boxed)]
     pub fn congr(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::congr(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.congrDefault", monad = MetaSimpM, boxed)]
     pub fn congr_default(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::congr_default(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.visitFn", monad = MetaSimpM, boxed)]
     pub fn visit_fn(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::visit_fn(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.cacheResult", monad = MetaSimpM, boxed, red_arg(x0, x1 borrowed, x2, x5 borrowed, void), red_arg_boxed)]
     pub fn cache_result(m: &mut SimpM<'_>, e: Expr, cfg: &SimpConfig, r: SimpResult) -> Res {
         super::cache_result(m, &e, cfg, r)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpLoop", monad = MetaSimpM, boxed)]
     pub fn simp_loop(m: &mut SimpM<'_>, e: Expr) -> Res {
         super::simp_loop(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.processCongrHypothesis", monad = MetaSimpM, boxed)]
     pub fn process_congr_hypothesis(m: &mut SimpM<'_>, h: Expr, h_type: Expr) -> R<bool> {
         super::process_congr_hypothesis(m, &h, h_type)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.trySimpCongrTheorem?", monad = MetaSimpM, boxed)]
     pub fn try_simp_congr_theorem_q(
         m: &mut SimpM<'_>,
         c: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
@@ -2882,15 +2948,19 @@ pub mod exports {
             super::try_simp_congr_theorem_q(m, &c, &e)?,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.isOfNatNatLit", boxed)]
     pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
         super::is_of_nat_nat_lit(e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.isOfScientificLit", boxed)]
     pub fn is_of_scientific_lit(e: &Expr) -> bool {
         super::is_of_scientific_lit(e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.isCharLit", boxed)]
     pub fn is_char_lit(e: &Expr) -> bool {
         super::is_char_lit(e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.foldRawNatLit", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn fold_raw_nat_lit(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         Ok(super::fold_raw_nat_lit(m, e))
     }
@@ -2905,7 +2975,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instMonadSimpSimpM___lam__0___boxed" / 9;
         pap fn p_l_lean_meta_simp_withnewlemmas_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_withNewLemmas___boxed" / 11;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_simp_instmonadsimpsimpm "Lean.Meta.Simp.instMonadSimpSimpM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.instMonadSimpSimpM")] pub c_l_lean_meta_simp_instmonadsimpsimpm "Lean.Meta.Simp.instMonadSimpSimpM" = {
         let v1069_x_1 = obj(p_l_lean_meta_simp_instmonadsimpsimpm_lam_0_boxed_0());
         let v1069_x_2 = obj(p_l_lean_meta_simp_dsimp_boxed_0());
         let v1069_x_3 = obj(p_l_lean_meta_simp_withnewlemmas_boxed_0());

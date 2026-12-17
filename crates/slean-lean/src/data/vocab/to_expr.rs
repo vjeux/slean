@@ -39,6 +39,7 @@ fn go(n: &Name) -> Expr {
     }
 }
 /// `Name.toExprAux n`.
+#[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux")]
 pub fn name_to_expr_aux(n: Name) -> Expr {
     let n = &n;
     if !is_simple(n, 0) {
@@ -68,6 +69,7 @@ pub mod aux_entries {
     use lean_obj::Nat;
 
     /// `Name.toExprAux.isSimple n sz`.
+    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.isSimple", boxed)]
     pub fn is_simple_e(n: &Name, sz: Nat) -> bool {
         // A size past `usize` only grows: `sz ≤ 8` fails at the anonymous root.
         match sz.to_u64() {
@@ -76,10 +78,12 @@ pub mod aux_entries {
         }
     }
     /// `Name.toExprAux.go n`.
+    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.go")]
     pub fn go_e(n: Name) -> Expr {
         go(&n)
     }
     /// `Name.toExprAux.mkStr n sz args`.
+    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr")]
     pub fn mk_str_e(n: Name, sz: Nat, args: LArray<Expr>) -> Expr {
         let mut args: Vec<Expr> = args.iter().cloned().collect();
         let mut sz = sz;
@@ -125,6 +129,7 @@ pub mod aux_entries {
 }
 
 /// `instToExprInt.mkNat n`: `@OfNat.ofNat Int (rawNatLit n) (instOfNat (rawNatLit n))`.
+#[lean_obj::lean_export("Lean.instToExprInt.mkNat")]
 pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr {
     use crate::data::vocab::expr::{mk_app3, mk_raw_nat_lit};
     // `instToExprInt.mkNat._closed_5/_8/_11`: built once.
@@ -251,6 +256,7 @@ pub mod instances {
 
         /// `instToExprArrayOfToLevel`'s `toExpr as`: `mkApp2 (mkConst ``List.toArray [u]) type
         /// (toExpr as.toList)`.
+        #[lean_obj::lean_export("Lean.instToExprArrayOfToLevel._redArg._lam_0")]
         pub fn array_lam_0(u: Obj, ty: Obj, inst: Obj, xs: Obj) -> Obj {
             let (u, ty, inst, xs) = (
                 Level::from_obj(u),
@@ -265,6 +271,7 @@ pub mod instances {
 
         /// `instToExprProdOfToLevel`'s `toExpr ⟨a, b⟩`: `mkApp4 (mkConst ``Prod.mk [u, v]) αType
         /// βType (toExpr a) (toExpr b)`.
+        #[lean_obj::lean_export("Lean.instToExprProdOfToLevel._redArg._lam_0")]
         pub fn prod_lam_0(
             v: Obj,
             u: Obj,
@@ -288,6 +295,7 @@ pub mod instances {
         }
 
         /// `instToExprFin n`'s `toExpr a`.
+        #[lean_obj::lean_export("Lean.instToExprFin._lam_0")]
         pub fn fin_lam_0(n: Obj, a: Obj) -> Obj {
             let (n, a) = (Nat::from_obj(n), Nat::from_obj(a));
             let r = super::super::super::expr::mk_raw_nat_lit(a);
@@ -305,6 +313,7 @@ pub mod instances {
 
         /// `instToExprBitVec n`'s `toExpr a`: `mkApp2 (.const ``BitVec.ofNat []) (toExpr n)
         /// (toExpr a.toNat)`.
+        #[lean_obj::lean_export("Lean.instToExprBitVec._lam_0")]
         pub fn bit_vec_lam_0(n: Obj, a: Obj) -> Obj {
             let (n, a) = (Nat::from_obj(n), Nat::from_obj(a));
             mk_app_b(BIT_VEC_OF_NAT.get().clone(), mk_nat_lit(n), mk_nat_lit(a)).into_obj()
@@ -312,6 +321,7 @@ pub mod instances {
     }
 
     /// `instToExprArrayOfToLevel` (`_redArg`: `toLevel.{u}` and the element instance).
+    #[lean_obj::lean_export("Lean.instToExprArrayOfToLevel", erased = [0], red_arg(x1, x2))]
     pub fn inst_to_expr_array_of_to_level(
         u: ToLevel,
         inst: ToExpr<Obj>,
@@ -324,6 +334,7 @@ pub mod instances {
     }
 
     /// `instToExprProdOfToLevel` (`_redArg`).
+    #[lean_obj::lean_export("Lean.instToExprProdOfToLevel", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn inst_to_expr_prod_of_to_level(
         u: ToLevel,
         v: ToLevel,
@@ -349,6 +360,7 @@ pub mod instances {
     }
 
     /// `instToExprFin n`.
+    #[lean_obj::lean_export("Lean.instToExprFin")]
     pub fn inst_to_expr_fin(n: Nat) -> ToExpr<lean_types::init::prelude::Fin> {
         let to_expr = fin_lam_0_pap(n.clone().into_obj());
         let type_expr = mk_app(C_FIN.get().clone(), mk_nat_lit(n));
@@ -356,6 +368,7 @@ pub mod instances {
     }
 
     /// `instToExprBitVec n`.
+    #[lean_obj::lean_export("Lean.instToExprBitVec")]
     pub fn inst_to_expr_bit_vec(n: Nat) -> ToExpr<lean_types::init::prelude::BitVec> {
         let to_expr = bit_vec_lam_0_pap(n.clone().into_obj());
         let type_expr = mk_app(C_BIT_VEC.get().clone(), mk_nat_lit(n));
@@ -363,6 +376,7 @@ pub mod instances {
     }
 
     /// `instToExprRat.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprRat.mkNat")]
     pub fn rat_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_RAT.get(), RAT_INST_OF_NAT.get(), n)
     }
@@ -382,18 +396,22 @@ pub mod instances {
     }
 
     /// `instToExprInt8.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprInt8.mkNat")]
     pub fn int8_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_INT8.get(), INT8_INST_OF_NAT.get(), n)
     }
     /// `instToExprInt16.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprInt16.mkNat")]
     pub fn int16_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_INT16.get(), INT16_INST_OF_NAT.get(), n)
     }
     /// `instToExprInt32.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprInt32.mkNat")]
     pub fn int32_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_INT32.get(), INT32_INST_OF_NAT.get(), n)
     }
     /// `instToExprInt64.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprInt64.mkNat")]
     pub fn int64_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_INT64.get(), INT64_INST_OF_NAT.get(), n)
     }
@@ -405,6 +423,7 @@ pub mod to_expr_entries {
     use lean_obj::Obj;
     use lean_types::lean::to_expr::ToExpr;
 
+    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.List.toExprAux", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed)]
     pub fn list_to_expr_aux(
         inst: ToExpr<Obj>,
         nil_fn: &Expr,
@@ -414,6 +433,7 @@ pub mod to_expr_entries {
         super::instances::list_to_expr_aux(&inst, nil_fn, &cons_fn, &xs)
     }
 
+    #[lean_obj::lean_export("Lean.instToExprRat.mkInt", boxed)]
     pub fn rat_mk_int(i: &lean_obj::Int) -> Expr {
         super::instances::rat_mk_int(i)
     }
@@ -536,45 +556,47 @@ pub mod insts {
         LeanLazy::new(|| mk_app(konst0("List.cons"), T_STRING.get().clone()));
 
     macro_rules! instances {
-        ($($id:ident, $f:ident = $pap:ident, $ty:ident;)*) => {
+        ($($id:ident, $(#[$f_lean:meta])* $f:ident = $pap:ident, $ty:ident;)*) => {
             $(
                 static $id: LeanLazy<Obj> = LeanLazy::new(|| inst($pap(), &$ty));
-                pub fn $f() -> Obj {
+                $(#[$f_lean])* pub fn $f() -> Obj {
                     $id.get().clone()
                 }
             )*
         };
     }
     instances! {
-        INST_BOOL, inst_to_expr_bool = bool_lam_pap, T_BOOL;
-        INST_CHAR, inst_to_expr_char = char_lam_pap, T_CHAR;
-        INST_UNIT, inst_to_expr_unit = unit_lam_pap, T_UNIT;
-        INST_NAT, inst_to_expr_nat = mk_nat_lit_pap, T_NAT;
-        INST_STRING, inst_to_expr_string = mk_str_lit_pap, T_STRING;
-        INST_NAME, inst_to_expr_name = name_to_expr_pap, T_NAME;
-        INST_FVAR_ID, inst_to_expr_fvar_id = fvar_id_lam_pap, T_FVAR_ID;
-        INST_LITERAL, inst_to_expr_literal = literal_lam_pap, T_LITERAL;
-        INST_FILE_PATH, inst_to_expr_file_path = file_path_lam_pap, T_FILE_PATH;
-        INST_UINT8, inst_to_expr_uint8 = uint8_lam_pap, T_UINT8;
-        INST_UINT16, inst_to_expr_uint16 = uint16_lam_pap, T_UINT16;
-        INST_UINT32, inst_to_expr_uint32 = uint32_lam_pap, T_UINT32;
-        INST_UINT64, inst_to_expr_uint64 = uint64_lam_pap, T_UINT64;
-        INST_USIZE, inst_to_expr_usize = usize_lam_pap, T_USIZE;
-        INST_INT, inst_to_expr_int = int_lam_pap, T_INT;
-        INST_INT8, inst_to_expr_int8 = int8_lam_pap, T_INT8;
-        INST_INT16, inst_to_expr_int16 = int16_lam_pap, T_INT16;
-        INST_INT32, inst_to_expr_int32 = int32_lam_pap, T_INT32;
-        INST_INT64, inst_to_expr_int64 = int64_lam_pap, T_INT64;
-        INST_ISIZE, inst_to_expr_isize = isize_lam_pap, T_ISIZE;
+        INST_BOOL, #[lean_obj::lean_export("Lean.instToExprBool")] inst_to_expr_bool = bool_lam_pap, T_BOOL;
+        INST_CHAR, #[lean_obj::lean_export("Lean.instToExprChar")] inst_to_expr_char = char_lam_pap, T_CHAR;
+        INST_UNIT, #[lean_obj::lean_export("Lean.instToExprUnit")] inst_to_expr_unit = unit_lam_pap, T_UNIT;
+        INST_NAT, #[lean_obj::lean_export("Lean.instToExprNat")] inst_to_expr_nat = mk_nat_lit_pap, T_NAT;
+        INST_STRING, #[lean_obj::lean_export("Lean.instToExprString")] inst_to_expr_string = mk_str_lit_pap, T_STRING;
+        INST_NAME, #[lean_obj::lean_export("Lean.instToExprName")] inst_to_expr_name = name_to_expr_pap, T_NAME;
+        INST_FVAR_ID, #[lean_obj::lean_export("Lean.instToExprFVarId")] inst_to_expr_fvar_id = fvar_id_lam_pap, T_FVAR_ID;
+        INST_LITERAL, #[lean_obj::lean_export("Lean.instToExprLiteral")] inst_to_expr_literal = literal_lam_pap, T_LITERAL;
+        INST_FILE_PATH, #[lean_obj::lean_export("Lean.instToExprFilePath")] inst_to_expr_file_path = file_path_lam_pap, T_FILE_PATH;
+        INST_UINT8, #[lean_obj::lean_export("Lean.instToExprUInt8")] inst_to_expr_uint8 = uint8_lam_pap, T_UINT8;
+        INST_UINT16, #[lean_obj::lean_export("Lean.instToExprUInt16")] inst_to_expr_uint16 = uint16_lam_pap, T_UINT16;
+        INST_UINT32, #[lean_obj::lean_export("Lean.instToExprUInt32")] inst_to_expr_uint32 = uint32_lam_pap, T_UINT32;
+        INST_UINT64, #[lean_obj::lean_export("Lean.instToExprUInt64")] inst_to_expr_uint64 = uint64_lam_pap, T_UINT64;
+        INST_USIZE, #[lean_obj::lean_export("Lean.instToExprUSize")] inst_to_expr_usize = usize_lam_pap, T_USIZE;
+        INST_INT, #[lean_obj::lean_export("Lean.instToExprInt")] inst_to_expr_int = int_lam_pap, T_INT;
+        INST_INT8, #[lean_obj::lean_export("Lean.instToExprInt8")] inst_to_expr_int8 = int8_lam_pap, T_INT8;
+        INST_INT16, #[lean_obj::lean_export("Lean.instToExprInt16")] inst_to_expr_int16 = int16_lam_pap, T_INT16;
+        INST_INT32, #[lean_obj::lean_export("Lean.instToExprInt32")] inst_to_expr_int32 = int32_lam_pap, T_INT32;
+        INST_INT64, #[lean_obj::lean_export("Lean.instToExprInt64")] inst_to_expr_int64 = int64_lam_pap, T_INT64;
+        INST_ISIZE, #[lean_obj::lean_export("Lean.instToExprISize")] inst_to_expr_isize = isize_lam_pap, T_ISIZE;
     }
     /// `instToExprPreresolved`: its lambda over `instToExprString`.
     static INST_PRERESOLVED: LeanLazy<Obj> =
         LeanLazy::new(|| inst(preresolved_lam_pap(inst_to_expr_string()), &T_PRERESOLVED));
+    #[lean_obj::lean_export("Lean.instToExprPreresolved")]
     pub fn inst_to_expr_preresolved() -> Obj {
         INST_PRERESOLVED.get().clone()
     }
 
     /// `instToExprISize.mkNat n`.
+    #[lean_obj::lean_export("Lean.instToExprISize.mkNat")]
     pub fn isize_mk_nat(n: Nat) -> Expr {
         of_nat_lit(T_ISIZE.get(), ISIZE_INST_OF_NAT.get(), n)
     }
@@ -598,6 +620,7 @@ pub mod insts {
     pub mod lambdas {
         use super::*;
 
+        #[lean_obj::lean_export("Lean.instToExprBool._lam_0", boxed)]
         pub fn bool_lam_0(b: u8) -> Obj {
             if b != 0 {
                 BOOL_TRUE.get().clone()
@@ -606,6 +629,7 @@ pub mod insts {
             }
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprChar._lam_0", boxed)]
         pub fn char_lam_0(c: u32) -> Obj {
             mk_app(
                 CHAR_OF_NAT.get().clone(),
@@ -613,9 +637,11 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUnit._lam_0")]
         pub fn unit_lam_0(_u: Obj) -> Obj {
             UNIT_UNIT.get().clone().into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprFVarId._lam_0")]
         pub fn fvar_id_lam_0(id: Obj) -> Obj {
             mk_app(
                 FVAR_ID_MK.get().clone(),
@@ -623,6 +649,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprLiteral._lam_0")]
         pub fn literal_lam_0(l: Obj) -> Obj {
             let lit = lean_types::lean::expr::Literal::from_obj(l);
             let c = match lit.view() {
@@ -631,9 +658,11 @@ pub mod insts {
             };
             mk_app(c, Expr::lit(lit)).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprFilePath._lam_0")]
         pub fn file_path_lam_0(p: Obj) -> Obj {
             mk_app(FILE_PATH_MK.get().clone(), mk_str_lit(LString::from_obj(p))).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUInt8._lam_0", boxed)]
         pub fn uint8_lam_0(u: u8) -> Obj {
             of_nat_lit(
                 T_UINT8.get(),
@@ -642,6 +671,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUInt16._lam_0", boxed)]
         pub fn uint16_lam_0(u: u16) -> Obj {
             of_nat_lit(
                 T_UINT16.get(),
@@ -650,6 +680,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUInt32._lam_0", boxed)]
         pub fn uint32_lam_0(u: u32) -> Obj {
             of_nat_lit(
                 T_UINT32.get(),
@@ -658,9 +689,11 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUInt64._lam_0", boxed)]
         pub fn uint64_lam_0(u: u64) -> Obj {
             of_nat_lit(T_UINT64.get(), UINT64_INST_OF_NAT.get(), Nat::from_u64(u)).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprUSize._lam_0", boxed)]
         pub fn usize_lam_0(u: usize) -> Obj {
             of_nat_lit(
                 T_USIZE.get(),
@@ -669,6 +702,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprInt._lam_0", boxed)]
         pub fn int_lam_0(i: &Obj) -> Obj {
             let i = Int::cast_ref(i).clone();
             signed(
@@ -679,6 +713,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprInt8._lam_0", boxed)]
         pub fn int8_lam_0(i: u8) -> Obj {
             let i = Int::from_i64(i as i8 as i64);
             signed(
@@ -689,6 +724,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprInt16._lam_0", boxed)]
         pub fn int16_lam_0(i: u16) -> Obj {
             let i = Int::from_i64(i as i16 as i64);
             signed(
@@ -699,6 +735,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprInt32._lam_0", boxed)]
         pub fn int32_lam_0(i: u32) -> Obj {
             let i = Int::from_i64(i as i32 as i64);
             signed(
@@ -709,6 +746,7 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprInt64._lam_0", boxed)]
         pub fn int64_lam_0(i: u64) -> Obj {
             let i = Int::from_i64(i as i64);
             signed(
@@ -719,10 +757,12 @@ pub mod insts {
             )
             .into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprISize._lam_0", boxed)]
         pub fn isize_lam_0(i: usize) -> Obj {
             let i = Int::from_i64(i as isize as i64);
             signed(i, T_ISIZE.get(), ISIZE_INST_NEG.get(), isize_mk_nat).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToExprPreresolved._lam_0")]
         pub fn preresolved_lam_0(inst_string: Obj, p: Obj) -> Obj {
             use lean_types::init::prelude::{Preresolved, PreresolvedView};
             let p = Preresolved::from_obj(p);
@@ -780,6 +820,7 @@ pub mod list_option_insts {
     }
 
     /// `instToExprListOfToLevel`: `List.toExprAux` over `List.nil.{u} α` and `List.cons.{u} α`.
+    #[lean_obj::lean_export("Lean.instToExprListOfToLevel", erased = [0], red_arg(x1, x2))]
     pub fn inst_to_expr_list_of_to_level(u: ToLevel, inst: ToExpr<Obj>) -> ToExpr<List<Obj>> {
         let u = u.to_level().clone();
         let ty = inst.to_type_expr().clone();
@@ -796,12 +837,14 @@ pub mod list_option_insts {
     }
 
     /// `instToExprListOfToLevel`'s `toExpr` (`_private_1`): `List.toExprAux nil cons xs`.
+    #[lean_obj::lean_export("Lean.instToExprListOfToLevel._private_1", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed)]
     pub fn list_private_1(inst: ToExpr<Obj>, nil: &Expr, cons: Expr, xs: List<Obj>) -> Expr {
         super::instances::list_to_expr_aux(&inst, nil, &cons, &xs)
     }
 
     /// `instToExprOptionOfToLevel`: `none`/`some` at `toLevel.{u}`, the instance object updated
     /// in place when unshared, as the compiled code does.
+    #[lean_obj::lean_export("Lean.instToExprOptionOfToLevel", erased = [0], red_arg(x1, x2))]
     pub fn inst_to_expr_option_of_to_level(
         u: ToLevel,
         inst: ToExpr<Obj>,
@@ -821,6 +864,7 @@ pub mod list_option_insts {
     }
 
     /// `instToExprOptionOfToLevel`'s `toExpr`.
+    #[lean_obj::lean_export("Lean.instToExprOptionOfToLevel._redArg._lam_0")]
     pub fn option_lam_0(u: Obj, ty: Obj, to_expr: Obj, o: Obj) -> Obj {
         let u = Level::from_obj(u);
         let ty = Expr::from_obj(ty);
@@ -871,11 +915,13 @@ pub mod rat_inst {
         LeanLazy::new(|| ToExpr::<Obj>::mk(lam_0_pap().into_obj(), C_RAT.get().clone()));
 
     /// `instToExprRat`.
+    #[lean_obj::lean_export("Lean.instToExprRat")]
     pub fn inst_to_expr_rat() -> ToExpr<Obj> {
         INST.get().clone()
     }
 
     /// `instToExprRat`'s `toExpr`: `mkInt num`, or `mkInt num / mkInt den` (`HDiv.hDiv`).
+    #[lean_obj::lean_export("Lean.instToExprRat._lam_0")]
     pub fn lam_0(r: Obj) -> Obj {
         let c = r.ctor().expect("Rat.mk");
         let num = Int::cast_ref(c.field(0)).clone();

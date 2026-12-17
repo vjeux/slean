@@ -57,10 +57,16 @@ pub mod entries {
     use super::*;
 
     /// `omit._lam_0`: `(·.isOfKind ``Lean.Parser.Command.omit)`.
+    #[lean_obj::lean_export("Lean.Linter.omit._lam_0", boxed)]
     pub fn lam_0(x: Obj) -> u8 {
         is_omit(&Syntax::from_obj(x)) as u8
     }
     /// `omit._lam_1` (`run`, given the predicate `_lam_0` as `f`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.omit._lam_1",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> Result<Obj, Exception> {
         run(m, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))

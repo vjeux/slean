@@ -11,6 +11,7 @@ use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 
 /// `addDeprecatedArgEntry s e` (private in Lean): `e` under its declaration and old parameter name.
+#[lean_obj::lean_export("_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.addDeprecatedArgEntry")]
 pub fn add_deprecated_arg_entry(s: Obj, e: DeprecatedArgEntry) -> Obj {
     let cmp = lean_containers::name::quick_cmp;
     let s = TreeMap::<Name, TreeMap<Name, DeprecatedArgEntry>>::from_obj(s);
@@ -21,6 +22,7 @@ pub fn add_deprecated_arg_entry(s: Obj, e: DeprecatedArgEntry) -> Obj {
 }
 
 /// `findDeprecatedArg? env declName argName`: the deprecation entry of the parameter, if any.
+#[lean_obj::lean_export("Lean.Elab.findDeprecatedArg?", boxed)]
 pub fn find_deprecated_arg_q(
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
@@ -54,6 +56,7 @@ pub fn find_deprecated_arg_q(
 
 /// `formatDeprecatedArgMsg entry`: ``parameter `old` of `decl` has been deprecated`` (with the
 /// replacement and the text when the entry has them).
+#[lean_obj::lean_export("Lean.Elab.formatDeprecatedArgMsg")]
 pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
     let s = |t: &str| {
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))

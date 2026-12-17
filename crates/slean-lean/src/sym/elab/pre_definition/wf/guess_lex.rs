@@ -341,11 +341,13 @@ pub fn to_termination_measures(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `originalVarNames preDef`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.originalVarNames", boxed)]
 pub fn entry_original_var_names(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Res<LArray<Name>> {
     original_var_names(m, &pre_def)
 }
 
 /// `mayOmitSizeOf is_mutual args x`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.mayOmitSizeOf", boxed)]
 pub fn entry_may_omit_size_of(
     m: &mut MetaM<'_>,
     is_mutual: bool,
@@ -357,6 +359,7 @@ pub fn entry_may_omit_size_of(
 }
 
 /// `simpleMeasures preDefs fixedParamPerms userVarNamess`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.simpleMeasures", boxed)]
 pub fn entry_simple_measures(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -372,6 +375,7 @@ pub fn entry_simple_measures(
 }
 
 /// `isNatCmp e`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.isNatCmp", boxed)]
 pub fn entry_is_nat_cmp(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -382,17 +386,20 @@ pub fn entry_is_nat_cmp(
 }
 
 /// `GuessLexRel.toNatRel r`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel", boxed, repr(x0 = u8))]
 pub fn entry_to_nat_rel(r: GuessLexRel) -> Expr {
     to_nat_rel(r)
 }
 
 /// `mkProdElem xs`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.mkProdElem", boxed)]
 pub fn entry_mk_prod_elem(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
     let v: Vec<Expr> = xs.iter().cloned().collect();
     mk_prod_elem(m, &v)
 }
 
 /// `toTerminationMeasures preDefs fixedParamPerms userVarNamess measuress solution`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.toTerminationMeasures", boxed)]
 pub fn entry_to_termination_measures(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -499,6 +506,7 @@ pub fn filter_subsumed(
 }
 
 /// `SavedLocalContext.create`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.SavedLocalContext.create", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_saved_local_context_create(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext> {
@@ -506,6 +514,7 @@ pub fn entry_saved_local_context_create(
 }
 
 /// `RecCallWithContext.create ref caller params callee args`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallWithContext.create", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_rec_call_with_context_create(
     m: &mut MetaM<'_>,
     r: lean_types::init::prelude::Syntax,
@@ -518,6 +527,7 @@ pub fn entry_rec_call_with_context_create(
 }
 
 /// `filterSubsumed rcs`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.filterSubsumed", boxed)]
 pub fn entry_filter_subsumed(
     rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
 ) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
@@ -816,6 +826,7 @@ pub fn explain_failure(
 }
 
 /// `formatTable xss`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.formatTable", boxed)]
 pub fn entry_format_table(xss: &LArray<LArray<lean_obj::LString>>) -> lean_obj::LString {
     let rows: Vec<Vec<String>> = xss
         .iter()
@@ -825,6 +836,7 @@ pub fn entry_format_table(xss: &LArray<LArray<lean_obj::LString>>) -> lean_obj::
 }
 
 /// `RecCallWithContext.posString rcc`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallWithContext.posString", boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_pos_string(
     m: &mut MetaM<'_>,
     rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
@@ -833,6 +845,7 @@ pub fn entry_pos_string(
 }
 
 /// `explainNonMutualFailure measures rcs`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.explainNonMutualFailure", boxed)]
 pub fn entry_explain_non_mutual_failure(
     m: &mut MetaM<'_>,
     measures: LArray<BasicMeasure>,
@@ -844,6 +857,7 @@ pub fn entry_explain_non_mutual_failure(
 }
 
 /// `explainMutualFailure declNames measuress rcs`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.explainMutualFailure", boxed)]
 pub fn entry_explain_mutual_failure(
     m: &mut MetaM<'_>,
     decl_names: &LArray<Name>,
@@ -857,6 +871,7 @@ pub fn entry_explain_mutual_failure(
 }
 
 /// `explainFailure declNames measuress rcs`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.explainFailure", boxed)]
 pub fn entry_explain_failure(
     m: &mut MetaM<'_>,
     decl_names: &LArray<Name>,
@@ -999,6 +1014,7 @@ pub fn inspect_call(
 }
 
 /// `RecCallCache.prettyEntry rcc callerMeasureIdx calleeMeasureIdx`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.prettyEntry", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_pretty_entry(
     _m: &mut MetaM<'_>,
     rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
@@ -1009,6 +1025,7 @@ pub fn entry_pretty_entry(
 }
 
 /// `RecCallCache.eval rc callerMeasureIdx calleeMeasureIdx`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.eval", boxed, ret_repr = u8)]
 pub fn entry_rec_call_cache_eval(
     m: &mut MetaM<'_>,
     rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
@@ -1019,6 +1036,7 @@ pub fn entry_rec_call_cache_eval(
 }
 
 /// `inspectCall rc m`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.inspectCall", boxed, ret_repr = u8)]
 pub fn entry_inspect_call(
     m: &mut MetaM<'_>,
     rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
@@ -1046,6 +1064,7 @@ pub fn basic_measure_to_string(m: &mut MetaM<'_>, measure: &BasicMeasure) -> Res
 }
 
 /// `measure.toString`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.BasicMeasure.toString", boxed)]
 pub fn entry_basic_measure_to_string(
     m: &mut MetaM<'_>,
     measure: BasicMeasure,
@@ -1115,6 +1134,7 @@ pub fn generate_measures(num_measures: &[usize]) -> Vec<MutualMeasure> {
 }
 
 /// `generateCombinations? numMeasures threshold`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.generateCombinations?", boxed)]
 pub fn entry_generate_combinations_q(
     num_measures: &LArray<Nat>,
     threshold: &Nat,
@@ -1125,6 +1145,7 @@ pub fn entry_generate_combinations_q(
 }
 
 /// `generateMeasures numMeasures`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.generateMeasures", boxed)]
 pub fn entry_generate_measures(
     _m: &mut MetaM<'_>,
     num_measures: &LArray<Nat>,
@@ -1183,6 +1204,7 @@ pub fn rec_call_cache_mk(
 }
 
 /// `RecCallCache.mk funNames decrTactics measuress rcc`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.mk", world, boxed)]
 pub fn entry_rec_call_cache_mk(
     fun_names: &LArray<Name>,
     decr_tactics: &LArray<
@@ -1198,6 +1220,7 @@ pub fn entry_rec_call_cache_mk(
 
 /// `naryVarNames xs`: the user's names, those with macro scopes replaced by `x1`, `x2`, …
 /// (freshened against the earlier ones and the global names).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.naryVarNames", boxed)]
 pub fn nary_var_names(m: &mut MetaM<'_>, xs: &LArray<Name>) -> Res<LArray<Name>> {
     let mut ns: Vec<Name> = Vec::with_capacity(xs.len());
     for (i, n) in xs.iter().enumerate() {
@@ -1216,6 +1239,10 @@ pub fn nary_var_names(m: &mut MetaM<'_>, xs: &LArray<Name>) -> Res<LArray<Name>>
 
 /// `naryVarNames.freshen ns n`: `n` primed until it is neither in `ns` nor a global name (the
 /// global names are resolved first, as the `do`-lifted `resolveGlobalName` runs either way).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.naryVarNames.freshen",
+    boxed
+)]
 pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> Res<Name> {
     use lean_types::ListApi;
     let mut n = n;
@@ -1244,11 +1271,13 @@ fn guess_lex_rel_of_tag(r: u8) -> GuessLexRel {
 }
 
 /// `instToStringGuessLexRel`'s function.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToStringGuessLexRel._lam_0", boxed)]
 pub fn inst_to_string_guess_lex_rel_lam_0(r: u8) -> lean_obj::Obj {
     lean_obj::LString::new(rel_string(guess_lex_rel_of_tag(r))).into_obj()
 }
 
 /// `instToFormatGuessLexRel`'s function: `toString r` as text.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToFormatGuessLexRel._lam_0", boxed)]
 pub fn inst_to_format_guess_lex_rel_lam_0(r: u8) -> lean_obj::Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     Format::text(lean_obj::LString::new(rel_string(guess_lex_rel_of_tag(r)))).into_obj()
@@ -1267,17 +1296,20 @@ static INST_TO_FORMAT_GUESS_LEX_REL: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| inst_to_format_guess_lex_rel_pap().into_obj());
 
 /// `instToStringGuessLexRel`: its function as a closure.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToStringGuessLexRel")]
 pub fn inst_to_string_guess_lex_rel() -> lean_obj::Obj {
     INST_TO_STRING_GUESS_LEX_REL.get().clone()
 }
 
 /// `instToFormatGuessLexRel`: its function as a closure.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.instToFormatGuessLexRel")]
 pub fn inst_to_format_guess_lex_rel() -> lean_obj::Obj {
     INST_TO_FORMAT_GUESS_LEX_REL.get().clone()
 }
 
 /// `SavedLocalContext.run slc k`: `k` in the saved local context and state, the current state
 /// restored afterwards (`withoutModifyingState`).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.SavedLocalContext.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn saved_local_context_run(
     m: &mut MetaM<'_>,
     slc: lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext,
@@ -1311,6 +1343,7 @@ fn saved_local_context_run_with<T>(
 }
 
 /// `collectHeaders a`: `a` run from `(0, "")`, its result and the footer it built.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.collectHeaders", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn collect_headers(
     m: &mut MetaM<'_>,
     a: lean_obj::Obj,
@@ -1332,6 +1365,7 @@ crate::name! {
 /// `reportTerminationMeasures preDefs termMeasures`: the inferred measure shown (under
 /// `showInferredTerminationBy`) and suggested at a `termination_by?`. Each use delaborates the
 /// measure afresh, its arity from a `lambdaTelescope`, as the `do` block `stx` runs per use.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.reportTerminationMeasures", boxed)]
 pub fn report_termination_measures(
     m: &mut MetaM<'_>,
     pre_defs: &LArray<PreDefinition>,
@@ -1405,6 +1439,7 @@ fn has_any_fvar(e: &Expr, ids: Vec<lean_types::lean::expr::FVarId>, negate: bool
 /// `complexMeasures preDefs fixedParamPerms userVarNamess recCalls`: per function, the
 /// `e₂ - e₁` (or `e₂`) of each `e₁ < e₂`-like hypothesis in scope at its recursive calls, over
 /// its own parameters only, without simple measures and duplicates.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.complexMeasures", boxed)]
 pub fn complex_measures(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -1776,6 +1811,7 @@ fn with_rec_apps_with<T>(
 }
 
 /// `withRecApps recFnName fixedPrefixSize param e k`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.withRecApps", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_rec_apps(
     m: &mut MetaM<'_>,
     rec_fn_name: Name,
@@ -1795,6 +1831,7 @@ pub fn with_rec_apps(
 
 /// `collectRecCalls unaryPreDef fixedParamPerms argsPacker`: each recursive call of the unary
 /// function with its saved context (state left unchanged).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.collectRecCalls", boxed)]
 pub fn collect_rec_calls(
     m: &mut MetaM<'_>,
     unary_pre_def: PreDefinition,
@@ -1964,6 +2001,7 @@ fn solve(
 
 /// `guessLex preDefs unaryPreDef fixedParamPerms argsPacker`: a lexicographic order of basic
 /// measures every recursive call decreases, reported to the user, or the failure explained.
+#[lean_obj::lean_export("Lean.Elab.WF.guessLex", boxed)]
 pub fn guess_lex(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDefinition>,
@@ -2362,6 +2400,7 @@ pub fn eval_rec_call(
 
 /// `evalRecCall`'s entry.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.evalRecCall", boxed, ret_repr = u8)]
 pub fn entry_eval_rec_call(
     m: &mut MetaM<'_>,
     caller_name: Name,
@@ -2387,6 +2426,7 @@ pub fn entry_eval_rec_call(
 }
 
 /// `measureHeader measure` (`StateT (Nat × String) MetaM`)'s entry.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.measureHeader", boxed)]
 pub fn entry_measure_header(
     m: &mut MetaM<'_>,
     measure: BasicMeasure,
@@ -2409,6 +2449,7 @@ pub fn entry_measure_header(
 }
 
 /// `withUserNames xs ns k`'s entry, `k` a Lean `MetaM` action.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.withUserNames", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_with_user_names(
     m: &mut MetaM<'_>,
     xs: &LArray<Expr>,
@@ -2567,6 +2608,7 @@ fn solve_go(
 
 /// `solve measures calls` in any `[Monad m]`: the measures, in order, that make every call
 /// decrease (`go measures calls #[]`).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.solve", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn entry_solve_generic(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     measures: lean_obj::LArray<lean_obj::Obj>,
@@ -2576,6 +2618,7 @@ pub fn entry_solve_generic(
 }
 
 /// `solve.go measures calls acc` in any `[Monad m]`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.solve.go", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn entry_solve_go_generic(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     measures: lean_obj::LArray<lean_obj::Obj>,

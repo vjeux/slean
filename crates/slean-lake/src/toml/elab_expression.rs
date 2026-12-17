@@ -49,11 +49,16 @@ fn key_ty_str(ty: u8) -> &'static str {
 }
 
 /// `KeyTy.toString` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.toString", boxed)]
 pub fn key_ty_to_string(ty: u8) -> LString {
     LString::new(key_ty_str(ty))
 }
 
 /// `KeyTy.isValidPrefix` (private): a table, header or dotted key.
+#[lean_obj::lean_export(
+    "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.isValidPrefix",
+    boxed
+)]
 pub fn key_ty_is_valid_prefix(ty: u8) -> bool {
     matches!(ty, STD_TABLE | HEADER_PREFIX | DOTTED_PREFIX)
 }
@@ -390,6 +395,7 @@ fn value_parts(mut v: Obj) -> (u8, Obj, Obj) {
 }
 
 /// `mkSimpleTable.simpVal v` (private): tables' dotted keys nested, arrays' values too.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Expression.0.Lake.Toml.mkSimpleTable.simpVal")]
 pub fn mk_simple_table_simp_val(v: Obj) -> Obj {
     match value_parts(v) {
         (6, r, t) => {
@@ -418,6 +424,7 @@ pub fn mk_simple_table_simp_val(v: Obj) -> Obj {
 }
 
 /// `mkSimpleTable.insert t kRef k ks newV` (private): `newV` at the key `k.ks` of `t`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Expression.0.Lake.Toml.mkSimpleTable.insert")]
 pub fn mk_simple_table_insert(
     t: Obj,
     k_ref: Syntax,
@@ -495,6 +502,7 @@ fn insert(t: Obj, k_ref: Obj, k: Name, ks: &[Name], new_v: Obj) -> Obj {
 
 /// `mkSimpleTable items` (private): a table of simple key-value pairs from dotted ones
 /// (`{a.b := [c.d := 0]}, {a.b := [c.e := 1]}` is `{a := {b := [{c := {d := 0, e := 1}}]}}`).
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Expression.0.Lake.Toml.mkSimpleTable", boxed)]
 pub fn mk_simple_table(items: &LArray<Obj>) -> Obj {
     let mut t = dict::empty_dict();
     for kv in items.iter() {
@@ -517,6 +525,7 @@ fn log_error_at(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<()
 
 /// `Lake.Toml.elabToml x`: the table of a TOML document. After an error the expressions up to the
 /// next table header are skipped; every error is logged.
+#[lean_obj::lean_export("Lake.Toml.elabToml", boxed)]
 pub fn elab_toml(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
     use std::cell::{Cell, RefCell};
     let x = Syntax::cast_ref(x.as_obj()).clone();

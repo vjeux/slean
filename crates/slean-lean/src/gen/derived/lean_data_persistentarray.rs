@@ -9,21 +9,25 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedPersistentArray`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedPersistentArray", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_persistent_array() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAY_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedPersistentArray.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedPersistentArray.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_persistent_array_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAY_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedPersistentArrayNode`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedPersistentArrayNode", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_persistent_array_node() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedPersistentArrayNode.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedPersistentArrayNode.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_persistent_array_node_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPERSISTENTARRAYNODE_DEFAULT___CLOSED__0.get().clone();
     x_2

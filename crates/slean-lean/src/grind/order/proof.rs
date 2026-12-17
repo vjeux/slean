@@ -83,6 +83,7 @@ fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, super::order_m::Comp
 }
 
 /// `mkLePreorderPrefix declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLePreorderPrefix", boxed)]
 pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
     Ok(app_n(
@@ -96,6 +97,10 @@ pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkLePartialPrefix declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLePartialPrefix",
+    boxed
+)]
 pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
     let p = get_bang(s.is_partial_inst_q())?;
@@ -103,6 +108,10 @@ pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkLeLtPrefix declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPrefix",
+    boxed
+)]
 pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
     let lt = get_bang(s.lt_inst_q())?;
@@ -114,6 +123,10 @@ pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkLeLtPreorderPrefix declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPreorderPrefix",
+    boxed
+)]
 pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let s = get_order(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
@@ -121,6 +134,7 @@ pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr
 }
 
 /// `mkLeLtLinearPrefix declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLtLinearPrefix", boxed)]
 pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let s = get_order(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
@@ -128,6 +142,7 @@ pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> 
 }
 
 /// `mkLeLinearPrefix declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLinearPrefix", boxed)]
 pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
     let lin = get_bang(s.is_linear_pre_inst_q())?;
@@ -135,6 +150,7 @@ pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkOrdRingPrefix declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkOrdRingPrefix", boxed)]
 pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let s = get_order(m)?;
     let h = mk_le_lt_preorder_prefix(m, decl_name)?;
@@ -148,6 +164,7 @@ pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 }
 
 /// `mkLinearOrdRingPrefix declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLinearOrdRingPrefix", boxed)]
 pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let s = get_order(m)?;
     let h = mk_le_lt_linear_prefix(m, decl_name)?;
@@ -162,6 +179,10 @@ pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Exp
 
 /// `mkTransCoreProof u v w strict₁ strict₂ h₁ h₂`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransCoreProof",
+    boxed
+)]
 pub fn mk_trans_core_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -193,6 +214,10 @@ fn node(
 }
 
 /// `mkTransCore p₁ p₂ v`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransCore",
+    boxed
+)]
 pub fn mk_trans_core(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Res<ProofInfo> {
     let (u, s1, h1) = (p1.w().clone(), p1.k().strict(), p1.proof().clone());
     let (w, s2, h2) = (p2.w().clone(), p2.k().strict(), p2.proof().clone());
@@ -209,6 +234,10 @@ pub fn mk_trans_core(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) 
 
 /// `mkTransOffsetProof u v w k₁ k₂ h₁ h₂`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransOffsetProof",
+    boxed
+)]
 pub fn mk_trans_offset_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -241,6 +270,10 @@ pub fn mk_trans_offset_proof(
 }
 
 /// `mkTransOffset p₁ p₂ v`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransOffset",
+    boxed
+)]
 pub fn mk_trans_offset(
     m: &mut OrderM<'_>,
     p1: ProofInfo,
@@ -260,6 +293,7 @@ pub fn mk_trans_offset(
 }
 
 /// `mkTrans p₁ p₂ v`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkTrans", boxed)]
 pub fn mk_trans(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Res<ProofInfo> {
     if is_ring(m)? {
         mk_trans_offset(m, p1, p2, v)
@@ -269,6 +303,10 @@ pub fn mk_trans(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Re
 }
 
 /// `mkPropagateEqTrueProofCore u v k huv k'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofCore",
+    boxed
+)]
 pub fn mk_propagate_eq_true_proof_core(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -293,6 +331,10 @@ pub fn mk_propagate_eq_true_proof_core(
 }
 
 /// `mkPropagateEqTrueProofOffset u v k huv k'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofOffset",
+    boxed
+)]
 pub fn mk_propagate_eq_true_proof_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -322,6 +364,7 @@ pub fn mk_propagate_eq_true_proof_offset(
 }
 
 /// `mkPropagateEqTrueProof u v k huv k'`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqTrueProof", boxed)]
 pub fn mk_propagate_eq_true_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -338,6 +381,10 @@ pub fn mk_propagate_eq_true_proof(
 }
 
 /// `mkPropagateSelfEqTrueProofOffset u k`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProofOffset",
+    boxed
+)]
 pub fn mk_propagate_self_eq_true_proof_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -353,12 +400,17 @@ pub fn mk_propagate_self_eq_true_proof_offset(
 }
 
 /// `mkPropagateSelfEqTrueProofCore u`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProofCore",
+    boxed
+)]
 pub fn mk_propagate_self_eq_true_proof_core(m: &mut OrderM<'_>, u: Expr) -> Res<Expr> {
     let h = mk_le_preorder_prefix(m, LE_EQ_TRUE.get().clone())?;
     Ok(Expr::app(h, u))
 }
 
 /// `mkPropagateSelfEqTrueProof u k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof", boxed)]
 pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) -> Res<Expr> {
     if is_ring(m)? {
         return mk_propagate_self_eq_true_proof_offset(m, u, k);
@@ -374,6 +426,9 @@ pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) 
 /// `panic._at_.mkPropagateEqFalseProofCore.spec_0 msg`: the compiled specialization of `panic` at
 /// `Name` (`unreachable!` in a `let` of the proof's constant name), `panicCore msg` with
 /// `Name.anonymous` as the default, which the caller goes on with.
+#[lean_obj::lean_export(
+    "panic._at_._private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore.spec_0"
+)]
 pub fn mk_propagate_eq_false_proof_core_panic(msg: lean_obj::Obj) -> lean_obj::Obj {
     propagate_eq_false_unreachable(<lean_obj::LString as lean_obj::Value>::from_obj(msg)).into_obj()
 }
@@ -383,6 +438,10 @@ fn propagate_eq_false_unreachable(msg: lean_obj::LString) -> Name {
 }
 
 /// `mkPropagateEqFalseProofCore u v k huv k'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore",
+    boxed
+)]
 pub fn mk_propagate_eq_false_proof_core(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -404,6 +463,10 @@ pub fn mk_propagate_eq_false_proof_core(
 }
 
 /// `mkPropagateEqFalseProofOffset u v k huv k'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofOffset",
+    boxed
+)]
 pub fn mk_propagate_eq_false_proof_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -433,6 +496,7 @@ pub fn mk_propagate_eq_false_proof_offset(
 }
 
 /// `mkPropagateEqFalseProof u v k huv k'`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqFalseProof", boxed)]
 pub fn mk_propagate_eq_false_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -449,6 +513,10 @@ pub fn mk_propagate_eq_false_proof(
 }
 
 /// `mkPropagateSelfEqFalseProofOffset u k`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProofOffset",
+    boxed
+)]
 pub fn mk_propagate_self_eq_false_proof_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -464,12 +532,17 @@ pub fn mk_propagate_self_eq_false_proof_offset(
 }
 
 /// `mkPropagateSelfEqFalseProofCore u`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProofCore",
+    boxed
+)]
 pub fn mk_propagate_self_eq_false_proof_core(m: &mut OrderM<'_>, u: Expr) -> Res<Expr> {
     let h = mk_le_lt_prefix(m, LT_EQ_FALSE.get().clone())?;
     Ok(Expr::app(h, u))
 }
 
 /// `mkPropagateSelfEqFalseProof u k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProof", boxed)]
 pub fn mk_propagate_self_eq_false_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) -> Res<Expr> {
     if is_ring(m)? {
         return mk_propagate_self_eq_false_proof_offset(m, u, k);
@@ -483,12 +556,20 @@ pub fn mk_propagate_self_eq_false_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight)
 }
 
 /// `mkSelfUnsatProofCore u h`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkSelfUnsatProofCore",
+    boxed
+)]
 pub fn mk_self_unsat_proof_core(m: &mut OrderM<'_>, u: Expr, h: Expr) -> Res<Expr> {
     let hf = mk_le_lt_preorder_prefix(m, LT_UNSAT.get().clone())?;
     Ok(app_n(hf, [u, h]))
 }
 
 /// `mkSelfUnsatProofOffset u k h`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkSelfUnsatProofOffset",
+    boxed
+)]
 pub fn mk_self_unsat_proof_offset(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> Res<Expr> {
     let decl = if k.strict() {
         LT_UNSAT_K.get()
@@ -503,6 +584,7 @@ pub fn mk_self_unsat_proof_offset(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Ex
 }
 
 /// `mkSelfUnsatProof u k h`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkSelfUnsatProof", boxed)]
 pub fn mk_self_unsat_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> Res<Expr> {
     if is_ring(m)? {
         mk_self_unsat_proof_offset(m, u, k, h)
@@ -512,6 +594,10 @@ pub fn mk_self_unsat_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> 
 }
 
 /// `mkUnsatProofCore u v k₁ h₁ k₂ h₂`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkUnsatProofCore",
+    boxed
+)]
 pub fn mk_unsat_proof_core(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -532,6 +618,10 @@ pub fn mk_unsat_proof_core(
 }
 
 /// `mkUnsatProofOffset u v k₁ h₁ k₂ h₂`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkUnsatProofOffset",
+    boxed
+)]
 pub fn mk_unsat_proof_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -560,6 +650,7 @@ pub fn mk_unsat_proof_offset(
 }
 
 /// `mkUnsatProof u v k₁ h₁ k₂ h₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkUnsatProof", boxed)]
 pub fn mk_unsat_proof(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -577,6 +668,7 @@ pub fn mk_unsat_proof(
 }
 
 /// `mkEqProofOfLeOfLeCore u v h₁ h₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeCore", boxed)]
 pub fn mk_eq_proof_of_le_of_le_core(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -589,6 +681,7 @@ pub fn mk_eq_proof_of_le_of_le_core(
 }
 
 /// `mkEqProofOfLeOfLeOffset u v h₁ h₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeOffset", boxed)]
 pub fn mk_eq_proof_of_le_of_le_offset(
     m: &mut OrderM<'_>,
     u: Expr,
@@ -603,6 +696,7 @@ pub fn mk_eq_proof_of_le_of_le_offset(
 }
 
 /// `mkEqProofOfLeOfLe u v h₁ h₂`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLe", boxed)]
 pub fn mk_eq_proof_of_le_of_le(
     m: &mut OrderM<'_>,
     u: Expr,

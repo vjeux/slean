@@ -15,6 +15,11 @@ use lean_types::monad::{MetaM, TacticM, TermM};
 
 /// `mvarId.withContext x` at `TermElabM` (Lean/Meta/Basic.lean: `x` in the metavariable's local
 /// context and local instances; `saveAltVarsInfo`'s specialization).
+#[lean_obj::lean_export(
+    "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn mvar_id_with_context_term(t: &mut TermM<'_>, mvar_id: Obj, x: Obj) -> TacticResult<Obj> {
     use crate::meta::basic::MetaOps as _;
     use lean_types::lean::meta::basic::ContextApi as _;
@@ -37,6 +42,11 @@ pub fn mvar_id_with_context_term(t: &mut TermM<'_>, mvar_id: Obj, x: Obj) -> Tac
 }
 
 /// `mvarId.withContext x` at `TacticM` (`evalAlt`'s specialization).
+#[lean_obj::lean_export(
+    "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_3._redArg",
+    via = "Lean.Elab.Tactic.TacticM",
+    boxed
+)]
 pub fn mvar_id_with_context_tactic(t: &mut TacticM<'_>, mvar_id: Obj, x: Obj) -> TacticResult<Obj> {
     t.with_mvar_context_tactic(MVarId::cast_ref(&mvar_id), |t| {
         Closure::cast_ref(&x)
@@ -49,6 +59,11 @@ pub fn mvar_id_with_context_tactic(t: &mut TacticM<'_>, mvar_id: Obj, x: Obj) ->
 /// (`getAltNumFields`), its loop from `i` to `stop`: the do block's state `⟨some numFields, ()⟩`
 /// at the first alternative named `altName`, else `⟨none, ()⟩` after each (`b` when nothing is
 /// left); an `EIO` result.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg",
+    world,
+    boxed
+)]
 pub fn get_alt_num_fields_loop(alt_name: &Obj, alts: &Obj, stop: usize, i: usize, b: Obj) -> Obj {
     let name = Name::cast_ref(alt_name);
     let alts = LArray::<Obj>::cast_ref(alts);
@@ -73,6 +88,11 @@ pub fn get_alt_num_fields_loop(alt_name: &Obj, alts: &Obj, stop: usize, i: usize
 /// `elimInfo.targetsPos.mapM fun i => instantiateMVars elimArgs[i]!` (`evalCasesCore`), from
 /// index `i` to `stop` of `positions`: each position's argument (`default` and Lean's panic past
 /// the end), its metavariables instantiated.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_1",
+    via = "Lean.Elab.Tactic.TacticM",
+    boxed
+)]
 pub fn eval_cases_core_targets(
     t: &mut TacticM<'_>,
     elim_args: &Obj,
@@ -103,6 +123,10 @@ pub fn eval_cases_core_targets(
 
 /// `targets.map (·.fvarId!)` (`evalInductionCore`), from index `i` to `stop`: each target's free
 /// variable (`Expr.fvarId!`, its panic for another expression).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore.spec_0",
+    boxed
+)]
 pub fn eval_induction_core_fvar_ids(stop: usize, i: usize, targets: Obj) -> Obj {
     let mut out = LArray::<Obj>::from_obj(targets);
     for j in i..stop {
@@ -116,6 +140,11 @@ pub fn eval_induction_core_fvar_ids(stop: usize, i: usize, targets: Obj) -> Obj 
 /// `simpOnlyBuiltins.foldlM (·.addConst ·) ({} : SimpTheorems)` (`mkSimpContext`): each
 /// declaration of `names` added to the theorems (`SimpTheorems.addConst`, with `post`, not `inv`,
 /// at the default priority 1000), in `MetaM`.
+#[lean_obj::lean_export(
+    "List.foldlM._at_.Lean.Elab.Tactic.mkSimpContext.spec_2._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn mk_simp_context_add_builtins(
     m: &mut MetaM<'_>,
     post: u8,

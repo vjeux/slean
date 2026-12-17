@@ -1899,12 +1899,15 @@ pub mod exports {
         Prod::new(r.0, LArray::from_vec(r.1))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.hash", boxed)]
     pub fn key_hash(k: &Key) -> u64 {
         super::key_hash(k)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.ignoreArg", boxed)]
     pub fn ignore_arg(m: &mut MetaM<'_>, a: Expr, i: &Nat, infos: &LArray<ParamInfo>) -> R<bool> {
         dt::ignore_arg(m, &a, i.to_u64().unwrap_or(u64::MAX) as usize, infos)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.pushArgsAux", boxed)]
     pub fn push_args_aux(
         m: &mut MetaM<'_>,
         infos: &LArray<ParamInfo>,
@@ -1922,21 +1925,27 @@ pub mod exports {
         )?;
         Ok(LArray::from_vec(t))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.isNumeral", boxed)]
     pub fn is_numeral(e: Expr) -> bool {
         dt::is_numeral(&e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.toNatLit?")]
     pub fn to_nat_lit_q(e: Expr) -> lean_types::Option<Literal> {
         lean_types::Option::from_option(dt::to_nat_lit(&e))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.isNatType", boxed)]
     pub fn is_nat_type(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         dt::is_nat_type(m, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.isNatOffset", boxed)]
     pub fn is_nat_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> R<bool> {
         super::is_nat_offset(m, f_name, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.shouldAddAsStar", boxed)]
     pub fn should_add_as_star(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> R<bool> {
         super::is_nat_offset(m, f_name, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.elimLooseBVarsByBeta", boxed)]
     pub fn elim_loose_bvars_by_beta(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         e: Expr,
@@ -1960,6 +1969,7 @@ pub mod exports {
             &mut crate::meta::transform::core_continue,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.getKeyArgs", boxed)]
     pub fn get_key_args(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1968,6 +1978,7 @@ pub mod exports {
     ) -> R<Prod<Key, LArray<Expr>>> {
         Ok(pair(super::get_key_args(m, e, is_match, root)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.getMatchKeyArgs", boxed)]
     pub fn get_match_key_args(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1975,6 +1986,7 @@ pub mod exports {
     ) -> R<Prod<Key, LArray<Expr>>> {
         Ok(pair(super::get_key_args(m, e, true, root)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.pushArgs", boxed)]
     pub fn push_args(
         m: &mut MetaM<'_>,
         root: bool,
@@ -1988,46 +2000,59 @@ pub mod exports {
             e,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.rootKey", boxed)]
     pub fn root_key(m: &mut MetaM<'_>, e: Expr) -> R<Prod<Key, LArray<Expr>>> {
         Ok(pair(super::push_args(m, true, Vec::with_capacity(8), e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.patternPath", boxed)]
     pub fn pattern_path(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Key>> {
         Ok(LArray::from_vec(super::pattern_path(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.targetPath", boxed)]
     pub fn target_path(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Key>> {
         Ok(LArray::from_vec(super::target_path(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchResult.push", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
     pub fn match_result_push(r: MatchResult<Obj>, score: &Nat, e: LArray<Obj>) -> MatchResult<Obj> {
         super::match_result_push(r, score.to_u64().unwrap_or(u64::MAX) as usize, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchResult.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn match_result_size(mr: &MatchResult<Obj>) -> Nat {
         Nat::small(super::match_result_size(mr))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchResult.appendResults", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
     pub fn append_results(mr: &MatchResult<Obj>, a: LArray<Obj>) -> LArray<Obj> {
         super::append_results_aux(mr, a, &|_, v| v.clone())
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchResult.appendResultsAux", erased = [0, 1], red_arg(x2, x3, x4))]
     pub fn append_results_aux(mr: MatchResult<Obj>, a: LArray<Obj>, f: Obj) -> LArray<Obj> {
         super::append_results_aux(&mr, a, &|j, v| {
             lean_obj::closure::Closure::cast_ref(&f).apply2(Nat::small(j).into_obj(), v.clone())
         })
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.modifyAt", erased = [0], red_arg(x1, x2, x3))]
     pub fn pre_modify_at(d: PreDiscrTree<Obj>, k: Key, f: Obj) -> PreDiscrTree<Obj> {
         super::pre_modify_at(d, k, &|a| {
             LArray::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(a.into_obj()))
         })
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.push", erased = [0], red_arg(x1, x2, x3))]
     pub fn pre_push(d: PreDiscrTree<Obj>, k: Key, e: Obj) -> PreDiscrTree<Obj> {
         super::pre_push(d, k, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.toLazy", erased = [0], red_arg(x1))]
     pub fn pre_to_lazy(d: PreDiscrTree<Obj>) -> LazyDiscrTree<Obj> {
         super::pre_to_lazy(&d)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.append", erased = [0], red_arg(x1, x2))]
     pub fn pre_append(x: PreDiscrTree<Obj>, y: PreDiscrTree<Obj>) -> PreDiscrTree<Obj> {
         super::pre_append(x, y)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitEntry.fromExpr", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn init_entry_from_expr(m: &mut MetaM<'_>, expr: Expr, value: Obj) -> R<InitEntry<Obj>> {
         super::init_entry_from_expr(m, &expr, value)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitEntry.mkSubEntry", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn init_entry_mk_sub_entry(
         m: &mut MetaM<'_>,
         e: InitEntry<Obj>,
@@ -2036,18 +2061,25 @@ pub mod exports {
     ) -> R<InitEntry<Obj>> {
         super::init_entry_mk_sub_entry(m, &e, idx.to_u64().unwrap_or(u64::MAX) as usize, value)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LazyDiscrTree.0.Lean.Meta.LazyDiscrTree.isAccessiblePrivateName",
+        boxed
+    )]
     pub fn is_accessible_private_name(env: &Environment, decl_name: &Name) -> bool {
         super::is_accessible_private_name(env, decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.blacklistInsertion", boxed)]
     pub fn blacklist_insertion(env: Environment, decl_name: Name) -> bool {
         super::blacklist_insertion(&env, &decl_name)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitResults.append", erased = [0], red_arg(x1, x2))]
     pub fn init_results_append(
         x: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
         y: lean_types::lean::meta::lazy_discr_tree::InitResults<Obj>,
     ) -> lean_types::lean::meta::lazy_discr_tree::InitResults<Obj> {
         super::init_results_append(x, y)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.dropKey", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn drop_key(
         m: &mut MetaM<'_>,
         t: LazyDiscrTree<Obj>,
@@ -2056,6 +2088,7 @@ pub mod exports {
         let path: Vec<Key> = path.iter().cloned().collect();
         super::drop_key(m, t, &path)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.dropKeys", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn drop_keys(
         m: &mut MetaM<'_>,
         t: LazyDiscrTree<Obj>,
@@ -2068,6 +2101,7 @@ pub mod exports {
         }
         Ok(t)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.getMatch", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn get_match(
         m: &mut MetaM<'_>,
         d: LazyDiscrTree<Obj>,
@@ -2076,6 +2110,7 @@ pub mod exports {
         let (r, d) = super::get_match(m, &d, &e)?;
         Ok(Prod::new(r, d))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.extractKey", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn extract_key(
         m: &mut MetaM<'_>,
         t: LazyDiscrTree<Obj>,
@@ -2085,6 +2120,7 @@ pub mod exports {
         let (v, t) = super::extract_key(m, t, &path)?;
         Ok(Prod::new(LArray::from_vec(v), t))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.extractKeys", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn extract_keys(
         m: &mut MetaM<'_>,
         t: LazyDiscrTree<Obj>,
@@ -2100,9 +2136,11 @@ pub mod exports {
         }
         Ok(Prod::new(LArray::from_vec(all), tree))
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Trie.pushPending", erased = [0], red_arg(x1, x2))]
     pub fn trie_push_pending(t: Trie<Obj>, e: Obj) -> Trie<Obj> {
         super::trie_push_pending(t, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.pushRootCase", boxed)]
     pub fn push_root_case(
         r: &Roots,
         k: &Key,
@@ -2111,12 +2149,15 @@ pub mod exports {
     ) -> LArray<lean_types::lean::meta::lazy_discr_tree::PartialMatch> {
         super::push_root_case(r, k, args, cases)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.ImportData.new", world, boxed)]
     pub fn import_data_new() -> ImportData {
         super::import_data_new()
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Cache.empty")]
     pub fn cache_empty(ngen: NameGenerator) -> Cache {
         super::cache_empty(ngen)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.toFlat", erased = [0], world, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
     pub fn to_flat(d: &ImportData, tree: PreDiscrTree<Obj>) -> InitResults<Obj> {
         super::to_flat(d, tree)
     }
@@ -2124,6 +2165,7 @@ pub mod exports {
         LeanRef::new(r.clone()).expect("cacheRef: an IO.Ref")
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.addConstImportData", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8, void), red_arg_boxed)]
     pub fn add_const_import_data(
         cctx: CoreContext,
         env: Environment,
@@ -2146,6 +2188,7 @@ pub mod exports {
         )
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.loadImportedModule", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8 borrowed, x9, void), red_arg_boxed)]
     pub fn load_imported_module(
         cctx: CoreContext,
         env: Environment,
@@ -2169,6 +2212,7 @@ pub mod exports {
             nat_usize(&i),
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, void), red_arg_boxed)]
     pub fn create_imported_environment_seq(
         cctx: CoreContext,
         ngen: NameGenerator,
@@ -2187,6 +2231,7 @@ pub mod exports {
         )
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.LazyDiscrTree.0.Lean.Meta.LazyDiscrTree.createImportedEnvironmentSeq.go", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6, x7, x8 borrowed, void), red_arg_boxed)]
     pub fn create_imported_environment_seq_go(
         cctx: CoreContext,
         env: Environment,
@@ -2208,6 +2253,7 @@ pub mod exports {
             nat_usize(stop),
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.createLocalPreDiscrTree", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5, void), red_arg_boxed)]
     pub fn create_local_pre_discr_tree(
         cctx: CoreContext,
         ngen: NameGenerator,
@@ -2217,9 +2263,11 @@ pub mod exports {
     ) -> PreDiscrTree<Obj> {
         super::create_local_pre_discr_tree(&cctx, ngen, &env, d, &act)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.createTreeCtx")]
     pub fn create_tree_ctx(ctx: CoreContext) -> CoreContext {
         super::create_tree_ctx(&ctx)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.findImportMatches", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn find_import_matches(
         m: &mut MetaM<'_>,
         r: &Obj,
@@ -2239,12 +2287,14 @@ pub mod exports {
             &ty,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.createModuleDiscrTree", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn create_module_discr_tree(
         core: &mut crate::core::rt::core_m::CoreM<'_>,
         entries_for_const: Obj,
     ) -> crate::core::rt::core_m::CoreResult<LazyDiscrTree<Obj>> {
         super::create_module_discr_tree(core, &entries_for_const)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.createModuleTreeRef", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn create_module_tree_ref(
         m: &mut MetaM<'_>,
         entries_for_const: Obj,
@@ -2253,6 +2303,7 @@ pub mod exports {
     ) -> R<ModuleDiscrTreeRef<Obj>> {
         super::create_module_tree_ref(m, &entries_for_const, &dropped_keys, &dropped_entries_ref)
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.findModuleMatches", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn find_module_matches(
         m: &mut MetaM<'_>,
         module_ref: ModuleDiscrTreeRef<Obj>,
@@ -2261,6 +2312,7 @@ pub mod exports {
         super::find_module_matches(m, &module_ref, &ty)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.findMatchesExt", erased = [0, 1], boxed, red_arg(x2, x3 borrowed, x4, x5, x6, x7, x8, x9, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
     pub fn find_matches_ext(
         m: &mut MetaM<'_>,
         module_tree_ref: ModuleDiscrTreeRef<Obj>,
@@ -2284,6 +2336,7 @@ pub mod exports {
             &ty,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.findMatches", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn find_matches(
         m: &mut MetaM<'_>,
         r: &Obj,
@@ -2311,14 +2364,17 @@ pub mod exports {
             "l_Lean_Meta_LazyDiscrTree_InitResults_append" / 3;
     }
     /// `PreDiscrTree.instAppend`: `⟨PreDiscrTree.append⟩`.
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn pre_inst_append() -> lean_types::init::prelude::Append<PreDiscrTree<Obj>> {
         Value::from_obj(pre_append_pap(Obj::boxed(0)).into_obj())
     }
     /// `InitResults.instAppend`: `⟨InitResults.append⟩`.
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitResults.instAppend", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn init_results_inst_append() -> lean_types::init::prelude::Append<InitResults<Obj>> {
         Value::from_obj(init_results_append_pap(Obj::boxed(0)).into_obj())
     }
     /// `instEmptyCollectionTrie`: `⟨.node #[] 0 {} #[]⟩`.
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_empty_collection_trie() -> lean_types::init::core::EmptyCollection<Trie<Obj>> {
         let t: Trie<Obj> = Trie::mk(
             LArray::new(),
@@ -2337,5 +2393,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_lazydiscrtree_key_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_Key_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.instHashable")] pub c_l_lean_meta_lazydiscrtree_key_insthashable "Lean.Meta.LazyDiscrTree.Key.instHashable" = { obj(p_l_lean_meta_lazydiscrtree_key_hash_boxed_0()) } }
 }

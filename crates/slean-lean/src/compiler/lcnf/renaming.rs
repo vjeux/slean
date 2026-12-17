@@ -142,6 +142,7 @@ pub(crate) fn code_apply(
 }
 
 /// `Lean.Compiler.LCNF.Decl.applyRenaming`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.applyRenaming", boxed, repr(x0 = u8))]
 pub fn decl_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, decl: Decl, r: Obj) -> Res<Decl> {
     let r = <Renaming as lean_obj::Value>::cast_ref(&r);
     if r.is_empty() {
@@ -157,16 +158,19 @@ pub fn decl_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, decl: Decl, r: Obj
 }
 
 /// `Lean.Compiler.LCNF.Code.applyRenaming`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.applyRenaming", boxed, repr(x0 = u8))]
 pub fn code_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, code: Code, r: &Obj) -> Res<Code> {
     code_apply(m, pu, &code, <Renaming as lean_obj::Value>::cast_ref(r))
 }
 
 /// `Lean.Compiler.LCNF.Param.applyRenaming`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Param.applyRenaming", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
 pub fn param_apply_renaming(m: &mut CompilerM<'_>, pu: Purity, p: Param, r: &Obj) -> Res<Param> {
     param_apply(m, pu, &p, <Renaming as lean_obj::Value>::cast_ref(r))
 }
 
 /// `Lean.Compiler.LCNF.LetDecl.applyRenaming`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.applyRenaming", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, void), red_arg_boxed, repr(x0 = u8))]
 pub fn let_decl_apply_renaming(
     m: &mut CompilerM<'_>,
     pu: Purity,
@@ -177,6 +181,7 @@ pub fn let_decl_apply_renaming(
 }
 
 /// `Lean.Compiler.LCNF.FunDecl.applyRenaming`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.applyRenaming", boxed, repr(x0 = u8))]
 pub fn fun_decl_apply_renaming(
     m: &mut CompilerM<'_>,
     pu: Purity,

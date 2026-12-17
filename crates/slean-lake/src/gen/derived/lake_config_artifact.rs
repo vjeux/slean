@@ -9,16 +9,23 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instReprArtifact`, from its IR.
+#[lean_obj::lean_export("Lake.instReprArtifact")]
 pub fn lake_inst_repr_artifact() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRARTIFACT.get().clone()
 }
 /// `Lake.instReprArtifact.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprArtifact.repr",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_artifact_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_3: lean_obj::Obj = call_l_lake_instreprartifact_repr_redarg(x_1.clone());
     x_3
 }
 /// `Lake.instReprArtifact.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprArtifact.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_artifact_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -84,10 +91,16 @@ pub fn lake_inst_repr_artifact_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lea
     x_56
 }
 /// `Lake.instReprArtifactDescr`, from its IR.
+#[lean_obj::lean_export("Lake.instReprArtifactDescr")]
 pub fn lake_inst_repr_artifact_descr() -> lean_obj::Obj {
     K_L_LAKE_INSTREPRARTIFACTDESCR.get().clone()
 }
 /// `Lake.instReprArtifactDescr.repr`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instReprArtifactDescr.repr",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "&lean_obj::Nat")
+)]
 pub fn lake_inst_repr_artifact_descr_repr<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -95,6 +108,7 @@ pub fn lake_inst_repr_artifact_descr_repr<A1: lean_obj::Value, A2: lean_obj::Val
     x_3
 }
 /// `Lake.instReprArtifactDescr.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprArtifactDescr.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_artifact_descr_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: u64 = { let c = x_1.ctor().expect("a constructor"); c.u64(8 * (1 - c.num_objs()) + 0) };

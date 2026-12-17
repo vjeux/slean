@@ -672,6 +672,89 @@ impl ToJson for ParameterInformationLabel {
         }
     }
 }
+use crate::lean::doc_string::extension::{ElabBlock, ElabBlockView, ElabInline, ElabInlineView};
+/// `instance : Repr ElabInline`/`ElabBlock` (Lean/DocString/Extension.lean), the precedence
+/// unread: `.custom val` as `"<T>.custom" ++ .line ++ "(.mk " ++ repr val.typeName ++ " _)"`
+/// (a `Dynamic`'s type name, the first of its pair: Init/Dynamic.lean), `.deferred index` as
+/// `"<T>.deferred" ++ .line ++ repr index`, each grouped.
+fn repr_elab<R: ReprRt>(
+    ty: &str,
+    custom: Option<&lean_obj::Obj>,
+    deferred: Option<&Nat>,
+) -> Format {
+    use crate::derive::group;
+    use crate::init::data::format::basic::FormatApi as _;
+    match (custom, deferred) {
+        (Some(val), _) => {
+            let name = <crate::Prod<Name, lean_obj::Obj> as lean_obj::Value>::cast_ref(val)
+                .fst()
+                .clone();
+            group(app(
+                app(
+                    app(
+                        app(text(&format!("{ty}.custom")), Format::line()),
+                        text("(.mk "),
+                    ),
+                    name.repr_prec::<R>(0),
+                ),
+                text(" _)"),
+            ))
+        }
+        (None, Some(index)) => group(app(
+            app(text(&format!("{ty}.deferred")), Format::line()),
+            index.repr_prec::<R>(0),
+        )),
+        (None, None) => unreachable!("a constructor"),
+    }
+}
+impl Repr for ElabInline {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabInlineView::Custom { val } => repr_elab::<R>("ElabInline", Some(&val), None),
+            ElabInlineView::Deferred { index } => repr_elab::<R>("ElabInline", None, Some(&index)),
+        }
+    }
+}
+impl Repr for ElabBlock {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabBlockView::Custom { val } => repr_elab::<R>("ElabBlock", Some(&val), None),
+            ElabBlockView::Deferred { index } => repr_elab::<R>("ElabBlock", None, Some(&index)),
+        }
+    }
+}
+use crate::lean::data::lsp::internal::{ImportInfo, ImportInfoApi};
+/// `instance : ToJson ImportInfo` (Lean/Data/Lsp/Internal.lean): the array
+/// `#[module, isPrivate, isAll, isMeta]`.
+impl ToJson for ImportInfo {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        <Json as JsonApi>::arr(lean_obj::LArray::from_vec(vec![
+            self.module().to_json::<R>(),
+            self.is_private().to_json::<R>(),
+            self.is_all().to_json::<R>(),
+            self.is_meta().to_json::<R>(),
+        ]))
+    }
+}
+/// `instance : FromJson ImportInfo`: an array of exactly those four, each read in order (the first
+/// failure's error); anything else, `"Expected array, got other JSON type"`.
+impl FromJson for ImportInfo {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Arr { elems } if elems.len() == 4 => {
+                let e = |i: usize| elems.get(i).expect("four elements");
+                let module = LString::from_json::<R>(e(0))?;
+                let is_private = bool::from_json::<R>(e(1))?;
+                let is_all = bool::from_json::<R>(e(2))?;
+                let is_meta = bool::from_json::<R>(e(3))?;
+                Ok(<Self as ImportInfoApi>::mk(
+                    module, is_private, is_all, is_meta,
+                ))
+            }
+            _ => Err(LString::new("Expected array, got other JSON type")),
+        }
+    }
+}
 /// `instance : FromJson ParameterInformationLabel`: a string, or an array of exactly two offsets.
 impl FromJson for ParameterInformationLabel {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {

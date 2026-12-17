@@ -257,6 +257,7 @@ pub mod entries {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
 
     /// `mkFixedParamsMap`: a `NameMap (Array Bool)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkFixedParamsMap")]
     pub fn mk_fixed_params_map(decls: LArray<Decl>) -> Obj {
         let ds: Vec<Decl> = decls.iter().cloned().collect();
         let mut map = TreeMap::<Name, LArray<lean_types::Boxed<bool>>>::empty();
@@ -391,6 +392,7 @@ pub mod state_entries {
     }
 
     /// `mkAssignment decl values`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.mkAssignment", boxed)]
     pub fn mk_assignment(decl: &Decl, values: LArray<LAbs>) -> Obj {
         let mut a = Assignment::empty();
         for (p, v) in decl.to_signature().params().iter().zip(values.iter()) {
@@ -559,6 +561,7 @@ pub mod state_entries {
     }
 
     /// `abort`: every parameter not fixed, then `throw ()`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.abort", erased = [0], boxed, red_arg(x2))]
     pub fn abort(_ctx: &Context, s: State) -> EResult<Obj, State, Obj> {
         let n = s.fixed().len();
         let s = s.with_fixed(LArray::from_vec(
@@ -568,16 +571,19 @@ pub mod state_entries {
     }
 
     /// `evalFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.evalFVar", boxed)]
     pub fn eval_fvar(f: &FVarId, ctx: &Context, s: State) -> EResult<Obj, State, LAbs> {
         EResult::ok(eval_fvar_r(ctx, f), s)
     }
 
     /// `evalArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.evalArg", boxed)]
     pub fn eval_arg(a: &Arg, ctx: &Context, s: State) -> EResult<Obj, State, LAbs> {
         EResult::ok(eval_arg_r(ctx, a), s)
     }
 
     /// `inMutualBlock declName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.inMutualBlock", boxed)]
     pub fn in_mutual_block(n: &Name, ctx: &Context, s: State) -> EResult<Obj, State, Boxed<bool>> {
         EResult::ok(
             Boxed::new(
@@ -590,6 +596,7 @@ pub mod state_entries {
     }
 
     /// `evalLetValue e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.evalLetValue", boxed)]
     pub fn eval_let_value(
         e: lean_types::lean::compiler::lcnf::basic::LetValue,
         ctx: &Context,
@@ -601,6 +608,7 @@ pub mod state_entries {
     }
 
     /// `isEquivalentFunDecl? decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl?", boxed)]
     pub fn is_equivalent_fun_decl_q(
         decl: FunDecl,
         ctx: &Context,
@@ -613,6 +621,7 @@ pub mod state_entries {
     }
 
     /// `evalCode code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.evalCode")]
     pub fn eval_code(code: Code, ctx: Context, s: State) -> EResult<Obj, State, Obj> {
         let mut s = s;
         let r = eval_code_r(&ctx, &mut s, &code);
@@ -620,6 +629,7 @@ pub mod state_entries {
     }
 
     /// `evalApp declName args`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.evalApp", boxed)]
     pub fn eval_app(
         n: Name,
         args: &LArray<Arg>,
@@ -632,6 +642,7 @@ pub mod state_entries {
     }
 
     /// `mkInitialValues numParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FixedParams.mkInitialValues", boxed)]
     pub fn mk_initial_values(n: &Nat) -> LArray<LAbs> {
         let n = n.to_u64().unwrap_or(0);
         LArray::from_vec((0..n).map(|i| LAbs::val(Nat::from_u64(i))).collect())

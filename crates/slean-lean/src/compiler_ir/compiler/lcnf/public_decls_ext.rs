@@ -34,6 +34,7 @@ crate::static_name! {
 /// it makes: publicDeclsExt, declOrderExt and PhaseExt's three transparency sets). Ported so that
 /// their `initFn`s run without the compiled module (the all-Rust binary has no original to forward
 /// to).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.mkOrderedDeclSetExt", io, boxed)]
 pub fn mk_ordered_decl_set_ext() -> Result<
     EnvExtension<
         lean_types::Prod<
@@ -191,10 +192,12 @@ pub mod entries {
     use super::*;
 
     /// `isDeclPublic`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isDeclPublic", boxed)]
     pub fn is_decl_public(env: LeanEnvironment, decl_name: &Name) -> bool {
         super::is_decl_public(&env, decl_name)
     }
     /// `setDeclPublic`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.setDeclPublic")]
     pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
         super::set_decl_public(env, decl_name)
     }
@@ -202,6 +205,11 @@ pub mod entries {
 
 /// `builtin_initialize publicDeclsExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`:
 /// its `initFn` (kernel's port, with this module).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_public_decls_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     mk_ordered_decl_set_ext().map(|e| e.into_obj())
 }

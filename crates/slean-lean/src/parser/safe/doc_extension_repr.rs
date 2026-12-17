@@ -55,11 +55,13 @@ lean_obj::import! {
 
 /// `instance : Repr ElabInline`: the exported `reprPrec` (a closure over native code, so the
 /// value can be persisted).
+#[lean_obj::lean_export("Lean.instReprElabInline")]
 pub fn inst_repr_elab_inline() -> Obj {
     repr_elab_inline_pap().into_obj()
 }
 
 /// `instReprElabInline._lam_0 v prec`.
+#[lean_obj::lean_export("Lean.instReprElabInline._lam_0", boxed)]
 pub fn repr_elab_inline(v: Obj, _prec: &Obj) -> Format {
     let v = ElabInline::from_obj(v);
     match v.view() {
@@ -70,11 +72,13 @@ pub fn repr_elab_inline(v: Obj, _prec: &Obj) -> Format {
 }
 
 /// `instance : Repr ElabBlock`.
+#[lean_obj::lean_export("Lean.instReprElabBlock")]
 pub fn inst_repr_elab_block() -> Obj {
     repr_elab_block_pap().into_obj()
 }
 
 /// `instReprElabBlock._lam_0 v prec`.
+#[lean_obj::lean_export("Lean.instReprElabBlock._lam_0", boxed)]
 pub fn repr_elab_block(v: Obj, _prec: &Obj) -> Format {
     let v = ElabBlock::from_obj(v);
     match v.view() {
@@ -86,6 +90,7 @@ pub fn repr_elab_block(v: Obj, _prec: &Obj) -> Format {
 
 /// `instance : Repr VersoModuleDocs`: the snippets, twice under the same field name as Lean
 /// writes them.
+#[lean_obj::lean_export("Lean.instReprVersoModuleDocs")]
 pub fn inst_repr_verso_module_docs() -> Obj {
     let snippet = crate::lean_globals::lean::doc_string::extension::INST_REPR_SNIPPET
         .get()
@@ -95,6 +100,7 @@ pub fn inst_repr_verso_module_docs() -> Obj {
 }
 
 /// `instReprVersoModuleDocs._lam_0 instReprSnippet v prec`.
+#[lean_obj::lean_export("Lean.instReprVersoModuleDocs._lam_0", boxed)]
 pub fn repr_verso_module_docs(snippet: Obj, v: &Obj, _prec: &Obj) -> Format {
     let v = VersoModuleDocs::cast_ref(v);
     {

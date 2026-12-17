@@ -48,6 +48,7 @@ pub(crate) fn msg(s: &str) -> MessageData {
 }
 
 /// `Lake.DSL.packageDeclName`: `` `_package ``.
+#[lean_obj::lean_export("Lake.DSL.packageDeclName")]
 pub fn package_decl_name() -> Name {
     name("_package")
 }
@@ -58,6 +59,7 @@ fn sep_elems(xs: &[Syntax]) -> Vec<Syntax> {
 }
 
 /// `Lake.DSL.expandAttrs attrs?`: the attribute instances of `@[...]`, none for anything else.
+#[lean_obj::lean_export("Lake.DSL.expandAttrs")]
 pub fn expand_attrs(attrs: lean_types::Option<TSyntax>) -> LArray<TSyntax> {
     LArray::from_obj(expand_attrs_s(lean_types::Option::from_obj(attrs.into_obj())).into_obj())
 }
@@ -76,6 +78,7 @@ pub(crate) fn expand_attrs_s(attrs: lean_types::Option<Syntax>) -> LArray<Syntax
 
 /// `Lake.DSL.expandIdentOrStrAsIdent stx`: the identifier, or the string as a one-component
 /// identifier (`missing` for anything else).
+#[lean_obj::lean_export("Lake.DSL.expandIdentOrStrAsIdent")]
 pub fn expand_ident_or_str_as_ident(stx: TSyntax) -> TSyntax {
     TSyntax::from_obj(expand_ident_or_str_as_ident_s(Syntax::from_obj(stx.into_obj())).into_obj())
 }
@@ -124,6 +127,7 @@ fn hole(q: &Quot) -> Syntax {
 
 /// `Lake.DSL.expandOptSimpleBinder stx?` (`MacroM`): the binder of a script or hook function,
 /// `($id : $ty)` (`_` without a type), `$id`, or `_`.
+#[lean_obj::lean_export("Lake.DSL.expandOptSimpleBinder", boxed)]
 pub fn expand_opt_simple_binder(
     stx: lean_types::Option<TSyntax>,
     ctx: &lean_types::init::prelude::Context,
@@ -185,6 +189,7 @@ pub(crate) fn expand_opt_simple_binder_s(
 /// `Lake.DSL.mkConfigFields tyName infos fs` (private): the fields of a configuration as
 /// structure instance fields, each under its real name (aliases and duplicates warned about,
 /// unknown fields warned about and dropped), in name order.
+#[lean_obj::lean_export("_private.Lake.DSL.DeclUtil.0.Lake.DSL.mkConfigFields", boxed)]
 pub fn mk_config_fields(
     m: &mut CommandM<'_>,
     ty_name: Name,
@@ -287,6 +292,7 @@ pub(crate) fn mk_config_fields_s(
 }
 
 /// `Lake.DSL.mkConfigDeclIdent stx?`: the declaration's identifier, a fresh one without a name.
+#[lean_obj::lean_export("Lake.DSL.mkConfigDeclIdent", boxed)]
 pub fn mk_config_decl_ident(m: &mut CommandM<'_>, stx: lean_types::Option<TSyntax>) -> R<TSyntax> {
     mk_config_decl_ident_s(m, lean_types::Option::from_obj(stx.into_obj()))
         .map(|s| TSyntax::from_obj(s.into_obj()))
@@ -316,6 +322,7 @@ fn slean_elab_ref(m: &mut CommandM<'_>) -> Syntax {
 /// `Lake.DSL.elabConfig tyName id ty config`: `def $id : $ty where ...` of the configuration's
 /// fields, elaborated as the expansion of `config` (the `where` token keeps its original info,
 /// which field completion needs).
+#[lean_obj::lean_export("Lake.DSL.elabConfig", boxed)]
 pub fn elab_config(
     m: &mut CommandM<'_>,
     ty_name: Name,
@@ -498,6 +505,7 @@ pub(crate) mod pd {
 use lean_types::init::prelude::ParserDescr;
 
 /// `Lake.DSL.identOrStr`: `ident <|> str`.
+#[lean_obj::lean_export("Lake.DSL.identOrStr")]
 pub fn ident_or_str() -> ParserDescr {
     pd::node_aq(
         "identOrStr",
@@ -507,6 +515,7 @@ pub fn ident_or_str() -> ParserDescr {
 }
 
 /// `Lake.DSL.declField`: `ident " := " term`, a field assignment.
+#[lean_obj::lean_export("Lake.DSL.declField")]
 pub fn decl_field() -> ParserDescr {
     pd::node_aq(
         "declField",
@@ -527,6 +536,7 @@ fn decl_fields() -> ParserDescr {
 }
 
 /// `Lake.DSL.structVal`: `"{" structInstFields(sepByIndentSemicolon(declField)) "}"`.
+#[lean_obj::lean_export("Lake.DSL.structVal")]
 pub fn struct_val() -> ParserDescr {
     pd::node_aq(
         "structVal",
@@ -544,6 +554,7 @@ fn opt_where_decls() -> ParserDescr {
 }
 
 /// `Lake.DSL.declValDo`: `ppSpace Term.do (Term.whereDecls)?`.
+#[lean_obj::lean_export("Lake.DSL.declValDo")]
 pub fn decl_val_do() -> ParserDescr {
     pd::node_aq(
         "declValDo",
@@ -556,6 +567,7 @@ pub fn decl_val_do() -> ParserDescr {
 }
 
 /// `Lake.DSL.declValStruct`: `ppSpace structVal (Term.whereDecls)?`.
+#[lean_obj::lean_export("Lake.DSL.declValStruct")]
 pub fn decl_val_struct() -> ParserDescr {
     pd::node_aq(
         "declValStruct",
@@ -569,6 +581,7 @@ pub fn decl_val_struct() -> ParserDescr {
 
 /// `Lake.DSL.declValWhere`: `" where " structInstFields(sepByIndentSemicolon(declField))
 /// (Term.whereDecls)?`.
+#[lean_obj::lean_export("Lake.DSL.declValWhere")]
 pub fn decl_val_where() -> ParserDescr {
     pd::node_aq(
         "declValWhere",
@@ -581,6 +594,7 @@ pub fn decl_val_where() -> ParserDescr {
 }
 
 /// `Lake.DSL.simpleDeclSig`: `ident Term.typeSpec declValSimple`.
+#[lean_obj::lean_export("Lake.DSL.simpleDeclSig")]
 pub fn simple_decl_sig() -> ParserDescr {
     pd::node_aq(
         "simpleDeclSig",
@@ -596,6 +610,7 @@ pub fn simple_decl_sig() -> ParserDescr {
 }
 
 /// `Lake.DSL.optConfig`: `(declValWhere <|> declValStruct)?`.
+#[lean_obj::lean_export("Lake.DSL.optConfig")]
 pub fn opt_config() -> ParserDescr {
     pd::node_aq(
         "optConfig",
@@ -605,6 +620,7 @@ pub fn opt_config() -> ParserDescr {
 }
 
 /// `Lake.DSL.bracketedSimpleBinder`: `"(" ident (" : " term)? ")"`.
+#[lean_obj::lean_export("Lake.DSL.bracketedSimpleBinder")]
 pub fn bracketed_simple_binder() -> ParserDescr {
     pd::node_aq(
         "bracketedSimpleBinder",
@@ -620,6 +636,7 @@ pub fn bracketed_simple_binder() -> ParserDescr {
 }
 
 /// `Lake.DSL.simpleBinder`: `ident <|> bracketedSimpleBinder`.
+#[lean_obj::lean_export("Lake.DSL.simpleBinder")]
 pub fn simple_binder() -> ParserDescr {
     pd::node_aq(
         "simpleBinder",
@@ -667,6 +684,7 @@ fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<S
 
 /// `instCoePackageCommandCommand`'s coercion (its `_lam_0`, Lake/DSL/Syntax.lean): the package
 /// command is a command as it is.
+#[lean_obj::lean_export("Lake.DSL.instCoePackageCommandCommand._lam_0", boxed)]
 pub fn inst_coe_package_command_command_lam_0(x: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }

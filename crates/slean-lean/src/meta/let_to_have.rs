@@ -898,6 +898,10 @@ pub fn let_to_have(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
 pub mod exports {
     /// `Context.check ctx` (private, LetToHave.lean:111): `!ctx.letFVars.isEmpty`. `Context` is a
     /// one-field structure, so the context is its list.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Context.check",
+        boxed
+    )]
     pub fn context_check(ctx: &lean_types::lean::meta::let_to_have::Context) -> bool {
         use lean_obj::Value as _;
         // `[]` is the scalar `List.nil`; a `cons` is a constructor object.
@@ -907,6 +911,11 @@ pub mod exports {
     /// needed (`Context.check`), else `{ expr := e, type? := none }`. Inlined user code (and
     /// `visit`'s compiled callers) call it by name.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck",
+        io,
+        boxed
+    )]
     pub fn when_check(
         e: Expr,
         m: lean_obj::Obj,
@@ -945,6 +954,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.letToHave`.
+    #[lean_obj::lean_export("Lean.Meta.letToHave", boxed)]
     pub fn let_to_have(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::let_to_have(m, &e)
     }

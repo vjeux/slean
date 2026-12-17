@@ -7,15 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `instHashableRat.hash`.
-    pap fn inst_hashable_rat_closure() -> lean_obj::closure::Closure = "l_instHashableRat_hash___boxed" / 1;
-}
-/// `instHashableRat`: the closure over its one method.
-#[lean_obj::lean_export("instHashableRat")]
-pub fn inst_hashable_rat() -> lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> {
-    <lean_types::init::prelude::Hashable<lean_types::init::data::rat::basic::Rat> as lean_types::init::prelude::HashableApi<lean_types::init::data::rat::basic::Rat>>::mk(
-        lean_obj::Value::into_obj(inst_hashable_rat_closure()))
-}
-}

@@ -592,6 +592,7 @@ fn infer_type_fallback(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Re
 
 /// `letToHave e`: the dependent `let`s of the closed term `e` that type check as `have`s
 /// converted.
+#[lean_obj::lean_export("Lean.Meta.Sym.letToHave", boxed)]
 pub fn let_to_have(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if crate::data::vocab::expr::has_loose_bvars(&e) {
         return throw_error(

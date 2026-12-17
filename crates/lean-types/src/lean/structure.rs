@@ -69,6 +69,7 @@ pub struct StructureResolutionState {
 
 #[lean_obj::lean_struct("_private.Lean.Structure.0.Lean.StructureState", trivial)]
 #[derive(LeanInhabited)]
+#[lean(inst(Inhabited = "Lean.instInhabitedStructureState"))]
 #[lean(default = <StructureState as StructureStateApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, StructureInfo> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, StructureInfo>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, StructureInfo> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, StructureInfo>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, StructureInfo, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, StructureInfo>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, StructureInfo, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, StructureInfo>>>::null(); 32])))))]
 pub struct StructureState {
     map: crate::lean::data::persistent_hash_map::PersistentHashMap<

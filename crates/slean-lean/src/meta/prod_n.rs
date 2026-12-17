@@ -535,6 +535,12 @@ pub mod exports {
 
     /// `PProdN.unpack.go e remaining acc` (PProdN.lean:110): while `remaining` is not 0 and `e` is
     /// `PProd a b`, `a` pushed and `b` continued; a last non-`PProd` `e` is pushed too.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.PProdN.0.Lean.Meta.PProdN.unpack.go",
+        boxed,
+        red_arg(x0, x1, x2, void),
+        red_arg_boxed
+    )]
     pub fn unpack_go(
         _m: &mut crate::meta::basic::MetaM<'_>,
         e: Expr,
@@ -570,6 +576,7 @@ pub mod exports {
     }
 
     /// `PProdN.genMk mk xs` (`[Inhabited α]` unused but by the assertion's default).
+    #[lean_obj::lean_export("Lean.Meta.PProdN.genMk", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn gen_mk(
         m: &mut MetaM<'_>,
         _inst: &lean_types::init::prelude::Inhabited<lean_obj::Obj>,
@@ -588,13 +595,16 @@ pub mod exports {
         x.to_u64().unwrap_or(u64::MAX) as usize
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkProdN", boxed)]
     pub fn mk_prod_n(m: &mut MetaM<'_>, ts: LArray<Expr>, u: Level) -> R<Expr> {
         super::mk_prod_n(m, &v(&ts), &u)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkProdMkN", boxed)]
     pub fn mk_prod_mk_n(m: &mut MetaM<'_>, es: LArray<Expr>, u: Level) -> R<Prod<Expr, Expr>> {
         let (a, b) = super::mk_prod_mk_n(m, &v(&es), &u)?;
         Ok(Prod::new(a, b))
     }
+    #[lean_obj::lean_export("Lean.Meta.getProdFields", boxed)]
     pub fn get_prod_fields(
         m: &mut MetaM<'_>,
         tuple: Expr,
@@ -603,53 +613,69 @@ pub mod exports {
         let (a, b, c, d) = super::get_prod_fields(m, &tuple, &tuple_ty)?;
         Ok(Prod::new(a, Prod::new(b, Prod::new(c, d))))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPProd", boxed)]
     pub fn mk_pprod(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
         super::mk_pprod(m, &e1, &e2)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPProdMk", boxed)]
     pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
         super::mk_pprod_mk(m, &e1, &e2)
     }
     /// `t` is borrowed in v4.37's compiled signature (as in `mkPProdSnd`) and owned before.
+    #[lean_obj::lean_export("Lean.Meta.mkPProdFst", types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn mk_pprod_fst(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
         super::mk_pprod_fst(t.borrow(), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPProdFstM", boxed)]
     pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_fst_m(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPProdSnd", types(x0 = "lean_types::lean::expr::Expr"))]
     pub fn mk_pprod_snd(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
         super::mk_pprod_snd(t.borrow(), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkPProdSndM", boxed)]
     pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_snd_m(m, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.pack", boxed)]
     pub fn pack(m: &mut MetaM<'_>, lvl: Level, xs: LArray<Expr>) -> R<Expr> {
         super::pack(m, &lvl, &v(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.unpack", boxed, red_arg(x0, x1, void), red_arg_boxed)]
     pub fn unpack(m: &mut MetaM<'_>, e: Expr, k: Nat) -> R<LArray<Expr>> {
         let _ = m;
         Ok(LArray::from_vec(super::unpack(&e, n(&k))))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.mk", boxed)]
     pub fn mk(m: &mut MetaM<'_>, lvl: Level, xs: LArray<Expr>) -> R<Expr> {
         super::mk(m, &lvl, &v(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.proj", boxed)]
     pub fn proj(k: &Nat, i: &Nat, t: Expr, e: Expr) -> Expr {
         super::proj(n(k), n(i), &t, &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.projs")]
     pub fn projs(k: Nat, t: Expr, e: Expr) -> LArray<Expr> {
         LArray::from_vec(super::projs(n(&k), &t, &e))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.projM", boxed)]
     pub fn proj_m(m: &mut MetaM<'_>, k: &Nat, i: &Nat, e: Expr) -> R<Expr> {
         super::proj_m(m, n(k), n(i), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.packLambdas", boxed)]
     pub fn pack_lambdas(m: &mut MetaM<'_>, ty: Expr, es: LArray<Expr>) -> R<Expr> {
         super::pack_lambdas(m, &ty, &v(&es))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.mkLambdas", boxed)]
     pub fn mk_lambdas(m: &mut MetaM<'_>, ty: Expr, es: LArray<Expr>) -> R<Expr> {
         super::mk_lambdas(m, &ty, &v(&es))
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.stripProjs", boxed)]
     pub fn strip_projs(e: &Expr) -> Expr {
         super::strip_projs(e)
     }
+    #[lean_obj::lean_export("Lean.Meta.PProdN.reduceProjs", boxed)]
     pub fn reduce_projs(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::reduce_projs(m, &e)
     }

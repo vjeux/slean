@@ -54,6 +54,7 @@ macro_rules! bool_getters {
 }
 
 /// `getPPMaxSteps`.
+#[lean_obj::lean_export("Lean.getPPMaxSteps", boxed)]
 pub fn get_pp_max_steps(opts: &Options) -> Nat {
     n(
         crate::lean_globals::lean::pretty_printer::delaborator::options::MAX_STEPS.get(),
@@ -61,6 +62,7 @@ pub fn get_pp_max_steps(opts: &Options) -> Nat {
     )
 }
 /// `getPPProofsThreshold`.
+#[lean_obj::lean_export("Lean.getPPProofsThreshold", boxed)]
 pub fn get_pp_proofs_threshold(opts: &Options) -> Nat {
     n(
         crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS_THRESHOLD.get(),
@@ -68,6 +70,7 @@ pub fn get_pp_proofs_threshold(opts: &Options) -> Nat {
     )
 }
 /// `getPPDeepTermsThreshold`.
+#[lean_obj::lean_export("Lean.getPPDeepTermsThreshold", boxed)]
 pub fn get_pp_deep_terms_threshold(opts: &Options) -> Nat {
     n(
         crate::lean_globals::lean::pretty_printer::delaborator::options::DEEP_TERMS_THRESHOLD.get(),
@@ -77,97 +80,97 @@ pub fn get_pp_deep_terms_threshold(opts: &Options) -> Nat {
 
 bool_getters! {
     /// `getPPAll`.
-    get_pp_all(x) = PP_ALL, false;
+    #[lean_obj::lean_export("Lean.getPPAll", boxed)] get_pp_all(x) = PP_ALL, false;
     /// `getPPFunBinderTypes`.
-    get_pp_fun_binder_types(x) = FUN_BINDER_TYPES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPFunBinderTypes", boxed)] get_pp_fun_binder_types(x) = FUN_BINDER_TYPES, get_pp_all(x);
     /// `getPPPiBinderTypes`.
-    get_pp_pi_binder_types(x) = PI_BINDER_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PI_BINDER_TYPES.get());
+    #[lean_obj::lean_export("Lean.getPPPiBinderTypes", boxed)] get_pp_pi_binder_types(x) = PI_BINDER_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PI_BINDER_TYPES.get());
     /// `getPPPiBinderNames`.
-    get_pp_pi_binder_names(x) = PI_BINDER_NAMES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPPiBinderNames", boxed)] get_pp_pi_binder_names(x) = PI_BINDER_NAMES, get_pp_all(x);
     /// `getPPPiBinderNamesHygienic`.
-    get_pp_pi_binder_names_hygienic(x) = HYGIENIC, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::HYGIENIC.get());
+    #[lean_obj::lean_export("Lean.getPPPiBinderNamesHygienic", boxed)] get_pp_pi_binder_names_hygienic(x) = HYGIENIC, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::HYGIENIC.get());
     /// `getPPLetVarTypes`.
-    get_pp_let_var_types(x) = LET_VAR_TYPES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPLetVarTypes", boxed)] get_pp_let_var_types(x) = LET_VAR_TYPES, get_pp_all(x);
     /// `getPPNumericTypes`.
-    get_pp_numeric_types(x) = NUMERIC_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::NUMERIC_TYPES.get());
+    #[lean_obj::lean_export("Lean.getPPNumericTypes", boxed)] get_pp_numeric_types(x) = NUMERIC_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::NUMERIC_TYPES.get());
     /// `getPPNatLit`.
-    get_pp_nat_lit(x) = NAT_LIT, get_pp_numeric_types(x) && !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPNatLit", boxed)] get_pp_nat_lit(x) = NAT_LIT, get_pp_numeric_types(x) && !get_pp_all(x);
     /// `getPPCoercions`.
-    get_pp_coercions(x) = COERCIONS, !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPCoercions", boxed)] get_pp_coercions(x) = COERCIONS, !get_pp_all(x);
     /// `getPPCoercionsTypes`.
-    get_pp_coercions_types(x) = TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::TYPES.get());
+    #[lean_obj::lean_export("Lean.getPPCoercionsTypes", boxed)] get_pp_coercions_types(x) = TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::TYPES.get());
     /// `getPPExplicit`.
-    get_pp_explicit(x) = EXPLICIT, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPExplicit", boxed)] get_pp_explicit(x) = EXPLICIT, get_pp_all(x);
     /// `getPPForalls`.
-    get_pp_foralls(x) = FORALLS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FORALLS.get());
+    #[lean_obj::lean_export("Lean.getPPForalls", boxed)] get_pp_foralls(x) = FORALLS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FORALLS.get());
     /// `getPPNotation`.
-    get_pp_notation(x) = NOTATION, !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPNotation", boxed)] get_pp_notation(x) = NOTATION, !get_pp_all(x);
     /// `getPPParens`.
-    get_pp_parens(x) = PARENS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PARENS.get());
+    #[lean_obj::lean_export("Lean.getPPParens", boxed)] get_pp_parens(x) = PARENS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PARENS.get());
     /// `getPPUnicode`.
-    get_pp_unicode(x) = UNICODE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::UNICODE.get());
+    #[lean_obj::lean_export("Lean.getPPUnicode", boxed)] get_pp_unicode(x) = UNICODE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::UNICODE.get());
     /// `getPPUnicodeFun`.
-    get_pp_unicode_fun(x) = FUN, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FUN.get());
+    #[lean_obj::lean_export("Lean.getPPUnicodeFun", boxed)] get_pp_unicode_fun(x) = FUN, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FUN.get());
     /// `getPPMatch`.
-    get_pp_match(x) = R_MATCH, !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPMatch", boxed)] get_pp_match(x) = R_MATCH, !get_pp_all(x);
     /// `getPPSorrySource`.
-    get_pp_sorry_source(x) = SORRY_SOURCE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::SORRY_SOURCE.get());
+    #[lean_obj::lean_export("Lean.getPPSorrySource", boxed)] get_pp_sorry_source(x) = SORRY_SOURCE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::SORRY_SOURCE.get());
     /// `getPPFieldNotation`.
-    get_pp_field_notation(x) = FIELD_NOTATION, !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPFieldNotation", boxed)] get_pp_field_notation(x) = FIELD_NOTATION, !get_pp_all(x);
     /// `getPPFieldNotationGeneralized`.
-    get_pp_field_notation_generalized(x) = GENERALIZED, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::GENERALIZED.get());
+    #[lean_obj::lean_export("Lean.getPPFieldNotationGeneralized", boxed)] get_pp_field_notation_generalized(x) = GENERALIZED, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::GENERALIZED.get());
     /// `getPPStructureInstances`.
-    get_pp_structure_instances(x) = STRUCTURE_INSTANCES, !get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPStructureInstances", boxed)] get_pp_structure_instances(x) = STRUCTURE_INSTANCES, !get_pp_all(x);
     /// `getPPStructureInstancesFlatten`.
-    get_pp_structure_instances_flatten(x) = FLATTEN, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FLATTEN.get());
+    #[lean_obj::lean_export("Lean.getPPStructureInstancesFlatten", boxed)] get_pp_structure_instances_flatten(x) = FLATTEN, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FLATTEN.get());
     /// `getPPStructureInstancesDefaults`.
-    get_pp_structure_instances_defaults(x) = DEFAULTS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DEFAULTS.get());
+    #[lean_obj::lean_export("Lean.getPPStructureInstancesDefaults", boxed)] get_pp_structure_instances_defaults(x) = DEFAULTS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DEFAULTS.get());
     /// `getPPStructureInstanceType`.
-    get_pp_structure_instance_type(x) = STRUCTURE_INSTANCE_TYPES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPStructureInstanceType", boxed)] get_pp_structure_instance_type(x) = STRUCTURE_INSTANCE_TYPES, get_pp_all(x);
     /// `getPPTagAppFns`.
-    get_pp_tag_app_fns(x) = TAG_APP_FNS, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPTagAppFns", boxed)] get_pp_tag_app_fns(x) = TAG_APP_FNS, get_pp_all(x);
     /// `getPPUniverses`.
-    get_pp_universes(x) = UNIVERSES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPUniverses", boxed)] get_pp_universes(x) = UNIVERSES, get_pp_all(x);
     /// `getPPFullNames`.
-    get_pp_full_names(x) = FULL_NAMES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPFullNames", boxed)] get_pp_full_names(x) = FULL_NAMES, get_pp_all(x);
     /// `getPPPrivateNames`.
-    get_pp_private_names(x) = PRIVATE_NAMES, get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPPrivateNames", boxed)] get_pp_private_names(x) = PRIVATE_NAMES, get_pp_all(x);
     /// `getPPMData`.
-    get_pp_mdata(x) = MDATA, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MDATA.get());
+    #[lean_obj::lean_export("Lean.getPPMData", boxed)] get_pp_mdata(x) = MDATA, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MDATA.get());
     /// `getPPInstantiateMVars`.
-    get_pp_instantiate_mvars(x) = INSTANTIATE_M_VARS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANTIATE_M_VARS.get());
+    #[lean_obj::lean_export("Lean.getPPInstantiateMVars", boxed)] get_pp_instantiate_mvars(x) = INSTANTIATE_M_VARS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANTIATE_M_VARS.get());
     /// `getPPMVars`.
-    get_pp_mvars(x) = MVARS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS.get());
+    #[lean_obj::lean_export("Lean.getPPMVars", boxed)] get_pp_mvars(x) = MVARS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS.get());
     /// `getPPMVarsAnonymous`.
-    get_pp_mvars_anonymous(x) = MVARS_ANONYMOUS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS_ANONYMOUS.get()) && get_pp_mvars(x);
+    #[lean_obj::lean_export("Lean.getPPMVarsAnonymous", boxed)] get_pp_mvars_anonymous(x) = MVARS_ANONYMOUS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS_ANONYMOUS.get()) && get_pp_mvars(x);
     /// `getPPMVarsLevels`.
-    get_pp_mvars_levels(x) = LEVELS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::LEVELS.get()) && get_pp_mvars_anonymous(x);
+    #[lean_obj::lean_export("Lean.getPPMVarsLevels", boxed)] get_pp_mvars_levels(x) = LEVELS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::LEVELS.get()) && get_pp_mvars_anonymous(x);
     /// `getPPMVarsWithType`.
-    get_pp_mvars_with_type(x) = MVARS_WITH_TYPE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS_WITH_TYPE.get());
+    #[lean_obj::lean_export("Lean.getPPMVarsWithType", boxed)] get_pp_mvars_with_type(x) = MVARS_WITH_TYPE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MVARS_WITH_TYPE.get());
     /// `getPPMVarsDelayed`.
-    get_pp_mvars_delayed(x) = DELAYED, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DELAYED.get()) || get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPMVarsDelayed", boxed)] get_pp_mvars_delayed(x) = DELAYED, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DELAYED.get()) || get_pp_all(x);
     /// `getPPFVarsAnonymous`.
-    get_pp_fvars_anonymous(x) = FVARS_ANONYMOUS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FVARS_ANONYMOUS.get());
+    #[lean_obj::lean_export("Lean.getPPFVarsAnonymous", boxed)] get_pp_fvars_anonymous(x) = FVARS_ANONYMOUS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::FVARS_ANONYMOUS.get());
     /// `getPPBeta`.
-    get_pp_beta(x) = BETA, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::BETA.get());
+    #[lean_obj::lean_export("Lean.getPPBeta", boxed)] get_pp_beta(x) = BETA, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::BETA.get());
     /// `getPPSafeShadowing`.
-    get_pp_safe_shadowing(x) = SAFE_SHADOWING, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::SAFE_SHADOWING.get());
+    #[lean_obj::lean_export("Lean.getPPSafeShadowing", boxed)] get_pp_safe_shadowing(x) = SAFE_SHADOWING, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::SAFE_SHADOWING.get());
     /// `getPPProofs`.
-    get_pp_proofs(x) = PROOFS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS.get()) || get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPProofs", boxed)] get_pp_proofs(x) = PROOFS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS.get()) || get_pp_all(x);
     /// `getPPProofsWithType`.
-    get_pp_proofs_with_type(x) = PROOFS_WITH_TYPE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS_WITH_TYPE.get());
+    #[lean_obj::lean_export("Lean.getPPProofsWithType", boxed)] get_pp_proofs_with_type(x) = PROOFS_WITH_TYPE, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS_WITH_TYPE.get());
     /// `getPPMotivesPi`.
-    get_pp_motives_pi(x) = PI, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PI.get());
+    #[lean_obj::lean_export("Lean.getPPMotivesPi", boxed)] get_pp_motives_pi(x) = PI, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::PI.get());
     /// `getPPMotivesNonConst`.
-    get_pp_motives_non_const(x) = NON_CONST, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::NON_CONST.get());
+    #[lean_obj::lean_export("Lean.getPPMotivesNonConst", boxed)] get_pp_motives_non_const(x) = NON_CONST, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::NON_CONST.get());
     /// `getPPMotivesAll`.
-    get_pp_motives_all(x) = MOTIVES_ALL, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MOTIVES_ALL.get());
+    #[lean_obj::lean_export("Lean.getPPMotivesAll", boxed)] get_pp_motives_all(x) = MOTIVES_ALL, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::MOTIVES_ALL.get());
     /// `getPPInstances`.
-    get_pp_instances(x) = INSTANCES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANCES.get());
+    #[lean_obj::lean_export("Lean.getPPInstances", boxed)] get_pp_instances(x) = INSTANCES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANCES.get());
     /// `getPPInstanceTypes`.
-    get_pp_instance_types(x) = INSTANCE_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANCE_TYPES.get());
+    #[lean_obj::lean_export("Lean.getPPInstanceTypes", boxed)] get_pp_instance_types(x) = INSTANCE_TYPES, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::INSTANCE_TYPES.get());
     /// `getPPDeepTerms`.
-    get_pp_deep_terms(x) = DEEP_TERMS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DEEP_TERMS.get()) || get_pp_all(x);
+    #[lean_obj::lean_export("Lean.getPPDeepTerms", boxed)] get_pp_deep_terms(x) = DEEP_TERMS, dv(crate::lean_globals::lean::pretty_printer::delaborator::options::DEEP_TERMS.get()) || get_pp_all(x);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -183,29 +186,29 @@ macro_rules! analyze_getters {
 
 analyze_getters! {
     /// `getPPAnalyze`.
-    get_pp_analyze = PP_ANALYZE;
+    #[lean_obj::lean_export("Lean.getPPAnalyze", boxed)] get_pp_analyze = PP_ANALYZE;
     /// `getPPAnalyzeCheckInstances`.
-    get_pp_analyze_check_instances = CHECK_INSTANCES;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeCheckInstances", boxed)] get_pp_analyze_check_instances = CHECK_INSTANCES;
     /// `getPPAnalyzeTypeAscriptions`.
-    get_pp_analyze_type_ascriptions = TYPE_ASCRIPTIONS;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTypeAscriptions", boxed)] get_pp_analyze_type_ascriptions = TYPE_ASCRIPTIONS;
     /// `getPPAnalyzeTrustSubst`.
-    get_pp_analyze_trust_subst = TRUST_SUBST;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustSubst", boxed)] get_pp_analyze_trust_subst = TRUST_SUBST;
     /// `getPPAnalyzeTrustOfNat`.
-    get_pp_analyze_trust_of_nat = TRUST_OF_NAT;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustOfNat", boxed)] get_pp_analyze_trust_of_nat = TRUST_OF_NAT;
     /// `getPPAnalyzeTrustOfScientific`.
-    get_pp_analyze_trust_of_scientific = TRUST_OF_SCIENTIFIC;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustOfScientific", boxed)] get_pp_analyze_trust_of_scientific = TRUST_OF_SCIENTIFIC;
     /// `getPPAnalyzeTrustId`.
-    get_pp_analyze_trust_id = TRUST_ID;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustId", boxed)] get_pp_analyze_trust_id = TRUST_ID;
     /// `getPPAnalyzeTrustSubtypeMk`.
-    get_pp_analyze_trust_subtype_mk = TRUST_SUBTYPE_MK;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustSubtypeMk", boxed)] get_pp_analyze_trust_subtype_mk = TRUST_SUBTYPE_MK;
     /// `getPPAnalyzeTrustKnownFOType2TypeHOFuns`.
-    get_pp_analyze_trust_known_fo_type2_type_ho_funs = TRUST_KNOWN_FO_TYPE2_TYPE_HO_FUNS;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeTrustKnownFOType2TypeHOFuns", boxed)] get_pp_analyze_trust_known_fo_type2_type_ho_funs = TRUST_KNOWN_FO_TYPE2_TYPE_HO_FUNS;
     /// `getPPAnalyzeOmitMax`.
-    get_pp_analyze_omit_max = OMIT_MAX;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeOmitMax", boxed)] get_pp_analyze_omit_max = OMIT_MAX;
     /// `getPPAnalyzeKnowsType`.
-    get_pp_analyze_knows_type = KNOWS_TYPE;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeKnowsType", boxed)] get_pp_analyze_knows_type = KNOWS_TYPE;
     /// `getPPAnalyzeExplicitHoles`.
-    get_pp_analyze_explicit_holes = EXPLICIT_HOLES;
+    #[lean_obj::lean_export("Lean.getPPAnalyzeExplicitHoles", boxed)] get_pp_analyze_explicit_holes = EXPLICIT_HOLES;
 }
 
 fn analysis(x: &Options, last: &str) -> bool {
@@ -219,30 +222,37 @@ fn analysis(x: &Options, last: &str) -> bool {
 }
 
 /// `getPPAnalysisSkip`.
+#[lean_obj::lean_export("Lean.getPPAnalysisSkip", boxed)]
 pub fn get_pp_analysis_skip(x: &Options) -> bool {
     analysis(x, "skip")
 }
 /// `getPPAnalysisHole`.
+#[lean_obj::lean_export("Lean.getPPAnalysisHole", boxed)]
 pub fn get_pp_analysis_hole(x: &Options) -> bool {
     analysis(x, "hole")
 }
 /// `getPPAnalysisNamedArg`.
+#[lean_obj::lean_export("Lean.getPPAnalysisNamedArg", boxed)]
 pub fn get_pp_analysis_named_arg(x: &Options) -> bool {
     analysis(x, "namedArg")
 }
 /// `getPPAnalysisLetVarType`.
+#[lean_obj::lean_export("Lean.getPPAnalysisLetVarType", boxed)]
 pub fn get_pp_analysis_let_var_type(x: &Options) -> bool {
     analysis(x, "letVarType")
 }
 /// `getPPAnalysisNeedsType`.
+#[lean_obj::lean_export("Lean.getPPAnalysisNeedsType", boxed)]
 pub fn get_pp_analysis_needs_type(x: &Options) -> bool {
     analysis(x, "needsType")
 }
 /// `getPPAnalysisBlockImplicit`.
+#[lean_obj::lean_export("Lean.getPPAnalysisBlockImplicit", boxed)]
 pub fn get_pp_analysis_block_implicit(x: &Options) -> bool {
     analysis(x, "blockImplicit")
 }
 /// `getPPAnalysisNoDot`.
+#[lean_obj::lean_export("Lean.getPPAnalysisNoDot", boxed)]
 pub fn get_pp_analysis_no_dot(x: &Options) -> bool {
     analysis(x, "noDot")
 }
@@ -267,45 +277,50 @@ macro_rules! analyze_options {
 
 analyze_options! {
     /// `register_builtin_option pp.analyze : Bool`.
-    init_fn_pp_analyze = [], false,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4187059859._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze = [], false,
         "(pretty printer analyzer) try to determine annotations sufficient to ensure round-tripping";
     /// `register_builtin_option pp.analyze.checkInstances : Bool`.
-    init_fn_pp_analyze_check_instances = ["checkInstances"], false,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.412378933._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_check_instances = ["checkInstances"], false,
         "(pretty printer analyzer) confirm that instances can be re-synthesized";
     /// `register_builtin_option pp.analyze.typeAscriptions : Bool`.
-    init_fn_pp_analyze_type_ascriptions = ["typeAscriptions"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1112195661._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_type_ascriptions = ["typeAscriptions"], true,
         "(pretty printer analyzer) add type ascriptions when deemed necessary";
     /// `register_builtin_option pp.analyze.trustSubst : Bool`.
-    init_fn_pp_analyze_trust_subst = ["trustSubst"], false,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.857132795._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_subst = ["trustSubst"], false,
         "(pretty printer analyzer) always 'pretend' applications that can delab to ▸ are 'regular'";
     /// `register_builtin_option pp.analyze.trustOfNat : Bool`.
-    init_fn_pp_analyze_trust_of_nat = ["trustOfNat"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.563016277._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_of_nat = ["trustOfNat"], true,
         "(pretty printer analyzer) always 'pretend' `OfNat.ofNat` applications can elab bottom-up";
     /// `register_builtin_option pp.analyze.trustOfScientific : Bool`.
-    init_fn_pp_analyze_trust_of_scientific = ["trustOfScientific"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.671733626._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_of_scientific = ["trustOfScientific"], true,
         "(pretty printer analyzer) always 'pretend' `OfScientific.ofScientific` applications can elab bottom-up";
     /// `register_builtin_option pp.analyze.trustSubtypeMk : Bool`.
-    init_fn_pp_analyze_trust_subtype_mk = ["trustSubtypeMk"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2484951916._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_subtype_mk = ["trustSubtypeMk"], true,
         "(pretty printer analyzer) assume the implicit arguments of Subtype.mk can be inferred";
     /// `register_builtin_option pp.analyze.trustId : Bool`.
-    init_fn_pp_analyze_trust_id = ["trustId"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.2449300229._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_id = ["trustId"], true,
         "(pretty printer analyzer) always assume an implicit `fun x => x` can be inferred";
     /// `register_builtin_option pp.analyze.trustKnownFOType2TypeHOFuns : Bool`.
-    init_fn_pp_analyze_trust_known_fo_type2_type_ho_funs = ["trustKnownFOType2TypeHOFuns"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3262915106._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_trust_known_fo_type2_type_ho_funs = ["trustKnownFOType2TypeHOFuns"], true,
         "(pretty printer analyzer) omit higher-order functions whose values seem to be knownType2Type";
     /// `register_builtin_option pp.analyze.omitMax : Bool`.
-    init_fn_pp_analyze_omit_max = ["omitMax"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1201310447._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_omit_max = ["omitMax"], true,
         "(pretty printer analyzer) omit universe `max` annotations (these constraints can actually hurt)";
     /// `register_builtin_option pp.analyze.knowsType : Bool`.
-    init_fn_pp_analyze_knows_type = ["knowsType"], true,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4125211731._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_knows_type = ["knowsType"], true,
         "(pretty printer analyzer) assume the type of the original expression is known";
     /// `register_builtin_option pp.analyze.explicitHoles : Bool`.
-    init_fn_pp_analyze_explicit_holes = ["explicitHoles"], false,
+    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3687531986._hygCtx._hyg.4", io, boxed)] init_fn_pp_analyze_explicit_holes = ["explicitHoles"], false,
         "(pretty printer analyzer) use `_` for explicit arguments that can be inferred";
 }
 
 /// `builtin_initialize analyzeFailureId : InternalExceptionId ← registerInternalExceptionId
 /// `analyzeFailure`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.198108741._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_analyze_failure_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
@@ -320,6 +335,11 @@ pub fn init_fn_analyze_failure_id() -> Result<
 /// registerTraceClass `pp.analyze.error (inherited := true)`
 /// (src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean): its `initFn`, each class registered
 /// under the initFn's own name (`decl_name%`).
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1007913277._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_pp_analyze_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "PrettyPrinter", "Delaborator", "TopDownAnalyze"],
@@ -351,10 +371,10 @@ pub mod lean_consts {
         pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM___lam__0___boxed" / 7;
         pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM___lam__0___boxed" / 10;
     }
-    lean_obj::lean_const! { pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM" = {
         obj(p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM")] pub c_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM" = {
         obj(p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem_lam_0_boxed_0())
     } }
 }

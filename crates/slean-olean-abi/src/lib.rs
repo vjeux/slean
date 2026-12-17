@@ -18,7 +18,6 @@
 pub mod archive;
 pub mod externs;
 pub mod import;
-pub mod lean;
 pub mod libs;
 pub mod live;
 pub mod reader;

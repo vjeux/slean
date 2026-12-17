@@ -180,9 +180,11 @@ pub fn elim_mvar_deps(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.liftMkBindingM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn lift_mk_binding_m_obj(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
         super::lift_mk_binding_m(m, x)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkForallFVars", boxed, repr(x5 = u8))]
     pub fn mk_forall_fvars(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,
@@ -203,6 +205,7 @@ pub mod exports {
         )
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.mkLambdaFVars", boxed, repr(x6 = u8))]
     pub fn mk_lambda_fvars(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,
@@ -225,6 +228,7 @@ pub mod exports {
         )
     }
     /// `mkLetFVars xs e usedLetOnly generalizeNondepLet binderInfoForMVars`.
+    #[lean_obj::lean_export("Lean.Meta.mkLetFVars", boxed, repr(x4 = u8))]
     pub fn mk_let_fvars(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,
@@ -244,6 +248,7 @@ pub mod exports {
             bi,
         )
     }
+    #[lean_obj::lean_export("Lean.Expr.abstractRangeM", boxed)]
     pub fn abstract_range_m(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -252,9 +257,11 @@ pub mod exports {
     ) -> MetaResult<Expr> {
         super::abstract_range_m(m, e, n, xs)
     }
+    #[lean_obj::lean_export("Lean.Expr.abstractM", boxed)]
     pub fn abstract_m(m: &mut MetaM<'_>, e: Expr, xs: &LArray<Expr>) -> MetaResult<Expr> {
         super::abstract_range_m(m, e, &Nat::small(xs.len()), xs)
     }
+    #[lean_obj::lean_export("Lean.Meta.collectForwardDeps", boxed)]
     pub fn collect_forward_deps(
         m: &mut MetaM<'_>,
         to_revert: LArray<Expr>,
@@ -263,6 +270,7 @@ pub mod exports {
     ) -> MetaResult<LArray<Expr>> {
         super::collect_forward_deps(m, to_revert, preserve_order, generalize_nondep_let)
     }
+    #[lean_obj::lean_export("Lean.Meta.elimMVarDeps", boxed)]
     pub fn elim_mvar_deps(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,

@@ -8,34 +8,12 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationLocation.repr`.
-    pap fn lean_inst_repr_declaration_location_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationLocation_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationLocation`: the closure over its one method.
-pub fn lean_inst_repr_declaration_location() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationLocation> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationLocation> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationLocation>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_location_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationRange.repr`.
-    pap fn lean_inst_repr_declaration_range_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationRange_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationRange`: the closure over its one method.
-pub fn lean_inst_repr_declaration_range() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationRange>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_range_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprDeclarationRanges.repr`.
-    pap fn lean_inst_repr_declaration_ranges_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationRanges_repr___boxed" / 2;
-}
-/// `Lean.instReprDeclarationRanges`: the closure over its one method.
-pub fn lean_inst_repr_declaration_ranges() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRanges> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRanges> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationRanges>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_declaration_ranges_closure()))
-}
 /// `Lean.instDecidableEqDeclarationLocation`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instDecidableEqDeclarationLocation",
+    boxed,
+    types(x0 = "&lean_types::lean::data::declaration_range::DeclarationLocation", x1 = "&lean_types::lean::data::declaration_range::DeclarationLocation")
+)]
 pub fn lean_inst_decidable_eq_declaration_location<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -44,6 +22,11 @@ pub fn lean_inst_decidable_eq_declaration_location<A1: lean_obj::Value, A2: lean
     (x_3) != 0
 }
 /// `Lean.instDecidableEqDeclarationRange`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.instDecidableEqDeclarationRange",
+    boxed,
+    types(x0 = "&lean_types::lean::data::declaration_range::DeclarationRange", x1 = "&lean_types::lean::data::declaration_range::DeclarationRange")
+)]
 pub fn lean_inst_decidable_eq_declaration_range<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
@@ -51,6 +34,7 @@ pub fn lean_inst_decidable_eq_declaration_range<A1: lean_obj::Value, A2: lean_ob
     (x_3) != 0
 }
 /// `Lean.instReprDeclarationRange.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instReprDeclarationRange.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lean_inst_repr_declaration_range_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();

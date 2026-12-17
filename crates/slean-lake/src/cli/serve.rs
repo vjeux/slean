@@ -44,6 +44,7 @@ lean_obj::import! {
 const INVALID_CONFIG_ENV_VAR: &str = "LAKE_INVALID_CONFIG";
 
 /// `Lake.invalidConfigEnvVar`: set when `lake serve` falls back to plain `lean --server`.
+#[lean_obj::lean_export("Lake.invalidConfigEnvVar")]
 pub fn invalid_config_env_var() -> LString {
     LString::new(INVALID_CONFIG_ENV_VAR)
 }
@@ -53,6 +54,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 }
 
 /// `Lake.serve config args`: the server's exit code.
+#[lean_obj::lean_export("Lake.serve", io, boxed)]
 pub fn serve(config: Obj, args: &LArray<LString>) -> Result<u32, IoError> {
     let cfg = lean_obj::Shared::new(config.clone());
     let action = Closure::from_fn(2, move |a| {
@@ -132,6 +134,7 @@ fn setup_file_panic(decl: &str, line: u64, msg: &str) -> lean_obj::Obj {
 }
 
 /// `setupFile.print! msg`: `IO.println msg`, `0`; a failure panics and gives `1`.
+#[lean_obj::lean_export("_private.Lake.CLI.Serve.0.Lake.setupFile.print!", world, boxed)]
 pub fn setup_file_print(msg: LString) -> u32 {
     let s = format!("{}\n", msg.as_str());
     match put_str(
@@ -156,6 +159,7 @@ pub fn setup_file_print(msg: LString) -> u32 {
 }
 
 /// `setupFile.eprint! msg`: `IO.eprint msg`, a failure caught by a panic.
+#[lean_obj::lean_export("_private.Lake.CLI.Serve.0.Lake.setupFile.eprint!", world, boxed)]
 pub fn setup_file_eprint(msg: LString) {
     if let Err(e) = put_str(
         lean_types::externs::init::system::io::get_stderr(),
@@ -214,6 +218,7 @@ fn setup_server_module_action(file: Obj, path: Obj, header: Obj) -> Closure {
 /// the file is it); exit code 2 (`noConfigFileCode`) without a configuration file, 1 when the
 /// workspace's configuration failed earlier (`LAKE_INVALID_CONFIG`), does not load, or the
 /// dependencies do not build.
+#[lean_obj::lean_export("Lake.setupFile", world, boxed)]
 pub fn setup_file_entry(
     load_config: Obj,
     lean_file: lean_types::init::system::file_path::FilePath,
@@ -307,6 +312,7 @@ pub fn setup_file_entry(
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.noConfigFileCode`
+    #[lean_obj::lean_export("Lake.noConfigFileCode")]
     pub fn c_l_lake_noconfigfilecode() -> u32 {
         2u32
     }

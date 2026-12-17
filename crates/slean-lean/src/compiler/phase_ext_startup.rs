@@ -29,29 +29,54 @@ fn ordered_decl_set_ext() -> Result<Obj, IoError> {
 
 /// `private builtin_initialize baseTransparentDeclsExt : EnvExtension (List Name × NameSet) ←
 /// mkOrderedDeclSetExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_base_transparent_decls_ext() -> Result<Obj, IoError> {
     ordered_decl_set_ext()
 }
 
 /// `private builtin_initialize monoTransparentDeclsExt : EnvExtension (List Name × NameSet) ←
 /// mkOrderedDeclSetExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1977385844._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_mono_transparent_decls_ext() -> Result<Obj, IoError> {
     ordered_decl_set_ext()
 }
 
 /// `private builtin_initialize impureTransparentDeclsExt : EnvExtension (List Name × NameSet) ←
 /// mkOrderedDeclSetExt`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.975450157._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_impure_transparent_decls_ext() -> Result<Obj, IoError> {
     ordered_decl_set_ext()
 }
 
 /// `builtin_initialize declOrderExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.2540780834._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_decl_order_ext() -> Result<Obj, IoError> {
     ordered_decl_set_ext()
 }
 
 /// `builtin_initialize baseExt : DeclExt .pure ← mkDeclExt .base`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1453085006._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_base_ext() -> Result<Obj, IoError> {
     mk_decl_ext(
         Phase::Base,
@@ -60,6 +85,11 @@ pub fn init_fn_base_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize monoExt : DeclExt .pure ← mkDeclExt .mono`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3223139564._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_mono_ext() -> Result<Obj, IoError> {
     mk_decl_ext(
         Phase::Mono,
@@ -68,6 +98,11 @@ pub fn init_fn_mono_ext() -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize impureSigExt : SigExt .impure ← mkSigDeclExt .impure`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.346366741._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_impure_sig_ext() -> Result<Obj, IoError> {
     mk_sig_decl_ext(
         Phase::Impure,
@@ -105,6 +140,11 @@ fn pure_initial(s: Obj) -> lean_obj::closure::Closure {
 /// `builtin_initialize impureExt : EnvExtension (DeclExtState .impure) ← registerEnvExtension
 /// (mkInitial := pure {}) (asyncMode := .sync) (replay? := some (replayFn .impure))`: its `initFn`
 /// (`name := decl_name%`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.882283628._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_obj::Value as _;
@@ -130,12 +170,14 @@ pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
 /// `mkDeclExt phase name` (PhaseExt.lean): `registerPersistentEnvExtension` of a phase's
 /// declarations (`DeclExt`), ported so that `baseExt`'s and `monoExt`'s `initFn`s run without the
 /// compiled module (the all-Rust binary has no original to forward to).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.mkDeclExt", io, boxed, repr(x0 = u8))]
 pub fn mk_decl_ext(phase: Phase, name: Name) -> Result<Obj, IoError> {
     mk_ext(phase, name, true)
 }
 
 /// `mkSigDeclExt phase name` (PhaseExt.lean): `mkDeclExt`'s extension of a phase's signatures
 /// (`SigExt`, `impureSigExt`), every public one exported as it is.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.mkSigDeclExt", io, boxed, repr(x0 = u8))]
 pub fn mk_sig_decl_ext(phase: Phase, name: Name) -> Result<Obj, IoError> {
     mk_ext(phase, name, false)
 }
@@ -163,6 +205,7 @@ fn entries(state: &Obj) -> Vec<Obj> {
 
 /// `sortedEntries s lt` (PhaseExt.lean, private): the state's values, `Array.qsort`ed by `lt`
 /// (Lean's quicksort, so that entries `lt` does not order end where Lean's puts them).
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.sortedEntries", erased = [1], boxed, red_arg(x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
 pub fn sorted_entries(_pu: Purity, state: &Obj, lt: Obj) -> LArray<Obj> {
     let lt = <Closure as lean_obj::Value>::cast_ref(&lt);
     let mut all = entries(state);
@@ -184,6 +227,7 @@ fn sorted_by_name(state: &Obj, decl: bool) -> Vec<Obj> {
 
 /// `statsFn s := format "number of local entries: " ++ format numEntries` (PhaseExt.lean,
 /// private).
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.statsFn", erased = [1], boxed, red_arg(x2 borrowed), red_arg_boxed, repr(x0 = u8))]
 pub fn stats_fn(_pu: Purity, state: &Obj) -> Format {
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_types::init::data::format::basic::FormatApi as _;
@@ -197,6 +241,7 @@ pub fn stats_fn(_pu: Purity, state: &Obj) -> Format {
 /// `replayFn phase oldState newState _ otherState := PersistentHashMap.foldlNewEntries (·.insert
 /// · ·) newState oldState otherState` (PhaseExt.lean, private): the entries `newState` added
 /// since `oldState`, inserted into `otherState` in `foldl`'s order.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn", erased = [0], boxed, red_arg(x2 borrowed, x3 borrowed, x5), red_arg_boxed, repr(x1 = u8))]
 pub fn replay_fn(
     _phase: Phase,
     old: &Obj,

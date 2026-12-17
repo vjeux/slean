@@ -18,11 +18,17 @@ fn app(f: &Obj, mut args: Vec<Obj>) -> Obj {
 }
 
 /// `instMonadFVarSubstMPureFalse`'s `getSubst` (`_lam_0`): the first slot's field 1.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._lam_0",
+    world,
+    boxed
+)]
 pub fn cse_get_subst(s0: &Obj, _s1: &Obj, _s2: &Obj, _s3: &Obj, _s4: &Obj, _s5: &Obj) -> Obj {
     ok(s0.ctor().expect("a constructor object").field(1).clone())
 }
 
 /// `instMonadSimpM`'s `pure a` (`_lam_0`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_0", erased = [0], world, boxed)]
 pub fn simp_m_pure(
     a: Obj,
     _s0: &Obj,
@@ -38,6 +44,7 @@ pub fn simp_m_pure(
 
 /// `instMonadSimpM`'s `x >>= f` (`_lam_1`): `x` run on the slots, then `f` on its value; an
 /// error passed on.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_1", erased = [0, 1], world, boxed)]
 pub fn simp_m_bind(
     x: Obj,
     f: Obj,

@@ -52,6 +52,7 @@ fn is_nat_const(e: &Expr) -> bool {
 }
 
 /// `simpNatRel e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpNatRel", boxed, red_arg(x0, x4 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     // A `match_expr` `do` element: on `instantiateMVarsIfMVarApp e`.
     let em = crate::meta::offset::instantiate_mvars_if_mvar_app(sym(d).inner_mut(), &e);
@@ -229,6 +230,11 @@ pub mod lams {
     use super::*;
 
     /// `simpArith._lam_0 d p`: `d p`'s proof, if it solved `p`.
+    #[lean_obj::lean_export(
+        "Lean.Meta.Sym.Simp.simpArith._lam_0",
+        via = "Lean.Meta.Sym.Simp.SimpM",
+        boxed
+    )]
     pub fn simp_arith_discharge(
         m: &mut SimpM<'_>,
         disch: lean_obj::Obj,
@@ -245,6 +251,7 @@ pub mod lams {
 }
 
 /// `simpArith d lhsOnly distrib e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpArith", boxed)]
 pub fn entry_simp_arith(
     d: &mut SimpM<'_>,
     disch: lean_obj::Obj,
@@ -256,17 +263,26 @@ pub fn entry_simp_arith(
 }
 
 /// `isRelation e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation",
+    boxed
+)]
 pub fn entry_is_relation(e: Expr) -> bool {
     is_relation(&e)
 }
 
 /// `cacheNormal e cd` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal", boxed, red_arg(x0, x1, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_cache_normal(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<()> {
     cache_normal(d, &e, cd);
     Ok(())
 }
 
 /// `postRelation e e' h? cd` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.postRelation",
+    boxed
+)]
 pub fn entry_post_relation(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -278,6 +294,7 @@ pub fn entry_post_relation(
 }
 
 /// `isNatAddSucc? e` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?")]
 pub fn entry_is_nat_add_succ_q(e: Expr) -> lean_types::Option<lean_types::Prod<Expr, Nat>> {
     match is_nat_add_succ_q(&e) {
         Some((a, k)) => lean_types::Option::some(lean_types::Prod::new(a, k)),
@@ -286,6 +303,10 @@ pub fn entry_is_nat_add_succ_q(e: Expr) -> lean_types::Option<lean_types::Prod<E
 }
 
 /// `isNatZero e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero",
+    boxed
+)]
 pub fn entry_is_nat_zero(e: Expr) -> bool {
     is_nat_zero(&e)
 }

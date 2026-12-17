@@ -43,6 +43,7 @@ fn q_simp(m: &MacroM) -> Syntax {
     range = "76:0-78:45",
     selection = "76:4-76:19"
 )]
+#[lean_obj::lean_export("Lean.Elab.CheckTactic.expandCheckSimp", boxed)]
 pub fn expand_check_simp(
     stx: Syntax,
     ctx: &Context,
@@ -80,6 +81,7 @@ pub fn expand_check_simp(
     range = "81:0-83:45",
     selection = "81:4-81:26"
 )]
+#[lean_obj::lean_export("Lean.Elab.CheckTactic.expandCheckSimpFailure", boxed)]
 pub fn expand_check_simp_failure(
     stx: Syntax,
     ctx: &Context,
@@ -239,6 +241,7 @@ fn run_check_tactic(
     range = "24:0-45:95",
     selection = "24:4-24:19"
 )]
+#[lean_obj::lean_export("Lean.Elab.CheckTactic.elabCheckTactic", boxed)]
 pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> TermResult<()> {
     if !is_of_kind(&stx, CHECK_TACTIC.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -348,6 +351,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
     range = "48:0-73:30",
     selection = "48:4-48:26"
 )]
+#[lean_obj::lean_export("Lean.Elab.CheckTactic.elabCheckTacticFailure", boxed)]
 pub fn elab_check_tactic_failure(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

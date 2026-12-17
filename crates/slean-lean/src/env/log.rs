@@ -22,6 +22,7 @@ fn field(mlog: &MonadLog<Obj>, i: usize) -> Obj {
 }
 
 /// `getRefPos : m String.Pos.Raw`: `(← getRef).getPos?.getD 0`.
+#[lean_obj::lean_export("Lean.getRefPos", erased = [0], red_arg(x1, x2))]
 pub fn get_ref_pos(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
     let d = Dict::new(&monad);
     d.bind_with(field(&mlog, 1), vec![d.inst()], |c, r| {
@@ -35,6 +36,7 @@ pub fn get_ref_pos(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
 }
 
 /// `getRefPosition : m Position`: `(← getFileMap).toPosition (← getRefPos)`.
+#[lean_obj::lean_export("Lean.getRefPosition", erased = [0], red_arg(x1, x2))]
 pub fn get_ref_position(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
     let d = Dict::new(&monad);
     let caps = vec![d.inst(), mlog.clone().into_obj()];
@@ -53,6 +55,7 @@ pub fn get_ref_position(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
 }
 
 /// `logInfoAt ref msgData`: `logAt ref msgData .information`.
+#[lean_obj::lean_export("Lean.logInfoAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_info_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -75,6 +78,7 @@ pub fn log_info_at(
 }
 
 /// `logUnknownDecl declName`: `logError m!"unknown declaration '{declName}'"`.
+#[lean_obj::lean_export("Lean.logUnknownDecl", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_unknown_decl(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -95,6 +99,7 @@ pub fn log_unknown_decl(
 }
 
 /// `logWarning msgData`: `log msgData .warning`.
+#[lean_obj::lean_export("Lean.logWarning", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_warning(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -115,6 +120,7 @@ pub fn log_warning(
 }
 
 /// `logError msgData`: `log msgData .error`.
+#[lean_obj::lean_export("Lean.logError", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_error(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -134,6 +140,7 @@ pub fn log_error(
 }
 
 /// `logInfo msgData`: `log msgData .information`.
+#[lean_obj::lean_export("Lean.logInfo", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_info(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -153,6 +160,7 @@ pub fn log_info(
 }
 
 /// `logWarningAt ref msgData`: `logAt ref msgData .warning`.
+#[lean_obj::lean_export("Lean.logWarningAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_warning_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -174,6 +182,7 @@ pub fn log_warning_at(
 }
 
 /// `logErrorAt ref msgData`: `logAt ref msgData .error`.
+#[lean_obj::lean_export("Lean.logErrorAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_error_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -195,6 +204,7 @@ pub fn log_error_at(
 }
 
 /// `logNamedErrorAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .error`.
+#[lean_obj::lean_export("Lean.logNamedErrorAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
 pub fn log_named_error_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -218,6 +228,7 @@ pub fn log_named_error_at(
 }
 
 /// `logNamedWarningAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .warning`.
+#[lean_obj::lean_export("Lean.logNamedWarningAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
 pub fn log_named_warning_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -241,6 +252,7 @@ pub fn log_named_warning_at(
 }
 
 /// `logNamedError name msgData`: `log (msgData.tagWithErrorName name) .error`.
+#[lean_obj::lean_export("Lean.logNamedError", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_named_error(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -262,6 +274,7 @@ pub fn log_named_error(
 }
 
 /// `logNamedWarning name msgData`: `log (msgData.tagWithErrorName name) .warning`.
+#[lean_obj::lean_export("Lean.logNamedWarning", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_named_warning(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -284,7 +297,7 @@ pub fn log_named_warning(
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_warning_as_error = "warningAsError": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4", io, boxed)] init_fn_warning_as_error = "warningAsError": Bool = false,
         "treat warnings as errors";
 }
 
@@ -294,6 +307,7 @@ crate::builtin_options! {
 /// `addMessageContext msgData.appendDescriptionWidgetIfNamed`, `getFileName`, then
 /// `logMessage`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.logAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed, repr(x7 = u8))]
 pub fn log_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -409,6 +423,7 @@ pub fn log_at(
 
 /// `log msgData severity isSilent` (src/Lean/Log.lean), monad-generic: `logAt (← getRef) msgData
 /// severity isSilent`.
+#[lean_obj::lean_export("Lean.log", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), red_arg_boxed, repr(x6 = u8))]
 pub fn log(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -469,6 +484,7 @@ static URL_KEY: lean_obj::LeanLazy<LString> =
 /// `msg.appendDescriptionWidgetIfNamed`: for a named error (`msg.stripNestedTags.errorName?`),
 /// `msg.composePreservingKind (.ofWidget inst .nil)`, `inst` the `errorDescriptionWidget` with
 /// the error's code and the manual's explanation URL as its props; other messages unchanged.
+#[lean_obj::lean_export("_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed")]
 pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
     use crate::data::vocab::message as vm;
     use lean_types::lean::data::json::basic::{Json, JsonApi as _};
@@ -510,6 +526,9 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
 
 /// `appendDescriptionWidgetIfNamed`'s props, `return json` in `StateM RpcObjectStore`:
 /// `fun s => (json, s)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0"
+)]
 pub fn append_description_widget_if_named_lam_0(json: Obj, s: Obj) -> Obj {
     lean_types::Prod::new(json, s).into_obj()
 }
@@ -524,6 +543,7 @@ lean_obj::import! {
 /// `instMonadLogOfMonadLift` (`[MonadLift m n] [MonadLog m] : MonadLog n`): `getFileMap`,
 /// `getRef`, `getFileName` and `hasErrors` lifted (`liftM`), `logMessage msg` as `liftM
 /// (logMessage msg)`.
+#[lean_obj::lean_export("Lean.instMonadLogOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_log_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<Obj>,
     inst: MonadLog<Obj>,
@@ -544,6 +564,7 @@ pub fn inst_monad_log_of_monad_lift(
 }
 
 /// `instMonadLogOfMonadLift`'s `logMessage msg`: `liftM (logMessage msg)`.
+#[lean_obj::lean_export("Lean.instMonadLogOfMonadLift._redArg._lam_0")]
 pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj) -> Obj {
     let x = lean_obj::closure::Closure::cast_ref(&log_message).apply1(msg);
     lean_obj::closure::Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
@@ -553,7 +574,7 @@ pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj)
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{ctor, s};
-    lean_obj::lean_const! { pub c_l_lean_errordescriptionwidget "Lean.errorDescriptionWidget" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.errorDescriptionWidget")] pub c_l_lean_errordescriptionwidget "Lean.errorDescriptionWidget" = {
         let v625_x_1 = 14043757810349425459u64;
         let v625_x_2 = s("\nimport { createElement } from 'react';\n\nexport default function ({ code, explanationUrl }) {\n  const sansText = { fontFamily: 'var(--vscode-font-family)' }\n\n  const codeSpan = createElement('span', {}, [\n    createElement('span', { style: sansText }, 'Error code: '), code])\n  const brSpan = createElement('span', {}, '\\n')\n  const linkSpan = createElement('span', { style: sansText },\n    createElement('a', { href: explanationUrl, target: '_blank', rel: 'noreferrer noopener' },\n      'View explanation'))\n\n  const all = createElement('div', { style: { marginTop: '1em' } }, [codeSpan, brSpan, linkSpan])\n  return all\n}");
         ctor(0, [v625_x_2.clone()], 8).u64(0, v625_x_1).finish()

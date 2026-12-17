@@ -104,36 +104,42 @@ impl St {
 }
 
 /// `visitLevel u s`.
+#[lean_obj::lean_export("Lean.CollectLevelMVars.visitLevel")]
 pub fn visit_level(u: Level, s: State) -> State {
     let mut st = St::of(s);
     st.visit_level(&u);
     st.state()
 }
 /// `collect u s`.
+#[lean_obj::lean_export("Lean.CollectLevelMVars.collect")]
 pub fn collect(u: Level, s: State) -> State {
     let mut st = St::of(s);
     st.collect(&u);
     st.state()
 }
 /// `visitExpr e s`.
+#[lean_obj::lean_export("Lean.CollectLevelMVars.visitExpr")]
 pub fn visit_expr(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.visit_expr(&e);
     st.state()
 }
 /// `main e s`.
+#[lean_obj::lean_export("Lean.CollectLevelMVars.main")]
 pub fn main(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.main(&e);
     st.state()
 }
 /// `collectLevelMVars s e`: `main e s`.
+#[lean_obj::lean_export("Lean.collectLevelMVars")]
 pub fn collect_level_mvars(s: State, e: Expr) -> State {
     main(e, s)
 }
 
 /// `instance : Inhabited State := ⟨{}⟩` (src/Lean/Util/CollectLevelMVars.lean): empty visited level
 /// and expression sets (`Std.HashSet.empty`, 16 buckets) and no result.
+#[lean_obj::lean_export("Lean.CollectLevelMVars.instInhabitedState")]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set = lean_obj::Obj::new_ctor(

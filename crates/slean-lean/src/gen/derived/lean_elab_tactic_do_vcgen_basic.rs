@@ -10,6 +10,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Elab.Tactic.Do.VCGen.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_expr_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -21,6 +25,11 @@ pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_
     ).map(lean_obj::Value::from_obj)
 }
 /// `Lean.Elab.Tactic.Do.instDecidableEqFuel`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.instDecidableEqFuel",
+    boxed,
+    types(x0 = "&lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel", x1 = "&lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel")
+)]
 pub fn lean_elab_tactic_do_inst_decidable_eq_fuel<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
@@ -28,6 +37,12 @@ pub fn lean_elab_tactic_do_inst_decidable_eq_fuel<A1: lean_obj::Value, A2: lean_
     (x_3) != 0
 }
 /// `_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_expr_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value, A8: lean_obj::Value>(x_1: &A1, x_2: A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7,

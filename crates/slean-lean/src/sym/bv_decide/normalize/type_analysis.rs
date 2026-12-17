@@ -58,6 +58,9 @@ fn builtin_type_names() -> [&'static Name; 12] {
 }
 
 /// `builtinTypes`: the types the analysis knows.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.builtinTypes"
+)]
 pub fn builtin_types() -> lean_obj::LArray<Name> {
     lean_obj::LArray::from_vec(builtin_type_names().iter().map(|n| (*n).clone()).collect())
 }
@@ -309,21 +312,37 @@ pub fn type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `typeAnalysisPass.seedRestrictedTypes types`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.seedRestrictedTypes",
+    boxed
+)]
 pub fn entry_seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> Res<()> {
     seed_restricted_types(m, types)
 }
 
 /// `typeAnalysisPass.analyzeConst n`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeConst",
+    boxed
+)]
 pub fn entry_analyze_const(m: &mut AnalysisM<'_>, n: Name) -> Res<bool> {
     analyze_const(m, &n)
 }
 
 /// `typeAnalysisPass.analyzeStructure n`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeStructure",
+    boxed
+)]
 pub fn entry_analyze_structure(m: &mut AnalysisM<'_>, n: Name) -> Res<bool> {
     analyze_structure(m, &n)
 }
 
 /// `typeAnalysisPass.typeCasesRelevant expr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.typeCasesRelevant",
+    boxed
+)]
 pub fn entry_type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
     type_cases_relevant(m, e)
 }
@@ -354,6 +373,10 @@ pub fn add_default_type_analysis_lemmas(
 }
 
 /// `addDefaultTypeAnalysisLemmas methods`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas",
+    boxed
+)]
 pub fn entry_add_default_type_analysis_lemmas(
     m: &mut PreProcessM<'_>,
     methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
@@ -487,6 +510,11 @@ pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `typeAnalysisPass._lam_1`, the pass function its constant's closure runs.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_type_analysis_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(type_analysis_run(m)? as usize))
 }
@@ -499,7 +527,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_typeAnalysisPass___lam__1___boxed" / 12;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass "Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass "Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass" = {
         let v1181_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_typeanalysispass_lam_1_boxed_0());
         let v1180_x_1 = s("typeAnalysis");
         let v1181_x_2 = f_l_lean_name_mkstr1(v1180_x_1.clone());

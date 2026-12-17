@@ -103,6 +103,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.extractLetValue v`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.extractLetValue", boxed)]
     pub fn extract_let_value_entry(m: &mut ExtractM<'_>, v: &LetValue) -> Res<()> {
         let decls = extract_let_value(m.inner_mut(), v)?;
         push_all(m, decls);
@@ -110,6 +111,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.extractArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.extractArg", boxed)]
     pub fn extract_arg(m: &mut ExtractM<'_>, arg: &Arg) -> Res<()> {
         if let ArgView::Fvar { fvar_id } = arg.view() {
             extract_fvar(m, fvar_id)?;
@@ -118,6 +120,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.extractFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.extractFVar", boxed)]
     pub fn extract_fvar(m: &mut ExtractM<'_>, fvar_id: &FVarId) -> Res<()> {
         let decls = extract_from(m.inner_mut(), vec![fvar_id.clone()])?;
         push_all(m, decls);
@@ -125,6 +128,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.isIrrelevantArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.isIrrelevantArg", boxed)]
     pub fn is_irrelevant_arg_entry(arg: &Arg) -> bool {
         is_irrelevant_arg(arg)
     }
@@ -170,6 +174,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.shouldExtractLetValue isRoot v`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.shouldExtractLetValue", boxed)]
     pub fn should_extract_let_value_entry(
         m: &mut ExtractClosedM<'_>,
         is_root: bool,
@@ -179,16 +184,22 @@ pub mod entries {
     }
 
     /// `ExtractClosed.shouldExtractArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.shouldExtractArg", boxed)]
     pub fn should_extract_arg_entry(m: &mut ExtractClosedM<'_>, arg: Arg) -> Res<bool> {
         with_extract(m, |ex, m| ex.should_extract_arg(m, &arg))
     }
 
     /// `ExtractClosed.shouldExtractFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.shouldExtractFVar", boxed)]
     pub fn should_extract_fvar_entry(m: &mut ExtractClosedM<'_>, fvar_id: FVarId) -> Res<bool> {
         with_extract(m, |ex, m| ex.should_extract_fvar(m, &fvar_id))
     }
 
     /// `shouldExtractFVar.go` (its `fvarId` captured).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.ExtractClosed.0.Lean.Compiler.LCNF.ExtractClosed.shouldExtractFVar.go",
+        boxed
+    )]
     pub fn should_extract_fvar_go(m: &mut ExtractClosedM<'_>, fvar_id: &FVarId) -> Res<bool> {
         with_extract(m, |ex, m| ex.should_extract_fvar_go(m, fvar_id))
     }
@@ -201,6 +212,7 @@ pub mod entries {
     }
 
     /// `ExtractClosed.searchArrayLiteral decl k`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.searchArrayLiteral", boxed)]
     pub fn search_array_literal_entry(
         m: &mut ExtractClosedM<'_>,
         decl: LetDecl,
@@ -210,6 +222,10 @@ pub mod entries {
     }
 
     /// `searchArrayLiteral.identifyChain prevArrayId decl k illegalSet size`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.ExtractClosed.0.Lean.Compiler.LCNF.ExtractClosed.searchArrayLiteral.identifyChain",
+        boxed
+    )]
     pub fn identify_chain_entry(
         m: &mut ExtractClosedM<'_>,
         prev_array_id: FVarId,
@@ -231,16 +247,22 @@ pub mod entries {
     }
 
     /// `ExtractClosed.visitCode code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.visitCode", boxed)]
     pub fn visit_code_entry(m: &mut ExtractClosedM<'_>, code: Code) -> Res<Code> {
         with_extract(m, |ex, m| ex.visit_code(m, &code))
     }
 
     /// `visitCode.performExtraction decl`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.ExtractClosed.0.Lean.Compiler.LCNF.ExtractClosed.visitCode.performExtraction",
+        boxed
+    )]
     pub fn perform_extraction_entry(m: &mut ExtractClosedM<'_>, decl: LetDecl) -> Res<Name> {
         with_extract(m, |ex, m| ex.perform_extraction(m, &decl))
     }
 
     /// `ExtractClosed.visitDecl decl`: `decl.value.mapCodeM visitCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.visitDecl", boxed)]
     pub fn visit_decl_entry(m: &mut ExtractClosedM<'_>, decl: Decl) -> Res<Decl> {
         let value = match decl.value().view() {
             DeclValueView::Code { code } => {
@@ -810,6 +832,7 @@ fn nat_lit(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<Nat>> {
 }
 
 /// `Lean.Compiler.LCNF.Decl.extractClosed`: the closed terms' declarations, then `decl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.extractClosed", boxed)]
 pub fn decl_extract_closed(
     m: &mut CompilerM<'_>,
     decl: Decl,
@@ -841,6 +864,11 @@ pub fn decl_extract_closed(
 /// (init := #[]) fun newDecls decl => return newDecls ++ (← decl.extractClosed decls)`, else
 /// `decls`. Its first argument is the fold's initial capacity (`0`), which the compiled closure
 /// fixes.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.extractClosed._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn extract_closed_lam_0(
     m: &mut CompilerM<'_>,
     capacity: &lean_obj::Obj,
@@ -868,6 +896,7 @@ lean_obj::import! {
 }
 
 /// `extractClosed : Pass`: in the mono phase.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.extractClosed")]
 pub fn extract_closed() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

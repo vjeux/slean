@@ -81,6 +81,7 @@ pub fn occurs_check_core(mctx: &MetavarContext, mvar_id: &MVarId, e: &Expr) -> b
 
 /// `occursCheck mvarId e`: `true` without reading the context when `e` has no expression
 /// metavariable; otherwise the walk over `getMCtx`'s context (the assignment reads only read it).
+#[lean_obj::lean_export("Lean.occursCheck", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn occurs_check(
     inst: lean_types::init::prelude::Monad<Obj>,
     mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,

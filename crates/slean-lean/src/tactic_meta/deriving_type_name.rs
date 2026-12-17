@@ -166,6 +166,10 @@ fn get_const_info(
 /// `deriveTypeNameInstance declNames` (private): for each declaration, which must have no
 /// universe level parameters, the `TypeName` instance commands above elaborated, the quotation
 /// in a fresh macro scope, all with `warn.classDefReducibility` off (`withScope`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.deriveTypeNameInstance",
+    boxed
+)]
 pub fn derive_type_name_instance(
     m: &mut CommandM<'_>,
     decl_names: &LArray<Name>,
@@ -224,6 +228,11 @@ pub fn derive_type_name_instance(
 }
 
 /// `initialize registerDerivingHandler ``TypeName deriveTypeNameInstance`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_register_type_name_handler() -> Result<(), lean_types::init::system::io_error::Error>
 {
     use lean_obj::Value as _;

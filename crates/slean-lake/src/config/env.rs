@@ -35,6 +35,7 @@ fn user_home() -> std::option::Option<String> {
 }
 
 /// `Lake.getUserHome?`: `HOME` (`HOMEDRIVE` and `HOMEPATH` on Windows).
+#[lean_obj::lean_export("Lake.getUserHome?", world, boxed)]
 pub fn get_user_home_q() -> LOption<FilePath> {
     LOption::from_option(user_home().map(|h| path(&h)))
 }
@@ -44,12 +45,14 @@ fn system_cache_home(user_home: std::option::Option<String>) -> std::option::Opt
 }
 
 /// `Lake.getSystemCacheHomeAux?`: `XDG_CACHE_HOME`, else `userHome / ".cache"`.
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.getSystemCacheHomeAux?", world, boxed)]
 pub fn get_system_cache_home_aux_q(user_home: LOption<FilePath>) -> LOption<FilePath> {
     let home = user_home.get().map(|h| h.to_string().as_str().to_string());
     LOption::from_option(system_cache_home(home).map(|h| path(&h)))
 }
 
 /// `Lake.getSystemCacheHome?`: `XDG_CACHE_HOME`, else the user's home's `.cache`.
+#[lean_obj::lean_export("Lake.getSystemCacheHome?", world, boxed)]
 pub fn get_system_cache_home_q() -> LOption<FilePath> {
     if let Some(c) = get_env("XDG_CACHE_HOME") {
         return LOption::some(path(&c));
@@ -102,6 +105,7 @@ fn some_str(s: String) -> LOption<LString> {
 }
 
 /// `Lake.Env.computeToolchain`: `ELAN_TOOLCHAIN`, else Lean's toolchain.
+#[lean_obj::lean_export("Lake.Env.computeToolchain", world, boxed)]
 pub fn compute_toolchain() -> LString {
     match get_env("ELAN_TOOLCHAIN") {
         Some(t) => LString::new(&t),
@@ -111,6 +115,7 @@ pub fn compute_toolchain() -> LString {
 
 /// `Lake.Env.computeEnvCache?`: a cache at `LAKE_CACHE_DIR` when it is set and empty (as Lake's
 /// `guard` reads).
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.Env.computeEnvCache?", world, boxed)]
 pub fn compute_env_cache_q() -> LOption<Obj> {
     match get_env("LAKE_CACHE_DIR") {
         Some(dir) if dir.is_empty() => LOption::some(path(&dir).into_obj()),
@@ -123,6 +128,7 @@ fn cache_of_system(home: std::option::Option<String>) -> std::option::Option<Obj
 }
 
 /// `Lake.Env.cacheOfSystem? cacheHome?`: `<cacheHome>/lake`.
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.Env.cacheOfSystem?")]
 pub fn cache_of_system_q(home: LOption<FilePath>) -> LOption<Obj> {
     LOption::from_option(cache_of_system(
         home.get().map(|h| h.to_string().as_str().to_string()),
@@ -136,11 +142,19 @@ fn toolchain_cache(elan: Obj, toolchain: &LString) -> Obj {
 }
 
 /// `Lake.ElanInstall.lakeToolchainCache elan toolchain`: `<toolchain dir>/lake/cache`.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Env.0.Lake.ElanInstall.lakeToolchainCache",
+    boxed
+)]
 pub fn lake_toolchain_cache(elan: Obj, toolchain: &LString) -> Obj {
     toolchain_cache(elan, toolchain)
 }
 
 /// `Lake.ElanInstall.lakeToolchainCache? elan toolchain`: none for an empty toolchain.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Env.0.Lake.ElanInstall.lakeToolchainCache?",
+    boxed
+)]
 pub fn lake_toolchain_cache_q(elan: Obj, toolchain: &LString) -> LOption<Obj> {
     if toolchain.as_str().is_empty() {
         LOption::none()
@@ -158,12 +172,14 @@ fn cache_of_toolchain(elan: &LOption<Obj>, toolchain: &LString) -> std::option::
 }
 
 /// `Lake.Env.cacheOfToolchain? elan? toolchain`.
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.Env.cacheOfToolchain?", boxed)]
 pub fn cache_of_toolchain_q(elan: LOption<Obj>, toolchain: &LString) -> LOption<Obj> {
     LOption::from_option(cache_of_toolchain(&elan, toolchain))
 }
 
 /// `Lake.Env.computeCache? elan? toolchain`: the environment's cache, else the toolchain's, else
 /// the system's.
+#[lean_obj::lean_export("Lake.Env.computeCache?", world, boxed)]
 pub fn compute_cache_q(elan: LOption<Obj>, toolchain: &LString) -> LOption<Obj> {
     if let Some(c) = compute_env_cache_q().get() {
         return LOption::some(c.clone());
@@ -183,6 +199,7 @@ fn normalize(url: &str) -> String {
 }
 
 /// `Lake.Env.compute.normalizeUrl`.
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.Env.compute.normalizeUrl")]
 pub fn normalize_url(url: LString) -> LString {
     LString::new(&normalize(url.as_str()))
 }
@@ -231,6 +248,7 @@ fn add_cache_dirs_in(
 }
 
 /// `Lake.Env.compute.addCacheDirs elan? userHome? toolchain env`.
+#[lean_obj::lean_export("_private.Lake.Config.Env.0.Lake.Env.compute.addCacheDirs", io, boxed)]
 pub fn add_cache_dirs(
     elan: LOption<Obj>,
     user_home: LOption<FilePath>,
@@ -253,6 +271,7 @@ fn search_path(var: &str) -> Obj {
 }
 
 /// `Lake.Env.compute lake lean elan? noCache` (`EIO String`).
+#[lean_obj::lean_export("Lake.Env.compute", io, boxed)]
 pub fn compute(
     lake: Obj,
     lean: Obj,
@@ -315,6 +334,7 @@ pub fn compute(
 }
 
 /// `Lake.Env.cacheToolchain`: the environment's toolchain as is.
+#[lean_obj::lean_export("Lake.Env.cacheToolchain", boxed)]
 pub fn cache_toolchain(env: &Obj) -> Obj {
     field(env, 19).clone()
 }
@@ -329,6 +349,7 @@ fn githash(env: &Obj) -> LString {
 }
 
 /// `Lake.Env.leanGithash`: the override, else the Lean installation's githash.
+#[lean_obj::lean_export("Lake.Env.leanGithash", boxed)]
 pub fn lean_githash(env: &Obj) -> LString {
     githash(env)
 }
@@ -353,6 +374,7 @@ fn bin_path(env: &Obj) -> List<FilePath> {
 }
 
 /// `Lake.Env.path`: Lake's and Lean's binary directories (once when the same), then `PATH`.
+#[lean_obj::lean_export("Lake.Env.path", boxed)]
 pub fn env_path(env: &Obj) -> List<FilePath> {
     bin_path(env)
 }
@@ -362,11 +384,13 @@ fn lean_path_of(env: &Obj) -> List<FilePath> {
 }
 
 /// `Lake.Env.leanPath`: Lake's library directory, then `LEAN_PATH`.
+#[lean_obj::lean_export("Lake.Env.leanPath", boxed)]
 pub fn lean_path(env: &Obj) -> List<FilePath> {
     lean_path_of(env)
 }
 
 /// `Lake.Env.leanSrcPath`: Lake's source directory, then `LEAN_SRC_PATH`.
+#[lean_obj::lean_export("Lake.Env.leanSrcPath", boxed)]
 pub fn lean_src_path(env: &Obj) -> List<FilePath> {
     cons(field(field(env, 0), 1), init(env, 16))
 }
@@ -381,11 +405,13 @@ fn shared_lib_path_of(env: &Obj) -> List<FilePath> {
 }
 
 /// `Lake.Env.sharedLibPath`: Lean's shared library path, then the initial one.
+#[lean_obj::lean_export("Lake.Env.sharedLibPath")]
 pub fn shared_lib_path(env: Obj) -> List<FilePath> {
     shared_lib_path_of(&env)
 }
 
 /// `Lake.Env.leanSearchPath`: Lake's and Lean's library directories, then the Lean path.
+#[lean_obj::lean_export("Lake.Env.leanSearchPath", boxed)]
 pub fn lean_search_path(env: &Obj) -> List<FilePath> {
     let rest = cons(field(field(env, 1), 3), lean_path_of(env));
     cons(field(field(env, 0), 3), rest)
@@ -431,6 +457,7 @@ fn cache_dir(o: &Obj) -> std::option::Option<String> {
 }
 
 /// `Lake.Env.noToolchainVars`: the variables that pin a toolchain, unset (the system cache kept).
+#[lean_obj::lean_export("Lake.Env.noToolchainVars")]
 pub fn no_toolchain_vars(env: Obj) -> Vars {
     let c = env.ctor().expect("an Env");
     let cache = if c.u8(1) != 0 {
@@ -499,6 +526,7 @@ fn base_vars_of(env: &Obj) -> Vec<Prod<LString, LOption<LString>>> {
 }
 
 /// `Lake.Env.baseVars`: the variables that describe the environment.
+#[lean_obj::lean_export("Lake.Env.baseVars")]
 pub fn base_vars(env: Obj) -> Vars {
     LArray::from_vec(base_vars_of(&env))
 }
@@ -511,6 +539,7 @@ fn search_path_string(p: &List<FilePath>) -> String {
 }
 
 /// `Lake.Env.vars`: the base variables, the cache settings and the search paths `lake env` sets.
+#[lean_obj::lean_export("Lake.Env.vars")]
 pub fn vars(env: Obj) -> Vars {
     let c = env.ctor().expect("an Env");
     let mut v = base_vars_of(&env);
@@ -574,6 +603,11 @@ fn name_map_of_strings(j: &lean_types::lean::data::json::basic::Json) -> Result<
 
 /// `Env.compute.computePkgUrlMap` (private): the package URLs of `LAKE_PKG_URL_MAP` (a JSON
 /// object), none when it is unset.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Env.0.Lake.Env.compute.computePkgUrlMap",
+    io,
+    boxed
+)]
 pub fn env_compute_compute_pkg_url_map() -> Result<Obj, LString> {
     use lean_containers::TreeMapExt;
     type NameMap =
@@ -630,8 +664,8 @@ pub mod lean_consts {
         pub static G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLakeInstall_default";
         pub static G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLeanInstall_default";
     }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedenv "Lake.instInhabitedEnv" = { c_l_lake_instinhabitedenv_default() } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedenv_default "Lake.instInhabitedEnv.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv")] pub c_l_lake_instinhabitedenv "Lake.instInhabitedEnv" = { c_l_lake_instinhabitedenv_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedEnv.default")] pub c_l_lake_instinhabitedenv_default "Lake.instInhabitedEnv.default" = {
         let v210_x_1 = boxed(0);
         let v210_x_2 = 0u8;
         let v210_x_3 = boxed(1);

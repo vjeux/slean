@@ -141,6 +141,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalRepeat",
         lean_src = "Lean/Elab/Tactic/Repeat.lean:17"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRepeat", boxed)]
     pub fn eval_repeat(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_repeat(t, &stx)
@@ -153,6 +154,7 @@ pub mod exports {
         range = "13:0-17:31",
         selection = "13:4-13:15"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRepeat'", boxed)]
     pub fn eval_repeat_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_repeat_prime(t, &stx)
@@ -165,6 +167,7 @@ pub mod exports {
         range = "20:0-24:31",
         selection = "20:4-20:16"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRepeat1'", boxed)]
     pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_repeat1_prime(t, &stx)

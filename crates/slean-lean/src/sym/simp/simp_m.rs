@@ -85,11 +85,13 @@ pub fn throw_error<T>(d: &mut SimpM<'_>, msg: MessageData) -> Res<T> {
 }
 
 /// `getMethods`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getMethods", boxed)]
 pub fn get_methods(d: &mut SimpM<'_>) -> Res<Methods> {
     Ok(d.ctx().clone())
 }
 
 /// `getConfig`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getConfig", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_config(d: &mut SimpM<'_>) -> Res<Config> {
     Ok(d.inner().ctx().config().clone())
 }
@@ -103,12 +105,14 @@ pub fn call_simproc(d: &mut SimpM<'_>, f: &lean_obj::Obj, e: Expr) -> Res<SResul
 }
 
 /// `pre e`: the `pre` method on `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.pre", boxed)]
 pub fn pre(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let f = d.ctx().pre().clone();
     call_simproc(d, &f, e)
 }
 
 /// `post e`: the `post` method on `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.post", boxed)]
 pub fn post(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let f = d.ctx().post().clone();
     call_simproc(d, &f, e)
@@ -214,16 +218,19 @@ pub type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
 >;
 
 /// `mkRflResult done contextDependent`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkRflResult", boxed)]
 pub fn mk_rfl_result(done: bool, context_dependent: bool) -> SResult {
     SResult::rfl(done, context_dependent)
 }
 
 /// `mkRflResultCD contextDependent`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkRflResultCD", boxed)]
 pub fn mk_rfl_result_cd(context_dependent: bool) -> SResult {
     SResult::rfl(false, context_dependent)
 }
 
 /// `r.isContextDependent`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.isContextDependent", boxed)]
 pub fn result_is_context_dependent(r: &SResult) -> bool {
     match r.view() {
         ResultView::Rfl {
@@ -237,6 +244,7 @@ pub fn result_is_context_dependent(r: &SResult) -> bool {
 }
 
 /// `r.withContextDependent`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.withContextDependent")]
 pub fn result_with_context_dependent(r: SResult) -> SResult {
     match r.view() {
         ResultView::Rfl { done, .. } => SResult::rfl(done, true),
@@ -408,6 +416,7 @@ pub fn lambda_telescope<R>(
 }
 
 /// `cacheResult e r` (the compiled signature's argument forms).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.cacheResult", boxed)]
 pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
     Ok(cache_result(d, &e, r))
 }
@@ -421,11 +430,13 @@ lean_obj::import! {
 
 /// `getMethods._redArg methodsRef`: the compiler's reduced form of [`get_methods`] (the
 /// methods reference is the methods).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getMethods._redArg", world, boxed)]
 pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(methods_ref.clone()))
 }
 
 /// `cacheResult._redArg e r`: [`cache_result`] on the `SimpM` state reference alone.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.cacheResult._redArg", world, boxed)]
 pub fn cache_result_red_arg(
     e: lean_obj::Obj,
     r: lean_obj::Obj,
@@ -456,16 +467,19 @@ pub fn cache_result_red_arg(
 // a `Methods` behind an opaque type, converted by `unsafeCast` both ways.
 
 /// `MethodsRefPointed` (private): the opaque type's witness, `box 0` as compiled.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed")]
 pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `Methods.toMethodsRefImpl m` (`Methods.toMethodsRef`'s implementation): `unsafeCast m`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Methods.toMethodsRefImpl", boxed)]
 pub fn methods_to_methods_ref_impl(m: &Methods) -> lean_obj::Obj {
     m.clone().into_obj()
 }
 
 /// `MethodsRef.toMethodsImpl m` (`MethodsRef.toMethods`'s implementation): `unsafeCast m`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl", boxed)]
 pub fn methods_ref_to_methods_impl(m: &lean_obj::Obj) -> Methods {
     Methods::from_obj(m.clone())
 }
@@ -534,6 +548,7 @@ pub fn sym_simp(s: &mut SymM<'_>, e: Expr, methods: &Methods, config: Config) ->
 }
 
 /// `SimpM.run x methods config s` for a compiled `x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.SimpM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_simp_m_run(
     s: &mut SymM<'_>,
     x: lean_obj::Obj,
@@ -549,6 +564,7 @@ pub fn entry_simp_m_run(
 }
 
 /// `SimpM.run' x methods config` for a compiled `x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.SimpM.run'", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_simp_m_run_prime(
     s: &mut SymM<'_>,
     x: lean_obj::Obj,
@@ -562,17 +578,20 @@ pub fn entry_simp_m_run_prime(
 }
 
 /// `Sym.simp e methods config`.
+#[lean_obj::lean_export("Lean.Meta.Sym.simp", boxed)]
 pub fn entry_sym_simp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<SResult> {
     sym_simp(s, e, &methods, config)
 }
 
 /// `withoutModifyingCache k` for a compiled `k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.withoutModifyingCache", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_without_modifying_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
     without_modifying_cache(d, |d| k.call(d, Vec::new()).map_err(Exception::from_obj))
 }
 
 /// `withFreshTransientCache k` for a compiled `k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.withFreshTransientCache", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_with_fresh_transient_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
     with_fresh_transient_cache(d, |d| k.call(d, Vec::new()).map_err(Exception::from_obj))
@@ -580,6 +599,7 @@ pub fn entry_with_fresh_transient_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> 
 
 /// `instance : Inhabited (SimpM α) where default := throwError "<default>"`
 /// (`Lean/Meta/Sym/Simp/SimpM.lean`), its `_redArg` (the type erased): the action that throws it.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg", world, boxed)]
 pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(vec![], 0, |d, _, _| {
         crate::sym::sym_m::throw_error::<lean_obj::Obj>(
@@ -594,6 +614,7 @@ pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
 }
 
 /// `instInhabitedSimpM α`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedSimpM", erased = [0])]
 pub fn inst_inhabited_simp_m() -> lean_obj::Obj {
     inst_inhabited_simp_m_red_arg()
 }
@@ -605,8 +626,8 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_instInhabitedMethods_default___lam__0___boxed" / 11;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_simp_instinhabitedmethods "Lean.Meta.Sym.Simp.instInhabitedMethods" = { c_l_lean_meta_sym_simp_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_simp_instinhabitedmethods_default "Lean.Meta.Sym.Simp.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods")] pub c_l_lean_meta_sym_simp_instinhabitedmethods "Lean.Meta.Sym.Simp.instInhabitedMethods" = { c_l_lean_meta_sym_simp_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedMethods.default")] pub c_l_lean_meta_sym_simp_instinhabitedmethods_default "Lean.Meta.Sym.Simp.instInhabitedMethods.default" = {
         let v1126_x_1 = obj(p_l_lean_meta_sym_simp_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v1126_x_1.clone(), v1126_x_1.clone()], 0).finish()
     } }

@@ -88,12 +88,14 @@ fn kw_ident_ident_term(kind: &str, kw: &str) -> Obj {
 }
 
 /// `Lake.dataTypeDecl`: `(docComment)? "data_type " ident " : " term`.
+#[lean_obj::lean_export("Lake.dataTypeDecl")]
 pub fn data_type_decl() -> Obj {
     kw_ident_term("dataTypeDecl", "data_type ")
 }
 
 /// `Lake.builtinFacetCommand`: `(docComment)? "builtin_facet " (atomic(group(ident " @ ")))?
 /// ident " : " ident " => " term`.
+#[lean_obj::lean_export("Lake.builtinFacetCommand")]
 pub fn builtin_facet_command() -> Obj {
     let id_at = unary(
         "optional",
@@ -113,26 +115,31 @@ pub fn builtin_facet_command() -> Obj {
 }
 
 /// `Lake.facetDataDecl`: `(docComment)? "facet_data " ident ident " : " term`.
+#[lean_obj::lean_export("Lake.facetDataDecl")]
 pub fn facet_data_decl() -> Obj {
     kw_ident_ident_term("facetDataDecl", "facet_data ")
 }
 
 /// `Lake.packageDataDecl`: `(docComment)? "package_data " ident " : " term`.
+#[lean_obj::lean_export("Lake.packageDataDecl")]
 pub fn package_data_decl() -> Obj {
     kw_ident_term("packageDataDecl", "package_data ")
 }
 
 /// `Lake.moduleDataDecl`: `(docComment)? "module_data " ident " : " term`.
+#[lean_obj::lean_export("Lake.moduleDataDecl")]
 pub fn module_data_decl() -> Obj {
     kw_ident_term("moduleDataDecl", "module_data ")
 }
 
 /// `Lake.libraryDataDecl`: `(docComment)? "library_data " ident " : " term`.
+#[lean_obj::lean_export("Lake.libraryDataDecl")]
 pub fn library_data_decl() -> Obj {
     kw_ident_term("libraryDataDecl", "library_data ")
 }
 
 /// `Lake.customDataDecl`: `(docComment)? "custom_data " ident ident " : " term`.
+#[lean_obj::lean_export("Lake.customDataDecl")]
 pub fn custom_data_decl() -> Obj {
     kw_ident_ident_term("customDataDecl", "custom_data ")
 }

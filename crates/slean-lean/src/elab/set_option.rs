@@ -73,6 +73,7 @@ fn ctor_type_q(v: &DataValue) -> Option<Expr> {
 
 /// `ctorType? v`: the entry for compiled callers (`validateOptionValue`'s call-site
 /// specializations in other modules).
+#[lean_obj::lean_export("_private.Lean.Elab.SetOption.0.Lean.Elab.ctorType?", boxed)]
 pub fn entry_ctor_type_q(v: &DataValue) -> lean_types::Option<Expr> {
     use lean_types::OptionApi as _;
     lean_types::Option::from_option(ctor_type_q(v))

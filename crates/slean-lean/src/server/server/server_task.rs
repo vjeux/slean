@@ -39,43 +39,51 @@ pub fn task_bind(t: Task<Obj>, f: Obj, prio: u32, sync: bool) -> Task<Obj> {
 }
 
 /// `Lean.Server.ServerTask.pure x`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.pure", erased = [0])]
 pub fn pure(x: Obj) -> ServerTask<Obj> {
     ServerTask::mk(Task::pure(x))
 }
 
 /// `Lean.Server.ServerTask.get t`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.get", erased = [0])]
 pub fn get(t: ServerTask<Obj>) -> Obj {
     t.task().get().clone()
 }
 
 /// `Lean.Server.ServerTask.wait t` (BaseIO).
+#[lean_obj::lean_export("Lean.Server.ServerTask.wait", erased = [0], world, boxed)]
 pub fn wait(t: ServerTask<Obj>) -> Obj {
     lean_types::externs::init::system::io::io_wait(task_of(t))
 }
 
 /// `Lean.Server.ServerTask.mapCheap f t`: `t.task.map f (sync := true)`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.mapCheap", erased = [0, 1], red_arg(x2, x3))]
 pub fn map_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     ServerTask::mk(task_map(f, task_of(t), PRIO_DEFAULT, true))
 }
 
 /// `Lean.Server.ServerTask.mapCostly f t`: `t.task.map f (prio := .dedicated)`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.mapCostly", erased = [0, 1], red_arg(x2, x3))]
 pub fn map_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     ServerTask::mk(task_map(f, task_of(t), PRIO_DEDICATED, false))
 }
 
 /// `Lean.Server.ServerTask.bindCheap t f`: `t.task.bind (f · |>.task) (sync := true)` (a server
 /// task is its task's object, so `f` serves as is).
+#[lean_obj::lean_export("Lean.Server.ServerTask.bindCheap", erased = [0, 1], red_arg(x2, x3))]
 pub fn bind_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     ServerTask::mk(task_bind(task_of(t), f, PRIO_DEFAULT, true))
 }
 
 /// `Lean.Server.ServerTask.bindCostly t f`: `t.task.bind (f · |>.task) (prio := .dedicated)`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.bindCostly", erased = [0, 1], red_arg(x2, x3))]
 pub fn bind_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     ServerTask::mk(task_bind(task_of(t), f, PRIO_DEDICATED, false))
 }
 
 /// `Lean.Server.ServerTask.join ts`: the array of the tasks' values, in order, chained with
 /// `bindCheap` and `mapCheap` from `pure #[]`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.join", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn join(ts: &LArray<ServerTask<Obj>>) -> ServerTask<LArray<Obj>> {
     let mut r = pure(LArray::<Obj>::new().into_obj());
     for t in ts.iter() {
@@ -95,6 +103,7 @@ pub fn join(ts: &LArray<ServerTask<Obj>>) -> ServerTask<LArray<Obj>> {
 }
 
 /// `Lean.Server.ServerTask.BaseIO.asTask act`: `BaseIO.asTask (prio := .dedicated) act`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.BaseIO.asTask", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn base_io_as_task(act: Obj) -> ServerTask<Obj> {
     ServerTask::mk(lean_types::externs::init::system::io::base_io_as_task(
         act,
@@ -103,6 +112,7 @@ pub fn base_io_as_task(act: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.BaseIO.mapTaskCheap f t`: `BaseIO.mapTask f t.task (sync := true)`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.BaseIO.mapTaskCheap", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn base_io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     ServerTask::mk(lean_types::externs::init::system::io::base_io_map_task(
         f,
@@ -114,6 +124,7 @@ pub fn base_io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.BaseIO.mapTaskCostly f t`: `BaseIO.mapTask f t.task (prio :=
 /// .dedicated)`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.BaseIO.mapTaskCostly", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn base_io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     ServerTask::mk(lean_types::externs::init::system::io::base_io_map_task(
         f,
@@ -125,6 +136,7 @@ pub fn base_io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.BaseIO.bindTaskCheap t f`: `BaseIO.bindTask t.task (ServerTask.task
 /// <$> f ·) (sync := true)` (the map is the identity on objects).
+#[lean_obj::lean_export("Lean.Server.ServerTask.BaseIO.bindTaskCheap", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn base_io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     ServerTask::mk(lean_types::externs::init::system::io::base_io_bind_task(
         task_of(t),
@@ -135,6 +147,7 @@ pub fn base_io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.BaseIO.bindTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.BaseIO.bindTaskCostly", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn base_io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     ServerTask::mk(lean_types::externs::init::system::io::base_io_bind_task(
         task_of(t),
@@ -145,6 +158,7 @@ pub fn base_io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.EIO.asTask act`: `EIO.asTask (prio := .dedicated) act`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.EIO.asTask", erased = [0, 1], world, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn eio_as_task(act: Obj) -> ServerTask<Obj> {
     let t: Task<Obj> =
         slean_init::system::init::system::io::eio_as_task(act, Nat::small(PRIO_DEDICATED as usize))
@@ -154,6 +168,7 @@ pub fn eio_as_task(act: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.EIO.mapTaskCheap f t`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.EIO.mapTaskCheap", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn eio_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::eio_map_task(
         f,
@@ -165,6 +180,7 @@ pub fn eio_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.EIO.mapTaskCostly f t`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.EIO.mapTaskCostly", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn eio_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::eio_map_task(
         f,
@@ -176,6 +192,7 @@ pub fn eio_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.EIO.bindTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.EIO.bindTaskCheap", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn eio_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::eio_bind_task(
         task_of(t),
@@ -187,6 +204,7 @@ pub fn eio_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.EIO.bindTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.EIO.bindTaskCostly", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn eio_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::eio_bind_task(
         task_of(t),
@@ -198,6 +216,7 @@ pub fn eio_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.IO.asTask act`: `IO.asTask (prio := .dedicated) act`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.IO.asTask", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn io_as_task(act: Obj) -> ServerTask<Obj> {
     let r =
         slean_init::system::init::system::io::io_as_task(act, Nat::small(PRIO_DEDICATED as usize));
@@ -205,6 +224,7 @@ pub fn io_as_task(act: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.IO.mapTaskCheap f t`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.IO.mapTaskCheap", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::io_map_task(
         f,
@@ -216,6 +236,7 @@ pub fn io_map_task_cheap(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.IO.mapTaskCostly f t`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.IO.mapTaskCostly", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::io_map_task(
         f,
@@ -227,6 +248,7 @@ pub fn io_map_task_costly(f: Obj, t: ServerTask<Obj>) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.IO.bindTaskCheap t f`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.IO.bindTaskCheap", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::io_bind_task(
         task_of(t),
@@ -238,6 +260,7 @@ pub fn io_bind_task_cheap(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 }
 
 /// `Lean.Server.ServerTask.IO.bindTaskCostly t f`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.IO.bindTaskCostly", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
     let r = slean_init::system::init::system::io::io_bind_task(
         task_of(t),
@@ -250,22 +273,26 @@ pub fn io_bind_task_costly(t: ServerTask<Obj>, f: Obj) -> ServerTask<Obj> {
 
 /// `Lean.Server.ServerTask.hasFinished t`: `IO.hasFinished t.task`, whether the task state is
 /// `finished` (2).
+#[lean_obj::lean_export("Lean.Server.ServerTask.hasFinished", erased = [0], world, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_finished(t: &ServerTask<Obj>) -> bool {
     lean_types::externs::init::system::io::get_task_state(t.task()) == 2
 }
 
 /// `Lean.Server.ServerTask.waitAny tasks`: `IO.waitAny (tasks.map (·.task))`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.waitAny", erased = [0, 2], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn wait_any(tasks: List<ServerTask<Obj>>) -> Obj {
     let tasks: List<Task<Obj>> = List::from_obj(tasks.into_obj());
     lean_types::externs::init::system::io::wait_any(&tasks)
 }
 
 /// `Lean.Server.ServerTask.cancel t`: `IO.cancel t.task`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.cancel", erased = [0], world, boxed)]
 pub fn cancel(t: &ServerTask<Obj>) {
     let _ = lean_types::externs::init::system::io::cancel(t.task());
 }
 
 /// `Lean.Task.asServerTask t`: `.mk t`.
+#[lean_obj::lean_export("Lean.Task.asServerTask", erased = [0], boxed)]
 pub fn as_server_task(t: &Task<Obj>) -> ServerTask<Obj> {
     ServerTask::mk(t.clone())
 }
@@ -285,6 +312,7 @@ pub fn tasks_of(ts: &List<ServerTask<Obj>>) -> List<Task<Obj>> {
 
 /// `Lean.Server.ServerTask.waitAny._auto_1`: the auto-parameter tactic `by exact Nat.zero_lt_succ
 /// _` as `waitAny`'s signature elaborates it (syntax without source information).
+#[lean_obj::lean_export("Lean.Server.ServerTask.waitAny._auto_1")]
 pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
     use lean_types::prelude::*;
@@ -335,27 +363,32 @@ pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
 // reach: raw objects, as the compiled forms take and return them.
 
 /// `Lean.Server.ServerTask.get._redArg`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.get._redArg")]
 pub fn get_red_arg(t: Obj) -> Obj {
     get(ServerTask::from_obj(t))
 }
 
 /// `Lean.Server.ServerTask.pure._redArg`.
+#[lean_obj::lean_export("Lean.Server.ServerTask.pure._redArg")]
 pub fn pure_red_arg(x: Obj) -> Obj {
     pure(x).into_obj()
 }
 
 /// `Lean.Server.ServerTask.wait._redArg` (`BaseIO`: the value itself).
+#[lean_obj::lean_export("Lean.Server.ServerTask.wait._redArg", world, boxed)]
 pub fn wait_red_arg(t: Obj) -> Obj {
     wait(ServerTask::from_obj(t))
 }
 
 /// `Lean.Server.ServerTask.cancel._redArg` (`BaseIO Unit`).
+#[lean_obj::lean_export("Lean.Server.ServerTask.cancel._redArg", world, boxed)]
 pub fn cancel_red_arg(t: &Obj) -> Obj {
     cancel(ServerTask::cast_ref(t));
     Obj::boxed(0)
 }
 
 /// `Lean.Task.asServerTask._redArg`.
+#[lean_obj::lean_export("Lean.Task.asServerTask._redArg", boxed)]
 pub fn as_server_task_red_arg(t: &Obj) -> Obj {
     as_server_task(Task::cast_ref(t)).into_obj()
 }
@@ -363,6 +396,7 @@ pub fn as_server_task_red_arg(t: &Obj) -> Obj {
 // The module's instances (spec 002 FR16: closed terms built once per process).
 
 /// `Lean.Server.instCoeTaskServerTask`: `⟨fun t => ⟨t⟩⟩` (a one-field structure: the task itself).
+#[lean_obj::lean_export("Lean.Server.instCoeTaskServerTask", erased = [0])]
 pub fn inst_coe_task_server_task() -> lean_types::init::coe::Coe<ServerTask<Obj>> {
     static COE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         crate::server::support::closure_fn(1, |mut a| a.pop().expect("the task")).into_obj()
@@ -371,6 +405,7 @@ pub fn inst_coe_task_server_task() -> lean_types::init::coe::Coe<ServerTask<Obj>
 }
 
 /// `Lean.Server.instCoeTaskServerTask._redArg`.
+#[lean_obj::lean_export("Lean.Server.instCoeTaskServerTask._redArg", world, boxed)]
 pub fn inst_coe_task_server_task_red_arg() -> Obj {
     inst_coe_task_server_task().into_obj()
 }

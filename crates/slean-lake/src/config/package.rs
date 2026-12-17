@@ -60,61 +60,73 @@ fn build_with(pkg: &Obj, i: usize) -> FilePath {
 }
 
 /// `Lake.Package.buildDir`.
+#[lean_obj::lean_export("Lake.Package.buildDir")]
 pub fn build_dir(pkg: Obj) -> FilePath {
     dir_with(&pkg, 5)
 }
 
 /// `Lake.Package.leanLibDir`.
+#[lean_obj::lean_export("Lake.Package.leanLibDir")]
 pub fn lean_lib_dir(pkg: Obj) -> FilePath {
     build_with(&pkg, 6)
 }
 
 /// `Lake.Package.irDir`.
+#[lean_obj::lean_export("Lake.Package.irDir")]
 pub fn ir_dir(pkg: Obj) -> FilePath {
     build_with(&pkg, 9)
 }
 
 /// `Lake.Package.binDir`.
+#[lean_obj::lean_export("Lake.Package.binDir")]
 pub fn bin_dir(pkg: Obj) -> FilePath {
     build_with(&pkg, 8)
 }
 
 /// `Lake.Package.srcDir`.
+#[lean_obj::lean_export("Lake.Package.srcDir")]
 pub fn src_dir(pkg: Obj) -> FilePath {
     dir_with(&pkg, 4)
 }
 
 /// `Lake.Package.rootDir`.
+#[lean_obj::lean_export("Lake.Package.rootDir")]
 pub fn root_dir(pkg: Obj) -> FilePath {
     dir_with(&pkg, 4)
 }
 
 /// `Lake.Package.lakeDir`: `dir / defaultLakeDir` (`.lake`).
+#[lean_obj::lean_export("Lake.Package.lakeDir")]
 pub fn lake_dir(pkg: Obj) -> FilePath {
     join_relative_port(fp(field(&pkg, 4)), FilePath::mk(LString::new(".lake")))
 }
 
 /// `Lake.Package.manifestFile`: `dir / relManifestFile`.
+#[lean_obj::lean_export("Lake.Package.manifestFile")]
 pub fn manifest_file(pkg: Obj) -> FilePath {
     join_relative_port(fp(field(&pkg, 4)), fp(field(&pkg, 9)))
 }
 
 /// `Lake.Package.relPkgsDir`: the configuration's packages directory, normalized.
+#[lean_obj::lean_export("Lake.Package.relPkgsDir")]
 pub fn rel_pkgs_dir(pkg: Obj) -> FilePath {
     normalize(fp(field(field(&pkg, 6), 0)))
 }
 
 /// `Lake.Package.pkgsDir`: `dir / relPkgsDir`.
+#[lean_obj::lean_export("Lake.Package.pkgsDir")]
 pub fn pkgs_dir(pkg: Obj) -> FilePath {
     dir_with(&pkg, 0)
 }
 
 /// `Lake.Package.name`: the package's base name.
+#[lean_obj::lean_export("Lake.Package.name", boxed)]
 pub fn name(pkg: &Obj) -> Name {
     Name::cast_ref(field(pkg, 1)).clone()
 }
 
 /// `Lake.Package.isRoot`: workspace index 0.
+#[lean_obj::lean_export("Lake.Package.isRoot", boxed)]
 pub fn is_root(pkg: &Obj) -> bool {
     Nat::cast_ref(field(pkg, 0)).is_zero()
 }
@@ -191,53 +203,53 @@ macro_rules! cfg_fields {
 
 cfg_fields! {
     /// `Lake.Package.description`.
-    description -> LString = cfg(18);
+    #[lean_obj::lean_export("Lake.Package.description", boxed)] description -> LString = cfg(18);
     /// `Lake.Package.homepage`.
-    homepage -> LString = cfg(20);
+    #[lean_obj::lean_export("Lake.Package.homepage", boxed)] homepage -> LString = cfg(20);
     /// `Lake.Package.license`.
-    license -> LString = cfg(21);
+    #[lean_obj::lean_export("Lake.Package.license", boxed)] license -> LString = cfg(21);
     /// `Lake.Package.keywords`.
-    keywords -> LArray<LString> = cfg(19);
+    #[lean_obj::lean_export("Lake.Package.keywords", boxed)] keywords -> LArray<LString> = cfg(19);
     /// `Lake.Package.extraDepTargets`.
-    extra_dep_targets -> LArray<Name> = cfg(2);
+    #[lean_obj::lean_export("Lake.Package.extraDepTargets", boxed)] extra_dep_targets -> LArray<Name> = cfg(2);
     /// `Lake.Package.moreGlobalServerArgs`.
-    more_global_server_args -> LArray<LString> = cfg(3);
+    #[lean_obj::lean_export("Lake.Package.moreGlobalServerArgs", boxed)] more_global_server_args -> LArray<LString> = cfg(3);
     /// `Lake.Package.testDriverArgs`.
-    test_driver_args -> LArray<LString> = cfg(13);
+    #[lean_obj::lean_export("Lake.Package.testDriverArgs", boxed)] test_driver_args -> LArray<LString> = cfg(13);
     /// `Lake.Package.lintDriverArgs`.
-    lint_driver_args -> LArray<LString> = cfg(15);
+    #[lean_obj::lean_export("Lake.Package.lintDriverArgs", boxed)] lint_driver_args -> LArray<LString> = cfg(15);
     /// `Lake.Package.version`.
-    version -> Obj = cfg(16);
+    #[lean_obj::lean_export("Lake.Package.version", boxed)] version -> Obj = cfg(16);
     /// `Lake.Package.versionTags`.
-    version_tags -> Obj = cfg(17);
+    #[lean_obj::lean_export("Lake.Package.versionTags", boxed)] version_tags -> Obj = cfg(17);
     /// `Lake.Package.releaseRepo?`.
-    release_repo_q -> LOption<LString> = cfg(10);
+    #[lean_obj::lean_export("Lake.Package.releaseRepo?", boxed)] release_repo_q -> LOption<LString> = cfg(10);
     /// `Lake.Package.enableArtifactCache?`.
-    enable_artifact_cache_q -> LOption<Boxed<bool>> = cfg(24);
+    #[lean_obj::lean_export("Lake.Package.enableArtifactCache?", boxed)] enable_artifact_cache_q -> LOption<Boxed<bool>> = cfg(24);
     /// `Lake.Package.restoreAllArtifacts?`.
-    restore_all_artifacts_q -> LOption<Boxed<bool>> = cfg(25);
+    #[lean_obj::lean_export("Lake.Package.restoreAllArtifacts?", boxed)] restore_all_artifacts_q -> LOption<Boxed<bool>> = cfg(25);
     /// `Lake.Package.moreLeanArgs`.
-    more_lean_args -> LArray<LString> = lean_cfg(1);
+    #[lean_obj::lean_export("Lake.Package.moreLeanArgs", boxed)] more_lean_args -> LArray<LString> = lean_cfg(1);
     /// `Lake.Package.weakLeanArgs`.
-    weak_lean_args -> LArray<LString> = lean_cfg(2);
+    #[lean_obj::lean_export("Lake.Package.weakLeanArgs", boxed)] weak_lean_args -> LArray<LString> = lean_cfg(2);
     /// `Lake.Package.moreLeancArgs`.
-    more_leanc_args -> LArray<LString> = lean_cfg(3);
+    #[lean_obj::lean_export("Lake.Package.moreLeancArgs", boxed)] more_leanc_args -> LArray<LString> = lean_cfg(3);
     /// `Lake.Package.weakLeancArgs`.
-    weak_leanc_args -> LArray<LString> = lean_cfg(5);
+    #[lean_obj::lean_export("Lake.Package.weakLeancArgs", boxed)] weak_leanc_args -> LArray<LString> = lean_cfg(5);
     /// `Lake.Package.moreLinkObjs`.
-    more_link_objs -> Obj = lean_cfg(6);
+    #[lean_obj::lean_export("Lake.Package.moreLinkObjs", boxed)] more_link_objs -> Obj = lean_cfg(6);
     /// `Lake.Package.moreLinkLibs`.
-    more_link_libs -> Obj = lean_cfg(7);
+    #[lean_obj::lean_export("Lake.Package.moreLinkLibs", boxed)] more_link_libs -> Obj = lean_cfg(7);
     /// `Lake.Package.moreLinkArgs`.
-    more_link_args -> LArray<LString> = lean_cfg(8);
+    #[lean_obj::lean_export("Lake.Package.moreLinkArgs", boxed)] more_link_args -> LArray<LString> = lean_cfg(8);
     /// `Lake.Package.weakLinkArgs`.
-    weak_link_args -> LArray<LString> = lean_cfg(9);
+    #[lean_obj::lean_export("Lake.Package.weakLinkArgs", boxed)] weak_link_args -> LArray<LString> = lean_cfg(9);
     /// `Lake.Package.platformIndependent`.
-    platform_independent -> LOption<Boxed<bool>> = lean_cfg(10);
+    #[lean_obj::lean_export("Lake.Package.platformIndependent", boxed)] platform_independent -> LOption<Boxed<bool>> = lean_cfg(10);
     /// `Lake.Package.dynlibs`.
-    dynlibs -> Obj = lean_cfg(11);
+    #[lean_obj::lean_export("Lake.Package.dynlibs", boxed)] dynlibs -> Obj = lean_cfg(11);
     /// `Lake.Package.plugins`.
-    plugins -> Obj = lean_cfg(12);
+    #[lean_obj::lean_export("Lake.Package.plugins", boxed)] plugins -> Obj = lean_cfg(12);
 }
 
 macro_rules! cfg_flags {
@@ -251,54 +263,60 @@ macro_rules! cfg_flags {
 
 cfg_flags! {
     /// `Lake.Package.bootstrap`.
-    bootstrap = cfg_byte(0);
+    #[lean_obj::lean_export("Lake.Package.bootstrap", boxed)] bootstrap = cfg_byte(0);
     /// `Lake.Package.precompileModules`.
-    precompile_modules = cfg_byte(1);
+    #[lean_obj::lean_export("Lake.Package.precompileModules", boxed)] precompile_modules = cfg_byte(1);
     /// `Lake.Package.preferReleaseBuild`.
-    prefer_release_build = cfg_byte(2);
+    #[lean_obj::lean_export("Lake.Package.preferReleaseBuild", boxed)] prefer_release_build = cfg_byte(2);
     /// `Lake.Package.reservoir`.
-    reservoir = cfg_byte(3);
+    #[lean_obj::lean_export("Lake.Package.reservoir", boxed)] reservoir = cfg_byte(3);
     /// `Lake.Package.libPrefixOnWindows`.
-    lib_prefix_on_windows = cfg_byte(4);
+    #[lean_obj::lean_export("Lake.Package.libPrefixOnWindows", boxed)] lib_prefix_on_windows = cfg_byte(4);
     /// `Lake.Package.allowImportAll`.
-    allow_import_all = cfg_byte(5);
+    #[lean_obj::lean_export("Lake.Package.allowImportAll", boxed)] allow_import_all = cfg_byte(5);
     /// `Lake.Package.fixedToolchain`.
-    fixed_toolchain = cfg_byte(6);
+    #[lean_obj::lean_export("Lake.Package.fixedToolchain", boxed)] fixed_toolchain = cfg_byte(6);
     /// `Lake.Package.precompileImports`.
-    precompile_imports = lean_byte(2);
+    #[lean_obj::lean_export("Lake.Package.precompileImports", boxed)] precompile_imports = lean_byte(2);
     /// `Lake.Package.requiresModuleSystem`.
-    requires_module_system = lean_byte(3);
+    #[lean_obj::lean_export("Lake.Package.requiresModuleSystem", boxed)] requires_module_system = lean_byte(3);
     /// `Lake.Package.allowNonModules`.
-    allow_non_modules = lean_byte(4);
+    #[lean_obj::lean_export("Lake.Package.allowNonModules", boxed)] allow_non_modules = lean_byte(4);
 }
 
 /// `Lake.Package.buildType` (`BuildType`'s index).
+#[lean_obj::lean_export("Lake.Package.buildType", boxed)]
 pub fn build_type(pkg: &Obj) -> u8 {
     lean_byte(pkg, 0)
 }
 
 /// `Lake.Package.backend` (`Backend`'s index).
+#[lean_obj::lean_export("Lake.Package.backend", boxed)]
 pub fn backend(pkg: &Obj) -> u8 {
     lean_byte(pkg, 1)
 }
 
 /// `Lake.Package.isPlatformIndependent`: `platformIndependent == some true`.
+#[lean_obj::lean_export("Lake.Package.isPlatformIndependent", boxed)]
 pub fn is_platform_independent(pkg: Obj) -> bool {
     platform_independent(&pkg).get().is_some_and(|b| b.get())
 }
 
 /// `Lake.Package.leanOptions`: the configuration's options as `LeanOptions`.
+#[lean_obj::lean_export("Lake.Package.leanOptions", boxed)]
 pub fn lean_options(pkg: &Obj) -> LeanOptions {
     lean_options_of_array(LArray::cast_ref(field(lean_cfg(pkg), 0)))
 }
 
 /// `Lake.Package.moreServerOptions`: the options, then the server's additional ones.
+#[lean_obj::lean_export("Lake.Package.moreServerOptions", boxed)]
 pub fn more_server_options(pkg: &Obj) -> LeanOptions {
     let base = lean_options(pkg);
     lean_options_append_array(base, LArray::cast_ref(field(lean_cfg(pkg), 4)))
 }
 
 /// `Lake.Package.id?`: the package's original name, unless it is bootstrapped.
+#[lean_obj::lean_export("Lake.Package.id?")]
 pub fn id_q(pkg: Obj) -> LOption<LString> {
     if bootstrap(&pkg) {
         LOption::none()
@@ -308,31 +326,37 @@ pub fn id_q(pkg: Obj) -> LOption<LString> {
 }
 
 /// `Lake.Package.prettyName`: the base name, unescaped.
+#[lean_obj::lean_export("Lake.Package.prettyName")]
 pub fn pretty_name(pkg: Obj) -> LString {
     plain(field(&pkg, 1))
 }
 
 /// `Lake.Package.cacheScope`: the base name, unescaped.
+#[lean_obj::lean_export("Lake.Package.cacheScope")]
 pub fn cache_scope(pkg: Obj) -> LString {
     plain(field(&pkg, 1))
 }
 
 /// `Lake.Package.reservoirName`: the original name, unescaped.
+#[lean_obj::lean_export("Lake.Package.reservoirName")]
 pub fn reservoir_name(pkg: Obj) -> LString {
     plain(field(&pkg, 3))
 }
 
 /// `Lake.PackageSet.empty`: `∅`.
+#[lean_obj::lean_export("Lake.PackageSet.empty")]
 pub fn package_set_empty() -> Obj {
     crate::config::module::module_set_empty()
 }
 
 /// `Lake.OrdPackageSet.empty`: `OrdHashSet.empty`.
+#[lean_obj::lean_export("Lake.OrdPackageSet.empty")]
 pub fn ord_package_set_empty() -> Obj {
     crate::config::module::ord_module_set_empty()
 }
 
 /// `Lake.Package.reservoirScope` (private): `<scope>/<original name>`, unescaped.
+#[lean_obj::lean_export("_private.Lake.Config.Package.0.Lake.Package.reservoirScope")]
 pub fn reservoir_scope(pkg: Obj) -> Obj {
     let scope = LString::cast_ref(field(&pkg, 10)).as_str();
     let s = format!("{scope}/{}", plain(field(&pkg, 3)).as_str());
@@ -340,6 +364,7 @@ pub fn reservoir_scope(pkg: Obj) -> Obj {
 }
 
 /// `Lake.Package.reservoirScope?`: `reservoirScope`, unless the scope is empty.
+#[lean_obj::lean_export("Lake.Package.reservoirScope?")]
 pub fn reservoir_scope_q(pkg: Obj) -> LOption<Obj> {
     if LString::cast_ref(field(&pkg, 10)).as_str().is_empty() {
         LOption::none()
@@ -349,6 +374,7 @@ pub fn reservoir_scope_q(pkg: Obj) -> LOption<Obj> {
 }
 
 /// `Lake.Package.remoteUrl?`: the remote URL, unless it is empty.
+#[lean_obj::lean_export("Lake.Package.remoteUrl?", boxed)]
 pub fn remote_url_q(pkg: &Obj) -> LOption<LString> {
     let url = LString::cast_ref(field(pkg, 11));
     if url.as_str().is_empty() {
@@ -359,27 +385,32 @@ pub fn remote_url_q(pkg: &Obj) -> LOption<LString> {
 }
 
 /// `Lake.Package.relLakeDir`: `.lake`.
+#[lean_obj::lean_export("Lake.Package.relLakeDir", boxed)]
 pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
 /// `Lake.Package.relLakeDir._redArg`: `.lake`, whatever the package.
+#[lean_obj::lean_export("Lake.Package.relLakeDir._redArg", world, boxed)]
 pub fn rel_lake_dir_red_arg() -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
+#[lean_obj::lean_export("Lake.Package.buildArchiveFile")]
 pub fn build_archive_file(pkg: Obj) -> FilePath {
     let archive = LString::cast_ref(field(&pkg, 21)).as_str().to_string();
     under(lake_dir(pkg), &archive)
 }
 
 /// `Lake.Package.barrelFile`: `build.barrel` in the Lake directory.
+#[lean_obj::lean_export("Lake.Package.barrelFile")]
 pub fn barrel_file(pkg: Obj) -> FilePath {
     under(lake_dir(pkg), "build.barrel")
 }
 
 /// `Lake.Package.bootstrapIncludeDir`: `include` in the build directory.
+#[lean_obj::lean_export("Lake.Package.bootstrapIncludeDir")]
 pub fn bootstrap_include_dir(pkg: Obj) -> FilePath {
     under(build_dir(pkg), "include")
 }
@@ -391,22 +422,26 @@ fn native_lib_dir(pkg: Obj) -> FilePath {
 }
 
 /// `Lake.Package.staticLibDir`.
+#[lean_obj::lean_export("Lake.Package.staticLibDir")]
 pub fn static_lib_dir(pkg: Obj) -> FilePath {
     native_lib_dir(pkg)
 }
 
 /// `Lake.Package.sharedLibDir`.
+#[lean_obj::lean_export("Lake.Package.sharedLibDir")]
 pub fn shared_lib_dir(pkg: Obj) -> FilePath {
     native_lib_dir(pkg)
 }
 
 /// `Lake.Package.relLicenseFiles`: the configured license files, normalized.
+#[lean_obj::lean_export("Lake.Package.relLicenseFiles")]
 pub fn rel_license_files(pkg: Obj) -> LArray<FilePath> {
     let files = LArray::<FilePath>::cast_ref(field(cfg(&pkg), 22));
     LArray::from_vec(files.iter().map(|f| normalize(f.clone())).collect())
 }
 
 /// `Lake.Package.licenseFiles`: the license files in the package directory.
+#[lean_obj::lean_export("Lake.Package.licenseFiles")]
 pub fn license_files(pkg: Obj) -> LArray<FilePath> {
     let dir = fp(field(&pkg, 4));
     let rel = rel_license_files(pkg);
@@ -418,17 +453,20 @@ pub fn license_files(pkg: Obj) -> LArray<FilePath> {
 }
 
 /// `Lake.Package.relReadmeFile`: the configured readme, normalized.
+#[lean_obj::lean_export("Lake.Package.relReadmeFile")]
 pub fn rel_readme_file(pkg: Obj) -> FilePath {
     normalize(fp(field(cfg(&pkg), 23)))
 }
 
 /// `Lake.Package.readmeFile`: the readme in the package directory.
+#[lean_obj::lean_export("Lake.Package.readmeFile")]
 pub fn readme_file(pkg: Obj) -> FilePath {
     let dir = fp(field(&pkg, 4));
     join_relative_port(dir, rel_readme_file(pkg))
 }
 
 /// `Lake.Package.clean`: remove the build directory.
+#[lean_obj::lean_export("Lake.Package.clean", io, boxed)]
 pub fn clean(pkg: Obj) -> Result<(), IoError> {
     crate::util::io::remove_dir_all_if_exists(&build_dir(pkg))
 }
@@ -443,21 +481,25 @@ lean_obj::import! {
 }
 
 /// `Lake.Package.instBEq`: `beq p1 p2 := p1.wsIdx == p2.wsIdx`.
+#[lean_obj::lean_export("Lake.Package.instBEq")]
 pub fn package_inst_beq() -> Obj {
     beq_pap().into_obj()
 }
 
 /// `Lake.Package.instHashable`: `hash pkg := hash pkg.keyName`.
+#[lean_obj::lean_export("Lake.Package.instHashable")]
 pub fn package_inst_hashable() -> Obj {
     hash_pap().into_obj()
 }
 
 /// `Lake.Package.instQueryJson`: `⟨(toJson ·.keyName)⟩`.
+#[lean_obj::lean_export("Lake.Package.instQueryJson")]
 pub fn package_inst_query_json() -> Obj {
     query_json_pap().into_obj()
 }
 
 /// `Lake.Package.instQueryText`: `⟨(·.prettyName)⟩`.
+#[lean_obj::lean_export("Lake.Package.instQueryText")]
 pub fn package_inst_query_text() -> Obj {
     query_text_pap().into_obj()
 }
@@ -520,6 +562,8 @@ pub fn inst_inhabited_package() -> Obj {
 }
 
 /// `Lake.instTypeNamePostUpdateHookDecl` (`deriving TypeName`, and its hygienic `instImpl`).
+#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.Package.1275829001._hygCtx._hyg.12")]
+#[lean_obj::lean_export("Lake.instTypeNamePostUpdateHookDecl")]
 pub fn inst_type_name_post_update_hook_decl() -> Obj {
     crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
 }
@@ -527,12 +571,14 @@ pub fn inst_type_name_post_update_hook_decl() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.Package.instBEq._lam_0`: `p1.wsIdx == p2.wsIdx`.
+#[lean_obj::lean_export("Lake.Package.instBEq._lam_0", boxed)]
 pub fn package_inst_beq_lam_0(p1: &Obj, p2: &Obj) -> u8 {
     let idx = |p: &Obj| Nat::cast_ref(p.ctor().expect("a Package").field(0)).clone();
     (idx(p1) == idx(p2)) as u8
 }
 
 /// `Lake.Package.instHashable._lam_0`: `hash pkg.keyName`.
+#[lean_obj::lean_export("Lake.Package.instHashable._lam_0", boxed)]
 pub fn package_inst_hashable_lam_0(p: &Obj) -> u64 {
     <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
         p.ctor().expect("a Package").field(2),
@@ -540,6 +586,7 @@ pub fn package_inst_hashable_lam_0(p: &Obj) -> u64 {
 }
 
 /// `Lake.Package.instQueryJson._lam_0`: `toJson pkg.keyName` (its string).
+#[lean_obj::lean_export("Lake.Package.instQueryJson._lam_0")]
 pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(2)).clone();
     Obj::new_ctor(
@@ -551,6 +598,7 @@ pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
 }
 
 /// `Lake.Package.instQueryText._lam_0`: `pkg.prettyName` (`baseName.toString false`).
+#[lean_obj::lean_export("Lake.Package.instQueryText._lam_0")]
 pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(1)).clone();
     slean_init::core_data::init::data::to_string::name::name_to_string(n, false).into_obj()
@@ -560,6 +608,10 @@ pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
 /// `targetDeclMap := targetDecls.foldl (fun m d => m.insert d.name (.mk d rfl)) {}`), specialized
 /// (`Array.foldlMUnsafe.fold` at `instInhabitedPackage.default`): each declaration under its name
 /// (`ConfigDecl.name`, its second field); an `NConfigDecl` is represented as its declaration.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.instInhabitedPackage.default.spec_1",
+    boxed
+)]
 pub fn target_decl_map_fold(decls: &Obj, i: usize, stop: usize, init: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -578,6 +630,9 @@ pub fn target_decl_map_fold(decls: &Obj, i: usize, stop: usize, init: Obj) -> Ob
 /// `Std.DTreeMap.Internal.Impl.insert k v t` of the `DNameMap` in `Package`'s derived `default`
 /// (Package.lean's `targetDeclMap`, specialized at `instInhabitedPackage.default`; Lake's compiled
 /// wrapper of the specialization still calls it): `v` under the name `k` (`Name.quickCmp`).
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.insert._at_.Lake.instInhabitedPackage.default.spec_0._redArg"
+)]
 pub fn target_decl_map_insert(k: Obj, v: Obj, t: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -628,8 +683,8 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_SYSTEM_PLATFORM_TARGET: lean_obj::Obj = "l_System_Platform_target";
     }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedpackage "Lake.instInhabitedPackage" = { c_l_lake_instinhabitedpackage_default() } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedpackage_default "Lake.instInhabitedPackage.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage")] pub c_l_lake_instinhabitedpackage "Lake.instInhabitedPackage" = { c_l_lake_instinhabitedpackage_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPackage.default")] pub c_l_lake_instinhabitedpackage_default "Lake.instInhabitedPackage.default" = {
         let x_1 = nat(0);
         let x_2 = boxed(0);
         let x_3 = c_l_lake_instinhabitedpackage_default_closed_0();

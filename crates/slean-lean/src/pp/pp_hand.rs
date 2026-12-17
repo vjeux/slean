@@ -10,6 +10,7 @@ use lean_types::prelude::*;
 /// `Lean.PrettyPrinter.Formatter.parseToken s` (`src/Lean/PrettyPrinter/Formatter.lean`): the
 /// state after parsing whitespace then a token of `s` (comment tokens included), with the
 /// formatter's token table.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.parseToken", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn parse_token(
     m: &mut FormatterM<'_>,
     s: LString,
@@ -57,6 +58,7 @@ pub fn parse_token(
 /// `Lean.PrettyPrinter.Formatter.mkAntiquot.formatter name kind anonymous isPseudoKind`
 /// (`src/Lean/Parser.lean`, `@[export lean_mk_antiquot_formatter]`): `Parser.mkAntiquot.formatter`,
 /// whose port slean-grammar generates (reached through its symbol).
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.mkAntiquot.formatter", symbol = "lean_mk_antiquot_formatter", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn mk_antiquot_formatter(
     m: &mut FormatterM<'_>,
     name: LString,
@@ -70,6 +72,7 @@ pub fn mk_antiquot_formatter(
 
 /// `Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer` (`lean_mk_antiquot_parenthesizer`):
 /// `Parser.mkAntiquot.parenthesizer`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer", symbol = "lean_mk_antiquot_parenthesizer", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn mk_antiquot_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     name: LString,

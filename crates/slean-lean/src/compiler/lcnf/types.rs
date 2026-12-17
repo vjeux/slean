@@ -304,26 +304,32 @@ pub mod entries {
     use super::*;
 
     /// `Expr.isVoid`.
+    #[lean_obj::lean_export("Lean.Expr.isVoid", boxed)]
     pub fn is_void(e: &Expr) -> bool {
         super::is_void(e)
     }
     /// `Expr.isErased`.
+    #[lean_obj::lean_export("Lean.Expr.isErased", boxed)]
     pub fn is_erased(e: &Expr) -> bool {
         super::is_erased(e)
     }
     /// `Expr.isAny`.
+    #[lean_obj::lean_export("Lean.Expr.isAny", boxed)]
     pub fn is_any(e: &Expr) -> bool {
         super::is_any(e)
     }
     /// `isPropFormerTypeQuick`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormerTypeQuick", boxed)]
     pub fn is_prop_former_type_quick(e: &Expr) -> bool {
         super::is_prop_former_type_quick(e)
     }
     /// `joinTypes`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.joinTypes")]
     pub fn join_types(a: Expr, b: Expr) -> Expr {
         super::join_types(&a, &b)
     }
     /// `joinTypes?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.joinTypes?")]
     pub fn join_types_q(a: Expr, b: Expr) -> lean_types::Option<Expr> {
         match super::join_types_q(&a, &b) {
             Some(e) => lean_types::Option::some(e),
@@ -331,10 +337,12 @@ pub mod entries {
         }
     }
     /// `isTypeFormerType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isTypeFormerType", boxed)]
     pub fn is_type_former_type(e: Expr) -> bool {
         super::is_type_former_type(&e)
     }
     /// `instantiateForall`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateForall", boxed)]
     pub fn instantiate_forall(
         m: &mut CoreM<'_>,
         ty: Expr,
@@ -343,14 +351,17 @@ pub mod entries {
         super::instantiate_forall(m, &ty, &ps.iter().cloned().collect::<Vec<_>>())
     }
     /// `isPredicateType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPredicateType", boxed)]
     pub fn is_predicate_type(e: Expr) -> bool {
         super::is_predicate_type(&e)
     }
     /// `maybeTypeFormerType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.maybeTypeFormerType", boxed)]
     pub fn maybe_type_former_type(e: Expr) -> bool {
         super::maybe_type_former_type(&e)
     }
     /// `isClass?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isClass?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Result<lean_types::Option<Name>, Exception> {
         Ok(match super::is_class_q(m, ty) {
             Some(n) => lean_types::Option::some(n),
@@ -358,6 +369,7 @@ pub mod entries {
         })
     }
     /// `isArrowClass?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isArrowClass?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_arrow_class_q(
         m: &mut CoreM<'_>,
         ty: Expr,
@@ -368,38 +380,47 @@ pub mod entries {
         })
     }
     /// `getArrowArity`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getArrowArity")]
     pub fn get_arrow_arity(e: Expr) -> Nat {
         super::get_arrow_arity(&e)
     }
     /// `isInductiveWithNoCtors`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isInductiveWithNoCtors", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_inductive_with_no_ctors(m: &mut CoreM<'_>, ty: &Expr) -> Result<bool, Exception> {
         Ok(super::is_inductive_with_no_ctors(m, ty))
     }
     /// `mkBoxedName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkBoxedName")]
     pub fn mk_boxed_name(n: Name) -> Name {
         super::mk_boxed_name(n)
     }
     /// `isBoxedName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isBoxedName", boxed)]
     pub fn is_boxed_name(n: &Name) -> bool {
         super::is_boxed_name(n)
     }
     /// `Expr.isScalar` (ImpureType).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isScalar", boxed)]
     pub fn is_scalar(e: &Expr) -> bool {
         super::is_scalar(e)
     }
     /// `Expr.isObj` (ImpureType).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isObj", boxed)]
     pub fn is_obj(e: &Expr) -> bool {
         super::is_obj(e)
     }
     /// `Expr.isPossibleRef` (ImpureType).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isPossibleRef", boxed)]
     pub fn is_possible_ref(e: &Expr) -> bool {
         super::is_possible_ref(e)
     }
     /// `Expr.isDefiniteRef` (ImpureType).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isDefiniteRef", boxed)]
     pub fn is_definite_ref(e: &Expr) -> bool {
         super::is_definite_ref(e)
     }
     /// `Expr.boxed` (ImpureType).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.boxed", boxed)]
     pub fn boxed(e: &Expr) -> Expr {
         super::boxed(e)
     }
@@ -865,14 +886,17 @@ pub mod meta_entries {
     use super::*;
 
     /// `isPropFormerType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormerType", boxed)]
     pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
         super::is_prop_former_type(m, &ty)
     }
     /// `isPropFormer`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormer", boxed)]
     pub fn is_prop_former(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_prop_former(m, &e)
     }
     /// `toLCNFType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.toLCNFType", boxed)]
     pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         super::to_lcnf_type(m, ty)
     }
@@ -920,58 +944,72 @@ pub mod const_entries {
     }
 
     /// `erasedExpr`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.erasedExpr")]
     pub fn erased_expr() -> Expr {
         super::erased_expr()
     }
     /// `anyExpr`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyExpr")]
     pub fn any_expr() -> Expr {
         super::any_expr()
     }
     /// `ImpureType.float`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.float")]
     pub fn impure_float() -> Expr {
         c(&["Float"])
     }
     /// `ImpureType.float32`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.float32")]
     pub fn impure_float32() -> Expr {
         c(&["Float32"])
     }
     /// `ImpureType.uint8`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint8")]
     pub fn impure_uint8() -> Expr {
         c(&["UInt8"])
     }
     /// `ImpureType.uint16`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint16")]
     pub fn impure_uint16() -> Expr {
         c(&["UInt16"])
     }
     /// `ImpureType.uint32`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint32")]
     pub fn impure_uint32() -> Expr {
         c(&["UInt32"])
     }
     /// `ImpureType.uint64`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.uint64")]
     pub fn impure_uint64() -> Expr {
         c(&["UInt64"])
     }
     /// `ImpureType.usize`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.usize")]
     pub fn impure_usize() -> Expr {
         c(&["USize"])
     }
     /// `ImpureType.erased`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.erased")]
     pub fn impure_erased() -> Expr {
         c(&["lcErased"])
     }
     /// `ImpureType.object`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.object")]
     pub fn impure_object() -> Expr {
         c(&["obj"])
     }
     /// `ImpureType.tobject`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.tobject")]
     pub fn impure_tobject() -> Expr {
         c(&["tobj"])
     }
     /// `ImpureType.tagged`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.tagged")]
     pub fn impure_tagged() -> Expr {
         c(&["tagged"])
     }
     /// `ImpureType.void`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.void")]
     pub fn impure_void() -> Expr {
         c(&["lcVoid"])
     }
@@ -984,7 +1022,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_term_u25fe "Lean.Compiler.«term◾»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.term◾")] pub c_l_lean_compiler_term_u25fe "Lean.Compiler.«term◾»" = {
         let v107_x_1 = s("◾");
         let v108_x_1 = ctor(5, [v107_x_1.clone()], 0).finish();
         let v108_x_2 = nat(1024);

@@ -14,6 +14,11 @@ fn add(module: &[&str], decl: &[&str], ctx: u64, doc: &str) -> Result<(), IoErro
 }
 
 /// The docstring of src/Lean/Meta/Tactic/ElimInfo.lean: `cases_eliminator`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_cases_eliminator() -> Result<(), IoError> {
     add(
         &["Lean", "Meta", "Tactic", "ElimInfo"],
@@ -24,6 +29,11 @@ pub fn init_fn_doc_string_cases_eliminator() -> Result<(), IoError> {
 }
 
 /// The docstring of src/Lean/Meta/Tactic/ElimInfo.lean: `induction_eliminator`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_induction_eliminator() -> Result<(), IoError> {
     add(
         &["Lean", "Meta", "Tactic", "ElimInfo"],
@@ -34,6 +44,11 @@ pub fn init_fn_doc_string_induction_eliminator() -> Result<(), IoError> {
 }
 
 /// The docstring of src/Lean/Meta/Tactic/Rfl.lean: `refl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._regBuiltin._private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn.docString_1._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_refl() -> Result<(), IoError> {
     add(
         &["Lean", "Meta", "Tactic", "Rfl"],
@@ -44,6 +59,11 @@ pub fn init_fn_doc_string_refl() -> Result<(), IoError> {
 }
 
 /// The docstring of src/Lean/Meta/Tactic/Symm.lean: `symm`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._regBuiltin._private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn.docString_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_symm() -> Result<(), IoError> {
     add(
         &["Lean", "Meta", "Tactic", "Symm"],
@@ -54,6 +74,11 @@ pub fn init_fn_doc_string_symm() -> Result<(), IoError> {
 }
 
 /// The docstring of src/Lean/Elab/Tactic/Monotonicity.lean: `partial_fixpoint_monotone`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._regBuiltin._private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn.docString_1._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_doc_string_partial_fixpoint_monotone() -> Result<(), IoError> {
     add(
         &["Lean", "Elab", "Tactic", "Monotonicity"],

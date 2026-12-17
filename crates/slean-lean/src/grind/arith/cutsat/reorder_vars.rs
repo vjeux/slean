@@ -138,6 +138,7 @@ fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
 }
 
 /// `cost₁ info`: `max dvd (min lower upper)`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.cost₁", boxed)]
 pub fn cost1(info: &VarInfo) -> Nat {
     cost1_of(&Info {
         lower: info.max_lower_coeff().clone(),
@@ -151,6 +152,7 @@ fn cost1_of(i: &Info) -> Nat {
 }
 
 /// `cost₂ info`: `max dvd (max lower upper)`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.cost₂", boxed)]
 pub fn cost2(info: &VarInfo) -> Nat {
     cost2_of(&Info {
         lower: info.max_lower_coeff().clone(),
@@ -199,6 +201,7 @@ fn renamed(old2new: &LArray<Nat>, x: &Nat) -> Nat {
 }
 
 /// `Poly.reorder p old2new`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.reorder", boxed)]
 pub fn poly_reorder(p: Poly, old2new: &LArray<Nat>) -> Poly {
     let mut mons = Vec::new();
     let mut q = &p;
@@ -221,6 +224,7 @@ pub fn poly_reorder(p: Poly, old2new: &LArray<Nat>) -> Poly {
 }
 
 /// `DvdCnstr.reorder c old2new`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.reorder", boxed)]
 pub fn dvd_reorder(c: DvdCnstr, old2new: &LArray<Nat>) -> DvdCnstr {
     let p = poly_reorder(c.p().clone(), old2new);
     let c2 = c.clone().with_p(p).with_h(DvdCnstrProof::reorder(c));
@@ -228,18 +232,21 @@ pub fn dvd_reorder(c: DvdCnstr, old2new: &LArray<Nat>) -> DvdCnstr {
 }
 
 /// `EqCnstr.reorder c old2new`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.reorder", boxed)]
 pub fn eq_reorder(c: EqCnstr, old2new: &LArray<Nat>) -> EqCnstr {
     let p = poly_reorder(c.p().clone(), old2new);
     eq_norm(EqCnstr::mk(p, EqCnstrProof::reorder(c)))
 }
 
 /// `LeCnstr.reorder c old2new`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.reorder", boxed)]
 pub fn le_reorder(c: LeCnstr, old2new: &LArray<Nat>) -> LeCnstr {
     let p = poly_reorder(c.p().clone(), old2new);
     le_cnstr::norm(LeCnstr::mk(p, LeCnstrProof::reorder(c)))
 }
 
 /// `DiseqCnstr.reorder c old2new`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.reorder", boxed)]
 pub fn diseq_reorder(c: DiseqCnstr, old2new: &LArray<Nat>) -> DiseqCnstr {
     let p = poly_reorder(c.p().clone(), old2new);
     diseq_norm(DiseqCnstr::mk(p, DiseqCnstrProof::reorder(c)))
@@ -307,6 +314,7 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
 
 /// `reorderVars`: the variables renamed by `cmp`'s order when a variable is out of place (any
 /// on the first reordering, one with `cost₁ > 1` afterwards).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVars", boxed)]
 pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let n = PersistentArrayExt::size(vars(&s));
@@ -441,6 +449,7 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `reorderVarMap m new2old`'s C entry signature (`[Inhabited α]` as its default value):
 /// `m.get! j` for each `j` of `new2old`, out of range Lean's panic and the default.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVarMap", erased = [0], red_arg(x1, x2, x3))]
 pub fn entry_reorder_var_map(
     inst: lean_types::init::prelude::Inhabited<Obj>,
     m: Obj,
@@ -468,6 +477,7 @@ pub fn entry_reorder_var_map(
 
 /// `reorderDiseqSplits m old2new`: the decision variables of disequality splits keyed by the
 /// reordered polynomials (`for (p, h) in m`, in the map's fold order).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderDiseqSplits", boxed)]
 pub fn entry_reorder_diseq_splits(m: &Obj, old2new: LArray<Nat>) -> Obj {
     type M = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
         Poly,

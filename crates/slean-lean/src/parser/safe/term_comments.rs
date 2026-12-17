@@ -63,10 +63,12 @@ pub mod entries {
     use super::*;
 
     /// `Lean.Parser.Command.docCommentCloseFn`.
+    #[lean_obj::lean_export("Lean.Parser.Command.docCommentCloseFn")]
     pub fn doc_comment_close_fn(c: ParserContext, s: ParserState) -> ParserState {
         super::doc_comment_close_fn(&c, s)
     }
     /// `Lean.Parser.Command.commentBodyFn`.
+    #[lean_obj::lean_export("Lean.Parser.Command.commentBodyFn")]
     pub fn comment_body_fn(c: ParserContext, s: ParserState) -> ParserState {
         super::comment_body_fn(&c, s)
     }
@@ -132,6 +134,7 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `versoCommentBodyFn`, as exported.
+#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBodyFn")]
 pub fn verso_comment_body_fn_entry(c: ParserContext, s: ParserState) -> ParserState {
     verso_comment_body_fn(&c, s)
 }

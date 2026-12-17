@@ -7,6 +7,11 @@ use lean_obj::Obj;
 
 /// `builtin_initialize labelExtensionMapRef : IO.Ref LabelExtensionMap ← IO.mkRef {}`: its
 /// `initFn` (`{}` the empty `Std.HashMap Name LabelExtension`).
+#[lean_obj::lean_export(
+    "_private.Lean.LabelAttribute.0.Lean.initFn._@.Lean.LabelAttribute.897315755._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_label_extension_map_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::hash_map::HashMapExt as _;
     let empty = lean_types::lean_std::data::hash_map::basic::HashMap::<

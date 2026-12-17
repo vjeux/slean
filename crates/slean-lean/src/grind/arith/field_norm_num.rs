@@ -656,6 +656,7 @@ pub fn is_applicable(e: &Expr) -> bool {
 }
 
 /// `evalFieldExpr? e type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.evalFieldExpr?", boxed)]
 pub fn eval_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Prod<Rat, Expr>>> {
     if !is_applicable(&e) {
         return Ok(LOption::none());
@@ -666,6 +667,7 @@ pub fn eval_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Pr
 
 /// `normFieldExpr? e type`: `(r, h)` with `r` the normal form of `e`'s value (an integer cast,
 /// an inverse of a natural cast, or their product) and `h : e = r`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normFieldExpr?", boxed)]
 pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
     if !is_applicable(&e) {
         return Ok(LOption::none());
@@ -737,6 +739,10 @@ pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Pr
 }
 
 /// `isApplicable`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.FieldNormNum.0.Lean.Meta.Grind.Arith.FieldNormNum.isApplicable",
+    boxed
+)]
 pub fn entry_is_applicable(e: Expr) -> bool {
     is_applicable(&e)
 }

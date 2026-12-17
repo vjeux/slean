@@ -139,6 +139,10 @@ fn is_forall(e: &Expr) -> bool {
 }
 
 /// `isBoolEqTarget declName` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.SimpUtil.0.Lean.Meta.Grind.isBoolEqTarget",
+    boxed
+)]
 pub fn is_bool_eq_target(decl_name: &Name) -> bool {
     [
         BOOL_AND.get(),
@@ -169,6 +173,7 @@ fn mdiscr(m: &mut MetaSimpM<'_>, x: &Expr) -> Expr {
     keys = "c:Eq:3 * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.simpEq", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((f, args)) = match_app(&e, EQ.get(), 3) else {
@@ -223,6 +228,7 @@ pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "c:dite:5 * * * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.simpDIte", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
 pub fn simp_d_ite(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((f, args)) = match_app(&e, DITE.get(), 5) else {
@@ -277,6 +283,7 @@ fn has_loose_bvars(e: &Expr) -> bool {
     keys = "c:Not:1 *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.pushNot", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((_, args)) = match_app(&e, NOT.get(), 1) else {
@@ -414,6 +421,7 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "c:Or:2 * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.simpOr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
 pub fn simp_or(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((_, args)) = match_app(&e, OR.get(), 2) else {
@@ -464,6 +472,7 @@ pub fn simp_or(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "c:Eq:3 * * *",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.reduceCtorEqCheap", boxed)]
 pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     let e = discr(m, &e);
@@ -513,6 +522,7 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "*",
     sets = ""
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.unfoldReducibleSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn unfold_reducible_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     crate::sym::sym_m::unfold_reducible_step(meta(m), e)
 }
@@ -527,6 +537,7 @@ name! {
 
 /// `getNormTheorems`: the `[grind norm]` theorems, with `GE.ge`, `GT.gt`, `Nat.cast`, `Bool.xor`
 /// and `Ne` unfolded.
+#[lean_obj::lean_export("Lean.Meta.Grind.getNormTheorems", boxed)]
 pub fn get_norm_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
@@ -561,6 +572,7 @@ pub fn get_norm_theorems(
 /// while the environment's state is the same object: `[grind]` attributes and the normalizer call
 /// this once per theorem, and each rebuild re-inserted some 30 simprocs into their discrimination
 /// trees.
+#[lean_obj::lean_export("Lean.Meta.Grind.getSimprocs", boxed, red_arg(x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_simprocs(
     m: &mut MetaM<'_>,
 ) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
@@ -616,6 +628,7 @@ fn build_simprocs(
 /// normalization theorems, simp's congruence theorems, and arithmetic on, `zeta`/`zetaDelta` from
 /// `config`, `bitVecOfNat`, `catchRuntime`, `warnExponents` and `implicitDefEqProofs` off (the
 /// other fields at their defaults).
+#[lean_obj::lean_export("Lean.Meta.Grind.getSimpContext", boxed)]
 pub fn get_simp_context(
     m: &mut MetaM<'_>,
     config: &lean_types::init::grind::config::Config,
@@ -672,6 +685,7 @@ pub fn get_simp_context(
 
 /// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
 /// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
+#[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
 pub fn register_norm_theorems(
     m: &mut MetaM<'_>,
     pre_decl_names: &lean_obj::LArray<Name>,

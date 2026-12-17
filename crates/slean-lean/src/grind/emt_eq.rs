@@ -43,6 +43,7 @@ name! {
 }
 
 /// `mkEqBwdPattern u α lhs rhs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqBwdPattern")]
 pub fn mk_eq_bwd_pattern(u: List<Level>, alpha: Expr, lhs: Expr, rhs: Expr) -> Expr {
     let c = Expr::r#const(EQ_BWD_PATTERN.get().clone(), u);
     [alpha, lhs, rhs].into_iter().fold(c, Expr::app)
@@ -206,6 +207,7 @@ fn trace(
 /// `mkEMatchEqTheoremCore origin levelParams proof normalizePattern useLhs gen showInfo`: the
 /// equation's left- (or right-) hand side as its pattern.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchEqTheoremCore", boxed)]
 pub fn mk_ematch_eq_theorem_core(
     m: &mut MetaM<'_>,
     origin: Origin,
@@ -284,6 +286,7 @@ pub fn mk_ematch_eq_theorem_core(
 
 /// `mkEMatchEqBwdTheoremCore origin levelParams proof showInfo`: the whole equation (as
 /// `Grind.eqBwdPattern`) as the pattern.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchEqBwdTheoremCore", boxed)]
 pub fn mk_ematch_eq_bwd_theorem_core(
     m: &mut MetaM<'_>,
     origin: Origin,
@@ -361,6 +364,7 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
 }
 
 /// `mkEMatchTheorem declName numParams patterns kind minIndexable cnstrs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheorem", boxed)]
 pub fn mk_ematch_theorem(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -386,6 +390,7 @@ pub fn mk_ematch_theorem(
 }
 
 /// `mkEMatchEqTheorem declName normalizePattern useLhs gen showInfo`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchEqTheorem", boxed)]
 pub fn mk_ematch_eq_theorem(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -465,16 +470,19 @@ fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
 }
 
 /// `EMatchTheoremKind.isEqLhs k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.isEqLhs", boxed)]
 pub fn is_eq_lhs(k: &EMatchTheoremKind) -> bool {
     matches!(k.view(), EMatchTheoremKindView::EqLhs { .. })
 }
 
 /// `EMatchTheoremKind.isDefault k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.isDefault", boxed)]
 pub fn is_default(k: &EMatchTheoremKind) -> bool {
     matches!(k.view(), EMatchTheoremKindView::Default { .. })
 }
 
 /// `mkEMatchTheoremForDecl declName thmKind prios showInfo minIndexable`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchTheoremForDecl", boxed)]
 pub fn mk_ematch_theorem_for_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -517,6 +525,7 @@ pub fn mk_ematch_theorem_for_decl(
 }
 
 /// `mkEMatchEqTheoremsForDef? declName showInfo`: the equation theorems of a definition.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEMatchEqTheoremsForDef?", boxed)]
 pub fn mk_ematch_eq_theorems_for_def_q(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -545,37 +554,56 @@ pub fn mk_ematch_eq_theorems_for_def_q(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `splitWhileForbidden`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.splitWhileForbidden")]
 pub fn entry_split_while_forbidden(pat: Expr) -> List<Expr> {
     List::from_vec(split_while_forbidden(&pat))
 }
 
 /// `toAttributeCore`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.toAttributeCore", boxed)]
 pub fn entry_to_attribute_core(k: &EMatchTheoremKind) -> LString {
     LString::new(to_attribute_core(k))
 }
 
 /// `toAttribute`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatchTheoremKind.toAttribute", boxed)]
 pub fn entry_to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> LString {
     LString::new(&to_attribute(k, min_indexable))
 }
 
 /// `explainFailure`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.EMatchTheoremKind.explainFailure",
+    boxed
+)]
 pub fn entry_explain_failure(k: &EMatchTheoremKind) -> LString {
     // not a Lean exception: pure, its error a `panic!`'s default.
     LString::new(explain_failure(k).unwrap_or(""))
 }
 
 /// `inferEMatchProofType`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.inferEMatchProofType",
+    boxed
+)]
 pub fn entry_infer_ematch_proof_type(m: &mut MetaM<'_>, proof: Expr, r#gen: bool) -> Res<Expr> {
     infer_ematch_proof_type(m, &proof, r#gen)
 }
 
 /// `getProofFor`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.getProofFor",
+    boxed
+)]
 pub fn entry_get_proof_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
     get_proof_for(m, &decl_name)
 }
 
 /// `preprocessMatchCongrEqType`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.preprocessMatchCongrEqType",
+    boxed
+)]
 pub fn entry_preprocess_match_congr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
     preprocess_match_congr_eq_type(m, ty)
 }
@@ -671,6 +699,10 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
 }
 
 /// `detectGeneralizedPatterns?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectGeneralizedPatterns?",
+    boxed
+)]
 pub fn entry_detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
     detect_generalized_patterns_q(m, ty)
 }

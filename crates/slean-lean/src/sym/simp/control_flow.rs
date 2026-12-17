@@ -86,6 +86,10 @@ fn mk_apps_s(d: &mut SimpM<'_>, f: Expr, args: Vec<Expr>) -> Res<Expr> {
 }
 
 /// `simpIte e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpIte",
+    boxed
+)]
 pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let num_args = e.get_app_num_args();
     if num_args < 5 {
@@ -173,6 +177,10 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `simpDIte e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIte",
+    boxed
+)]
 pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let num_args = e.get_app_num_args();
     if num_args < 5 {
@@ -303,6 +311,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `simpCond e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpCond", boxed)]
 pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let num_args = e.get_app_num_args();
     if num_args < 4 {
@@ -416,6 +425,7 @@ pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> 
 }
 
 /// `simpControl e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpControl", boxed)]
 pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     if !matches!(e.view(), ExprView::App { .. }) {
         return Ok(rfl());
@@ -436,11 +446,16 @@ pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `reduceControl e`: `simpControl`, not final.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceControl", boxed)]
 pub fn reduce_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(result_mark_as_not_done(simp_control(d, e)?))
 }
 
 /// `simpMatch declName e` (the compiled signature's argument forms).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch",
+    boxed
+)]
 pub fn entry_simp_match(d: &mut SimpM<'_>, decl_name: Name, e: Expr) -> Res<SResult> {
     simp_match(d, &decl_name, e)
 }

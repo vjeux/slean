@@ -9,10 +9,15 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig`, from its IR.
+#[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig")]
 pub fn _private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config() -> lean_obj::Obj {
     K_L___PRIVATE_LAKE_CLI_MAIN_0__LAKE_LAKE_INSTTOJSONRESERVOIRCONFIG.get().clone()
 }
 /// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn _private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -182,6 +187,10 @@ pub fn _private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json<
     x_79
 }
 /// `Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_1",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_array_to_json_at_private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json_spec_1<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -207,6 +216,11 @@ pub fn lean_array_to_json_at_private_lake_cli_main_0_lake_lake_inst_to_json_rese
     x_5
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_1.spec_1`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_1.spec_1",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json_spec_1_spec_1<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -242,6 +256,11 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         x_12 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_3.spec_4`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_3.spec_4",
+    boxed,
+    types(x0 = "usize", x1 = "usize", x2 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_json_at_private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json_spec_3_spec_4<A1: lean_types::BoxedScalar,
         A2: lean_types::BoxedScalar, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: usize = lean_types::BoxedScalar::to_bits(x_1) as usize;
@@ -264,6 +283,10 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_to_j
         x_1, x_11, x_12.clone()); x_13 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson.spec_5",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json_spec_5<A1: lean_obj::Value,
         A2: lean_obj::Value>(x_1: A1, x_2: A2) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

@@ -16,6 +16,7 @@ fn some_enum(v: Option<u8>) -> LOption<Obj> {
 }
 
 /// `Lake.Backend.ofString?`.
+#[lean_obj::lean_export("Lake.Backend.ofString?", boxed)]
 pub fn backend_of_string_q(s: &LString) -> LOption<Obj> {
     some_enum(match s.as_str() {
         "c" => Some(0),
@@ -26,16 +27,19 @@ pub fn backend_of_string_q(s: &LString) -> LOption<Obj> {
 }
 
 /// `Lake.Backend.toString`.
+#[lean_obj::lean_export("Lake.Backend.toString", boxed)]
 pub fn backend_to_string(b: u8) -> LString {
     LString::new(["c", "llvm", "default"][usize::from(b.min(2))])
 }
 
 /// `Lake.Backend.orPreferLeft a b`: `b` when `a` is `default`, else `a`.
+#[lean_obj::lean_export("Lake.Backend.orPreferLeft", boxed)]
 pub fn or_prefer_left(a: u8, b: u8) -> u8 {
     if a == 2 { b } else { a }
 }
 
 /// `Lake.BuildType.leancArgs`.
+#[lean_obj::lean_export("Lake.BuildType.leancArgs", boxed)]
 pub fn leanc_args(t: u8) -> LArray<LString> {
     let args: &[&str] = match t {
         0 => &["-O0", "-g"],
@@ -56,6 +60,7 @@ fn decapitalize(s: &str) -> String {
 }
 
 /// `Lake.BuildType.ofString?`: the decapitalized name.
+#[lean_obj::lean_export("Lake.BuildType.ofString?")]
 pub fn build_type_of_string_q(s: LString) -> LOption<Obj> {
     some_enum(match decapitalize(s.as_str()).as_str() {
         "debug" => Some(0),
@@ -67,16 +72,19 @@ pub fn build_type_of_string_q(s: LString) -> LOption<Obj> {
 }
 
 /// `Lake.BuildType.toString`.
+#[lean_obj::lean_export("Lake.BuildType.toString", boxed)]
 pub fn build_type_to_string(t: u8) -> LString {
     LString::new(["debug", "relWithDebInfo", "minSizeRel", "release"][usize::from(t.min(3))])
 }
 
 /// `Lake.BuildType.leanArgs`: none.
+#[lean_obj::lean_export("Lake.BuildType.leanArgs", boxed)]
 pub fn lean_args(_t: u8) -> LArray<LString> {
     LArray::new()
 }
 
 /// `Lake.BuildType.leanArgs._redArg`: none, whatever the build type.
+#[lean_obj::lean_export("Lake.BuildType.leanArgs._redArg", world, boxed)]
 pub fn lean_args_red_arg() -> LArray<LString> {
     LArray::new()
 }
@@ -96,6 +104,7 @@ mod tests {
 
 /// `Lake.BuildType.leanOptions t`: `debugAssertions := true` for `debug`, else none (a
 /// `LeanOptions` is its `NameMap LeanOptionValue`).
+#[lean_obj::lean_export("Lake.BuildType.leanOptions", boxed)]
 pub fn build_type_lean_options(t: u8) -> Obj {
     use lean_containers::TreeMapExt;
     use lean_types::init::prelude::{Name, NameApi};
@@ -160,12 +169,12 @@ pub fn config_info(fields: Obj, arity: u64) -> Obj {
 /// A field's `ConfigProj` (`Lake.<Config>.<field>._proj`, also its `instConfigField`) over the
 /// four closures `configuration` generates for it.
 macro_rules! config_proj_fn {
-    ($(#[$doc:meta])* $f:ident: $g:ident = $gs:tt, $s:ident = $ss:tt, $m:ident = $ms:tt, $d:ident = $ds:tt;) => {
+    ($(#[$doc:meta])* $f:ident: $(#[$g_lean:meta])* $g:ident = $gs:tt, $(#[$s_lean:meta])* $s:ident = $ss:tt, $(#[$m_lean:meta])* $m:ident = $ms:tt, $(#[$d_lean:meta])* $d:ident = $ds:tt;) => {
         lean_obj::import! {
-            pap fn $g() -> lean_obj::closure::Closure = $gs / 1;
-            pap fn $s() -> lean_obj::closure::Closure = $ss / 2;
-            pap fn $m() -> lean_obj::closure::Closure = $ms / 2;
-            pap fn $d() -> lean_obj::closure::Closure = $ds / 1;
+            pap $(#[$g_lean])* fn $g() -> lean_obj::closure::Closure = $gs / 1;
+            pap $(#[$s_lean])* fn $s() -> lean_obj::closure::Closure = $ss / 2;
+            pap $(#[$m_lean])* fn $m() -> lean_obj::closure::Closure = $ms / 2;
+            pap $(#[$d_lean])* fn $d() -> lean_obj::closure::Closure = $ds / 1;
         }
         $(#[$doc])*
         pub fn $f() -> Obj {
@@ -182,75 +191,75 @@ pub(crate) use config_proj_fn;
 
 config_proj_fn! {
     /// `Lake.LeanConfig.buildType._proj`.
-    build_type_proj: build_type_get = "l_Lake_LeanConfig_buildType___proj___lam__0___boxed", build_type_set = "l_Lake_LeanConfig_buildType___proj___lam__1___boxed", build_type_modify = "l_Lake_LeanConfig_buildType___proj___lam__2", build_type_default = "l_Lake_LeanConfig_buildType___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.buildType.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.buildType._proj")] build_type_proj: build_type_get = "l_Lake_LeanConfig_buildType___proj___lam__0___boxed", build_type_set = "l_Lake_LeanConfig_buildType___proj___lam__1___boxed", build_type_modify = "l_Lake_LeanConfig_buildType___proj___lam__2", build_type_default = "l_Lake_LeanConfig_buildType___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.leanOptions._proj`.
-    lean_options_proj: lean_options_get = "l_Lake_LeanConfig_leanOptions___proj___lam__0___boxed", lean_options_set = "l_Lake_LeanConfig_leanOptions___proj___lam__1", lean_options_modify = "l_Lake_LeanConfig_leanOptions___proj___lam__2", lean_options_default = "l_Lake_LeanConfig_leanOptions___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.leanOptions.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.leanOptions._proj")] lean_options_proj: lean_options_get = "l_Lake_LeanConfig_leanOptions___proj___lam__0___boxed", lean_options_set = "l_Lake_LeanConfig_leanOptions___proj___lam__1", lean_options_modify = "l_Lake_LeanConfig_leanOptions___proj___lam__2", lean_options_default = "l_Lake_LeanConfig_leanOptions___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreLeanArgs._proj`.
-    more_lean_args_proj: more_lean_args_get = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__0___boxed", more_lean_args_set = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__1", more_lean_args_modify = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__2", more_lean_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs._proj")] more_lean_args_proj: more_lean_args_get = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__0___boxed", more_lean_args_set = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__1", more_lean_args_modify = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__2", more_lean_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.weakLeanArgs._proj`.
-    weak_lean_args_proj: weak_lean_args_get = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__0___boxed", weak_lean_args_set = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__1", weak_lean_args_modify = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__2", weak_lean_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.weakLeanArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.weakLeanArgs._proj")] weak_lean_args_proj: weak_lean_args_get = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__0___boxed", weak_lean_args_set = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__1", weak_lean_args_modify = "l_Lake_LeanConfig_weakLeanArgs___proj___lam__2", weak_lean_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreLeancArgs._proj`.
-    more_leanc_args_proj: more_leanc_args_get = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__0___boxed", more_leanc_args_set = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__1", more_leanc_args_modify = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__2", more_leanc_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLeancArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreLeancArgs._proj")] more_leanc_args_proj: more_leanc_args_get = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__0___boxed", more_leanc_args_set = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__1", more_leanc_args_modify = "l_Lake_LeanConfig_moreLeancArgs___proj___lam__2", more_leanc_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreServerOptions._proj`.
-    more_server_options_proj: more_server_options_get = "l_Lake_LeanConfig_moreServerOptions___proj___lam__0___boxed", more_server_options_set = "l_Lake_LeanConfig_moreServerOptions___proj___lam__1", more_server_options_modify = "l_Lake_LeanConfig_moreServerOptions___proj___lam__2", more_server_options_default = "l_Lake_LeanConfig_leanOptions___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreServerOptions.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreServerOptions._proj")] more_server_options_proj: more_server_options_get = "l_Lake_LeanConfig_moreServerOptions___proj___lam__0___boxed", more_server_options_set = "l_Lake_LeanConfig_moreServerOptions___proj___lam__1", more_server_options_modify = "l_Lake_LeanConfig_moreServerOptions___proj___lam__2", more_server_options_default = "l_Lake_LeanConfig_leanOptions___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.weakLeancArgs._proj`.
-    weak_leanc_args_proj: weak_leanc_args_get = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__0___boxed", weak_leanc_args_set = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__1", weak_leanc_args_modify = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__2", weak_leanc_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.weakLeancArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.weakLeancArgs._proj")] weak_leanc_args_proj: weak_leanc_args_get = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__0___boxed", weak_leanc_args_set = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__1", weak_leanc_args_modify = "l_Lake_LeanConfig_weakLeancArgs___proj___lam__2", weak_leanc_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreLinkObjs._proj`.
-    more_link_objs_proj: more_link_objs_get = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__0___boxed", more_link_objs_set = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__1", more_link_objs_modify = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__2", more_link_objs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs._proj")] more_link_objs_proj: more_link_objs_get = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__0___boxed", more_link_objs_set = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__1", more_link_objs_modify = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__2", more_link_objs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreLinkLibs._proj`.
-    more_link_libs_proj: more_link_libs_get = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__0___boxed", more_link_libs_set = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__1", more_link_libs_modify = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__2", more_link_libs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLinkLibs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreLinkLibs._proj")] more_link_libs_proj: more_link_libs_get = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__0___boxed", more_link_libs_set = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__1", more_link_libs_modify = "l_Lake_LeanConfig_moreLinkLibs___proj___lam__2", more_link_libs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.moreLinkArgs._proj`.
-    more_link_args_proj: more_link_args_get = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__0___boxed", more_link_args_set = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__1", more_link_args_modify = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__2", more_link_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLinkArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.moreLinkArgs._proj")] more_link_args_proj: more_link_args_get = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__0___boxed", more_link_args_set = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__1", more_link_args_modify = "l_Lake_LeanConfig_moreLinkArgs___proj___lam__2", more_link_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.weakLinkArgs._proj`.
-    weak_link_args_proj: weak_link_args_get = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__0___boxed", weak_link_args_set = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__1", weak_link_args_modify = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__2", weak_link_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.weakLinkArgs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.weakLinkArgs._proj")] weak_link_args_proj: weak_link_args_get = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__0___boxed", weak_link_args_set = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__1", weak_link_args_modify = "l_Lake_LeanConfig_weakLinkArgs___proj___lam__2", weak_link_args_default = "l_Lake_LeanConfig_moreLeanArgs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.backend._proj`.
-    backend_proj: backend_get = "l_Lake_LeanConfig_backend___proj___lam__0___boxed", backend_set = "l_Lake_LeanConfig_backend___proj___lam__1___boxed", backend_modify = "l_Lake_LeanConfig_backend___proj___lam__2", backend_default = "l_Lake_LeanConfig_backend___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.backend.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.backend._proj")] backend_proj: backend_get = "l_Lake_LeanConfig_backend___proj___lam__0___boxed", backend_set = "l_Lake_LeanConfig_backend___proj___lam__1___boxed", backend_modify = "l_Lake_LeanConfig_backend___proj___lam__2", backend_default = "l_Lake_LeanConfig_backend___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.platformIndependent._proj`.
-    platform_independent_proj: platform_independent_get = "l_Lake_LeanConfig_platformIndependent___proj___lam__0___boxed", platform_independent_set = "l_Lake_LeanConfig_platformIndependent___proj___lam__1", platform_independent_modify = "l_Lake_LeanConfig_platformIndependent___proj___lam__2", platform_independent_default = "l_Lake_LeanConfig_platformIndependent___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent._proj")] platform_independent_proj: platform_independent_get = "l_Lake_LeanConfig_platformIndependent___proj___lam__0___boxed", platform_independent_set = "l_Lake_LeanConfig_platformIndependent___proj___lam__1", platform_independent_modify = "l_Lake_LeanConfig_platformIndependent___proj___lam__2", platform_independent_default = "l_Lake_LeanConfig_platformIndependent___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.precompileImports._proj`.
-    precompile_imports_proj: precompile_imports_get = "l_Lake_LeanConfig_precompileImports___proj___lam__0___boxed", precompile_imports_set = "l_Lake_LeanConfig_precompileImports___proj___lam__1___boxed", precompile_imports_modify = "l_Lake_LeanConfig_precompileImports___proj___lam__2", precompile_imports_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.precompileImports.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.precompileImports._proj")] precompile_imports_proj: precompile_imports_get = "l_Lake_LeanConfig_precompileImports___proj___lam__0___boxed", precompile_imports_set = "l_Lake_LeanConfig_precompileImports___proj___lam__1___boxed", precompile_imports_modify = "l_Lake_LeanConfig_precompileImports___proj___lam__2", precompile_imports_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.dynlibs._proj`.
-    dynlibs_proj: dynlibs_get = "l_Lake_LeanConfig_dynlibs___proj___lam__0___boxed", dynlibs_set = "l_Lake_LeanConfig_dynlibs___proj___lam__1", dynlibs_modify = "l_Lake_LeanConfig_dynlibs___proj___lam__2", dynlibs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.dynlibs.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.dynlibs._proj")] dynlibs_proj: dynlibs_get = "l_Lake_LeanConfig_dynlibs___proj___lam__0___boxed", dynlibs_set = "l_Lake_LeanConfig_dynlibs___proj___lam__1", dynlibs_modify = "l_Lake_LeanConfig_dynlibs___proj___lam__2", dynlibs_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.plugins._proj`.
-    plugins_proj: plugins_get = "l_Lake_LeanConfig_plugins___proj___lam__0___boxed", plugins_set = "l_Lake_LeanConfig_plugins___proj___lam__1", plugins_modify = "l_Lake_LeanConfig_plugins___proj___lam__2", plugins_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.plugins.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.plugins._proj")] plugins_proj: plugins_get = "l_Lake_LeanConfig_plugins___proj___lam__0___boxed", plugins_set = "l_Lake_LeanConfig_plugins___proj___lam__1", plugins_modify = "l_Lake_LeanConfig_plugins___proj___lam__2", plugins_default = "l_Lake_LeanConfig_moreLinkObjs___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.requiresModuleSystem._proj`.
-    requires_module_system_proj: requires_module_system_get = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__0___boxed", requires_module_system_set = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__1___boxed", requires_module_system_modify = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__2", requires_module_system_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.requiresModuleSystem.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.requiresModuleSystem._proj")] requires_module_system_proj: requires_module_system_get = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__0___boxed", requires_module_system_set = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__1___boxed", requires_module_system_modify = "l_Lake_LeanConfig_requiresModuleSystem___proj___lam__2", requires_module_system_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.LeanConfig.allowNonModules._proj`.
-    allow_non_modules_proj: allow_non_modules_get = "l_Lake_LeanConfig_allowNonModules___proj___lam__0___boxed", allow_non_modules_set = "l_Lake_LeanConfig_allowNonModules___proj___lam__1___boxed", allow_non_modules_modify = "l_Lake_LeanConfig_allowNonModules___proj___lam__2", allow_non_modules_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
+    #[lean_obj::lean_export("Lake.LeanConfig.allowNonModules.instConfigField")] #[lean_obj::lean_export("Lake.LeanConfig.allowNonModules._proj")] allow_non_modules_proj: allow_non_modules_get = "l_Lake_LeanConfig_allowNonModules___proj___lam__0___boxed", allow_non_modules_set = "l_Lake_LeanConfig_allowNonModules___proj___lam__1___boxed", allow_non_modules_modify = "l_Lake_LeanConfig_allowNonModules___proj___lam__2", allow_non_modules_default = "l_Lake_LeanConfig_precompileImports___proj___lam__3___boxed";
 }
 
 /// The fields of `LeanConfig`, in declaration order.
@@ -276,11 +285,14 @@ pub const LEAN_CONFIG_FIELDS: [&str; 18] = [
 ];
 
 /// `Lake.LeanConfig._fields` and `Lake.LeanConfig.instConfigFields`.
+#[lean_obj::lean_export("Lake.LeanConfig.instConfigFields")]
+#[lean_obj::lean_export("Lake.LeanConfig._fields")]
 pub fn lean_config_fields() -> Obj {
     lean_obj::LArray::from_vec(canonical_fields(&LEAN_CONFIG_FIELDS)).into_obj()
 }
 
 /// `Lake.LeanConfig.instConfigInfo`: the fields of the structure (of no parameters).
+#[lean_obj::lean_export("Lake.LeanConfig.instConfigInfo")]
 pub fn lean_config_inst_config_info() -> Obj {
     config_info(lean_config_fields(), 0)
 }
@@ -296,16 +308,19 @@ lean_obj::import! {
 }
 
 /// `Lake.BuildType.instMax`: `maxOfLe`.
+#[lean_obj::lean_export("Lake.BuildType.instMax")]
 pub fn build_type_inst_max() -> Obj {
     build_type_max_pap().into_obj()
 }
 
 /// `Lake.BuildType.instMin`: `minOfLe`.
+#[lean_obj::lean_export("Lake.BuildType.instMin")]
 pub fn build_type_inst_min() -> Obj {
     build_type_min_pap().into_obj()
 }
 
 /// `Lake.BuildType.instToString`: `⟨BuildType.toString⟩`.
+#[lean_obj::lean_export("Lake.BuildType.instToString")]
 pub fn build_type_inst_to_string() -> Obj {
     build_type_to_string_pap().into_obj()
 }
@@ -331,6 +346,8 @@ pub fn inst_repr_lean_config() -> Obj {
 }
 
 /// `Lake.BuildType.instLE` and `Lake.BuildType.instLT`: nothing at run time.
+#[lean_obj::lean_export("Lake.BuildType.instLT")]
+#[lean_obj::lean_export("Lake.BuildType.instLE")]
 pub fn inst_le() -> Obj {
     crate::util::insts::prop_only()
 }
@@ -339,6 +356,7 @@ pub fn inst_le() -> Obj {
 /// `Lake.LeanConfig.instEmptyCollection`: the configuration of default values (empty arrays,
 /// `platformIndependent := none`, `buildType := .release`, `backend := .default`, the flags
 /// false).
+#[lean_obj::lean_export("Lake.LeanConfig.instEmptyCollection")]
 pub fn inst_inhabited_lean_config() -> Obj {
     let arr = || lean_obj::LArray::<Obj>::new().into_obj();
     let fields = [
@@ -379,6 +397,7 @@ pub fn inst_ord_build_type_ord(a: u8, b: u8) -> u8 {
 }
 
 /// `Lake.BuildType.instMax._lam_0`: `maxOfLe` (`a` if `a > b`).
+#[lean_obj::lean_export("Lake.BuildType.instMax._lam_0", boxed)]
 pub fn build_type_inst_max_lam_0(a: u8, b: u8) -> u8 {
     if inst_ord_build_type_ord(a, b) == 2 {
         a
@@ -388,6 +407,7 @@ pub fn build_type_inst_max_lam_0(a: u8, b: u8) -> u8 {
 }
 
 /// `Lake.BuildType.instMin._lam_0`: `minOfLe` (`b` if `a > b`).
+#[lean_obj::lean_export("Lake.BuildType.instMin._lam_0", boxed)]
 pub fn build_type_inst_min_lam_0(a: u8, b: u8) -> u8 {
     if inst_ord_build_type_ord(a, b) == 2 {
         b
@@ -441,17 +461,17 @@ pub fn proj_modify_u8(f: Obj, cfg: Obj, off: usize) -> Obj {
 
 /// The get, set and modify closures of an object field.
 macro_rules! obj_field_lams {
-    ($field:literal: $get:ident, $set:ident, $modify:ident = $i:expr) => {
+    ($field:literal: $(#[$get_lean:meta])* $get:ident, $(#[$set_lean:meta])* $set:ident, $(#[$modify_lean:meta])* $modify:ident = $i:expr) => {
         #[doc = concat!("The get closure of `", $field, "` (`_proj._lam_0`).")]
-        pub fn $get(cfg: &Obj) -> Obj {
+        $(#[$get_lean])* pub fn $get(cfg: &Obj) -> Obj {
             crate::config::lean_config::proj_get_obj(cfg, $i)
         }
         #[doc = concat!("The set closure of `", $field, "` (`_proj._lam_1`).")]
-        pub fn $set(v: Obj, cfg: Obj) -> Obj {
+        $(#[$set_lean])* pub fn $set(v: Obj, cfg: Obj) -> Obj {
             crate::config::lean_config::proj_set_obj(v, cfg, $i)
         }
         #[doc = concat!("The modify closure of `", $field, "` (`_proj._lam_2`).")]
-        pub fn $modify(f: Obj, cfg: Obj) -> Obj {
+        $(#[$modify_lean])* pub fn $modify(f: Obj, cfg: Obj) -> Obj {
             crate::config::lean_config::proj_modify_obj(f, cfg, $i)
         }
     };
@@ -460,17 +480,17 @@ pub(crate) use obj_field_lams;
 
 /// The get, set and modify closures of a byte field.
 macro_rules! u8_field_lams {
-    ($field:literal: $get:ident, $set:ident, $modify:ident = $off:expr) => {
+    ($field:literal: $(#[$get_lean:meta])* $get:ident, $(#[$set_lean:meta])* $set:ident, $(#[$modify_lean:meta])* $modify:ident = $off:expr) => {
         #[doc = concat!("The get closure of `", $field, "` (`_proj._lam_0`).")]
-        pub fn $get(cfg: &Obj) -> u8 {
+        $(#[$get_lean])* pub fn $get(cfg: &Obj) -> u8 {
             crate::config::lean_config::proj_get_u8(cfg, $off)
         }
         #[doc = concat!("The set closure of `", $field, "` (`_proj._lam_1`).")]
-        pub fn $set(v: u8, cfg: Obj) -> Obj {
+        $(#[$set_lean])* pub fn $set(v: u8, cfg: Obj) -> Obj {
             crate::config::lean_config::proj_set_u8(v, cfg, $off)
         }
         #[doc = concat!("The modify closure of `", $field, "` (`_proj._lam_2`).")]
-        pub fn $modify(f: Obj, cfg: Obj) -> Obj {
+        $(#[$modify_lean])* pub fn $modify(f: Obj, cfg: Obj) -> Obj {
             crate::config::lean_config::proj_modify_u8(f, cfg, $off)
         }
     };
@@ -482,56 +502,63 @@ pub(crate) use u8_field_lams;
 pub mod lean_config_lams {
     use lean_obj::{Obj, Value};
 
-    super::u8_field_lams!("LeanConfig.buildType": build_type_get, build_type_set, build_type_modify = 0);
-    super::obj_field_lams!("LeanConfig.leanOptions": lean_options_get, lean_options_set, lean_options_modify = 0);
-    super::obj_field_lams!("LeanConfig.moreLeanArgs": more_lean_args_get, more_lean_args_set, more_lean_args_modify = 1);
-    super::obj_field_lams!("LeanConfig.weakLeanArgs": weak_lean_args_get, weak_lean_args_set, weak_lean_args_modify = 2);
-    super::obj_field_lams!("LeanConfig.moreLeancArgs": more_leanc_args_get, more_leanc_args_set, more_leanc_args_modify = 3);
-    super::obj_field_lams!("LeanConfig.moreServerOptions": more_server_options_get, more_server_options_set, more_server_options_modify = 4);
-    super::obj_field_lams!("LeanConfig.weakLeancArgs": weak_leanc_args_get, weak_leanc_args_set, weak_leanc_args_modify = 5);
-    super::obj_field_lams!("LeanConfig.moreLinkObjs": more_link_objs_get, more_link_objs_set, more_link_objs_modify = 6);
-    super::obj_field_lams!("LeanConfig.moreLinkLibs": more_link_libs_get, more_link_libs_set, more_link_libs_modify = 7);
-    super::obj_field_lams!("LeanConfig.moreLinkArgs": more_link_args_get, more_link_args_set, more_link_args_modify = 8);
-    super::obj_field_lams!("LeanConfig.weakLinkArgs": weak_link_args_get, weak_link_args_set, weak_link_args_modify = 9);
-    super::u8_field_lams!("LeanConfig.backend": backend_get, backend_set, backend_modify = 1);
-    super::obj_field_lams!("LeanConfig.platformIndependent": platform_independent_get, platform_independent_set, platform_independent_modify = 10);
-    super::u8_field_lams!("LeanConfig.precompileImports": precompile_imports_get, precompile_imports_set, precompile_imports_modify = 2);
-    super::obj_field_lams!("LeanConfig.dynlibs": dynlibs_get, dynlibs_set, dynlibs_modify = 11);
-    super::obj_field_lams!("LeanConfig.plugins": plugins_get, plugins_set, plugins_modify = 12);
-    super::u8_field_lams!("LeanConfig.requiresModuleSystem": requires_module_system_get, requires_module_system_set, requires_module_system_modify = 3);
-    super::u8_field_lams!("LeanConfig.allowNonModules": allow_non_modules_get, allow_non_modules_set, allow_non_modules_modify = 4);
+    super::u8_field_lams!("LeanConfig.buildType": #[lean_obj::lean_export("Lake.LeanConfig.buildType._proj._lam_0", boxed)] build_type_get, #[lean_obj::lean_export("Lake.LeanConfig.buildType._proj._lam_1", boxed)] build_type_set, #[lean_obj::lean_export("Lake.LeanConfig.buildType._proj._lam_2")] build_type_modify = 0);
+    super::obj_field_lams!("LeanConfig.leanOptions": #[lean_obj::lean_export("Lake.LeanConfig.leanOptions._proj._lam_0", boxed)] lean_options_get, #[lean_obj::lean_export("Lake.LeanConfig.leanOptions._proj._lam_1")] lean_options_set, #[lean_obj::lean_export("Lake.LeanConfig.leanOptions._proj._lam_2")] lean_options_modify = 0);
+    super::obj_field_lams!("LeanConfig.moreLeanArgs": #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs._proj._lam_0", boxed)] more_lean_args_get, #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs._proj._lam_1")] more_lean_args_set, #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs._proj._lam_2")] more_lean_args_modify = 1);
+    super::obj_field_lams!("LeanConfig.weakLeanArgs": #[lean_obj::lean_export("Lake.LeanConfig.weakLeanArgs._proj._lam_0", boxed)] weak_lean_args_get, #[lean_obj::lean_export("Lake.LeanConfig.weakLeanArgs._proj._lam_1")] weak_lean_args_set, #[lean_obj::lean_export("Lake.LeanConfig.weakLeanArgs._proj._lam_2")] weak_lean_args_modify = 2);
+    super::obj_field_lams!("LeanConfig.moreLeancArgs": #[lean_obj::lean_export("Lake.LeanConfig.moreLeancArgs._proj._lam_0", boxed)] more_leanc_args_get, #[lean_obj::lean_export("Lake.LeanConfig.moreLeancArgs._proj._lam_1")] more_leanc_args_set, #[lean_obj::lean_export("Lake.LeanConfig.moreLeancArgs._proj._lam_2")] more_leanc_args_modify = 3);
+    super::obj_field_lams!("LeanConfig.moreServerOptions": #[lean_obj::lean_export("Lake.LeanConfig.moreServerOptions._proj._lam_0", boxed)] more_server_options_get, #[lean_obj::lean_export("Lake.LeanConfig.moreServerOptions._proj._lam_1")] more_server_options_set, #[lean_obj::lean_export("Lake.LeanConfig.moreServerOptions._proj._lam_2")] more_server_options_modify = 4);
+    super::obj_field_lams!("LeanConfig.weakLeancArgs": #[lean_obj::lean_export("Lake.LeanConfig.weakLeancArgs._proj._lam_0", boxed)] weak_leanc_args_get, #[lean_obj::lean_export("Lake.LeanConfig.weakLeancArgs._proj._lam_1")] weak_leanc_args_set, #[lean_obj::lean_export("Lake.LeanConfig.weakLeancArgs._proj._lam_2")] weak_leanc_args_modify = 5);
+    super::obj_field_lams!("LeanConfig.moreLinkObjs": #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs._proj._lam_0", boxed)] more_link_objs_get, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs._proj._lam_1")] more_link_objs_set, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs._proj._lam_2")] more_link_objs_modify = 6);
+    super::obj_field_lams!("LeanConfig.moreLinkLibs": #[lean_obj::lean_export("Lake.LeanConfig.moreLinkLibs._proj._lam_0", boxed)] more_link_libs_get, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkLibs._proj._lam_1")] more_link_libs_set, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkLibs._proj._lam_2")] more_link_libs_modify = 7);
+    super::obj_field_lams!("LeanConfig.moreLinkArgs": #[lean_obj::lean_export("Lake.LeanConfig.moreLinkArgs._proj._lam_0", boxed)] more_link_args_get, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkArgs._proj._lam_1")] more_link_args_set, #[lean_obj::lean_export("Lake.LeanConfig.moreLinkArgs._proj._lam_2")] more_link_args_modify = 8);
+    super::obj_field_lams!("LeanConfig.weakLinkArgs": #[lean_obj::lean_export("Lake.LeanConfig.weakLinkArgs._proj._lam_0", boxed)] weak_link_args_get, #[lean_obj::lean_export("Lake.LeanConfig.weakLinkArgs._proj._lam_1")] weak_link_args_set, #[lean_obj::lean_export("Lake.LeanConfig.weakLinkArgs._proj._lam_2")] weak_link_args_modify = 9);
+    super::u8_field_lams!("LeanConfig.backend": #[lean_obj::lean_export("Lake.LeanConfig.backend._proj._lam_0", boxed)] backend_get, #[lean_obj::lean_export("Lake.LeanConfig.backend._proj._lam_1", boxed)] backend_set, #[lean_obj::lean_export("Lake.LeanConfig.backend._proj._lam_2")] backend_modify = 1);
+    super::obj_field_lams!("LeanConfig.platformIndependent": #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent._proj._lam_0", boxed)] platform_independent_get, #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent._proj._lam_1")] platform_independent_set, #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent._proj._lam_2")] platform_independent_modify = 10);
+    super::u8_field_lams!("LeanConfig.precompileImports": #[lean_obj::lean_export("Lake.LeanConfig.precompileImports._proj._lam_0", boxed)] precompile_imports_get, #[lean_obj::lean_export("Lake.LeanConfig.precompileImports._proj._lam_1", boxed)] precompile_imports_set, #[lean_obj::lean_export("Lake.LeanConfig.precompileImports._proj._lam_2")] precompile_imports_modify = 2);
+    super::obj_field_lams!("LeanConfig.dynlibs": #[lean_obj::lean_export("Lake.LeanConfig.dynlibs._proj._lam_0", boxed)] dynlibs_get, #[lean_obj::lean_export("Lake.LeanConfig.dynlibs._proj._lam_1")] dynlibs_set, #[lean_obj::lean_export("Lake.LeanConfig.dynlibs._proj._lam_2")] dynlibs_modify = 11);
+    super::obj_field_lams!("LeanConfig.plugins": #[lean_obj::lean_export("Lake.LeanConfig.plugins._proj._lam_0", boxed)] plugins_get, #[lean_obj::lean_export("Lake.LeanConfig.plugins._proj._lam_1")] plugins_set, #[lean_obj::lean_export("Lake.LeanConfig.plugins._proj._lam_2")] plugins_modify = 12);
+    super::u8_field_lams!("LeanConfig.requiresModuleSystem": #[lean_obj::lean_export("Lake.LeanConfig.requiresModuleSystem._proj._lam_0", boxed)] requires_module_system_get, #[lean_obj::lean_export("Lake.LeanConfig.requiresModuleSystem._proj._lam_1", boxed)] requires_module_system_set, #[lean_obj::lean_export("Lake.LeanConfig.requiresModuleSystem._proj._lam_2")] requires_module_system_modify = 3);
+    super::u8_field_lams!("LeanConfig.allowNonModules": #[lean_obj::lean_export("Lake.LeanConfig.allowNonModules._proj._lam_0", boxed)] allow_non_modules_get, #[lean_obj::lean_export("Lake.LeanConfig.allowNonModules._proj._lam_1", boxed)] allow_non_modules_set, #[lean_obj::lean_export("Lake.LeanConfig.allowNonModules._proj._lam_2")] allow_non_modules_modify = 4);
 
     /// `LeanConfig.leanOptions`'s default (`#[]`).
+    #[lean_obj::lean_export("Lake.LeanConfig.leanOptions._proj._lam_3", boxed)]
     pub fn lean_options_default(_cfg: &Obj) -> Obj {
         lean_obj::LArray::<Obj>::new().into_obj()
     }
 
     /// `LeanConfig.moreLeanArgs`'s default (`#[]`; also the other argument arrays').
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLeanArgs._proj._lam_3", boxed)]
     pub fn more_lean_args_default(_cfg: &Obj) -> Obj {
         lean_obj::LArray::<Obj>::new().into_obj()
     }
 
     /// `LeanConfig.moreLinkObjs`'s default (`#[]`; also the library arrays').
+    #[lean_obj::lean_export("Lake.LeanConfig.moreLinkObjs._proj._lam_3", boxed)]
     pub fn more_link_objs_default(_cfg: &Obj) -> Obj {
         lean_obj::LArray::<Obj>::new().into_obj()
     }
 
     /// `LeanConfig.buildType`'s default (`.release`).
+    #[lean_obj::lean_export("Lake.LeanConfig.buildType._proj._lam_3", boxed)]
     pub fn build_type_default(_cfg: &Obj) -> u8 {
         3
     }
 
     /// `LeanConfig.backend`'s default (`.default`).
+    #[lean_obj::lean_export("Lake.LeanConfig.backend._proj._lam_3", boxed)]
     pub fn backend_default(_cfg: &Obj) -> u8 {
         2
     }
 
     /// `LeanConfig.platformIndependent`'s default (`none`).
+    #[lean_obj::lean_export("Lake.LeanConfig.platformIndependent._proj._lam_3", boxed)]
     pub fn platform_independent_default(_cfg: &Obj) -> Obj {
         Obj::boxed(0)
     }
 
     /// `LeanConfig.precompileImports`'s default (`false`; also the other flags').
+    #[lean_obj::lean_export("Lake.LeanConfig.precompileImports._proj._lam_3", boxed)]
     pub fn precompile_imports_default(_cfg: &Obj) -> u8 {
         0
     }
@@ -541,6 +568,7 @@ pub mod lean_config_lams {
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.Backend.instInhabited`
+    #[lean_obj::lean_export("Lake.Backend.instInhabited")]
     pub fn c_l_lake_backend_instinhabited() -> u8 {
         2u8
     }

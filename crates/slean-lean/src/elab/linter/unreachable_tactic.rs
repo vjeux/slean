@@ -197,15 +197,22 @@ pub mod entries {
     use super::*;
 
     /// `UnreachableTactic.isIgnoreTacticKind`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind", boxed)]
     pub fn is_ignore_tactic_kind(ignore: &HashSet<Name>, k: &Name) -> bool {
         super::is_ignore_tactic_kind(ignore, k)
     }
     /// `UnreachableTactic.addIgnoreTacticKind`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.addIgnoreTacticKind", io, boxed)]
     pub fn add_ignore_tactic_kind(kind: Name) -> IoResult<()> {
         super::add_ignore_tactic_kind(kind)
     }
     /// `unreachableTacticLinter._lam_0` (`run`'s body under `withSetOptionIn`, given the parser
     /// extension's `Inhabited` state).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, inst: &Obj, stx: Obj) -> Result<Obj, Exception> {
         run(m, inst, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))
@@ -227,6 +234,7 @@ pub mod m_entries {
     }
 
     /// `UnreachableTactic.getTactics`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.getTactics", io, boxed)]
     pub fn get_tactics(
         ignore: HashSet<Name>,
         is_tac_kind: Obj,
@@ -240,12 +248,14 @@ pub mod m_entries {
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTactics`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTactics", io, boxed)]
     pub fn erase_used_tactics(t: InfoTree, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics(&t, m));
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTacticsList`.
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTacticsList", io, boxed)]
     pub fn erase_used_tactics_list(trees: PersistentArray<InfoTree>, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics_list(&trees, m));
@@ -257,6 +267,11 @@ pub mod m_entries {
 
 /// `initialize ignoreTacticKindsRef : IO.Ref NameHashSet ← IO.mkRef <| (∅ : NameHashSet)
 /// |>.insert …`: its `initFn` (the eight kinds in Lean's order, each `insertIfNew`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.949854657._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_tactic_kinds_ref() -> IoResult<Obj> {
     let kinds: [&[&str]; 8] = [
         &["Lean", "Parser", "Term", "binderTactic"],
@@ -276,6 +291,11 @@ pub fn init_fn_ignore_tactic_kinds_ref() -> IoResult<Obj> {
 }
 
 /// `builtin_initialize addLinter unreachableTacticLinter`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.1366347041._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_add_linter() -> IoResult<()> {
     crate::elab::command::add_linter(crate::elab::linter::constants::unreachable_tactic_linter())
         .map(drop)

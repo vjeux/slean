@@ -13,6 +13,9 @@ use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _}
 /// `elabGrindConfigCore.evalConfigItem evalConfig` (private): the derived evaluator over
 /// `Grind.Config`'s fields, its `config` key given by `option config := fun _ item => evalConfig
 /// ⟨item.value⟩`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem"
+)]
 pub fn eval_config_item(eval_config: Obj) -> Obj {
     let eval_config = lean_obj::Shared::new(eval_config);
     let config_handler = move |m: &mut lean_types::monad::TermM<'_>,

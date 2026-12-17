@@ -16,6 +16,7 @@ fn parts(g: &Obj) -> (u8, &Name) {
 }
 
 /// `Lake.Glob.toString`: the name (escaped), then `.+` or `.*`.
+#[lean_obj::lean_export("Lake.Glob.toString")]
 pub fn to_string_port(g: Obj) -> LString {
     let (t, n) = parts(&g);
     let s = slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true);
@@ -54,6 +55,7 @@ pub fn is_prefix_of(p: &Name, n: &Name) -> bool {
 }
 
 /// `Lake.Glob.matches m self`.
+#[lean_obj::lean_export("Lake.Glob.matches", boxed)]
 pub fn matches(m: &Name, g: &Obj) -> bool {
     let (t, n) = parts(g);
     match t {
@@ -73,17 +75,20 @@ lean_obj::import! {
 }
 
 /// `Lake.Glob.instToString`: `⟨Glob.toString⟩`.
+#[lean_obj::lean_export("Lake.Glob.instToString")]
 pub fn glob_inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }
 
 /// `Lake.instCoeGlobArray`: `⟨Array.singleton⟩`.
+#[lean_obj::lean_export("Lake.instCoeGlobArray")]
 pub fn inst_coe_glob_array() -> Obj {
     // The erased type argument.
     singleton_pap(Obj::boxed(0)).into_obj()
 }
 
 /// `Lake.instCoeNameGlob`: `⟨Glob.one⟩`.
+#[lean_obj::lean_export("Lake.instCoeNameGlob")]
 pub fn inst_coe_name_glob() -> Obj {
     coe_name_pap().into_obj()
 }
@@ -100,6 +105,7 @@ pub fn inst_inhabited_glob() -> Obj {
 }
 
 /// `Lake.instCoeNameGlob._lam_0`: `Glob.one`.
+#[lean_obj::lean_export("Lake.instCoeNameGlob._lam_0")]
 pub fn inst_coe_name_glob_lam_0(n: Obj) -> Obj {
     Obj::new_ctor(0, [n], 0).finish()
 }

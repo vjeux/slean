@@ -286,6 +286,7 @@ fn hint(
 
 /// `Lean.Html.Syntax.Element.checkNamesMatch stx`: an error when the end tag's name differs from
 /// the start tag's (up to ASCII case).
+#[lean_obj::lean_export("Lean.Html.Syntax.Element.checkNamesMatch", boxed, types(ret = "()"))]
 pub fn check_names_match(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj> {
     let v = element_view(Syntax::cast_ref(stx.as_obj()))?;
     if let Some(end_tag) = v.end_tag {
@@ -323,6 +324,11 @@ pub fn check_names_match(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj> {
 }
 
 /// `Lean.Html.Syntax.Element.checkNoVoidChildren stx`: an error when a void element has children.
+#[lean_obj::lean_export(
+    "Lean.Html.Syntax.Element.checkNoVoidChildren",
+    boxed,
+    types(ret = "()")
+)]
 pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj> {
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     let v = element_view(&raw)?;
@@ -398,6 +404,7 @@ fn elab_ensuring(m: &mut TermM<'_>, stx: Syntax, ty: Expr) -> CoreResult<Expr> {
 
 /// `elabAttrVal stx` (private): a string literal's value (references decoded), or the
 /// interpolated term as a `String`.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttrVal", boxed)]
 pub fn elab_attr_val(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     with_ref(m, &raw.clone(), |m| match attr_val_view(&raw)? {
@@ -451,6 +458,7 @@ impl Quot {
 }
 
 /// `elabAttr stx` (private): `.inl` one `(String × String)` pair, or `.inr` an array of them.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttr", boxed)]
 pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>> {
     use lean_types::init::core::SumApi as _;
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
@@ -540,6 +548,7 @@ pub fn elab_attr(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Sum<Expr, Expr>
 }
 
 /// `elabAttrs stxs` (private): the attributes as one `Array (String × String)`.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttrs", boxed)]
 pub fn elab_attrs(m: &mut TermM<'_>, stxs: &LArray<TSyntax>) -> CoreResult<Expr> {
     use lean_types::init::core::SumView;
     let pair = pair_type();
@@ -580,6 +589,7 @@ fn html_const(c: &str) -> Expr {
 }
 
 /// `elabContent stx` (private): the content as an `Html` term.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabContent", boxed)]
 pub fn elab_content(m: &mut TermM<'_>, stx: &TSyntax) -> CoreResult<Expr> {
     let raw = Syntax::cast_ref(stx.as_obj()).clone();
     with_ref(m, &raw.clone(), |m| {

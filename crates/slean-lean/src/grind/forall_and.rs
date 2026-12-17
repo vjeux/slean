@@ -214,6 +214,7 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
 
 /// `forallImpAnd? e`: `(∀ xs, a, ∀ xs, b, h : e = (… ∧ …))` when `e` ends in a conjunction under
 /// a dependent binder.
+#[lean_obj::lean_export("Lean.Meta.Grind.forallImpAnd?", boxed)]
 pub fn forall_imp_and_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Prod<Expr, Prod<Expr, Expr>>>> {
     if !is_candidate(&e) {
         return Ok(LOption::none());

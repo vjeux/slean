@@ -161,6 +161,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Char.fromExpr? e`: `getCharValue? e`.
+    #[lean_obj::lean_export("Lean.Char.fromExpr?", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn from_expr_q(
         m: &mut SimpM<'_>,
         e: Expr,
@@ -177,6 +178,7 @@ pub mod exports {
         keys = "c:Char.toLower:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceToLower", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_LOWER.get(), 1, |c| {
             to_expr(if is_upper(c) { c + 32 } else { c })
@@ -188,6 +190,7 @@ pub mod exports {
         keys = "c:Char.toUpper:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceToUpper", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_UPPER.get(), 1, |c| {
             to_expr(if is_lower(c) { c - 32 } else { c })
@@ -199,6 +202,7 @@ pub mod exports {
         keys = "c:Char.toNat:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceToNat", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_NAT.get(), 1, |c| {
             lc::expr::mk_nat_lit(Nat::from_u64(u64::from(c)))
@@ -210,6 +214,7 @@ pub mod exports {
         keys = "c:Char.isWhitespace:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsWhitespace", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_whitespace(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_WHITESPACE.get(), 1, |c| {
             to_expr_bool(c == 32 || c == 9 || c == 13 || c == 10)
@@ -221,6 +226,7 @@ pub mod exports {
         keys = "c:Char.isUpper:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsUpper", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_UPPER.get(), 1, |c| to_expr_bool(is_upper(c)))
     }
@@ -230,6 +236,7 @@ pub mod exports {
         keys = "c:Char.isLower:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsLower", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_LOWER.get(), 1, |c| to_expr_bool(is_lower(c)))
     }
@@ -239,6 +246,7 @@ pub mod exports {
         keys = "c:Char.isAlpha:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsAlpha", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_alpha(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_ALPHA.get(), 1, |c| {
             to_expr_bool(is_upper(c) || is_lower(c))
@@ -250,6 +258,7 @@ pub mod exports {
         keys = "c:Char.isDigit:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsDigit", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_digit(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_DIGIT.get(), 1, |c| to_expr_bool(is_digit(c)))
     }
@@ -259,6 +268,7 @@ pub mod exports {
         keys = "c:Char.isAlphanum:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceIsAlphaNum", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_alpha_num(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_ALPHANUM.get(), 1, |c| {
             to_expr_bool(is_upper(c) || is_lower(c) || is_digit(c))
@@ -270,6 +280,7 @@ pub mod exports {
         keys = "c:ToString.toString:3 c:Char:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceToString", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_string(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_STRING.get(), 3, |c| {
             string_to_expr(&as_char(c).to_string())
@@ -281,6 +292,7 @@ pub mod exports {
         keys = "p:Char:0:0 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceVal", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_val(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_VAL.get(), 1) else {
             return Ok(dcontinue());
@@ -296,6 +308,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceLT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
     }
@@ -305,6 +318,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceLE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
     }
@@ -314,6 +328,7 @@ pub mod exports {
         keys = "c:LT.lt:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceGT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
     }
@@ -323,6 +338,7 @@ pub mod exports {
         keys = "c:LE.le:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceGE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
     }
@@ -332,6 +348,7 @@ pub mod exports {
         keys = "c:Eq:3 c:Char:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceEq", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_EQ.get(), 3, |a, b| a == b)
     }
@@ -341,6 +358,7 @@ pub mod exports {
         keys = "c:Not:1 c:Eq:3 c:Char:0 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceNe", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_NE.get(), 3, |a, b| a != b)
     }
@@ -350,6 +368,7 @@ pub mod exports {
         keys = "c:BEq.beq:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceBEq", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, e, N_BEQ.get(), |a, b| a == b)
     }
@@ -359,6 +378,7 @@ pub mod exports {
         keys = "c:bne:4 c:Char:0 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceBNe", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, e, N_BNE.get(), |a, b| a != b)
     }
@@ -369,6 +389,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("Char.isValue", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn is_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if from_expr(m, &e)?.is_none() {
             return Ok(dcontinue());
@@ -381,6 +402,7 @@ pub mod exports {
         keys = "c:Char.ofNatAux:2 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceOfNatAux", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_of_nat_aux(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_OF_NAT_AUX.get(), 2) else {
             return Ok(dcontinue());
@@ -400,6 +422,7 @@ pub mod exports {
         keys = "c:Inhabited.default:2 c:Char:0 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.reduceDefault", monad = MetaSimpM, boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn reduce_default(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if let_expr_m(m, &e, N_DEFAULT.get(), 2).is_none() {
             return Ok(dcontinue());
@@ -413,6 +436,7 @@ pub mod exports {
         keys = "c:Eq:3 c:Char:0 c:Nat.digitChar:1 * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn nat_reduce_digit_char_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());
@@ -447,6 +471,7 @@ pub mod exports {
         keys = "c:Eq:3 c:Char:0 * c:Nat.digitChar:1 *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Char.Nat.reduceEqDigitChar", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn nat_reduce_eq_digit_char(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());
@@ -490,21 +515,21 @@ pub mod exports {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_1 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_10 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10" = { let x_1 = 55u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_11 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11" = { let x_1 = 54u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_12 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12" = { let x_1 = 53u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_13 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13" = { let x_1 = 52u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_14 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14" = { let x_1 = 51u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_15 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15" = { let x_1 = 50u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_16 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16" = { let x_1 = 49u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_17 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17" = { let x_1 = 48u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_2 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2" = { let x_1 = 102u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_3 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3" = { let x_1 = 101u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_4 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4" = { let x_1 = 100u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_5 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5" = { let x_1 = 99u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_6 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6" = { let x_1 = 98u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_7 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7" = { let x_1 = 97u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_8 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8" = { let x_1 = 57u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_9 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9" = { let x_1 = 56u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_1 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_10 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10" = { let x_1 = 55u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_11 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11" = { let x_1 = 54u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_12 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12" = { let x_1 = 53u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_13 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13" = { let x_1 = 52u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_14 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14" = { let x_1 = 51u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_15 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15" = { let x_1 = 50u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_16 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16" = { let x_1 = 49u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_17 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_2 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2" = { let x_1 = 102u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_3 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3" = { let x_1 = 101u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_4 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4" = { let x_1 = 100u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_5 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5" = { let x_1 = 99u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_6 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6" = { let x_1 = 98u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_7 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7" = { let x_1 = 97u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_8 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8" = { let x_1 = 57u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9")] pub c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_9 "Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9" = { let x_1 = 56u32; boxed(x_1 as usize) } }
 }

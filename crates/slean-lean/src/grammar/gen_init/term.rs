@@ -70,6 +70,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Term.0.Lean.Parser.initFn._@.Lean.Parser.Term.1815602713._hygCtx._hyg.8`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.0.Lean.Parser.initFn._@.Lean.Parser.Term.1815602713._hygCtx._hyg.8",
+    io,
+    boxed
+)]
 pub fn init_fn_1815602713_8() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("letDecl")]),

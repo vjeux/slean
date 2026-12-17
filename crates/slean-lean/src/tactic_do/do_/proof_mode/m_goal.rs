@@ -583,6 +583,7 @@ pub fn add_hyp_info(
 }
 
 /// `emptyHypName`: `` `emptyHyp `` (a closed term, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.emptyHypName")]
 pub fn empty_hyp_name() -> Name {
     EMPTY_HYP_NAME.get().clone()
 }
@@ -593,97 +594,119 @@ pub mod exports {
     use lean_types::Option as LOption;
     use lean_types::init::prelude::{TSyntax, TSyntaxApi};
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.parseHyp?")]
     pub fn parse_hyp_q(e: Expr) -> LOption<Hyp> {
         LOption::from_option(super::parse_hyp_q(&e))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.Hyp.toExpr")]
     pub fn hyp_to_expr(hyp: Hyp) -> Expr {
         super::hyp_to_expr(&hyp)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.SPred.mkType")]
     pub fn spred_mk_type(u: Level, σs: Expr) -> Expr {
         super::spred_mk_type(&u, &σs)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.SPred.mkPure")]
     pub fn spred_mk_pure(u: Level, σs: Expr, p: Expr) -> Expr {
         super::spred_mk_pure(&u, &σs, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.SPred.isPure?")]
     pub fn spred_is_pure_q(e: Expr) -> LOption<Prod<Level, Prod<Expr, Expr>>> {
         LOption::from_option(
             super::spred_is_pure_q(&e).map(|(u, s, p)| Prod::new(u, Prod::new(s, p))),
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.emptyHyp")]
     pub fn empty_hyp(u: Level, σs: Expr) -> Expr {
         super::empty_hyp(&u, &σs)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.parseEmptyHyp?")]
     pub fn parse_empty_hyp_q(e: Expr) -> LOption<Prod<Level, Expr>> {
         LOption::from_option(super::parse_empty_hyp_q(&e).map(|(u, s)| Prod::new(u, s)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.pushLeftConjunct", boxed)]
     pub fn push_left_conjunct(pos: &Nat) -> Nat {
         super::push_left_conjunct(pos)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.pushRightConjunct", boxed)]
     pub fn push_right_conjunct(pos: &Nat) -> Nat {
         super::push_right_conjunct(pos)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.SPred.mkAnd!")]
     pub fn spred_mk_and_bang(u: Level, σs: Expr, lhs: Expr, rhs: Expr) -> Expr {
         super::spred_mk_and_bang(&u, &σs, &lhs, &rhs)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.SPred.mkAnd")]
     pub fn spred_mk_and(u: Level, σs: Expr, lhs: Expr, rhs: Expr) -> Prod<Expr, Expr> {
         let (a, b) = super::spred_mk_and(&u, &σs, &lhs, &rhs);
         Prod::new(a, b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.TypeList.mkType")]
     pub fn type_list_mk_type(u: Level) -> Expr {
         super::type_list_mk_type(&u)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.TypeList.mkNil")]
     pub fn type_list_mk_nil(u: Level) -> Expr {
         super::type_list_mk_nil(&u)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.TypeList.mkCons")]
     pub fn type_list_mk_cons(u: Level, hd: Expr, tl: Expr) -> Expr {
         super::type_list_mk_cons(&u, &hd, &tl)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.TypeList.length", boxed)]
     pub fn type_list_length(m: &mut MetaM<'_>, σs: Expr) -> MetaResult<Nat> {
         Ok(Nat::small(super::type_list_length(m, &σs)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.parseAnd?", boxed)]
     pub fn parse_and_q(e: &Expr) -> LOption<Prod<Level, Prod<Expr, Prod<Expr, Expr>>>> {
         LOption::from_option(
             super::parse_and_q(e).map(|(u, s, l, r)| Prod::new(u, Prod::new(s, Prod::new(l, r)))),
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.parseMGoal?", boxed)]
     pub fn parse_mgoal_q(e: &Expr) -> LOption<MGoal> {
         LOption::from_option(super::parse_mgoal_q(e))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.ensureMGoal", boxed)]
     pub fn ensure_mgoal(t: &mut TacticM<'_>) -> MetaResult<Prod<MVarId, MGoal>> {
         crate::tactic_do::util::init();
         let (a, b) = super::ensure_mgoal(t)?;
         Ok(Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.strip")]
     pub fn mgoal_strip(goal: MGoal) -> Expr {
         super::mgoal_strip(&goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.toExpr")]
     pub fn mgoal_to_expr(goal: MGoal) -> Expr {
         super::mgoal_to_expr(&goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.findHyp?", boxed)]
     pub fn mgoal_find_hyp_q(goal: MGoal, name: &Name) -> LOption<Prod<Nat, Hyp>> {
         LOption::from_option(super::mgoal_find_hyp_q(&goal, name).map(|(p, h)| Prod::new(p, h)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.checkHasType", boxed)]
     pub fn check_has_type(
         m: &mut MetaM<'_>,
         expr: Expr,
@@ -693,6 +716,7 @@ pub mod exports {
         super::check_has_type(m, &expr, &expected_type, suppress_warning)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.checkProof", boxed)]
     pub fn mgoal_check_proof(
         m: &mut MetaM<'_>,
         goal: MGoal,
@@ -702,24 +726,29 @@ pub mod exports {
         super::mgoal_check_proof(m, &goal, &prf, suppress_warning)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.getFreshHypName", boxed)]
     pub fn get_fresh_hyp_name(c: &mut CoreM<'_>, stx: TSyntax) -> MetaResult<Prod<Name, Syntax>> {
         let (n, s) = super::get_fresh_hyp_name(c, stx.raw())?;
         Ok(Prod::new(n, s))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.pushForallContextIntoHyps")]
     pub fn push_forall_context_into_hyps(σs: Expr, hyps: Expr) -> Expr {
         super::push_forall_context_into_hyps(&σs, &hyps)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.betaPreservingHypNames", boxed)]
     pub fn beta_preserving_hyp_names(σs_prime: Expr, e: Expr, args: &LArray<Expr>) -> Expr {
         let args: Vec<Expr> = args.iter().cloned().collect();
         super::beta_preserving_hyp_names(&σs_prime, &e, &args)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.dropStateList", boxed)]
     pub fn drop_state_list(m: &mut MetaM<'_>, σs: Expr, n: &Nat) -> MetaResult<Expr> {
         super::drop_state_list(m, &σs, n.to_small().unwrap_or(usize::MAX))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.MGoal.renameInaccessibleHyps", boxed)]
     pub fn mgoal_rename_inaccessible_hyps(
         m: &mut MetaM<'_>,
         goal: MGoal,
@@ -730,6 +759,7 @@ pub mod exports {
         super::mgoal_rename_inaccessible_hyps(m, &goal, &idents)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.addLocalVarInfo", boxed)]
     pub fn add_local_var_info(
         m: &mut MetaM<'_>,
         stx: Syntax,
@@ -741,6 +771,7 @@ pub mod exports {
         super::add_local_var_info(m, &stx, &lctx, &expr, expected_type_q.get(), is_binder)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.addHypInfo", boxed)]
     pub fn add_hyp_info(
         m: &mut MetaM<'_>,
         stx: Syntax,

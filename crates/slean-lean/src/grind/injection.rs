@@ -20,6 +20,7 @@ name! {
 
 /// `injection? mvarId fvarId`: the new goal after `noConfusion` on the hypothesis `fvarId : c a =
 /// c b`, `none` when it is not an equality of applications of one constructor.
+#[lean_obj::lean_export("Lean.Meta.Grind.injection?", boxed)]
 pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<LOption<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {

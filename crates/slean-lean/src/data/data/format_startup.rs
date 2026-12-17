@@ -4,7 +4,7 @@
 
 crate::builtin_options! {
     namespace "Lean.Std.Format";
-    init_fn_format_width = "format.width": Nat = 120, "indentation";
-    init_fn_format_unicode = "format.unicode": Bool = true, "unicode characters";
-    init_fn_format_indent = "format.indent": Nat = 2, "indentation";
+    #[lean_obj::lean_export("_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4", io, boxed)] init_fn_format_width = "format.width": Nat = 120, "indentation";
+    #[lean_obj::lean_export("_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4", io, boxed)] init_fn_format_unicode = "format.unicode": Bool = true, "unicode characters";
+    #[lean_obj::lean_export("_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4", io, boxed)] init_fn_format_indent = "format.indent": Nat = 2, "indentation";
 }

@@ -12,7 +12,7 @@ use lean_types::monad::CoreM;
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_exponentiation_threshold = "exponentiation.threshold": Nat = 256,
+    #[lean_obj::lean_export("_private.Lean.Util.SafeExponentiation.0.Lean.initFn._@.Lean.Util.SafeExponentiation.3025597618._hygCtx._hyg.4", io, boxed)] init_fn_exponentiation_threshold = "exponentiation.threshold": Nat = 256,
         "maximum value for which exponentiation operations are safe to evaluate. When an exponent is a value greater than this threshold, the exponentiation will not be evaluated, and a warning will be logged. This helps to prevent the system from becoming unresponsive due to excessively large computations.";
 }
 
@@ -20,6 +20,7 @@ crate::builtin_options! {
 /// above it, `false` and at most one `unsafe.exponentiation` warning in the message log. From
 /// v4.37 also `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's
 /// `Nat.pow` aborts on such an exponent).
+#[lean_obj::lean_export("Lean.checkExponent", boxed)]
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
     let opt = crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD
         .get()

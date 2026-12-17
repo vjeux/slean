@@ -9,12 +9,14 @@ use lean_obj::{LString, Nat, Obj, Value};
 
 /// `instance : Coe Expr ExprStructEq := ⟨fun e => ⟨e⟩⟩` (src/Lean/Expr.lean): `ExprStructEq` is a
 /// one-field structure, so the coercion is the identity.
+#[lean_obj::lean_export("Lean.instCoeExprExprStructEq._lam_0", boxed)]
 pub fn inst_coe_expr_expr_struct_eq_lam_0(e: &Obj) -> Obj {
     e.clone()
 }
 
 /// `instance : Repr Expr.Data where reprPrec v prec := …` (src/Lean/Expr.lean:184): `Expr.mkData
 /// <hash>` with the nonzero range and depth and the set flags, under `Repr.addAppParen`.
+#[lean_obj::lean_export("Lean.instReprData_1._lam_0", boxed)]
 pub fn inst_repr_data_1_lam_0(v: u64, prec: &Obj) -> Obj {
     // Expr.Data's layout: the hash in bits 0-31, approxDepth in 32-39, the flags in 40-42 and
     // looseBVarRange in 44-63.
@@ -43,6 +45,7 @@ pub fn inst_repr_data_1_lam_0(v: u64, prec: &Obj) -> Obj {
 /// `instance : ToString OpenDecl` (src/Lean/Data/OpenDecl.lean:25): `explicit id decl` is
 /// `id → decl` and `simple ns ex` is `ns`, with ` hiding [a, b]` when `ex` isn't empty. Its two
 /// captured arguments (the `BEq Name` and `ToString Name` instances) are those of `Name`.
+#[lean_obj::lean_export("Lean.OpenDecl.instToString._lam_0")]
 pub fn open_decl_inst_to_string_lam_0(_beq: Obj, _to_string: Obj, decl: Obj) -> Obj {
     use lean_types::ListApi as _;
     use lean_types::init::prelude::Name;
@@ -109,12 +112,14 @@ fn name_of_parts(parts: &[&str]) -> lean_types::init::prelude::Name {
 }
 
 /// `instance : ToExpr DeclarationRange`'s `toExpr` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.instToExprDeclarationRange._lam_0")]
 pub fn inst_to_expr_declaration_range_lam_0(r: Obj) -> Obj {
     decl_range_to_expr(&r).into_obj()
 }
 
 /// `instance : ToExpr DeclarationRanges`'s `toExpr` (its `_lam_0`, src/Lean/Data/DeclarationRange.lean:43):
 /// `DeclarationRanges.mk (toExpr range) (toExpr selectionRange)`.
+#[lean_obj::lean_export("Lean.instToExprDeclarationRanges._lam_0")]
 pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
     use crate::data::vocab::expr::mk_app_n;
     use lean_obj::LArray;
@@ -136,6 +141,9 @@ pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
 /// `Option.fromJson?` specialized in `instFromJsonShowMessageResponse` (Lean/Data/Lsp/Window.lean:
 /// `def ShowMessageResponse := Option MessageActionItem deriving FromJson`): `null` is `none`,
 /// anything else `MessageActionItem`'s.
+#[lean_obj::lean_export(
+    "Lean.Option.fromJson?._at_.Lean.Lsp.instFromJsonShowMessageResponse.spec_0"
+)]
 pub fn show_message_response_from_json(j: Obj) -> Obj {
     type T = lean_types::Option<lean_types::lean::data::lsp::window::MessageActionItem>;
     let j = <lean_types::lean::data::json::basic::Json as Value>::from_obj(j);
@@ -146,6 +154,7 @@ pub fn show_message_response_from_json(j: Obj) -> Obj {
 }
 
 /// `Option.toJson` specialized in `instToJsonShowMessageResponse`: `none` is `null`.
+#[lean_obj::lean_export("Lean.Option.toJson._at_.Lean.Lsp.instToJsonShowMessageResponse.spec_0")]
 pub fn show_message_response_to_json(o: Obj) -> Obj {
     type T = lean_types::Option<lean_types::lean::data::lsp::window::MessageActionItem>;
     <T as lean_types::derive::ToJson>::to_json::<crate::data::derive_rt::Rt>(&T::from_obj(o))
@@ -162,7 +171,7 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoexprdeclarationrange_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRange___lam__0" / 1;
         pap fn p_l_lean_insttoexprdeclarationranges_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToExprDeclarationRanges___lam__0" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_insttoexprdeclarationrange "Lean.instToExprDeclarationRange" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRange")] pub c_l_lean_insttoexprdeclarationrange "Lean.instToExprDeclarationRange" = {
         let v763_x_1 = boxed(0);
         let v762_x_1 = s("DeclarationRange");
         let v762_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();
@@ -172,7 +181,7 @@ pub mod lean_consts {
         ctor(0, [v764_x_2.clone(), v764_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_insttoexprdeclarationrange_lam_0_closed_0 "Lean.instToExprDeclarationRange._lam_0._closed_0" = { s("Lean") } }
-    lean_obj::lean_const! { pub c_l_lean_insttoexprdeclarationranges "Lean.instToExprDeclarationRanges" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprDeclarationRanges")] pub c_l_lean_insttoexprdeclarationranges "Lean.instToExprDeclarationRanges" = {
         let v768_x_1 = boxed(0);
         let v767_x_1 = s("DeclarationRanges");
         let v767_x_2 = c_l_lean_insttoexprdeclarationrange_lam_0_closed_0();

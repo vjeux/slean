@@ -22,6 +22,7 @@ use lean_types::lean::language::lean::types::{
 use lean_types::prelude::*;
 
 /// `pushOpt a? as`: `a?`'s value pushed onto `as` when there is one.
+#[lean_obj::lean_export("Lean.Language.Lean.pushOpt", erased = [0], red_arg(x1, x2))]
 pub fn push_opt(a_q: LOption<Obj>, as_: LArray<Obj>) -> LArray<Obj> {
     match a_q.get() {
         Some(a) => as_.push(a.clone()),
@@ -55,6 +56,10 @@ fn node(
 
 /// `instToSnapshotTreeCommandResultSnapshot`'s `toSnapshotTreeM` (its `_lam_0`): the snapshot
 /// transformed, without children.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_command_result_snapshot_fn(s: Obj, trans: &Obj) -> Obj {
     let s = CommandResultSnapshot::from_obj(s);
     node(
@@ -67,6 +72,10 @@ pub fn inst_to_snapshot_tree_command_result_snapshot_fn(s: Obj, trans: &Obj) -> 
 /// `instToSnapshotTreeCommandElaboratingSnapshot`'s `toSnapshotTreeM` (its `_lam_0`), over the
 /// instances of `DynamicSnapshot`, `CommandResultSnapshot`, `SnapshotLeaf` and `SnapshotTree`:
 /// the snapshot with its elaboration, result, info tree and report tasks as children.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_command_elaborating_snapshot_fn(
     f_elab: Obj,
     f_result: Obj,
@@ -89,6 +98,7 @@ pub fn inst_to_snapshot_tree_command_elaborating_snapshot_fn(
 /// `instToSnapshotTreeCommandParsedSnapshot.go s`: the snapshot with its elaboration snapshot
 /// (finished, tagged with the command's syntax) and, when there is one, the next command's task,
 /// through `go` again.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot.go", boxed)]
 pub fn inst_to_snapshot_tree_command_parsed_snapshot_go(
     s: CommandParsedSnapshot,
     trans: &SnapshotTreeTransform,
@@ -115,6 +125,10 @@ pub fn inst_to_snapshot_tree_command_parsed_snapshot_go(
 /// `instToSnapshotTreeHeaderProcessedSnapshot`'s `toSnapshotTreeM` (its `_lam_0`), over the
 /// instances of `SnapshotLeaf` and `CommandParsedSnapshot`: the snapshot with its metadata
 /// snapshot and, after a successful import, the first command's task.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_header_processed_snapshot_fn(
     f_meta: Obj,
     f_first_cmd: Obj,
@@ -133,6 +147,10 @@ pub fn inst_to_snapshot_tree_header_processed_snapshot_fn(
 /// `instToSnapshotTreeHeaderParsedSnapshot`'s `toSnapshotTreeM` (its `_lam_0`), over the
 /// instances of `SnapshotLeaf` and `HeaderProcessedSnapshot`: the snapshot with its metadata
 /// snapshot and, after a successful parse, the header processing task.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_header_parsed_snapshot_fn(
     f_meta: Obj,
     f_processed: Obj,
@@ -149,6 +167,10 @@ pub fn inst_to_snapshot_tree_header_parsed_snapshot_fn(
 }
 
 /// `HeaderParsedSnapshot.processedResult`'s `(·.result?)` (its `_lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.HeaderParsedSnapshot.processedResult._lam_0",
+    boxed
+)]
 pub fn header_parsed_snapshot_processed_result_lam_0(s: &Obj) -> Obj {
     HeaderProcessedSnapshot::cast_ref(s)
         .result_q()
@@ -158,6 +180,7 @@ pub fn header_parsed_snapshot_processed_result_lam_0(s: &Obj) -> Obj {
 
 /// `HeaderParsedSnapshot.processedResult snap`: the final header state, if the header parsed,
 /// as a task (`(.finished none none)` otherwise).
+#[lean_obj::lean_export("Lean.Language.Lean.HeaderParsedSnapshot.processedResult")]
 pub fn header_parsed_snapshot_processed_result(
     snap: HeaderParsedSnapshot,
 ) -> SnapshotTask<LOption<HeaderProcessedState>> {
@@ -190,11 +213,13 @@ mod paps {
 }
 
 /// `instToSnapshotTreeCommandResultSnapshot`.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandResultSnapshot")]
 pub fn inst_to_snapshot_tree_command_result_snapshot() -> Obj {
     paps::command_result().into_obj()
 }
 
 /// `instToSnapshotTreeCommandElaboratingSnapshot`.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot")]
 pub fn inst_to_snapshot_tree_command_elaborating_snapshot() -> Obj {
     paps::command_elaborating(
         inst_to_snapshot_tree_dynamic_snapshot(),
@@ -206,11 +231,13 @@ pub fn inst_to_snapshot_tree_command_elaborating_snapshot() -> Obj {
 }
 
 /// `instToSnapshotTreeCommandParsedSnapshot`: `go`.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot")]
 pub fn inst_to_snapshot_tree_command_parsed_snapshot() -> Obj {
     paps::command_parsed_go().into_obj()
 }
 
 /// `instToSnapshotTreeHeaderProcessedSnapshot`.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot")]
 pub fn inst_to_snapshot_tree_header_processed_snapshot() -> Obj {
     paps::header_processed(
         inst_to_snapshot_tree_snapshot_leaf(),
@@ -220,6 +247,7 @@ pub fn inst_to_snapshot_tree_header_processed_snapshot() -> Obj {
 }
 
 /// `instToSnapshotTreeHeaderParsedSnapshot`.
+#[lean_obj::lean_export("Lean.Language.Lean.instToSnapshotTreeHeaderParsedSnapshot")]
 pub fn inst_to_snapshot_tree_header_parsed_snapshot() -> Obj {
     paps::header_parsed(
         inst_to_snapshot_tree_snapshot_leaf(),

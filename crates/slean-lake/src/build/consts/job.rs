@@ -16,21 +16,25 @@ lean_obj::import! {
 }
 
 /// `Lake.JobAction.instMax` (`maxOfLe`): the first when it is greater, else the second.
+#[lean_obj::lean_export("Lake.JobAction.instMax")]
 pub fn job_action_inst_max() -> Obj {
     job_action_max_lam_0_pap().into_obj()
 }
 
 /// `Lake.JobAction.instMin` (`minOfLe`): the second when the first is greater, else the first.
+#[lean_obj::lean_export("Lake.JobAction.instMin")]
 pub fn job_action_inst_min() -> Obj {
     job_action_min_lam_0_pap().into_obj()
 }
 
 /// `Lake.JobAction.instLT` (`ltOfOrd`): erased.
+#[lean_obj::lean_export("Lake.JobAction.instLT")]
 pub fn job_action_inst_lt() -> Obj {
     Obj::boxed(0)
 }
 
 /// `Lake.JobAction.instLE` (`leOfOrd`): erased.
+#[lean_obj::lean_export("Lake.JobAction.instLE")]
 pub fn job_action_inst_le() -> Obj {
     Obj::boxed(0)
 }
@@ -47,6 +51,7 @@ pub fn inst_repr_job_action() -> Obj {
 
 /// `Lake.Job.instFunctor`: `map := Job.map` (anonymous kind, default priority, asynchronous) and
 /// `mapConst a := map (Function.const _ a)`.
+#[lean_obj::lean_export("Lake.Job.instFunctor")]
 pub fn job_inst_functor() -> Obj {
     let map = functor_map_lam_1_pap().into_obj();
     let map_const = functor_map_const_lam_0_pap(map.clone()).into_obj();
@@ -54,6 +59,7 @@ pub fn job_inst_functor() -> Obj {
 }
 
 /// `Lake.Job.instPure`: `⟨Job.pure⟩` (empty log, empty caption).
+#[lean_obj::lean_export("Lake.Job.instPure")]
 pub fn job_inst_pure() -> Obj {
     pure_lam_0_pap().into_obj()
 }
@@ -82,28 +88,33 @@ pub fn inst_inhabited_job_state() -> Obj {
 // ----- The instances' lambdas, ported and exported (see `trace`'s note).
 
 /// `Lake.JobAction.instMax._lam_0` (`maxOfLe`).
+#[lean_obj::lean_export("Lake.JobAction.instMax._lam_0", boxed)]
 pub fn job_action_max_lam_0(a: u8, b: u8) -> u8 {
     if job_action_ord(a, b) == 2 { a } else { b }
 }
 
 /// `Lake.JobAction.instMin._lam_0` (`minOfLe`).
+#[lean_obj::lean_export("Lake.JobAction.instMin._lam_0", boxed)]
 pub fn job_action_min_lam_0(a: u8, b: u8) -> u8 {
     if job_action_ord(a, b) == 2 { b } else { a }
 }
 
 /// `Lake.Job.instFunctor._lam_1`: `map := Job.map` (anonymous kind, default priority,
 /// asynchronous).
+#[lean_obj::lean_export("Lake.Job.instFunctor._lam_1", erased = [0, 1])]
 pub fn functor_map_lam_1(f: Obj, this: Obj) -> Obj {
     job_monad::job_map(Obj::boxed(0), f, this, Nat::from_u64(0), false)
 }
 
 /// `Lake.Job.instFunctor._lam_0`: `mapConst a := map (Function.const _ a)`, over `map`.
+#[lean_obj::lean_export("Lake.Job.instFunctor._lam_0", erased = [1, 2])]
 pub fn functor_map_const_lam_0(map: Obj, a: Obj, x: Obj) -> Obj {
     let k = function_const_pap(Obj::boxed(0), Obj::boxed(0), a).into_obj();
     Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), k, x])
 }
 
 /// `Lake.Job.instPure._lam_0`: `Job.pure a` (empty log, empty caption).
+#[lean_obj::lean_export("Lake.Job.instPure._lam_0", erased = [0])]
 pub fn pure_lam_0(a: Obj) -> Obj {
     job_monad::job_pure(
         Obj::boxed(0),
@@ -133,11 +144,13 @@ lean_obj::import! {
 }
 
 /// `Lake.instCoeOutJobOpaqueJob`: `⟨Job.toOpaque⟩`.
+#[lean_obj::lean_export("Lake.instCoeOutJobOpaqueJob", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_coe_out_job_opaque_job() -> Obj {
     job_to_opaque_pap(Obj::boxed(0)).into_obj()
 }
 
 /// `Lake.instCoeOutJobTaskOpaqueJobTask`: `⟨JobTask.toOpaque⟩`.
+#[lean_obj::lean_export("Lake.instCoeOutJobTaskOpaqueJobTask", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_coe_out_job_task_opaque_job_task() -> Obj {
     job_task_to_opaque_pap(Obj::boxed(0)).into_obj()
 }
@@ -157,6 +170,7 @@ static JOB_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.instInhabitedJob`: `⟨{task := default, caption := default, kind := .anonymous}⟩`.
+#[lean_obj::lean_export("Lake.instInhabitedJob", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_job() -> Obj {
     JOB_DEFAULT.get().clone()
 }

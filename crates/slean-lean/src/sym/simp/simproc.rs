@@ -86,16 +86,19 @@ pub fn try_catch(d: &mut SimpM<'_>, f: &Obj, e: Expr) -> Res<SResult> {
 // ----- entries (the compiled signatures' argument forms)
 
 /// `Simproc.andThen f g e₁`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.andThen", boxed)]
 pub fn entry_and_then(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
     and_then(d, &f, &g, e1)
 }
 
 /// `Simproc.orElse f g e₁`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.orElse", boxed)]
 pub fn entry_or_else(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
     or_else(d, &f, &g, e1)
 }
 
 /// `Simproc.tryCatch f e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.tryCatch", boxed)]
 pub fn entry_try_catch(d: &mut SimpM<'_>, f: Obj, e: Expr) -> Res<SResult> {
     try_catch(d, &f, e)
 }
@@ -109,11 +112,21 @@ fn force(g: &Obj) -> Obj {
 }
 
 /// `instAndThenSimproc._lam_0 f g e`: `Simproc.andThen f (g ()) e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.instAndThenSimproc._lam_0",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn entry_inst_and_then_lam_0(d: &mut SimpM<'_>, f: Obj, g: Obj, e: Obj) -> Res<Obj> {
     Ok(and_then(d, &f, &force(&g), Expr::from_obj(e))?.into_obj())
 }
 
 /// `instOrElseSimproc._lam_0 f g e`: `Simproc.orElse f (g ()) e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.instOrElseSimproc._lam_0",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn entry_inst_or_else_lam_0(d: &mut SimpM<'_>, f: Obj, g: Obj, e: Obj) -> Res<Obj> {
     Ok(or_else(d, &f, &force(&g), Expr::from_obj(e))?.into_obj())
 }
@@ -124,11 +137,13 @@ lean_obj::import! {
 }
 
 /// `instAndThenSimproc`: `AndThen.mk` of its lambda (a one-field structure, the closure itself).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instAndThenSimproc")]
 pub fn inst_and_then_simproc() -> Obj {
     inst_and_then_pap().into_obj()
 }
 
 /// `instOrElseSimproc`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instOrElseSimproc")]
 pub fn inst_or_else_simproc() -> Obj {
     inst_or_else_pap().into_obj()
 }

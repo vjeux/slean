@@ -10,6 +10,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 
 /// `Lean.IR.UnboxResult.hasUnboxAttr`: `unboxAttr.hasTag env n`.
+#[lean_obj::lean_export("Lean.IR.UnboxResult.hasUnboxAttr", boxed)]
 pub fn has_unbox_attr(env: LeanEnvironment, n: Name) -> bool {
     crate::env::attributes::has_tag(
         crate::lean_globals::lean::compiler::ir::unbox_result::UNBOX_ATTR.get(),
@@ -37,6 +38,11 @@ crate::static_name! {
     range = "15:0-28:131",
     selection = "21:19-21:28"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<lean_types::lean::attributes::TagAttribute, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::AsyncModeApi as _;
@@ -54,6 +60,11 @@ pub fn init_fn() -> Result<lean_types::lean::attributes::TagAttribute, IoError> 
 }
 
 /// `initFn`'s `validate`: `[unbox]` goes on non-recursive inductive types only.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._lam_0._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_0(m: &mut CoreM<'_>, decl_name: Obj) -> Result<Obj, Exception> {
     let decl_name = Name::from_obj(decl_name);
     let cinfo = get_const_info(m, decl_name.clone())?;

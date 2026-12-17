@@ -127,6 +127,7 @@ static EMPTY_EXPRS: LeanLazy<LArray<lean_types::lean::expr::Expr>> = LeanLazy::n
 
 /// `PartialContextInfo.mergeIntoOuter? inner outer?`: the inner context's fields override the
 /// outer one's; a partial context without an outer command context panics (Lean's message).
+#[lean_obj::lean_export("Lean.Elab.PartialContextInfo.mergeIntoOuter?")]
 pub fn merge_into_outer_q(
     inner: PartialContextInfo,
     outer: LOption<ContextInfo>,
@@ -175,6 +176,7 @@ pub fn merge_into_outer_q(
 // ----- CompletionInfo -----
 
 /// `CompletionInfo.stx`.
+#[lean_obj::lean_export("Lean.Elab.CompletionInfo.stx", boxed)]
 pub fn completion_info_stx(c: &CompletionInfo) -> Syntax {
     match c.view() {
         CompletionInfoView::Dot { term_info, .. } => term_info.to_elab_info().stx().clone(),
@@ -191,6 +193,7 @@ pub fn completion_info_stx(c: &CompletionInfo) -> Syntax {
 }
 
 /// `CompletionInfo.lctx`: the completion's local context, or the empty one.
+#[lean_obj::lean_export("Lean.Elab.CompletionInfo.lctx", boxed)]
 pub fn completion_info_lctx(c: &CompletionInfo) -> LocalContext {
     match c.view() {
         CompletionInfoView::Dot { term_info, .. } => term_info.lctx().clone(),
@@ -204,6 +207,7 @@ pub fn completion_info_lctx(c: &CompletionInfo) -> LocalContext {
 // ----- InfoTree -----
 
 /// `InfoTree.findInfo? p t`: the first node (pre-order) whose info satisfies `p`.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.findInfo?")]
 pub fn find_info_q(p: Obj, t: InfoTree) -> LOption<Info> {
     fn go(p: &Closure, t: &InfoTree) -> Option<Info> {
         match t.view() {
@@ -226,6 +230,7 @@ pub fn find_info_q(p: Obj, t: InfoTree) -> LOption<Info> {
 /// place when it is exclusive) into an equal tree, and nothing observes the difference, so only
 /// the paths to substituted holes are rebuilt here (the elaborator substitutes every tree a
 /// `withInfoContext` level saves, most of them hole-free).
+#[lean_obj::lean_export("Lean.Elab.InfoTree.substitute", boxed)]
 pub fn substitute(tree: InfoTree, assignment: &PersistentHashMap<MVarId, InfoTree>) -> InfoTree {
     if assignment.is_empty() {
         return tree;
@@ -325,11 +330,13 @@ static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
 });
 
 /// `mkLinterInfoGroupNode trees`.
+#[lean_obj::lean_export("Lean.Elab.mkLinterInfoGroupNode")]
 pub fn mk_linter_info_group_node(trees: Trees) -> InfoTree {
     InfoTree::node(LINTER_INFO_GROUP_INFO.get().clone(), trees)
 }
 
 /// `pushInfoChild t child`: `child` appended to the children of a context's node.
+#[lean_obj::lean_export("Lean.Elab.pushInfoChild")]
 pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
     let parts = match t.view() {
         InfoTreeView::Context { i: ctx, t: inner } => match inner.view() {
@@ -353,6 +360,7 @@ pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
 // ----- Info -----
 
 /// `Info.toElabInfo?`.
+#[lean_obj::lean_export("Lean.Elab.Info.toElabInfo?")]
 pub fn to_elab_info_q(i: Info) -> LOption<ElabInfo> {
     // version-diff 4.35..4.36 (V4_36): `ofChoiceResolutionInfo` exists from v4.36 only: no other
     // behavior.
@@ -372,6 +380,7 @@ pub fn to_elab_info_q(i: Info) -> LOption<ElabInfo> {
 
 /// `Info.updateContext? ctx? i`: a tactic node's context gets the tactic's final metavariable
 /// context.
+#[lean_obj::lean_export("Lean.Elab.Info.updateContext?", boxed)]
 pub fn update_context_q(ctx: LOption<ContextInfo>, i: &Info) -> LOption<ContextInfo> {
     let mctx_after = match (ctx.get(), i.view()) {
         (Some(_), InfoView::OfTacticInfo { i }) => i.mctx_after().clone(),
@@ -383,6 +392,7 @@ pub fn update_context_q(ctx: LOption<ContextInfo>, i: &Info) -> LOption<ContextI
 }
 
 /// `Info.stx`.
+#[lean_obj::lean_export("Lean.Elab.Info.stx", boxed)]
 pub fn info_stx(i: &Info) -> Syntax {
     match i.view() {
         InfoView::OfTacticInfo { i } => i.to_elab_info().stx().clone(),
@@ -415,6 +425,7 @@ fn elab_with_stx(e: &ElabInfo, stx: Syntax) -> ElabInfo {
 }
 
 /// `CompletionInfo.setStx stx c` (private in Lean).
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Basic.0.Lean.Elab.CompletionInfo.setStx")]
 pub fn completion_info_set_stx(stx: Syntax, c: CompletionInfo) -> CompletionInfo {
     match c.view() {
         CompletionInfoView::Dot {
@@ -468,6 +479,7 @@ pub fn completion_info_set_stx(stx: Syntax, c: CompletionInfo) -> CompletionInfo
 }
 
 /// `Info.setStx stx i` (private in Lean): `{ i with stx }` for each kind of info.
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Basic.0.Lean.Elab.Info.setStx")]
 pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
     match i.view() {
         InfoView::OfTacticInfo { i } => Info::of_tactic_info(
@@ -527,6 +539,7 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
 /// `InfoTree.addTrailing? trailing t`: `trailing` added to the syntax of every node it is adjacent
 /// to (children are visited even when their parent's syntax does not change), or `none` when
 /// nothing changed.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.addTrailing?")]
 pub fn add_trailing_q(trailing: SubstringRaw, t: InfoTree) -> LOption<InfoTree> {
     // version-diff 4.33..4.34 (V4_34): the trailing position passed down is gated
     // (`if_else_ge_4_34!`).
@@ -564,6 +577,7 @@ fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
 }
 
 /// `InfoTree.addTrailing trailing t`: `t` when nothing changed.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.addTrailing")]
 pub fn add_trailing_entry(trailing: SubstringRaw, t: InfoTree) -> InfoTree {
     add_trailing(&trailing, &t).unwrap_or(t)
 }
@@ -576,6 +590,7 @@ mod substitute_lazy_paps {
 
 /// The continuation of `InfoState.substituteLazy` (its `_lam_0`, run once the lazy assignment's
 /// tasks finish): the trees with their lazy holes substituted, no lazy assignment left.
+#[lean_obj::lean_export("Lean.Elab.InfoState.substituteLazy._lam_0", boxed)]
 pub fn info_state_substitute_lazy_finish(
     s: Obj,
     trees: Obj,
@@ -603,6 +618,7 @@ pub fn info_state_substitute_lazy_finish(
 /// `InfoState.substituteLazy s`: a task of `s` with every lazy hole substituted (`Task.mapList` over
 /// the lazy assignment's tasks; its continuation is a closure over an exported Rust function, so
 /// the state it captures is marked when the task runs on another thread).
+#[lean_obj::lean_export("Lean.Elab.InfoState.substituteLazy")]
 pub fn info_state_substitute_lazy(
     s: lean_types::lean::elab::info_tree::types::InfoState,
 ) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> {
@@ -650,7 +666,7 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameLinterInfoGroup")] pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
         let v345_x_1 = s("LinterInfoGroup");
         let v345_x_2 = s("Elab");
         let v345_x_3 = s("Lean");

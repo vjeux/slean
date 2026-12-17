@@ -27,11 +27,13 @@ fn file_name_str(exe: &Obj) -> String {
 }
 
 /// `Lake.LeanExe.fileName`: the executable's name with the platform's extension.
+#[lean_obj::lean_export("Lake.LeanExe.fileName")]
 pub fn file_name(exe: Obj) -> FilePath {
     FilePath::mk(LString::new(&file_name_str(&exe)))
 }
 
 /// `Lake.LeanExe.file`: `pkg.binDir / fileName`.
+#[lean_obj::lean_export("Lake.LeanExe.file")]
 pub fn file(exe: Obj) -> FilePath {
     let exe = &exe;
     let pkg = field(exe, 0);
@@ -61,11 +63,13 @@ fn exe_only(exe: &Obj) -> Vec<LString> {
 }
 
 /// `Lake.LeanExe.exeOnlyLinkArgs`.
+#[lean_obj::lean_export("Lake.LeanExe.exeOnlyLinkArgs", boxed)]
 pub fn exe_only_link_args(exe: &Obj) -> LArray<LString> {
     LArray::from_vec(exe_only(exe))
 }
 
 /// `Lake.LeanExe.linkArgs`: `exeOnlyLinkArgs ++ pkg.moreLinkArgs ++ config.moreLinkArgs`.
+#[lean_obj::lean_export("Lake.LeanExe.linkArgs", boxed)]
 pub fn link_args(exe: &Obj) -> LArray<LString> {
     let mut v = exe_only(exe);
     let pkg_lean = field(field(field(exe, 0), 6), 1);

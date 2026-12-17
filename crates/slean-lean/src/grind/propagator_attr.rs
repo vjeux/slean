@@ -27,6 +27,7 @@ crate::name! {
 }
 
 /// `PropagatorMap.insert m declName p`: `p` in front of `declName`'s propagators.
+#[lean_obj::lean_export("Lean.Meta.Grind.PropagatorMap.insert")]
 pub fn propagator_map_insert(
     m: HashMap<Name, List<Obj>>,
     decl_name: Name,
@@ -38,6 +39,11 @@ pub fn propagator_map_insert(
 
 /// `registerBuiltinPropagatorCore declName up proc`: `proc` added to the upward or downward
 /// propagators of `declName`, during initialization only.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.registerBuiltinPropagatorCore",
+    io,
+    boxed
+)]
 pub fn register_builtin_propagator_core(
     decl_name: Name,
     up: bool,
@@ -66,11 +72,13 @@ pub fn register_builtin_propagator_core(
 }
 
 /// `registerBuiltinUpwardPropagator declName proc`.
+#[lean_obj::lean_export("Lean.Meta.Grind.registerBuiltinUpwardPropagator", io, boxed)]
 pub fn register_builtin_upward_propagator(decl_name: Name, proc_: Obj) -> Result<(), IoError> {
     register_builtin_propagator_core(decl_name, true, proc_)
 }
 
 /// `registerBuiltinDownwardPropagator declName proc`.
+#[lean_obj::lean_export("Lean.Meta.Grind.registerBuiltinDownwardPropagator", io, boxed)]
 pub fn register_builtin_downward_propagator(decl_name: Name, proc_: Obj) -> Result<(), IoError> {
     register_builtin_propagator_core(decl_name, false, proc_)
 }
@@ -239,6 +247,10 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.addBuiltin",
+        boxed
+    )]
     pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Res<()> {
         super::add_builtin(c, propagator_name, stx)
     }
@@ -248,6 +260,11 @@ pub mod exports {
 // attribute, whose `add`/`erase` are paps of the initFn lambdas' exported entries (FR26).
 
 /// `builtin_initialize builtinPropagatorsRef : IO.Ref BuiltinPropagators ← IO.mkRef {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.3194545076._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_propagators_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let empty = ::lean_types::lean::meta::tactic::grind::propagator_attr::lean_meta_grind_inst_inhabited_builtin_propagators_default::<crate::data::derive_rt::Rt>();
@@ -259,6 +276,11 @@ pub fn init_fn_builtin_propagators_ref()
 }
 
 /// The attribute's `add` (`initFn._lam_0`): `addBuiltin declName stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn propagator_attr_add(
     c: &mut CoreM<'_>,
     decl: lean_obj::Obj,
@@ -272,6 +294,11 @@ pub fn propagator_attr_add(
 
 /// The attribute's `erase` (`initFn._lam_1`): `throwError "Not implemented yet,
 /// [-builtin_simproc]"`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn propagator_attr_erase(
     c: &mut CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -292,6 +319,12 @@ lean_obj::import! {
 /// `builtin_initialize registerBuiltinAttribute { ref := decl_name%, name :=
 /// `grindPropagatorBuiltinAttr, descr := "Builtin `grind` propagator procedure", applicationTime
 /// := .afterCompilation, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_grind_propagator_builtin_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::attributes::AttributeApplicationTime;

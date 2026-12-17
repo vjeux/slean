@@ -39,6 +39,7 @@ fn inline_custom(type_name: &Obj, val: Obj, content: Vec<Inl>) -> Inl {
 
 /// `elabExtraTerm stx expectedType?`: the term elaborated and synthesized, its constants recorded
 /// as extra module uses.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm", boxed)]
 pub fn elab_extra_term(
     t: &mut TermM<'_>,
     stx: Syntax,
@@ -52,6 +53,7 @@ pub fn elab_extra_term(
 }
 
 /// `mkIdentFrom' src val`: an identifier for `val` with `src`'s head info.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom'", boxed)]
 pub fn mk_ident_from_prime(src: &Syntax, val: Name) -> TSyntax {
     let info = slean_init::core_data::init::prelude::syntax_get_head_info(src);
     let s = ds::name_to_string(&val);
@@ -85,6 +87,7 @@ pub fn check_name_exists_r(core: &mut CoreM<'_>, d: Obj) -> R<()> {
 }
 
 /// `getQualified x`: the non-private constants `x` is a suffix of, unresolved against the scope.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getQualified", boxed)]
 pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     if is_anonymous(x) {
         return Ok(LArray::new());
@@ -790,6 +793,10 @@ pub fn first_token_q_r(stx: &Syntax) -> LOption<Syntax> {
 }
 
 /// `firstToken?.usable info`: original source info.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?.usable",
+    boxed
+)]
 pub fn first_token_q_usable(info: &lean_types::init::prelude::SourceInfo) -> bool {
     use lean_types::init::prelude::SourceInfoView;
     matches!(info.view(), SourceInfoView::Original { .. })
@@ -813,6 +820,10 @@ pub fn only_ident_r(stx: &Syntax) -> bool {
 }
 
 /// `onlyIdent.isEmpty stx`: a node of empty nodes only.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent.isEmpty",
+    boxed
+)]
 pub fn only_ident_is_empty(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -864,6 +875,7 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
     decl = "Lean.Doc.syntaxCat",
     lean_src = "Lean/Elab/DocString/Builtin.lean:470"
 )]
+#[lean_obj::lean_export("Lean.Doc.syntaxCat", boxed)]
 pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{SyntaxCat, SyntaxCatApi};
     let s = keywords::only_code(m, xs)?;
@@ -894,6 +906,7 @@ pub fn syntax_cat(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     decl = "Lean.Doc.syntax",
     lean_src = "Lean/Elab/DocString/Builtin.lean:66"
 )]
+#[lean_obj::lean_export("Lean.Doc.syntax", boxed)]
 pub fn syntax(m: &mut DocM<'_>, cat: TSyntax, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{Syntax as DataSyntax, SyntaxApi as _};
     let s = keywords::only_code(m, xs)?;
@@ -1328,6 +1341,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
     decl = "Lean.Doc.lit",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1069"
 )]
+#[lean_obj::lean_export("Lean.Doc.lit", boxed)]
 pub fn lit(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     Ok(Inl::code(
@@ -1345,6 +1359,7 @@ fn suggestions(v: LArray<Obj>) -> CodeSuggestions {
 }
 
 /// `checkNameExists`.
+#[lean_obj::lean_export("Lean.Doc.checkNameExists", boxed)]
 pub fn check_name_exists(core: &mut CoreM<'_>, d: &Obj) -> R<()> {
     check_name_exists_r(core, d.clone())
 }
@@ -1357,6 +1372,7 @@ pub fn check_name_exists(core: &mut CoreM<'_>, d: &Obj) -> R<()> {
     decl = "Lean.Doc.name",
     lean_src = "Lean/Elab/DocString/Builtin.lean:48"
 )]
+#[lean_obj::lean_export("Lean.Doc.name", boxed)]
 pub fn name(
     m: &mut DocM<'_>,
     full: LOption<TSyntax>,
@@ -1366,6 +1382,7 @@ pub fn name(
     name_r(m, full, scope.into_obj(), xs)
 }
 /// `similarNames`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.similarNames", boxed)]
 pub fn similar_names(x: Name, xs: &LArray<Name>) -> LArray<Name> {
     similar_names_r(&x, xs)
 }
@@ -1378,22 +1395,30 @@ pub fn similar_names(x: Name, xs: &LArray<Name>) -> LArray<Name> {
     decl = "Lean.Doc.module",
     lean_src = "Lean/Elab/DocString/Builtin.lean:7"
 )]
+#[lean_obj::lean_export("Lean.Doc.module", boxed)]
 pub fn module(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
     module_r(m, checked != 0, xs)
 }
 /// `introduceAntiquotes`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.introduceAntiquotes",
+    boxed
+)]
 pub fn introduce_antiquotes(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
     introduce_antiquotes_r(m, &stx)
 }
 /// `firstToken?`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?")]
 pub fn first_token_q(stx: Syntax) -> LOption<Syntax> {
     first_token_q_r(&stx)
 }
 /// `onlyIdent`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent", boxed)]
 pub fn only_ident(stx: Syntax) -> bool {
     only_ident_r(&stx)
 }
 /// `validateCat`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.validateCat", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn validate_cat(m: &mut DocM<'_>, x: TSyntax) -> R<bool> {
     validate_cat_r(m, &x)
 }
@@ -1406,6 +1431,7 @@ pub fn validate_cat(m: &mut DocM<'_>, x: TSyntax) -> R<bool> {
     decl = "Lean.Doc.given",
     lean_src = "Lean/Elab/DocString/Builtin.lean:103"
 )]
+#[lean_obj::lean_export("Lean.Doc.given", boxed)]
 pub fn given(
     m: &mut DocM<'_>,
     r#type: &LOption<TSyntax>,
@@ -1424,6 +1450,7 @@ pub fn given(
     decl = "Lean.Doc.givenInstance",
     lean_src = "Lean/Elab/DocString/Builtin.lean:634"
 )]
+#[lean_obj::lean_export("Lean.Doc.givenInstance", boxed)]
 pub fn given_instance(m: &mut DocM<'_>, show: u8, xs: Obj) -> R<Inl> {
     given_instance_r(m, show != 0, xs)
 }
@@ -1435,6 +1462,7 @@ pub fn given_instance(m: &mut DocM<'_>, show: u8, xs: Obj) -> R<Inl> {
     decl = "Lean.Doc.suggestName",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1352"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestName", boxed)]
 pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1449,6 +1477,7 @@ pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestTactic",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1428"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestTactic", boxed)]
 pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1463,6 +1492,7 @@ pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestCat",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1508"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestCat", boxed, red_arg(x0 borrowed, x3 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1477,6 +1507,7 @@ pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestSyntax",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1520"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestSyntax", boxed)]
 pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1491,6 +1522,7 @@ pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestModule",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1541"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestModule", boxed, red_arg(x0 borrowed, x3 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn suggest_module(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1504,6 +1536,7 @@ names! {
 }
 
 /// `getConvTactic tok text`: the conv tactic kind the identifier in `text` is a suffix of.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getConvTactic", boxed)]
 pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name> {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::parser::basic::ParserCategoryApi;
@@ -1549,6 +1582,7 @@ pub fn get_conv_tactic(m: &mut DocM<'_>, tok: &Syntax, text: LString) -> R<Name>
     decl = "Lean.Doc.conv",
     lean_src = "Lean/Elab/DocString/Builtin.lean:70"
 )]
+#[lean_obj::lean_export("Lean.Doc.conv", boxed)]
 pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{ConvTactic, ConvTacticApi};
     let s = keywords::only_code(m, xs)?;
@@ -1612,6 +1646,7 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     decl = "Lean.Doc.suggestConvTactic",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1445"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestConvTactic", boxed)]
 pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -1639,6 +1674,7 @@ pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestion
 }
 
 /// `DocCode.push code str hl?`.
+#[lean_obj::lean_export("Lean.Doc.DocCode.push")]
 pub fn doc_code_push(
     code: lean_types::lean::elab::doc_string::builtin::DocCode,
     str: LString,
@@ -1649,6 +1685,7 @@ pub fn doc_code_push(
 }
 
 /// `output.withNl s`: `s` ending in a newline.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.withNl")]
 pub fn output_with_nl(s: LString) -> LString {
     if s.as_str().ends_with('\n') {
         s
@@ -1672,6 +1709,7 @@ names! {
     decl = "Lean.Doc.attr",
     lean_src = "Lean/Elab/DocString/Builtin.lean:396"
 )]
+#[lean_obj::lean_export("Lean.Doc.attr", boxed)]
 pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{
         Attribute, AttributeApi, Attributes, AttributesApi,
@@ -1750,6 +1788,7 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
 
 /// `attr.validateAttr stx`: an error, with a hint of the nearest attribute names, for a simple
 /// attribute that does not exist.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.attr.validateAttr", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
     if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) != *ATTR_SIMPLE_KIND.get()
     {
@@ -1792,6 +1831,10 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
 }
 
 /// `optionNameAndVal stx`: a `set_option` syntax's option name and value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.optionNameAndVal",
+    boxed
+)]
 pub fn option_name_and_val(
     m: &mut DocM<'_>,
     stx: &Syntax,
@@ -1858,6 +1901,7 @@ fn get_option_decl(m: &mut DocM<'_>, name: Name) -> R<lean_types::lean::data::op
     decl = "Lean.Doc.open",
     lean_src = "Lean/Elab/DocString/Builtin.lean:23"
 )]
+#[lean_obj::lean_export("Lean.Doc.open", boxed)]
 pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     let only = LArray::<TSyntax>::cast_ref(only);
     use crate::elab::info_tree::main::InfoTreeM;
@@ -1924,6 +1968,7 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     decl = "Lean.Doc.set_option",
     lean_src = "Lean/Elab/DocString/Builtin.lean:27"
 )]
+#[lean_obj::lean_export("Lean.Doc.set_option", boxed)]
 pub fn set_option(
     m: &mut DocM<'_>,
     option: TSyntax,
@@ -1974,6 +2019,7 @@ names! {
     decl = "Lean.Doc.manual",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1337"
 )]
+#[lean_obj::lean_export("Lean.Doc.manual", boxed)]
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2021,6 +2067,7 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
     decl = "Lean.Doc.suggestGiven",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1370"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestGiven", boxed)]
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2045,6 +2092,7 @@ pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestAttr",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1463"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestAttr", boxed)]
 pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2105,6 +2153,7 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     decl = "Lean.Doc.suggestOption",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1489"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestOption", boxed)]
 pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2163,6 +2212,7 @@ names! {
     decl = "Lean.Doc.tactic",
     lean_src = "Lean/Elab/DocString/Builtin.lean:302"
 )]
+#[lean_obj::lean_export("Lean.Doc.tactic", boxed)]
 pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
     use lean_types::lean::elab::doc_string::builtin::{Tactic, TacticApi};
     use lean_types::lean::elab::tactic::doc::{TacticDoc, TacticDocApi};
@@ -2282,6 +2332,7 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
     decl = "Lean.Doc.suggestLean",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1380"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestLean", boxed)]
 pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2323,6 +2374,7 @@ fn code_block_suggestion(name: &Name) -> lean_types::lean::elab::doc_string::Cod
     decl = "Lean.Doc.suggestLeanTermBlock",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1399"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestLeanTermBlock", boxed)]
 pub fn suggest_lean_term_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
@@ -2360,6 +2412,7 @@ pub fn suggest_lean_term_block(
     decl = "Lean.Doc.suggestLeanBlock",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1417"
 )]
+#[lean_obj::lean_export("Lean.Doc.suggestLeanBlock", boxed)]
 pub fn suggest_lean_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
@@ -2479,6 +2532,7 @@ pub fn with_highlighting_info_trees<T>(
 }
 
 /// `withHighlightingInfoTrees act`, the port entry: `act` a `DocM α` closure.
+#[lean_obj::lean_export("Lean.Doc.withHighlightingInfoTrees", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_highlighting_info_trees_entry(m: &mut DocM<'_>, act: Obj) -> R<Prod<Obj, Trees>> {
     let (a, trees) = with_highlighting_info_trees(m, |m| {
         lean_obj::closure::Closure::from_obj(act)
@@ -2504,6 +2558,7 @@ fn lean_term_data(m: &mut DocM<'_>, trees: Trees, stx: Syntax) -> R<Obj> {
 
 /// `leanRole type xs`: the role's code element elaborated as a term (at the type after a colon or
 /// the `type` argument), highlighted when it produced info.
+#[lean_obj::lean_export("Lean.Doc.leanRole", boxed)]
 pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     let code = crate::parser::safe::doc_syntax::entries::get_verso_code(&s);
@@ -2569,6 +2624,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
     decl = "Lean.Doc.leanTerm",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1126"
 )]
+#[lean_obj::lean_export("Lean.Doc.leanTerm", boxed)]
 pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -2608,6 +2664,7 @@ names! {
     decl = "Lean.Doc.option",
     lean_src = "Lean/Elab/DocString/Builtin.lean:450"
 )]
+#[lean_obj::lean_export("Lean.Doc.option", boxed)]
 pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::data::kv_map::DataValueView;
     use lean_types::lean::data::options::OptionDeclApi;
@@ -2819,6 +2876,7 @@ fn trim_ascii(s: &str) -> &str {
 
 /// `output.sortByDistance target strings`: the pairs by the Levenshtein distance of their strings
 /// to `target` (capped at its length), nearest first.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.sortByDistance", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn output_sort_by_distance(
     target: &LString,
     strings: LArray<Prod<Obj, LString>>,
@@ -2847,6 +2905,7 @@ pub fn output_sort_by_distance(
     decl = "Lean.Doc.output",
     lean_src = "Lean/Elab/DocString/Builtin.lean:958"
 )]
+#[lean_obj::lean_export("Lean.Doc.output", boxed)]
 pub fn output(
     m: &mut DocM<'_>,
     name: TSyntax,
@@ -3039,6 +3098,7 @@ fn match_eq(
     decl = "Lean.Doc.assert",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1273"
 )]
+#[lean_obj::lean_export("Lean.Doc.assert", boxed)]
 pub fn assert(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
     use lean_types::lean::parser::types::ParserApi;
     let s = keywords::only_code(m, xs)?;
@@ -3119,6 +3179,7 @@ fn doc_code_append(
     decl = "Lean.Doc.assert'",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1238"
 )]
+#[lean_obj::lean_export("Lean.Doc.assert'", boxed)]
 pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
     // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
     // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
@@ -3258,6 +3319,7 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
 
 /// `lean.flagHint hintText suggestions`: a hint that adds a flag (each suggestion) after the
 /// code block's or role's name and arguments, when the reference is one.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.flagHint", boxed, red_arg(x0, x1, x4 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn lean_flag_hint(
     m: &mut DocM<'_>,
     hint_text: MessageData,
@@ -3343,6 +3405,7 @@ pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Excepti
 }
 
 /// `throwOrNest`'s entry.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn throw_or_nest_entry(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<Obj> {
     throw_or_nest(m, msg, exns)
 }
@@ -3415,6 +3478,10 @@ pub fn lean_run_command(
 }
 
 /// `lean.runCommand`'s entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand",
+    boxed
+)]
 pub fn lean_run_command_entry(
     m: &mut DocM<'_>,
     act: Obj,
@@ -3704,6 +3771,7 @@ pub fn lean(
     lean_src = "Lean/Elab/DocString/Builtin.lean:915",
     ordinal = "1"
 )]
+#[lean_obj::lean_export("Lean.Doc.lean", boxed)]
 pub fn lean_entry(
     m: &mut DocM<'_>,
     name: LOption<TSyntax>,
@@ -3736,16 +3804,19 @@ pub mod constants {
     }
 
     /// `instHAppendDocCodeString`'s method: `⟨c⟩, s => ⟨c.push (s, none)⟩`.
+    #[lean_obj::lean_export("Lean.Doc.instHAppendDocCodeString._lam_0")]
     pub fn inst_h_append_doc_code_string_lam_0(c: Obj, s: Obj) -> Obj {
         super::doc_code_push(DocCode::from_obj(c), LString::from_obj(s), LOption::none()).into_obj()
     }
 
     /// `instHAppendDocCodeString`.
+    #[lean_obj::lean_export("Lean.Doc.instHAppendDocCodeString")]
     pub fn inst_h_append_doc_code_string() -> Obj {
         paps::h_append().into_obj()
     }
 
     /// `instAppendDocCode`.
+    #[lean_obj::lean_export("Lean.Doc.instAppendDocCode")]
     pub fn inst_append_doc_code() -> Obj {
         paps::append().into_obj()
     }
@@ -3964,91 +4035,91 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8 "Lean.Doc.Data.instImpl._closed_2._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8" = {
         s("Data")
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameattribute "Lean.Doc.Data.instTypeNameAttribute" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttribute")] pub c_l_lean_doc_data_insttypenameattribute "Lean.Doc.Data.instTypeNameAttribute" = {
         let v166_x_1 = s("Attribute");
         let v166_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v166_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v166_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v166_x_4.clone(), v166_x_3.clone(), v166_x_2.clone(), v166_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameattributes "Lean.Doc.Data.instTypeNameAttributes" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameAttributes")] pub c_l_lean_doc_data_insttypenameattributes "Lean.Doc.Data.instTypeNameAttributes" = {
         let v169_x_1 = s("Attributes");
         let v169_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v169_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v169_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v169_x_4.clone(), v169_x_3.clone(), v169_x_2.clone(), v169_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameconst "Lean.Doc.Data.instTypeNameConst" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConst")] pub c_l_lean_doc_data_insttypenameconst "Lean.Doc.Data.instTypeNameConst" = {
         let v176_x_1 = s("Const");
         let v176_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v176_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v176_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v176_x_4.clone(), v176_x_3.clone(), v176_x_2.clone(), v176_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameconvtactic "Lean.Doc.Data.instTypeNameConvTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameConvTactic")] pub c_l_lean_doc_data_insttypenameconvtactic "Lean.Doc.Data.instTypeNameConvTactic" = {
         let v167_x_1 = s("ConvTactic");
         let v167_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v167_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v167_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v167_x_4.clone(), v167_x_3.clone(), v167_x_2.clone(), v167_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameleanblock "Lean.Doc.Data.instTypeNameLeanBlock" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanBlock")] pub c_l_lean_doc_data_insttypenameleanblock "Lean.Doc.Data.instTypeNameLeanBlock" = {
         let v163_x_1 = s("LeanBlock");
         let v163_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v163_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v163_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v163_x_4.clone(), v163_x_3.clone(), v163_x_2.clone(), v163_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameleanterm "Lean.Doc.Data.instTypeNameLeanTerm" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLeanTerm")] pub c_l_lean_doc_data_insttypenameleanterm "Lean.Doc.Data.instTypeNameLeanTerm" = {
         let v170_x_1 = s("LeanTerm");
         let v170_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v170_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v170_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v170_x_4.clone(), v170_x_3.clone(), v170_x_2.clone(), v170_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenamelocal "Lean.Doc.Data.instTypeNameLocal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameLocal")] pub c_l_lean_doc_data_insttypenamelocal "Lean.Doc.Data.instTypeNameLocal" = {
         let v168_x_1 = s("Local");
         let v168_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v168_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v168_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v168_x_4.clone(), v168_x_3.clone(), v168_x_2.clone(), v168_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenamemodulename "Lean.Doc.Data.instTypeNameModuleName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameModuleName")] pub c_l_lean_doc_data_insttypenamemodulename "Lean.Doc.Data.instTypeNameModuleName" = {
         let v171_x_1 = s("ModuleName");
         let v171_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v171_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v171_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v171_x_4.clone(), v171_x_3.clone(), v171_x_2.clone(), v171_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenameoption "Lean.Doc.Data.instTypeNameOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameOption")] pub c_l_lean_doc_data_insttypenameoption "Lean.Doc.Data.instTypeNameOption" = {
         let v165_x_1 = s("Option");
         let v165_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v165_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v165_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v165_x_4.clone(), v165_x_3.clone(), v165_x_2.clone(), v165_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenamesetoption "Lean.Doc.Data.instTypeNameSetOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSetOption")] pub c_l_lean_doc_data_insttypenamesetoption "Lean.Doc.Data.instTypeNameSetOption" = {
         let v164_x_1 = s("SetOption");
         let v164_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v164_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v164_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v164_x_4.clone(), v164_x_3.clone(), v164_x_2.clone(), v164_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenamesyntax "Lean.Doc.Data.instTypeNameSyntax" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntax")] pub c_l_lean_doc_data_insttypenamesyntax "Lean.Doc.Data.instTypeNameSyntax" = {
         let v161_x_1 = s("Syntax");
         let v161_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v161_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v161_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v161_x_4.clone(), v161_x_3.clone(), v161_x_2.clone(), v161_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenamesyntaxcat "Lean.Doc.Data.instTypeNameSyntaxCat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameSyntaxCat")] pub c_l_lean_doc_data_insttypenamesyntaxcat "Lean.Doc.Data.instTypeNameSyntaxCat" = {
         let v162_x_1 = s("SyntaxCat");
         let v162_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v162_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v162_x_4 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         f_l_lean_name_mkstr4(v162_x_4.clone(), v162_x_3.clone(), v162_x_2.clone(), v162_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_data_insttypenametactic "Lean.Doc.Data.instTypeNameTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instTypeNameTactic")] pub c_l_lean_doc_data_insttypenametactic "Lean.Doc.Data.instTypeNameTactic" = {
         let v160_x_1 = s("Tactic");
         let v160_x_2 = c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
         let v160_x_3 = c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();

@@ -106,45 +106,53 @@ impl St {
 }
 
 /// `visitLevel u s`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.visitLevel")]
 pub fn visit_level(u: Level, s: State) -> State {
     let mut st = St::of(s);
     st.visit_level(&u);
     st.state()
 }
 /// `collect u s`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.collect")]
 pub fn collect(u: Level, s: State) -> State {
     let mut st = St::of(s);
     st.collect(&u);
     st.state()
 }
 /// `visitLevels us s`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.visitLevels")]
 pub fn visit_levels(us: List<Level>, s: State) -> State {
     let mut st = St::of(s);
     st.visit_levels(&us);
     st.state()
 }
 /// `visitExpr e s`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.visitExpr")]
 pub fn visit_expr(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.visit_expr(&e);
     st.state()
 }
 /// `main e s`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.main")]
 pub fn main(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.main(&e);
     st.state()
 }
 /// `collectLevelParams s e`: `main e s`.
+#[lean_obj::lean_export("Lean.collectLevelParams")]
 pub fn collect_level_params(s: State, e: Expr) -> State {
     main(e, s)
 }
 /// `State.collect s e`.
+#[lean_obj::lean_export("Lean.CollectLevelParams.State.collect")]
 pub fn state_collect(s: State, e: Expr) -> State {
     main(e, s)
 }
 /// `State.getUnusedLevelParam s pre`: `pre`, else `pre_1`, `pre_2`, … (`appendIndexAfter`),
 /// the first not among the visited levels.
+#[lean_obj::lean_export("Lean.CollectLevelParams.State.getUnusedLevelParam", boxed)]
 pub fn get_unused_level_param(s: &State, pre: Name) -> Level {
     let visited = s.visited_level();
     let v = Level::param(pre.clone());
@@ -168,6 +176,7 @@ fn append_index_after(n: &Name, idx: u64) -> Name {
 
 /// `instance : Inhabited State := ⟨{}⟩`: empty visited level and expression sets (one
 /// `Std.HashSet.empty`, 16 buckets, in both) and no parameters.
+#[lean_obj::lean_export("Lean.CollectLevelParams.instInhabitedState")]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set =

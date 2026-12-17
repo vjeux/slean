@@ -24,12 +24,14 @@ static_names! {
 }
 
 /// `addFunctorPostfix n`: `n ++ `_functor`.
+#[lean_obj::lean_export("Lean.Elab.Command.addFunctorPostfix")]
 pub fn add_functor_postfix(n: Name) -> Name {
     slean_init::core_data::init::prelude::name_append(n, name_of("_functor"))
 }
 
 /// `removeFunctorPostfix n`: `n.modifyBase Name.getPrefix` (the base name's last component
 /// dropped, macro scopes kept).
+#[lean_obj::lean_export("Lean.Elab.Command.removeFunctorPostfix")]
 pub fn remove_functor_postfix(n: Name) -> Name {
     use lean_types::init::prelude::MacroScopesViewApi;
     if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
@@ -43,6 +45,7 @@ pub fn remove_functor_postfix(n: Name) -> Name {
 
 /// `removeFunctorPostfixInCtor n`: a constructor name's namespace without the `_functor` postfix
 /// (`panic!` on a non-string name).
+#[lean_obj::lean_export("Lean.Elab.Command.removeFunctorPostfixInCtor")]
 pub fn remove_functor_postfix_in_ctor(n: Name) -> Name {
     use lean_types::init::prelude::NameView;
     match n.view() {
@@ -74,6 +77,10 @@ fn rewrite_config_default() -> lean_types::init::meta::defs::Config {
 }
 
 /// `rewriteGoalUsingEq goal eq symm`: the goal's target rewritten with `eq`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.rewriteGoalUsingEq",
+    boxed
+)]
 pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bool) -> R<MVarId> {
     use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
     let ty = crate::tactic::meta::tactic::util::exports::get_type(m, goal.clone())?;
@@ -250,6 +257,10 @@ fn trace_coind<'a, M: crate::core::rt::trace::TraceM<'a>>(
 /// `generateEqLemmas infos`: for each predicate, `pred.functor_unfold : pred ps xs = pred._functor
 /// ps (preds ps) xs`, proved by its fixpoint equation rewritten with the flat inductive's
 /// existential equivalence.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateEqLemmas",
+    boxed
+)]
 pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<()> {
     let levels = level_params_of(&first_info(&infos));
     for info in infos.iter() {
@@ -341,6 +352,10 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
 
 /// `generateCoinductiveConstructor infos ctorSyntax numParams name ctor`: the user's constructor
 /// `ctor` of the predicate `name`, as the flat inductive's constructor under the unfolding lemma.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructor",
+    boxed
+)]
 pub fn generate_coinductive_constructor(
     m: &mut TermM<'_>,
     infos: LArray<InductiveVal>,
@@ -477,6 +492,10 @@ pub fn generate_coinductive_constructor(
 
 /// `generateCoinductiveConstructors numParams infos coinductiveElabData`: every user constructor
 /// of every predicate.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructors",
+    boxed
+)]
 pub fn generate_coinductive_constructors(
     m: &mut TermM<'_>,
     num_params: lean_obj::Nat,
@@ -502,6 +521,10 @@ pub fn generate_coinductive_constructors(
 /// `mkCasesOnCoinductive infos`: each predicate's `casesOn`, the flat inductive's `casesOn` with
 /// its motive and major premise rewritten by the unfolding lemma, tagged `cases_eliminator` and
 /// `elab_as_elim`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.mkCasesOnCoinductive",
+    boxed
+)]
 pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<()> {
     let info0 = first_info(&infos);
     let levels = level_params_of(&info0);
@@ -789,6 +812,7 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
 /// `elabCoinductive coinductiveElabData`: the predicates of a mutual block with `coinductive`
 /// members, defined through `partialFixpoint` from their flat inductives (already in the
 /// environment), then their unfolding lemmas, constructors and `casesOn`.
+#[lean_obj::lean_export("Lean.Elab.Command.elabCoinductive", boxed)]
 pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) -> R<()> {
     // version-diff 4.34..4.35 (V4_35): the `monotonicity_by` term (from v4.35) is passed by its partial
     // fixpoint hint (`if_else_ge_4_35!`).

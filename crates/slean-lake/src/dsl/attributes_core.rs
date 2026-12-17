@@ -45,6 +45,11 @@ fn get_env_closure() -> Obj {
 }
 
 /// `packageAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3272526623._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_package() -> Result<Obj, IoError> {
     plain(
         "package",
@@ -54,6 +59,11 @@ pub fn init_fn_package() -> Result<Obj, IoError> {
 }
 
 /// `packageDepAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2767938986._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_package_dep() -> Result<Obj, IoError> {
     plain(
         "package_dep",
@@ -63,6 +73,11 @@ pub fn init_fn_package_dep() -> Result<Obj, IoError> {
 }
 
 /// `postUpdateAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1620868245._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_post_update() -> Result<Obj, IoError> {
     plain(
         "post_update",
@@ -72,11 +87,21 @@ pub fn init_fn_post_update() -> Result<Obj, IoError> {
 }
 
 /// `scriptAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3623187058._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_script() -> Result<Obj, IoError> {
     plain("script", "mark a definition as a Lake script", "scriptAttr")
 }
 
 /// `defaultScriptAttr`'s `initFn`: validated by [`validate_default_script`].
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_default_script() -> Result<Obj, IoError> {
     register(
         "default_script",
@@ -87,6 +112,11 @@ pub fn init_fn_default_script() -> Result<Obj, IoError> {
 }
 
 /// `leanLibAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1207319905._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lean_lib() -> Result<Obj, IoError> {
     plain(
         "lean_lib",
@@ -96,6 +126,11 @@ pub fn init_fn_lean_lib() -> Result<Obj, IoError> {
 }
 
 /// `leanExeAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3537518125._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lean_exe() -> Result<Obj, IoError> {
     plain(
         "lean_exe",
@@ -105,6 +140,11 @@ pub fn init_fn_lean_exe() -> Result<Obj, IoError> {
 }
 
 /// `externLibAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.914944953._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_extern_lib() -> Result<Obj, IoError> {
     plain(
         "extern_lib",
@@ -114,6 +154,11 @@ pub fn init_fn_extern_lib() -> Result<Obj, IoError> {
 }
 
 /// `inputFileAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2342384104._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_input_file() -> Result<Obj, IoError> {
     plain(
         "input_file",
@@ -123,6 +168,11 @@ pub fn init_fn_input_file() -> Result<Obj, IoError> {
 }
 
 /// `inputDirAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2316908844._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_input_dir() -> Result<Obj, IoError> {
     plain(
         "input_dir",
@@ -132,11 +182,21 @@ pub fn init_fn_input_dir() -> Result<Obj, IoError> {
 }
 
 /// `targetAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.2750287618._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_target() -> Result<Obj, IoError> {
     plain("target", "mark a definition as a Lake target", "targetAttr")
 }
 
 /// `defaultTargetAttr`'s `initFn`: validated by [`validate_default_target`].
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.736500823._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_default_target() -> Result<Obj, IoError> {
     register(
         "default_target",
@@ -147,6 +207,11 @@ pub fn init_fn_default_target() -> Result<Obj, IoError> {
 }
 
 /// `testDriverAttr`'s `initFn`: validated by [`validate_test_driver`].
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3062214538._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_test_driver() -> Result<Obj, IoError> {
     register(
         "test_driver",
@@ -157,6 +222,11 @@ pub fn init_fn_test_driver() -> Result<Obj, IoError> {
 }
 
 /// `lintDriverAttr`'s `initFn`: validated by [`validate_lint_driver`].
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.587736814._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lint_driver() -> Result<Obj, IoError> {
     register(
         "lint_driver",
@@ -167,6 +237,11 @@ pub fn init_fn_lint_driver() -> Result<Obj, IoError> {
 }
 
 /// `moduleFacetAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.3793002438._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_module_facet() -> Result<Obj, IoError> {
     plain(
         "module_facet",
@@ -176,6 +251,11 @@ pub fn init_fn_module_facet() -> Result<Obj, IoError> {
 }
 
 /// `packageFacetAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1817870049._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_package_facet() -> Result<Obj, IoError> {
     plain(
         "package_facet",
@@ -185,6 +265,11 @@ pub fn init_fn_package_facet() -> Result<Obj, IoError> {
 }
 
 /// `libraryFacetAttr`'s `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.1787873690._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_library_facet() -> Result<Obj, IoError> {
     plain(
         "library_facet",
@@ -194,11 +279,21 @@ pub fn init_fn_library_facet() -> Result<Obj, IoError> {
 }
 
 /// The default `validate`: `fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_0._@.Lake.DSL.AttributesCore.3272526623._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn default_validate(_m: &mut CoreM<'_>, _name: &Obj) -> Result<Obj, Exception> {
     Ok(Obj::boxed(0))
 }
 
 /// `getEnv`, the action the validators map over.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_0._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn get_env_action(m: &mut CoreM<'_>) -> Result<Obj, Exception> {
     Ok(m.env().into_obj())
 }
@@ -213,16 +308,28 @@ fn tagged(attr: &Obj, env: &Obj, name: &Obj) -> bool {
 }
 
 /// `scriptAttr.hasTag env name` (a `Bool`, as the compiled lambda returns it).
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_1._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2",
+    boxed
+)]
 pub fn is_script(name: &Obj, env: Obj) -> u8 {
     tagged(SCRIPT_ATTR.get(), &env, name) as u8
 }
 
 /// `targetAttr.hasTag env name`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_1._@.Lake.DSL.AttributesCore.736500823._hygCtx._hyg.2",
+    boxed
+)]
 pub fn is_target(name: &Obj, env: Obj) -> u8 {
     tagged(TARGET_ATTR.get(), &env, name) as u8
 }
 
 /// `scriptAttr.hasTag env name || leanExeAttr.hasTag env name || leanLibAttr.hasTag env name`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_1._@.Lake.DSL.AttributesCore.3062214538._hygCtx._hyg.2",
+    boxed
+)]
 pub fn is_test_driver_target(name: &Obj, env: Obj) -> u8 {
     (tagged(SCRIPT_ATTR.get(), &env, name)
         || tagged(LEAN_EXE_ATTR.get(), &env, name)
@@ -230,6 +337,10 @@ pub fn is_test_driver_target(name: &Obj, env: Obj) -> u8 {
 }
 
 /// `scriptAttr.hasTag env name || leanExeAttr.hasTag env name`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_1._@.Lake.DSL.AttributesCore.587736814._hygCtx._hyg.2",
+    boxed
+)]
 pub fn is_lint_driver_target(name: &Obj, env: Obj) -> u8 {
     (tagged(SCRIPT_ATTR.get(), &env, name) || tagged(LEAN_EXE_ATTR.get(), &env, name)) as u8
 }
@@ -249,6 +360,11 @@ fn validate(
 }
 
 /// `default_script`'s `validate`: only on a `script`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_2._@.Lake.DSL.AttributesCore.2501670873._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn validate_default_script(
     m: &mut CoreM<'_>,
     _get_env: Obj,
@@ -263,6 +379,11 @@ pub fn validate_default_script(
 }
 
 /// `default_target`'s `validate`: only on a target.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_0._@.Lake.DSL.AttributesCore.736500823._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn validate_default_target(
     m: &mut CoreM<'_>,
     _get_env: Obj,
@@ -277,6 +398,11 @@ pub fn validate_default_target(
 }
 
 /// `test_driver`'s `validate`: only on a `script`, `lean_exe` or `lean_lib`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_0._@.Lake.DSL.AttributesCore.3062214538._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn validate_test_driver(m: &mut CoreM<'_>, _get_env: Obj, name: Obj) -> Result<Obj, Exception> {
     validate(
         m,
@@ -287,6 +413,11 @@ pub fn validate_test_driver(m: &mut CoreM<'_>, _get_env: Obj, name: Obj) -> Resu
 }
 
 /// `lint_driver`'s `validate`: only on a `script` or `lean_exe`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._lam_0._@.Lake.DSL.AttributesCore.587736814._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn validate_lint_driver(m: &mut CoreM<'_>, _get_env: Obj, name: Obj) -> Result<Obj, Exception> {
     validate(
         m,

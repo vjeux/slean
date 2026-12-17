@@ -197,6 +197,7 @@ pub mod exports {
         range = "15:0-34:25",
         selection = "15:4-15:12"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalCalc", boxed, types(ret = "()"))]
     pub fn eval_calc(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::tactic_meta::init_ports();
         super::eval_calc(t, &stx).map(|()| Obj::boxed(0))

@@ -1203,14 +1203,17 @@ pub mod entries {
         mk_gen(erased(), mon, f).seq_f(fvars)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Expr.mapFVarM", erased = [0], boxed, red_arg(x2, x3, x4))]
     pub fn expr_map_fvar_m(_lift: &MonadLiftT<Obj, Obj>, mon: Monad<Obj>, f: Obj, e: Expr) -> Obj {
         super::expr_map_fvar_m(&mk_gen(erased(), mon, f), e)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Expr.forFVarM", erased = [0], red_arg(x1, x2, x3))]
     pub fn expr_for_fvar_m(mon: Monad<Obj>, f: Obj, e: Expr) -> Obj {
         for_all(mon, f, collect(|v| super::expr_for_fvar(&e, &mut |x| v(x))))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.mapFVarM", erased = [0], boxed, red_arg(x1, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn arg_map_fvar_m(
         pu: Purity,
         _lift: &MonadLiftT<Obj, Obj>,
@@ -1221,10 +1224,12 @@ pub mod entries {
         super::arg_map_fvar_m(&mk_gen(erased(), mon, f), pu as u8, a)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn arg_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, a: Arg) -> Obj {
         for_all(mon, f, collect(|v| super::arg_for_fvar(&a, &mut |x| v(x))))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.mapFVarM", erased = [0], boxed, red_arg(x1, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn let_value_map_fvar_m(
         pu: Purity,
         _lift: &MonadLiftT<Obj, Obj>,
@@ -1235,6 +1240,7 @@ pub mod entries {
         super::let_value_map_fvar_m(&mk_gen(erased(), mon, f), pu as u8, e)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn let_value_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, e: LetValue) -> Obj {
         for_all(
             mon,
@@ -1243,6 +1249,7 @@ pub mod entries {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.mapFVarM", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn let_decl_map_fvar_m(
         pu: Purity,
         lift: MonadLiftT<Obj, Obj>,
@@ -1253,6 +1260,7 @@ pub mod entries {
         super::let_decl_map_fvar_m(&mk_gen(lift.into_obj(), mon, f), pu as u8, d)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetDecl.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn let_decl_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, d: LetDecl) -> Obj {
         for_all(
             mon,
@@ -1261,6 +1269,7 @@ pub mod entries {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Param.mapFVarM", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn param_map_fvar_m(
         pu: Purity,
         lift: MonadLiftT<Obj, Obj>,
@@ -1271,6 +1280,7 @@ pub mod entries {
         super::param_map_fvar_m(&mk_gen(lift.into_obj(), mon, f), pu as u8, p)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Param.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn param_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, p: Param) -> Obj {
         for_all(
             mon,
@@ -1279,6 +1289,7 @@ pub mod entries {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.mapFVarM", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn code_map_fvar_m(
         pu: Purity,
         lift: MonadLiftT<Obj, Obj>,
@@ -1289,10 +1300,12 @@ pub mod entries {
         super::code_map_fvar_m(&mk_gen(lift.into_obj(), mon, f), pu as u8, c)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn code_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, c: Code) -> Obj {
         for_all(mon, f, collect(|v| super::code_for_fvar(&c, &mut |x| v(x))))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.mapFVarM", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x1 = u8))]
     pub fn fun_decl_map_fvar_m(
         pu: Purity,
         lift: MonadLiftT<Obj, Obj>,
@@ -1305,6 +1318,7 @@ pub mod entries {
         fun_decl_map(&g, pu as u8, d, move |d| g2.pure(d))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.forFVarM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
     pub fn fun_decl_for_fvar_m(_pu: Purity, mon: Monad<Obj>, f: Obj, d: FunDecl) -> Obj {
         for_all(
             mon,
@@ -1313,31 +1327,38 @@ pub mod entries {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyFVarM", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn any_fvar_m(mon: Monad<Obj>, inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> Obj {
         any_all_fvar_m(mon, inst.into_obj(), f, x, true)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FVarUtil.0.Lean.Compiler.LCNF.anyFVarM.go", erased = [0], red_arg(x1, x2, x3))]
     pub fn any_fvar_m_go(mon: Monad<Obj>, f: Obj, fvar_id: FVarId) -> Obj {
         opt_go(&mk_gen(erased(), mon, f), &fvar_id, true)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.allFVarM", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn all_fvar_m(mon: Monad<Obj>, inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> Obj {
         any_all_fvar_m(mon, inst.into_obj(), f, x, false)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FVarUtil.0.Lean.Compiler.LCNF.allFVarM.go", erased = [0], red_arg(x1, x2, x3))]
     pub fn all_fvar_m_go(mon: Monad<Obj>, f: Obj, fvar_id: FVarId) -> Obj {
         opt_go(&mk_gen(erased(), mon, f), &fvar_id, false)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyFVar", erased = [0], boxed, red_arg(x1, x2, x3))]
     pub fn any_fvar(inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> bool {
         any_all_fvar(inst.into_obj(), f, x, true)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.allFVar", erased = [0], boxed, red_arg(x1, x2, x3))]
     pub fn all_fvar(inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> bool {
         any_all_fvar(inst.into_obj(), f, x, false)
     }
 
     /// `instTraverseFVarAlt`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarAlt", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_alt(pu: Purity) -> TraverseFVar<Alt> {
         TraverseFVar::mk(
             alt_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1346,11 +1367,13 @@ pub mod entries {
     }
 
     /// `instTraverseFVarExpr`: `Expr.mapFVarM` and `Expr.forFVarM` (a closed term).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarExpr")]
     pub fn inst_traverse_fvar_expr() -> TraverseFVar<Expr> {
         TraverseFVar::mk(expr_map_lam_pap().into_obj(), expr_for_lam_pap().into_obj())
     }
 
     /// `instTraverseFVarExpr._lam_0`: the instance's `mapFVarM`, `Expr.mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarExpr._lam_0", erased = [0], boxed)]
     pub fn expr_map_lam(lift: &Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         expr_map_fvar_m(
             MonadLiftT::cast_ref(lift),
@@ -1361,11 +1384,13 @@ pub mod entries {
     }
 
     /// `instTraverseFVarExpr._lam_1`: the instance's `forFVarM`, `Expr.forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarExpr._lam_1", erased = [0])]
     pub fn expr_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         expr_for_fvar_m(Monad::from_obj(mon), f, Expr::from_obj(val))
     }
 
     /// `instTraverseFVarArg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarArg", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_arg(pu: Purity) -> TraverseFVar<Arg> {
         TraverseFVar::mk(
             arg_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1374,6 +1399,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCode", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_code(pu: Purity) -> TraverseFVar<Code> {
         TraverseFVar::mk(
             code_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1382,6 +1408,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarCodeDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCodeDecl", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_code_decl(pu: Purity) -> TraverseFVar<CodeDecl> {
         TraverseFVar::mk(
             code_decl_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1390,6 +1417,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarFunDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarFunDecl", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_fun_decl(pu: Purity) -> TraverseFVar<FunDecl> {
         TraverseFVar::mk(
             fun_decl_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1398,6 +1426,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarLetDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetDecl", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_let_decl(pu: Purity) -> TraverseFVar<LetDecl> {
         TraverseFVar::mk(
             let_decl_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1406,6 +1435,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarLetValue`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetValue", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_let_value(pu: Purity) -> TraverseFVar<LetValue> {
         TraverseFVar::mk(
             let_value_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1414,6 +1444,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarParam", boxed, repr(x0 = u8))]
     pub fn inst_traverse_fvar_param(pu: Purity) -> TraverseFVar<Param> {
         TraverseFVar::mk(
             param_map_lam_pap(Obj::boxed(pu as usize)).into_obj(),
@@ -1422,12 +1453,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarAlt._lam_4`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarAlt._lam_4", erased = [1], boxed)]
     pub fn alt_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         super::alt_map_fvar_m(&g, pu, Alt::from_obj(val))
     }
 
     /// `instTraverseFVarAlt._lam_7`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarAlt._lam_7", erased = [0])]
     pub fn alt_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1437,12 +1470,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarArg._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarArg._lam_0", erased = [1], boxed)]
     pub fn arg_map_lam(pu: u8, lift: &Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift.clone(), Monad::from_obj(mon), f);
         super::arg_map_fvar_m(&g, pu, Arg::from_obj(val))
     }
 
     /// `instTraverseFVarArg._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarArg._lam_1", erased = [0])]
     pub fn arg_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1452,12 +1487,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarCode._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCode._lam_0", erased = [1], boxed)]
     pub fn code_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         super::code_map_fvar_m(&g, pu, Code::from_obj(val))
     }
 
     /// `instTraverseFVarCode._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCode._lam_1", erased = [0])]
     pub fn code_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1467,12 +1504,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarCodeDecl._lam_14`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCodeDecl._lam_14", erased = [1], boxed)]
     pub fn code_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         super::code_decl_map_fvar_m(&g, pu, CodeDecl::from_obj(val))
     }
 
     /// `instTraverseFVarCodeDecl._lam_19`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCodeDecl._lam_19", erased = [0])]
     pub fn code_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1482,6 +1521,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarFunDecl._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarFunDecl._lam_0", erased = [1], boxed)]
     pub fn fun_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         {
@@ -1491,6 +1531,7 @@ pub mod entries {
     }
 
     /// `instTraverseFVarFunDecl._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarFunDecl._lam_1", erased = [0])]
     pub fn fun_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1500,12 +1541,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarLetDecl._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetDecl._lam_0", erased = [1], boxed)]
     pub fn let_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         super::let_decl_map_fvar_m(&g, pu, LetDecl::from_obj(val))
     }
 
     /// `instTraverseFVarLetDecl._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetDecl._lam_1", erased = [0])]
     pub fn let_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1515,12 +1558,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarLetValue._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetValue._lam_0", erased = [1], boxed)]
     pub fn let_value_map_lam(pu: u8, lift: &Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift.clone(), Monad::from_obj(mon), f);
         super::let_value_map_fvar_m(&g, pu, LetValue::from_obj(val))
     }
 
     /// `instTraverseFVarLetValue._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetValue._lam_1", erased = [0])]
     pub fn let_value_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),
@@ -1530,12 +1575,14 @@ pub mod entries {
     }
 
     /// `instTraverseFVarParam._lam_0`: the instance's `mapFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarParam._lam_0", erased = [1], boxed)]
     pub fn param_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
         let g = mk_gen(lift, Monad::from_obj(mon), f);
         super::param_map_fvar_m(&g, pu, Param::from_obj(val))
     }
 
     /// `instTraverseFVarParam._lam_1`: the instance's `forFVarM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarParam._lam_1", erased = [0])]
     pub fn param_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
         for_all(
             Monad::from_obj(mon),

@@ -9,6 +9,9 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`: `deriving TypeName`'s name of `Lean.Server.FileWorker.MemorizedInteractiveDiagnostics`.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9"
+)]
 pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(

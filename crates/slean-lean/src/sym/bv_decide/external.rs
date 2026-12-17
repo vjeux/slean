@@ -271,36 +271,49 @@ fn sat_query_external(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `throwSatTimeout`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.throwSatTimeout", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_sat_timeout(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw_sat_timeout(m)
 }
 
 /// `SatOptions.ofMode mode`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode", boxed, repr(x0 = u8))]
 pub fn entry_of_mode(mode: SolverMode) -> SatOptions {
     sat_options_of_mode(mode)
 }
 
 /// `SatOptions.addLrat opts binary`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat", boxed)]
 pub fn entry_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
     sat_options_add_lrat(opts, binary)
 }
 
 /// `SatOptions.addIncremental opts`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental")]
 pub fn entry_add_incremental(opts: SatOptions) -> SatOptions {
     sat_options_add_incremental(opts)
 }
 
 /// `SatOptions.toArgs.flag opt`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag",
+    boxed
+)]
 pub fn entry_flag(opt: &LString) -> LString {
     LString::new(&flag(opt.as_str()))
 }
 
 /// `SatOptions.toArgs.flagValue opt val`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue",
+    boxed
+)]
 pub fn entry_flag_value(opt: &LString, val: u32) -> LString {
     LString::new(&flag_value(opt.as_str(), val))
 }
 
 /// `SatOptions.toArgs opts`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs", boxed)]
 pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
     LArray::from_vec(
         sat_options_to_args(opts)
@@ -311,6 +324,11 @@ pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
 }
 
 /// `SatOptions.configureSolver opts solver`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.External.SatOptions.configureSolver",
+    world,
+    boxed
+)]
 pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::Obj {
     sat_options_configure_solver(opts, solver);
     lean_obj::Obj::boxed(0)
@@ -318,6 +336,7 @@ pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::O
 
 /// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", boxed, repr(x5 = u8))]
 pub fn entry_sat_query(
     m: &mut CoreM<'_>,
     solver_path: lean_types::init::system::file_path::FilePath,
@@ -548,6 +567,9 @@ pub mod model_parser {
     // ----- entries (the compiled signatures' argument forms)
 
     /// `ModelParser.parsePartialAssignment`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment"
+    )]
     pub fn entry_parse_partial_assignment(
         it: Iterator,
     ) -> ParseResult<Prod<Boxed<bool>, LArray<Prod<Boxed<bool>, Nat>>>, Iterator> {
@@ -557,11 +579,17 @@ pub mod model_parser {
     }
 
     /// `ModelParser.parsePartialAssignment.wsLit`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit"
+    )]
     pub fn entry_ws_lit(it: Iterator) -> ParseResult<Int, Iterator> {
         on_iterator(it, ws_lit, |l| l)
     }
 
     /// `ModelParser.parseLines`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines"
+    )]
     pub fn entry_parse_lines(
         it: Iterator,
     ) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
@@ -569,6 +597,9 @@ pub mod model_parser {
     }
 
     /// `ModelParser.parseLines.go acc`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go"
+    )]
     pub fn entry_parse_lines_go(
         acc: LArray<Prod<Boxed<bool>, Nat>>,
         it: Iterator,
@@ -581,11 +612,17 @@ pub mod model_parser {
     }
 
     /// `ModelParser.parseHeader`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader"
+    )]
     pub fn entry_parse_header(it: Iterator) -> ParseResult<lean_obj::Obj, Iterator> {
         on_iterator(it, parse_header, |()| lean_obj::Obj::boxed(0))
     }
 
     /// `ModelParser.parse`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse"
+    )]
     pub fn entry_parse(it: Iterator) -> ParseResult<LArray<Prod<Boxed<bool>, Nat>>, Iterator> {
         on_iterator(it, parse, assignment)
     }
@@ -616,11 +653,21 @@ lean_obj::import! {
 }
 
 /// `runInterruptible._lam_0 stderr`: the handle read to its end.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0",
+    world,
+    boxed
+)]
 pub fn entry_run_interruptible_lam_0(h: &lean_obj::Obj) -> lean_obj::Obj {
     entry_run_interruptible_read(h)
 }
 
 /// `runInterruptible._lam_1 stdout`: the handle read to its end.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1",
+    world,
+    boxed
+)]
 pub fn entry_run_interruptible_lam_1(h: &lean_obj::Obj) -> lean_obj::Obj {
     entry_run_interruptible_read(h)
 }
@@ -755,6 +802,7 @@ pub fn run_interruptible(
 }
 
 /// `runInterruptible timeout args`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.runInterruptible", boxed)]
 pub fn entry_run_interruptible(
     m: &mut CoreM<'_>,
     timeout: &lean_obj::Nat,
@@ -771,12 +819,12 @@ pub fn entry_run_interruptible(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, nat};
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1" = {
         let v1141_x_1 = nat(2);
         let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1141_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1" = {
         let v1142_x_1 = nat(0);
         let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1142_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
         boxed(x_1 as usize)

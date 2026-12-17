@@ -31,6 +31,7 @@ fn replace_level_(f: &Closure, u: &Level) -> Level {
     }
 }
 /// `Level.replace f? u`.
+#[lean_obj::lean_export("Lean.Level.replace")]
 pub fn level_replace(f: Obj, u: Level) -> Level {
     replace_level_(&Closure::from_obj(f), &u)
 }
@@ -106,6 +107,7 @@ impl Replacer<'_> {
 }
 
 /// `Expr.replaceLevel f? e` (`replaceUnsafe`).
+#[lean_obj::lean_export("Lean.Expr.replaceLevel")]
 pub fn replace_level(f: Obj, e: Expr) -> Expr {
     let f = Closure::from_obj(f);
     Replacer {
@@ -115,6 +117,7 @@ pub fn replace_level(f: Obj, e: Expr) -> Expr {
     .visit(&e)
 }
 /// `ReplaceLevelImpl.replaceUnsafe f? e` (the implementation of `Expr.replaceLevel`).
+#[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.replaceUnsafe")]
 pub fn replace_unsafe(f: Obj, e: Expr) -> Expr {
     replace_level(f, e)
 }
@@ -137,11 +140,15 @@ pub mod impl_entries {
     }
 
     /// `cacheSize`: `8192 - 1`.
+    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.cacheSize")]
     pub fn cache_size() -> usize {
         8191
     }
 
     /// `notAnExpr`: `((), ())`, an object no `Expr` can be.
+    #[lean_obj::lean_export(
+        "_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr"
+    )]
     pub fn not_an_expr() -> Obj {
         static CELL: std::sync::OnceLock<lean_obj::Shared<Obj>> = std::sync::OnceLock::new();
         closed(&CELL, || {
@@ -150,6 +157,7 @@ pub mod impl_entries {
     }
 
     /// `initCache`: every key `notAnExpr`, every result `default` (`mkConst `_inhabitedExprDummy`).
+    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.initCache")]
     pub fn init_cache() -> State {
         static CELL: std::sync::OnceLock<lean_obj::Shared<State>> = std::sync::OnceLock::new();
         closed(&CELL, || {
@@ -178,6 +186,7 @@ pub mod impl_entries {
     }
 
     /// `cache i key result`.
+    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.cache", boxed)]
     pub fn cache(i: usize, key: Expr, result: Expr, s: State) -> Obj {
         let s = cache_r(i, key, &result, s);
         pair(result, s)
@@ -252,6 +261,10 @@ pub mod impl_entries {
     }
 
     /// `replaceUnsafeM.visit f? size e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.replaceUnsafeM.visit",
+        boxed
+    )]
     pub fn visit(f: Obj, size: usize, e: Expr, s: State) -> Obj {
         let f = Closure::from_obj(f);
         let mut s = s;
@@ -260,6 +273,7 @@ pub mod impl_entries {
     }
 
     /// `replaceUnsafeM f? size e`.
+    #[lean_obj::lean_export("Lean.Expr.ReplaceLevelImpl.replaceUnsafeM", boxed)]
     pub fn replace_unsafe_m(f: Obj, size: usize, e: Expr, s: State) -> Obj {
         visit(f, size, e, s)
     }

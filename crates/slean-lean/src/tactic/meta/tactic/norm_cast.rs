@@ -270,6 +270,7 @@ pub fn add_infer(m: &mut MetaM<'_>, decl: &Name, kind: u8, prio: &Nat) -> MetaRe
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.addElim", boxed, repr(x1 = u8))]
     pub fn add_elim(
         m: &mut MetaM<'_>,
         decl: Name,
@@ -279,6 +280,7 @@ pub mod exports {
         super::add_elim(m, &decl, kind as u8, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.addMove", boxed, repr(x1 = u8))]
     pub fn add_move(
         m: &mut MetaM<'_>,
         decl: Name,
@@ -288,6 +290,7 @@ pub mod exports {
         super::add_move(m, &decl, kind as u8, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.addSquash", boxed, repr(x1 = u8))]
     pub fn add_squash(
         m: &mut MetaM<'_>,
         decl: Name,
@@ -297,6 +300,7 @@ pub mod exports {
         super::add_squash(m, &decl, kind as u8, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.addInfer", boxed, repr(x1 = u8))]
     pub fn add_infer(
         m: &mut MetaM<'_>,
         decl: Name,
@@ -306,26 +310,31 @@ pub mod exports {
         super::add_infer(m, &decl, kind as u8, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.getSimpArgs", boxed)]
     pub fn get_simp_args(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::LArray<Expr>> {
         crate::tactic::init_ports();
         super::get_simp_args(m, &e).map(lean_obj::LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.countHeadCoes", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn count_head_coes(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Nat> {
         crate::tactic::init_ports();
         super::count_head_coes(m, e).map(|n| Nat::from_u64(n as u64))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.countCoes", boxed)]
     pub fn count_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
         crate::tactic::init_ports();
         super::count_coes(m, &e).map(|n| Nat::from_u64(n as u64))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.countInternalCoes", boxed)]
     pub fn count_internal_coes(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Nat> {
         crate::tactic::init_ports();
         super::count_internal_coes(m, &e).map(|n| Nat::from_u64(n as u64))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.NormCast.classifyType", boxed, ret_repr = u8)]
     pub fn classify_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<u8> {
         crate::tactic::init_ports();
         super::classify_type(m, &ty).map(|l| l as u8)
@@ -342,10 +351,10 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT: lean_obj::Obj = "l_Lean_Meta_instInhabitedSimpEntry_default";
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_normcast_instinhabitednormcastextension "Lean.Meta.NormCast.instInhabitedNormCastExtension" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension")] pub c_l_lean_meta_normcast_instinhabitednormcastextension "Lean.Meta.NormCast.instInhabitedNormCastExtension" = {
         c_l_lean_meta_normcast_instinhabitednormcastextension_default()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_normcast_instinhabitednormcastextension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.NormCast.instInhabitedNormCastExtension.default")] pub c_l_lean_meta_normcast_instinhabitednormcastextension_default "Lean.Meta.NormCast.instInhabitedNormCastExtension.default" = {
         let v1048_x_1 = G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT.get().clone();
         let v1049_x_1 = f_l_lean_instinhabitedscopedenvextension_default_redarg(v1048_x_1.clone());
         ctor(0, [v1049_x_1.clone(), v1049_x_1.clone(), v1049_x_1.clone()], 0).finish()

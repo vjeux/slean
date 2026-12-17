@@ -56,6 +56,7 @@ fn find_builtin(method: &Name) -> Option<RpcProcedure> {
 }
 
 /// `Lean.Server.existsBuiltinRpcProcedure method` (IO).
+#[lean_obj::lean_export("Lean.Server.existsBuiltinRpcProcedure", io, boxed)]
 pub fn exists_builtin_rpc_procedure(method: &Name) -> Result<bool, IoError> {
     Ok(find_builtin(method).is_some())
 }
@@ -84,6 +85,7 @@ fn find_user(env: lean_types::lean::environment::LeanEnvironment, method: &Name)
 
 /// `Lean.Server.handleRpcCall p`: a builtin procedure at once (in its own task), a user's once
 /// the snapshot defining it (or the call's position) is elaborated.
+#[lean_obj::lean_export("Lean.Server.handleRpcCall", io, boxed)]
 pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, RequestError> {
     if let Some(proc_) = find_builtin(p.method()) {
         let (proc_, p2) = (Shared::new(proc_), Shared::new(p.clone()));
@@ -205,6 +207,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
 
 /// `Lean.Server.wrapRpcProcedure method paramType respType handler`: the handler on decoded
 /// parameters of the call's RPC session, its result encoded in the session.
+#[lean_obj::lean_export("Lean.Server.wrapRpcProcedure", erased = [1, 2], red_arg(x0, x3, x4, x5))]
 pub fn wrap_rpc_procedure(
     method: Name,
     inst_param: RpcEncodable<Obj>,
@@ -301,6 +304,7 @@ pub fn wrap_rpc_procedure(
 
 /// `Lean.Server.registerBuiltinRpcProcedure method paramType respType handler` (IO), at
 /// initialization only.
+#[lean_obj::lean_export("Lean.Server.registerBuiltinRpcProcedure", erased = [1, 2], io, boxed, red_arg(x0, x3, x4, x5, void), red_arg_boxed, types(ret = "()"))]
 pub fn register_builtin_rpc_procedure(
     method: Name,
     inst_param: RpcEncodable<Obj>,
@@ -343,6 +347,10 @@ fn _unused(_: LOption<Obj>) {}
 
 /// `evalRpcProcedureUnsafe env opts procName` (`evalRpcProcedure`'s implementation): the
 /// constant `procName` evaluated, checked to be an `RpcProcedure`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.evalRpcProcedureUnsafe",
+    boxed
+)]
 pub fn eval_rpc_procedure_unsafe(
     env: lean_types::lean::environment::LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -385,6 +393,7 @@ fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
 
 /// `Lean.Server.registerRpcProcedure method` (CoreM): `method`'s handler wrapped as an
 /// `RpcProcedure` (`method ++ _rpc_wrapped`) and registered for the user.
+#[lean_obj::lean_export("Lean.Server.registerRpcProcedure", boxed, types(ret = "()"))]
 pub fn register_rpc_procedure(
     m: &mut lean_types::monad::CoreM<'_>,
     method: Name,

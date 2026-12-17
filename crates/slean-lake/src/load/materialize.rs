@@ -276,26 +276,31 @@ fn mat_entry(d: &Obj) -> &Obj {
 }
 
 /// `Lake.MaterializedDep.name`.
+#[lean_obj::lean_export("Lake.MaterializedDep.name", boxed)]
 pub fn name(d: &Obj) -> Obj {
     field(mat_entry(d), 0).clone()
 }
 
 /// `Lake.MaterializedDep.prettyName`.
+#[lean_obj::lean_export("Lake.MaterializedDep.prettyName")]
 pub fn pretty_name(d: Obj) -> LString {
     lstr(&name_raw(field(mat_entry(&d), 0)))
 }
 
 /// `Lake.MaterializedDep.scope`.
+#[lean_obj::lean_export("Lake.MaterializedDep.scope", boxed)]
 pub fn scope(d: &Obj) -> LString {
     LString::cast_ref(field(mat_entry(d), 1)).clone()
 }
 
 /// `Lake.MaterializedDep.relManifestFile?`.
+#[lean_obj::lean_export("Lake.MaterializedDep.relManifestFile?", boxed)]
 pub fn rel_manifest_file_q(d: &Obj) -> Obj {
     field(mat_entry(d), 3).clone()
 }
 
 /// `Lake.MaterializedDep.relManifestFile`: `relManifestFile?`, else `lake-manifest.json`.
+#[lean_obj::lean_export("Lake.MaterializedDep.relManifestFile", boxed)]
 pub fn rel_manifest_file(d: &Obj) -> FilePath {
     match opt(field(mat_entry(d), 3)) {
         Some(p) => FilePath::cast_ref(p).clone(),
@@ -304,23 +309,27 @@ pub fn rel_manifest_file(d: &Obj) -> FilePath {
 }
 
 /// `Lake.MaterializedDep.manifestFile`: `pkgDir / relManifestFile`.
+#[lean_obj::lean_export("Lake.MaterializedDep.manifestFile")]
 pub fn manifest_file(d: Obj) -> FilePath {
     let rel = rel_manifest_file(&d);
     path(&join_rel(&path_str(field(&d, 0)), &path_str(rel.as_obj())))
 }
 
 /// `Lake.MaterializedDep.relConfigFile`.
+#[lean_obj::lean_export("Lake.MaterializedDep.relConfigFile", boxed)]
 pub fn rel_config_file(d: &Obj) -> FilePath {
     FilePath::cast_ref(field(mat_entry(d), 2)).clone()
 }
 
 /// `Lake.MaterializedDep.configFile`: `pkgDir / relConfigFile`.
+#[lean_obj::lean_export("Lake.MaterializedDep.configFile")]
 pub fn config_file(d: Obj) -> FilePath {
     let rel = path_str(field(mat_entry(&d), 2));
     path(&join_rel(&path_str(field(&d, 0)), &rel))
 }
 
 /// `Lake.MaterializedDep.fixedToolchain`: the loaded manifest's, else `false`.
+#[lean_obj::lean_export("Lake.MaterializedDep.fixedToolchain", boxed)]
 pub fn fixed_toolchain(d: &Obj) -> bool {
     let m = ctor(field(d, 3));
     m.tag() == 1 && ctor(m.field(0)).u8(0) != 0
@@ -526,6 +535,7 @@ fn replay_to_log_t(lg: &Logger, r: Obj) -> Result<Obj, ()> {
 
 /// `Lake.Dependency.materialize dep inherited lakeEnv wsDir relPkgsDir relParentDir`: a
 /// configuration dependency, a Git one updated to its input revision.
+#[lean_obj::lean_export("Lake.Dependency.materialize", io, boxed)]
 pub fn dependency_materialize(
     dep: Obj,
     inherited: bool,
@@ -662,6 +672,7 @@ pub fn dependency_materialize(
 
 /// `Lake.PackageEntry.materialize manifestEntry lakeEnv wsDir relPkgsDir`: a manifest entry,
 /// cloned and/or checked out as necessary.
+#[lean_obj::lean_export("Lake.PackageEntry.materialize", io, boxed)]
 pub fn package_entry_materialize(
     entry: Obj,
     lake_env: &Obj,

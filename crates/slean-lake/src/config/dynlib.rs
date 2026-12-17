@@ -11,6 +11,7 @@ use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
 /// `Lake.Dynlib.dir? self`: the parent of the library's path (`FilePath.parent`).
+#[lean_obj::lean_export("Lake.Dynlib.dir?")]
 pub fn dir_q(lib: Obj) -> LOption<FilePath> {
     let path = FilePath::cast_ref(lib.ctor().expect("a Dynlib").field(0));
     LOption::from_option(
@@ -29,11 +30,14 @@ lean_obj::import! {
 
 /// `Lake.Dynlib.instToString`: `⟨(·.path.toString)⟩`; also `Lake.Dynlib.instCoeFilePath`'s
 /// `⟨(·.path)⟩` (a path is its string: the same closure).
+#[lean_obj::lean_export("Lake.Dynlib.instCoeFilePath")]
+#[lean_obj::lean_export("Lake.Dynlib.instToString")]
 pub fn dynlib_inst_to_string() -> Obj {
     path_string_pap().into_obj()
 }
 
 /// `Lake.Dynlib.instToJson`: `⟨(·.path.toString)⟩`.
+#[lean_obj::lean_export("Lake.Dynlib.instToJson")]
 pub fn dynlib_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
@@ -64,11 +68,13 @@ pub fn inst_inhabited_dynlib() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.Dynlib.instToJson._lam_0`: `toJson lib.path.toString`.
+#[lean_obj::lean_export("Lake.Dynlib.instToJson._lam_0", boxed)]
 pub fn dynlib_inst_to_json_lam_0(lib: &Obj) -> Obj {
     Obj::new_ctor(3, [lib.ctor().expect("a Dynlib").field(0).clone()], 0).finish()
 }
 
 /// `Lake.Dynlib.instToString._lam_0`: `lib.path.toString` (also `Coe Dynlib FilePath`).
+#[lean_obj::lean_export("Lake.Dynlib.instToString._lam_0", boxed)]
 pub fn dynlib_inst_to_string_lam_0(lib: &Obj) -> Obj {
     lib.ctor().expect("a Dynlib").field(0).clone()
 }

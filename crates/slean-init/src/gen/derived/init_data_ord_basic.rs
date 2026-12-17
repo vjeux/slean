@@ -7,15 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `instReprOrdering.repr`.
-    pap fn inst_repr_ordering_closure() -> lean_obj::closure::Closure = "l_instReprOrdering_repr___boxed" / 2;
-}
-/// `instReprOrdering`: the closure over its one method.
-#[lean_obj::lean_export("instReprOrdering")]
-pub fn inst_repr_ordering() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>>>::mk(
-        lean_obj::Value::into_obj(inst_repr_ordering_closure()))
-}
-}

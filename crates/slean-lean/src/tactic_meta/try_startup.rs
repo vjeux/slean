@@ -9,12 +9,22 @@ use lean_types::init::system::io_error::Error as IoError;
 /// mkElabAttribute TryTactic `builtin_try_tactic `try_tactic `Lean.Parser.Tactic
 /// `Lean.Elab.Tactic.Try.TryTactic "try_tactic"`: its `initFn` (the compiled `unsafe_1` inlined,
 /// `attrDeclName` its `decl_name%`), every value multi-threaded (spec 002 FR25).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.1352056574._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_try_tactic_elab_attribute() -> Result<Obj, IoError> {
     try_tactic_elab_attribute_unsafe_1()
 }
 
 /// `tryTacticElabAttribute.unsafe_1`, the `unsafe` term's auxiliary definition: the
 /// `mkElabAttribute` call.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.tryTacticElabAttribute.unsafe_1",
+    io,
+    boxed
+)]
 pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
     crate::elab::util::mk_elab_attribute(
@@ -34,6 +44,11 @@ pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
 /// TrySuggestionEntry) ← registerSimpleScopedEnvExtension { addEntry := fun entries entry =>
 /// (entries.push entry).qsort (·.prio > ·.prio), initial := #[] }`: its `initFn`, the callbacks the
 /// paps of the exported lambdas (spec 002 FR26), `finalizeImport`/`exportEntry?` the defaults.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.1536556303._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -57,6 +72,9 @@ pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
 
 /// `trySuggestionExtension`'s `addEntry` (`initFn._lam_0`): the entry pushed, then Lean's
 /// `qsort` by descending priority.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_0._@.Lean.Elab.Tactic.Try.1536556303._hygCtx._hyg.2"
+)]
 pub fn try_suggestion_extension_lam_0(entries: Obj, entry: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::elab::tactic::r#try::{TrySuggestionEntry, TrySuggestionEntryApi as _};
@@ -76,6 +94,10 @@ pub fn try_suggestion_extension_lam_0(entries: Obj, entry: Obj) -> Obj {
 
 /// `trySuggestionExtension`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every
 /// `.olean` level.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.1536556303._hygCtx._hyg.2",
+    boxed
+)]
 pub fn try_suggestion_extension_lam_1(_s: &Obj, e: Obj) -> Obj {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -86,6 +108,10 @@ pub fn try_suggestion_extension_lam_1(_s: &Obj, e: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt): v4.37 changed these initFn lambdas' C signatures, so their paps are left out there.
 
 /// `trySuggestionExtension`'s `finalizeImport := id` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_2._@.Lean.Elab.Tactic.Try.1536556303._hygCtx._hyg.2",
+    boxed
+)]
 pub fn try_suggestion_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
@@ -102,6 +128,12 @@ lean_obj::import! {
 /// fun declName stx kind => … }`: its `initFn` (`ref` the initFn's own name, `add` the pap of the
 /// exported `_lam_0` over the closed terms' `"Lean"`, `0` and `try_suggestion`, `erase` the
 /// default `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
@@ -130,6 +162,11 @@ pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
 /// without one; any other syntax an error), then `trySuggestionExtension.add {name, prio}` at a
 /// local or global kind.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_0._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn try_suggestion_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     lean: Obj,
@@ -209,6 +246,11 @@ pub fn try_suggestion_attr_add(
 }
 
 /// `try_suggestion`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn try_suggestion_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,

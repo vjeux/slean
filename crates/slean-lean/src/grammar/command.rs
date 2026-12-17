@@ -21,6 +21,7 @@ macro_rules! parser_fns {
 
 parser_fns! {
 /// `Lean.Parser.Command.declModifiers`
+#[lean_obj::lean_export("Lean.Parser.Command.declModifiers", boxed, red_arg(void), red_arg_boxed)]
 pub fn command_decl_modifiers(inline: bool) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declModifiers"),
         name(&["Lean", "Parser", "Command", "declModifiers"]), true, false), crate::parser::safe::entries::leading_node(
@@ -43,6 +44,7 @@ pub fn command_decl_modifiers(inline: bool) -> Parser {
 }
 
 /// `Lean.Parser.Command.contractDeclVal`
+#[lean_obj::lean_export("Lean.Parser.Command.contractDeclVal")]
 pub fn command_contract_decl_val() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "contractDeclVal"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -59,6 +61,7 @@ pub fn command_contract_decl_val() -> Parser {
 }
 
 /// `Lean.Parser.Command.protected`
+#[lean_obj::lean_export("Lean.Parser.Command.protected")]
 pub fn command_protected() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "protected"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("protected"),
@@ -68,6 +71,7 @@ pub fn command_protected() -> Parser {
 }
 
 /// `Lean.Parser.Command.declModifiersT`
+#[lean_obj::lean_export("Lean.Parser.Command.declModifiersT")]
 pub fn command_decl_modifiers_t() -> Parser {
     command_decl_modifiers(true)
 }
@@ -81,6 +85,7 @@ pub fn command_decl_modifiers_t() -> Parser {
     range = "649:26-650:47",
     selection = "649:30-649:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.in")]
 pub fn command_in() -> Parser {
     crate::parser::safe::entries::trailing_node(name(&["Lean", "Parser", "Command", "in"]), Nat::small(1024), Nat::small(
         0), crate::parser::safe::extension::wrap_entries::with_open(
@@ -91,6 +96,7 @@ pub fn command_in() -> Parser {
 }
 
 /// `Lean.Parser.Command.structFields`
+#[lean_obj::lean_export("Lean.Parser.Command.structFields")]
 pub fn command_struct_fields() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structFields"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -119,6 +125,7 @@ pub fn command_struct_fields() -> Parser {
     range = "692:26-694:30",
     selection = "692:30-692:48"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.tactic_extension")]
 pub fn command_tactic_extension() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "tactic_extension"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -132,6 +139,7 @@ pub fn command_tactic_extension() -> Parser {
 }
 
 /// `Lean.Parser.Command.abbrev`
+#[lean_obj::lean_export("Lean.Parser.Command.abbrev")]
 pub fn command_abbrev() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "abbrev"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("abbrev"),
@@ -144,6 +152,7 @@ pub fn command_abbrev() -> Parser {
 }
 
 /// `Lean.Parser.Command.axiom`
+#[lean_obj::lean_export("Lean.Parser.Command.axiom")]
 pub fn command_axiom() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "axiom"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("axiom"), name(
@@ -161,6 +170,7 @@ pub fn command_axiom() -> Parser {
     decl = "Lean.Parser.Command.evalBang",
     lean_src = "Lean/Parser/Command.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.evalBang")]
 pub fn command_eval_bang() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "evalBang"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("evalBang"),
@@ -171,6 +181,7 @@ pub fn command_eval_bang() -> Parser {
 }
 
 /// `Lean.Parser.Command.public`
+#[lean_obj::lean_export("Lean.Parser.Command.public")]
 pub fn command_public() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "public"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("public"),
@@ -187,6 +198,7 @@ pub fn command_public() -> Parser {
     range = "507:26-508:10",
     selection = "507:30-507:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.import")]
 pub fn command_import() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "import"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("import"),
@@ -196,6 +208,7 @@ pub fn command_import() -> Parser {
 }
 
 /// `Lean.Parser.Command.structureTk`
+#[lean_obj::lean_export("Lean.Parser.Command.structureTk")]
 pub fn command_structure_tk() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structureTk"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("structureTk"),
@@ -214,6 +227,7 @@ pub fn command_structure_tk() -> Parser {
     range = "746:25-747:67",
     selection = "746:29-746:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.open")]
 pub fn tactic_open() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "open"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("open"), name(
@@ -234,6 +248,7 @@ pub fn tactic_open() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.showDeprecatedModules")]
 pub fn command_show_deprecated_modules() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "showDeprecatedModules"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -243,6 +258,7 @@ pub fn command_show_deprecated_modules() -> Parser {
 }
 
 /// `Lean.Parser.Command.declValSimple`
+#[lean_obj::lean_export("Lean.Parser.Command.declValSimple")]
 pub fn command_decl_val_simple() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declValSimple"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -257,6 +273,7 @@ pub fn command_decl_val_simple() -> Parser {
 }
 
 /// `Lean.Parser.Command.requiresClause`
+#[lean_obj::lean_export("Lean.Parser.Command.requiresClause")]
 pub fn command_requires_clause() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "requiresClause"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -273,6 +290,7 @@ pub fn command_requires_clause() -> Parser {
 }
 
 /// `Lean.Parser.Command.optionValue`
+#[lean_obj::lean_export("Lean.Parser.Command.optionValue")]
 pub fn command_option_value() -> Parser {
     crate::parser::safe::entries::orelse(crate::parser::safe::entries::non_reserved_symbol(LString::new("true"), false),
         crate::parser::safe::entries::orelse(crate::parser::safe::entries::non_reserved_symbol(LString::new("false"),
@@ -281,6 +299,7 @@ pub fn command_option_value() -> Parser {
 }
 
 /// `Lean.Parser.Command.whereStructInst`
+#[lean_obj::lean_export("Lean.Parser.Command.whereStructInst")]
 pub fn command_where_struct_inst() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "whereStructInst"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -296,6 +315,7 @@ pub fn command_where_struct_inst() -> Parser {
 }
 
 /// `Lean.Parser.Command.instance`
+#[lean_obj::lean_export("Lean.Parser.Command.instance")]
 pub fn command_instance() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "instance"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("instance"),
@@ -312,6 +332,7 @@ pub fn command_instance() -> Parser {
 }
 
 /// `Lean.Parser.Command.optNamedPrio`
+#[lean_obj::lean_export("Lean.Parser.Command.optNamedPrio")]
 pub fn command_opt_named_prio() -> Parser {
     crate::grammar::extra::optional(crate::lean_globals::lean::parser::command::NAMED_PRIO.get().clone())
 }
@@ -347,6 +368,7 @@ pub fn command_opt_named_prio() -> Parser {
     range = "438:26-439:24",
     selection = "438:30-438:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.eval")]
 pub fn command_eval() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eval"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("eval"), name(
@@ -362,6 +384,7 @@ pub fn command_eval() -> Parser {
     decl = "Lean.Parser.Command.printSig",
     lean_src = "Lean/Parser/Command.lean:0"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.printSig")]
 pub fn command_print_sig() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printSig"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("printSig"),
@@ -403,6 +426,7 @@ pub fn command_print_sig() -> Parser {
     range = "505:26-506:50",
     selection = "505:30-505:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.export")]
 pub fn command_export() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "export"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("export"),
@@ -416,6 +440,7 @@ pub fn command_export() -> Parser {
 }
 
 /// `Lean.Parser.Command.classTk`
+#[lean_obj::lean_export("Lean.Parser.Command.classTk")]
 pub fn command_class_tk() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "classTk"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("classTk"),
@@ -425,6 +450,7 @@ pub fn command_class_tk() -> Parser {
 }
 
 /// `Lean.Parser.Command.throwsClause`
+#[lean_obj::lean_export("Lean.Parser.Command.throwsClause")]
 pub fn command_throws_clause() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "throwsClause"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -438,6 +464,7 @@ pub fn command_throws_clause() -> Parser {
 }
 
 /// `Lean.Parser.Command.derivingClass`
+#[lean_obj::lean_export("Lean.Parser.Command.derivingClass")]
 pub fn command_deriving_class() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "derivingClass"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -451,6 +478,7 @@ pub fn command_deriving_class() -> Parser {
 }
 
 /// `Lean.Parser.Command.extends`
+#[lean_obj::lean_export("Lean.Parser.Command.extends")]
 pub fn command_extends() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "extends"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("extends"),
@@ -470,6 +498,7 @@ pub fn command_extends() -> Parser {
     range = "434:26-435:25",
     selection = "434:30-434:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.check")]
 pub fn command_check() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "check"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("check"), name(
@@ -520,6 +549,7 @@ pub fn command_check() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.recommended_spelling")]
 pub fn command_recommended_spelling() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recommended_spelling"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -562,6 +592,7 @@ pub fn command_recommended_spelling() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.inductive")]
 pub fn command_inductive() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "inductive"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("inductive"),
@@ -585,6 +616,7 @@ pub fn command_inductive() -> Parser {
 }
 
 /// `Lean.Parser.Command.noncomputable`
+#[lean_obj::lean_export("Lean.Parser.Command.noncomputable")]
 pub fn command_noncomputable() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "noncomputable"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -594,6 +626,7 @@ pub fn command_noncomputable() -> Parser {
 }
 
 /// `Lean.Parser.Command.partial`
+#[lean_obj::lean_export("Lean.Parser.Command.partial")]
 pub fn command_partial() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "partial"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("partial"),
@@ -612,6 +645,7 @@ pub fn command_partial() -> Parser {
     range = "751:25-752:103",
     selection = "751:29-751:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.set_option")]
 pub fn tactic_set_option() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "set_option"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("set_option"),
@@ -642,6 +676,7 @@ pub fn tactic_set_option() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.withWeakNamespace")]
 pub fn command_with_weak_namespace() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "withWeakNamespace"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -666,6 +701,7 @@ pub fn command_with_weak_namespace() -> Parser {
     range = "739:23-740:104",
     selection = "739:27-739:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.set_option")]
 pub fn term_set_option() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "set_option"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("set_option"),
@@ -682,6 +718,7 @@ pub fn term_set_option() -> Parser {
 }
 
 /// `Lean.Parser.Command.derivingClasses`
+#[lean_obj::lean_export("Lean.Parser.Command.derivingClasses")]
 pub fn command_deriving_classes() -> Parser {
     crate::parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::command::DERIVING_CLASS.get().clone(),
         LString::new(", "), crate::parser::safe::entries::symbol(LString::new(", ")), false)
@@ -695,6 +732,7 @@ pub fn command_deriving_classes() -> Parser {
     range = "440:26-441:25",
     selection = "440:30-440:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.synth")]
 pub fn command_synth() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "synth"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("synth"), name(
@@ -705,6 +743,7 @@ pub fn command_synth() -> Parser {
 }
 
 /// `Lean.Parser.Command.structInstBinder`
+#[lean_obj::lean_export("Lean.Parser.Command.structInstBinder")]
 pub fn command_struct_inst_binder() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structInstBinder"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -720,6 +759,7 @@ pub fn command_struct_inst_binder() -> Parser {
 }
 
 /// `Lean.Parser.Command.namedPrio`
+#[lean_obj::lean_export("Lean.Parser.Command.namedPrio")]
 pub fn command_named_prio() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "namedPrio"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("namedPrio"),
@@ -734,11 +774,13 @@ pub fn command_named_prio() -> Parser {
 }
 
 /// `Lean.Parser.Command.declModifiersF`
+#[lean_obj::lean_export("Lean.Parser.Command.declModifiersF")]
 pub fn command_decl_modifiers_f() -> Parser {
     command_decl_modifiers(false)
 }
 
 /// `Lean.Parser.Command.declBody`
+#[lean_obj::lean_export("Lean.Parser.Command.declBody")]
 pub fn command_decl_body() -> Parser {
     crate::parser::safe::entries::orelse(crate::parser::safe::entries::andthen(crate::parser::safe::entries::lookahead(
         crate::parser::safe::entries::set_expected(lean_types::List::from_vec(vec![]),
@@ -755,6 +797,7 @@ pub fn command_decl_body() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.importPath")]
 pub fn command_import_path() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "importPath"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("importPath"),
@@ -772,6 +815,7 @@ pub fn command_import_path() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.recallCmd")]
 pub fn command_recall_cmd() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recallCmd"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("recallCmd"),
@@ -786,6 +830,7 @@ pub fn command_recall_cmd() -> Parser {
 }
 
 /// `Lean.Parser.Command.openSimple`
+#[lean_obj::lean_export("Lean.Parser.Command.openSimple")]
 pub fn command_open_simple() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openSimple"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("openSimple"),
@@ -797,6 +842,7 @@ pub fn command_open_simple() -> Parser {
 }
 
 /// `Lean.Parser.Command.example`
+#[lean_obj::lean_export("Lean.Parser.Command.example")]
 pub fn command_example() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "example"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("example"),
@@ -815,6 +861,7 @@ pub fn command_example() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.monotonicityBy")]
 pub fn command_monotonicity_by() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "monotonicityBy"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -834,6 +881,7 @@ pub fn command_monotonicity_by() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.assertNotImported")]
 pub fn command_assert_not_imported() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "assertNotImported"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -854,6 +902,7 @@ pub fn command_assert_not_imported() -> Parser {
     range = "732:23-733:67",
     selection = "732:27-732:33"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.open")]
 pub fn term_open() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "open"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("open"), name(
@@ -876,6 +925,7 @@ pub fn term_open() -> Parser {
     range = "446:26-447:51",
     selection = "446:30-446:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.printAxioms")]
 pub fn command_print_axioms() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printAxioms"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("printAxioms"),
@@ -887,6 +937,7 @@ pub fn command_print_axioms() -> Parser {
 }
 
 /// `Lean.Parser.Command.theorem`
+#[lean_obj::lean_export("Lean.Parser.Command.theorem")]
 pub fn command_theorem() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "theorem"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("theorem"),
@@ -908,6 +959,7 @@ pub fn command_theorem() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.withExporting")]
 pub fn command_with_exporting() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "withExporting"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -925,6 +977,7 @@ pub fn command_with_exporting() -> Parser {
     range = "16:23-17:18",
     selection = "16:27-16:46"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.precheckedQuot")]
 pub fn term_prechecked_quot() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "precheckedQuot"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -942,6 +995,7 @@ pub fn term_prechecked_quot() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.assertNotExists")]
 pub fn command_assert_not_exists() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "assertNotExists"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -953,6 +1007,7 @@ pub fn command_assert_not_exists() -> Parser {
 }
 
 /// `Lean.Parser.Command.unsafe`
+#[lean_obj::lean_export("Lean.Parser.Command.unsafe")]
 pub fn command_unsafe() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "unsafe"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("unsafe"),
@@ -962,6 +1017,7 @@ pub fn command_unsafe() -> Parser {
 }
 
 /// `Lean.Parser.Command.opaque`
+#[lean_obj::lean_export("Lean.Parser.Command.opaque")]
 pub fn command_opaque() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "opaque"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("opaque"),
@@ -991,6 +1047,7 @@ pub fn command_opaque() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.deprecated_module")]
 pub fn command_deprecated_module() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deprecated_module"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1015,6 +1072,7 @@ pub fn command_deprecated_module() -> Parser {
     range = "477:26-480:33",
     selection = "477:30-477:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.attribute")]
 pub fn command_attribute() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "attribute"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("attribute"),
@@ -1043,6 +1101,7 @@ pub fn command_attribute() -> Parser {
     range = "250:26-251:56",
     selection = "250:30-250:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.section")]
 pub fn command_section() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "section"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("section"),
@@ -1066,6 +1125,7 @@ pub fn command_section() -> Parser {
     range = "682:26-684:43",
     selection = "682:30-682:51"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.register_tactic_tag")]
 pub fn command_register_tactic_tag() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "register_tactic_tag"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1095,6 +1155,7 @@ pub fn command_register_tactic_tag() -> Parser {
     range = "44:27-45:74",
     selection = "44:31-44:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.quot")]
 pub fn command_quot() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "quot"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("quot"), name(
@@ -1107,6 +1168,7 @@ pub fn command_quot() -> Parser {
 }
 
 /// `Lean.Parser.Command.ensuresClause`
+#[lean_obj::lean_export("Lean.Parser.Command.ensuresClause")]
 pub fn command_ensures_clause() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "ensuresClause"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1128,6 +1190,7 @@ pub fn command_ensures_clause() -> Parser {
     range = "453:26-454:70",
     selection = "453:30-453:42"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.printTacTags")]
 pub fn command_print_tac_tags() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printTacTags"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1139,6 +1202,7 @@ pub fn command_print_tac_tags() -> Parser {
 }
 
 /// `Lean.Parser.Command.structImplicitBinder`
+#[lean_obj::lean_export("Lean.Parser.Command.structImplicitBinder")]
 pub fn command_struct_implicit_binder() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structImplicitBinder"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1154,6 +1218,7 @@ pub fn command_struct_implicit_binder() -> Parser {
 }
 
 /// `Lean.Parser.Command.nonrec`
+#[lean_obj::lean_export("Lean.Parser.Command.nonrec")]
 pub fn command_nonrec() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "nonrec"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("nonrec"),
@@ -1163,6 +1228,7 @@ pub fn command_nonrec() -> Parser {
 }
 
 /// `Lean.Parser.Command.openOnly`
+#[lean_obj::lean_export("Lean.Parser.Command.openOnly")]
 pub fn command_open_only() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openOnly"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("openOnly"),
@@ -1177,6 +1243,7 @@ pub fn command_open_only() -> Parser {
 }
 
 /// `Lean.Parser.Command.initializeKeyword`
+#[lean_obj::lean_export("Lean.Parser.Command.initializeKeyword")]
 pub fn command_initialize_keyword() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initializeKeyword"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1195,6 +1262,7 @@ pub fn command_initialize_keyword() -> Parser {
     range = "14:23-15:58",
     selection = "14:27-14:36"
 )]
+#[lean_obj::lean_export("Lean.Parser.Term.quot")]
 pub fn term_quot() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "quot"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("quot"), name(
@@ -1207,6 +1275,7 @@ pub fn term_quot() -> Parser {
 }
 
 /// `Lean.Parser.Command.ctor`
+#[lean_obj::lean_export("Lean.Parser.Command.ctor")]
 pub fn command_ctor() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "ctor"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("ctor"), name(
@@ -1229,6 +1298,7 @@ pub fn command_ctor() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.declVal")]
 pub fn command_decl_val() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declVal"), name(
         &["Lean", "Parser", "Command", "declVal"]), true, true), crate::parser::safe::entries::orelse(
@@ -1249,6 +1319,7 @@ pub fn command_decl_val() -> Parser {
     range = "701:26-702:37",
     selection = "701:30-701:50"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.genInjectiveTheorems")]
 pub fn command_gen_injective_theorems() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "genInjectiveTheorems"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1259,6 +1330,7 @@ pub fn command_gen_injective_theorems() -> Parser {
 }
 
 /// `Lean.Parser.Command.openRenaming`
+#[lean_obj::lean_export("Lean.Parser.Command.openRenaming")]
 pub fn command_open_renaming() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openRenaming"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1273,6 +1345,7 @@ pub fn command_open_renaming() -> Parser {
 }
 
 /// `Lean.Parser.Command.optDefDeriving`
+#[lean_obj::lean_export("Lean.Parser.Command.optDefDeriving")]
 pub fn command_opt_def_deriving() -> Parser {
     crate::grammar::extra::optional(crate::parser::safe::entries::andthen(crate::grammar::extra::pp_dedent_entry(
         &crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()), crate::parser::safe::entries::andthen(
@@ -1289,6 +1362,7 @@ pub fn command_opt_def_deriving() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.recallQuestionCmd")]
 pub fn command_recall_question_cmd() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "recallQuestionCmd"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1417,6 +1491,7 @@ pub fn command_recall_question_cmd() -> Parser {
     range = "637:26-638:35",
     selection = "637:30-637:36"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.open")]
 pub fn command_open() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "open"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("open"), name(
@@ -1427,6 +1502,7 @@ pub fn command_open() -> Parser {
 }
 
 /// `Lean.Parser.Command.structure`
+#[lean_obj::lean_export("Lean.Parser.Command.structure")]
 pub fn command_structure() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structure"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("structure"),
@@ -1447,6 +1523,7 @@ pub fn command_structure() -> Parser {
 }
 
 /// `Lean.Parser.Command.computedFields`
+#[lean_obj::lean_export("Lean.Parser.Command.computedFields")]
 pub fn command_computed_fields() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "computedFields"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1480,6 +1557,7 @@ pub fn command_computed_fields() -> Parser {
     range = "268:26-269:37",
     selection = "268:30-268:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.namespace")]
 pub fn command_namespace() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "namespace"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("namespace"),
@@ -1491,6 +1569,7 @@ pub fn command_namespace() -> Parser {
 }
 
 /// `Lean.Parser.Command.openRenamingItem`
+#[lean_obj::lean_export("Lean.Parser.Command.openRenamingItem")]
 pub fn command_open_renaming_item() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openRenamingItem"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1503,6 +1582,7 @@ pub fn command_open_renaming_item() -> Parser {
 }
 
 /// `Lean.Parser.Command.private`
+#[lean_obj::lean_export("Lean.Parser.Command.private")]
 pub fn command_private() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "private"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("private"),
@@ -1512,6 +1592,7 @@ pub fn command_private() -> Parser {
 }
 
 /// `Lean.Parser.Command.givenClause`
+#[lean_obj::lean_export("Lean.Parser.Command.givenClause")]
 pub fn command_given_clause() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "givenClause"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("givenClause"),
@@ -1527,6 +1608,7 @@ pub fn command_given_clause() -> Parser {
 }
 
 /// `Lean.Parser.Command.declSig`
+#[lean_obj::lean_export("Lean.Parser.Command.declSig")]
 pub fn command_decl_sig() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declSig"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declSig"),
@@ -1540,6 +1622,7 @@ pub fn command_decl_sig() -> Parser {
 }
 
 /// `Lean.Parser.Command.defTypeSpec`
+#[lean_obj::lean_export("Lean.Parser.Command.defTypeSpec")]
 pub fn command_def_type_spec() -> Parser {
     crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("given"), LString::new(
         "requires"), LString::new("ensures"), LString::new("throws")]),
@@ -1555,6 +1638,7 @@ pub fn command_def_type_spec() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.registerErrorExplanationStx")]
 pub fn command_register_error_explanation_stx() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "registerErrorExplanationStx"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1575,6 +1659,7 @@ pub fn command_register_error_explanation_stx() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.unlock_limits")]
 pub fn command_unlock_limits() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "unlock_limits"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1591,6 +1676,7 @@ pub fn command_unlock_limits() -> Parser {
     range = "640:26-642:28",
     selection = "640:30-640:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.mutual")]
 pub fn command_mutual() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "mutual"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("mutual"),
@@ -1614,6 +1700,7 @@ pub fn command_mutual() -> Parser {
     range = "442:26-443:9",
     selection = "442:30-442:34"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.exit")]
 pub fn command_exit() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "exit"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("exit"), name(
@@ -1622,6 +1709,7 @@ pub fn command_exit() -> Parser {
 }
 
 /// `Lean.Parser.Command.openScoped`
+#[lean_obj::lean_export("Lean.Parser.Command.openScoped")]
 pub fn command_open_scoped() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openScoped"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("openScoped"),
@@ -1641,6 +1729,7 @@ pub fn command_open_scoped() -> Parser {
     range = "645:26-647:87",
     selection = "645:30-645:42"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.initialize")]
 pub fn command_initialize() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "initialize"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("initialize"),
@@ -1657,6 +1746,7 @@ pub fn command_initialize() -> Parser {
 }
 
 /// `Lean.Parser.Command.coinductive`
+#[lean_obj::lean_export("Lean.Parser.Command.coinductive")]
 pub fn command_coinductive() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "coinductive"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("coinductive"),
@@ -1687,6 +1777,7 @@ pub fn command_coinductive() -> Parser {
     range = "436:26-437:33",
     selection = "436:30-436:43"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.check_failure")]
 pub fn command_check_failure() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "check_failure"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1697,6 +1788,7 @@ pub fn command_check_failure() -> Parser {
 }
 
 /// `Lean.Parser.Command.optDeriving`
+#[lean_obj::lean_export("Lean.Parser.Command.optDeriving")]
 pub fn command_opt_deriving() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "optDeriving"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("optDeriving"),
@@ -1737,6 +1829,7 @@ pub fn command_opt_deriving() -> Parser {
     range = "674:26-675:40",
     selection = "674:30-674:42"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.addDocString")]
 pub fn command_add_doc_string() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "addDocString"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1748,6 +1841,7 @@ pub fn command_add_doc_string() -> Parser {
 }
 
 /// `Lean.Parser.Command.structSimpleBinder`
+#[lean_obj::lean_export("Lean.Parser.Command.structSimpleBinder")]
 pub fn command_struct_simple_binder() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structSimpleBinder"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1762,6 +1856,7 @@ pub fn command_struct_simple_binder() -> Parser {
 }
 
 /// `Lean.Parser.Command.structCtor`
+#[lean_obj::lean_export("Lean.Parser.Command.structCtor")]
 pub fn command_struct_ctor() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structCtor"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("structCtor"),
@@ -1783,6 +1878,7 @@ pub fn command_struct_ctor() -> Parser {
     range = "455:26-456:13",
     selection = "455:30-455:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.init_quot")]
 pub fn command_init_quot() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "init_quot"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("init_quot"),
@@ -1812,6 +1908,7 @@ pub fn command_init_quot() -> Parser {
     range = "473:26-474:72",
     selection = "473:30-473:42"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.set_option")]
 pub fn command_set_option() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "set_option"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("set_option"),
@@ -1824,6 +1921,7 @@ pub fn command_set_option() -> Parser {
 }
 
 /// `Lean.Parser.Command.definition`
+#[lean_obj::lean_export("Lean.Parser.Command.definition")]
 pub fn command_definition() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "definition"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("definition"),
@@ -1849,6 +1947,7 @@ pub fn command_definition() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.omit")]
 pub fn command_omit() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "omit"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("omit"), name(
@@ -1862,6 +1961,7 @@ pub fn command_omit() -> Parser {
 }
 
 /// `Lean.Parser.Command.classInductive`
+#[lean_obj::lean_export("Lean.Parser.Command.classInductive")]
 pub fn command_class_inductive() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "classInductive"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1882,6 +1982,7 @@ pub fn command_class_inductive() -> Parser {
 }
 
 /// `Lean.Parser.Command.sectionHeader`
+#[lean_obj::lean_export("Lean.Parser.Command.sectionHeader")]
 pub fn command_section_header() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "sectionHeader"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -1898,6 +1999,7 @@ pub fn command_section_header() -> Parser {
 }
 
 /// `Lean.Parser.Command.declValEqns`
+#[lean_obj::lean_export("Lean.Parser.Command.declValEqns")]
 pub fn command_decl_val_eqns() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declValEqns"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declValEqns"),
@@ -1917,6 +2019,7 @@ pub fn command_decl_val_eqns() -> Parser {
     range = "53:0-54:32",
     selection = "53:4-53:13"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.moduleDoc")]
 pub fn command_module_doc() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "moduleDoc"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("moduleDoc"),
@@ -1930,6 +2033,7 @@ pub fn command_module_doc() -> Parser {
 }
 
 /// `Lean.Parser.Command.computedField`
+#[lean_obj::lean_export("Lean.Parser.Command.computedField")]
 pub fn command_computed_field() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "computedField"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2007,6 +2111,7 @@ pub fn command_computed_field() -> Parser {
     range = "432:26-433:54",
     selection = "432:30-432:40"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.universe")]
 pub fn command_universe() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "universe"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("universe"),
@@ -2019,6 +2124,7 @@ pub fn command_universe() -> Parser {
 }
 
 /// `Lean.Parser.Command.optDeclSig`
+#[lean_obj::lean_export("Lean.Parser.Command.optDeclSig")]
 pub fn command_opt_decl_sig() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "optDeclSig"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("optDeclSig"),
@@ -2038,6 +2144,7 @@ pub fn command_opt_decl_sig() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.openDecl")]
 pub fn command_open_decl() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("openDecl"), name(
         &["Lean", "Parser", "Command", "openDecl"]), true, true), crate::parser::safe::entries::orelse(
@@ -2174,6 +2281,7 @@ pub fn command_open_decl() -> Parser {
     range = "372:26-373:69",
     selection = "372:30-372:40"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.variable")]
 pub fn command_variable() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "variable"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("variable"),
@@ -2188,6 +2296,7 @@ pub fn command_variable() -> Parser {
 }
 
 /// `Lean.Parser.Command.eoi`
+#[lean_obj::lean_export("Lean.Parser.Command.eoi")]
 pub fn command_eoi() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eoi"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("eoi"), name(
@@ -2196,6 +2305,7 @@ pub fn command_eoi() -> Parser {
 }
 
 /// `Lean.Parser.Command.eraseAttr`
+#[lean_obj::lean_export("Lean.Parser.Command.eraseAttr")]
 pub fn command_erase_attr() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "eraseAttr"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("eraseAttr"),
@@ -2206,6 +2316,7 @@ pub fn command_erase_attr() -> Parser {
 }
 
 /// `Lean.Parser.Command.openHiding`
+#[lean_obj::lean_export("Lean.Parser.Command.openHiding")]
 pub fn command_open_hiding() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "openHiding"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("openHiding"),
@@ -2228,6 +2339,7 @@ pub fn command_open_hiding() -> Parser {
     range = "448:26-449:86",
     selection = "448:30-448:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.printEqns")]
 pub fn command_print_eqns() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "printEqns"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("printEqns"),
@@ -2250,6 +2362,7 @@ pub fn command_print_eqns() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.deprecatedSyntax")]
 pub fn command_deprecated_syntax() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deprecatedSyntax"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2279,6 +2392,7 @@ pub fn command_deprecated_syntax() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.include")]
 pub fn command_include() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "include"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("include"),
@@ -2299,6 +2413,7 @@ pub fn command_include() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.checkAssertions")]
 pub fn command_check_assertions() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "checkAssertions"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2331,6 +2446,7 @@ pub fn command_check_assertions() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.meta")]
 pub fn command_meta() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "meta"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("meta"), name(
@@ -2339,6 +2455,7 @@ pub fn command_meta() -> Parser {
 }
 
 /// `Lean.Parser.Command.structExplicitBinder`
+#[lean_obj::lean_export("Lean.Parser.Command.structExplicitBinder")]
 pub fn command_struct_explicit_binder() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structExplicitBinder"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2365,6 +2482,7 @@ pub fn command_struct_explicit_binder() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.where")]
 pub fn command_where() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "where"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("where"), name(
@@ -2373,6 +2491,7 @@ pub fn command_where() -> Parser {
 }
 
 /// `Lean.Parser.Command.structParent`
+#[lean_obj::lean_export("Lean.Parser.Command.structParent")]
 pub fn command_struct_parent() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "structParent"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2392,6 +2511,7 @@ pub fn command_struct_parent() -> Parser {
     range = "444:26-445:33",
     selection = "444:30-444:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.print")]
 pub fn command_print() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "print"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("print"), name(
@@ -2410,6 +2530,7 @@ pub fn command_print() -> Parser {
     range = "236:26-239:50",
     selection = "236:30-236:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.declaration")]
 pub fn command_declaration() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "declaration"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declaration"),
@@ -2436,6 +2557,7 @@ pub fn command_declaration() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.version")]
 pub fn command_version() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "version"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("version"),
@@ -2451,6 +2573,7 @@ pub fn command_version() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.docs_to_verso")]
 pub fn command_docs_to_verso() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "docs_to_verso"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2471,6 +2594,7 @@ pub fn command_docs_to_verso() -> Parser {
     range = "274:26-275:52",
     selection = "274:30-274:35"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.end")]
 pub fn command_end() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "end"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("end"), name(
@@ -2483,6 +2607,7 @@ pub fn command_end() -> Parser {
 }
 
 /// `Lean.Parser.Command.visibility`
+#[lean_obj::lean_export("Lean.Parser.Command.visibility")]
 pub fn command_visibility() -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("visibility"),
         name(&["Lean", "Parser", "Command", "visibility"]), true, true), crate::parser::safe::entries::orelse(
@@ -2497,6 +2622,7 @@ pub fn command_visibility() -> Parser {
     lean_src = "Lean/Parser/Command.lean:0",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.dumpAsyncEnvState")]
 pub fn command_dump_async_env_state() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "dumpAsyncEnvState"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
@@ -2513,6 +2639,7 @@ pub fn command_dump_async_env_state() -> Parser {
     range = "240:26-241:94",
     selection = "240:30-240:40"
 )]
+#[lean_obj::lean_export("Lean.Parser.Command.deriving")]
 pub fn command_deriving() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "deriving"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("deriving"),

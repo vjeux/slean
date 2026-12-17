@@ -93,10 +93,12 @@ pub mod entries {
     use super::*;
 
     /// `evalBoolItem`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalBoolItem", boxed)]
     pub fn eval_bool_item(m: &mut TermM<'_>, item: ConfigItem) -> R<bool> {
         super::eval_bool_item(m, &item)
     }
     /// `addConstInfo'`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.addConstInfo'", boxed)]
     pub fn add_const_info_prime(m: &mut TermM<'_>, r: Syntax, proj_fn: Name) -> R<()> {
         super::add_const_info_prime(m, &r, &proj_fn)
     }
@@ -1371,6 +1373,7 @@ fn lift_term(
 /// `defEvalConfigItem doc? vis? kind tk struct fnIdent extraBinders view`: derives the missing
 /// `EvalTerm`/`EvalExpr` instances of the structure's fields, then defines the `EvalConfigItem`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.defEvalConfigItem", boxed)]
 pub fn def_eval_config_item(
     m: &mut lean_types::monad::CommandM<'_>,
     doc_q: lean_types::Option<TSyntax>,
@@ -1563,6 +1566,7 @@ pub mod entries2 {
     }
 
     /// `HandlerTrie.find?`.
+    #[lean_obj::lean_export("_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.find?", boxed, repr(x2 = u8))]
     pub fn handler_trie_find_q(
         trie: HandlerTrie,
         key: Name,
@@ -1574,6 +1578,9 @@ pub mod entries2 {
         }
     }
     /// `HandlerTrie.insert`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insert"
+    )]
     pub fn handler_trie_insert(
         trie: HandlerTrie,
         h: EvalConfigItemHandler,
@@ -1582,10 +1589,17 @@ pub mod entries2 {
         super::handler_trie_insert(trie, h, key)
     }
     /// `HandlerTrie.insertStruct`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insertStruct"
+    )]
     pub fn handler_trie_insert_struct(trie: HandlerTrie, key: Name, st: Name) -> HandlerTrie {
         super::handler_trie_insert_struct(trie, key, st)
     }
     /// `defEvalConfigItem.checkStruct`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.checkStruct",
+        boxed
+    )]
     pub fn check_struct(
         m: &mut lean_types::monad::MetaM<'_>,
         struct_id: &TSyntax,
@@ -1594,6 +1608,10 @@ pub mod entries2 {
         super::check_struct(m, struct_id.raw(), &sn)
     }
     /// `defEvalConfigItem.assemble`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.assemble",
+        boxed
+    )]
     pub fn assemble(
         m: &mut TermM<'_>,
         struct_id: TSyntax,
@@ -1604,6 +1622,10 @@ pub mod entries2 {
     }
     /// `defEvalConfigItem.mkCmd`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.mkCmd",
+        boxed
+    )]
     pub fn mk_cmd(
         m: &mut TermM<'_>,
         doc_q: lean_types::Option<TSyntax>,

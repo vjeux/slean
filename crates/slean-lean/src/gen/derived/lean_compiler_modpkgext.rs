@@ -9,11 +9,18 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.ModuleEnvExtension.instInhabited`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.ModuleEnvExtension.instInhabited", erased = [0], boxed, red_arg(void), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_module_env_extension_inst_inhabited<A2: lean_obj::Value>(_x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_MODULEENVEXTENSION_INSTINHABITED___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lean_module_env_extension_inst_inhabited_aux_1_red_arg_lam_0<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_MODULEENVEXTENSION_INSTINHABITED___AUX__1___REDARG___LAM__0___CLOSED__1.get().clone();
@@ -21,6 +28,11 @@ pub fn lean_module_env_extension_inst_inhabited_aux_1_red_arg_lam_0<A1: lean_obj
     x_5
 }
 /// `Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_2",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
+)]
 pub fn lean_module_env_extension_inst_inhabited_aux_1_red_arg_lam_2<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_MODULEENVEXTENSION_INSTINHABITED___AUX__1___REDARG___LAM__2___CLOSED__1.get().clone();

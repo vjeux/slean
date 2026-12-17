@@ -492,11 +492,13 @@ pub fn mk_discrs(m: &MetaM<'_>, header: &Header, ind_val: &InductiveVal) -> Vec<
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 /// `implicitBinderF`: `Parser.Term.implicitBinder` (its `requireType := false` default).
+#[lean_obj::lean_export("Lean.Elab.Deriving.implicitBinderF")]
 pub fn implicit_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term_basic::term_implicit_binder(false)
 }
 
 /// `instBinderF`: `Parser.Term.instBinder`.
+#[lean_obj::lean_export("Lean.Elab.Deriving.instBinderF")]
 pub fn inst_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::lean_globals::lean::parser::term::basic::INST_BINDER
         .get()
@@ -504,6 +506,7 @@ pub fn inst_binder_f() -> lean_types::lean::parser::types::Parser {
 }
 
 /// `explicitBinderF`: `Parser.Term.explicitBinder` (its `requireType := false` default).
+#[lean_obj::lean_export("Lean.Elab.Deriving.explicitBinderF")]
 pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term_basic::term_explicit_binder(false)
 }
@@ -511,6 +514,7 @@ pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.withoutExposeFromCtors", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn without_expose_from_ctors(
         c: &mut lean_types::monad::CommandM<'_>,
         type_name: Name,
@@ -549,6 +553,7 @@ pub mod exports {
         Syntax::from_obj(lean_obj::Value::into_obj(s))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInductArgNames", boxed)]
     pub fn mk_induct_arg_names(
         t: &mut TermM<'_>,
         ind_val: InductiveVal,
@@ -557,6 +562,7 @@ pub mod exports {
         Ok(arr(super::mk_induct_arg_names(meta(t), &ind_val)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInductiveApp", boxed, red_arg(x0, x1, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_inductive_app(
         t: &mut TermM<'_>,
         ind_val: InductiveVal,
@@ -570,6 +576,7 @@ pub mod exports {
         )))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkImplicitBinders", boxed)]
     pub fn mk_implicit_binders(
         t: &mut TermM<'_>,
         arg_names: LArray<Name>,
@@ -578,6 +585,7 @@ pub mod exports {
         Ok(stx(super::mk_implicit_binders(meta(t), &names(&arg_names))))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstImplicitBinders", boxed)]
     pub fn mk_inst_implicit_binders(
         t: &mut TermM<'_>,
         class_name: Name,
@@ -593,11 +601,13 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstName", boxed)]
     pub fn mk_inst_name(t: &mut TermM<'_>, class_name: Name, ind_name: Name) -> MetaResult<Name> {
         crate::tactic::init_ports();
         super::mk_inst_name(t, &class_name, &ind_name)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkContext", boxed)]
     pub fn mk_context(
         t: &mut TermM<'_>,
         class_name: Name,
@@ -609,6 +619,7 @@ pub mod exports {
         super::mk_context(t, &class_name, fn_prefix.as_str(), &type_name, supports_rec)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLocalInstanceLetDecls", boxed)]
     pub fn mk_local_instance_let_decls(
         t: &mut TermM<'_>,
         ctx: &Context,
@@ -624,6 +635,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLet", boxed)]
     pub fn mk_let(
         t: &mut TermM<'_>,
         let_decls: &LArray<lean_types::init::prelude::TSyntax>,
@@ -634,6 +646,7 @@ pub mod exports {
         Ok(tstx(super::mk_let(meta(t), &decls, raw(body))))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
     pub fn mk_instance_cmds(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -651,6 +664,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn mk_discr(
         t: &mut TermM<'_>,
         var_name: Name,
@@ -659,6 +673,7 @@ pub mod exports {
         Ok(tstx(super::mk_discr(meta(t), &var_name)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkHeader", boxed)]
     pub fn mk_header(
         t: &mut TermM<'_>,
         class_name: Name,
@@ -669,6 +684,7 @@ pub mod exports {
         super::mk_header(meta(t), &class_name, nat(arity), &ind_val)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscrs", boxed)]
     pub fn mk_discrs(
         t: &mut TermM<'_>,
         header: Header,

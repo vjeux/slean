@@ -101,6 +101,11 @@ fn default_denied_components() -> Obj {
 /// Basic.lean:400, `builtin_initialize moduleDenyListExt : SimplePersistentEnvExtension String
 /// (List String) ← registerSimplePersistentEnvExtension { addEntryFn := (·.cons), addImportedFn :=
 /// mkStateFromImportedEntries (·.cons) ["Lake", "Lean", "Internal", "Tactic"] }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_module_deny_list_ext() -> Result<Obj, IoError> {
     register_simple(
         name(&["Lean", "LibrarySuggestions", "moduleDenyListExt"]),
@@ -113,6 +118,11 @@ pub fn init_fn_module_deny_list_ext() -> Result<Obj, IoError> {
 
 /// Basic.lean:411, `builtin_initialize nameDenyListExt` (the same descriptor as
 /// `moduleDenyListExt`'s, under its own name): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.611429871._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_name_deny_list_ext() -> Result<Obj, IoError> {
     register_simple(
         name(&["Lean", "LibrarySuggestions", "nameDenyListExt"]),
@@ -125,6 +135,11 @@ pub fn init_fn_name_deny_list_ext() -> Result<Obj, IoError> {
 
 /// Basic.lean:422, `builtin_initialize typePrefixDenyListExt : SimplePersistentEnvExtension Name
 /// (List Name) ← … mkStateFromImportedEntries (·.cons) [`Lake, `Lean]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_type_prefix_deny_list_ext() -> Result<Obj, IoError> {
     let init = list(vec![name(&["Lake"]).into_obj(), name(&["Lean"]).into_obj()]);
     register_simple(
@@ -140,6 +155,11 @@ pub fn init_fn_type_prefix_deny_list_ext() -> Result<Obj, IoError> {
 /// (Option Name) ← registerSimplePersistentEnvExtension { addEntryFn := fun _ name => some name,
 /// addImportedFn := … }` (its default `toArrayFn` the compiler shares with
 /// `typePrefixDenyListExt`'s): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_library_suggestions_ext() -> Result<Obj, IoError> {
     register_simple(
         name(&["Lean", "LibrarySuggestions", "librarySuggestionsExt"]),
@@ -154,6 +174,11 @@ pub fn init_fn_library_suggestions_ext() -> Result<Obj, IoError> {
 /// registerTagAttribute `library_suggestions "library suggestions selector" fun declName => …`
 /// (`ref := decl_name%`, `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_library_suggestions_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     crate::env::attributes::register_tag_attribute(
@@ -171,11 +196,17 @@ pub fn init_fn_library_suggestions_attr() -> Result<Obj, IoError> {
 // ----- the lambdas -----
 
 /// The deny lists' `addEntryFn` (`(·.cons)`, `_lam_0`): `head :: s`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2"
+)]
 pub fn deny_add_entry(s: Obj, head: Obj) -> Obj {
     Obj::new_ctor(1, [head, s], 0).finish()
 }
 
 /// The deny lists' `toArrayFn` (`fun es => es.toArray`, `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2"
+)]
 pub fn deny_to_array(es: Obj) -> Obj {
     let xs: Vec<Obj> = lean_types::List::<Obj>::from_obj(es)
         .iter()
@@ -197,16 +228,26 @@ fn cons_imported(init: Obj, entries: &Obj) -> Obj {
 }
 
 /// `moduleDenyListExt`'s `addImportedFn` (`mkStateFromImportedEntries`'s specialization).
+#[lean_obj::lean_export(
+    "Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2.spec_0",
+    boxed
+)]
 pub fn deny_add_imported(init: Obj, entries: &Obj) -> Obj {
     cons_imported(init, entries)
 }
 
 /// `typePrefixDenyListExt`'s `addEntryFn` (`(·.cons)`, `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2"
+)]
 pub fn prefix_add_entry(s: Obj, head: Obj) -> Obj {
     Obj::new_ctor(1, [head, s], 0).finish()
 }
 
 /// `typePrefixDenyListExt`'s `toArrayFn` (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2"
+)]
 pub fn prefix_to_array(es: Obj) -> Obj {
     let xs: Vec<Obj> = lean_types::List::<Obj>::from_obj(es)
         .iter()
@@ -216,17 +257,29 @@ pub fn prefix_to_array(es: Obj) -> Obj {
 }
 
 /// `typePrefixDenyListExt`'s `addImportedFn` (`mkStateFromImportedEntries`'s specialization).
+#[lean_obj::lean_export(
+    "Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.3406067637._hygCtx._hyg.2.spec_0",
+    boxed
+)]
 pub fn prefix_add_imported(init: Obj, entries: &Obj) -> Obj {
     cons_imported(init, entries)
 }
 
 /// `librarySuggestionsExt`'s `addEntryFn` (`fun _ name => some name`, `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2",
+    boxed
+)]
 pub fn selector_add_entry(_s: &Obj, name: Obj) -> Obj {
     Obj::new_ctor(1, [name], 0).finish()
 }
 
 /// `librarySuggestionsExt`'s `addImportedFn` (`_lam_1`): the last selector name of the imported
 /// modules, `none` when there is none.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.2654663577._hygCtx._hyg.2",
+    boxed
+)]
 pub fn selector_add_imported(entries: &Obj) -> Obj {
     let mut last: Option<Obj> = None;
     for es in LArray::<Obj>::cast_ref(entries).iter() {
@@ -242,6 +295,11 @@ pub fn selector_add_imported(entries: &Obj) -> Obj {
 
 /// `librarySuggestionsAttr`'s `validate declName` (`_lam_1`): the declaration must have type
 /// `Selector`; it is then recorded in `librarySuggestionsExt`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_validate(m: &mut CoreM<'_>, decl_name: Obj) -> CoreResult<Obj> {
     use crate::core::rt::core_m::CoreOps as _;
     let decl_name = Name::from_obj(decl_name);
@@ -301,6 +359,12 @@ lean_obj::import! {
 }
 
 /// SineQuaNon.lean:28, `builtin_initialize registerTraceClass `sineQuaNon`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.4180265299._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_sine_qua_non() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
         &[("sineQuaNon", false)],
@@ -330,6 +394,11 @@ fn name_set_of_list(names: &[&str]) -> NameSetT {
 /// SineQuaNon.lean:35, `builtin_initialize triggerDenyListExt : SimplePersistentEnvExtension Name
 /// NameSet ← registerSimplePersistentEnvExtension { addEntryFn := (·.insert), addImportedFn :=
 /// mkStateFromImportedEntries (·.insert) (NameSet.ofList [`Eq, …]) }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_trigger_deny_list_ext() -> Result<Obj, IoError> {
     let init = name_set_of_list(&[
         "Eq",
@@ -377,6 +446,11 @@ pub fn init_fn_trigger_deny_list_ext() -> Result<Obj, IoError> {
 
 /// SineQuaNon.lean:98, `builtin_initialize sineQuaNonTriggersRef : SharedCache … ← IO.mkRef none`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.2990577130._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sine_qua_non_triggers_ref() -> Result<Obj, IoError> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(0))
         .as_obj()
@@ -384,6 +458,9 @@ pub fn init_fn_sine_qua_non_triggers_ref() -> Result<Obj, IoError> {
 }
 
 /// `triggerDenyListExt`'s `toArrayFn` (`fun es => es.toArray`, `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_0._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2"
+)]
 pub fn trigger_to_array(es: Obj) -> Obj {
     let xs: Vec<Obj> = lean_types::List::<Obj>::from_obj(es)
         .iter()
@@ -394,6 +471,10 @@ pub fn trigger_to_array(es: Obj) -> Obj {
 
 /// `triggerDenyListExt`'s `addImportedFn` (`mkStateFromImportedEntries (·.insert)`'s
 /// specialization): every imported trigger inserted into `init`, module by module.
+#[lean_obj::lean_export(
+    "Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2.spec_0",
+    boxed
+)]
 pub fn trigger_add_imported(init: Obj, entries: &Obj) -> Obj {
     let mut s = NameSetT::from_obj(init);
     for es in LArray::<Obj>::cast_ref(entries).iter() {

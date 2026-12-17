@@ -31,6 +31,11 @@ lean_obj::import! {
 /// registerParametricAttributeExt `Lean.Linter.deprecatedAttr (preserveOrder := false);
 /// registerParametricAttributeForExt (ext := ext) { name := `deprecated, descr := "mark
 /// declaration as deprecated", getParam := … }`: its `initFn`, built as the compiled one is.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,

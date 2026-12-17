@@ -122,6 +122,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 }
 
 /// `updateIndicesFound k`.
+#[lean_obj::lean_export("Lean.Meta.Grind.updateIndicesFound", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
     let h = HeadIndexOps.hash(k.obj());
     let found = g.with_state(|goal| {
@@ -157,6 +158,10 @@ pub fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) -> Res<()> {
 }
 
 /// `updateAppMap e` (private): `e` recorded under its head index.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.updateAppMap",
+    boxed
+)]
 pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let key = crate::core::head_index::to_head_index(e.clone());
     update_indices_found(g, key.clone())?;
@@ -212,12 +217,20 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `addDefaultSplitCandidate e` (private): a default split with the context's split source.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addDefaultSplitCandidate",
+    boxed
+)]
 pub fn add_default_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let source = grind_ctx(g).split_source().clone();
     add_split_candidate(g, <SplitInfo as SplitInfoApi>::default(e, source))
 }
 
 /// `checkAndAddSplitCandidate e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.checkAndAddSplitCandidate",
+    boxed
+)]
 pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     match e.view() {
         ExprView::App { .. } => {
@@ -310,6 +323,7 @@ fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 /// `pushCastHEqs e` (private): `cast`/`Eq.rec`-like terms heterogeneously equal to their value.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.pushCastHEqs", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn push_cast_heqs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (h, a) = spine(&e);
     if let Some([alpha, beta, hh, x]) = app_of(&h, &a, CAST.get(), 4) {
@@ -374,6 +388,10 @@ pub fn mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: &Nat, fun_cc: bool
 }
 
 /// `tryEta e generation` (private): `e` equated with its eta-reduced form.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.tryEta",
+    boxed
+)]
 pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
     let e2 = crate::data::vocab::expr3::eta(e.clone());
     if lean_glue::instances::lean_expr_eqv(e.obj(), e2.obj()) {
@@ -483,6 +501,10 @@ pub fn is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
 /// `activateTheoremsForConstsIn e generation` (private): the theorems of every constant in `e`
 /// (`Expr.forEach'`: each structurally distinct subterm once, in pre-order, without entering an
 /// application whose head is opaque for indexing).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheoremsForConstsIn",
+    boxed
+)]
 pub fn activate_theorems_for_consts_in(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
     struct Key(Expr);
     impl PartialEq for Key {
@@ -617,6 +639,10 @@ pub fn internalize_of_nat_fin_bit_vec_literal(
 }
 
 /// `extParentsToIgnore declName` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.extParentsToIgnore",
+    boxed
+)]
 pub fn ext_parents_to_ignore(decl_name: &Name) -> bool {
     [
         EQ.get(),
@@ -632,6 +658,10 @@ pub fn ext_parents_to_ignore(decl_name: &Name) -> bool {
 /// `addSplitCandidatesForExt arg generation parent?` (private): for each argument position of
 /// `parent` holding `arg`, an equality with the arguments of the same type recorded at that
 /// position of the same function, as an argument split.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addSplitCandidatesForExt",
+    boxed
+)]
 pub fn add_split_candidates_for_ext(
     g: &mut GoalM<'_>,
     arg: Expr,
@@ -760,6 +790,10 @@ fn add_split_candidates_for_ext_found(
 }
 
 /// `addSplitCandidatesForFunext arg generation parent?` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addSplitCandidatesForFunext",
+    boxed
+)]
 pub fn add_split_candidates_for_funext(
     g: &mut GoalM<'_>,
     arg: Expr,
@@ -774,6 +808,7 @@ pub fn add_split_candidates_for_funext(
 
 /// `internalizeImpl e generation parent?` (private, `lean_grind_internalize`): `e` and its
 /// subterms entered in the E-graph.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl", symbol = "lean_grind_internalize", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn internalize_impl(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -1079,22 +1114,39 @@ pub fn entry_update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `mkENode'`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Res<()> {
     mk_enode_prime(g, e, &generation, fun_cc)
 }
 /// `useFunCongrAtFn`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtFn",
+    boxed
+)]
 pub fn entry_use_fun_congr_at_fn(m: &mut GrindM<'_>, f: Expr) -> Res<bool> {
     use_fun_congr_at_fn_grind(m, &f)
 }
 /// `isNonParametricLitValue`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isNonParametricLitValue",
+    boxed
+)]
 pub fn entry_is_non_parametric_lit_value(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_non_parametric_lit_value(m, &e)
 }
 /// `isOfNatFinBitVecLiteral`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isOfNatFinBitVecLiteral",
+    boxed
+)]
 pub fn entry_is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_of_nat_fin_bit_vec_literal(m, &e)
 }
 /// `internalizeNonParametricLiteral`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral",
+    boxed
+)]
 pub fn entry_internalize_non_parametric_literal(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -1104,6 +1156,10 @@ pub fn entry_internalize_non_parametric_literal(
     internalize_non_parametric_literal(g, e, &generation, parent)
 }
 /// `internalizeOfNatFinBitVecLiteral`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral",
+    boxed
+)]
 pub fn entry_internalize_of_nat_fin_bit_vec_literal(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -1114,12 +1170,16 @@ pub fn entry_internalize_of_nat_fin_bit_vec_literal(
 }
 
 /// `mkDefaultSplitInfo e` (private): a default split with the context's split source.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkDefaultSplitInfo", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_default_split_info(m: &mut GrindM<'_>, e: Expr) -> Res<SplitInfo> {
     let source = m.inner().ctx().split_source().clone();
     Ok(<SplitInfo as SplitInfoApi>::default(e, source))
 }
 
 /// `forbiddenSplitTypes` (private): ``[``Eq, ``HEq, ``True, ``False]``, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.forbiddenSplitTypes"
+)]
 pub fn forbidden_split_types() -> List<Name> {
     static V: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
         List::from_vec(vec![
@@ -1140,6 +1200,10 @@ name! {
 /// (no `funCC`), its closed left-hand sides internalized as its children, the condition as a
 /// function applied to them internalized and equated to the gadget, then the simple
 /// implication case.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeMatchCond",
+    boxed
+)]
 pub fn internalize_match_cond(g: &mut GoalM<'_>, match_cond: Expr, generation: Nat) -> Res<()> {
     mk_enode_prime(g, match_cond.clone(), &generation, false)?;
     let r = crate::grind::match_cond::collect_match_cond_lhss_and_abstract(g, match_cond.clone())?;
@@ -1209,6 +1273,10 @@ fn internalize_simple_match_cond_imp(
 
 /// `addMatchEqns f generation` (private): with `matchEqs`, a matcher's congruence equations
 /// activated as E-matching theorems (pattern normalization off), once per matcher.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addMatchEqns",
+    boxed
+)]
 pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
     use lean_containers::phash_set::PersistentHashSetExt as _;
     use lean_types::init::grind::config::ConfigApi as _;
@@ -1266,6 +1334,10 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
 /// `useFunCongrAtDecl declName` (private): `funCC` for applications of the constant when it
 /// has the `funCC` modifier; not for instances or class fields; for a structure field when its
 /// type is a function type; otherwise not.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtDecl",
+    boxed
+)]
 pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
     use crate::meta::basic::MetaOps as _;
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
@@ -1350,6 +1422,10 @@ fn match_const_non_rec_structure(
 /// non-recursive structure tagged `[grind ext]` (or without fields) and `a` is not a constructor
 /// application, `a = ⟨a.1, …, a.n⟩` (proofs among the projections marked), the constructor
 /// application preprocessed and internalized.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.propagateEtaStruct",
+    boxed
+)]
 pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi as _;
     use lean_types::lean::declaration::{

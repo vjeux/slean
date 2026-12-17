@@ -51,10 +51,12 @@ pub mod entries {
     use super::*;
 
     /// `getDeclsByBody`.
+    #[lean_obj::lean_export("Lean.Linter.getDeclsByBody")]
     pub fn get_decls_by_body(t: InfoTree) -> lean_types::List<Name> {
         lean_types::List::from_vec(super::get_decls_by_body(&t))
     }
     /// `getNewDecls`.
+    #[lean_obj::lean_export("Lean.Linter.getNewDecls")]
     pub fn get_new_decls(t: InfoTree) -> lean_types::List<Name> {
         lean_types::List::from_vec(super::get_new_decls(&t))
     }

@@ -96,34 +96,42 @@ pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
 
 // ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value.
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.renameVars", boxed)]
 pub fn entry_power_rename_vars(pw: Power, f: &VarRename) -> Power {
     power_rename_vars(&pw, f)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.renameVars", boxed)]
 pub fn entry_mon_rename_vars(m: Mon, f: &VarRename) -> Mon {
     mon_rename_vars(&m, f)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.renameVars", boxed)]
 pub fn entry_poly_rename_vars(p: Poly, f: &VarRename) -> Poly {
     poly_rename_vars(&p, f)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.renameVars", boxed)]
 pub fn entry_expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     expr_rename_vars(&e, f)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.collectVars")]
 pub fn entry_power_collect_vars(pw: Power, s: Vars) -> Vars {
     power_collect_vars(&pw, s)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.collectVars")]
 pub fn entry_mon_collect_vars(m: Mon, s: Vars) -> Vars {
     mon_collect_vars(&m, s)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.collectVars")]
 pub fn entry_poly_collect_vars(p: Poly, s: Vars) -> Vars {
     poly_collect_vars(&p, s)
 }
 
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.collectVars")]
 pub fn entry_expr_collect_vars(e: Expr, s: Vars) -> Vars {
     expr_collect_vars(&e, s)
 }

@@ -16,16 +16,19 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
 /// `Lean.Server.Snapshots.Snapshot.endPos s`: `s.mpState.pos`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.endPos", boxed)]
 pub fn snapshot_end_pos(s: &Snapshot) -> PosRaw {
     s.mp_state().pos().clone()
 }
 
 /// `Lean.Server.Snapshots.Snapshot.env s`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.env", boxed)]
 pub fn snapshot_env(s: &Snapshot) -> LeanEnvironment {
     s.cmd_state().env().clone()
 }
 
 /// `Lean.Server.Snapshots.Snapshot.msgLog s`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.msgLog", boxed)]
 pub fn snapshot_msg_log(s: &Snapshot) -> MessageLog {
     s.cmd_state().messages().clone()
 }
@@ -33,6 +36,7 @@ pub fn snapshot_msg_log(s: &Snapshot) -> MessageLog {
 /// `Lean.Server.Snapshots.Snapshot.infoTree s`: the command's one info tree, its lazy parts
 /// substituted, and the bodies served from the proof-term cache elaborated again for their info
 /// trees (spec 038 FR6), so that a request inside one sees what the uncached body gives.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.infoTree")]
 pub fn snapshot_info_tree(s: Snapshot) -> InfoTree {
     crate::elab::proof_cache::force_deferred(&snapshot_info_tree_raw(s))
 }
@@ -95,12 +99,14 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
 }
 
 /// `Lean.Server.Snapshots.Snapshot.isAtEnd s`: `Parser.isTerminalCommand s.stx`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.isAtEnd", boxed)]
 pub fn snapshot_is_at_end(s: Snapshot) -> bool {
     crate::parser::safe::entries2::is_terminal_command(s.stx().clone())
 }
 
 /// `Lean.Server.Snapshots.Snapshot.runCommandElabM snap doc c` (EIO Exception): `c` with the
 /// snapshot's command state and a context at its position.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.runCommandElabM", erased = [0], io, boxed, red_arg(x1, x2 borrowed, x3, void), red_arg_boxed)]
 pub fn snapshot_run_command_elab_m(
     snap: Snapshot,
     doc: &DocumentMeta,
@@ -134,6 +140,7 @@ pub fn snapshot_run_command_elab_m(
 
 /// `Lean.Server.Snapshots.Snapshot.runCoreM snap doc c` (EIO Exception):
 /// `snap.runCommandElabM doc (Command.liftCoreM c)`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.runCoreM", erased = [0], io, boxed, red_arg(x1, x2 borrowed, x3, void), red_arg_boxed)]
 pub fn snapshot_run_core_m(snap: Snapshot, doc: &DocumentMeta, c: Obj) -> Result<Obj, Exception> {
     let c = lean_obj::Shared::new(c);
     let lifted = crate::server::support::closure_monadic_fn::<lean_types::monad::CommandFamily>(
@@ -145,6 +152,7 @@ pub fn snapshot_run_core_m(snap: Snapshot, doc: &DocumentMeta, c: Obj) -> Result
 
 /// `Lean.Server.Snapshots.Snapshot.runTermElabM snap doc c` (EIO Exception):
 /// `snap.runCommandElabM doc (Command.liftTermElabM c)`.
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.runTermElabM", erased = [0], io, boxed, red_arg(x1, x2 borrowed, x3, void), red_arg_boxed)]
 pub fn snapshot_run_term_elab_m(
     snap: Snapshot,
     doc: &DocumentMeta,

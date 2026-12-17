@@ -41,6 +41,7 @@ fn ext_id() -> usize {
 }
 
 /// `get'`: the order solver's state in the goal (`orderExt.getState`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.get'", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
@@ -58,6 +59,7 @@ pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
 }
 
 /// `modify' f` with a Lean closure `f`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.modify'", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn modify_prime(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_with(g, |s| State::from_obj(f.apply1(s.into_obj())));
@@ -76,6 +78,7 @@ pub fn run<R>(
 }
 
 /// `getStructId`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getStructId", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_struct_id(m: &mut OrderM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
@@ -85,6 +88,7 @@ fn struct_idx(m: &OrderM<'_>) -> usize {
 }
 
 /// `getOrder`: the order structure's description (from `Sym.Arith` in >= v4.36, inline in `Order.Struct` in <= v4.35).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getOrder", boxed)]
 pub fn get_order(m: &mut OrderM<'_>) -> Res<CompatOrder> {
     {
         let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
@@ -138,6 +142,7 @@ fn struct_template() -> Struct {
 }
 
 /// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getStruct", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
     let i = struct_idx(m);
     let id = m.ctx().struct_id().clone();
@@ -165,6 +170,7 @@ pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) 
 }
 
 /// `modifyStruct f` with a Lean closure `f`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.modifyStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_struct(m: &mut OrderM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
     modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
@@ -205,6 +211,7 @@ fn idx(n: &Nat) -> usize {
 }
 
 /// `getExpr u`: the term of node `u`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getExpr", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
     match nodes(&s).get(idx(u)) {
@@ -214,6 +221,7 @@ pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
 }
 
 /// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
     match targets(&s).get(idx(u)) {
@@ -223,6 +231,7 @@ pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> 
 }
 
 /// `getProof? u v`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
     match proofs(&s).get(idx(u)) {
@@ -232,6 +241,7 @@ pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInf
 }
 
 /// `getNodeId e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getNodeId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     let s = get_struct(m)?;
     if let Some(n) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
@@ -247,6 +257,7 @@ pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
 }
 
 /// `getProof u v`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
     if let Some(p) = get_proof_q(m, u, v)?.get().cloned() {
         return Ok(p);
@@ -265,6 +276,7 @@ pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
 }
 
 /// `getCnstr? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getCnstr?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
     let s = get_struct(m)?;
     Ok(LOption::from_option(
@@ -273,26 +285,31 @@ pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
 }
 
 /// `isRing`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.isRing", boxed)]
 pub fn is_ring(m: &mut OrderM<'_>) -> Res<bool> {
     Ok(get_order(m)?.ring_id_q().get().is_some())
 }
 
 /// `isPartialOrder`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.isPartialOrder", boxed)]
 pub fn is_partial_order(m: &mut OrderM<'_>) -> Res<bool> {
     Ok(get_order(m)?.is_partial_inst_q().get().is_some())
 }
 
 /// `isLinearPreorder`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.isLinearPreorder", boxed)]
 pub fn is_linear_preorder(m: &mut OrderM<'_>) -> Res<bool> {
     Ok(get_order(m)?.is_linear_pre_inst_q().get().is_some())
 }
 
 /// `hasLt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.hasLt", boxed)]
 pub fn has_lt(m: &mut OrderM<'_>) -> Res<bool> {
     Ok(get_order(m)?.lawful_order_lt_inst_q().get().is_some())
 }
 
 /// `isInt`: the structure's type is (pointer-equal to) `Int`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.isInt", boxed)]
 pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
     let o = get_order(m)?;
     let int = crate::sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
@@ -370,6 +387,7 @@ fn weight_sign(a: &Weight) -> std::cmp::Ordering {
 }
 
 /// `Weight.isNeg a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.isNeg", boxed)]
 pub fn weight_is_neg(a: &Weight) -> bool {
     match weight_sign(a) {
         std::cmp::Ordering::Less => true,
@@ -379,6 +397,7 @@ pub fn weight_is_neg(a: &Weight) -> bool {
 }
 
 /// `Weight.isZero a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.isZero", boxed)]
 pub fn weight_is_zero(a: &Weight) -> bool {
     weight_sign(a) == std::cmp::Ordering::Equal && !a.strict()
 }
@@ -393,6 +412,7 @@ pub fn cnstr_get_weight(c: &Cnstr<Nat>) -> Weight {
 fn _list(_: List<Nat>) {}
 
 /// `Weight.compare`'s C entry signature (`Ordering` as its byte: lt 0, eq 1, gt 2).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.compare", boxed, ret_repr = u8)]
 pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
     match weight_compare(a, b) {
         std::cmp::Ordering::Less => 0,
@@ -402,6 +422,7 @@ pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
 }
 
 /// `Weight.add`'s C entry signature (`b` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.add", boxed)]
 pub fn entry_weight_add(a: &Weight, b: Weight) -> Weight {
     weight_add(a, &b)
 }
@@ -458,11 +479,13 @@ pub fn to_propagate_pp(
 }
 
 /// `Cnstr.getWeight`'s C entry signature (any carrier: the constraint's node type is erased).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.getWeight", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn entry_cnstr_get_weight(c: &Cnstr<lean_obj::Obj>) -> Weight {
     cnstr_get_weight(Cnstr::<Nat>::cast_ref(c.obj()))
 }
 
 /// `ToPropagate.pp`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.ToPropagate.pp", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_to_propagate_pp(
     m: &mut OrderM<'_>,
     todo: lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
@@ -499,6 +522,7 @@ pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::mes
 }
 
 /// `Cnstr.pp`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.pp", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_cnstr_pp(
     m: &mut OrderM<'_>,
     c: &Cnstr<Nat>,
@@ -507,6 +531,7 @@ pub fn entry_cnstr_pp(
 }
 
 /// `OrderM.run`'s C entry signature (`x` a Lean `OrderM α`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.OrderM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     run(g, struct_id, |m| {
         lean_obj::closure::Closure::cast_ref(&x)
@@ -516,21 +541,25 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
 }
 
 /// `Order.instLEWeight` (`Order/Util.lean`): an instance of a `Prop`-valued class, erased.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instLEWeight")]
 pub fn inst_le_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `Order.instLTWeight` (`Order/Util.lean`): erased like `instLEWeight`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instLTWeight")]
 pub fn inst_lt_weight() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
 /// `Order.instDecidableLEWeight a b` (`Order/Util.lean`): `compare a b ≠ .gt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instDecidableLEWeight", boxed)]
 pub fn inst_decidable_le_weight(a: &Weight, b: &Weight) -> bool {
     weight_compare(a, b) != std::cmp::Ordering::Greater
 }
 
 /// `Order.instDecidableLTWeight a b` (`Order/Util.lean`): `compare a b = .lt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instDecidableLTWeight", boxed)]
 pub fn inst_decidable_lt_weight(a: &Weight, b: &Weight) -> bool {
     weight_compare(a, b) == std::cmp::Ordering::Less
 }
@@ -545,6 +574,7 @@ lean_obj::import! {
 }
 
 /// `instOrdWeight` (`compare := Weight.compare`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instOrdWeight")]
 pub fn inst_ord_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_compare_closure()));
@@ -552,6 +582,7 @@ pub fn inst_ord_weight() -> Obj {
 }
 
 /// `instAddWeight` (`add := Weight.add`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instAddWeight")]
 pub fn inst_add_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_add_closure()));
@@ -559,11 +590,13 @@ pub fn inst_add_weight() -> Obj {
 }
 
 /// `instToStringWeight`'s `toString a`: `k`, or `k-ε` when strict.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instToStringWeight._lam_0", boxed)]
 pub fn inst_to_string_weight_lam(a: &Obj) -> lean_obj::LString {
     lean_obj::LString::new(&weight_string(Weight::cast_ref(a)))
 }
 
 /// `instToStringWeight`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.instToStringWeight")]
 pub fn inst_to_string_weight() -> Obj {
     static V: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_to_string_closure()));

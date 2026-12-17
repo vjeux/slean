@@ -487,6 +487,10 @@ pub fn eval_widget_instance_unsafe_ported(
 pub mod exports {
 
     /// `evalModuleUnsafe e` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe",
+        boxed
+    )]
     pub fn eval_module_unsafe(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -494,6 +498,10 @@ pub mod exports {
         super::eval_module_unsafe_ported(m, e)
     }
     /// `evalWidgetInstanceUnsafe e` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe",
+        boxed
+    )]
     pub fn eval_widget_instance_unsafe(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -501,6 +509,7 @@ pub mod exports {
         super::eval_widget_instance_unsafe_ported(m, e)
     }
 
+    #[lean_obj::lean_export("Lean.Widget.getWidgets", io, boxed)]
     pub fn get_widgets(
         pos: lean_types::lean::data::lsp::basic_aux::Position,
         rc: &lean_types::lean::server::requests::RequestContext,
@@ -508,6 +517,7 @@ pub mod exports {
         super::get_widgets(pos, rc)
     }
 
+    #[lean_obj::lean_export("Lean.Widget.getWidgetSource", io, boxed)]
     pub fn get_widget_source(
         args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
         rc: &lean_types::lean::server::requests::RequestContext,
@@ -516,15 +526,19 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Widget.addBuiltinModule", io, boxed)]
     pub fn add_builtin_module(id: Name, m: Module) -> Result<(), IoError> {
         super::add_builtin_module(id, m)
     }
+    #[lean_obj::lean_export("Lean.Widget.evalPanelWidgets", boxed)]
     pub fn eval_panel_widgets(m: &mut MetaM<'_>) -> Result<LArray<WidgetInstance>, Exception> {
         Ok(LArray::from_vec(super::eval_panel_widgets(m)?))
     }
+    #[lean_obj::lean_export("Lean.Widget.WidgetInstance.ofHash", boxed)]
     pub fn of_hash(m: &mut CoreM<'_>, hash: u64, props: Obj) -> Result<WidgetInstance, Exception> {
         super::of_hash(m, hash, props)
     }
+    #[lean_obj::lean_export("Lean.Widget.savePanelWidgetInfo", boxed)]
     pub fn save_panel_widget_info(
         m: &mut CoreM<'_>,
         hash: u64,
@@ -533,6 +547,7 @@ pub mod exports {
     ) -> Result<(), Exception> {
         super::save_panel_widget_info(m, hash, props, stx)
     }
+    #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?")]
     pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
         super::widget_infos_at_q(text, t, hover_line)
     }
@@ -546,12 +561,14 @@ lean_obj::import! {
 }
 
 /// `instToModuleModule`: `⟨id⟩`.
+#[lean_obj::lean_export("Lean.Widget.instToModuleModule")]
 pub fn inst_to_module_module() -> Obj {
     Closure::from_fn_with(vec![], 1, |_, mut a| a.remove(0)).into_obj()
 }
 
 /// `instToModuleUserWidgetDefinition`: `toModule uwd := { uwd with }`, the module of its
 /// JavaScript and the JavaScript's hash.
+#[lean_obj::lean_export("Lean.Widget.instToModuleUserWidgetDefinition")]
 pub fn inst_to_module_user_widget_definition() -> Obj {
     use lean_types::lean::widget::types::ModuleApi as _;
     use lean_types::lean::widget::user_widget::UserWidgetDefinitionApi as _;
@@ -626,6 +643,7 @@ pub(crate) fn add_panel_widget_env(
 }
 
 /// `Lean.Widget.addPanelWidgetGlobal h n`: `panelWidgetsExt.add (h, n)`.
+#[lean_obj::lean_export("Lean.Widget.addPanelWidgetGlobal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn add_panel_widget_global(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -638,6 +656,7 @@ pub fn add_panel_widget_global(
 }
 
 /// `Lean.Widget.addPanelWidgetScoped h n`: `panelWidgetsExt.add (h, n) .scoped`.
+#[lean_obj::lean_export("Lean.Widget.addPanelWidgetScoped", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn add_panel_widget_scoped(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -704,6 +723,7 @@ pub(crate) fn erase_fn(h: u64) -> Closure {
 }
 
 /// `Lean.Widget.addPanelWidgetLocal wi`: `wi` first among the local entries of its hash.
+#[lean_obj::lean_export("Lean.Widget.addPanelWidgetLocal", erased = [0], boxed, red_arg(x2, x3))]
 pub fn add_panel_widget_local(
     _inst_monad: &lean_types::init::prelude::Monad<Obj>,
     inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -713,6 +733,7 @@ pub fn add_panel_widget_local(
 }
 
 /// `Lean.Widget.erasePanelWidget h`: the entries of `h` removed.
+#[lean_obj::lean_export("Lean.Widget.erasePanelWidget", erased = [0], boxed, red_arg(x2, x3), red_arg_boxed)]
 pub fn erase_panel_widget(
     _inst_monad: &lean_types::init::prelude::Monad<Obj>,
     inst_menv: lean_types::lean::environment::MonadEnv<Obj>,
@@ -723,6 +744,7 @@ pub fn erase_panel_widget(
 
 /// `evalUserWidgetDefinitionUnsafe id`: `ofExcept <| (← getEnv).evalConstCheck UserWidgetDefinition
 /// (← getOptions) ``UserWidgetDefinition id`.
+#[lean_obj::lean_export("_private.Lean.Widget.UserWidget.0.Lean.Widget.evalUserWidgetDefinitionUnsafe", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn eval_user_widget_definition_unsafe(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_menv: lean_types::lean::environment::MonadEnv<Obj>,

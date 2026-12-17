@@ -9,18 +9,23 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Widget.instInhabitedStrictOrLazy`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instInhabitedStrictOrLazy", erased = [0, 2], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_widget_inst_inhabited_strict_or_lazy<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish();
     x_4
 }
 /// `Lean.Widget.instInhabitedStrictOrLazy.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Widget.instInhabitedStrictOrLazy.default", erased = [0, 1], red_arg(x2), types(x2 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_widget_inst_inhabited_strict_or_lazy_default<A3: lean_obj::Value>(x_3: A3) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_3.clone()], 0).finish();
     x_4
 }
 /// `Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgEmbed`'s `enc`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1"
+)]
 pub fn lean_widget_inst_rpc_encodable_msg_embed_enc_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1(
         a: lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
         st: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {
@@ -30,6 +35,10 @@ pub fn lean_widget_inst_rpc_encodable_msg_embed_enc_lean_widget_interactive_diag
     lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()
 }
 /// `Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.MsgEmbed`'s `dec`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1",
+    boxed
+)]
 pub fn lean_widget_inst_rpc_encodable_msg_embed_dec_lean_widget_interactive_diagnostic_1765450820_hyg_ctx_hyg_1(
         j: lean_types::lean::data::json::basic::Json,
         st: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj {

@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr", boxed)]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_lean_repr(x: lean_types::init::data::nat::internal::linear::Expr,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExpr_lean")]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_lean_closure()))
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr", boxed, red_arg(x0))]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr(
         x: lean_types::init::data::nat::internal::linear::ExprCnstr,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
@@ -33,11 +36,13 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean")]
 pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::ExprCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::ExprCnstr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_closure()))
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr", boxed, red_arg(x0))]
 pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr(
         x: lean_types::init::data::nat::internal::linear::PolyCnstr,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
@@ -48,11 +53,16 @@ lean_obj::import! {
     pap fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed" / 2;
 }
 /// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean")]
 pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean() -> lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> {
     <lean_types::init::data::repr::Repr<lean_types::init::data::nat::internal::linear::PolyCnstr> as lean_types::init::data::repr::ReprApi<lean_types::init::data::nat::internal::linear::PolyCnstr>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_closure()))
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn prod_repr_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_spec_0_spec_0_red_arg<A1: lean_obj::Value>(
         x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -94,6 +104,10 @@ pub fn prod_repr_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_l
         x_25) } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_1.spec_3.spec_5`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_1.spec_3.spec_5",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_spec_0_spec_1_spec_3_spec_5<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -144,6 +158,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0.spec_1.spec_2",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_spec_0_spec_0_spec_1_spec_2<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

@@ -180,25 +180,31 @@ pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.error", boxed)]
     pub fn suggestion_style_error(decorated: bool) -> lean_types::lean::data::json::basic::Json {
         super::suggestion_style_error(decorated)
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionStyle.warning", boxed)]
     pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json::basic::Json {
         super::suggestion_style_warning(decorated)
     }
     use super::*;
     use lean_types::Prod;
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.getIndentAndColumn")]
     pub fn get_indent_and_column(map: FileMap, range: Range) -> Prod<Nat, Nat> {
         let (i, c) = super::get_indent_and_column(&map, &range);
         Prod::new(Nat::small(i), Nat::small(c))
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.getInputWidth", boxed)]
     pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> Nat {
         Nat::small(super::get_input_width(o))
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionText.pretty", boxed)]
     pub fn suggestion_text_pretty(m: &mut CoreM<'_>, s: SuggestionText) -> CoreResult<Format> {
         super::suggestion_text_pretty(m, &s)
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.SuggestionText.prettyExtra", boxed)]
     pub fn pretty_extra(
         m: &mut CoreM<'_>,
         s: SuggestionText,
@@ -208,6 +214,7 @@ pub mod exports {
     ) -> CoreResult<LString> {
         super::pretty_extra(m, &s, w.get().cloned(), indent, column)
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.Suggestion.pretty", boxed)]
     pub fn suggestion_pretty(
         m: &mut CoreM<'_>,
         s: Suggestion,
@@ -217,6 +224,7 @@ pub mod exports {
     ) -> CoreResult<LString> {
         super::pretty_extra(m, s.suggestion(), w.get().cloned(), indent, column)
     }
+    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.Suggestion.processEdit", boxed)]
     pub fn process_edit(m: &mut CoreM<'_>, s: Suggestion, range: Range) -> CoreResult<TextEdit> {
         super::process_edit(m, &s, &range)
     }
@@ -236,7 +244,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
         pap fn p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12 "Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12")] pub c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12 "Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12" = {
         let v1187_x_1 = s("TryThisInfo");
         let v1187_x_2 = s("TryThis");
         let v1187_x_3 = s("Tactic");
@@ -244,12 +252,12 @@ pub mod lean_consts {
         let v1187_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v1187_x_5.clone(), v1187_x_4.clone(), v1187_x_3.clone(), v1187_x_2.clone(), v1187_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle" = { boxed(0) } }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1 "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1" = { boxed(0) } }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle "Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1")] pub c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1 "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle")] pub c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle "Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle" = {
         obj(p_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_trythis_insttypenametrythisinfo "Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo")] pub c_l_lean_meta_tactic_trythis_insttypenametrythisinfo "Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo" = {
         c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12()
     } }
 }

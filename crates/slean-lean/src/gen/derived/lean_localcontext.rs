@@ -8,25 +8,8 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instHashableLocalDeclKind.hash`.
-    pap fn lean_inst_hashable_local_decl_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableLocalDeclKind_hash___boxed" / 1;
-}
-/// `Lean.instHashableLocalDeclKind`: the closure over its one method.
-pub fn lean_inst_hashable_local_decl_kind() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>> {
-    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_hashable_local_decl_kind_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprLocalDeclKind.repr`.
-    pap fn lean_inst_repr_local_decl_kind_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLocalDeclKind_repr___boxed" / 2;
-}
-/// `Lean.instReprLocalDeclKind`: the closure over its one method.
-pub fn lean_inst_repr_local_decl_kind() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::local_context::LocalDeclKind>>>::mk(
-        lean_obj::Value::into_obj(lean_inst_repr_local_decl_kind_closure()))
-}
 /// `Lean.LocalDeclKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.LocalDeclKind.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_local_decl_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -40,6 +23,7 @@ pub fn lean_local_decl_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") }
 }
 /// `Lean.instDecidableEqLocalDeclKind`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instDecidableEqLocalDeclKind", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::local_context::LocalDeclKind", x1 = "lean_types::lean::local_context::LocalDeclKind"))]
 pub fn lean_inst_decidable_eq_local_decl_kind<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

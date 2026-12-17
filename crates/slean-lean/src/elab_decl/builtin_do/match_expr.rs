@@ -128,6 +128,10 @@ fn expand_let_expr(
     decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetExpr",
     lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:20"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetExpr",
+    boxed
+)]
 pub fn expand_do_let_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     expand_let_expr(stx, ctx, st, &K_DO_LET_EXPR, true)
 }
@@ -137,6 +141,10 @@ pub fn expand_do_let_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) -> Ma
     "Lean.Parser.Term.doLetMetaExpr",
     decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetMetaExpr",
     lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:29"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetMetaExpr",
+    boxed
 )]
 pub fn expand_do_let_meta_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     expand_let_expr(stx, ctx, st, &K_DO_LET_META_EXPR, false)
@@ -148,6 +156,10 @@ pub fn expand_do_let_meta_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) 
     "Lean.Parser.Term.doMatchExpr",
     decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.elabDoMatchExpr",
     lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:38"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.elabDoMatchExpr",
+    boxed
 )]
 pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doMatchExpr| match_expr $[(meta := false)%$metaFalseTk?]? $discr with $alts)`
@@ -205,6 +217,10 @@ pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) ->
 }
 
 /// `elabDoMatchExpr.elabDoMatchExprNoMeta info discr alts dec` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.elabDoMatchExpr.elabDoMatchExprNoMeta",
+    boxed
+)]
 pub fn elab_do_match_expr_no_meta(
     m: &mut DoElabM<'_>,
     info: ControlInfo,

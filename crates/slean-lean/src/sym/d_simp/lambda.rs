@@ -14,6 +14,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `dsimpLambda e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpLambda", boxed)]
 pub fn dsimp_lambda(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     go(d, e, Vec::new(), false)
 }

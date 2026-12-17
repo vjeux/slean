@@ -14,6 +14,8 @@ fn expr_default() -> Expr {
 }
 
 /// `instInhabitedENodeMap`: `private (id {})`, an empty `PHashMap ExprPtr ENode` (`Types.lean`).
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedENodeMap._private_1")]
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedENodeMap")]
 pub fn enode_map() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
         use lean_containers::PersistentHashMapExt;
@@ -27,6 +29,7 @@ pub fn enode_map() -> Obj {
 }
 
 /// `AC.instInhabitedEqCnstrProof` (`AC/Types.lean`): `.core default default default default`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instInhabitedEqCnstrProof")]
 pub fn ac_eq_cnstr_proof() -> act::EqCnstrProof {
     static V: LeanLazy<act::EqCnstrProof> = LeanLazy::new(|| {
         use act::EqCnstrProofApi;
@@ -43,6 +46,7 @@ pub fn ac_eq_cnstr_proof() -> act::EqCnstrProof {
 
 /// `AC.instInhabitedEqCnstr` (`AC/Types.lean`): `{ lhs := default, rhs := default, h := default,
 /// id := 0 }`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instInhabitedEqCnstr")]
 pub fn ac_eq_cnstr() -> act::EqCnstr {
     static V: LeanLazy<act::EqCnstr> = LeanLazy::new(|| {
         use act::EqCnstrApi;

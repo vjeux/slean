@@ -96,6 +96,7 @@ fn entry_json(e: &Obj) -> Obj {
 }
 
 /// `Lake.PackageEntry.toJson`.
+#[lean_obj::lean_export("Lake.PackageEntry.toJson")]
 pub fn package_entry_to_json(e: Obj) -> Json {
     Json::from_obj(entry_json(&e))
 }
@@ -125,6 +126,7 @@ fn manifest_json(m: &Obj) -> Obj {
 }
 
 /// `Lake.Manifest.toJson`.
+#[lean_obj::lean_export("Lake.Manifest.toJson")]
 pub fn manifest_to_json(m: Obj) -> Json {
     Json::from_obj(manifest_json(&m))
 }
@@ -137,11 +139,13 @@ fn write_json(file: &FilePath, j: Obj) -> Result<(), IoError> {
 }
 
 /// `Lake.Manifest.save self manifestFile`.
+#[lean_obj::lean_export("Lake.Manifest.save", io, boxed)]
 pub fn manifest_save(m: Obj, file: &FilePath) -> Result<(), IoError> {
     write_json(file, manifest_json(&m))
 }
 
 /// `Lake.Manifest.saveEntries file entries`: the entries under the format's `schemaVersion`.
+#[lean_obj::lean_export("Lake.Manifest.saveEntries", io, boxed)]
 pub fn manifest_save_entries(file: &FilePath, entries: LArray<Obj>) -> Result<(), IoError> {
     let j = mk_obj(vec![
         ("schemaVersion", version_json()),
@@ -207,6 +211,7 @@ fn get_packages(ver: &Obj, obj: &Obj) -> Decoded<LArray<Obj>> {
 }
 
 /// `Lake.Manifest.getPackages ver obj` (private).
+#[lean_obj::lean_export("_private.Lake.Load.Manifest.0.Lake.Manifest.getPackages", boxed)]
 pub fn manifest_get_packages(ver: &Obj, obj: &Raw<LString, Json>) -> Except<LString, LArray<Obj>> {
     match get_packages(ver, obj.obj()) {
         Ok(es) => Except::ok(es),
@@ -315,6 +320,7 @@ fn get_version(obj: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.Manifest.getVersion obj` (private).
+#[lean_obj::lean_export("_private.Lake.Load.Manifest.0.Lake.Manifest.getVersion", boxed)]
 pub fn manifest_get_version(obj: &Raw<LString, Json>) -> Except<LString, Obj> {
     match get_version(obj.obj()) {
         Ok(v) => Except::ok(v),
@@ -345,6 +351,7 @@ fn decode_manifest(json: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.Manifest.fromJson?`.
+#[lean_obj::lean_export("Lake.Manifest.fromJson?")]
 pub fn manifest_from_json_q(json: Json) -> Except<LString, Obj> {
     match decode_manifest(json.obj()) {
         Ok(m) => Except::ok(m),
@@ -414,6 +421,7 @@ fn decode_entry(json: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.PackageEntry.fromJson?`.
+#[lean_obj::lean_export("Lake.PackageEntry.fromJson?")]
 pub fn package_entry_from_json_q(json: Json) -> Except<LString, Obj> {
     match decode_entry(json.obj()) {
         Ok(e) => Except::ok(e),
@@ -448,6 +456,7 @@ fn except(r: Decoded<Obj>) -> Except<LString, Obj> {
 }
 
 /// `Lake.Manifest.parse data`.
+#[lean_obj::lean_export("Lake.Manifest.parse")]
 pub fn manifest_parse(data: LString) -> Except<LString, Obj> {
     except(parse_json(data).and_then(|j| decode_manifest(&j)))
 }
@@ -463,11 +472,13 @@ fn entries_of(json: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.Manifest.decodeEntries data`: the entries under the manifest version.
+#[lean_obj::lean_export("Lake.Manifest.decodeEntries")]
 pub fn manifest_decode_entries(data: Json) -> Except<LString, LArray<Obj>> {
     except_entries(entries_of(data.obj()))
 }
 
 /// `Lake.Manifest.parseEntries data`.
+#[lean_obj::lean_export("Lake.Manifest.parseEntries")]
 pub fn manifest_parse_entries(data: LString) -> Except<LString, LArray<Obj>> {
     except_entries(parse_json(data).and_then(|j| entries_of(&j)))
 }
@@ -485,11 +496,13 @@ fn load_with(file: &FilePath, decode: fn(&Obj) -> Decoded<Obj>) -> Result<Obj, I
 }
 
 /// `Lake.Manifest.load file`.
+#[lean_obj::lean_export("Lake.Manifest.load", io, boxed)]
 pub fn manifest_load(file: FilePath) -> Result<Obj, IoError> {
     load_with(&file, decode_manifest)
 }
 
 /// `Lake.Manifest.load? file`: nothing when the file does not exist.
+#[lean_obj::lean_export("Lake.Manifest.load?", io, boxed)]
 pub fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> {
     match load_with(&file, decode_manifest) {
         Ok(m) => Ok(LOption::some(m)),
@@ -499,12 +512,14 @@ pub fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> {
 }
 
 /// `Lake.Manifest.loadEntries file`.
+#[lean_obj::lean_export("Lake.Manifest.loadEntries", io, boxed)]
 pub fn manifest_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError> {
     load_with(&file, entries_of).map(LArray::from_obj)
 }
 
 /// `Lake.Manifest.tryLoadEntries file`: no entries when the file does not exist; another error
 /// is rethrown as `{file}: {e}`.
+#[lean_obj::lean_export("Lake.Manifest.tryLoadEntries", io, boxed)]
 pub fn manifest_try_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError> {
     let file = &file;
     match load_with(file, entries_of) {
@@ -525,6 +540,7 @@ pub fn manifest_try_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError>
 
 /// `PackageEntry.ofV6 e` (private): a manifest 0.6.0 entry as a current one, its options dropped
 /// (an empty scope, the default configuration file, no manifest file; a path source not copied).
+#[lean_obj::lean_export("_private.Lake.Load.Manifest.0.Lake.PackageEntry.ofV6", boxed)]
 pub fn package_entry_of_v6(e: &Obj) -> Obj {
     let c = e.ctor().expect("a PackageEntryV6");
     let src = if c.tag() == 0 {

@@ -85,6 +85,7 @@ fn const_names(s: &SimpleGroundExtState) -> &PersistentHashMap<Name, SimpleGroun
 }
 
 /// `Lean.Compiler.LCNF.addSimpleGroundDecl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.addSimpleGroundDecl")]
 pub fn add_simple_ground_decl(
     env: LeanEnvironment,
     decl_name: Name,
@@ -118,6 +119,7 @@ pub fn get_simple_ground_expr_ref(
 }
 
 /// `Lean.Compiler.LCNF.getSimpleGroundExpr`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getSimpleGroundExpr", boxed)]
 pub fn get_simple_ground_expr(env: LeanEnvironment, decl_name: &Name) -> LOption<SimpleGroundExpr> {
     LOption::from_option(get_simple_ground_expr_ref(&env, decl_name))
 }
@@ -154,6 +156,7 @@ pub fn is_simple_ground_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> boo
 }
 
 /// `Lean.Compiler.LCNF.isSimpleGroundDecl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.isSimpleGroundDecl", boxed)]
 pub fn is_simple_ground_decl(env: LeanEnvironment, decl_name: &Name) -> bool {
     is_simple_ground_decl_ref(&env, decl_name)
 }
@@ -164,6 +167,7 @@ pub fn uint64_to_byte_array_le_rs(n: u64) -> Vec<u8> {
 }
 
 /// `Lean.Compiler.LCNF.uint64ToByteArrayLE`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.uint64ToByteArrayLE", boxed)]
 pub fn uint64_to_byte_array_le(n: u64) -> LArray<Boxed<u8>> {
     bytes_array(&uint64_to_byte_array_le_rs(n))
 }
@@ -829,6 +833,7 @@ fn _unused(n: &Name) -> Option<&str> {
 }
 
 /// `Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs` (owned name).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs")]
 pub fn get_simple_ground_expr_with_resolved_refs_entry(
     env: LeanEnvironment,
     decl_name: Name,
@@ -837,12 +842,18 @@ pub fn get_simple_ground_expr_with_resolved_refs_entry(
 }
 
 /// `Lean.Compiler.LCNF.Decl.detectSimpleGround` (owned declaration).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround",
+    boxed,
+    types(ret = "()")
+)]
 pub fn decl_detect_simple_ground_entry(m: &mut CompilerM<'_>, d: Decl) -> Result<Obj, Exception> {
     decl_detect_simple_ground(m, &d)
 }
 
 /// `addSimpleGroundDecl`'s `modifyState` function: `fun s => { s with constNames :=
 /// s.constNames.insert declName expr, revNames := declName :: s.revNames }`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0")]
 pub fn add_simple_ground_decl_lam_0(decl_name: Obj, expr: Obj, s: Obj) -> Obj {
     let (decl_name, expr) = (Name::from_obj(decl_name), SimpleGroundExpr::from_obj(expr));
     let s = SimpleGroundExtState::from_obj(s);
@@ -857,6 +868,12 @@ lean_obj::import! {
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simpleGround (inherited := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.1728217338._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
         &[("Compiler.simpleGround", true)],
@@ -872,6 +889,11 @@ pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_err
 /// `builtin_initialize simpleGroundDeclExt : EnvExtension SimpleGroundExtState ←
 /// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
 /// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let empty = SimpleGroundExtState::mk(
@@ -901,12 +923,21 @@ fn private_name() -> Name {
 }
 
 /// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_ext_lam_1(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// `initFn`'s `replay?`: the names `newState` added after `oldState`, with their expressions,
 /// added to `s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = SimpleGroundExtState::cast_ref(old_state);
     let new_state = SimpleGroundExtState::from_obj(new_state);
@@ -947,6 +978,11 @@ lean_obj::import! {
 
 /// `detectSimpleGround`'s `run decls` (`detectSimpleGround._lam_0`, the closed term's fixed `0`
 /// the `forM` loop's start): each declaration's `detectSimpleGround`, the declarations unchanged.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.detectSimpleGround._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn detect_simple_ground_lam_0(
     m: &mut CompilerM<'_>,
     start: &Obj,
@@ -968,7 +1004,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed" / 7;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_detectsimpleground "Lean.Compiler.LCNF.detectSimpleGround" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.detectSimpleGround")] pub c_l_lean_compiler_lcnf_detectsimpleground "Lean.Compiler.LCNF.detectSimpleGround" = {
         let v26_x_1 = nat(0);
         let v29_x_1 = obj(p_l_lean_compiler_lcnf_detectsimpleground_lam_0_boxed_1(v26_x_1.clone()));
         let v28_x_1 = s("detectSimpleGround");

@@ -10,6 +10,12 @@ use lean_types::init::system::io_error::Error as IoError;
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_0` of `skipExt`'s `initFn`, the three extensions'
 /// shared closed term).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._lam_0._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._lam_0._@.Lean.Elab.Tactic.Grind.Lint.2628943379._hygCtx._hyg.2"
+)]
 pub fn to_array_fn(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
@@ -49,17 +55,32 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
 }
 
 /// `builtin_initialize skipExt : SimplePersistentEnvExtension Name NameSet ← …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.2628943379._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_skip_ext() -> Result<Obj, IoError> {
     name_set_ext("skipExt")
 }
 
 /// `builtin_initialize skipSuffixExt : SimplePersistentEnvExtension Name NameSet ← …`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.989560566._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_skip_suffix_ext() -> Result<Obj, IoError> {
     name_set_ext("skipSuffixExt")
 }
 
 /// `builtin_initialize muteExt : SimplePersistentEnvExtension Name NameSet ← …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.2605288574._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_mute_ext() -> Result<Obj, IoError> {
     name_set_ext("muteExt")
 }
@@ -73,6 +94,10 @@ lean_obj::import! {
 /// `Lean.Elab.Tactic.Grind.Annotated`'s `addImportedFn := fun entries => entries.foldl (fun s arr =>
 /// arr.foldl NameSet.insert s) ∅` (`initFn._lam_1`, the fold's start index `start` the closed
 /// term's fixed `0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._lam_1._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2",
+    boxed
+)]
 pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
     let start = lean_obj::Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
     let modules = LArray::<LArray<lean_types::init::prelude::Name>>::cast_ref(entries);
@@ -90,6 +115,11 @@ pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
 /// `builtin_initialize grindAnnotatedExt : SimplePersistentEnvExtension Name NameSet ←
 /// registerSimplePersistentEnvExtension { addEntryFn := fun s modName => s.insert modName,
 /// addImportedFn := …, asyncMode := .sync }` (private): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Annotated.476932661._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::env_extension::{
@@ -150,6 +180,11 @@ fn elab_attribute(
 /// KeyedDeclsAttribute GrindTactic ← mkElabAttribute GrindTactic `builtin_grind_tactic
 /// `grind_tactic `Lean.Parser.Tactic.Grind `Lean.Elab.Tactic.Grind.GrindTactic "grind"`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Basic.3052342337._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_grind_tac_elab_attribute() -> Result<Obj, IoError> {
     elab_attribute(
         "builtin_grind_tactic",
@@ -162,6 +197,11 @@ pub fn init_fn_grind_tac_elab_attribute() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Grind/DSimprocDSL.lean`'s `symDSimprocElabAttribute`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.DSimprocDSL.94594544._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_dsimproc_elab_attribute() -> Result<Obj, IoError> {
     elab_attribute(
         "builtin_sym_dsimproc",
@@ -180,6 +220,11 @@ pub fn init_fn_sym_dsimproc_elab_attribute() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean`'s `symSimprocElabAttribute`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.3970955078._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_simproc_elab_attribute() -> Result<Obj, IoError> {
     elab_attribute(
         "builtin_sym_simproc",
@@ -192,6 +237,11 @@ pub fn init_fn_sym_simproc_elab_attribute() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean`'s `symDischargerElabAttribute`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.2342394239._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_discharger_elab_attribute() -> Result<Obj, IoError> {
     elab_attribute(
         "builtin_sym_discharger",

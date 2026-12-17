@@ -20,17 +20,20 @@ use lean_types::lean::environment::{
 use lean_types::prelude::*;
 
 /// `Visibility.isPrivate v`.
+#[lean_obj::lean_export("Lean.Elab.Visibility.isPrivate", boxed, repr(x0 = u8))]
 pub fn visibility_is_private(v: Visibility) -> bool {
     v == Visibility::Private
 }
 
 /// `Visibility.isPublic v`.
+#[lean_obj::lean_export("Lean.Elab.Visibility.isPublic", boxed, repr(x0 = u8))]
 pub fn visibility_is_public(v: Visibility) -> bool {
     v == Visibility::Public
 }
 
 /// `Visibility.isInferredPublic env v`: whether `v` reads as `public` in `env` (outside a
 /// `module`, or while exporting, everything not `private` is).
+#[lean_obj::lean_export("Lean.Elab.Visibility.isInferredPublic", boxed, repr(x1 = u8))]
 pub fn visibility_is_inferred_public(env: &LeanEnvironment, v: Visibility) -> bool {
     if env.is_exporting() || !crate::env::environment::header(env).is_module() {
         !visibility_is_private(v)
@@ -45,47 +48,56 @@ pub fn compute_kind_beq(a: ComputeKind, b: ComputeKind) -> bool {
 }
 
 /// `Modifiers.isPrivate m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isPrivate", boxed)]
 pub fn modifiers_is_private(m: &Modifiers) -> bool {
     visibility_is_private(m.visibility())
 }
 
 /// `Modifiers.isPublic m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isPublic", boxed)]
 pub fn modifiers_is_public(m: &Modifiers) -> bool {
     visibility_is_public(m.visibility())
 }
 
 /// `Modifiers.isInferredPublic env m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isInferredPublic", boxed)]
 pub fn modifiers_is_inferred_public(env: &LeanEnvironment, m: &Modifiers) -> bool {
     visibility_is_inferred_public(env, m.visibility())
 }
 
 /// `Modifiers.isPartial m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isPartial", boxed)]
 pub fn modifiers_is_partial(m: &Modifiers) -> bool {
     m.rec_kind() == RecKind::Partial
 }
 
 /// `Modifiers.isNonrec m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isNonrec", boxed)]
 pub fn modifiers_is_nonrec(m: &Modifiers) -> bool {
     m.rec_kind() == RecKind::Nonrec
 }
 
 /// `Modifiers.isMeta m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isMeta", boxed)]
 pub fn modifiers_is_meta(m: &Modifiers) -> bool {
     m.compute_kind() == ComputeKind::Meta
 }
 
 /// `Modifiers.isNoncomputable m`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.isNoncomputable", boxed)]
 pub fn modifiers_is_noncomputable(m: &Modifiers) -> bool {
     m.compute_kind() == ComputeKind::Noncomputable
 }
 
 /// `Modifiers.addAttr modifiers attr`: `attr` last.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.addAttr")]
 pub fn modifiers_add_attr(modifiers: Modifiers, attr: Attribute) -> Modifiers {
     let attrs = modifiers.attrs().clone().push(attr);
     modifiers.with_attrs(attrs)
 }
 
 /// `Modifiers.addFirstAttr modifiers attr`: `attr` first.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.addFirstAttr")]
 pub fn modifiers_add_first_attr(modifiers: Modifiers, attr: Attribute) -> Modifiers {
     let mut v = vec![attr];
     v.extend(modifiers.attrs().iter().cloned());
@@ -98,6 +110,7 @@ fn holds(p: &Obj, attr: &Attribute) -> bool {
 }
 
 /// `Modifiers.filterAttrs modifiers p`: the attributes satisfying `p`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.filterAttrs")]
 pub fn modifiers_filter_attrs(modifiers: Modifiers, p: Obj) -> Modifiers {
     let attrs = LArray::from_vec(
         modifiers
@@ -111,12 +124,14 @@ pub fn modifiers_filter_attrs(modifiers: Modifiers, p: Obj) -> Modifiers {
 }
 
 /// `Modifiers.anyAttr modifiers p`: whether an attribute satisfies `p`.
+#[lean_obj::lean_export("Lean.Elab.Modifiers.anyAttr", boxed)]
 pub fn modifiers_any_attr(modifiers: &Modifiers, p: Obj) -> bool {
     modifiers.attrs().iter().any(|a| holds(&p, a))
 }
 
 /// `expandDeclIdCore declId`: a declaration identifier's name and its universe parameter syntax
 /// (a bare identifier has none).
+#[lean_obj::lean_export("Lean.Elab.expandDeclIdCore", boxed)]
 pub fn expand_decl_id_core(decl_id: &Syntax) -> Prod<Name, Syntax> {
     if slean_init::core_data::init::prelude::syntax_is_ident(decl_id) {
         Prod::new(
@@ -137,6 +152,7 @@ pub fn expand_decl_id_core(decl_id: &Syntax) -> Prod<Name, Syntax> {
 /// `expandDeclId currNamespace currLevelNames declId modifiers`: the declaration's short and full
 /// names, its universe parameters (the `universe`-declared ones with the `.{u, v}` ones in front,
 /// none redeclared) and its doc string.
+#[lean_obj::lean_export("Lean.Elab.expandDeclId", boxed)]
 pub fn expand_decl_id(
     m: &mut lean_types::monad::TermM<'_>,
     curr_namespace: Name,
@@ -191,6 +207,7 @@ pub fn expand_decl_id(
 }
 
 /// The `toString` of `instToStringVisibility` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.instToStringVisibility._lam_0", boxed)]
 pub fn inst_to_string_visibility_lam_0(v: u8) -> lean_obj::Obj {
     let s = match v {
         0 => "regular",
@@ -202,6 +219,7 @@ pub fn inst_to_string_visibility_lam_0(v: u8) -> lean_obj::Obj {
 
 /// `instToStringModifiers`'s rendering of a format (its `_lam_0`): `Format.pretty` at the default
 /// width.
+#[lean_obj::lean_export("Lean.Elab.instToStringModifiers._lam_0")]
 pub fn inst_to_string_modifiers_lam_0(f: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     slean_init::core_data::init::data::format::basic::pretty(
@@ -222,11 +240,13 @@ mod to_string_paps {
 }
 
 /// `instToStringVisibility : ToString Visibility`.
+#[lean_obj::lean_export("Lean.Elab.instToStringVisibility")]
 pub fn inst_to_string_visibility() -> lean_obj::Obj {
     to_string_paps::visibility().into_obj()
 }
 
 /// `instToStringModifiers := ⟨toString ∘ format⟩`.
+#[lean_obj::lean_export("Lean.Elab.instToStringModifiers")]
 pub fn inst_to_string_modifiers() -> lean_obj::Obj {
     let z = || lean_obj::Obj::boxed(0);
     let fmt = crate::lean_globals::lean::elab::decl_modifiers::INST_TO_FORMAT_MODIFIERS
@@ -264,6 +284,7 @@ fn fmt_bracket(
 }
 
 /// `instToFormatModifiers`'s attribute formatter (its `_lam_0`, `format attr`): `@[local name stx]`.
+#[lean_obj::lean_export("Lean.Elab.instToFormatModifiers._lam_0")]
 pub fn inst_to_format_modifiers_lam_0(attr: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::elab::attributes::{Attribute, AttributeApi as _};
@@ -296,6 +317,7 @@ pub fn inst_to_format_modifiers_lam_0(attr: lean_obj::Obj) -> lean_obj::Obj {
 
 /// The `format` of `instToFormatModifiers` (its `_lam_1`, the attribute and format instances
 /// fixed): the doc comment, keywords and attributes, comma-separated in braces.
+#[lean_obj::lean_export("Lean.Elab.instToFormatModifiers._lam_1")]
 pub fn inst_to_format_modifiers_lam_1(
     _attr_fmt: lean_obj::Obj,
     _fmt: lean_obj::Obj,
@@ -360,6 +382,7 @@ mod to_format_paps {
 }
 
 /// `instToFormatModifiers : ToFormat Modifiers`.
+#[lean_obj::lean_export("Lean.Elab.instToFormatModifiers")]
 pub fn inst_to_format_modifiers() -> lean_obj::Obj {
     to_format_paps::modifiers(
         to_format_paps::attr().into_obj(),
@@ -631,6 +654,11 @@ pub fn mk_decl_name_term(
 
 /// `mkDeclName` specialized at `expandDeclId` (`TermElabM`; the symbol hand-written Rust called
 /// through lean-calls): [`mk_decl_name_term`].
+#[lean_obj::lean_export(
+    "Lean.Elab.mkDeclName._at_.Lean.Elab.expandDeclId.spec_2",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn mk_decl_name_spec(
     m: &mut lean_types::monad::TermM<'_>,
     curr_namespace: Obj,

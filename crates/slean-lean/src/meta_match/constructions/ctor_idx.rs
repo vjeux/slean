@@ -333,10 +333,12 @@ pub fn set_implemented_by(m: &mut MetaM<'_>, decl_name: &Name, imp_name: &Name) 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.mkCtorIdxName")]
     pub fn mk_ctor_idx_name(ind_name: Name) -> Name {
         crate::meta_match::constructions::ctor_idx_name(&ind_name)
     }
 
+    #[lean_obj::lean_export("Lean.isCtorIdx?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_ctor_idx_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -346,6 +348,7 @@ pub mod exports {
         )))
     }
 
+    #[lean_obj::lean_export("Lean.isCtorIdxCore?")]
     pub fn is_ctor_idx_core_q(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: Name,
@@ -353,15 +356,18 @@ pub mod exports {
         lean_types::Option::from_option(super::is_ctor_idx_core_q(&env, &decl_name))
     }
 
+    #[lean_obj::lean_export("Lean.mkCtorIdx", boxed)]
     pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_ctor_idx(m, &ind_name)
     }
 
     /// `mkCtorIdxImplName indName`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImplName")]
     pub fn mk_ctor_idx_impl_name_e(ind_name: Name) -> Name {
         super::mk_ctor_idx_impl_name(&ind_name)
     }
     /// `mkCtorIdxImpl indName levelParams declType`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImpl", boxed)]
     pub fn mk_ctor_idx_impl_e(
         m: &mut MetaM<'_>,
         ind_name: Name,

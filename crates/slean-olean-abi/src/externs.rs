@@ -270,8 +270,8 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
-                // spec 038: kept in memory by a `.slean` writer (slean-env's `capture_saves`).
-                let Some(bytes) = slean_lean::env::native_slean::capture_save(&path, bytes) else {
+                // spec 038: kept in memory by a `.slean` writer ([`capture_saves`]).
+                let Some(bytes) = capture_save(&path, bytes) else {
                     return Ok(());
                 };
                 write_atomically(&path, &bytes)?;
@@ -326,15 +326,53 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
     let _ = OLEAN_READ_HOOK.set(hook);
 }
 
+thread_local! {
+    /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
+    static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// spec 038: runs `f` with the regions this thread saves (`CompactedRegion.save`, so
+/// `saveModuleData` and `saveModuleDataParts`) kept in memory instead of written: their paths and
+/// bytes, in the order they were saved. A `.slean` writer encodes them with no scratch file.
+pub fn capture_saves<R>(f: impl FnOnce() -> R) -> (R, Vec<(String, Vec<u8>)>) {
+    let prev = CAPTURED.with(|c| c.replace(Some(Vec::new())));
+    let r = f();
+    let got = CAPTURED.with(|c| c.replace(prev)).unwrap_or_default();
+    (r, got)
+}
+
+/// A region about to be written at `path`: kept by [`capture_saves`] when it runs on this thread
+/// (`None`), else given back to be written.
+fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
+    CAPTURED.with(|c| match c.borrow_mut().as_mut() {
+        Some(v) => {
+            v.push((path.to_owned(), bytes));
+            None
+        }
+        None => Some(bytes),
+    })
+}
+
+/// The reader of the module part files the search path's stores hold (spec 038 FR2: slean-lean's
+/// `native_slean::held_part_bytes`, which its `install_store_hook` registers at startup).
+static HELD_PART_HOOK: OnceLock<fn(&str) -> Option<std::sync::Arc<[u8]>>> = OnceLock::new();
+
+/// Sets the reader of the module part files the search path's stores hold (the first one stays).
+pub fn set_held_part_hook(hook: fn(&str) -> Option<std::sync::Arc<[u8]>>) {
+    let _ = HELD_PART_HOOK.set(hook);
+}
+
 /// spec 038 FR2: the bytes of `path` when the file system lacks it and a search-path directory's
-/// store holds it (slean-env's `native_slean::held_part_bytes`): [`lean_compacted_region_read`] of
-/// such a path reads them, as user code's `readModuleData (← findOLean m)` expects of a store-only
-/// release's Lean core.
+/// store holds it ([`set_held_part_hook`]'s reader): [`lean_compacted_region_read`] of such a path
+/// reads them, as user code's `readModuleData (← findOLean m)` expects of a store-only release's
+/// Lean core.
 fn held_part(path: &str) -> Option<std::sync::Arc<[u8]>> {
+    let hook = HELD_PART_HOOK.get()?;
     if std::fs::symlink_metadata(path).is_ok() {
         return None;
     }
-    slean_lean::env::native_slean::held_part_bytes(path)
+    hook(path)
 }
 
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.

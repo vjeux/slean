@@ -77,6 +77,10 @@ fn arg_kinds_vec(m: &mut MetaM<'_>, f: Expr, n: Option<usize>) -> R<Vec<ArgKind>
 }
 
 /// `Lean.Expr.FoldRelevantConstantsImpl.argKinds fn n`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds",
+    boxed
+)]
 pub fn arg_kinds(m: &mut MetaM<'_>, f: Expr, n: Nat) -> R<LArray<Boxed<ArgKind>>> {
     let n = Some(n.to_u64().map_or(usize::MAX, |v| v as usize));
     let ks = arg_kinds_vec(m, f, n)?;
@@ -275,6 +279,7 @@ fn visit(
 
 /// `Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe e init f`: `(fold f e init).run' {}` (the
 /// implementation of `foldRelevantConstants`).
+#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.foldUnsafe", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn fold_unsafe(m: &mut MetaM<'_>, e: Expr, init: Obj, f: Obj) -> R<Obj> {
     let f = Closure::from_obj(f);
     let mut st = State::default();
@@ -290,6 +295,10 @@ pub fn fold_unsafe(m: &mut MetaM<'_>, e: Expr, init: Obj, f: Obj) -> R<Obj> {
 /// constants of each expression, the heads' argument kinds shared; a traversal that throws gives
 /// `#[]` (interrupts and runtime exceptions still propagate); the cancel token is checked every 64
 /// expressions.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe",
+    boxed
+)]
 pub fn relevant_constants_of_each_unsafe(
     m: &mut MetaM<'_>,
     es: &LArray<Expr>,
@@ -342,6 +351,7 @@ pub fn relevant_constants_of_each_unsafe(
 
 /// `Lean.Expr.relevantConstants e`: the constants of `e`, once each, instance arguments and proofs
 /// skipped.
+#[lean_obj::lean_export("Lean.Expr.relevantConstants", boxed)]
 pub fn relevant_constants(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Name>> {
     let mut st = State::default();
     let mut out: Vec<Name> = Vec::new();
@@ -354,6 +364,7 @@ pub fn relevant_constants(m: &mut MetaM<'_>, e: Expr) -> R<LArray<Name>> {
 }
 
 /// `Lean.Expr.relevantConstantsAsSet e`: the same, as a `NameSet`.
+#[lean_obj::lean_export("Lean.Expr.relevantConstantsAsSet", boxed)]
 pub fn relevant_constants_as_set(m: &mut MetaM<'_>, e: Expr) -> R<TreeSet<Name>> {
     let mut st = State::default();
     let mut set = TreeSet::<Name>::empty();
@@ -382,6 +393,7 @@ fn local_hyps(m: &mut MetaM<'_>) -> Vec<Expr> {
 
 /// `Lean.MVarId.getConstants g`: the constants of the goal and its hypotheses' types, metavariables
 /// instantiated.
+#[lean_obj::lean_export("Lean.MVarId.getConstants", boxed)]
 pub fn mvar_id_get_constants(
     m: &mut MetaM<'_>,
     g: lean_types::lean::expr::MVarId,
@@ -405,6 +417,7 @@ pub fn mvar_id_get_constants(
 
 /// `Lean.MVarId.getRelevantConstants g`: the relevant constants of the goal and its hypotheses'
 /// types, metavariables instantiated.
+#[lean_obj::lean_export("Lean.MVarId.getRelevantConstants", boxed)]
 pub fn mvar_id_get_relevant_constants(
     m: &mut MetaM<'_>,
     g: lean_types::lean::expr::MVarId,
@@ -454,6 +467,7 @@ fn max_count(c: &Config) -> usize {
 }
 
 /// `Lean.LibrarySuggestions.ppSelector selector g c`: `selector` on the pretty-printed goal.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.ppSelector", boxed)]
 pub fn pp_selector(
     m: &mut MetaM<'_>,
     selector: Obj,
@@ -484,6 +498,7 @@ fn always_true() -> Obj {
 
 /// `Lean.LibrarySuggestions.Selector.postFilter selector g c`: `c.filter` applied after `selector`
 /// (run without it).
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.postFilter", boxed)]
 pub fn selector_post_filter(
     m: &mut MetaM<'_>,
     selector: Obj,
@@ -507,6 +522,7 @@ pub fn selector_post_filter(
 }
 
 /// `Lean.LibrarySuggestions.Selector.maxSuggestions selector g c`: at most `c.maxSuggestions`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.maxSuggestions", boxed)]
 pub fn selector_max_suggestions(
     m: &mut MetaM<'_>,
     selector: Obj,
@@ -546,6 +562,7 @@ impl lean_containers::key::KeyOps for SuggestionKey {
 
 /// `Lean.LibrarySuggestions.Selector.combine selector₁ selector₂ g c`: both selectors' suggestions,
 /// the best score kept for each name and flag, best first, at most `c.maxSuggestions`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.combine", boxed)]
 pub fn selector_combine(
     m: &mut MetaM<'_>,
     selector1: Obj,
@@ -591,6 +608,7 @@ pub fn selector_combine(
 
 /// `Lean.LibrarySuggestions.Selector.filterGrindAnnotated selector g c`: for `grind`, the
 /// suggestions from grind-annotated modules left out.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.filterGrindAnnotated", boxed)]
 pub fn selector_filter_grind_annotated(
     m: &mut MetaM<'_>,
     selector: Obj,
@@ -620,6 +638,7 @@ pub fn selector_filter_grind_annotated(
 /// `Lean.LibrarySuggestions.Selector.intersperse selector₁ selector₂ ratio g c`: the two selectors'
 /// suggestions interleaved so that the fraction drawn from `selector₁` stays closest to `ratio`
 /// (clamped to `[0, 1]`, ties to `selector₁`), then the rest of each, at most `c.maxSuggestions`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.intersperse", boxed)]
 pub fn selector_intersperse(
     m: &mut MetaM<'_>,
     selector1: Obj,
@@ -716,6 +735,7 @@ fn string_list(o: Obj) -> Vec<LString> {
 
 /// `Lean.LibrarySuggestions.isDeniedModule env moduleName`: some component of the module name is on
 /// the module deny list.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.isDeniedModule", boxed)]
 pub fn is_denied_module(
     env: lean_types::lean::environment::LeanEnvironment,
     module_name: Name,
@@ -732,6 +752,7 @@ pub fn is_denied_module(
 /// `Lean.LibrarySuggestions.isDeniedPremise env name allowPrivate`: `sorryAx`, internal details
 /// (private names allowed with `allowPrivate`), instance-reducible and deprecated declarations,
 /// names and modules on the deny lists, unknown names and types headed by a denied prefix.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.isDeniedPremise", boxed)]
 pub fn is_denied_premise(
     env: lean_types::lean::environment::LeanEnvironment,
     name: Name,
@@ -803,6 +824,7 @@ pub fn is_denied_premise(
 // ## The built-in selectors and the registered one
 
 /// `Lean.LibrarySuggestions.empty`: no suggestions.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.empty", boxed, red_arg(void), red_arg_boxed)]
 pub fn empty(
     _m: &mut MetaM<'_>,
     _g: &lean_types::lean::expr::MVarId,
@@ -814,6 +836,7 @@ pub fn empty(
 /// `Lean.LibrarySuggestions.random gen _ cfg`: `cfg.maxSuggestions` random imported constants that are
 /// not denied premises, drawn with `IO.rand` after `IO.stdGenRef` is reset to `gen`, each scored
 /// `1 / #constants`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.random", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn random(
     m: &mut MetaM<'_>,
     r_gen: lean_types::init::data::random::StdGen,
@@ -870,6 +893,7 @@ pub fn random(
 
 /// `Lean.LibrarySuggestions.currentFile _ cfg`: the current file's theorems (private ones allowed),
 /// at most `cfg.maxSuggestions`, each with score 1.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.currentFile", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn current_file(
     m: &mut MetaM<'_>,
     _g: &lean_types::lean::expr::MVarId,
@@ -901,6 +925,7 @@ pub fn current_file(
 
 /// `Lean.LibrarySuggestions.getSelectorImpl`: the registered selector's value, `none` when none is
 /// registered or it does not evaluate to a `Selector`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.getSelectorImpl", boxed)]
 pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
     let env = m.env();
     let st = simple_ext_state(
@@ -927,6 +952,7 @@ pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
 }
 
 /// `Lean.LibrarySuggestions.select g c`: the registered selector's suggestions for `g`.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.select", boxed)]
 pub fn select(
     m: &mut MetaM<'_>,
     g: lean_types::lean::expr::MVarId,
@@ -967,6 +993,7 @@ fn log_info(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> R
     decl = "Lean.LibrarySuggestions.evalSuggestions",
     lean_src = "Lean/LibrarySuggestions/Basic.lean:546"
 )]
+#[lean_obj::lean_export("Lean.LibrarySuggestions.evalSuggestions", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_suggestions(
     t: &mut lean_types::monad::TacticM<'_>,
     _stx: &lean_types::init::prelude::Syntax,
@@ -1041,6 +1068,7 @@ fn log_warning_cmd(
     decl = "Lean.LibrarySuggestions.elabSetLibrarySuggestions",
     lean_src = "Lean/LibrarySuggestions/Basic.lean:535"
 )]
+#[lean_obj::lean_export("Lean.LibrarySuggestions.elabSetLibrarySuggestions", boxed)]
 pub fn elab_set_library_suggestions(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -1178,24 +1206,34 @@ fn boxed_float(v: f64) -> lean_obj::Obj {
 
 /// `Selector.intersperse._closed_2._boxed_const_1`: `0.0` (`Float.ofScientific 0 true 1`, the
 /// initial counts), boxed: a closed constant of the module's initializer.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1")]
 pub fn intersperse_closed_2_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
 
 /// `_librarySuggestions._closed_1._boxed_const_1` (Lean.LibrarySuggestions.Default):
 /// `Float.ofScientific 15 true 1` (`1.5`), boxed.
+#[lean_obj::lean_export(
+    "Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2"
+)]
 pub fn library_suggestions_default_closed_1_boxed_const_1() -> lean_obj::Obj {
     boxed_float(1.5)
 }
 
 /// `SineQuaNon.triggersOf._closed_0._boxed_const_1`: `default : Float` (`UInt64.toFloat 0`),
 /// boxed.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1"
+)]
 pub fn sine_qua_non_triggers_of_closed_0_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
 
 /// `SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`: `Float.ofScientific 30 true 1`
 /// (`3.0`), boxed.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1"
+)]
 pub fn sine_qua_non_trigger_map_closed_1_boxed_const_1() -> lean_obj::Obj {
     boxed_float(3.0)
 }

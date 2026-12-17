@@ -1734,6 +1734,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:465",
         doc
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabVCGen", boxed)]
     pub fn elab_vcgen(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1742,6 +1743,10 @@ pub mod exports {
         super::elab_vcgen(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSymSimpParts",
+        boxed
+    )]
     pub fn elab_sym_simp_parts(
         m: &mut lean_types::monad::MetaM<'_>,
         variant_id_q: &lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -1751,6 +1756,7 @@ pub mod exports {
         super::elab_sym_simp_parts(m, variant_id_q, extra_ids_q)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkContext", boxed)]
     pub fn mk_context(
         m: &mut lean_types::monad::TermM<'_>,
         lemmas: &lean_types::init::prelude::Syntax,
@@ -1769,6 +1775,10 @@ pub mod exports {
         Ok(lean_types::Prod::new(c, s))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabFrameDB",
+        boxed
+    )]
     pub fn elab_frame_db(
         m: &mut lean_types::monad::TermM<'_>,
         prog_ty: Expr,
@@ -1789,6 +1799,10 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:427",
         doc
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
+        boxed
+    )]
     pub fn eval_sym_vcgen(
         t: &mut lean_types::monad::GrindTacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1797,6 +1811,7 @@ pub mod exports {
         super::eval_sym_vcgen(t, &stx)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.runTacticM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn run_tactic_m(
         m: &mut lean_types::monad::TermM<'_>,
         x: lean_obj::Obj,
@@ -1810,6 +1825,10 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseArgs",
+        boxed
+    )]
     pub fn parse_args(
         m: &mut lean_types::monad::TermM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1822,6 +1841,7 @@ pub mod exports {
         super::parse_args(m, &stx, &goal)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.withPatternElab", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_pattern_elab(
         m: &mut lean_types::monad::TermM<'_>,
         k: lean_obj::Obj,
@@ -1833,6 +1853,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabProgPattern",
+        boxed
+    )]
     pub fn elab_prog_pattern(
         m: &mut lean_types::monad::TermM<'_>,
         prog_ty: Expr,
@@ -1848,6 +1872,10 @@ pub mod exports {
         Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(xs), pat))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabUntilPattern",
+        boxed
+    )]
     pub fn elab_until_pattern(
         m: &mut lean_types::monad::TermM<'_>,
         prog_ty: Expr,
@@ -1859,6 +1887,10 @@ pub mod exports {
         super::elab_until_pattern(m, &prog_ty, p.raw())
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSimplifyingAssumptions",
+        boxed
+    )]
     pub fn elab_simplifying_assumptions(
         m: &mut MetaM<'_>,
         simp_clause: &lean_types::init::prelude::Syntax,
@@ -1867,6 +1899,10 @@ pub mod exports {
         super::elab_simplifying_assumptions(m, simp_clause).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.mkUntilPattern",
+        boxed
+    )]
     pub fn mk_until_pattern(
         m: &mut MetaM<'_>,
         xs: &lean_obj::LArray<Expr>,
@@ -1877,6 +1913,10 @@ pub mod exports {
         super::mk_until_pattern(m, &xs, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabVCGenDischarge",
+        boxed
+    )]
     pub fn elab_vcgen_discharge(
         t: &mut lean_types::monad::TacticM<'_>,
         w_q: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -1891,6 +1931,10 @@ pub mod exports {
             .map(|r| lean_types::Option::from_option(r.map(TSyntax::mk)))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseInvariantMap",
+        boxed
+    )]
     pub fn parse_invariant_map(
         m: &mut lean_types::monad::TermM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -1907,6 +1951,10 @@ pub mod exports {
         super::parse_invariant_map(m, stx).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabRemainingInvariants",
+        boxed
+    )]
     pub fn elab_remaining_invariants(
         s: &mut lean_types::monad::SymM<'_>,
         alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
@@ -1922,10 +1970,18 @@ pub mod exports {
     }
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.isWPMonad",
+        boxed
+    )]
     pub fn is_wp_monad(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<bool> {
         super::is_wp_monad(m, &mo)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.warnIgnoredConfig",
+        boxed
+    )]
     pub fn warn_ignored_config(
         m: &mut MetaM<'_>,
         config: &lean_types::lean_std::tactic::r#do::syntax::Config,
@@ -1933,6 +1989,7 @@ pub mod exports {
         super::warn_ignored_config(m, config)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.inferProgType?", boxed)]
     pub fn infer_prog_type_q(m: &mut MetaM<'_>, goal_type: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::infer_prog_type_q(
             m, &goal_type,

@@ -24,6 +24,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.DocString.Parser.0.Lean.Doc.Parser.initFn._@.Lean.DocString.Parser.1665750511._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.initFn._@.Lean.DocString.Parser.1665750511._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1665750511_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("withoutVersoSyntax")]),

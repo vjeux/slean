@@ -1065,10 +1065,12 @@ pub fn mk_below_matcher(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.IndPredBelow.mkBelow", boxed)]
     pub fn mk_below(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_below(m, &ind_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.IndPredBelow.mkBelowMatcher", boxed)]
     pub fn mk_below_matcher(
         m: &mut MetaM<'_>,
         ma: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp,
@@ -1096,6 +1098,10 @@ pub mod exports {
         Ok(lean_types::Option::from_option(r.map(|(e, a)| pair(e, a))))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.belowRecIndices",
+        boxed
+    )]
     pub fn below_rec_indices(
         m: &mut MetaM<'_>,
         val: ConstructorVal,
@@ -1167,24 +1173,37 @@ pub mod private_entries {
     }
 
     /// `isIH e`.
+    #[lean_obj::lean_export("_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.isIH", boxed)]
     pub fn is_ih_e(e: &Expr, c: &Context) -> lean_types::Option<Nat> {
         lean_types::Option::from_option(
             super::is_ih(e, &Ctx::from_lean(c)).map(|i| Nat::from_u64(i as u64)),
         )
     }
     /// `mkBelowAppOfIdx i`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowAppOfIdx",
+        boxed
+    )]
     pub fn mk_below_app_of_idx_e(i: &Nat, c: Context) -> Expr {
         super::mk_below_app_of_idx(usize_of(i), &Ctx::from_lean(&c))
     }
     /// `ihTypeToBelowType e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.ihTypeToBelowType"
+    )]
     pub fn ih_type_to_below_type_e(e: Expr, c: Context) -> Expr {
         super::ih_type_to_below_type(&e, &Ctx::from_lean(&c))
     }
     /// `toImplicit e`.
+    #[lean_obj::lean_export("_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.toImplicit")]
     pub fn to_implicit_e(e: Expr) -> Expr {
         super::to_implicit(&e)
     }
     /// `NewDecl.getDecl d`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.getDecl",
+        boxed
+    )]
     pub fn new_decl_get_decl_e(
         d: &lean_types::lean::meta::ind_pred_below::NewDecl,
     ) -> lean_types::lean::local_context::LocalDecl {
@@ -1195,6 +1214,10 @@ pub mod private_entries {
     }
     /// `mkBelowMatcher.addVars belowParams matchTypeAdd j vars k`: `k`, the compiled
     /// `Array Expr → MetaM Expr`, applied in the current context.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowMatcher.addVars",
+        boxed
+    )]
     pub fn add_vars_e(
         m: &mut MetaM<'_>,
         below_params: LArray<Expr>,
@@ -1270,6 +1293,10 @@ pub mod private_entries {
     /// `mkBelowMatcher.convertToBelow belowParams nrealParams belowIndName originalPattern var?` in
     /// `StateRefT (Array NewDecl) MetaM` (spec 016 FR41's `BelowDeclsM`): the declarations read
     /// from the handle's state, and written back after (also when it throws).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowMatcher.convertToBelow",
+        boxed
+    )]
     pub fn convert_to_below_e(
         m: &mut lean_types::monad::BelowDeclsM<'_>,
         below_params: LArray<Expr>,
@@ -1303,6 +1330,10 @@ pub mod private_entries {
         r.map(|(a, b)| lean_types::Prod::new(a, b))
     }
     /// `mkBelowMatcher.toBelowType belowParams belowIndName h`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowMatcher.toBelowType",
+        boxed
+    )]
     pub fn to_below_type_e(
         m: &mut MetaM<'_>,
         below_params: LArray<Expr>,
@@ -1318,6 +1349,10 @@ pub mod private_entries {
         super::to_below_type(m, &bx, &below_ind_name, &h)
     }
     /// `mkBelowMatcher.addBelowPattern belowParams nrealParams indName idx lhs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowMatcher.addBelowPattern",
+        boxed
+    )]
     pub fn add_below_pattern_e(
         m: &mut MetaM<'_>,
         below_params: LArray<Expr>,
@@ -1350,6 +1385,10 @@ pub mod private_entries {
         Ok(lean_types::Prod::new(lhs, LArray::from_vec(decls)))
     }
     /// `mkBelowInductive.go minorArgs body i vars`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowInductive.go",
+        boxed
+    )]
     pub fn mk_below_inductive_go_e(
         m: &mut MetaM<'_>,
         c: Context,
@@ -1385,11 +1424,19 @@ pub mod private_entries {
         }
     }
     /// `withBRecOnArgs k ctx`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.withBRecOnArgs",
+        boxed
+    )]
     pub fn with_b_rec_on_args_e(m: &mut MetaM<'_>, k: Obj, c: Context) -> R<()> {
         let mut k = b_rec_on_args_k(k);
         super::with_b_rec_on_args(m, &Ctx::from_lean(&c), &mut k)
     }
     /// `withBRecOnArgs.go k ctx i newMinors`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.withBRecOnArgs.go",
+        boxed
+    )]
     pub fn with_b_rec_on_args_go_e(
         m: &mut MetaM<'_>,
         k: Obj,
@@ -1408,6 +1455,10 @@ pub mod private_entries {
     }
     /// `withBRecOnArgs.go.go2 ctx newMinors belowCtorName minorArgs j vars args`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.withBRecOnArgs.go.go2",
+        boxed
+    )]
     pub fn with_b_rec_on_args_go_go2_e(
         m: &mut MetaM<'_>,
         c: Context,
@@ -1432,6 +1483,10 @@ pub mod private_entries {
         )
     }
     /// `mkBelowInductive motiveIdx minorIdx`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowInductive",
+        boxed
+    )]
     pub fn mk_below_inductive_e(
         m: &mut MetaM<'_>,
         motive_idx: &Nat,
@@ -1448,20 +1503,34 @@ pub mod private_entries {
         Ok(lean_types::Prod::new(Nat::from_u64(n as u64), t))
     }
     /// `mkBelowInductives`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBelowInductives",
+        boxed
+    )]
     pub fn mk_below_inductives_e(m: &mut MetaM<'_>, c: Context) -> R<()> {
         super::mk_below_inductives(m, &Ctx::from_lean(&c))
     }
     /// `mkBRecOn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.mkBRecOn",
+        boxed
+    )]
     pub fn mk_b_rec_on_e(m: &mut MetaM<'_>, c: Context) -> R<()> {
         super::mk_b_rec_on(m, &Ctx::from_lean(&c))
     }
     /// `collectDirectVarsInPattern p`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.collectDirectVarsInPattern"
+    )]
     pub fn collect_direct_vars_in_pattern_e(
         p: lean_types::lean::meta::r#match::basic::Pattern,
     ) -> LArray<FVarId> {
         LArray::from_vec(super::collect_direct_vars_in_pattern(&p))
     }
     /// `collectDirectVarsInPattern.go p a`: `a` with the pattern's direct variables pushed.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.collectDirectVarsInPattern.go"
+    )]
     pub fn collect_direct_vars_in_pattern_go_e(
         p: lean_types::lean::meta::r#match::basic::Pattern,
         a: LArray<FVarId>,

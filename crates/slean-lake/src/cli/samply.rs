@@ -18,8 +18,6 @@ use lean_types::init::system::io::{
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
 
-use lean_calls::init::system::io as sio;
-
 lean_obj::import! {
     /// `Lean.Name.Demangle.demangleSymbol`
     fn demangle_symbol(s: LString) -> LOption<LString> = "l_Lean_Name_Demangle_demangleSymbol";
@@ -112,6 +110,12 @@ fn nat_json(n: Nat) -> Json {
 }
 
 /// `Lake.Samply.requireCmd cmd installHint` (private): whether a command is on `PATH`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Samply.0.Lake.Samply.requireCmd",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn require_cmd(cmd: &LString, install_hint: &LString) -> Result<Obj, IoError> {
     let args = crate::util::proc::spawn_args(
         "sh",
@@ -119,7 +123,7 @@ pub fn require_cmd(cmd: &LString, install_hint: &LString) -> Result<Obj, IoError
         None,
         vec![],
     );
-    let result = sio::output(args, &LOption::none())?;
+    let result = slean_init::system::init::system::io::output(args, &LOption::none())?;
     if result.exit_code() != 0 {
         return user_error(&format!(
             "'{}' not found. {}",
@@ -131,14 +135,16 @@ pub fn require_cmd(cmd: &LString, install_hint: &LString) -> Result<Obj, IoError
 }
 
 /// `Lake.Samply.shellQuote s` (private): `s` as a POSIX single-quoted shell argument.
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.shellQuote")]
 pub fn shell_quote(s: LString) -> LString {
     LString::new(&format!("'{}'", s.as_str().replace('\'', "'\\''")))
 }
 
 /// `Lake.Samply.extractToken output port` (private): the token of the server URL samply logs
 /// (`http://127.0.0.1:{port}/{token}/...`, percent-encoded).
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.extractToken")]
 pub fn extract_token(output: LString, port: Nat) -> LOption<LString> {
-    let decoded = lean_calls::init::system::uri::unescape_uri(output);
+    let decoded = slean_init::system::init::system::uri::unescape_uri(output);
     let server_url = format!("http://127.0.0.1:{port}/");
     let Some(i) = decoded.as_str().find(&server_url) else {
         return LOption::none();
@@ -158,6 +164,7 @@ pub fn extract_token(output: LString, port: Nat) -> LOption<LString> {
 
 /// `Lake.Samply.waitForServer logFile proc port timeoutMs` (private): the server's token, once
 /// its log shows the URL.
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.waitForServer", io, boxed)]
 pub fn wait_for_server(
     cfg: &StdioConfig,
     log_file: &LString,
@@ -181,25 +188,33 @@ pub fn wait_for_server(
             .get()
             .cloned()
         {
-            let contents = sio::read_file(&log)?;
+            let contents = slean_init::system::init::system::io::read_file(&log)?;
             return user_error(&format!(
                 "samply exited with code {}:\n{}",
                 code.get(),
                 contents.as_str()
             ));
         }
-        if let Some(token) = extract_token(sio::read_file(&log)?, port.clone())
-            .get()
-            .cloned()
+        if let Some(token) = extract_token(
+            slean_init::system::init::system::io::read_file(&log)?,
+            port.clone(),
+        )
+        .get()
+        .cloned()
         {
             return Ok(token);
         }
-        drop(sio::sleep(200));
+        drop(slean_init::system::init::system::io::sleep(200));
     }
 }
 
 /// `Lake.Samply.buildSymbolicationRequest profile` (private): one stack per thread, with a
 /// parallel array mapping each requested frame to its function.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Samply.0.Lake.Samply.buildSymbolicationRequest",
+    io,
+    boxed
+)]
 pub fn build_symbolication_request(
     profile: Json,
 ) -> Result<Prod<Json, LArray<LArray<Nat>>>, IoError> {
@@ -259,6 +274,7 @@ pub fn build_symbolication_request(
 
 /// `Lake.Samply.applySymbols profile response funcMaps` (private): each thread's function names
 /// updated, leaving shared strings (e.g. marker labels) intact.
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.applySymbols", io, boxed)]
 pub fn apply_symbols(
     profile: Json,
     response: Json,
@@ -349,6 +365,12 @@ pub fn apply_symbols(
 }
 
 /// `Lake.Samply.killSafe proc` (private): the child killed and waited for, errors ignored.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Samply.0.Lake.Samply.killSafe",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn kill_safe(cfg: &StdioConfig, proc: &Child) -> Result<Obj, IoError> {
     if lean_types::externs::init::system::io::kill(cfg, proc).is_ok() {
         drop(lean_types::externs::init::system::io::child_wait(cfg, proc));
@@ -358,6 +380,7 @@ pub fn kill_safe(cfg: &StdioConfig, proc: &Child) -> Result<Obj, IoError> {
 
 /// `Lake.Samply.splitOnDash args` (private): the arguments before and after the first `--` (all
 /// of them, and none, without one).
+#[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.splitOnDash")]
 pub fn split_on_dash(args: LArray<LString>) -> Prod<LArray<LString>, LArray<LString>> {
     let v: Vec<LString> = args.iter().cloned().collect();
     match v.iter().position(|a| a.as_str() == "--") {
@@ -372,7 +395,7 @@ pub fn split_on_dash(args: LArray<LString>) -> Prod<LArray<LString>, LArray<LStr
 /// `IO.eprintln s`.
 fn eprintln(s: &str) -> Result<(), IoError> {
     let err = lean_types::externs::init::system::io::get_stderr();
-    sio::stream_put_str_ln(err, LString::new(s)).map(drop)
+    slean_init::system::init::system::io::stream_put_str_ln(err, LString::new(s)).map(drop)
 }
 
 /// `{ cmd, args, env, stdio }` spawn arguments.
@@ -396,7 +419,7 @@ fn spawn(
 /// `IO.Process.run args stdin?`.
 fn run_proc(cmd: &str, args: Vec<String>, stdin: Option<LString>) -> Result<LString, IoError> {
     let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
-    sio::run(
+    slean_init::system::init::system::io::run(
         spawn(cmd, args, LArray::new(), cfg),
         &LOption::from_option(stdin),
     )
@@ -405,6 +428,7 @@ fn run_proc(cmd: &str, args: Vec<String>, stdin: Option<LString>) -> Result<LStr
 /// `Lake.Samply.run binary passthrough outputPath? port raw serve env`: the full profiling
 /// pipeline; the path of the output file.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Samply.run", io, boxed)]
 pub fn run(
     binary: LString,
     passthrough: LArray<LString>,
@@ -441,7 +465,7 @@ pub fn run(
         env,
     );
     // A failing removal's error wins, as in `tryFinally`.
-    sio::remove_dir_all(&tmp_dir)?;
+    slean_init::system::init::system::io::remove_dir_all(&tmp_dir)?;
     r
 }
 
@@ -500,7 +524,10 @@ fn run_in(
     }
     eprintln("Starting symbolication server...")?;
     let samply_log = join("samply.log").to_string().clone();
-    sio::write_file(&FilePath::mk(samply_log.clone()), &LString::new(""))?;
+    slean_init::system::init::system::io::write_file(
+        &FilePath::mk(samply_log.clone()),
+        &LString::new(""),
+    )?;
     // `exec` ensures cleanup kills samply itself, rather than just its shell.
     let script = format!(
         "exec samply load --no-open -P {port} {} >{} 2>&1",
@@ -550,7 +577,10 @@ fn run_in(
         let response = of_except(except(slean_lean::data::data::json_parse::parse(symb_resp)))?;
         let result = apply_symbols(profile, response, func_maps)?;
         let tmp_json = join("demangled.json");
-        sio::write_file(&tmp_json, &slean_lean::data::data::json::compress(result))?;
+        slean_init::system::init::system::io::write_file(
+            &tmp_json,
+            &slean_lean::data::data::json::compress(result),
+        )?;
         run_proc(
             "gzip",
             vec![tmp_json.to_string().as_str().to_string()],

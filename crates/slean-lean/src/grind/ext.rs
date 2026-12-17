@@ -167,6 +167,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
 }
 
 /// `instantiateExtTheorem`'s C entry signature (`thm` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.instantiateExtTheorem", boxed)]
 pub fn entry_instantiate_ext_theorem(g: &mut GoalM<'_>, thm: ExtTheorem, e: Expr) -> Res<()> {
     instantiate_ext_theorem(g, &thm, e)
 }

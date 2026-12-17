@@ -153,11 +153,13 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.cbvLocalDecl", boxed)]
     pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: FVarId) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::cbv_local_decl(t, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.cbvTarget", boxed)]
     pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::cbv_target(t)
@@ -168,6 +170,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Cbv.evalCbv",
         lean_src = "Lean/Elab/Tactic/Cbv.lean:33"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.evalCbv", boxed)]
     pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_cbv(t, &stx)
@@ -178,6 +181,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Cbv.evalDecideCbv",
         lean_src = "Lean/Elab/Tactic/Cbv.lean:48"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.evalDecideCbv", boxed)]
     pub fn eval_decide_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_decide_cbv(t, &stx)

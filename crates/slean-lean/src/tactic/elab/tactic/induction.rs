@@ -1282,6 +1282,7 @@ pub fn eval_cases_core(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.mkTargetView", boxed, red_arg(x0, x5 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn mk_target_view(
         t: &mut TacticM<'_>,
         target: Syntax,
@@ -1290,6 +1291,7 @@ pub mod exports {
         super::mk_target_view(t, &target)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabElimTargets", boxed)]
     pub fn elab_elim_targets(
         t: &mut TacticM<'_>,
         targets: LArray<Syntax>,
@@ -1312,6 +1314,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore",
+        boxed
+    )]
     pub fn eval_induction_core(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1328,6 +1334,10 @@ pub mod exports {
         super::eval_induction_core(t, &stx, &elim_info, &targets, to_tag)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore",
+        boxed
+    )]
     pub fn eval_cases_core(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -1344,6 +1354,7 @@ pub mod exports {
         super::eval_cases_core(t, &stx, &elim_info, &targets, to_tag)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.ElimApp.mkElimApp", boxed)]
     pub fn mk_elim_app(
         t: &mut TermM<'_>,
         elim_info: ElimInfo,
@@ -1355,6 +1366,7 @@ pub mod exports {
         super::mk_elim_app(t, &elim_info, &targets, &tag)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.ElimApp.setMotiveArg", boxed)]
     pub fn set_motive_arg(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1368,6 +1380,9 @@ pub mod exports {
         super::set_motive_arg(m, &mvar_id, &motive_arg, &targets, &complex)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.expandInduction?"
+    )]
     pub fn expand_induction_q(stx: Syntax) -> lean_types::Option<Syntax> {
         crate::tactic::init_ports();
         match super::expand_induction_q(&stx) {
@@ -1376,12 +1391,17 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.checkInductionTargets", boxed)]
     pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &LArray<Expr>) -> MetaResult<()> {
         crate::tactic::init_ports();
         let targets: Vec<Expr> = targets.iter().cloned().collect();
         super::check_induction_targets(m, &targets)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeTargets",
+        boxed
+    )]
     pub fn generalize_targets(
         t: &mut TacticM<'_>,
         exprs: LArray<Expr>,
@@ -1391,6 +1411,10 @@ pub mod exports {
         Ok(LArray::from_vec(super::generalize_targets(t, &exprs)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getElimNameInfo",
+        boxed
+    )]
     pub fn get_elim_name_info(
         t: &mut TacticM<'_>,
         opt_elim_id: &Syntax,
@@ -1402,11 +1426,19 @@ pub mod exports {
         super::get_elim_name_info(t, opt_elim_id, &targets, induction)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.elabTermForElim",
+        boxed
+    )]
     pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: Syntax) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::elab_term_for_elim(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getInductiveValFromMajor",
+        boxed
+    )]
     pub fn get_inductive_val_from_major(
         t: &mut TacticM<'_>,
         induction: bool,
@@ -2896,6 +2928,10 @@ pub mod eval_alts_exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts",
+        boxed
+    )]
     pub fn eval_alts(
         t: &mut TacticM<'_>,
         elim_info: ElimInfo,
@@ -2929,6 +2965,10 @@ pub mod eval_alts_exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.goWithInfo",
+        boxed
+    )]
     pub fn go_with_info(
         t: &mut TacticM<'_>,
         elim_info: ElimInfo,
@@ -2960,6 +3000,10 @@ pub mod eval_alts_exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.goWithIncremental",
+        boxed
+    )]
     pub fn go_with_incremental(
         t: &mut TacticM<'_>,
         elim_info: ElimInfo,
@@ -3002,6 +3046,10 @@ pub mod eval_alts_exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.applyAltStx",
+        boxed
+    )]
     pub fn apply_alt_stx(
         t: &mut TacticM<'_>,
         elim_info: &ElimInfo,
@@ -3049,6 +3097,10 @@ pub mod eval_alts_exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.applyPreTac",
+        boxed
+    )]
     pub fn apply_pre_tac(
         t: &mut TacticM<'_>,
         opt_pre_tac: &Syntax,
@@ -3078,84 +3130,156 @@ pub mod eval_alts_exports {
 pub mod helper_exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltLhses",
+        boxed
+    )]
     pub fn get_alt_lhses(alt: &Syntax) -> Syntax {
         super::get_alt_lhses(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getFirstAltLhs",
+        boxed
+    )]
     pub fn get_first_alt_lhs(alt: &Syntax) -> Syntax {
         super::get_first_alt_lhs(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltName?",
+        boxed
+    )]
     pub fn get_alt_name_q(alt: &Syntax) -> lean_types::Option<Name> {
         lean_types::Option::from_option(super::get_alt_name_q(alt))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.isAltWildcard",
+        boxed
+    )]
     pub fn is_alt_wildcard(alt: &Syntax) -> bool {
         super::is_alt_wildcard(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltNameStx",
+        boxed
+    )]
     pub fn get_alt_name_stx(alt: &Syntax) -> Syntax {
         super::get_alt_name_stx(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.altHasExplicitModifier",
+        boxed
+    )]
     pub fn alt_has_explicit_modifier(alt: &Syntax) -> bool {
         super::alt_has_explicit_modifier(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltVars",
+        boxed
+    )]
     pub fn get_alt_vars(alt: &Syntax) -> LArray<Syntax> {
         LArray::from_vec(super::get_alt_vars(alt))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.hasAltRHS",
+        boxed
+    )]
     pub fn has_alt_rhs(alt: &Syntax) -> bool {
         super::has_alt_rhs(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltRHS",
+        boxed
+    )]
     pub fn get_alt_rhs(alt: &Syntax) -> Syntax {
         super::get_alt_rhs(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltDArrow",
+        boxed
+    )]
     pub fn get_alt_d_arrow(alt: &Syntax) -> Syntax {
         super::get_alt_d_arrow(alt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.isHoleRHS",
+        boxed
+    )]
     pub fn is_hole_rhs(rhs: Syntax) -> bool {
         super::is_hole_rhs(&rhs)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltsOfInductionAlts",
+        boxed
+    )]
     pub fn get_alts_of_induction_alts(induction_alts: &Syntax) -> LArray<Syntax> {
         LArray::from_vec(super::get_alts_of_induction_alts(induction_alts))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getOptPreTacOfOptInductionAlts",
+        boxed
+    )]
     pub fn get_opt_pre_tac_of_opt_induction_alts(opt: &Syntax) -> Syntax {
         super::get_opt_pre_tac_of_opt_induction_alts(opt)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.shouldExpandAlt",
+        boxed
+    )]
     pub fn should_expand_alt(alt: &Syntax) -> bool {
         super::should_expand_alt(alt)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.expandAlt?")]
     pub fn expand_alt_q(alt: Syntax) -> lean_types::Option<LArray<Syntax>> {
         lean_types::Option::from_option(super::expand_alt_q(&alt).map(LArray::from_vec))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.expandInductionAlts?"
+    )]
     pub fn expand_induction_alts_q(induction_alts: Syntax) -> lean_types::Option<Syntax> {
         lean_types::Option::from_option(super::expand_induction_alts_q(&induction_alts))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.inductionAltsPos"
+    )]
     pub fn induction_alts_pos(stx: Syntax) -> Nat {
         Nat::from_u64(super::induction_alts_pos(&stx) as u64)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.checkAltsOfOptInductionAlts",
+        boxed
+    )]
     pub fn check_alts_of_opt_induction_alts(t: &mut TacticM<'_>, opt: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::check_alts_of_opt_induction_alts(t, opt)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.shouldGeneralizeTarget", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn should_generalize_target(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::should_generalize_target(m, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.mkInitialTacticInfoForInduction",
+        boxed
+    )]
     pub fn mk_initial_tactic_info_for_induction(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -3164,6 +3288,10 @@ pub mod helper_exports {
         Ok(super::mk_initial_tactic_info_for_induction(t, &stx))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.checkForInductionWithNoAlts",
+        boxed
+    )]
     pub fn check_for_induction_with_no_alts(
         t: &mut TacticM<'_>,
         tactic_kind: lean_obj::LString,
@@ -3173,11 +3301,13 @@ pub mod helper_exports {
         super::check_for_induction_with_no_alts(t, tactic_kind.as_str(), opt)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getElimNameInfo.throwMissingEliminator", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_missing_eliminator(t: &mut TacticM<'_>, induction: bool) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::throw_missing_eliminator(t, induction)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getElimNameInfo.throwUnsupportedInductionType", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn throw_unsupported_induction_type(
         t: &mut TacticM<'_>,
         name: Name,
@@ -3187,6 +3317,10 @@ pub mod helper_exports {
         super::throw_unsupported_induction_type(t, &name, kind.as_str())
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars",
+        boxed
+    )]
     pub fn generalize_vars(
         t: &mut TacticM<'_>,
         mvar_id: MVarId,
@@ -3200,6 +3334,10 @@ pub mod helper_exports {
         Ok(lean_types::Prod::new(LArray::from_vec(fvars), g))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields",
+        boxed
+    )]
     pub fn get_alt_num_fields(
         t: &mut lean_types::monad::TermM<'_>,
         elim_info: &ElimInfo,
@@ -3209,6 +3347,10 @@ pub mod helper_exports {
         super::get_alt_num_fields_term(t, elim_info, &alt_name).map(|n| Nat::from_u64(n as u64))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo",
+        boxed
+    )]
     pub fn save_alt_vars_info(
         t: &mut lean_types::monad::TermM<'_>,
         alt_mvar_id: MVarId,
@@ -3220,6 +3362,7 @@ pub mod helper_exports {
         super::save_alt_vars_info(t, &alt_mvar_id, alt_stx, &fvars)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.withAltsOfOptInductionAlts", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_alts_of_opt_induction_alts(
         t: &mut TacticM<'_>,
         opt: Syntax,
@@ -3229,11 +3372,19 @@ pub mod helper_exports {
         super::with_alts_of_opt_induction_alts(t, &opt, cont)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.withAltsOfOptInductionAlts._redArg._lam_0",
+        boxed
+    )]
     pub fn with_alts_of_opt_induction_alts_split(opt: &lean_obj::Obj) -> lean_obj::Obj {
         let (a, b) = super::with_alts_of_opt_induction_alts_split(&Syntax::from_obj(opt.clone()));
         lean_types::Prod::new(a, b).into_obj()
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getNumExplicitFields",
+        boxed
+    )]
     pub fn get_num_explicit_fields(
         m: &mut MetaM<'_>,
         alt_mvar_id: MVarId,
@@ -3249,6 +3400,10 @@ pub mod helper_exports {
 pub mod entry_exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt",
+        boxed
+    )]
     pub fn eval_alt(
         t: &mut TacticM<'_>,
         mvar_id: MVarId,
@@ -3259,6 +3414,10 @@ pub mod entry_exports {
         super::eval_alt(t, &mvar_id, &alt, add_info)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.checkAltNames",
+        boxed
+    )]
     pub fn check_alt_names(
         t: &mut TacticM<'_>,
         alts: &LArray<Alt>,
@@ -3270,6 +3429,10 @@ pub mod entry_exports {
         super::check_alt_names(t, &a, &s)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getUserGeneralizingFVarIds",
+        boxed
+    )]
     pub fn get_user_generalizing_fvar_ids(
         t: &mut TacticM<'_>,
         stx: Syntax,
@@ -3278,6 +3441,10 @@ pub mod entry_exports {
         super::get_user_generalizing_fvar_ids(t, &stx).map(LArray::from_vec)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.elabFunTargetCall",
+        boxed
+    )]
     pub fn elab_fun_target_call(
         t: &mut TacticM<'_>,
         cases: bool,
@@ -3287,6 +3454,10 @@ pub mod entry_exports {
         super::elab_fun_target_call(t, cases, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.elabFunTarget",
+        boxed
+    )]
     pub fn elab_fun_target(
         t: &mut TacticM<'_>,
         cases: bool,
@@ -3309,6 +3480,10 @@ pub mod entry_exports {
         lean_src = "Lean/Elab/Tactic/Induction.lean:1005",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction",
+        boxed
+    )]
     pub fn eval_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_induction(t, &stx)
@@ -3325,6 +3500,10 @@ pub mod entry_exports {
         decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases",
         lean_src = "Lean/Elab/Tactic/Induction.lean:1133",
         ordinal = "1"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases",
+        boxed
     )]
     pub fn eval_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
@@ -3343,6 +3522,10 @@ pub mod entry_exports {
         lean_src = "Lean/Elab/Tactic/Induction.lean:1091",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction",
+        boxed
+    )]
     pub fn eval_fun_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_fun_induction(t, &stx)
@@ -3359,6 +3542,10 @@ pub mod entry_exports {
         decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunCases",
         lean_src = "Lean/Elab/Tactic/Induction.lean:1146",
         ordinal = "1"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunCases",
+        boxed
     )]
     pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();

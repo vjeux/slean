@@ -57,6 +57,7 @@ type Bounds = PersistentArray<PersistentArray<LeCnstr>>;
 type Diseqs = PersistentArray<PersistentArray<DiseqCnstr>>;
 
 /// `LeCnstr.norm c`: the polynomial sorted, then divided by the gcd of its coefficients.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.norm")]
 pub fn norm(c: LeCnstr) -> LeCnstr {
     let c = if poly_is_sorted(c.p()) {
         c
@@ -76,6 +77,7 @@ pub fn norm(c: LeCnstr) -> LeCnstr {
 
 /// `LeCnstr.applyEq a x c₁ b c₂`: `x` eliminated from `c₂` (coefficient `b`) with the equation
 /// `c₁` (coefficient `a`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.applyEq", boxed)]
 pub fn apply_eq(
     g: &mut GoalM<'_>,
     a: &Int,
@@ -101,6 +103,7 @@ pub fn apply_eq(
 }
 
 /// `LeCnstr.applySubsts c`: every eliminated variable of `c` substituted.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.applySubsts", owned_slots = [8], boxed)]
 pub fn apply_substs(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
     with_inc_rec_depth(g, |g| {
         let Some(r) = poly_find_var_to_subst(g, c.p().clone())?.get().cloned() else {
@@ -115,6 +118,7 @@ pub fn apply_substs(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
 }
 
 /// `Poly.isNegEq p₁ p₂`: `p₁ = -p₂`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isNegEq", boxed)]
 pub fn is_neg_eq(p1: &Poly, p2: &Poly) -> bool {
     let (mut p1, mut p2) = (p1, p2);
     loop {
@@ -153,6 +157,7 @@ fn modify_at<T: Value>(
 }
 
 /// `LeCnstr.erase c`: `c` removed from its variable's bounds.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.erase", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn erase(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     let PolyView::Add { k: a, v: x, .. } = c.p().view() else {
         super::util::le_throw_unexpected(g, c.clone())?;
@@ -241,6 +246,7 @@ fn refine_with_diseq(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
 }
 
 /// `LeCnstr.assert c` (`assertImpl`, exported as `lean_grind_cutsat_assert_le`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.assertImpl", symbol = "lean_grind_cutsat_assert_le", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn assert(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     if inconsistent(g)? {
         return Ok(());
@@ -332,6 +338,7 @@ fn assert_core(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
 }
 
 /// `propagateIntLe e eqTrue`: the core says `e` (an `Int` inequality) is true or false.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateIntLe", boxed)]
 pub fn propagate_int_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let Some(p) = to_poly_le_q(g, &e)? else {
         return Ok(());
@@ -350,6 +357,7 @@ fn konst(n: &Name) -> Expr {
 }
 
 /// `propagateNatLe e eqTrue`: a `Nat` inequality through `natToInt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateNatLe", boxed)]
 pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([_, _, a, b]) = app_of(&head, &args, LE.get(), 4) else {
@@ -390,6 +398,7 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
 }
 
 /// `propagateLe e eqTrue`: dispatches on the inequality's type when cutsat is on.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateLe", boxed)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     if !config(g).lia() {
         return Ok(());

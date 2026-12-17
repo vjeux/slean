@@ -21,14 +21,17 @@ fn name(dotted: &str) -> Name {
 }
 
 /// `List.allowedIndices`.
+#[lean_obj::lean_export("Lean.Linter.List.allowedIndices")]
 pub fn allowed_indices() -> List<LString> {
     strings(&["i", "j", "k", "start", "stop", "step"])
 }
 /// `List.allowedWidths`.
+#[lean_obj::lean_export("Lean.Linter.List.allowedWidths")]
 pub fn allowed_widths() -> List<LString> {
     strings(&["n", "m", "k", "l", "size"])
 }
 /// `List.allowedBitVecWidths`.
+#[lean_obj::lean_export("Lean.Linter.List.allowedBitVecWidths")]
 pub fn allowed_bit_vec_widths() -> List<LString> {
     strings(&["w"])
 }
@@ -39,6 +42,7 @@ static SHARED_NAMES: lean_obj::LeanLazy<List<LString>> =
     lean_obj::LeanLazy::new(|| strings(&["ws", "xs", "ys", "zs", "as", "bs", "cs", "ds", "acc"]));
 
 /// `List.allowedListNames`: `["l", "r", "s", "t", "tl"]` onto the shared names.
+#[lean_obj::lean_export("Lean.Linter.List.allowedListNames")]
 pub fn allowed_list_names() -> List<LString> {
     ["l", "r", "s", "t", "tl"]
         .iter()
@@ -48,19 +52,23 @@ pub fn allowed_list_names() -> List<LString> {
         })
 }
 /// `List.allowedArrayNames`.
+#[lean_obj::lean_export("Lean.Linter.List.allowedArrayNames")]
 pub fn allowed_array_names() -> List<LString> {
     SHARED_NAMES.get().clone()
 }
 /// `List.allowedVectorNames`.
+#[lean_obj::lean_export("Lean.Linter.List.allowedVectorNames")]
 pub fn allowed_vector_names() -> List<LString> {
     SHARED_NAMES.get().clone()
 }
 
 /// `InternalModule.internalNameComponents`: `#["Internal"]`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.internalNameComponents")]
 pub fn internal_name_components() -> LArray<LString> {
     LArray::from_vec(vec![LString::new("Internal")])
 }
 /// `InternalModule.internalModulePrefixes`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.internalModulePrefixes")]
 pub fn internal_module_prefixes() -> LArray<Name> {
     LArray::from_vec(
         ["Init.Omega", "Init.Grind", "Lean", "Lake", "IMLinterTest"]
@@ -70,11 +78,13 @@ pub fn internal_module_prefixes() -> LArray<Name> {
     )
 }
 /// `InternalModule.internalDeclNamespaces`: `#[`Lean, `Lake]`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.internalDeclNamespaces")]
 pub fn internal_decl_namespaces() -> LArray<Name> {
     LArray::from_vec(vec![name_dotted("Lean"), name_dotted("Lake")])
 }
 
 /// `Coe.coercionsBannedInCore`: `#[``optionCoe, ``instCoeSubarrayArray]`.
+#[lean_obj::lean_export("Lean.Linter.Coe.coercionsBannedInCore")]
 pub fn coercions_banned_in_core() -> LArray<Name> {
     LArray::from_vec(vec![
         name_dotted("optionCoe"),
@@ -103,18 +113,22 @@ fn linter(run: lean_obj::closure::Closure, decl: &str) -> lean_types::lean::elab
 }
 
 /// `Coe.coeLinter`.
+#[lean_obj::lean_export("Lean.Linter.Coe.coeLinter")]
 pub fn coe_linter() -> lean_types::lean::elab::command::Linter {
     linter(coe_linter_run(), "Lean.Linter.Coe.coeLinter")
 }
 /// `MissingDocs.missingDocs`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.missingDocs")]
 pub fn missing_docs() -> lean_types::lean::elab::command::Linter {
     linter(missing_docs_run(), "Lean.Linter.MissingDocs.missingDocs")
 }
 /// `unusedSimpArgs`.
+#[lean_obj::lean_export("Lean.Linter.unusedSimpArgs")]
 pub fn unused_simp_args() -> lean_types::lean::elab::command::Linter {
     linter(unused_simp_args_run(), "Lean.Linter.unusedSimpArgs")
 }
 /// `constructorNameAsVariable`.
+#[lean_obj::lean_export("Lean.Linter.constructorNameAsVariable")]
 pub fn constructor_name_as_variable() -> lean_types::lean::elab::command::Linter {
     linter(
         constructor_name_as_variable_run(),
@@ -122,6 +136,7 @@ pub fn constructor_name_as_variable() -> lean_types::lean::elab::command::Linter
     )
 }
 /// `suspiciousUnexpanderPatterns`.
+#[lean_obj::lean_export("Lean.Linter.suspiciousUnexpanderPatterns")]
 pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Linter {
     linter(
         suspicious_unexpander_patterns_run(),
@@ -161,6 +176,7 @@ fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Clo
 }
 
 /// `CheckUnivs.checkUnivsLinter`.
+#[lean_obj::lean_export("Lean.Linter.CheckUnivs.checkUnivsLinter")]
 pub fn check_univs_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(check_univs_lam()),
@@ -168,6 +184,7 @@ pub fn check_univs_linter() -> lean_types::lean::elab::command::Linter {
     )
 }
 /// `DefProp.defPropLinter`.
+#[lean_obj::lean_export("Lean.Linter.DefProp.defPropLinter")]
 pub fn def_prop_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(def_prop_lam()),
@@ -175,6 +192,7 @@ pub fn def_prop_linter() -> lean_types::lean::elab::command::Linter {
     )
 }
 /// `List.indexLinter`.
+#[lean_obj::lean_export("Lean.Linter.List.indexLinter")]
 pub fn index_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(index_linter_lam()),
@@ -182,6 +200,7 @@ pub fn index_linter() -> lean_types::lean::elab::command::Linter {
     )
 }
 /// `List.listVariablesLinter`.
+#[lean_obj::lean_export("Lean.Linter.List.listVariablesLinter")]
 pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(list_variables_linter_lam()),
@@ -190,6 +209,7 @@ pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
 }
 
 /// `InternalModule.internalModuleLinter`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.internalModuleLinter")]
 pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(internal_module_linter_lam()),
@@ -206,6 +226,7 @@ lean_obj::import! {
 
 /// `Extra.DupNamespaceLinter.dupNamespace`: `withSetOptionIn` of the run body over its syntax
 /// predicate (`_lam_1 _lam_0`).
+#[lean_obj::lean_export("Lean.Linter.Extra.DupNamespaceLinter.dupNamespace")]
 pub fn dup_namespace_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(dup_namespace_lam_1(lean_obj::Value::into_obj(
@@ -221,6 +242,7 @@ lean_obj::import! {
 }
 
 /// `Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter`.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter")]
 pub fn unnecessary_seq_focus_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(unnecessary_seq_focus_lam()),
@@ -240,6 +262,7 @@ lean_obj::import! {
 
 /// `globalAttributeIn` (private, src/Lean/Linter/GlobalAttributeIn.lean): `run := withSetOptionIn
 /// _lam_0`, named by its private name (`name := decl_name%`).
+#[lean_obj::lean_export("_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.globalAttributeIn")]
 pub fn global_attribute_in_linter() -> lean_types::lean::elab::command::Linter {
     use lean_types::lean::elab::command::{Linter, LinterApi};
     let mut n = Name::str(Name::anonymous(), LString::new("_private"));
@@ -257,6 +280,7 @@ pub fn global_attribute_in_linter() -> lean_types::lean::elab::command::Linter {
 }
 
 /// `Extra.UnusedDecidableInType.unusedDecidableInTypeLinter`.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter")]
 pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(unused_decidable_in_type_lam()),
@@ -280,6 +304,7 @@ lean_obj::global! {
 }
 
 /// `UnusedVariables.unusedVariables`.
+#[lean_obj::lean_export("Lean.Linter.UnusedVariables.unusedVariables")]
 pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
     linter(
         unused_variables_run(INST_INHABITED_LINTER_SETS_STATE_DEFAULT.get().clone()),
@@ -287,6 +312,7 @@ pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
     )
 }
 /// `«omit»`.
+#[lean_obj::lean_export("Lean.Linter.omit")]
 pub fn omit() -> lean_types::lean::elab::command::Linter {
     linter(
         omit_run(lean_obj::Value::into_obj(omit_pred())),
@@ -296,6 +322,7 @@ pub fn omit() -> lean_types::lean::elab::command::Linter {
 
 /// `Extra.UnreachableTactic.unreachableTacticLinter`: `withSetOptionIn` over its `run`, which
 /// closes over the parser extension's `instInhabitedState.default` (for `getState`).
+#[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter")]
 pub fn unreachable_tactic_linter() -> lean_types::lean::elab::command::Linter {
     let inst = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
         .get()

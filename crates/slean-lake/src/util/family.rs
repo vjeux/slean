@@ -24,7 +24,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { pub c_l_lake_familydef "Lake.familyDef" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.familyDef")] pub c_l_lake_familydef "Lake.familyDef" = {
         let v161_x_1 = c_l_lake_familydef_closed_24();
         let v159_x_1 = s(" := ");
         let v160_x_1 = ctor(5, [v159_x_1.clone()], 0).finish();

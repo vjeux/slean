@@ -252,6 +252,7 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `pullInstances : Pass`: `.mkPerDeclaration `pullInstances .base Decl.pullInstances` (a
 /// closed term).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.pullInstances")]
 pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     mod paps {
         lean_obj::import! {
@@ -276,12 +277,14 @@ pub mod entries {
     use super::*;
 
     /// `Decl.pullInstances`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullInstances", boxed)]
     pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_pull_instances(m, decl)
     }
 
     /// `Decl.pullLetDecls decl isCandidateFn`: the Lean predicate receives `included` as a Lean
     /// `FVarIdSet` with the same members (ordered sets: the same contents and traversals).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullLetDecls", boxed)]
     pub fn decl_pull_let_decls(
         m: &mut CompilerM<'_>,
         decl: Decl,
@@ -316,6 +319,10 @@ pub mod entries {
 
     /// `withCheckpoint.go c toPull i included` run from `keep`: the declarations from `i` on that
     /// depend on `included` (growing as they are added) wrap `c`; the others are kept in order.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.PullLetDecls.0.Lean.Compiler.LCNF.PullLetDecls.withCheckpoint.go",
+        boxed
+    )]
     pub fn with_checkpoint_go(
         c: Code,
         to_pull: &LArray<LetDecl>,
@@ -416,12 +423,14 @@ pub mod pull_m_entries {
     }
 
     /// `withFVar fvarId x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.withFVar", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_fvar(p: &mut LcnfPullM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         let s = p.ctx().included().clone().insert(fcmp, f);
         with_included(p, s, &x)
     }
 
     /// `withParams ps x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.withParams", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_params(p: &mut LcnfPullM<'_>, ps: LArray<Param>, x: Obj) -> Res<Obj> {
         let s = ps.iter().fold(p.ctx().included().clone(), |s, q| {
             s.insert(fcmp, q.fvar_id().clone())
@@ -430,11 +439,13 @@ pub mod pull_m_entries {
     }
 
     /// `withNewScope x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.withNewScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_new_scope(p: &mut LcnfPullM<'_>, x: Obj) -> Res<Obj> {
         with_included(p, TreeSet::empty(), &x)
     }
 
     /// `withCheckpoint x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.withCheckpoint", boxed)]
     pub fn with_checkpoint(p: &mut LcnfPullM<'_>, x: Obj) -> Res<Code> {
         let saved = p.with_state(|s| s.to_pull().len());
         let c = Code::from_obj(with_new_scope(p, x)?);
@@ -459,27 +470,32 @@ pub mod pull_m_entries {
     }
 
     /// `attachToPull c`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.attachToPull", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn attach_to_pull(p: &mut LcnfPullM<'_>, c: Code) -> Res<Code> {
         let to_pull: Vec<LetDecl> = p.with_state(|s| s.to_pull().iter().cloned().collect());
         Ok(to_pull.into_iter().rev().fold(c, |k, d| Code::r#let(d, k)))
     }
 
     /// `shouldPull decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.shouldPull", boxed)]
     pub fn should_pull(p: &mut LcnfPullM<'_>, decl: LetDecl) -> Res<bool> {
         with_pull(p, |q, m| q.should_pull(m, &decl))
     }
 
     /// `pullAlt alt`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.pullAlt", boxed)]
     pub fn pull_alt(p: &mut LcnfPullM<'_>, alt: Alt) -> Res<Alt> {
         with_pull(p, |q, m| q.pull_alt(m, &alt))
     }
 
     /// `pullDecls code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.pullDecls", boxed)]
     pub fn pull_decls(p: &mut LcnfPullM<'_>, code: Code) -> Res<Code> {
         with_pull(p, |q, m| q.pull_decls(m, &code))
     }
 
     /// `PullM.run x isCandidateFn`: `x { isCandidateFn } |>.run' {}`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PullLetDecls.PullM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn pull_m_run(m: &mut CompilerM<'_>, x: Obj, is_candidate_fn: Obj) -> Res<Obj> {
         use lean_obj::monad::MonadHandle as _;
         let ctx = Context::mk(is_candidate_fn, TreeSet::empty());

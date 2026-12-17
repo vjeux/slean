@@ -17,6 +17,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 }
 
 /// `Lake.InputVer.parse ver`: `git#<rev>`, or a version range.
+#[lean_obj::lean_export("Lake.InputVer.parse")]
 pub fn input_ver_parse(ver: LString) -> Except<LString, Obj> {
     if let Some(rev) = ver.as_str().strip_prefix("git#") {
         return Except::ok(Obj::new_ctor(1, [LString::new(rev).into_obj()], 0).finish());
@@ -28,6 +29,7 @@ pub fn input_ver_parse(ver: LString) -> Except<LString, Obj> {
 }
 
 /// `Lake.InputVer.toString?`: nothing, `git#rev`, or the range's string.
+#[lean_obj::lean_export("Lake.InputVer.toString?")]
 pub fn input_ver_to_string_q(v: Obj) -> LOption<LString> {
     match v.ctor().map(|c| c.tag()) {
         Some(1) => LOption::some(LString::new(&format!(
@@ -45,21 +47,25 @@ fn unescaped_name(dep: &Obj) -> LString {
 }
 
 /// `Lake.Dependency.dirName`: the name, unescaped.
+#[lean_obj::lean_export("Lake.Dependency.dirName")]
 pub fn dir_name(dep: Obj) -> LString {
     unescaped_name(&dep)
 }
 
 /// `Lake.Dependency.prettyName`: the name, unescaped.
+#[lean_obj::lean_export("Lake.Dependency.prettyName")]
 pub fn pretty_name(dep: Obj) -> LString {
     unescaped_name(&dep)
 }
 
 /// `Lake.Dependency.reservoirName`: the name, unescaped.
+#[lean_obj::lean_export("Lake.Dependency.reservoirName")]
 pub fn reservoir_name(dep: Obj) -> LString {
     unescaped_name(&dep)
 }
 
 /// `Lake.Dependency.fullName`: `scope/prettyName`.
+#[lean_obj::lean_export("Lake.Dependency.fullName")]
 pub fn full_name(dep: Obj) -> LString {
     LString::new(&format!(
         "{}/{}",
@@ -70,6 +76,7 @@ pub fn full_name(dep: Obj) -> LString {
 
 /// `Lake.Dependency.resolverDescr dep`: `scope/name@version`, without the parts it lacks; how the
 /// resolver names the dependency.
+#[lean_obj::lean_export("Lake.Dependency.resolverDescr")]
 pub fn resolver_descr(dep: Obj) -> LString {
     let name = unescaped_name(&dep);
     let name = match input_ver_to_string_q(field(&dep, 2).clone()).get() {
@@ -133,6 +140,8 @@ pub fn inst_inhabited_dependency() -> Obj {
 }
 
 /// `Lake.instTypeNameDependency` (`deriving TypeName`, and its hygienic `instImpl`).
+#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.Dependency.35947708._hygCtx._hyg.24")]
+#[lean_obj::lean_export("Lake.instTypeNameDependency")]
 pub fn inst_type_name_dependency() -> Obj {
     use lean_types::init::prelude::NameApi;
     Name::str(

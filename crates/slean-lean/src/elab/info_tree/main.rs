@@ -369,6 +369,7 @@ pub fn realize_global_name_with_infos(
 // ----- The compiled entries (ports.txt) -----
 
 /// `realizeGlobalConstNoOverloadWithInfo`'s entry.
+#[lean_obj::lean_export("Lean.Elab.realizeGlobalConstNoOverloadWithInfo", boxed)]
 pub fn realize_global_const_no_overload_with_info_entry(
     m: &mut CoreM<'_>,
     id: Syntax,
@@ -378,6 +379,7 @@ pub fn realize_global_const_no_overload_with_info_entry(
 }
 
 /// `realizeGlobalConstWithInfos`'s entry.
+#[lean_obj::lean_export("Lean.Elab.realizeGlobalConstWithInfos", boxed)]
 pub fn realize_global_const_with_infos_entry(
     m: &mut CoreM<'_>,
     id: Syntax,
@@ -387,6 +389,7 @@ pub fn realize_global_const_with_infos_entry(
 }
 
 /// `realizeGlobalNameWithInfos`'s entry.
+#[lean_obj::lean_export("Lean.Elab.realizeGlobalNameWithInfos", boxed)]
 pub fn realize_global_name_with_infos_entry(
     m: &mut CoreM<'_>,
     r#ref: Syntax,
@@ -484,6 +487,10 @@ fn fnat(n: &Nat) -> Format {
 
 /// `formatStxRange.fmtPos ctx pos info` (private in Lean): the position `⟨line, column⟩`, marked
 /// `†` for synthetic syntax (`†!` when canonical).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange.fmtPos",
+    boxed
+)]
 pub fn format_stx_range_fmt_pos(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     pos: &lean_types::init::prelude::PosRaw,
@@ -513,6 +520,7 @@ pub fn format_stx_range_fmt_pos(
 }
 
 /// `formatStxRange ctx stx` (private in Lean): `start-end` of `stx` (positions `fmtPos`).
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange", boxed)]
 pub fn format_stx_range(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     stx: &Syntax,
@@ -540,6 +548,7 @@ pub fn format_stx_range(
 
 /// `formatElabInfo ctx info` (private in Lean): the syntax range, and ` @ elaborator` when there
 /// is one.
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatElabInfo")]
 pub fn format_elab_info(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: ElabInfo,
@@ -555,6 +564,7 @@ pub fn format_elab_info(
 }
 
 /// `PartialTermInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.PartialTermInfo.format")]
 pub fn partial_term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::PartialTermInfo,
@@ -567,6 +577,7 @@ pub fn partial_term_info_format(
 }
 
 /// `ChoiceInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.ChoiceInfo.format")]
 pub fn choice_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceInfo,
@@ -578,6 +589,7 @@ pub fn choice_info_format(
 }
 
 /// `FieldRedeclInfo.format ctx info` (a one-field structure: its syntax).
+#[lean_obj::lean_export("Lean.Elab.FieldRedeclInfo.format", boxed)]
 pub fn field_redecl_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: &lean_types::lean::elab::info_tree::types::FieldRedeclInfo,
@@ -587,6 +599,7 @@ pub fn field_redecl_info_format(
 }
 
 /// `DocInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.DocInfo.format")]
 pub fn doc_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DocInfo,
@@ -602,6 +615,7 @@ pub fn doc_info_format(
 
 /// `ChoiceResolutionInfo.format ctx info`.
 
+#[lean_obj::lean_export("Lean.Elab.ChoiceResolutionInfo.format")]
 pub fn choice_resolution_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
@@ -625,6 +639,7 @@ pub fn choice_resolution_info_format(
 }
 
 /// `FVarAliasInfo.format info`.
+#[lean_obj::lean_export("Lean.Elab.FVarAliasInfo.format")]
 pub fn fvar_alias_info_format(
     info: lean_types::lean::elab::info_tree::types::FVarAliasInfo,
 ) -> Format {
@@ -640,6 +655,7 @@ pub fn fvar_alias_info_format(
 }
 
 /// `CustomInfo.format info`: `[CustomInfo(typeName)]`.
+#[lean_obj::lean_export("Lean.Elab.CustomInfo.format")]
 pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::CustomInfo) -> Format {
     use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
     let ty = slean_init::system::init::dynamic::dynamic_type_name_impl(info.value());
@@ -649,6 +665,7 @@ pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::Custom
 type IoResult<T> = core::result::Result<T, lean_types::init::system::io_error::Error>;
 
 /// `CommandInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.CommandInfo.format", io, boxed)]
 pub fn command_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::CommandInfo,
@@ -660,6 +677,7 @@ pub fn command_info_format(
 }
 
 /// `OptionInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.OptionInfo.format", io, boxed)]
 pub fn option_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::OptionInfo,
@@ -673,6 +691,7 @@ pub fn option_info_format(
 }
 
 /// `ErrorNameInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.ErrorNameInfo.format", io, boxed)]
 pub fn error_name_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ErrorNameInfo,
@@ -686,6 +705,7 @@ pub fn error_name_info_format(
 }
 
 /// `PartialContextInfo.format ctx`: `command`, `parent[name]` or `autoImplicits[#[…]]`.
+#[lean_obj::lean_export("Lean.Elab.PartialContextInfo.format")]
 pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
     use lean_types::lean::elab::info_tree::types::PartialContextInfoView;
     match ctx.view() {
@@ -710,6 +730,7 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
 }
 
 /// `Info.format ctx info`: the formatter of each kind of info node.
+#[lean_obj::lean_export("Lean.Elab.Info.format", io, boxed)]
 pub fn info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: Info,
@@ -744,6 +765,7 @@ pub fn info_format(
 
 /// `InfoTree.format tree ctx?`: the tree as nested bullets (`• info`, each child on its own
 /// line), contexts merged on the way down.
+#[lean_obj::lean_export("Lean.Elab.InfoTree.format", io, boxed)]
 pub fn info_tree_format(
     tree: InfoTree,
     ctx_q: LOption<lean_types::lean::elab::info_tree::types::ContextInfo>,
@@ -791,6 +813,7 @@ pub fn info_tree_format(
 }
 
 /// `ContextInfo.toPPContext info lctx`.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.toPPContext", boxed)]
 pub fn context_info_to_pp_context(
     info: &lean_types::lean::elab::info_tree::types::ContextInfo,
     lctx: LocalContext,
@@ -811,6 +834,7 @@ pub fn context_info_to_pp_context(
 }
 
 /// `ContextInfo.ppSyntax info lctx stx`: `stx` printed as a term.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.ppSyntax", io, boxed)]
 pub fn context_info_pp_syntax(
     info: &lean_types::lean::elab::info_tree::types::ContextInfo,
     lctx: LocalContext,
@@ -823,6 +847,7 @@ pub fn context_info_pp_syntax(
 }
 
 /// `MacroExpansionInfo.format ctx info`: the macro call and its expansion.
+#[lean_obj::lean_export("Lean.Elab.MacroExpansionInfo.format", io, boxed)]
 pub fn macro_expansion_info_format(
     ctx: &lean_types::lean::elab::info_tree::types::ContextInfo,
     info: MacroExpansionInfo,
@@ -837,6 +862,7 @@ pub fn macro_expansion_info_format(
 }
 
 /// `ContextInfo.ppGoals ctx goals`: the goals one per line (`no goals` when there are none).
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.ppGoals", io, boxed)]
 pub fn context_info_pp_goals(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     goals: List<MVarId>,
@@ -875,6 +901,7 @@ pub fn context_info_pp_goals(
 }
 
 /// `TacticInfo.format ctx info`: the tactic's syntax and its goals before and after.
+#[lean_obj::lean_export("Lean.Elab.TacticInfo.format", io, boxed)]
 pub fn tactic_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::TacticInfo,
@@ -914,6 +941,7 @@ pub fn tactic_info_format(
 }
 
 /// `TermInfo.runMetaM info ctx x`: `x` under the term's local context.
+#[lean_obj::lean_export("Lean.Elab.TermInfo.runMetaM", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn term_info_run_meta_m(
     info: TermInfo,
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
@@ -925,6 +953,7 @@ pub fn term_info_run_meta_m(
 
 /// `TermInfo.format ctx info`: `[Term] e : type @ range` (the type `<failed-to-infer-type>` when
 /// inference fails).
+#[lean_obj::lean_export("Lean.Elab.TermInfo.format", io, boxed)]
 pub fn term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: TermInfo,
@@ -978,6 +1007,7 @@ pub fn term_info_format(
 }
 
 /// `FieldInfo.format ctx info`: `[Field] name : type := value @ range`.
+#[lean_obj::lean_export("Lean.Elab.FieldInfo.format", io, boxed)]
 pub fn field_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::FieldInfo,
@@ -1020,6 +1050,7 @@ pub fn field_info_format(
 }
 
 /// `CompletionInfo.format ctx info`.
+#[lean_obj::lean_export("Lean.Elab.CompletionInfo.format", io, boxed)]
 pub fn completion_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: CompletionInfo,
@@ -1108,6 +1139,7 @@ pub fn completion_info_format(
 }
 
 /// `DocElabInfo.format ctx info`: `[DocElab] name (kind) @ range`.
+#[lean_obj::lean_export("Lean.Elab.DocElabInfo.format")]
 pub fn doc_elab_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DocElabInfo,
@@ -1133,6 +1165,7 @@ pub fn doc_elab_info_format(
 }
 
 /// `DelabTermInfo.docString? ppCtx info`: the hover docstring, `[Error: …]` when computing it fails.
+#[lean_obj::lean_export("Lean.Elab.DelabTermInfo.docString?", io, boxed)]
 pub fn delab_term_info_doc_string_q(
     pp_ctx: lean_types::lean::data::pp_context::PPContext,
     info: lean_types::lean::elab::info_tree::types::DelabTermInfo,
@@ -1160,6 +1193,7 @@ pub fn delab_term_info_doc_string_q(
 }
 
 /// `DelabTermInfo.format ctx info`: the term info with its location, docstring and explicitness.
+#[lean_obj::lean_export("Lean.Elab.DelabTermInfo.format", io, boxed)]
 pub fn delab_term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DelabTermInfo,
@@ -1229,6 +1263,7 @@ mod custom_info_paps {
 }
 
 /// `instToFormatCustomInfo : ToFormat CustomInfo` (`CustomInfo.format`).
+#[lean_obj::lean_export("Lean.Elab.instToFormatCustomInfo")]
 pub fn inst_to_format_custom_info() -> lean_obj::Obj {
     use lean_obj::Value as _;
     custom_info_paps::format().into_obj()
@@ -1236,6 +1271,7 @@ pub fn inst_to_format_custom_info() -> lean_obj::Obj {
 
 /// `UserWidgetInfo.format info`: the widget's id and its props (run on an empty RPC object
 /// store), rendered as JSON at width 80.
+#[lean_obj::lean_export("Lean.Elab.UserWidgetInfo.format")]
 pub fn user_widget_info_format(
     info: lean_types::lean::elab::info_tree::types::UserWidgetInfo,
 ) -> Format {
@@ -1298,6 +1334,7 @@ pub(crate) fn meta_state_with_mctx(
 }
 
 /// `ContextInfo.runMetaM`'s `CoreM` action (its `_lam_0`): `x.run ctx s`, with the final state.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.runMetaM._redArg._lam_0", via = "Lean.Core.CoreM", owned_slots = [0, 1], boxed)]
 pub fn context_info_run_meta_m_lam_0(
     m: &mut CoreM<'_>,
     state: lean_obj::Obj,
@@ -1323,6 +1360,7 @@ mod run_meta_m_paps {
 
 /// `ContextInfo.runMetaM info lctx x` without its erased type (its `_redArg`):
 /// [`context_info_run_meta_m`] on raw objects.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.runMetaM._redArg", world, boxed)]
 pub fn context_info_run_meta_m_red_arg(
     info: lean_obj::Obj,
     lctx: lean_obj::Obj,
@@ -1338,6 +1376,7 @@ pub fn context_info_run_meta_m_red_arg(
 
 /// `ContextInfo.runMetaM info lctx x`: `x` run on `lctx` and the info's metavariable context, as
 /// `IO` (through `runCoreM`).
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.runMetaM", erased = [0], io, boxed)]
 pub fn context_info_run_meta_m(
     info: lean_types::lean::elab::info_tree::types::ContextInfo,
     lctx: lean_types::lean::local_context::LocalContext,
@@ -1369,6 +1408,7 @@ mod reset_info_trees_paps {
 }
 
 /// `getResetInfoTrees`'s state update (its `_lam_0`): `{ s with trees := {} }`.
+#[lean_obj::lean_export("Lean.Elab.getResetInfoTrees._redArg._lam_0")]
 pub fn get_reset_info_trees_reset(s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
@@ -1378,6 +1418,7 @@ pub fn get_reset_info_trees_reset(s: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `getResetInfoTrees`'s last step (its `_lam_1`): `pure trees`.
+#[lean_obj::lean_export("Lean.Elab.getResetInfoTrees._redArg._lam_1")]
 pub fn get_reset_info_trees_ret(
     to_pure: lean_obj::Obj,
     trees: lean_obj::Obj,
@@ -1389,6 +1430,7 @@ pub fn get_reset_info_trees_ret(
 
 /// `getResetInfoTrees`'s continuation after `getInfoState` (its `_lam_2`): the trees kept, the
 /// state's trees reset, then the kept trees returned.
+#[lean_obj::lean_export("Lean.Elab.getResetInfoTrees._redArg._lam_2")]
 pub fn get_reset_info_trees_cont(
     to_pure: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -1411,6 +1453,7 @@ pub fn get_reset_info_trees_cont(
 
 /// `getResetInfoTrees` without its erased monad (its `_redArg`): the action that takes the info
 /// trees and leaves none, built from the `Monad` and `MonadInfoTree` instances.
+#[lean_obj::lean_export("Lean.Elab.getResetInfoTrees._redArg")]
 pub fn get_reset_info_trees_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -1454,6 +1497,7 @@ mod with_info_tree_context_paps {
 }
 
 /// `withInfoTreeContext`'s final trees (its `_lam_1`): `{ s with trees := treesSaved.push tree }`.
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg._lam_1")]
 pub fn with_info_tree_context_push_tree(
     trees_saved: lean_obj::Obj,
     tree: lean_obj::Obj,
@@ -1467,6 +1511,7 @@ pub fn with_info_tree_context_push_tree(
 }
 
 /// `withInfoTreeContext`'s `modifyInfoTrees fun _ => treesSaved.push tree` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg._lam_0")]
 pub fn with_info_tree_context_set_trees(
     trees_saved: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -1478,6 +1523,7 @@ pub fn with_info_tree_context_set_trees(
 }
 
 /// `withInfoTreeContext`'s `mkInfoTree st.trees >>= k` (its `_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg._lam_2")]
 pub fn with_info_tree_context_mk_tree(
     mk_info_tree: lean_obj::Obj,
     to_bind: lean_obj::Obj,
@@ -1497,6 +1543,7 @@ pub fn with_info_tree_context_mk_tree(
 }
 
 /// `withInfoTreeContext`'s finalizer (its `_lam_3`): `getInfoState >>= k`, the result ignored.
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg._lam_3", boxed)]
 pub fn with_info_tree_context_finalizer(
     to_bind: lean_obj::Obj,
     get_info_state: lean_obj::Obj,
@@ -1515,6 +1562,7 @@ pub fn with_info_tree_context_finalizer(
 /// `withInfoTreeContext`'s enabled branch after `getResetInfoTrees` (its `_lam_4`):
 /// `Prod.fst <$> tryFinally' x (fun _ => …)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg._lam_4")]
 pub fn with_info_tree_context_run(
     to_functor: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -1548,6 +1596,7 @@ pub fn with_info_tree_context_run(
 
 /// `withInfoTreeContext x mkInfoTree` without its erased types (its `_redArg`): `x` with the info
 /// trees it adds gathered under `mkInfoTree`, when info trees are enabled.
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext._redArg")]
 pub fn with_info_tree_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -1617,6 +1666,7 @@ pub(crate) mod run_core_m_imports {
 
 /// `ContextInfo.runCoreM info x` without its erased type (its `_redArg`): [`context_info_run_core_m`]
 /// on raw objects.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.runCoreM._redArg", world, boxed)]
 pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
     let r = context_info_run_core_m(
         lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(info),
@@ -1629,6 +1679,7 @@ pub fn context_info_run_core_m_red_arg(info: lean_obj::Obj, x: lean_obj::Obj) ->
 /// options (`withOptions`, which a fresh context never records), from a default core context
 /// (file `<InfoTree>`, the info's namespace and open declarations) and a default state on the
 /// info's environment (not exporting) and name generator; the result.
+#[lean_obj::lean_export("Lean.Elab.ContextInfo.runCoreM", erased = [0], io, boxed)]
 pub fn context_info_run_core_m(
     info: lean_types::lean::elab::info_tree::types::ContextInfo,
     x: lean_obj::Obj,
@@ -1726,6 +1777,7 @@ pub fn context_info_run_core_m(
 }
 
 /// `getResetInfoTrees` (its erased monad dropped): [`get_reset_info_trees_red_arg`].
+#[lean_obj::lean_export("Lean.Elab.getResetInfoTrees", erased = [0])]
 pub fn get_reset_info_trees_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -1734,6 +1786,7 @@ pub fn get_reset_info_trees_entry(
 }
 
 /// `withInfoTreeContext x mkInfoTree` (its erased types dropped): [`with_info_tree_context_red_arg`].
+#[lean_obj::lean_export("Lean.Elab.withInfoTreeContext", erased = [0, 3])]
 pub fn with_info_tree_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -1795,6 +1848,7 @@ fn bind(to_bind: &lean_obj::Obj, x: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj
 }
 
 /// `pushInfoTree`'s update (its `_lam_0`): `{ s with trees := s.trees.push t }`.
+#[lean_obj::lean_export("Lean.Elab.pushInfoTree._redArg._lam_0")]
 pub fn push_info_tree_push(t: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
@@ -1805,6 +1859,7 @@ pub fn push_info_tree_push(t: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj 
 
 /// `pushInfoTree`'s continuation after `getInfoState` (its `_lam_1`): the update when info trees
 /// are enabled, `pure ()` otherwise.
+#[lean_obj::lean_export("Lean.Elab.pushInfoTree._redArg._lam_1", boxed)]
 pub fn push_info_tree_if_enabled(
     to_pure: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -1819,6 +1874,7 @@ pub fn push_info_tree_if_enabled(
 }
 
 /// `pushInfoTree t` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.pushInfoTree._redArg")]
 pub fn push_info_tree_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -1835,6 +1891,7 @@ pub fn push_info_tree_red_arg(
 }
 
 /// `pushInfoTree t` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.pushInfoTree", erased = [0])]
 pub fn push_info_tree_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -1849,6 +1906,7 @@ pub fn push_info_tree_entry(
 
 /// `pushInfoLeaf`'s continuation after `getInfoState` (its `_lam_0`): `pushInfoTree (.node t {})`
 /// when info trees are enabled, `pure ()` otherwise.
+#[lean_obj::lean_export("Lean.Elab.pushInfoLeaf._redArg._lam_0", boxed)]
 pub fn push_info_leaf_if_enabled(
     to_pure: lean_obj::Obj,
     t: lean_obj::Obj,
@@ -1871,6 +1929,7 @@ pub fn push_info_leaf_if_enabled(
 }
 
 /// `pushInfoLeaf t` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.pushInfoLeaf._redArg")]
 pub fn push_info_leaf_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -1882,6 +1941,7 @@ pub fn push_info_leaf_red_arg(
 }
 
 /// `pushInfoLeaf t` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.pushInfoLeaf", erased = [0])]
 pub fn push_info_leaf_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -1895,6 +1955,7 @@ pub fn push_info_leaf_entry(
 }
 
 /// `addCompletionInfo info` without its erased monad (its `_redArg`): `pushInfoLeaf (.ofCompletionInfo info)`.
+#[lean_obj::lean_export("Lean.Elab.addCompletionInfo._redArg")]
 pub fn add_completion_info_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -1906,6 +1967,7 @@ pub fn add_completion_info_red_arg(
 }
 
 /// `addCompletionInfo info` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.addCompletionInfo", erased = [0])]
 pub fn add_completion_info_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -1929,12 +1991,14 @@ mod enable_info_tree_paps {
 }
 
 /// `enableInfoTree`'s update (its `_lam_0`): `{ s with enabled := flag }`.
+#[lean_obj::lean_export("Lean.Elab.enableInfoTree._redArg._lam_0", boxed)]
 pub fn enable_info_tree_set(flag: u8, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     InfoState::from_obj(s).with_enabled(flag != 0).into_obj()
 }
 
 /// `enableInfoTree flag` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.enableInfoTree._redArg", boxed)]
 pub fn enable_info_tree_red_arg(inst_info_tree: lean_obj::Obj, flag: u8) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{MonadInfoTree, MonadInfoTreeApi as _};
     let modify = MonadInfoTree::<lean_obj::Obj>::cast_ref(&inst_info_tree)
@@ -1945,6 +2009,7 @@ pub fn enable_info_tree_red_arg(inst_info_tree: lean_obj::Obj, flag: u8) -> lean
 }
 
 /// `enableInfoTree flag` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.enableInfoTree", erased = [0], boxed)]
 pub fn enable_info_tree_entry(
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
     flag: bool,
@@ -1953,6 +2018,7 @@ pub fn enable_info_tree_entry(
 }
 
 /// `withEnableInfoTree`'s `Prod.fst` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree._redArg._lam_0", boxed)]
 pub fn with_enable_info_tree_fst(x: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::ProdApi as _;
     lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(x)
@@ -1961,11 +2027,13 @@ pub fn with_enable_info_tree_fst(x: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `withEnableInfoTree`'s `fun _ => x` (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree._redArg._lam_1", boxed)]
 pub fn with_enable_info_tree_const_action(x: &lean_obj::Obj, _r: lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
 
 /// `withEnableInfoTree`'s finalizer `fun _ => enableInfoTree saved` (its `_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree._redArg._lam_2", boxed)]
 pub fn with_enable_info_tree_restore(y: &lean_obj::Obj, _x: &lean_obj::Obj) -> lean_obj::Obj {
     y.clone()
 }
@@ -1973,6 +2041,7 @@ pub fn with_enable_info_tree_restore(y: &lean_obj::Obj, _x: &lean_obj::Obj) -> l
 /// `withEnableInfoTree`'s continuation after `getInfoState` (its `_lam_3`): `Prod.fst <$>
 /// tryFinally' (enableInfoTree flag *> x) (fun _ => enableInfoTree saved)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree._redArg._lam_3", boxed)]
 pub fn with_enable_info_tree_run(
     to_functor: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2011,6 +2080,7 @@ pub fn with_enable_info_tree_run(
 
 /// `withEnableInfoTree flag x` without its erased types (its `_redArg`): `x` with info trees
 /// enabled or disabled, the previous setting restored after.
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree._redArg", boxed)]
 pub fn with_enable_info_tree_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2035,6 +2105,7 @@ pub fn with_enable_info_tree_red_arg(
 }
 
 /// `withEnableInfoTree flag x` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.withEnableInfoTree", erased = [0, 1], boxed)]
 pub fn with_enable_info_tree_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2059,6 +2130,7 @@ mod add_const_info_paps {
 
 /// `addConstInfo`'s continuation after `mkConstWithLevelParams n` (its `_lam_0`): the constant's
 /// term info leaf (`elaborator := .anonymous`, the empty local context).
+#[lean_obj::lean_export("Lean.Elab.addConstInfo._redArg._lam_0")]
 pub fn add_const_info_push(
     stx: lean_obj::Obj,
     expected_type_q: lean_obj::Obj,
@@ -2092,6 +2164,7 @@ pub fn add_const_info_push(
 
 /// `addConstInfo stx n expectedType?` without its erased monad (its `_redArg`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.addConstInfo._redArg")]
 pub fn add_const_info_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2114,6 +2187,7 @@ pub fn add_const_info_red_arg(
 
 /// `addConstInfo stx n expectedType?` (its erased monad dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.addConstInfo", erased = [0])]
 pub fn add_const_info_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2155,6 +2229,7 @@ fn monad_ops(inst_monad: &lean_obj::Obj) -> (lean_obj::Obj, lean_obj::Obj) {
 }
 
 /// `withSaveInfoContext`'s `return some (.commandCtx ctx)` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withSaveInfoContext._redArg._lam_0")]
 pub fn with_save_info_context_command_ctx(
     to_pure: lean_obj::Obj,
     ctx: lean_obj::Obj,
@@ -2173,6 +2248,7 @@ pub fn with_save_info_context_command_ctx(
 /// `withSaveInfoContext x` without its erased types (its `_redArg`): `x` under the command
 /// context `CommandContextInfo.save` takes.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withSaveInfoContext._redArg")]
 pub fn with_save_info_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2210,6 +2286,7 @@ pub fn with_save_info_context_red_arg(
 }
 
 /// `withSaveAutoImplicitInfoContext`'s `return some (.autoImplicitCtx autoImplicits)` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withSaveAutoImplicitInfoContext._redArg._lam_0")]
 pub fn with_save_auto_implicit_info_context_ctx(
     to_pure: lean_obj::Obj,
     auto_implicits: lean_obj::Obj,
@@ -2227,6 +2304,7 @@ pub fn with_save_auto_implicit_info_context_ctx(
 
 /// `withSaveAutoImplicitInfoContext x` without its erased types (its `_redArg`): `x` under the
 /// auto-bound implicits' partial context.
+#[lean_obj::lean_export("Lean.Elab.withSaveAutoImplicitInfoContext._redArg")]
 pub fn with_save_auto_implicit_info_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2250,6 +2328,7 @@ pub fn with_save_auto_implicit_info_context_red_arg(
 }
 
 /// `withMacroExpansionInfo`'s `return .ofMacroExpansionInfo { lctx, stx, output }` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withMacroExpansionInfo._redArg._lam_0")]
 pub fn with_macro_expansion_info_info(
     stx: lean_obj::Obj,
     output: lean_obj::Obj,
@@ -2271,6 +2350,7 @@ pub fn with_macro_expansion_info_info(
 /// `withMacroExpansionInfo stx output x` without its erased types (its `_redArg`): `x` as the child
 /// of a macro expansion info node.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withMacroExpansionInfo._redArg")]
 pub fn with_macro_expansion_info_red_arg(
     inst_finally: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -2298,6 +2378,7 @@ pub fn with_macro_expansion_info_red_arg(
 
 /// `withSaveInfoContext x` (its erased types dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withSaveInfoContext", erased = [0, 3])]
 pub fn with_save_info_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2325,6 +2406,7 @@ pub fn with_save_info_context_entry(
 }
 
 /// `withSaveAutoImplicitInfoContext x` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.withSaveAutoImplicitInfoContext", erased = [0, 3])]
 pub fn with_save_auto_implicit_info_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2345,6 +2427,7 @@ pub fn with_save_auto_implicit_info_context_entry(
 
 /// `withMacroExpansionInfo stx output x` (its erased types dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withMacroExpansionInfo", erased = [0, 1])]
 pub fn with_macro_expansion_info_entry(
     inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -2373,6 +2456,7 @@ mod parent_decl_paps {
 
 /// `withSaveParentDeclInfoContext`'s `return some (.parentDeclCtx declName)` (`none` without a
 /// parent declaration; its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withSaveParentDeclInfoContext._redArg._lam_0")]
 pub fn with_save_parent_decl_info_context_ctx(
     to_pure: lean_obj::Obj,
     decl_name_q: lean_obj::Obj,
@@ -2394,6 +2478,7 @@ pub fn with_save_parent_decl_info_context_ctx(
 
 /// `withSaveParentDeclInfoContext x` without its erased types (its `_redArg`): `x` under the parent
 /// declaration's partial context.
+#[lean_obj::lean_export("Lean.Elab.withSaveParentDeclInfoContext._redArg")]
 pub fn with_save_parent_decl_info_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2417,6 +2502,7 @@ pub fn with_save_parent_decl_info_context_red_arg(
 }
 
 /// `withSaveParentDeclInfoContext x` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.withSaveParentDeclInfoContext", erased = [0, 3])]
 pub fn with_save_parent_decl_info_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2445,6 +2531,10 @@ mod saved_partial_paps {
 }
 
 /// `withSavedPartialInfoContext`'s final trees (its `_lam_1`): `{ s with trees := treesSaved ++ trees }`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_1",
+    boxed
+)]
 pub fn with_saved_partial_info_context_append(
     trees_saved: lean_obj::Obj,
     trees: &lean_obj::Obj,
@@ -2460,6 +2550,9 @@ pub fn with_saved_partial_info_context_append(
 }
 
 /// `withSavedPartialInfoContext`'s `modifyInfoTrees fun _ => treesSaved ++ trees` (its `_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_0"
+)]
 pub fn with_saved_partial_info_context_set_trees(
     trees_saved: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -2470,6 +2563,10 @@ pub fn with_saved_partial_info_context_set_trees(
 }
 
 /// `withSavedPartialInfoContext`'s `pure` of a tree under the partial context, if any (its `_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_2",
+    boxed
+)]
 pub fn with_saved_partial_info_context_wrap(
     to_pure: lean_obj::Obj,
     tree: lean_obj::Obj,
@@ -2488,6 +2585,10 @@ pub fn with_saved_partial_info_context_wrap(
 
 /// `withSavedPartialInfoContext`'s per-tree step (its `_lam_3`): the tree with the info holes
 /// substituted, under the context `ctx?` returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_3",
+    boxed
+)]
 pub fn with_saved_partial_info_context_tree(
     assignment: &lean_obj::Obj,
     to_pure: lean_obj::Obj,
@@ -2506,6 +2607,9 @@ pub fn with_saved_partial_info_context_tree(
 
 /// `withSavedPartialInfoContext`'s finalizer after `getInfoState` (its `_lam_4`): the state's trees
 /// mapped by the per-tree step, then installed after the saved ones.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_4"
+)]
 pub fn with_saved_partial_info_context_trees(
     to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
@@ -2532,6 +2636,9 @@ pub fn with_saved_partial_info_context_trees(
 
 /// `withSavedPartialInfoContext`'s enabled branch after `getResetInfoTrees` (its `_lam_6`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_6"
+)]
 pub fn with_saved_partial_info_context_run(
     to_functor: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -2570,6 +2677,9 @@ pub fn with_saved_partial_info_context_run(
 /// `withSavedPartialInfoContext x ctx?` without its erased types (its `_redArg`; private in Lean):
 /// `x` with the info trees it adds put under the partial context `ctx?` returns (info holes
 /// substituted), when info trees are enabled.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg"
+)]
 pub fn with_saved_partial_info_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -2608,6 +2718,7 @@ pub fn with_saved_partial_info_context_red_arg(
 }
 
 /// `withSavedPartialInfoContext x ctx?` (its erased types dropped; private in Lean).
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext", erased = [0, 3])]
 pub fn with_saved_partial_info_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -2640,6 +2751,7 @@ mod save_ctx_paps {
 /// `saveNoFileMap`'s result (its `_lam_0`): `{ env, fileMap := default, mctx, options, currNamespace,
 /// openDecls, ngen }` (no command environment).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_0")]
 pub fn save_no_file_map_finish(
     env: lean_obj::Obj,
     mctx: lean_obj::Obj,
@@ -2672,6 +2784,7 @@ pub fn save_no_file_map_finish(
 
 /// `saveNoFileMap` after the open declarations (its `_lam_1`): `getNGen`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_1")]
 pub fn save_no_file_map_ngen(
     inst_ngen: lean_obj::Obj,
     env: lean_obj::Obj,
@@ -2695,6 +2808,7 @@ pub fn save_no_file_map_ngen(
 
 /// `saveNoFileMap` after the namespace (its `_lam_2`): `getOpenDecls`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_2")]
 pub fn save_no_file_map_open_decls(
     inst_ngen: lean_obj::Obj,
     env: lean_obj::Obj,
@@ -2710,6 +2824,7 @@ pub fn save_no_file_map_open_decls(
 }
 
 /// `saveNoFileMap` after the options (its `_lam_3`): `getCurrNamespace`.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_3")]
 pub fn save_no_file_map_namespace(
     inst_resolve: lean_obj::Obj,
     inst_ngen: lean_obj::Obj,
@@ -2735,6 +2850,7 @@ pub fn save_no_file_map_namespace(
 }
 
 /// `saveNoFileMap` after the metavariable context (its `_lam_4`): `getOptions`.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_4")]
 pub fn save_no_file_map_options(
     inst_options: lean_obj::Obj,
     inst_resolve: lean_obj::Obj,
@@ -2753,6 +2869,7 @@ pub fn save_no_file_map_options(
 }
 
 /// `saveNoFileMap` after the environment (its `_lam_5`): `getMCtx`.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg._lam_5")]
 pub fn save_no_file_map_mctx(
     inst_mctx: lean_obj::Obj,
     inst_options: lean_obj::Obj,
@@ -2780,6 +2897,7 @@ pub fn save_no_file_map_mctx(
 /// `CommandContextInfo.saveNoFileMap` without its erased monad (its `_redArg`): the command context
 /// from the monad's environment, metavariable context, options, namespace, open declarations and
 /// name generator, with the default file map.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap._redArg")]
 pub fn save_no_file_map_red_arg(
     inst_monad: lean_obj::Obj,
     inst_env: lean_obj::Obj,
@@ -2805,6 +2923,7 @@ pub fn save_no_file_map_red_arg(
 }
 
 /// `CommandContextInfo.save`'s last step (its `_lam_0`): `{ ctx with fileMap }`.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.save._redArg._lam_0")]
 pub fn save_with_file_map(
     ctx: lean_obj::Obj,
     to_pure: lean_obj::Obj,
@@ -2819,6 +2938,7 @@ pub fn save_with_file_map(
 }
 
 /// `CommandContextInfo.save` after `saveNoFileMap` (its `_lam_1`): `getFileMap`.
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.save._redArg._lam_1")]
 pub fn save_file_map(
     to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
@@ -2839,6 +2959,7 @@ pub fn save_file_map(
 /// `CommandContextInfo.save` without its erased monad (its `_redArg`): `saveNoFileMap` with the
 /// monad's file map.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.save._redArg")]
 pub fn save_red_arg(
     inst_monad: lean_obj::Obj,
     inst_env: lean_obj::Obj,
@@ -2865,6 +2986,7 @@ pub fn save_red_arg(
 }
 
 /// `CommandContextInfo.saveNoFileMap` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.saveNoFileMap", erased = [0])]
 pub fn save_no_file_map_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -2885,6 +3007,7 @@ pub fn save_no_file_map_entry(
 
 /// `CommandContextInfo.save` (its erased monad dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.CommandContextInfo.save", erased = [0])]
 pub fn save_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -2918,6 +3041,7 @@ mod info_context_paps {
 }
 
 /// `withInfoContext'`'s `Prod.fst` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_0", boxed)]
 pub fn with_info_context_prime_fst(p: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::ProdApi as _;
     lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(p)
@@ -2927,6 +3051,7 @@ pub fn with_info_context_prime_fst(p: &lean_obj::Obj) -> lean_obj::Obj {
 
 /// `withInfoContext'`'s tree update (its `_lam_1`): `treesSaved.push (.node info trees)` for an
 /// info, `treesSaved.push (.hole mvarId)` for a hole.
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_1")]
 pub fn with_info_context_prime_set_tree(
     info: lean_obj::Obj,
     trees_saved: lean_obj::Obj,
@@ -2950,6 +3075,7 @@ pub fn with_info_context_prime_set_tree(
 }
 
 /// `withInfoContext'`'s `modifyInfoTrees` (its `_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_2")]
 pub fn with_info_context_prime_modify(
     trees_saved: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -2960,11 +3086,13 @@ pub fn with_info_context_prime_modify(
 }
 
 /// `withInfoContext'`'s `fun info => f info` (its `_lam_3`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_3")]
 pub fn with_info_context_prime_apply_to(f: lean_obj::Obj, info: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::Closure::cast_ref(&f).apply(vec![info])
 }
 
 /// `withInfoContext'`'s error path after `mkInfoOnError` (its `_lam_4`): `pure (.inl info) >>= k`.
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_4")]
 pub fn with_info_context_prime_on_error(
     to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
@@ -2980,6 +3108,7 @@ pub fn with_info_context_prime_on_error(
 }
 
 /// `withInfoContext'`'s finalizer (its `_lam_6`): `mkInfoOnError` without a result, `mkInfo a` with one.
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_6")]
 pub fn with_info_context_prime_finalizer(
     to_bind: lean_obj::Obj,
     mk_info_on_error: lean_obj::Obj,
@@ -3003,6 +3132,7 @@ pub fn with_info_context_prime_finalizer(
 
 /// `withInfoContext'`'s enabled branch after `getResetInfoTrees` (its `_lam_5`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_5")]
 pub fn with_info_context_prime_run(
     to_functor: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
@@ -3040,6 +3170,7 @@ pub fn with_info_context_prime_run(
 
 /// `withInfoContext'`'s `if (← getInfoState).enabled then … else x` (its `_lam_7`; shared with
 /// `withInfoTreeContext` and `withSavedPartialInfoContext`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_7", boxed)]
 pub fn with_info_context_prime_if_enabled(
     x: &lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -3060,6 +3191,7 @@ pub fn with_info_context_prime_if_enabled(
 /// the info trees it adds gathered under the info `mkInfo` makes from its result (or
 /// `mkInfoOnError` when it throws), or a hole.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg")]
 pub fn with_info_context_prime_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -3099,6 +3231,7 @@ pub fn with_info_context_prime_red_arg(
 
 /// `withInfoContext' x mkInfo mkInfoOnError` (its erased types dropped).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withInfoContext'", erased = [0, 3])]
 pub fn with_info_context_prime_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -3118,6 +3251,7 @@ pub fn with_info_context_prime_entry(
 }
 
 /// `withInfoContext`'s `return .node info trees` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext._redArg._lam_0")]
 pub fn with_info_context_node(
     trees: lean_obj::Obj,
     to_pure: lean_obj::Obj,
@@ -3130,6 +3264,7 @@ pub fn with_info_context_node(
 }
 
 /// `withInfoContext`'s `fun trees => do return .node (← mkInfo) trees` (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext._redArg._lam_1")]
 pub fn with_info_context_node_of(
     to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
@@ -3145,6 +3280,7 @@ pub fn with_info_context_node_of(
 
 /// `withInfoContext x mkInfo` without its erased types (its `_redArg`): `withInfoTreeContext x
 /// fun trees => do return .node (← mkInfo) trees`.
+#[lean_obj::lean_export("Lean.Elab.withInfoContext._redArg")]
 pub fn with_info_context_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -3164,6 +3300,7 @@ pub fn with_info_context_red_arg(
 }
 
 /// `withInfoContext x mkInfo` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.withInfoContext", erased = [0, 3])]
 pub fn with_info_context_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -3195,6 +3332,7 @@ mod info_hole_paps {
 }
 
 /// `getInfoTrees`'s `return s.trees` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.getInfoTrees._redArg._lam_0")]
 pub fn get_info_trees_ret(to_pure: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let trees = InfoState::from_obj(s).trees().clone().into_obj();
@@ -3202,6 +3340,7 @@ pub fn get_info_trees_ret(to_pure: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj:
 }
 
 /// `getInfoTrees` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.getInfoTrees._redArg")]
 pub fn get_info_trees_red_arg(
     inst_info_tree: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -3215,6 +3354,7 @@ pub fn get_info_trees_red_arg(
 }
 
 /// `getInfoTrees` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.getInfoTrees", erased = [0])]
 pub fn get_info_trees_entry(
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -3231,6 +3371,7 @@ fn mvar_id_instances() -> (lean_obj::Obj, lean_obj::Obj) {
 }
 
 /// `getInfoHoleIdAssignment?`'s `return s.assignment[mvarId]` (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.getInfoHoleIdAssignment?._redArg._lam_0", boxed)]
 pub fn get_info_hole_id_assignment_find(
     beq: lean_obj::Obj,
     hash: lean_obj::Obj,
@@ -3251,6 +3392,7 @@ pub fn get_info_hole_id_assignment_find(
 }
 
 /// `getInfoHoleIdAssignment? mvarId` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.getInfoHoleIdAssignment?._redArg")]
 pub fn get_info_hole_id_assignment_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -3266,6 +3408,7 @@ pub fn get_info_hole_id_assignment_red_arg(
 }
 
 /// `getInfoHoleIdAssignment? mvarId` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.getInfoHoleIdAssignment?", erased = [0])]
 pub fn get_info_hole_id_assignment_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -3279,6 +3422,7 @@ pub fn get_info_hole_id_assignment_entry(
 }
 
 /// `assignInfoHoleId`'s update (its `_lam_0`): `{ s with assignment := s.assignment.insert mvarId infoTree }`.
+#[lean_obj::lean_export("Lean.Elab.assignInfoHoleId._redArg._lam_0")]
 pub fn assign_info_hole_id_assign(
     beq: lean_obj::Obj,
     hash: lean_obj::Obj,
@@ -3314,6 +3458,7 @@ static ASSIGN_INFO_HOLE_ID_PANIC: lean_obj::LeanLazy<lean_obj::LString> = lean_o
 
 /// `assignInfoHoleId`'s `assert!` (its `_lam_1`): the update when the hole is unassigned, a panic
 /// (`default`) otherwise.
+#[lean_obj::lean_export("Lean.Elab.assignInfoHoleId._redArg._lam_1", boxed)]
 pub fn assign_info_hole_id_if_unassigned(
     inst_info_tree: lean_obj::Obj,
     f: lean_obj::Obj,
@@ -3338,6 +3483,7 @@ pub fn assign_info_hole_id_if_unassigned(
 }
 
 /// `assignInfoHoleId mvarId infoTree` without its erased monad (its `_redArg`).
+#[lean_obj::lean_export("Lean.Elab.assignInfoHoleId._redArg")]
 pub fn assign_info_hole_id_red_arg(
     inst_monad: lean_obj::Obj,
     inst_info_tree: lean_obj::Obj,
@@ -3358,6 +3504,7 @@ pub fn assign_info_hole_id_red_arg(
 }
 
 /// `assignInfoHoleId mvarId infoTree` (its erased monad dropped).
+#[lean_obj::lean_export("Lean.Elab.assignInfoHoleId", erased = [0])]
 pub fn assign_info_hole_id_entry(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_info_tree: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>,
@@ -3373,6 +3520,7 @@ pub fn assign_info_hole_id_entry(
 }
 
 /// `withInfoHole`'s finalizer (its `_lam_0`): `modifyInfoState f`.
+#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_0", boxed)]
 pub fn with_info_hole_modify(
     modify_info_state: lean_obj::Obj,
     f: lean_obj::Obj,
@@ -3383,6 +3531,7 @@ pub fn with_info_hole_modify(
 
 /// `withInfoHole`'s update (its `_lam_1`): the saved trees back, the hole assigned the last new tree
 /// when there is one.
+#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_1", boxed)]
 pub fn with_info_hole_restore(
     trees_saved: lean_obj::Obj,
     dflt: &lean_obj::Obj,
@@ -3416,6 +3565,7 @@ pub fn with_info_hole_restore(
 
 /// `withInfoHole`'s enabled branch after `getResetInfoTrees` (its `_lam_2`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_2")]
 pub fn with_info_hole_run(
     to_functor: lean_obj::Obj,
     dflt: lean_obj::Obj,
@@ -3450,6 +3600,7 @@ pub fn with_info_hole_run(
 
 /// `withInfoHole mvarId x` without its erased types (its `_redArg`): `x`, the info tree it adds
 /// assigned to the hole `mvarId`, when info trees are enabled.
+#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg")]
 pub fn with_info_hole_red_arg(
     inst_finally: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -3492,6 +3643,7 @@ pub fn with_info_hole_red_arg(
 }
 
 /// `withInfoHole mvarId x` (its erased types dropped).
+#[lean_obj::lean_export("Lean.Elab.withInfoHole", erased = [0, 1])]
 pub fn with_info_hole_entry(
     inst_finally: lean_types::init::control::except::MonadFinally<lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -3656,6 +3808,11 @@ pub fn with_info_tree_context_with<H: InfoTreeM, R, E>(
 /// `throwUnknownConstant constName` at `CoreM`, as this module's compiled `addConstInfo` chain
 /// specializes it (`getConstVal`'s error path; other crates' Rust calls the symbol too):
 /// slean_core's `throwUnknownConstant`.
+#[lean_obj::lean_export(
+    "Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.realizeGlobalConstNoOverloadWithInfo.spec_0.spec_0.spec_1.spec_2._redArg",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn throw_unknown_constant_spec(
     m: &mut CoreM<'_>,
     n: lean_obj::Obj,

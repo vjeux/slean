@@ -739,11 +739,13 @@ pub fn simp_let_prime(
 }
 
 /// `simpLet e` (`simpLet' simpLambda`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLet", boxed)]
 pub fn simp_let(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_let_prime(d, &mut simp_lambda, &e)
 }
 
 /// `simpHave e simpBody` for a compiled `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpHave", boxed)]
 pub fn entry_simp_have(d: &mut SimpM<'_>, e: Expr, simp_body: lean_obj::Obj) -> Res<SResult> {
     let c = simp_body;
     simp_have(d, &e, &mut |d, b| {
@@ -752,6 +754,7 @@ pub fn entry_simp_have(d: &mut SimpM<'_>, e: Expr, simp_body: lean_obj::Obj) -> 
 }
 
 /// `simpHaveAndZetaUnused e simpBody` for a compiled `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpHaveAndZetaUnused", boxed)]
 pub fn entry_simp_have_and_zeta_unused(
     d: &mut SimpM<'_>,
     e: Expr,
@@ -764,6 +767,7 @@ pub fn entry_simp_have_and_zeta_unused(
 }
 
 /// `simpLet' simpBody e` for a compiled `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLet'", boxed)]
 pub fn entry_simp_let_prime(d: &mut SimpM<'_>, simp_body: lean_obj::Obj, e: Expr) -> Res<SResult> {
     let c = simp_body;
     simp_let_prime(
@@ -774,6 +778,7 @@ pub fn entry_simp_let_prime(d: &mut SimpM<'_>, simp_body: lean_obj::Obj, e: Expr
 }
 
 /// `toBetaApp haveExpr` (compiled `Cbv` calls it).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.toBetaApp", boxed)]
 pub fn entry_to_beta_app(
     s: &mut SymM<'_>,
     have_expr: Expr,

@@ -17,6 +17,7 @@ use lean_types::monad::GoalM;
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Main.lean:15",
     down
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateLE", boxed)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if crate::grind::goal_types::entry_is_eq_true(g, e.clone())? {
         crate::grind::arith::cutsat::le_cnstr::propagate_le(g, e.clone(), true)?;
@@ -35,6 +36,7 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/Main.lean:23",
     down
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateLT", boxed)]
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if crate::grind::goal_types::entry_is_eq_true(g, e.clone())? {
         crate::grind::arith::linear::ineq_cnstr::propagate_ineq(g, e, true)?;

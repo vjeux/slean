@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.Grind.AC.instHashableExpr_lean.hash`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instHashableExpr_lean.hash", boxed)]
 pub fn lean_meta_grind_ac_inst_hashable_expr_lean_hash(x: &lean_types::init::grind::ac::Expr) -> u64 {
     Hashable::hash(x)
 }
@@ -17,11 +18,13 @@ lean_obj::import! {
     pap fn lean_meta_grind_ac_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.AC.instHashableExpr_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instHashableExpr_lean")]
 pub fn lean_meta_grind_ac_inst_hashable_expr_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Expr> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ac::Expr>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_ac_inst_hashable_expr_lean_closure()))
 }
 /// `Lean.Meta.Grind.AC.instHashableSeq_lean.hash`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instHashableSeq_lean.hash", boxed)]
 pub fn lean_meta_grind_ac_inst_hashable_seq_lean_hash(x: &lean_types::init::grind::ac::Seq) -> u64 {
     Hashable::hash(x)
 }
@@ -30,6 +33,7 @@ lean_obj::import! {
     pap fn lean_meta_grind_ac_inst_hashable_seq_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed" / 1;
 }
 /// `Lean.Meta.Grind.AC.instHashableSeq_lean`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.instHashableSeq_lean")]
 pub fn lean_meta_grind_ac_inst_hashable_seq_lean() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Seq> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Seq> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ac::Seq>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_ac_inst_hashable_seq_lean_closure()))

@@ -4,14 +4,19 @@
 
 crate::builtin_options! {
     namespace "Lean.ResolveName";
-    init_fn_backward_private_in_public = "backward.privateInPublic": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4", io, boxed)] init_fn_backward_private_in_public = "backward.privateInPublic": Bool = false,
         "(module system) Export `private` declarations, allowing for arbitrary access to them while code is being ported to the module system. Such accesses will generate warnings\n    unless `backward.privateInPublic.warn` is disabled.";
-    init_fn_backward_private_in_public_warn = "backward.privateInPublic.warn": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4", io, boxed)] init_fn_backward_private_in_public_warn = "backward.privateInPublic.warn": Bool = true,
         "(module system) Warn on accesses to `private` declarations that are allowed only by `backward.privateInPublic` being enabled.";
 }
 
 /// `builtin_initialize reservedNamePredicatesRef : IO.Ref (Array (Environment → Name → Bool)) ←
 /// IO.mkRef #[]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reserved_name_predicates_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -25,6 +30,11 @@ pub fn init_fn_reserved_name_predicates_ref()
 /// Bool)) ← registerEnvExtension reservedNamePredicatesRef.get (logWrites := true)` (`name :=
 /// decl_name%`): its `initFn`. The initial state is read from the ref when an environment is
 /// made (the compiled `_lam_0` over the ref).
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reserved_name_predicates_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -47,6 +57,11 @@ pub fn init_fn_reserved_name_predicates_ext()
 }
 
 /// `reservedNamePredicatesExt`'s `reservedNamePredicatesRef.get`: the ref's value.
+#[lean_obj::lean_export(
+    "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_reserved_name_predicates_ext_lam_0(r: &lean_obj::Obj) -> lean_obj::Obj {
     let v = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(r.clone())
         .expect("reservedNamePredicatesRef: an IO.Ref")

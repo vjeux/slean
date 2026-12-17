@@ -156,6 +156,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeKeyCmd",
         lean_src = "Lean/Elab/Tactic/DiscrTreeKey.lean:49"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeKeyCmd", boxed)]
     pub fn eval_discr_tree_key_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,
@@ -169,6 +170,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeSimpKeyCmd",
         lean_src = "Lean/Elab/Tactic/DiscrTreeKey.lean:58"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeSimpKeyCmd", boxed)]
     pub fn eval_discr_tree_simp_key_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,
@@ -177,11 +179,19 @@ pub mod exports {
         super::eval_discr_tree_simp_key_cmd(c, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.DiscrTreeKey.0.Lean.Elab.Tactic.DiscrTreeKey.mkKey",
+        boxed
+    )]
     pub fn mk_key(m: &mut MetaM<'_>, e: Expr, simp: bool) -> MetaResult<LArray<Key>> {
         crate::tactic::init_ports();
         super::mk_key(m, &e, simp)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.DiscrTreeKey.0.Lean.Elab.Tactic.DiscrTreeKey.getType",
+        boxed
+    )]
     pub fn get_type(
         t: &mut TermM<'_>,
         stx: lean_types::init::prelude::TSyntax,

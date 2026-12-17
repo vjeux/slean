@@ -214,6 +214,7 @@ fn enode_map(goal: &Goal) -> &PersistentHashMap<ExprPtr, ENode> {
 }
 
 /// `Goal.getENode? goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getENode?", boxed)]
 pub fn goal_get_enode_q(goal: &Goal, e: &Expr) -> LOption<ENode> {
     LOption::from_option(enode_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
 }
@@ -223,6 +224,7 @@ fn find_enode(g: &mut GoalM<'_>, e: &Expr) -> Option<ENode> {
 }
 
 /// `getENode? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getENode?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
     Ok(LOption::from_option(find_enode(g, e)))
 }
@@ -238,6 +240,7 @@ fn throw_non_internalized<T>(m: &mut MetaM<'_>, e: &Expr) -> Res<T> {
 }
 
 /// `Goal.getENode goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getENode", boxed)]
 pub fn goal_get_enode(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<ENode> {
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => Ok(n.clone()),
@@ -254,6 +257,7 @@ pub fn get_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
 }
 
 /// `Goal.getGeneration goal e`: `0` for a term not internalized.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getGeneration", boxed)]
 pub fn goal_get_generation(goal: &Goal, e: &Expr) -> Nat {
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => n.generation().clone(),
@@ -262,6 +266,7 @@ pub fn goal_get_generation(goal: &Goal, e: &Expr) -> Nat {
 }
 
 /// `SplitInfo.getGenerationCore goal s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.getGenerationCore", boxed)]
 pub fn split_info_get_generation_core(goal: &Goal, s: &SplitInfo) -> Nat {
     match s.view() {
         SplitInfoView::Default { e, .. } => goal_get_generation(goal, e),
@@ -279,11 +284,13 @@ pub fn split_info_get_generation_core(goal: &Goal, s: &SplitInfo) -> Nat {
 }
 
 /// `SplitInfo.getGeneration s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.getGeneration", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn split_info_get_generation(g: &mut GoalM<'_>, s: &SplitInfo) -> Res<Nat> {
     Ok(g.with_state(|goal| split_info_get_generation_core(goal, s)))
 }
 
 /// `getGeneration e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getGeneration", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_generation(g: &mut GoalM<'_>, e: &Expr) -> Res<Nat> {
     Ok(g.with_state(|goal| goal_get_generation(goal, e)))
 }
@@ -317,6 +324,7 @@ pub fn is_eq_bool_false(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `isEqv a b`: `a` and `b` are in the same class.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqv", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_eqv(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
     if a.ptr_eq(b) {
         return Ok(true);
@@ -331,11 +339,13 @@ pub fn is_eqv(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
 }
 
 /// `isRoot e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isRoot", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     Ok(find_enode(g, e).is_some_and(|n| n.root().ptr_eq(e)))
 }
 
 /// `Goal.getRoot? goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getRoot?", boxed)]
 pub fn goal_get_root_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
     LOption::from_option(
         enode_map(goal)
@@ -345,6 +355,7 @@ pub fn goal_get_root_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
 }
 
 /// `getRoot? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getRoot?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_root_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     Ok(LOption::from_option(
         find_enode(g, e).map(|n| n.root().clone()),
@@ -352,6 +363,7 @@ pub fn get_root_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Expr>> {
 }
 
 /// `Goal.getRoot goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getRoot", boxed)]
 pub fn goal_get_root(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<Expr> {
     Ok(goal_get_enode(m, goal, e)?.root().clone())
 }
@@ -368,6 +380,7 @@ pub fn get_root_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
 }
 
 /// `getRootENode? e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getRootENode?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_root_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
     let Some(n) = find_enode(g, e) else {
         return Ok(LOption::none());
@@ -381,6 +394,7 @@ pub fn use_fun_cc(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `Goal.getNext? goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getNext?", boxed)]
 pub fn goal_get_next_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
     LOption::from_option(
         enode_map(goal)
@@ -390,6 +404,7 @@ pub fn goal_get_next_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
 }
 
 /// `Goal.getNext goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getNext", boxed)]
 pub fn goal_get_next(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<Expr> {
     Ok(goal_get_enode(m, goal, e)?.next().clone())
 }
@@ -400,11 +415,13 @@ pub fn get_next(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 }
 
 /// `alreadyInternalized e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.alreadyInternalized", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn already_internalized(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     Ok(find_enode(g, e).is_some())
 }
 
 /// `Goal.getTarget? goal e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getTarget?", boxed)]
 pub fn goal_get_target_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
     match enode_map(goal).find(&ExprPtr::mk(e.clone())) {
         Some(n) => n.target_q().clone(),
@@ -427,6 +444,7 @@ fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
 }
 
 /// `pushEqCore lhs rhs proof isHEq`: an equality queued for processing (checked in debug mode).
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqCore", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x6 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
     if grind_ctx(g).debug() {
         if !already_internalized(g, &lhs)? {
@@ -494,6 +512,7 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
 }
 
 /// `hasSameType a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.hasSameType", boxed)]
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let ta = infer_type(m, a)?;
     let tb = infer_type(m, b)?;
@@ -501,6 +520,7 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
 }
 
 /// `pushPropagateUp e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushPropagateUp", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn push_propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     {
         push_to_process(g, ToProcessElement::propagate_up(e));
@@ -509,6 +529,7 @@ pub fn push_propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `pushNewFactCore prop proof generation`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFactCore", boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn push_new_fact_core(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
     {
         push_to_process(g, ToProcessElement::fact(prop, proof, generation));
@@ -517,24 +538,28 @@ pub fn push_new_fact_core(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation
 }
 
 /// `pushEqTrue a proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqTrue", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn push_eq_true(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     let t = crate::sym::sym_m::get_true_expr(sym(g))?;
     push_eq_core(g, a, t, proof, false)
 }
 
 /// `pushEqFalse a proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqFalse", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn push_eq_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     let f = crate::sym::sym_m::get_false_expr(sym(g))?;
     push_eq_core(g, a, f, proof, false)
 }
 
 /// `pushEqBoolTrue a proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqBoolTrue", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn push_eq_bool_true(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     let t = crate::sym::sym_m::get_bool_true_expr(sym(g))?;
     push_eq_core(g, a, t, proof, false)
 }
 
 /// `pushEqBoolFalse a proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqBoolFalse", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn push_eq_bool_false(g: &mut GoalM<'_>, a: Expr, proof: Expr) -> Res<()> {
     let f = crate::sym::sym_m::get_bool_false_expr(sym(g))?;
     push_eq_core(g, a, f, proof, false)
@@ -581,6 +606,7 @@ pub fn register_parent(g: &mut GoalM<'_>, parent: Expr, child: &Expr) -> Res<()>
 }
 
 /// `getParents e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getParents", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<ParentSet> {
     Ok(
         g.with_state(|goal| parents_map(goal).find(&ExprPtr::mk(e.clone())).cloned())
@@ -589,6 +615,7 @@ pub fn get_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<ParentSet> {
 }
 
 /// `resetParentsOf e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.resetParentsOf", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn reset_parents_of(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let key = ExprPtr::mk(e.clone());
     set_parents_map(g, move |map| map.erase(&key));
@@ -610,6 +637,7 @@ pub fn copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: &Expr) -> R
 }
 
 /// `mkENodeCore e interpreted ctor generation funCC`: a fresh singleton class for `e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkENodeCore", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn mk_enode_core(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -666,6 +694,7 @@ pub fn mk_enode_core(
 }
 
 /// `mkENode e generation funCC`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkENode", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Res<()> {
     if already_internalized(g, &e)? {
         return Ok(());
@@ -678,6 +707,7 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
 }
 
 /// `setENode e n`.
+#[lean_obj::lean_export("Lean.Meta.Grind.setENode", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn set_enode(g: &mut GoalM<'_>, e: Expr, n: ENode) -> Res<()> {
     modify_goal_state(g, |gs| {
         gs.modify_field(
@@ -694,6 +724,7 @@ pub fn set_enode(g: &mut GoalM<'_>, e: Expr, n: ENode) -> Res<()> {
 }
 
 /// `hasType t α`.
+#[lean_obj::lean_export("Lean.Meta.Grind.hasType", boxed)]
 pub fn has_type(m: &mut MetaM<'_>, t: Expr, alpha: Expr) -> Res<bool> {
     let ty = infer_type(m, t)?;
     is_def_eq_d(m, ty, alpha)
@@ -718,11 +749,13 @@ pub fn get_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 }
 
 /// `isInconsistent`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isInconsistent", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn is_inconsistent(g: &mut GoalM<'_>) -> Res<bool> {
     Ok(g.with_state(|goal| goal.to_goal_state().inconsistent()))
 }
 
 /// `mkEqHEqProof a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqHEqProof", boxed)]
 pub fn mk_eq_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
     if has_same_type(meta(g), a.clone(), b.clone())? {
         return crate::grind::proof::mk_eq_proof(g, a, b);
@@ -731,30 +764,35 @@ pub fn mk_eq_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
 }
 
 /// `mkEqTrueProof a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqTrueProof", boxed)]
 pub fn mk_eq_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let t = crate::sym::sym_m::get_true_expr(sym(g))?;
     crate::grind::proof::mk_eq_proof(g, a, t)
 }
 
 /// `mkEqFalseProof a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqFalseProof", boxed)]
 pub fn mk_eq_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let f = crate::sym::sym_m::get_false_expr(sym(g))?;
     crate::grind::proof::mk_eq_proof(g, a, f)
 }
 
 /// `mkEqBoolTrueProof a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqBoolTrueProof", boxed)]
 pub fn mk_eq_bool_true_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let t = crate::sym::sym_m::get_bool_true_expr(sym(g))?;
     crate::grind::proof::mk_eq_proof(g, a, t)
 }
 
 /// `mkEqBoolFalseProof a`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkEqBoolFalseProof", boxed)]
 pub fn mk_eq_bool_false_proof(g: &mut GoalM<'_>, a: Expr) -> Res<Expr> {
     let f = crate::sym::sym_m::get_bool_false_expr(sym(g))?;
     crate::grind::proof::mk_eq_proof(g, a, f)
 }
 
 /// `markAsInconsistent`.
+#[lean_obj::lean_export("Lean.Meta.Grind.markAsInconsistent", boxed, red_arg(x0 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
     if is_inconsistent(g)? {
         return Ok(());
@@ -771,6 +809,7 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `getExprs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getExprs", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_exprs(g: &mut GoalM<'_>) -> Res<PersistentArray<Expr>> {
     Ok(
         g.with_state(|goal| {
@@ -785,6 +824,7 @@ fn _c(g: &mut GoalM<'_>) {
 }
 
 /// `pushEqHEq lhs rhs proof`: an equality, or a heterogeneous one when the types differ.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEqHEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     // v4.37: `hasSameTypeI` (solvers only receive equalities whose types pass it).
     let heq = !has_same_type(meta(g), lhs.clone(), rhs.clone())?;
@@ -792,16 +832,19 @@ pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<
 }
 
 /// `pushEq lhs rhs proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     push_eq_core(g, lhs, rhs, proof, false)
 }
 
 /// `pushHEq lhs rhs proof`.
+#[lean_obj::lean_export("Lean.Meta.Grind.pushHEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     push_eq_core(g, lhs, rhs, proof, true)
 }
 
 /// `Goal.hasSameRoot g a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.hasSameRoot", boxed)]
 pub fn goal_has_same_root(goal: &Goal, a: &Expr, b: &Expr) -> bool {
     crate::grind::congr::has_same_root(goal.to_goal_state().enode_map(), a, b)
 }
@@ -814,58 +857,72 @@ pub fn goal_is_congruent(goal: &Goal, a: &Expr, b: &Expr) -> bool {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `getENode`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getENode", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_enode(g: &mut GoalM<'_>, e: Expr) -> Res<ENode> {
     get_enode(g, &e)
 }
 /// `isEqTrue`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqTrue", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_eq_true(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_eq_true(g, &e)
 }
 /// `isEqFalse`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqFalse", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_eq_false(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_eq_false(g, &e)
 }
 /// `isEqBoolTrue`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqBoolTrue", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_eq_bool_true(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_eq_bool_true(g, &e)
 }
 /// `isEqBoolFalse`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isEqBoolFalse", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_eq_bool_false(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_eq_bool_false(g, &e)
 }
 /// `getRoot`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getRoot", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_root(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     get_root(g, &e)
 }
 /// `getRootENode`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getRootENode", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_root_enode(g: &mut GoalM<'_>, e: Expr) -> Res<ENode> {
     get_root_enode(g, &e)
 }
 /// `useFunCC`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.useFunCC", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_use_fun_cc(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     use_fun_cc(g, &e)
 }
 /// `getNext`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getNext", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_next(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     get_next(g, &e)
 }
 /// `registerParent`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.registerParent", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_register_parent(g: &mut GoalM<'_>, parent: Expr, child: Expr) -> Res<()> {
     register_parent(g, parent, &child)
 }
 /// `copyParentsTo`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.copyParentsTo", boxed)]
 pub fn entry_copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: Expr) -> Res<()> {
     copy_parents_to(g, parents, &root)
 }
 /// `isCongrRoot`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.isCongrRoot", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_is_congr_root(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     is_congr_root(g, &e)
 }
 /// `getCongrRoot`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getCongrRoot", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_congr_root(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     get_congr_root(g, &e)
 }
 /// `Goal.isCongruent`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.isCongruent", boxed)]
 pub fn entry_goal_is_congruent(goal: &Goal, a: Expr, b: Expr) -> bool {
     goal_is_congruent(goal, &a, &b)
 }
@@ -954,6 +1011,7 @@ pub fn for_each_eqc_root(g: &mut GoalM<'_>, f: &lean_obj::Obj) -> Res<()> {
 }
 
 /// `traverseEqc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.traverseEqc", boxed)]
 pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<()> {
     let f = &f;
     let e = &e;
@@ -961,6 +1019,7 @@ pub fn entry_traverse_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<(
 }
 
 /// `findEqc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.findEqc", boxed)]
 pub fn entry_find_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<bool> {
     let f = &f;
     let e = &e;
@@ -968,24 +1027,28 @@ pub fn entry_find_eqc(g: &mut GoalM<'_>, e: Expr, f: lean_obj::Obj) -> Res<bool>
 }
 
 /// `forEachENode`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.forEachENode", boxed)]
 pub fn entry_for_each_enode(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
     let f = &f;
     for_each_enode(g, f)
 }
 
 /// `filterENodes`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.filterENodes", boxed)]
 pub fn entry_filter_enodes(g: &mut GoalM<'_>, p: lean_obj::Obj) -> Res<lean_obj::LArray<ENode>> {
     let p = &p;
     Ok(lean_obj::LArray::from_vec(filter_enodes(g, p)?))
 }
 
 /// `forEachEqcRoot`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.forEachEqcRoot", boxed)]
 pub fn entry_for_each_eqc_root(g: &mut GoalM<'_>, f: lean_obj::Obj) -> Res<()> {
     let f = &f;
     for_each_eqc_root(g, f)
 }
 
 /// `foldEqc e init f` (`Types.lean`): `f` folded over `e`'s equivalence class, starting at `e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.foldEqc", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_fold_eqc(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -1021,6 +1084,7 @@ pub fn throw_non_internalized_expr<T>(m: &mut lean_types::monad::MetaM<'_>, e: &
 }
 
 /// `throwNonInternalizedExpr`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.throwNonInternalizedExpr", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_throw_non_internalized_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -1031,6 +1095,7 @@ pub fn entry_throw_non_internalized_expr(
 /// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`,
 /// the `_redArg` form: the default action, a closure of the monad's arguments throwing at the
 /// current reference with the full message context.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM._redArg", world, boxed)]
 pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(
@@ -1042,6 +1107,7 @@ pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
 }
 
 /// `instInhabitedGoalM`, its erased `σ` dropped.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM", erased = [0])]
 pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
     inst_inhabited_goal_m_red_arg()
 }
@@ -1054,16 +1120,16 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_grind_evaltactic_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_EvalTactic_skip___boxed" / 12;
         pap fn p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedMethods_default___lam__0___boxed" / 12;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1 "Lean.Meta.Grind.anchorPrefixToString._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_instinhabitedmethods "Lean.Meta.Grind.instInhabitedMethods" = { c_l_lean_meta_grind_instinhabitedmethods_default() } }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_instinhabitedmethods_default "Lean.Meta.Grind.instInhabitedMethods.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.anchorPrefixToString._boxed_const_1")] pub c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1 "Lean.Meta.Grind.anchorPrefixToString._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods")] pub c_l_lean_meta_grind_instinhabitedmethods "Lean.Meta.Grind.instInhabitedMethods" = { c_l_lean_meta_grind_instinhabitedmethods_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedMethods.default")] pub c_l_lean_meta_grind_instinhabitedmethods_default "Lean.Meta.Grind.instInhabitedMethods.default" = {
         let v954_x_1 = obj(p_l_lean_meta_grind_evaltactic_skip_boxed_0());
         let v954_x_2 = obj(p_l_lean_meta_grind_instinhabitedmethods_default_lam_0_boxed_0());
         ctor(0, [v954_x_2.clone(), v954_x_2.clone(), v954_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_instinhabitedsolverextensionstate "Lean.Meta.Grind.instInhabitedSolverExtensionState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtensionState")] pub c_l_lean_meta_grind_instinhabitedsolverextensionstate "Lean.Meta.Grind.instInhabitedSolverExtensionState" = {
         let x_1 = c_l_lean_meta_grind_solverextensionstatespec();
         x_1.ctor().expect("a constructor object").field(1).clone()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_grind_solverextensionstatespec "Lean.Meta.Grind.SolverExtensionStateSpec" = { let v979_x_1 = boxed(0); ctor(0, [boxed(0), v979_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.SolverExtensionStateSpec")] pub c_l_lean_meta_grind_solverextensionstatespec "Lean.Meta.Grind.SolverExtensionStateSpec" = { let v979_x_1 = boxed(0); ctor(0, [boxed(0), v979_x_1.clone()], 0).finish() } }
 }

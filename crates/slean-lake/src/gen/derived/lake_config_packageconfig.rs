@@ -9,18 +9,31 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedPackageConfig`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedPackageConfig",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::init::prelude::Name", x1 = "&lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_package_config<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPACKAGECONFIG_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedPackageConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedPackageConfig.default",
+    boxed,
+    types(x0 = "&lean_types::init::prelude::Name", x1 = "&lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_package_config_default<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPACKAGECONFIG_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedPackageConfig.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedPackageConfig.default._redArg", world, boxed)]
 pub fn lake_inst_inhabited_package_config_default_red_arg() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LAKE_INSTINHABITEDPACKAGECONFIG_DEFAULT___REDARG___CLOSED__8.get().clone();
     x_2

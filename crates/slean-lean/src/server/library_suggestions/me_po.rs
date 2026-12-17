@@ -43,6 +43,10 @@ pub fn weighted_score_with(
 }
 
 /// `Lean.LibrarySuggestions.MePo.weightedScore weight relevant candidate`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightedScore",
+    boxed
+)]
 pub fn weighted_score(weight: Obj, relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
     let f = Closure::from_obj(weight);
     weighted_score_with(
@@ -63,6 +67,10 @@ fn log2(n: &Nat) -> u64 {
 }
 
 /// `Lean.LibrarySuggestions.MePo.weightFunction n`: `1 + 2 / (log2 n + 1)`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.weightFunction",
+    boxed
+)]
 pub fn weight_function(n: &Nat) -> f64 {
     1.0 + 2.0 / (log2(n) as f64 + 1.0)
 }
@@ -77,6 +85,10 @@ fn frequency_score_with(
 }
 
 /// `Lean.LibrarySuggestions.MePo.frequencyScore frequency relevant candidate`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.frequencyScore",
+    boxed
+)]
 pub fn frequency_score(frequency: Obj, relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
     let f = Closure::from_obj(frequency);
     frequency_score_with(
@@ -87,6 +99,10 @@ pub fn frequency_score(frequency: Obj, relevant: TreeSet<Name>, candidate: TreeS
 }
 
 /// `Lean.LibrarySuggestions.MePo.unweightedScore relevant candidate`: every symbol weighs 1.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.unweightedScore",
+    boxed
+)]
 pub fn unweighted_score(relevant: TreeSet<Name>, candidate: TreeSet<Name>) -> f64 {
     weighted_score_with(&|_| 1.0, &relevant, &candidate)
 }
@@ -227,6 +243,10 @@ fn mepo_core(
 }
 
 /// `Lean.LibrarySuggestions.MePo.mepo initialRelevant score accept maxSuggestions p c`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.mepo",
+    boxed
+)]
 pub fn mepo(
     c: &mut CoreM<'_>,
     initial_relevant: TreeSet<Name>,
@@ -264,6 +284,7 @@ pub fn mepo(
 
 /// `Lean.LibrarySuggestions.mepoSelector useRarity p c g config`: MePo from the goal's relevant
 /// constants, weighted by rarity when `useRarity`, accepting the theorems that are not denied.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.mepoSelector", boxed)]
 pub fn mepo_selector(
     m: &mut MetaM<'_>,
     use_rarity: bool,

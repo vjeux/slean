@@ -125,10 +125,12 @@ macro_rules! pp_strs {
 
 pp_fns! {
 /// `Lean.Parser.Tactic.nestedTactic.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Tactic.nestedTactic.parenthesizer", boxed)]
 pub fn tactic_nested_tactic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_bracketed_parenthesizer(m).map(drop) }
 
 /// `Lean.Parser.Tactic.matchRhs.formatter`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchRhs.formatter", boxed)]
 pub fn tactic_match_rhs_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_hole_formatter(m).map(drop) },
@@ -141,6 +143,7 @@ pub fn tactic_match_rhs_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.unknown.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.unknown", decl = "Lean.Parser.Tactic.unknown.parenthesizer",
         lean_src = "Lean/Parser/Tactic.lean:32")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.unknown.parenthesizer", boxed)]
 pub fn tactic_unknown_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N0.get().clone(),
         PP_C4.get().clone()).map(drop) }
@@ -148,6 +151,7 @@ pub fn tactic_unknown_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.introMatch.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.introMatch", decl = "Lean.Parser.Tactic.introMatch.formatter",
         lean_src = "Lean/Parser/Tactic.lean:58")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.introMatch.formatter", boxed)]
 pub fn tactic_intro_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N1.get().clone(),
         PP_C8.get().clone()).map(drop) }
@@ -155,19 +159,23 @@ pub fn tactic_intro_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.match.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.match", decl = "Lean.Parser.Tactic.match.parenthesizer",
         lean_src = "Lean/Parser/Tactic.lean:40")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.match.parenthesizer", boxed)]
 pub fn tactic_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N2.get().clone(),
         PP_C17.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.matchAlts.formatter`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchAlts.formatter", boxed)]
 pub fn tactic_match_alts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term::term_match_alts_formatter(m, PP_C18.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.matchAlts.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchAlts.parenthesizer", boxed)]
 pub fn tactic_match_alts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term::term_match_alts_parenthesizer(m, PP_C19.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.matchRhs.parenthesizer`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchRhs.parenthesizer", boxed)]
 pub fn tactic_match_rhs_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
@@ -182,17 +190,20 @@ pub fn tactic_match_rhs_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.match.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.match", decl = "Lean.Parser.Tactic.match.formatter",
         lean_src = "Lean/Parser/Tactic.lean:40")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.match.formatter", boxed)]
 pub fn tactic_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N2.get().clone(),
         PP_C28.get().clone()).map(drop) }
 
 /// `Lean.Parser.Tactic.nestedTactic.formatter`
+#[lean_obj::lean_export("Lean.Parser.Tactic.nestedTactic.formatter", boxed)]
 pub fn tactic_nested_tactic_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_bracketed_formatter(m).map(drop) }
 
 /// `Lean.Parser.Tactic.unknown.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.unknown", decl = "Lean.Parser.Tactic.unknown.formatter",
         lean_src = "Lean/Parser/Tactic.lean:32")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.unknown.formatter", boxed)]
 pub fn tactic_unknown_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N0.get().clone(),
         PP_C33.get().clone()).map(drop) }
@@ -200,6 +211,7 @@ pub fn tactic_unknown_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Tactic.introMatch.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.introMatch", decl = "Lean.Parser.Tactic.introMatch.parenthesizer",
         lean_src = "Lean/Parser/Tactic.lean:58")]
+#[lean_obj::lean_export("Lean.Parser.Tactic.introMatch.parenthesizer", boxed)]
 pub fn tactic_intro_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N1.get().clone(),
         PP_C37.get().clone()).map(drop) }

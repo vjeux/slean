@@ -105,6 +105,7 @@ fn pass(name: &str, phase: Phase, should_always_run_check: bool, run: Obj) -> Pa
 }
 
 /// `Pass.init`: saves each declaration as a base-phase declaration (`Decl.saveBase`) and keeps it.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.init")]
 pub fn pass_init() -> Pass {
     pass(
         "init",
@@ -115,6 +116,11 @@ pub fn pass_init() -> Pass {
 }
 
 /// `Pass.init`'s `run decls`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.init._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn pass_init_run(m: &mut CompilerM<'_>, _x: &Obj, decls: Obj) -> Res<Obj> {
     let decls = LArray::<Decl>::from_obj(decls);
     for d in decls.iter() {
@@ -124,16 +130,23 @@ pub fn pass_init_run(m: &mut CompilerM<'_>, _x: &Obj, decls: Obj) -> Res<Obj> {
 }
 
 /// `Pass.trace phase`: a pass doing nothing, after which `trace.Compiler` shows the declarations.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.trace", boxed, repr(x0 = u8))]
 pub fn pass_trace(phase: Phase) -> Pass {
     pass("trace", phase, false, trace_run_pap().into_obj())
 }
 
 /// `Pass.trace`'s `run` (`pure`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.trace._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn pass_trace_run(_m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     Ok(decls)
 }
 
 /// `Pass.saveBase`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveBase")]
 pub fn pass_save_base() -> Pass {
     pass(
         "saveBase",
@@ -144,6 +157,7 @@ pub fn pass_save_base() -> Pass {
 }
 
 /// `Pass.saveMono`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveMono")]
 pub fn pass_save_mono() -> Pass {
     pass(
         "saveMono",
@@ -154,6 +168,7 @@ pub fn pass_save_mono() -> Pass {
 }
 
 /// `Pass.saveImpure`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Pass.saveImpure")]
 pub fn pass_save_impure() -> Pass {
     pass(
         "saveImpure",
@@ -192,6 +207,11 @@ fn save_all(
 }
 
 /// `Pass.saveBase`'s `run`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveBase._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     save_all(
         m,
@@ -204,6 +224,11 @@ pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
 }
 
 /// `Pass.saveMono`'s `run`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveMono._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     save_all(
         m,
@@ -216,6 +241,11 @@ pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
 }
 
 /// `Pass.saveImpure`'s `run`: also records each declaration as final (`recordFinalImpureDecl`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Pass.saveImpure._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn pass_save_impure_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
     save_all(
         m,
@@ -232,6 +262,7 @@ fn passes(v: Vec<Obj>) -> LArray<Pass> {
 }
 
 /// `builtinPassManager`: the base, mono, mono-without-lambda and impure passes, in Lean's order.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.builtinPassManager")]
 pub fn builtin_pass_manager() -> PassManager {
     macro_rules! g {
         ($s:ident) => {
@@ -303,6 +334,7 @@ pub fn builtin_pass_manager() -> PassManager {
 
 /// `runImportedDecls importedDeclNames`: the builtin pass manager with every imported installer
 /// run on it, module by module.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.runImportedDecls", boxed)]
 pub fn run_imported_decls(m: &mut CoreM<'_>, imported: &LArray<LArray<Name>>) -> Res<PassManager> {
     let mut pm = PassManager::from_obj(BUILTIN_PASS_MANAGER_VALUE.get().clone());
     for names in imported.iter() {
@@ -364,6 +396,7 @@ fn pass_manager_state(m: &CoreM<'_>) -> Obj {
 }
 
 /// `getPassManager`: the pass manager in `passManagerExt`'s state.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getPassManager", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
     let s = pass_manager_state(m);
     Ok(PassManager::from_obj(
@@ -401,6 +434,7 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
 
 /// `addPass declName`: the pass installer `declName` run on the current pass manager, the result
 /// recorded in `passManagerExt`; an error when `declName` is not a `PassInstaller`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.addPass", boxed)]
 pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let info = get_const_info(m, decl_name.clone())?;
     let ty = crate::data::vocab::declaration::ci_type(&info);

@@ -8,34 +8,12 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprElanInstall.repr`.
-    pap fn lake_inst_repr_elan_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprElanInstall_repr___boxed" / 2;
-}
-/// `Lake.instReprElanInstall`: the closure over its one method.
-pub fn lake_inst_repr_elan_install() -> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::ElanInstall> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::ElanInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::ElanInstall>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_elan_install_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprLakeInstall.repr`.
-    pap fn lake_inst_repr_lake_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLakeInstall_repr___boxed" / 2;
-}
-/// `Lake.instReprLakeInstall`: the closure over its one method.
-pub fn lake_inst_repr_lake_install() -> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::LakeInstall>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_lake_install_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprLeanInstall.repr`.
-    pap fn lake_inst_repr_lean_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLeanInstall_repr___boxed" / 2;
-}
-/// `Lake.instReprLeanInstall`: the closure over its one method.
-pub fn lake_inst_repr_lean_install() -> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LeanInstall> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LeanInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::LeanInstall>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_lean_install_closure()))
-}
+/// `Lake.instReprElanInstall.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanInstall.repr.spec_0.spec_0.spec_1.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanInstall.repr.spec_0.spec_0.spec_1.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_install_repr_spec_0_spec_0_spec_1_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
@@ -58,6 +36,10 @@ pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_ins
         "a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanInstall.repr.spec_1.spec_2.spec_4.spec_6`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprLeanInstall.repr.spec_1.spec_2.spec_4.spec_6",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_lean_install_repr_spec_1_spec_2_spec_4_spec_6<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

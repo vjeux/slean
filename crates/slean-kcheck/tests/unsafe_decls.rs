@@ -1,10 +1,10 @@
-//! Unsafe and partial constants on the evaluation-based checker (spec 014 FR15): it checks them as
-//! the reference port does, in Lean's safety modes (an unsafe declaration may use unsafe
-//! constants, a partial one partial ones, a safe one neither), an unsafe or partial definition with
-//! itself and its block visible while its value is checked (`add_mutual`).
+//! Unsafe and partial constants on the evaluation-based checker (spec 014 FR15): it checks them in
+//! Lean's safety modes (an unsafe declaration may use unsafe constants, a partial one partial
+//! ones, a safe one neither), an unsafe or partial definition with itself and its block visible
+//! while its value is checked (`add_mutual`).
 
 use slean_kernel::nbe::check_export_nbe;
-use slean_kernel::{CheckOptions, Failure, check_export_with};
+use slean_kernel::{CheckOptions, Failure};
 
 const META: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"x","version":"4.36.0"}}}"#;
 
@@ -30,9 +30,9 @@ fn def(name: u32, ty: u32, value: u32, all: &[u32], safety: &str) -> String {
     )
 }
 
-/// Both kernels' verdicts on the export of `BASE` and `decls`: `None` accepted, else the
+/// The kernel's verdict on the export of `BASE` and `decls`: `None` accepted, else the
 /// rejection's message.
-fn verdicts(decls: &[String]) -> [Option<String>; 2] {
+fn verdict(decls: &[String]) -> Option<String> {
     let mut text = String::from(META);
     for l in BASE
         .iter()
@@ -48,23 +48,19 @@ fn verdicts(decls: &[String]) -> [Option<String>; 2] {
         threads: 1,
         ..CheckOptions::default()
     };
-    let verdict = |r: Result<(), slean_kernel::CheckError>| match r {
+    match check_export_nbe(&ex.store, &ex.decls, &opts).result {
         Ok(()) => None,
         Err(e) => {
             assert_eq!(e.error.failure, Failure::Reject, "{e}");
             Some(e.error.msg)
         }
-    };
-    [
-        verdict(check_export_nbe(&ex.store, &ex.decls, &opts).result),
-        verdict(check_export_with(&ex.store, &ex.decls, &opts).result),
-    ]
+    }
 }
 
 /// spec 014 FR15: an unsafe definition may use an unsafe constant and itself, a safe one may
 /// not use it; a partial definition may call itself, a safe one may not use it; an unsafe mutual
 /// block's members see each other while their values are checked, and members of no common
-/// block do not (positive control): the same verdicts from both kernels.
+/// block do not (positive control).
 #[test]
 fn unsafe_and_partial_constants_are_checked_in_lean_s_safety_modes() {
     let cases: Vec<(Vec<String>, Option<&str>)> = vec![
@@ -100,19 +96,12 @@ fn unsafe_and_partial_constants_are_checked_in_lean_s_safety_modes() {
         ),
     ];
     for (decls, want) in &cases {
-        let [nbe, reference] = verdicts(decls);
-        assert_eq!(
-            nbe.is_some(),
-            reference.is_some(),
-            "{decls:?}: {nbe:?} {reference:?}"
-        );
+        let got = verdict(decls);
         match want {
-            None => assert!(nbe.is_none(), "{decls:?}: {nbe:?}"),
+            None => assert!(got.is_none(), "{decls:?}: {got:?}"),
             Some(m) => {
-                for (kernel, got) in [("nbe", &nbe), ("reference", &reference)] {
-                    let got = got.as_deref().unwrap_or("accepted");
-                    assert!(got.contains(m), "{kernel}, {decls:?}: {got}");
-                }
+                let got = got.as_deref().unwrap_or("accepted");
+                assert!(got.contains(m), "{decls:?}: {got}");
             }
         }
     }

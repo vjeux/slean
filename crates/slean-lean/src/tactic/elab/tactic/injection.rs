@@ -137,6 +137,7 @@ pub mod exports {
         range = "30:30-37:103",
         selection = "30:34-30:47"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalInjection", boxed)]
     pub fn eval_injection(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_injection(t, stx)
@@ -149,6 +150,7 @@ pub mod exports {
         range = "39:31-44:102",
         selection = "39:35-39:49"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalInjections", boxed)]
     pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_injections(t, stx)

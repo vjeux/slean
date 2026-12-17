@@ -32,6 +32,7 @@ pub fn mk_size_of_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResu
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.SizeOf.mkSizeOfHandler", boxed)]
     pub fn mk_size_of_handler(c: &mut CommandM<'_>, decl_names: &LArray<Name>) -> MetaResult<bool> {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();

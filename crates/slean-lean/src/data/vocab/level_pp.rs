@@ -146,19 +146,23 @@ pub mod entries {
     use super::*;
 
     /// `Lean.Level.PP.Result.succ`.
+    #[lean_obj::lean_export("Lean.Level.PP.Result.succ")]
     pub fn result_succ(r: PResult) -> PResult {
         super::result_succ(r)
     }
     /// `Lean.Level.PP.Result.max`.
+    #[lean_obj::lean_export("Lean.Level.PP.Result.max")]
     pub fn result_max(f: PResult, g: PResult) -> PResult {
         super::result_max(f, g)
     }
     /// `Lean.Level.PP.Result.imax`.
+    #[lean_obj::lean_export("Lean.Level.PP.Result.imax")]
     pub fn result_imax(f: PResult, g: PResult) -> PResult {
         super::result_imax(f, g)
     }
     /// `Lean.Level.PP.toResult` (`ReaderM Context`: the context `{ mvars, lIndex? }`, its closure
     /// in object field 0 and `mvars` in scalar byte 0).
+    #[lean_obj::lean_export("Lean.Level.PP.toResult", boxed)]
     pub fn to_result(l: Level, ctx: &lean_types::lean::level::Context) -> PResult {
         let c = ctx.as_obj().ctor().expect("a PP.Context");
         let l_index = c.field(0).clone();
@@ -166,10 +170,12 @@ pub mod entries {
         super::to_result(&l, mvars, &l_index)
     }
     /// `Lean.Level.PP.Result.quote`.
+    #[lean_obj::lean_export("Lean.Level.PP.Result.quote", boxed)]
     pub fn result_quote(r: PResult, prec: &Nat) -> Syntax {
         super::result_quote(&r, prec)
     }
     /// `Lean.Level.quote u prec mvars lIndex?`.
+    #[lean_obj::lean_export("Lean.Level.quote", boxed)]
     pub fn level_quote(u: Level, prec: &Nat, mvars: bool, l_index: Obj) -> Syntax {
         super::result_quote(&super::to_result(&u, mvars, &l_index), prec)
     }
@@ -236,10 +242,12 @@ pub mod format_entries {
     use super::*;
 
     /// `Lean.Level.PP.Result.format`.
+    #[lean_obj::lean_export("Lean.Level.PP.Result.format", boxed)]
     pub fn result_format(r: PResult, top: bool) -> lean_types::init::data::format::basic::Format {
         super::result_format(&r, top)
     }
     /// `Lean.Level.format u mvars lIndex?`: `PP.toResult u |>.format true`.
+    #[lean_obj::lean_export("Lean.Level.format", boxed)]
     pub fn level_format(
         u: Level,
         mvars: bool,
@@ -258,17 +266,20 @@ pub mod instance_lambdas {
 
     /// `instToFormat._lam_0`, the `lIndex? := fun _ => none` of ToFormat Level, Quote Level and
     /// ToString Level (Level.lean:505).
+    #[lean_obj::lean_export("Lean.Level.instToFormat._lam_0", boxed)]
     pub fn inst_to_format_lam_0(_u: &Obj) -> Obj {
         lean_types::Option::<Nat>::none().into_obj()
     }
 
     /// `instToFormat._lam_1 lIndex? u`: `Level.format u (mvars := true) lIndex?` (Level.lean:505).
+    #[lean_obj::lean_export("Lean.Level.instToFormat._lam_1")]
     pub fn inst_to_format_lam_1(l_index: Obj, u: Obj) -> Obj {
         super::format_entries::level_format(Level::from_obj(u), true, l_index).into_obj()
     }
 
     /// `instToString._lam_1 lIndex? u`: `Format.pretty (format u)` at the default width, indent
     /// 0 and column 0 (Level.lean:508).
+    #[lean_obj::lean_export("Lean.Level.instToString._lam_1")]
     pub fn inst_to_string_lam_1(l_index: Obj, u: Obj) -> Obj {
         slean_init::core_data::init::data::format::basic::pretty(
             super::format_entries::level_format(Level::from_obj(u), true, l_index),
@@ -281,6 +292,7 @@ pub mod instance_lambdas {
 
     /// `instQuoteMkStr1._lam_1 lIndex? u`: `Level.quote u (prec := 0) (mvars := true) lIndex?`
     /// (Level.lean:514).
+    #[lean_obj::lean_export("Lean.Level.instQuoteMkStr1._lam_1")]
     pub fn inst_quote_mk_str1_lam_1(l_index: Obj, u: Obj) -> Obj {
         super::entries::level_quote(Level::from_obj(u), &Nat::small(0), true, l_index).into_obj()
     }
@@ -288,6 +300,7 @@ pub mod instance_lambdas {
     /// `instReprData._lam_0 v prec` (Level.lean:52): `Level.mkData <hash>`, with `(depth := d)`
     /// when the depth is not 0, then `(hasMVar := true)` and `(hasParam := true)` when set, in
     /// application parentheses at `prec`.
+    #[lean_obj::lean_export("Lean.instReprData._lam_0", boxed)]
     pub fn inst_repr_data_lam_0(v: u64, prec: &Obj) -> Obj {
         use crate::data::vocab::level::{data_depth, data_has_mvar, data_has_param, data_hash};
         use lean_types::init::data::format::basic::FormatApi as _;

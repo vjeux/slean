@@ -11,28 +11,34 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Constructions", "BRecOn"];
     namespace ["Lean"];
-    init_fn_meta_mk_b_rec_on = 2304625798: "Meta.mkBRecOn", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.BRecOn.0.Lean.initFn._@.Lean.Meta.Constructions.BRecOn.2304625798._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_mk_b_rec_on = 2304625798: "Meta.mkBRecOn", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Constructions", "CasesOn"];
     namespace ["Lean"];
-    init_fn_meta_mk_cases_on = 989523109: "Meta.mkCasesOn", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CasesOn.0.Lean.initFn._@.Lean.Meta.Constructions.CasesOn.989523109._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_mk_cases_on = 989523109: "Meta.mkCasesOn", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Constructions", "NoConfusion"];
     namespace ["Lean"];
-    init_fn_meta_mk_no_confusion = 1240126624: "Meta.mkNoConfusion", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.NoConfusion.0.Lean.initFn._@.Lean.Meta.Constructions.NoConfusion.1240126624._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_mk_no_confusion = 1240126624: "Meta.mkNoConfusion", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Match", "MatchEqs"];
     namespace ["Lean", "Meta", "Match"];
-    init_fn_meta_match_match_eqs = 3248161880: "Meta.Match.matchEqs", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3248161880._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_match_match_eqs = 3248161880: "Meta.Match.matchEqs", false;
 }
 
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.IndPredBelow): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.initFn._@.Lean.Meta.IndPredBelow.3441964792._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_ind_pred_below()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -55,6 +61,12 @@ pub fn init_fn_meta_ind_pred_below()
 }
 
 /// `builtin_initialize` of 5 `registerTraceClass`es (Lean.Meta.SizeOf): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.SizeOf.0.Lean.Meta.initFn._@.Lean.Meta.SizeOf.726572898._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "SizeOf"],
@@ -95,6 +107,11 @@ pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system:
 /// `builtin_initialize matchEqnsExt : EnvExtension MatchEqnsExtState ← registerEnvExtension
 /// (pure {}) (asyncMode := .local) (logWrites := true)` (Lean.Meta.Match.MatchEqsExt): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqsExt.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqsExt.3224184366._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_match_eqns_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -115,6 +132,11 @@ const SPARSE_CASES_ON: &[&str] = &["Lean", "Meta", "Constructions", "SparseCases
 /// `builtin_initialize sparseCasesOnCacheExt : EnvExtension (PHashMap SparseCasesOnKey Name) ←
 /// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`
 /// (Lean.Meta.Constructions.SparseCasesOn, a private declaration): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.2982463813._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sparse_cases_on_cache_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -164,6 +186,11 @@ fn sparse_cases_on_info_export(env: lean_obj::Obj, s: &lean_obj::Obj) -> lean_ob
 /// `builtin_initialize sparseCasesOnInfoExt : MapDeclarationExtension SparseCasesOnInfo ←
 /// mkMapDeclarationExtension (exportEntriesFn := …)` (Lean.Meta.Constructions.SparseCasesOn, a
 /// private declaration): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.1625393638._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sparse_cases_on_info_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_map_declaration_extension(
@@ -174,6 +201,11 @@ pub fn init_fn_sparse_cases_on_info_ext()
 
 /// `builtin_initialize matcherLikeExt : TagDeclarationExtension ← mkTagDeclarationExtension
 /// (asyncMode := .sync)` (Lean.Meta.Match.MatcherInfo): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.initFn._@.Lean.Meta.Match.MatcherInfo.3189009982._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -188,6 +220,10 @@ pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::sys
 // of its symbol, never a Rust closure (an external object would keep the heap image from saving).
 
 /// MatchEqs' first predicate (`_lam_0`): `(isMatchEqName? · · |>.isSome)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2",
+    boxed
+)]
 pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     use lean_types::OptionApi as _;
     crate::meta_match::match_::match_eqs::private_entries::is_match_eq_name_q(
@@ -199,6 +235,10 @@ pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -
 }
 
 /// MatchEqs' second predicate (`_lam_0`): `(isMatchCongrEqName? · · |>.isSome)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2",
+    boxed
+)]
 pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     use lean_types::OptionApi as _;
     crate::meta_match::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
@@ -271,6 +311,12 @@ fn sparse_cases_on_eq_reserved_name_predicate_ref(
 
 /// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchEqName? · · |>.isSome)`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_match_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(match_eqs_predicate_pap())
@@ -278,6 +324,12 @@ pub fn init_fn_match_eqs_reserved_name_predicate()
 
 /// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchCongrEqName? · ·
 /// |>.isSome)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_match_congr_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(match_congr_eqs_predicate_pap())
@@ -285,6 +337,12 @@ pub fn init_fn_match_congr_eqs_reserved_name_predicate()
 
 /// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate isName` (its private
 /// `isName`, an entry): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.3147303576._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_sparse_cases_on_eq_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(sparse_cases_on_eq_is_name_pap())
@@ -304,6 +362,12 @@ lean_obj::import! {
 
 /// MatchEqs' first action: a match equation name's equations generated
 /// (`getEquationsForImpl`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3170112230._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_match_eqs_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
@@ -325,6 +389,12 @@ pub fn init_fn_match_eqs_reserved_name_action()
 
 /// MatchEqs' second action: a match congruence equation name's equations generated
 /// (`genMatchCongrEqnsImpl`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.2767730534._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_match_congr_eqs_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
@@ -348,6 +418,12 @@ pub fn init_fn_match_congr_eqs_reserved_name_action()
 
 /// SparseCasesOnEq's action: its equation realized for the sparse `casesOn` the name extends
 /// (`assert! name = name'`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
@@ -379,6 +455,11 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
 
 /// MatchPatternAttr's `match_pattern` tag attribute's `validate` (`_lam_0`): at the export
 /// level a public declaration has, the declaration must be a definition.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._lam_0._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn match_pattern_attr_validate(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_obj::Obj,
@@ -443,6 +524,11 @@ pub fn match_pattern_attr_validate(
     range = "15:0-40:116",
     selection = "34:19-34:35"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_match_pattern_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -486,6 +572,11 @@ fn matcher_ext_add_entry(s: lean_obj::Obj, e: &lean_obj::Obj) -> lean_obj::Obj {
 /// (mkStateFromImportedEntries State.addEntry {} es).switch, asyncMode := .async .mainEnv,
 /// logWrites := true, exportEntriesFnEx? := … }`: its `initFn`. A private matcher's info exports
 /// at the private level only.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.367541193._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_matcher_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::SMapExt as _;
@@ -567,6 +658,11 @@ pub fn init_fn_matcher_extension()
 
 /// CtorElim's `gen_constructor_elims` attribute's `add` (`_lam_1`; three hoisted constants
 /// first): global only, then `mkCtorIdx decl` and `mkCtorElim decl` at `MetaM.run'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_1._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn gen_constructor_elims_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -593,6 +689,11 @@ pub fn gen_constructor_elims_attr_add(
 
 /// CtorElim's `gen_constructor_elims` attribute's `erase` (`_lam_2`; the attribute's name
 /// captured): the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._lam_2._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn gen_constructor_elims_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -603,6 +704,12 @@ pub fn gen_constructor_elims_attr_erase(
 
 /// CtorElim's `builtin_initialize registerBuiltinAttribute { name := `gen_constructor_elims, … }`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_gen_constructor_elims_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -636,11 +743,16 @@ lean_obj::import! {
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Match"];
     namespace ["Lean"];
-    init_fn_meta_match = 3442551600: "Meta.Match", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.0.Lean.initFn._@.Lean.Meta.Match.3442551600._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_match = 3442551600: "Meta.Match", false;
 }
 
 /// Lean.Meta.Constructions.CtorElim's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
 /// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._regBuiltin._private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn.docString_1._@.Lean.Meta.Constructions.CtorElim.299025572._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ctor_elim_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
     let n = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Constructions", "CtorElim"],

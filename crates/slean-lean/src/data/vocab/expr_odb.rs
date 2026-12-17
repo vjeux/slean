@@ -156,42 +156,52 @@ pub mod entries {
     use super::*;
 
     /// `Lean.Literal.hash`.
+    #[lean_obj::lean_export("Lean.Literal.hash", boxed)]
     pub fn literal_hash(l: &Literal) -> u64 {
         super::literal_hash(l)
     }
     /// `Lean.Literal.lt`.
+    #[lean_obj::lean_export("Lean.Literal.lt", boxed)]
     pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
         super::literal_lt(a, b)
     }
     /// `Lean.Expr.getAppArgsAux` (private).
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsAux")]
     pub fn get_app_args_aux(e: Expr, as_: LArray<Expr>, i: Nat) -> LArray<Expr> {
         super::get_app_args_aux(e, as_, i)
     }
     /// `Lean.Expr.getAppRevArgsAux` (private).
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux")]
     pub fn get_app_rev_args_aux(e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
         super::get_app_rev_args_aux(e, as_)
     }
     /// `Lean.Expr.getAppArgsN`.
+    #[lean_obj::lean_export("Lean.Expr.getAppArgsN")]
     pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
         super::get_app_args_n(e, n)
     }
     /// `Lean.Expr.getAppArgsN.loop` (private).
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop")]
     pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
         super::get_app_args_n_loop(i, e, as_)
     }
     /// `Lean.FVarIdSet.insert`.
+    #[lean_obj::lean_export("Lean.FVarIdSet.insert")]
     pub fn fvar_id_set_insert(s: TreeSet<FVarId>, f: FVarId) -> TreeSet<FVarId> {
         super::fvar_id_set_insert(s, f)
     }
     /// `Lean.FVarIdSet.union`.
+    #[lean_obj::lean_export("Lean.FVarIdSet.union")]
     pub fn fvar_id_set_union(a: TreeSet<FVarId>, b: TreeSet<FVarId>) -> TreeSet<FVarId> {
         super::fvar_id_set_union(&a, b)
     }
     /// `Lean.FVarIdSet.ofList`.
+    #[lean_obj::lean_export("Lean.FVarIdSet.ofList", boxed)]
     pub fn fvar_id_set_of_list(l: &lean_types::List<FVarId>) -> TreeSet<FVarId> {
         super::fvar_id_set_of_list(l)
     }
     /// `Lean.MVarIdSet.insert`.
+    #[lean_obj::lean_export("Lean.MVarIdSet.insert")]
     pub fn mvar_id_set_insert(s: TreeSet<MVarId>, m: MVarId) -> TreeSet<MVarId> {
         super::mvar_id_set_insert(s, m)
     }
@@ -286,6 +296,7 @@ pub mod more_entries {
     }
 
     /// `Lean.Expr.updateConst!Impl` (private): `e` when the levels are the same objects.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateConst!Impl")]
     pub fn update_const_bang_impl(
         e: Expr,
         new_levels: lean_types::List<lean_types::lean::level::Level>,
@@ -307,6 +318,7 @@ pub mod more_entries {
         }
     }
     /// `Lean.Expr.updateSort!Impl` (private): `e` when the level is the same object.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateSort!Impl", boxed)]
     pub fn update_sort_bang_impl(e: &Expr, new_level: lean_types::lean::level::Level) -> Expr {
         match e.view() {
             ExprView::Sort { u } => {
@@ -326,6 +338,7 @@ pub mod more_entries {
     }
     /// `Lean.Expr.updateForall!Impl` (private): `e` when the domain and body are the same objects
     /// and the binder info is unchanged.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateForall!Impl", boxed, repr(x1 = u8))]
     pub fn update_forall_bang_impl(
         e: Expr,
         new_binfo: lean_types::lean::expr::BinderInfo,
@@ -358,20 +371,24 @@ pub mod more_entries {
     }
 
     /// `Lean.Expr.updateMData!Impl` (private).
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateMData!Impl")]
     pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         super::update_mdata_bang_impl(e, new_expr)
     }
     /// `Lean.Expr.updateProj!Impl` (private).
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateProj!Impl")]
     pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         super::update_proj_bang_impl(e, new_expr)
     }
     /// `Lean.Expr.getArg!`.
+    #[lean_obj::lean_export("Lean.Expr.getArg!", boxed)]
     pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
         super::get_arg_bang(e, i, n)
     }
 }
 
 /// `FVarIdSet.ofArray l` (src/Lean/Expr.lean): `Std.TreeSet.ofArray l _`, the ids inserted in order.
+#[lean_obj::lean_export("Lean.FVarIdSet.ofArray", boxed)]
 pub fn fvar_id_set_of_array(l: &lean_obj::LArray<FVarId>) -> TreeSet<FVarId> {
     use lean_containers::TreeSetExt as _;
     l.iter()
@@ -386,6 +403,9 @@ pub mod spec_entries {
 
     /// `Std.DTreeMap.Internal.Impl.insert k v t` at `MVarIdSet.insert`'s order (`MVarId`s by
     /// `Name.quickCmp` of their names).
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.insert._at_.Lean.MVarIdSet.insert.spec_1._redArg"
+    )]
     pub fn dtree_insert_mvar_id(
         k: lean_obj::Obj,
         v: lean_obj::Obj,
@@ -399,6 +419,9 @@ pub mod spec_entries {
 
     /// `Std.DTreeMap.Internal.Impl.insert k v t` at `FVarIdSet`'s order (`FVarId`s by
     /// `Name.quickCmp` of their names).
+    #[lean_obj::lean_export(
+        "Std.DTreeMap.Internal.Impl.insert._at_.Lean.instSingletonFVarIdFVarIdSet.spec_1._redArg"
+    )]
     pub fn dtree_insert_fvar_id(
         k: lean_obj::Obj,
         v: lean_obj::Obj,
@@ -412,6 +435,7 @@ pub mod spec_entries {
 }
 
 /// `MVarIdSet.ofArray l` (src/Lean/Expr.lean): `Std.TreeSet.ofArray l _`, the ids inserted in order.
+#[lean_obj::lean_export("Lean.MVarIdSet.ofArray", boxed)]
 pub fn mvar_id_set_of_array(l: &lean_obj::LArray<MVarId>) -> TreeSet<MVarId> {
     use lean_containers::TreeSetExt as _;
     l.iter()
@@ -424,6 +448,7 @@ pub mod app_spine_entries {
     use lean_types::lean::expr::ExprView;
 
     /// `getAppNumArgsAux e n` (private): `n` plus the arguments `e` is applied to.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppNumArgsAux", boxed)]
     pub fn get_app_num_args_aux(e: &Expr, n: lean_obj::Nat) -> lean_obj::Nat {
         let mut e = e.clone();
         let mut k: u64 = 0;
@@ -437,6 +462,7 @@ pub mod app_spine_entries {
 
     /// `getBoundedAppArgsAux e as i` (private): the last `i` arguments set into `as` from index
     /// `i - 1` down.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getBoundedAppArgsAux")]
     pub fn get_bounded_app_args_aux(
         e: Expr,
         as_: lean_obj::LArray<Expr>,
@@ -460,6 +486,7 @@ pub mod app_spine_entries {
 
     /// `withAppAux k e as i`: down the spine, each argument set at `i` (counting down), then
     /// `k f as` at the head.
+    #[lean_obj::lean_export("Lean.Expr.withAppAux", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn with_app_aux(
         k: lean_obj::Obj,
         e: Expr,
@@ -482,6 +509,7 @@ pub mod app_spine_entries {
 
     /// `updateApp!Impl e newFn newArg` (private): `e` itself when both parts are pointer-equal,
     /// `mkApp newFn newArg` otherwise; a panic for a non-application.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateApp!Impl", boxed)]
     pub fn update_app_bang_impl(e: &Expr, new_fn: Expr, new_arg: Expr) -> Expr {
         match e.view() {
             ExprView::App { r#fn, arg } => {
@@ -516,6 +544,7 @@ fn set_bang(as_: lean_obj::LArray<Expr>, i: usize, a: Expr) -> lean_obj::LArray<
 
 /// `mkFreshFVarId : m FVarId` (src/Lean/Expr.lean): `return { name := (← mkFreshId) }` (an
 /// `FVarId` is its name).
+#[lean_obj::lean_export("Lean.mkFreshFVarId", erased = [0], red_arg(x1, x2))]
 pub fn mk_fresh_fvar_id(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     ngen: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
@@ -547,38 +576,56 @@ pub mod inst_entries {
         uint64_dec_eq_pap().into_obj()
     }
     /// `instance : BEq ExprStructEq := ⟨ExprStructEq.beq⟩`.
+    #[lean_obj::lean_export("Lean.ExprStructEq.instBEq")]
     pub fn expr_struct_eq_inst_beq() -> lean_obj::Obj {
         expr_struct_eq_beq_pap().into_obj()
     }
     /// `instance : Hashable ExprStructEq := ⟨ExprStructEq.hash⟩`.
+    #[lean_obj::lean_export("Lean.ExprStructEq.instHashable")]
     pub fn expr_struct_eq_inst_hashable() -> lean_obj::Obj {
         expr_struct_eq_hash_pap().into_obj()
     }
     /// `instance : ToString ExprStructEq := ⟨fun e => toString e.val⟩` (`Expr.dbgToString`).
+    #[lean_obj::lean_export("Lean.ExprStructEq.instToString")]
     pub fn expr_struct_eq_inst_to_string() -> lean_obj::Obj {
         expr_dbg_to_string_pap().into_obj()
     }
     /// `instance : BEq Expr where beq := Expr.eqv`.
+    #[lean_obj::lean_export("Lean.Expr.instBEq")]
     pub fn expr_inst_beq() -> lean_obj::Obj {
         expr_eqv_pap().into_obj()
     }
     /// `instance : ToString Expr := ⟨Expr.dbgToString⟩`.
+    #[lean_obj::lean_export("Lean.Expr.instToString")]
     pub fn expr_inst_to_string() -> lean_obj::Obj {
         expr_dbg_to_string_pap().into_obj()
     }
 
     /// `instance : Singleton FVarId FVarIdSet`: its function's closure (the `_lam_0` vocab::expr ports).
+    #[lean_obj::lean_export("Lean.instSingletonFVarIdFVarIdSet")]
     pub fn inst_singleton_fvar_id_set() -> lean_obj::Obj {
         singleton_fvar_id_set_lam_0_pap().into_obj()
     }
 
     /// The empty `FVarIdSet`/`MVarIdSet` (`Std.TreeSet`'s `.leaf`, constructor 1), the value of
     /// their `EmptyCollection` and `Inhabited` instances and those instances' `_aux_1`.
+    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedMVarIdSet")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdSet")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionMVarIdSet")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdSet")]
     pub fn empty_id_set() -> lean_obj::Obj {
         lean_obj::Obj::boxed(1)
     }
     /// The empty `FVarIdHashSet` (`Std.HashSet.empty`: size 0, 16 empty buckets), the value of
     /// its `EmptyCollection` and `Inhabited` instances and their `_aux_1`.
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedFVarIdHashSet")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet._aux_1")]
+    #[lean_obj::lean_export("Lean.instEmptyCollectionFVarIdHashSet")]
     pub fn empty_fvar_id_hash_set() -> lean_obj::Obj {
         let buckets: lean_obj::LArray<lean_obj::Obj> =
             lean_obj::LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
@@ -594,10 +641,13 @@ pub mod inst_entries {
 /// Port entries of `Expr.Data`'s instances (src/Lean/Expr.lean).
 pub mod data_inst_entries {
     /// `instance : Inhabited Expr.Data := inferInstanceAs (Inhabited UInt64)` (and its `_aux_1`): 0.
+    #[lean_obj::lean_export("Lean.instInhabitedData_1._aux_1")]
+    #[lean_obj::lean_export("Lean.instInhabitedData_1")]
     pub fn inst_inhabited_data() -> u64 {
         0
     }
     /// `instance : BEq Expr.Data where beq (a b : UInt64) := a == b`: `UInt64.decEq`'s closure.
+    #[lean_obj::lean_export("Lean.instBEqData_1")]
     pub fn inst_beq_data() -> lean_obj::Obj {
         super::inst_entries::uint64_dec_eq_closure()
     }
@@ -605,6 +655,7 @@ pub mod data_inst_entries {
 
 /// `updateLet!Impl e newType newVal newBody newNondep` (private, src/Lean/Expr.lean:1961): `e`
 /// itself when its parts are pointer-equal to the new ones and its `nondep` flag is unchanged.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateLet!Impl", boxed)]
 pub fn update_let_bang_impl(e: Expr, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
     use lean_types::lean::expr::{ExprApi as _, ExprView};
     let same = |a: &Expr, b: &Expr| a.as_obj().ptr_eq(b.as_obj());

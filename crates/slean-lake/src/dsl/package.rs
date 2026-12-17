@@ -204,6 +204,7 @@ pub(crate) fn abbrev(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> S
     decl = "_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand",
     lean_src = "Lake/DSL/Package.lean:22"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand", boxed)]
 pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
         throw_error_at_cmd::<()>(m, &stx, msg("ill-formed package declaration"))
@@ -334,6 +335,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     decl = "_private.Lake.DSL.Package.0.Lake.DSL.expandPostUpdateDecl",
     lean_src = "Lake/DSL/Package.lean:50"
 )]
+#[lean_obj::lean_export("_private.Lake.DSL.Package.0.Lake.DSL.expandPostUpdateDecl", boxed)]
 pub fn expand_post_update_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,

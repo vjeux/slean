@@ -7,25 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqPolyQ.beq`.
-    pap fn lean_grind_comm_ring_inst_beq_poly_q_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed" / 2;
-}
-/// `Lean.Grind.CommRing.instBEqPolyQ`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqPolyQ")]
-pub fn lean_grind_comm_ring_inst_beq_poly_q() -> lean_types::init::prelude::BEq<lean_types::init::grind::ring::field_solver::PolyQ> {
-    <lean_types::init::prelude::BEq<lean_types::init::grind::ring::field_solver::PolyQ> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::field_solver::PolyQ>>::mk(
-        lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_poly_q_closure()))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Grind.CommRing.instReprPolyQ.repr`.
-    pap fn lean_grind_comm_ring_inst_repr_poly_q_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instReprPolyQ_repr___boxed" / 2;
-}
-/// `Lean.Grind.CommRing.instReprPolyQ`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprPolyQ")]
-pub fn lean_grind_comm_ring_inst_repr_poly_q() -> lean_types::init::data::repr::Repr<lean_types::init::grind::ring::field_solver::PolyQ> {
-    <lean_types::init::data::repr::Repr<lean_types::init::grind::ring::field_solver::PolyQ> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ring::field_solver::PolyQ>>::mk(
-        lean_obj::Value::into_obj(lean_grind_comm_ring_inst_repr_poly_q_closure()))
-}
-}

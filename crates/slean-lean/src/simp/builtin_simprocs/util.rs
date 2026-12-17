@@ -29,6 +29,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.Simp.evalPropStep p result`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalPropStep", monad = MetaSimpM, boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_prop_step(m: &mut SimpM<'_>, p: Expr, result: bool) -> R<Step> {
         super::eval_prop_step(m, &p, result)
     }
@@ -43,11 +44,13 @@ pub mod exports {
     }
 
     /// `evalEqPropStep e eq mkNeProof`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalEqPropStep", monad = MetaSimpM, boxed)]
     pub fn eval_eq_prop_step(m: &mut SimpM<'_>, e: Expr, eq: bool, k: lean_obj::Obj) -> R<Step> {
         super::eval_eq_prop_step(m, &e, eq, |m| run_proof(m, &k))
     }
 
     /// `evalNePropStep e ne mkNeProof`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalNePropStep", monad = MetaSimpM, boxed)]
     pub fn eval_ne_prop_step(m: &mut SimpM<'_>, e: Expr, ne: bool, k: lean_obj::Obj) -> R<Step> {
         super::eval_ne_prop_step(m, &e, ne, |m| run_proof(m, &k))
     }

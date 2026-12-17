@@ -836,6 +836,10 @@ pub fn mk_inhabited_instance_handler(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing",
+        boxed
+    )]
     pub fn mk_inhabited_instance_using(
         c: &mut CommandM<'_>,
         inductive_type_name: Name,
@@ -846,11 +850,16 @@ pub mod exports {
         super::mk_inhabited_instance_using(c, &inductive_type_name, &ctor_name, add_hypotheses)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstance",
+        boxed
+    )]
     pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: Name) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::mk_inhabited_instance(c, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInhabitedInstanceHandler", boxed)]
     pub fn mk_inhabited_instance_handler(
         c: &mut CommandM<'_>,
         decl_names: &LArray<Name>,
@@ -860,11 +869,19 @@ pub mod exports {
         super::mk_inhabited_instance_handler(c, &names)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.solveMVarsWithDefault",
+        boxed
+    )]
     pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: Expr) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::solve_mvars_with_default(t, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.mkInstanceCmd?",
+        boxed
+    )]
     pub fn mk_instance_cmd_q(
         t: &mut TermM<'_>,
         inductive_type_name: Name,

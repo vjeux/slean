@@ -55,6 +55,7 @@ pub fn eval_term(m: &mut TermM<'_>, ty: &Expr, value: Syntax, safety: u8) -> R<O
 }
 
 /// `evalTerm α type value safety`.
+#[lean_obj::lean_export("Lean.Elab.Term.evalTerm", erased = [0], boxed, repr(x3 = u8))]
 pub fn entry_eval_term(
     m: &mut TermM<'_>,
     ty: Expr,
@@ -66,6 +67,11 @@ pub fn entry_eval_term(
 
 /// `evalTerm`'s `_redArg` form (its erased `α` dropped, the arguments as objects), which
 /// downstream compiled code calls.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.evalTerm._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn entry_eval_term_red_arg(m: &mut TermM<'_>, ty: Obj, value: Obj, safety: u8) -> R<Obj> {
     eval_term(m, &Expr::from_obj(ty), Syntax::from_obj(value), safety)
 }

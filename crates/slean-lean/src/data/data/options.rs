@@ -62,10 +62,12 @@ pub fn empty() -> Options {
     Options::mk(Map::empty().into_obj(), false)
 }
 /// `Options.find? o k`.
+#[lean_obj::lean_export("Lean.Options.find?", boxed)]
 pub fn find_q(o: &Options, k: &Name) -> LOption<DataValue> {
     LOption::from_option(map(o).get(quick_cmp, k).cloned())
 }
 /// `Options.contains o k`.
+#[lean_obj::lean_export("Lean.Options.contains", boxed)]
 pub fn contains(o: &Options, k: &Name) -> bool {
     map(o).contains(quick_cmp, k)
 }
@@ -77,6 +79,7 @@ pub fn get_bool_q(o: &Options, k: &Name) -> Option<bool> {
     }
 }
 /// `Options.getBool o k defVal`: a set Boolean option, else `defVal`.
+#[lean_obj::lean_export("Lean.Options.getBool", boxed)]
 pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => v,
@@ -84,6 +87,7 @@ pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     }
 }
 /// `Options.insert o k v`: `hasTrace` once a `trace` option is set.
+#[lean_obj::lean_export("Lean.Options.insert")]
 pub fn insert(o: Options, k: Name, v: DataValue) -> Options {
     let has_trace = o.has_trace() || is_prefix_of(N_TRACE.get(), &k);
     let mut obj = o.into_obj();
@@ -97,10 +101,12 @@ pub fn insert(o: Options, k: Name, v: DataValue) -> Options {
         .with_has_trace(has_trace)
 }
 /// `Options.setBool o k v`.
+#[lean_obj::lean_export("Lean.Options.setBool", boxed)]
 pub fn set_bool(o: Options, k: Name, v: bool) -> Options {
     insert(o, k, DataValue::of_bool(v))
 }
 /// `Options.erase o k`: `hasTrace` recomputed from the remaining keys.
+#[lean_obj::lean_export("Lean.Options.erase", boxed)]
 pub fn erase(o: Options, k: &Name) -> Options {
     let mut obj = o.into_obj();
     let m = {
@@ -115,10 +121,12 @@ pub fn erase(o: Options, k: &Name) -> Options {
         .with_has_trace(has_trace)
 }
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
+#[lean_obj::lean_export("Lean.Options.getInPattern", boxed)]
 pub fn get_in_pattern(o: &Options) -> bool {
     get_bool(o, N_IN_PATTERN.get(), false)
 }
 /// `Options.get? o k`, through the `KVMap.Value` instance's `ofDataValue?`.
+#[lean_obj::lean_export("Lean.Options.get?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn options_get_q(inst: Value_, o: &Options, k: &Name) -> LOption<Obj> {
     match map(o).get(quick_cmp, k) {
         Some(v) => LOption::from_obj(
@@ -128,6 +136,7 @@ pub fn options_get_q(inst: Value_, o: &Options, k: &Name) -> LOption<Obj> {
     }
 }
 /// `Options.get o k defVal`.
+#[lean_obj::lean_export("Lean.Options.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed), red_arg_boxed)]
 pub fn options_get(inst: Value_, o: &Options, k: &Name, def_val: &Obj) -> Obj {
     options_get_q(inst, o, k)
         .get()
@@ -135,11 +144,13 @@ pub fn options_get(inst: Value_, o: &Options, k: &Name, def_val: &Obj) -> Obj {
         .unwrap_or_else(|| def_val.clone())
 }
 /// `Options.set o k v`, through the instance's `toDataValue`.
+#[lean_obj::lean_export("Lean.Options.set", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn options_set(inst: Value_, o: Options, k: Name, v: Obj) -> Options {
     let dv = DataValue::from_obj(Closure::cast_ref(inst.to_data_value()).apply1(v));
     insert(o, k, dv)
 }
 /// `Option.get? opts opt`.
+#[lean_obj::lean_export("Lean.Option.get?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn option_get_q(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> LOption<Obj> {
     options_get_q(inst, opts, opt.name())
 }
@@ -149,6 +160,7 @@ pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Ob
 }
 /// `Option.get opts opt`, over any view of the value (spec 016 FR54: lean-calls' item is
 /// generic, the export glue instantiates `Obj`; the same objects).
+#[lean_obj::lean_export("Lean.Option.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "&lean_types::lean::data::options::Option<lean_obj::Obj>"))]
 pub fn option_get<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: &Options,
@@ -163,6 +175,7 @@ pub fn option_get<T: Value>(
 /// `Option.set opts opt val`.
 /// Over any view of the value (spec 016 FR54: lean-calls' item is generic, the export glue
 /// instantiates `Obj`; the same objects).
+#[lean_obj::lean_export("Lean.Option.set", erased = [0], red_arg(x1, x2, x3, x4), types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "lean_types::lean::data::options::Option<lean_obj::Obj>", x4 = "lean_obj::Obj"))]
 pub fn option_set<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: Options,
@@ -178,6 +191,7 @@ pub fn option_set<T: Value>(
 }
 /// `Option.setIfNotSet opts opt val`.
 /// Over any view of the value (spec 016 FR54).
+#[lean_obj::lean_export("Lean.Option.setIfNotSet", erased = [0], red_arg(x1, x2, x3, x4), types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "lean_types::lean::data::options::Option<lean_obj::Obj>", x4 = "lean_obj::Obj"))]
 pub fn option_set_if_not_set<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: Options,
@@ -197,6 +211,7 @@ pub fn option_set_if_not_set<T: Value>(
 }
 /// `OptionDecl.fullDescr self`: the description, with the backward-compatibility note for
 /// `backward.*` options.
+#[lean_obj::lean_export("Lean.OptionDecl.fullDescr")]
 pub fn full_descr(d: OptionDecl) -> LString {
     let mut descr = d.descr().as_str().to_string();
     if is_prefix_of(N_BACKWARD.get(), d.name()) {
@@ -218,14 +233,17 @@ pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
     }
 }
 /// `Std.Format.getWidth o` (Lean/Data/Format.lean): `format.width`, `defWidth` (120) by default.
+#[lean_obj::lean_export("Lean.Std.Format.getWidth", boxed)]
 pub fn format_get_width(o: &Options) -> lean_obj::Nat {
     get_nat(o, N_FORMAT_WIDTH.get(), 120)
 }
 /// `Std.Format.getIndent o`: `format.indent`, `defIndent` (2) by default.
+#[lean_obj::lean_export("Lean.Std.Format.getIndent", boxed)]
 pub fn format_get_indent(o: &Options) -> lean_obj::Nat {
     get_nat(o, N_FORMAT_INDENT.get(), 2)
 }
 /// `Std.Format.getUnicode o`: `format.unicode`, `defUnicode` (`true`) by default.
+#[lean_obj::lean_export("Lean.Std.Format.getUnicode", boxed)]
 pub fn format_get_unicode(o: &Options) -> bool {
     get_bool(o, N_FORMAT_UNICODE.get(), true)
 }
@@ -259,6 +277,13 @@ crate::env::environment::keyed_tags! {
 
 /// `registerOption name decl`: only during initialization, once per name; tagged with the module
 /// whose initializers register it (spec 011 FR32).
+#[lean_obj::lean_export(
+    "Lean.registerOption",
+    symbol = "lean_register_option",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     // `Lean.initializing`: `IO.initializing` or importing (the `initialize`s of imported modules).
     if !crate::data::util::importing_flag::initializing() {
@@ -281,6 +306,7 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     Ok(Obj::boxed(0))
 }
 /// `getOptionDecls`: every registered option (an `IO` caller has no environment to see them by).
+#[lean_obj::lean_export("Lean.getOptionDecls", io, boxed)]
 pub fn get_option_decls() -> Result<Obj, IoError> {
     option_decls(None)
 }
@@ -304,6 +330,7 @@ pub fn option_decls(env: Option<&LeanEnvironment>) -> Result<Obj, IoError> {
     }))
 }
 /// `getOptionDecl name`: among every registered option (an `IO` caller has no environment).
+#[lean_obj::lean_export("Lean.getOptionDecl", io, boxed)]
 pub fn get_option_decl(name: Name) -> Result<OptionDecl, IoError> {
     option_decl(None, name)
 }
@@ -322,15 +349,18 @@ pub fn option_decl(env: Option<&LeanEnvironment>, name: Name) -> Result<OptionDe
     }
 }
 /// `getOptionDefaultValue name`.
+#[lean_obj::lean_export("Lean.getOptionDefaultValue", io, boxed)]
 pub fn get_option_default_value(name: Name) -> Result<DataValue, IoError> {
     Ok(get_option_decl(name)?.def_value().clone())
 }
 /// `getOptionDescr name`.
+#[lean_obj::lean_export("Lean.getOptionDescr", io, boxed)]
 pub fn get_option_descr(name: Name) -> Result<LString, IoError> {
     Ok(get_option_decl(name)?.descr().clone())
 }
 /// `Option.register name decl ref`: the declaration registered with its default as a
 /// `DataValue`, and the typed option.
+#[lean_obj::lean_export("Lean.Option.register", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn option_register(
     inst: Value_,
     name: Name,
@@ -354,20 +384,37 @@ pub fn option_register(
     Ok(LeanOption::mk(name, decl.def_value().clone()))
 }
 /// `Option.getBool opts name defValue` (exported to C).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Options.0.Lean.Option.getBool",
+    symbol = "lean_options_get_bool",
+    boxed
+)]
 pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
     get_bool(&opts, &name, def_value)
 }
 /// `Option.updateBool opts name val` (exported to C).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Options.0.Lean.Option.updateBool",
+    symbol = "lean_options_update_bool",
+    boxed
+)]
 pub fn option_update_bool(opts: Options, name: Name, val: bool) -> Options {
     set_bool(opts, name, val)
 }
 
 /// `getEmpty ()` (private): `Options.empty`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Options.0.Lean.Options.getEmpty",
+    symbol = "lean_options_get_empty",
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn get_empty(_u: Obj) -> Options {
     empty()
 }
 
 /// `Options.mergeBy f o1 o2`: `o2`'s entries merged into `o1`'s, `f k v1 v2` for a key in both.
+#[lean_obj::lean_export("Lean.Options.mergeBy")]
 pub fn merge_by(f: Obj, o1: Options, o2: Options) -> Options {
     use lean_containers::TreeMapExt;
     let f = lean_obj::closure::Closure::cast_ref(&f);
@@ -388,6 +435,7 @@ pub fn merge_by(f: Obj, o1: Options, o2: Options) -> Options {
 
 /// `instMonadOptionsOfMonadLift`: `getOptions` and `getOptionsUnrestricted` lifted from the inner
 /// monad.
+#[lean_obj::lean_export("Lean.instMonadOptionsOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_options_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
     opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
@@ -410,12 +458,14 @@ lean_obj::import! {
 
 /// `instance : ToFormat Name` (`instToFormatName_lean`; spec 016 FR16: the one-field class is the
 /// native closure of the exported `format`).
+#[lean_obj::lean_export("Lean.instToFormatName_lean")]
 pub fn inst_to_format_name() -> lean_obj::Obj {
     lean_obj::Value::into_obj(inst_to_format_name_lam_0_pap())
 }
 
 /// `instance : ToFormat Name`'s `format n := n.toString` (src/Lean/Data/Format.lean): the name
 /// escaped where needed, as text.
+#[lean_obj::lean_export("Lean.instToFormatName_lean._lam_0")]
 pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::text(
@@ -437,10 +487,12 @@ pub mod consts {
     });
 
     /// `Options.empty`.
+    #[lean_obj::lean_export("Lean.Options.empty")]
     pub fn options_empty() -> Options {
         EMPTY.get().clone()
     }
     /// `Options.instEmptyCollection := ⟨Options.empty⟩`.
+    #[lean_obj::lean_export("Lean.Options.instEmptyCollection")]
     pub fn options_inst_empty_collection() -> Options {
         EMPTY.get().clone()
     }
@@ -473,10 +525,12 @@ pub mod for_in {
     }
 
     /// `Options.instForInProdNameDataValueOfMonad`.
+    #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad", erased = [0], red_arg(x1))]
     pub fn inst_for_in(inst_monad: Monad<Obj>) -> lean_types::init::core::ForIn<Obj, Options> {
         Value::from_obj(lam_2_pap(inst_monad.into_obj()).into_obj())
     }
     /// The instance's `forIn` (the private `_private_1`).
+    #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad._private_1", erased = [0, 2], red_arg(x1, x3, x4, x5))]
     pub fn for_in_private_1(inst_monad: Monad<Obj>, opts: Options, init: Obj, f: Obj) -> Obj {
         for_in(inst_monad, &opts, init, f)
     }
@@ -485,16 +539,23 @@ pub mod for_in {
         use super::*;
 
         /// The instance's `forIn`.
+        #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad._redArg._lam_2", erased = [1])]
         pub fn opts_for_in_lam_2(inst: Obj, opts: Obj, init: Obj, f: Obj) -> Obj {
             for_in(Value::from_obj(inst), Options::cast_ref(&opts), init, f)
         }
         /// `fun k v b => f (k, v) b`.
+        #[lean_obj::lean_export(
+            "Lean.Options.instForInProdNameDataValueOfMonad._private_1._redArg._lam_0"
+        )]
         pub fn opts_for_in_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(k, v);
             Closure::cast_ref(&f).apply2(p.into_obj(), b)
         }
         /// `fun s => pure s.value`.
+        #[lean_obj::lean_export(
+            "Lean.Options.instForInProdNameDataValueOfMonad._private_1._redArg._lam_1"
+        )]
         pub fn opts_for_in_lam_1(p: Obj, step: Obj) -> Obj {
             let v = step.ctor().expect("ForInStep").field(0).clone();
             Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
@@ -553,10 +614,12 @@ pub mod to_string_inst {
     }
 
     /// `Options.instToString`.
+    #[lean_obj::lean_export("Lean.Options.instToString")]
     pub fn inst_to_string() -> Obj {
         INST.get().clone()
     }
     /// `Options.instToString._private_1 opts`.
+    #[lean_obj::lean_export("Lean.Options.instToString._private_1")]
     pub fn private_1(opts: Options) -> LString {
         LString::from_obj(to_string(&opts))
     }
@@ -566,10 +629,12 @@ pub mod to_string_inst {
         use super::*;
 
         /// `fun opts => toString (opts.foldr (fun k v acc => (k, v) :: acc) [])`.
+        #[lean_obj::lean_export("Lean.Options.instToString._lam_1")]
         pub fn opts_to_string_lam_1(_f: Obj, opts: Obj) -> Obj {
             to_string(Options::cast_ref(&opts))
         }
         /// `fun k v acc => (k, v) :: acc`.
+        #[lean_obj::lean_export("Lean.Options.instToString._private_1._lam_0")]
         pub fn opts_to_string_private_lam_0(k: Obj, v: Obj, acc: Obj) -> Obj {
             let p = lean_types::Prod::<Obj, Obj>::new(k, v).into_obj();
             List::<Obj>::cons(p, List::from_obj(acc)).into_obj()
@@ -608,6 +673,7 @@ pub mod generic {
     }
 
     /// `getBoolOption k defValue`: `return (← getOptions).get k defValue`.
+    #[lean_obj::lean_export("Lean.getBoolOption", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
     pub fn get_bool_option(
         inst_monad: Monad<Obj>,
         inst_opts: MonadOptions<Obj>,
@@ -628,6 +694,7 @@ pub mod generic {
     }
 
     /// `getNatOption k defValue`.
+    #[lean_obj::lean_export("Lean.getNatOption", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn get_nat_option(
         inst_monad: Monad<Obj>,
         inst_opts: MonadOptions<Obj>,
@@ -644,6 +711,7 @@ pub mod generic {
     }
 
     /// `opt.getM`: `return opt.get (← getOptions)`.
+    #[lean_obj::lean_export("Lean.Option.getM", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn option_get_m(
         inst_monad: Monad<Obj>,
         inst_opts: MonadOptions<Obj>,
@@ -660,6 +728,7 @@ pub mod generic {
     }
 
     /// `withInPattern x`: `withOptions (fun o => o.set `_inPattern true) x`.
+    #[lean_obj::lean_export("Lean.withInPattern", erased = [0, 1], red_arg(x2, x3))]
     pub fn with_in_pattern(
         with_options: lean_types::lean::data::options::MonadWithOptions<Obj>,
         x: Obj,
@@ -678,6 +747,7 @@ pub mod generic {
     }
 
     /// `instMonadWithOptionsOfMonadFunctor`: `withOptions f x := monadMap (withOptions f) x`.
+    #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor", erased = [0, 1], red_arg(x2, x3))]
     pub fn inst_monad_with_options_of_monad_functor(
         monad_map: lean_types::init::prelude::MonadFunctor<Obj>,
         with_options: lean_types::lean::data::options::MonadWithOptions<Obj>,
@@ -688,6 +758,7 @@ pub mod generic {
     }
 
     /// `Options.find o k` (`find?`).
+    #[lean_obj::lean_export("Lean.Options.find", boxed)]
     pub fn options_find(o: &Options, k: &Name) -> LOption<DataValue> {
         find_q(o, k)
     }
@@ -697,12 +768,14 @@ pub mod generic {
         use super::*;
 
         /// `getBoolOption`'s `_lam_0`.
+        #[lean_obj::lean_export("Lean.getBoolOption._redArg._lam_0", boxed)]
         pub fn get_bool_lam_0(k: &Obj, pure: Obj, def_value: u8, opts: &Obj) -> Obj {
             let v = get_bool(Options::cast_ref(opts), Name::cast_ref(k), def_value != 0);
             Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(v as usize))
         }
 
         /// `getNatOption`'s `_lam_0`.
+        #[lean_obj::lean_export("Lean.getNatOption._redArg._lam_0", boxed)]
         pub fn get_nat_lam_0(k: &Obj, pure: Obj, def_value: Obj, opts: &Obj) -> Obj {
             let v = match map(Options::cast_ref(opts))
                 .get(quick_cmp, Name::cast_ref(k))
@@ -715,6 +788,7 @@ pub mod generic {
         }
 
         /// `Option.getM`'s `_lam_0`.
+        #[lean_obj::lean_export("Lean.Option.getM._redArg._lam_0", boxed)]
         pub fn get_m_lam_0(inst: Obj, opt: &Obj, pure: Obj, opts: &Obj) -> Obj {
             let v = option_get(
                 Value_::from_obj(inst),
@@ -725,6 +799,7 @@ pub mod generic {
         }
 
         /// `withInPattern`'s `_lam_0`: `o.set `_inPattern true`.
+        #[lean_obj::lean_export("Lean.withInPattern._redArg._lam_0")]
         pub fn in_pattern_lam_0(inst: Obj, o: Obj) -> Obj {
             options_set(
                 Value_::from_obj(inst),
@@ -736,12 +811,14 @@ pub mod generic {
         }
 
         /// `instMonadWithOptionsOfMonadFunctor`'s `_lam_1`: `monadMap (withOptions f) x`.
+        #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_1", erased = [2])]
         pub fn with_options_lam_1(with_options: Obj, monad_map: Obj, f: Obj, x: Obj) -> Obj {
             let g = with_options_lam_0_pap(with_options, f);
             Closure::cast_ref(&monad_map).apply3(Obj::boxed(0), g.into_obj(), x)
         }
 
         /// Its `_lam_0`: `withOptions f y`.
+        #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_0", erased = [2])]
         pub fn with_options_lam_0(with_options: Obj, f: Obj, y: Obj) -> Obj {
             Closure::cast_ref(&with_options).apply3(Obj::boxed(0), f, y)
         }
@@ -749,6 +826,7 @@ pub mod generic {
 }
 
 /// `Format.pretty' f o` (src/Lean/Data/Format.lean): `pretty f (format.width.get o)`.
+#[lean_obj::lean_export("Lean.Std.Format.pretty'", boxed)]
 pub fn format_pretty_prime(
     f: lean_types::init::data::format::basic::Format,
     o: &Options,
@@ -930,6 +1008,7 @@ pub fn register_builtin_bool_option_deprecated(
 /// `quickCmp` and `BEq DataValue`: equal sizes, and every entry of one found in the other with an
 /// equal value. Both maps are ordered by `quickCmp`, so that is their in-order entries equal pairwise.
 /// The instance object is FR46's generated constant (a pap of this lambda; spec 016 FR46).
+#[lean_obj::lean_export("Lean.Options.instBEq._lam_0", boxed)]
 pub fn options_beq(o1: Obj, o2: Obj) -> u8 {
     options_beq_bool(o1, o2) as u8
 }
@@ -962,6 +1041,11 @@ fn options_beq_bool(o1: Obj, o2: Obj) -> bool {
 /// OptionDecl)` (Options.lean:115): its `initFn`, a new reference to the empty map (a tree map's
 /// leaf, `box(1)`). It is the first init step the all-Rust binary runs, and an unported one stops
 /// every run there ("… is not linked").
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Options.0.Lean.initFn._@.Lean.Data.Options.2861175937._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_option_decls_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(1))
         .as_obj()
@@ -982,12 +1066,12 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoformatprodnamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatProdNameDataValue___lam__0" / 1;
         pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_instinhabitedoptiondecls "Lean.instInhabitedOptionDecls" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_insttoformatdatavalue "Lean.instToFormatDataValue" = { obj(p_l_lean_insttoformatdatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_insttoformatkvmap "Lean.instToFormatKVMap" = { obj(p_l_lean_formatkvmap_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_insttoformatprodnamedatavalue "Lean.instToFormatProdNameDataValue" = { obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_option_register_auto_1 "Lean.Option.register._auto_1" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
-    lean_obj::lean_const! { pub c_l_lean_option_registerbuiltinoption "Lean.Option.registerBuiltinOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedOptionDecls")] pub c_l_lean_instinhabitedoptiondecls "Lean.instInhabitedOptionDecls" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatDataValue")] pub c_l_lean_insttoformatdatavalue "Lean.instToFormatDataValue" = { obj(p_l_lean_insttoformatdatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatKVMap")] pub c_l_lean_insttoformatkvmap "Lean.instToFormatKVMap" = { obj(p_l_lean_formatkvmap_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToFormatProdNameDataValue")] pub c_l_lean_insttoformatprodnamedatavalue "Lean.instToFormatProdNameDataValue" = { obj(p_l_lean_insttoformatprodnamedatavalue_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.register._auto_1")] pub c_l_lean_option_register_auto_1 "Lean.Option.register._auto_1" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerBuiltinOption")] pub c_l_lean_option_registerbuiltinoption "Lean.Option.registerBuiltinOption" = {
         let v1257_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let v1256_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let v1253_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
@@ -1042,7 +1126,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_31 "Lean.Option.registerBuiltinOption._closed_31" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_4 "Lean.Option.registerBuiltinOption._closed_4" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_option_registerbuiltinoption_closed_6 "Lean.Option.registerBuiltinOption._closed_6" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_option_registeroption "Lean.Option.registerOption" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Option.registerOption")] pub c_l_lean_option_registeroption "Lean.Option.registerOption" = {
         let v1266_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
         let v1265_x_1 = c_l_lean_option_registerbuiltinoption_closed_31();
         let v1275_x_1 = c_l_lean_option_registerbuiltinoption_closed_28();
@@ -1072,7 +1156,7 @@ pub mod lean_consts {
         let v1267_x_3 = f_l_lean_name_mkstr3(v1264_x_3.clone(), v1264_x_2.clone(), v1264_x_1.clone());
         ctor(3, [v1267_x_3.clone(), v1267_x_2.clone(), v1267_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_optiondecl_declname_autoparam "Lean.OptionDecl.declName._autoParam" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.OptionDecl.declName._autoParam")] pub c_l_lean_optiondecl_declname_autoparam "Lean.OptionDecl.declName._autoParam" = { c_l_lean_optiondecl_declname_autoparam_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_0 "Lean.OptionDecl.declName._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_1 "Lean.OptionDecl.declName._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_10 "Lean.OptionDecl.declName._autoParam._closed_10" = { s("exact") } }
@@ -1127,6 +1211,6 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_optiondecl_declname_autoparam_closed_5 "Lean.OptionDecl.declName._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instBEq")] pub c_l_lean_options_instbeq "Lean.Options.instBEq" = { obj(p_l_lean_options_instbeq_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Options.instInhabited")] pub c_l_lean_options_instinhabited "Lean.Options.instInhabited" = { let v1300_x_1 = 0u8; let v1300_x_2 = boxed(1); ctor(0, [v1300_x_2.clone()], 1).u8(0, v1300_x_1).finish() } }
 }

@@ -816,11 +816,13 @@ pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `classify? type`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classify?", boxed)]
 pub fn entry_classify_q(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
     classify_q(s, &ty)
 }
 
 /// `classifyOrder? type`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classifyOrder?", boxed)]
 pub fn entry_classify_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(lopt(classify_order_q(s, &ty)?))
 }
@@ -831,6 +833,10 @@ pub mod helper_entries {
     use super::*;
 
     /// `tryCommRingQ? type base semiringInst commSemiringInst`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingQ?",
+        boxed
+    )]
     pub fn try_comm_ring_q_q(
         s: &mut SymM<'_>,
         ty: Expr,
@@ -848,46 +854,76 @@ pub mod helper_entries {
     }
 
     /// `tryCommRingCore? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingCore?",
+        boxed
+    )]
     pub fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_comm_ring_core_q(s, &ty)?))
     }
 
     /// `tryCommRing? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRing?",
+        boxed
+    )]
     pub fn try_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_comm_ring_q(s, &ty)?))
     }
 
     /// `tryNonCommRing? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommRing?",
+        boxed
+    )]
     pub fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_non_comm_ring_q(s, &ty)?))
     }
 
     /// `tryCacheAndCommRing? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCacheAndCommRing?",
+        boxed
+    )]
     pub fn try_cache_and_comm_ring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_cache_and_comm_ring_q(s, &ty)?))
     }
 
     /// `tryCommSemiring? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommSemiring?",
+        boxed
+    )]
     pub fn try_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_comm_semiring_q(s, &ty)?))
     }
 
     /// `tryNonCommSemiring? type`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_non_comm_semiring_q(s, &ty)?))
     }
 
     /// `classify?.go` (over `classify?`'s `type`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go",
+        boxed
+    )]
     pub fn classify_go(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
         super::classify_go(s, &ty)
     }
 
     /// `canonFn fn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn",
+        boxed
+    )]
     pub fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
         super::canon_fn(s, f)
     }
 
     /// `mkOrderedRingInst? u type semiringInst leInst ltInst isPreorderInst`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.mkOrderedRingInst?", boxed, red_arg(x0, x1, x2, x3, x4, x5, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn mk_ordered_ring_inst_q(
         s: &mut SymM<'_>,
         u: Level,
@@ -909,6 +945,10 @@ pub mod helper_entries {
     }
 
     /// `tryOrder? type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryOrder?",
+        boxed
+    )]
     pub fn try_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_order_q(s, &ty)?))
     }

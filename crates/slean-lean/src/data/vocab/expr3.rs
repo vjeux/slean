@@ -29,6 +29,7 @@ use super::expr::expr_panic;
 // ----- update*! -----
 
 /// `Expr.updateFVar! e fvarIdNew`.
+#[lean_obj::lean_export("Lean.Expr.updateFVar!", boxed)]
 pub fn update_fvar_bang(e: &Expr, new: lean_types::lean::expr::FVarId) -> Expr {
     match e.view() {
         ExprView::Fvar { fvar_id } => {
@@ -77,6 +78,7 @@ fn update_lambda(e: &Expr, bi: BinderInfo, d: Expr, b: Expr) -> Expr {
     }
 }
 /// `Expr.updateForallE! e newDomain newBody`.
+#[lean_obj::lean_export("Lean.Expr.updateForallE!")]
 pub fn update_forall_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { binder_info, .. } => update_forall(&e, binder_info, d, b),
@@ -85,6 +87,7 @@ pub fn update_forall_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     }
 }
 /// `Expr.updateLambdaE! e newDomain newBody`.
+#[lean_obj::lean_export("Lean.Expr.updateLambdaE!")]
 pub fn update_lambda_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::Lam { binder_info, .. } => update_lambda(&e, binder_info, d, b),
@@ -93,6 +96,7 @@ pub fn update_lambda_e_bang(e: Expr, d: Expr, b: Expr) -> Expr {
     }
 }
 /// `Expr.updateLetE! e newType newVal newBody`.
+#[lean_obj::lean_export("Lean.Expr.updateLetE!")]
 pub fn update_let_e_bang(e: Expr, t: Expr, v: Expr, b: Expr) -> Expr {
     match e.view() {
         ExprView::LetE {
@@ -126,6 +130,7 @@ fn update_fn_u(e: &Expr, g: &Expr) -> Expr {
     }
 }
 /// `Expr.updateFn e g`: the head of the application replaced by `g`.
+#[lean_obj::lean_export("Lean.Expr.updateFn", boxed)]
 pub fn update_fn(e: Expr, g: &Expr) -> Expr {
     update_fn_u(&e, g)
 }
@@ -151,10 +156,12 @@ fn eta_u(e: &Expr) -> Expr {
     }
 }
 /// `Expr.eta e`: `fun x => f x` to `f`, recursively in the body.
+#[lean_obj::lean_export("Lean.Expr.eta")]
 pub fn eta(e: Expr) -> Expr {
     eta_u(&e)
 }
 /// `Expr.sizeWithoutSharing e`.
+#[lean_obj::lean_export("Lean.Expr.sizeWithoutSharing", boxed)]
 pub fn size_without_sharing(e: &Expr) -> Nat {
     fn go(e: &Expr) -> u64 {
         match e.view() {
@@ -187,22 +194,27 @@ fn set_bool_option(e: Expr, opt: &'static LeanLazy<Name>, flag: bool) -> Expr {
     )
 }
 /// `Expr.setPPExplicit e flag`.
+#[lean_obj::lean_export("Lean.Expr.setPPExplicit", boxed)]
 pub fn set_pp_explicit(e: Expr, flag: bool) -> Expr {
     set_bool_option(e, &closed::PP_EXPLICIT, flag)
 }
 /// `Expr.setPPUniverses e flag`.
+#[lean_obj::lean_export("Lean.Expr.setPPUniverses", boxed)]
 pub fn set_pp_universes(e: Expr, flag: bool) -> Expr {
     set_bool_option(e, &closed::PP_UNIVERSES, flag)
 }
 /// `Expr.setPPPiBinderTypes e flag`.
+#[lean_obj::lean_export("Lean.Expr.setPPPiBinderTypes", boxed)]
 pub fn set_pp_pi_binder_types(e: Expr, flag: bool) -> Expr {
     set_bool_option(e, &closed::PP_PI_BINDER_TYPES, flag)
 }
 /// `Expr.setPPFunBinderTypes e flag`.
+#[lean_obj::lean_export("Lean.Expr.setPPFunBinderTypes", boxed)]
 pub fn set_pp_fun_binder_types(e: Expr, flag: bool) -> Expr {
     set_bool_option(e, &closed::PP_FUN_BINDER_TYPES, flag)
 }
 /// `Expr.setPPNumericTypes e flag`.
+#[lean_obj::lean_export("Lean.Expr.setPPNumericTypes", boxed)]
 pub fn set_pp_numeric_types(e: Expr, flag: bool) -> Expr {
     set_bool_option(e, &closed::PP_NUMERIC_TYPES, flag)
 }
@@ -217,6 +229,7 @@ fn spine(e: &Expr) -> (Expr, Vec<Expr>) {
     (e.clone(), v)
 }
 /// `Expr.setAppPPExplicit e`.
+#[lean_obj::lean_export("Lean.Expr.setAppPPExplicit")]
 pub fn set_app_pp_explicit(e: Expr) -> Expr {
     if !matches!(e.view(), ExprView::App { .. }) {
         return e;
@@ -230,6 +243,7 @@ pub fn set_app_pp_explicit(e: Expr) -> Expr {
     set_pp_explicit(apps(f, args), true)
 }
 /// `Expr.setAppPPExplicitForExposingMVars e`.
+#[lean_obj::lean_export("Lean.Expr.setAppPPExplicitForExposingMVars")]
 pub fn set_app_pp_explicit_for_exposing_mvars(e: Expr) -> Expr {
     if !matches!(e.view(), ExprView::App { .. }) {
         return e;
@@ -249,6 +263,7 @@ pub fn set_app_pp_explicit_for_exposing_mvars(e: Expr) -> Expr {
     set_pp_explicit(apps(f, args), true)
 }
 /// `mkAnnotation kind e`.
+#[lean_obj::lean_export("Lean.mkAnnotation")]
 pub fn mk_annotation(kind: Name, e: Expr) -> Expr {
     Expr::mdata(
         kv_map::insert(kv_map::empty(), kind, DataValue::of_bool(true)),
@@ -264,14 +279,17 @@ fn annotation(kind: &Name, e: &Expr) -> Option<Expr> {
     }
 }
 /// `annotation? kind e`.
+#[lean_obj::lean_export("Lean.annotation?", boxed)]
 pub fn annotation_q(kind: &Name, e: &Expr) -> LOption<Expr> {
     LOption::from_option(annotation(kind, e))
 }
 /// `mkInaccessible e`.
+#[lean_obj::lean_export("Lean.mkInaccessible")]
 pub fn mk_inaccessible(e: Expr) -> Expr {
     mk_annotation(closed::INACCESSIBLE.get().clone(), e)
 }
 /// `inaccessible? e`.
+#[lean_obj::lean_export("Lean.inaccessible?", boxed)]
 pub fn inaccessible_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(annotation(closed::INACCESSIBLE.get(), e))
 }
@@ -290,14 +308,17 @@ fn pattern_with_ref(p: &Expr) -> Option<(Syntax, Expr)> {
     }
 }
 /// `patternWithRef? p`.
+#[lean_obj::lean_export("Lean.patternWithRef?", boxed)]
 pub fn pattern_with_ref_q(p: &Expr) -> LOption<Prod<Syntax, Expr>> {
     LOption::from_option(pattern_with_ref(p).map(|(s, e)| Prod::new(s, e)))
 }
 /// `isPatternWithRef p`.
+#[lean_obj::lean_export("Lean.isPatternWithRef", boxed)]
 pub fn is_pattern_with_ref(p: &Expr) -> bool {
     pattern_with_ref(p).is_some()
 }
 /// `mkPatternWithRef p stx`.
+#[lean_obj::lean_export("Lean.mkPatternWithRef")]
 pub fn mk_pattern_with_ref(p: Expr, stx: Syntax) -> Expr {
     if pattern_with_ref(&p).is_some() {
         p
@@ -313,12 +334,14 @@ pub fn mk_pattern_with_ref(p: Expr, stx: Syntax) -> Expr {
     }
 }
 /// `patternAnnotation? e`.
+#[lean_obj::lean_export("Lean.patternAnnotation?", boxed)]
 pub fn pattern_annotation_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(
         annotation(closed::INACCESSIBLE.get(), e).or_else(|| pattern_with_ref(e).map(|(_, e)| e)),
     )
 }
 /// `mkLHSGoalRaw e`.
+#[lean_obj::lean_export("Lean.mkLHSGoalRaw")]
 pub fn mk_lhs_goal_raw(e: Expr) -> Expr {
     mk_annotation(closed::LHS_GOAL.get().clone(), e)
 }
@@ -330,6 +353,7 @@ fn of_arity(e: &Expr, n: &Name, k: usize) -> bool {
     }
 }
 /// `isLHSGoal? e`: the left-hand side of an annotated equation.
+#[lean_obj::lean_export("Lean.isLHSGoal?", boxed)]
 pub fn is_lhs_goal_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(annotation(closed::LHS_GOAL.get(), e).and_then(|e| {
         if of_arity(&e, closed::EQ.get(), 3) {
@@ -367,18 +391,22 @@ fn one() -> Level {
 }
 
 /// `mkNot p`.
+#[lean_obj::lean_export("Lean.mkNot")]
 pub fn mk_not(p: Expr) -> Expr {
     Expr::app(get(&closed::C_NOT), p)
 }
 /// `mkOr p q`.
+#[lean_obj::lean_export("Lean.mkOr")]
 pub fn mk_or(p: Expr, q: Expr) -> Expr {
     apps(get(&closed::C_OR), vec![p, q])
 }
 /// `mkAnd p q`.
+#[lean_obj::lean_export("Lean.mkAnd")]
 pub fn mk_and(p: Expr, q: Expr) -> Expr {
     apps(get(&closed::C_AND), vec![p, q])
 }
 /// `mkAndN ps`.
+#[lean_obj::lean_export("Lean.mkAndN")]
 pub fn mk_and_n(ps: List<Expr>) -> Expr {
     let v: Vec<Expr> = ps.iter().cloned().collect();
     match v.len() {
@@ -391,10 +419,12 @@ pub fn mk_and_n(ps: List<Expr>) -> Expr {
     }
 }
 /// `mkEM p`.
+#[lean_obj::lean_export("Lean.mkEM")]
 pub fn mk_em(p: Expr) -> Expr {
     Expr::app(get(&closed::C_CLASSICAL_EM), p)
 }
 /// `mkIff p q`.
+#[lean_obj::lean_export("Lean.mkIff")]
 pub fn mk_iff(p: Expr, q: Expr) -> Expr {
     apps(get(&closed::C_IFF), vec![p, q])
 }
@@ -464,34 +494,42 @@ static NAT_EQ_PRED: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), get(&close
 static PROP_EQ: Lazy<Expr> = Lazy::new(|| Expr::app(get(&C_EQ_1), Expr::sort(l0())));
 
 /// `mkNatSucc a`.
+#[lean_obj::lean_export("Lean.mkNatSucc")]
 pub fn mk_nat_succ(a: Expr) -> Expr {
     Expr::app(get(&closed::C_NAT_SUCC), a)
 }
 /// `mkNatAdd a b`.
+#[lean_obj::lean_export("Lean.mkNatAdd")]
 pub fn mk_nat_add(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_ADD_FN), vec![a, b])
 }
 /// `mkNatSub a b`.
+#[lean_obj::lean_export("Lean.mkNatSub")]
 pub fn mk_nat_sub(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_SUB_FN), vec![a, b])
 }
 /// `mkNatMul a b`.
+#[lean_obj::lean_export("Lean.mkNatMul")]
 pub fn mk_nat_mul(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_MUL_FN), vec![a, b])
 }
 /// `mkNatPow a b`.
+#[lean_obj::lean_export("Lean.mkNatPow")]
 pub fn mk_nat_pow(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_POW_FN), vec![a, b])
 }
 /// `mkNatLE a b`.
+#[lean_obj::lean_export("Lean.mkNatLE")]
 pub fn mk_nat_le(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_LE_PRED), vec![a, b])
 }
 /// `mkNatEq a b`.
+#[lean_obj::lean_export("Lean.mkNatEq")]
 pub fn mk_nat_eq(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_EQ_PRED), vec![a, b])
 }
 /// `mkPropEq a b`.
+#[lean_obj::lean_export("Lean.mkPropEq")]
 pub fn mk_prop_eq(a: Expr, b: Expr) -> Expr {
     apps(get(&PROP_EQ), vec![a, b])
 }
@@ -552,50 +590,62 @@ static C_INT_INST_DVD: Lazy<Expr> = Lazy::new(|| cl("Int.instDvd", &[]));
 static C_INST_OF_NAT: Lazy<Expr> = Lazy::new(|| cl("instOfNat", &[]));
 
 /// `mkIntNeg a`.
+#[lean_obj::lean_export("Lean.mkIntNeg")]
 pub fn mk_int_neg(a: Expr) -> Expr {
     Expr::app(get(&INT_NEG_FN), a)
 }
 /// `mkIntAdd a b`.
+#[lean_obj::lean_export("Lean.mkIntAdd")]
 pub fn mk_int_add(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_ADD_FN), vec![a, b])
 }
 /// `mkIntSub a b`.
+#[lean_obj::lean_export("Lean.mkIntSub")]
 pub fn mk_int_sub(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_SUB_FN), vec![a, b])
 }
 /// `mkIntMul a b`.
+#[lean_obj::lean_export("Lean.mkIntMul")]
 pub fn mk_int_mul(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_MUL_FN), vec![a, b])
 }
 /// `mkIntDiv a b`.
+#[lean_obj::lean_export("Lean.mkIntDiv")]
 pub fn mk_int_div(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_DIV_FN), vec![a, b])
 }
 /// `mkIntMod a b`.
+#[lean_obj::lean_export("Lean.mkIntMod")]
 pub fn mk_int_mod(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_MOD_FN), vec![a, b])
 }
 /// `mkIntNatCast a`.
+#[lean_obj::lean_export("Lean.mkIntNatCast")]
 pub fn mk_int_nat_cast(a: Expr) -> Expr {
     Expr::app(get(&INT_NAT_CAST_FN), a)
 }
 /// `mkIntPowNat a b`.
+#[lean_obj::lean_export("Lean.mkIntPowNat")]
 pub fn mk_int_pow_nat(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_POW_NAT_FN), vec![a, b])
 }
 /// `mkIntLE a b`.
+#[lean_obj::lean_export("Lean.mkIntLE")]
 pub fn mk_int_le(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_LE_PRED), vec![a, b])
 }
 /// `mkIntLT a b`.
+#[lean_obj::lean_export("Lean.mkIntLT")]
 pub fn mk_int_lt(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_LT_PRED), vec![a, b])
 }
 /// `mkIntEq a b`.
+#[lean_obj::lean_export("Lean.mkIntEq")]
 pub fn mk_int_eq(a: Expr, b: Expr) -> Expr {
     apps(get(&INT_EQ_PRED), vec![a, b])
 }
 /// `mkIntDvd a b`.
+#[lean_obj::lean_export("Lean.mkIntDvd")]
 pub fn mk_int_dvd(a: Expr, b: Expr) -> Expr {
     apps(
         get(&C_DVD_DVD_0),
@@ -603,6 +653,7 @@ pub fn mk_int_dvd(a: Expr, b: Expr) -> Expr {
     )
 }
 /// `mkIntLit n`: `OfNat.ofNat Int |n| (instOfNat |n|)`, negated when `n < 0`.
+#[lean_obj::lean_export("Lean.mkIntLit", boxed)]
 pub fn mk_int_lit(n: &Int) -> Expr {
     let r = Expr::lit(Literal::nat_val(n.nat_abs()));
     let r = apps(
@@ -621,6 +672,7 @@ pub fn mk_int_lit(n: &Int) -> Expr {
 }
 /// `Expr.replaceFn e declName`: the head constant renamed. A head that is neither an application
 /// nor a constant panics, and the default expression takes its place under the applications.
+#[lean_obj::lean_export("Lean.Expr.replaceFn")]
 pub fn replace_fn(e: Expr, n: Name) -> Expr {
     fn go(e: &Expr, n: &Name) -> Expr {
         match e.view() {

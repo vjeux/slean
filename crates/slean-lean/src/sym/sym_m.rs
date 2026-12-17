@@ -69,6 +69,7 @@ pub(crate) fn throw_error<T>(s: &mut SymM<'_>, msg: MessageData) -> Res<T> {
 
 /// `unfoldReducibleStep e`: one step of `unfoldReducible`, unfolding the head of `e` when it is
 /// an unfold-reducible candidate.
+#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducibleStep", boxed)]
 pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
     let decl_name = match e.get_app_fn().view() {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
@@ -128,6 +129,7 @@ pub(crate) fn exists_subterm(e: &Expr, p: &mut impl FnMut(&Expr) -> bool) -> boo
 }
 
 /// `isUnfoldReducibleTarget e`: `e` mentions an unfold-reducible constant.
+#[lean_obj::lean_export("Lean.Meta.Sym.isUnfoldReducibleTarget", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_unfold_reducible_target(c: &mut CoreM<'_>, e: &Expr) -> Res<bool> {
     let env = c.env();
     Ok(exists_subterm(e, &mut |e| match e.view() {
@@ -162,6 +164,7 @@ fn empty_share_state() -> AlphaShareCommonState {
 }
 
 /// `mkSharedExprs` (private): the pre-shared terms, on its `AlphaShareCommonM` result.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.mkSharedExprs", boxed)]
 pub fn mk_shared_exprs(
     ctx: &ShareCtx,
     s: AlphaShareCommonState,
@@ -200,61 +203,73 @@ pub fn mk_shared_exprs(
 }
 
 /// `getSharedExprs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getSharedExprs", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_shared_exprs(s: &mut SymM<'_>) -> Res<SharedExprs> {
     Ok(s.ctx().shared_exprs().clone())
 }
 
 /// `getTrueExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getTrueExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_true_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().true_expr().clone())
 }
 
 /// `isTrueExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isTrueExpr", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_true_expr(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     Ok(e.ptr_eq(s.ctx().shared_exprs().true_expr()))
 }
 
 /// `getFalseExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getFalseExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_false_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().false_expr().clone())
 }
 
 /// `isFalseExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isFalseExpr", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_false_expr(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     Ok(e.ptr_eq(s.ctx().shared_exprs().false_expr()))
 }
 
 /// `getBoolTrueExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getBoolTrueExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_bool_true_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().btrue_expr().clone())
 }
 
 /// `isBoolTrueExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isBoolTrueExpr", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_bool_true_expr(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     Ok(e.ptr_eq(s.ctx().shared_exprs().btrue_expr()))
 }
 
 /// `getBoolFalseExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getBoolFalseExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_bool_false_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().bfalse_expr().clone())
 }
 
 /// `isBoolFalseExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isBoolFalseExpr", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_bool_false_expr(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     Ok(e.ptr_eq(s.ctx().shared_exprs().bfalse_expr()))
 }
 
 /// `getNatZeroExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getNatZeroExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_nat_zero_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().nat_z_expr().clone())
 }
 
 /// `getOrderingEqExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getOrderingEqExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_ordering_eq_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().ord_eq_expr().clone())
 }
 
 /// `getIntExpr`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getIntExpr", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_int_expr(s: &mut SymM<'_>) -> Res<Expr> {
     Ok(s.ctx().shared_exprs().int_expr().clone())
 }
@@ -284,6 +299,7 @@ fn unchecked_share_ctx(s: &SymM<'_>) -> ShareCtx {
 
 /// `checkedShareCtx` (private): the `AlphaShareCommon` context with the checks enabled by the
 /// current configuration.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.checkedShareCtx", boxed, red_arg(x0 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn checked_share_ctx(s: &mut SymM<'_>) -> Res<ShareCtx> {
     let config = s.ctx().config();
     Ok(ShareCtx::mk(
@@ -294,6 +310,7 @@ pub fn checked_share_ctx(s: &mut SymM<'_>) -> Res<ShareCtx> {
 }
 
 /// `repairShareViolation e` (private): restores the `SymM` invariants of the configuration.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairShareViolation", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn repair_share_violation(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let config = s.ctx().config().clone();
     let mut e = e;
@@ -316,6 +333,7 @@ pub fn share_common_without_checks_fresh(s: &mut SymM<'_>, e: Expr) -> Res<Expr>
 
 /// `shareCommonWithoutChecks e cache`: hash-consing without the invariant checks, reusing the
 /// results in `cache`.
+#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonWithoutChecks", boxed)]
 pub fn share_common_without_checks(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
     let ctx = unchecked_share_ctx(s);
     match run_share_common(s, |st| share_common_alpha(e, cache, &ctx, st)) {
@@ -344,6 +362,7 @@ fn panic_unreachable<T>() -> Res<T> {
 
 /// `repairAndShare e cache` (private): after a check violation, repairs `e` and hash-conses it
 /// again without checks.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairAndShare", boxed)]
 pub fn repair_and_share(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
     if e.loose_bvar_range() > 0 {
         let msg = crate::m!(
@@ -357,6 +376,7 @@ pub fn repair_and_share(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
 }
 
 /// `shareCommon e`: `e` maximally shared, the configuration's invariants restored.
+#[lean_obj::lean_export("Lean.Meta.Sym.shareCommon", boxed)]
 pub fn share_common(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let ctx = checked_share_ctx(s)?;
     let e2 = e.clone();
@@ -367,6 +387,7 @@ pub fn share_common(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `shareCommonInc e`: incremental hash-consing of `e`, built from shared subterms.
+#[lean_obj::lean_export("Lean.Meta.Sym.shareCommonInc", boxed)]
 pub fn share_common_inc(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let ctx = checked_share_ctx(s)?;
     let e2 = e.clone();
@@ -377,21 +398,25 @@ pub fn share_common_inc(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `share e` (`shareCommonInc`).
+#[lean_obj::lean_export("Lean.Meta.Sym.share", boxed)]
 pub fn share(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     share_common_inc(s, e)
 }
 
 /// `isDebugEnabled`: `sym.debug` was set when the `SymM` block started.
+#[lean_obj::lean_export("Lean.Meta.Sym.isDebugEnabled", boxed)]
 pub fn is_debug_enabled(s: &mut SymM<'_>) -> Res<bool> {
     Ok(s.with_state(|st| st.debug()))
 }
 
 /// `getConfig`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getConfig", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_config(s: &mut SymM<'_>) -> Res<Config> {
     Ok(s.ctx().config().clone())
 }
 
 /// `reportIssue msg`: records `msg` (with its message context) as an issue, and traces it.
+#[lean_obj::lean_export("Lean.Meta.Sym.reportIssue", boxed)]
 pub fn report_issue(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
     let msg = meta(s).add_message_context(msg)?;
     let data = TraceData::mk(
@@ -412,6 +437,7 @@ pub fn report_issue(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
 }
 
 /// `reportIssueIfVerbose msg`.
+#[lean_obj::lean_export("Lean.Meta.Sym.reportIssueIfVerbose", boxed)]
 pub fn report_issue_if_verbose(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
     if s.ctx().config().verbose() {
         report_issue(s, msg)?;
@@ -420,6 +446,7 @@ pub fn report_issue_if_verbose(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
 }
 
 /// `reportDbgIssue msg`: an issue only when `verbose` and the `sym.debug` option are set.
+#[lean_obj::lean_export("Lean.Meta.Sym.reportDbgIssue", boxed)]
 pub fn report_dbg_issue(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
     if s.ctx().config().verbose()
         && crate::core::rt::options::get_bool(
@@ -434,11 +461,13 @@ pub fn report_dbg_issue(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
 }
 
 /// `getIssues`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getIssues", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_issues(s: &mut SymM<'_>) -> Res<lean_types::List<MessageData>> {
     Ok(s.with_state(|st| st.issues().clone()))
 }
 
 /// `isDefEqI s t`: `Meta.isDefEqI`, cached by the terms' addresses.
+#[lean_obj::lean_export("Lean.Meta.Sym.isDefEqI", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn is_def_eq_i(s: &mut SymM<'_>, a: Expr, b: Expr) -> Res<bool> {
     type Key = lean_types::Prod<ExprPtr, ExprPtr>;
     type DefEqCache = PersistentHashMap<Key, lean_types::Boxed<bool>>;
@@ -687,6 +716,7 @@ lean_obj::import! {
 
 /// `isDebugEnabled._redArg`: the reduced form of [`is_debug_enabled`] on the `SymM` state
 /// reference.
+#[lean_obj::lean_export("Lean.Meta.Sym.isDebugEnabled._redArg", world, boxed)]
 pub fn is_debug_enabled_red_arg(st: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::meta::sym::sym_m::{SymState, SymStateApi};
     let s = SymState::from_obj(st_ref_get_symm(st));
@@ -696,11 +726,13 @@ pub fn is_debug_enabled_red_arg(st: &lean_obj::Obj) -> lean_obj::Obj {
 // ----- Closed terms, built in Rust (spec 002 FR16)
 
 /// `SymExtensionStateSpec := ⟨Unit, ⟨()⟩⟩` (the type is erased).
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensionStateSpec")]
 pub fn sym_extension_state_spec() -> lean_obj::Obj {
     lean_obj::Obj::new_ctor(0, [lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)], 0).finish()
 }
 
 /// `instInhabitedSymExtensionState := SymExtensionStateSpec.snd` (`()`).
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymExtensionState")]
 pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
@@ -781,12 +813,14 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
 }
 
 /// `SymM.run x` for a compiled `x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.SymM.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let x = lean_obj::closure::Closure::from_obj(x);
     sym_m_run(m, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
 }
 
 /// `SymExtensions.mkInitialStates`.
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensions.mkInitialStates", io, boxed)]
 pub fn entry_sym_extensions_mk_initial_states()
 -> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
     sym_extensions_mk_initial_states()
@@ -894,11 +928,13 @@ pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `unfoldReducible e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducible", boxed)]
 pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     unfold_reducible(m, e)
 }
 
 /// `foldProjs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.foldProjs", boxed)]
 pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     fold_projs(m, e)
 }
@@ -986,6 +1022,7 @@ pub fn with_new_issue_context<R>(
 }
 
 /// `SymExtension.getStateCoreImpl ext extensions`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl", erased = [0], io, boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_sym_extension_get_state_core_impl(
     ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
     extensions: &lean_obj::LArray<lean_obj::Obj>,
@@ -994,6 +1031,7 @@ pub fn entry_sym_extension_get_state_core_impl(
 }
 
 /// `ext.getState`.
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtension.getState", erased = [0], boxed, red_arg(x1 borrowed, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn entry_sym_extension_get_state(
     s: &mut SymM<'_>,
     ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
@@ -1002,6 +1040,7 @@ pub fn entry_sym_extension_get_state(
 }
 
 /// `SymExtension.modifyStateImpl ext f` for a compiled `f`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_sym_extension_modify_state_impl(
     s: &mut SymM<'_>,
     ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
@@ -1013,6 +1052,7 @@ pub fn entry_sym_extension_modify_state_impl(
 }
 
 /// `withNewIssueContext x` for a compiled `x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.withNewIssueContext", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_with_new_issue_context(s: &mut SymM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     let x = lean_obj::closure::Closure::from_obj(x);
     with_new_issue_context(s, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
@@ -1020,6 +1060,7 @@ pub fn entry_with_new_issue_context(s: &mut SymM<'_>, x: lean_obj::Obj) -> Res<l
 
 /// `runShareCommonM k ctx` for a compiled `k`: `k ctx` on the hash-consing state (taken out of
 /// the `SymM` state for the run), `.error cache` when a check fails.
+#[lean_obj::lean_export("Lean.Meta.Sym.runShareCommonM", erased = [0], boxed, red_arg(x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_run_share_common_m(
     s: &mut SymM<'_>,
     k: lean_obj::Obj,
@@ -1077,6 +1118,7 @@ pub fn register_sym_extension(
 }
 
 /// `registerSymExtension mkInitial`.
+#[lean_obj::lean_export("Lean.Meta.Sym.registerSymExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn entry_register_sym_extension(
     mk_initial: lean_obj::Obj,
 ) -> Result<
@@ -1087,6 +1129,7 @@ pub fn entry_register_sym_extension(
 }
 
 /// `registerSymExtension`'s `unsafe unsafeCast ext` (private): the extension itself.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn entry_register_sym_extension_unsafe_1(
     ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
 ) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj> {
@@ -1116,17 +1159,20 @@ fn with_the_reader(
 }
 
 /// `withoutFoldProjsCheck x` (its erased arguments dropped): `x` with `enforceFoldProjs` off.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutFoldProjsCheck._redArg")]
 pub fn without_fold_projs_check_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
     with_the_reader(inst, without_fold_projs_check_lam_pap(), x)
 }
 
 /// `withoutShareCommonChecks x` (its erased arguments dropped): `x` with `enforceFoldProjs` and
 /// `enforceUnfoldReducible` off.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutShareCommonChecks._redArg")]
 pub fn without_share_common_checks_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
     with_the_reader(inst, without_share_common_checks_lam_pap(), x)
 }
 
 /// `withoutFoldProjsCheck._redArg._lam_0 ctx`: `{ ctx with config.enforceFoldProjs := false }`.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutFoldProjsCheck._redArg._lam_0")]
 pub fn without_fold_projs_check_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::meta::sym::sym_m::{ConfigApi as _, Context, ContextApi as _};
     let ctx = Context::from_obj(ctx);
@@ -1136,6 +1182,7 @@ pub fn without_fold_projs_check_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
 
 /// `withoutShareCommonChecks._redArg._lam_0 ctx`: `{ ctx with config.enforceFoldProjs := false,
 /// config.enforceUnfoldReducible := false }`.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutShareCommonChecks._redArg._lam_0")]
 pub fn without_share_common_checks_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::meta::sym::sym_m::{ConfigApi as _, Context, ContextApi as _};
     let ctx = Context::from_obj(ctx);
@@ -1148,6 +1195,7 @@ pub fn without_share_common_checks_lam_0(ctx: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `withoutFoldProjsCheck x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutFoldProjsCheck", erased = [0, 1])]
 pub fn without_fold_projs_check(
     inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
     x: lean_obj::Obj,
@@ -1156,6 +1204,7 @@ pub fn without_fold_projs_check(
 }
 
 /// `withoutShareCommonChecks x`.
+#[lean_obj::lean_export("Lean.Meta.Sym.withoutShareCommonChecks", erased = [0, 1])]
 pub fn without_share_common_checks(
     inst: lean_types::init::prelude::MonadWithReaderOf<lean_obj::Obj>,
     x: lean_obj::Obj,
@@ -1165,6 +1214,7 @@ pub fn without_share_common_checks(
 
 /// `instance : Inhabited (SymM α) where default := throwError "<SymM default value>"`
 /// (`Lean/Meta/Sym/SymM.lean`), its `_redArg` (the type erased): the action that throws it.
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymM._redArg", world, boxed)]
 pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SymFamily>(vec![], 0, |s, _, _| {
         throw_error::<lean_obj::Obj>(s, crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
@@ -1176,6 +1226,7 @@ pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
 }
 
 /// `instInhabitedSymM α`.
+#[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymM", erased = [0])]
 pub fn inst_inhabited_sym_m() -> lean_obj::Obj {
     inst_inhabited_sym_m_red_arg()
 }
@@ -1322,6 +1373,10 @@ fn expand_report(
 }
 
 /// `expandReportIssueMacro s` (private): `Sym.reportIssueIfVerbose msg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro",
+    boxed
+)]
 pub fn expand_report_issue_macro(
     s: lean_types::init::prelude::Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1335,6 +1390,7 @@ pub fn expand_report_issue_macro(
 }
 
 /// `expandReportDbgIssueMacro s`: `Sym.reportDbgIssue msg`.
+#[lean_obj::lean_export("Lean.Meta.Sym.expandReportDbgIssueMacro", boxed)]
 pub fn expand_report_dbg_issue_macro(
     s: lean_types::init::prelude::Syntax,
     ctx: &lean_types::init::prelude::Context,

@@ -299,11 +299,13 @@ fn package_target(ws: &Obj, pkg: Obj, facet: Obj) -> Cli<Obj> {
 }
 
 /// `Lake.resolveModuleTarget ws mod facet` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolveModuleTarget", boxed)]
 pub fn resolve_module_target(ws: &Obj, module: Obj, facet: Name) -> Obj {
     to_except(module_target(ws, module, facet.into_obj()))
 }
 
 /// `Lake.resolveConfigDeclTarget ws pkg target decl facet` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolveConfigDeclTarget", boxed)]
 pub fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Name, decl: Obj, facet: Name) -> Obj {
     to_except(config_decl_target(
         ws,
@@ -315,6 +317,7 @@ pub fn resolve_config_decl_target(ws: &Obj, pkg: Obj, target: Name, decl: Obj, f
 }
 
 /// `Lake.resolveTargetInPackage ws pkg target facet` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolveTargetInPackage", boxed)]
 pub fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Name, facet: Name) -> Obj {
     to_except(target_in_package(
         ws,
@@ -325,16 +328,19 @@ pub fn resolve_target_in_package(ws: &Obj, pkg: Obj, target: Name, facet: Name) 
 }
 
 /// `Lake.resolveDefaultPackageTarget ws pkg` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolveDefaultPackageTarget", boxed)]
 pub fn resolve_default_package_target(ws: &Obj, pkg: Obj) -> Obj {
     to_except(default_package_target(ws, pkg))
 }
 
 /// `Lake.resolvePackageTarget ws pkg facet` (private).
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolvePackageTarget", boxed)]
 pub fn resolve_package_target(ws: &Obj, pkg: Obj, facet: Name) -> Obj {
     to_except(package_target(ws, pkg, facet.into_obj()))
 }
 
 /// `Lake.parsePackageSpec ws spec`: the root for an empty spec, else the package of that name.
+#[lean_obj::lean_export("Lake.parsePackageSpec", boxed)]
 pub fn parse_package_spec(ws: &Obj, spec: LString) -> Obj {
     to_except(package_spec(ws, spec.as_str()))
 }
@@ -437,6 +443,7 @@ fn resolve_target_base_spec(ws: &Obj, spec: &str, facet: &Obj) -> Cli<Obj> {
 }
 
 /// `Lake.parseExeTargetSpec ws spec`: `exe` or `[@]pkg/exe`.
+#[lean_obj::lean_export("Lake.parseExeTargetSpec", boxed)]
 pub fn parse_exe_target_spec(ws: &Obj, spec: LString) -> Obj {
     let s = spec.as_str();
     let unknown = || cli_error(21, vec![lstr(s).into_obj()]);
@@ -460,6 +467,7 @@ pub fn parse_exe_target_spec(ws: &Obj, spec: LString) -> Obj {
 }
 
 /// `Lake.parseTargetSpec ws spec`: the build specs of `spec[:facet]`.
+#[lean_obj::lean_export("Lake.parseTargetSpec", io, boxed)]
 pub fn parse_target_spec(ws: &Obj, spec: LString) -> Result<Obj, Obj> {
     target_spec(ws, spec.as_str())
 }
@@ -474,6 +482,7 @@ fn target_spec(ws: &Obj, spec: &str) -> Cli<Obj> {
 }
 
 /// `Lake.parseTargetSpecs ws specs`: every spec's build specs, else the root's default targets.
+#[lean_obj::lean_export("Lake.parseTargetSpecs", io, boxed)]
 pub fn parse_target_specs(ws: &Obj, specs: &lean_types::List<LString>) -> Result<Obj, Obj> {
     let mut results: Vec<Obj> = vec![];
     for spec in specs.iter() {
@@ -510,6 +519,7 @@ fn spec_caption(info: &Obj) -> LString {
 
 /// `Lake.BuildSpec.fetch self`: `maybeRegisterJob self.info.key.toSimpleString (← self.info.fetch)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.BuildSpec.fetch", world, boxed)]
 pub fn build_spec_fetch(
     spec: Obj,
     fetch: Obj,
@@ -547,6 +557,7 @@ pub fn build_spec_fetch(
 /// `Lake.BuildSpec.query self fmt`: the fetched job's value formatted with `self.format fmt`,
 /// registered like `fetch`'s.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.BuildSpec.query", world, boxed)]
 pub fn build_spec_query(
     spec: Obj,
     fmt: u8,
@@ -597,6 +608,7 @@ pub fn build_spec_query(
 
 /// `Lake.buildSpecs specs`: `Job.mixArray (← specs.mapM (·.build))`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildSpecs", world, boxed)]
 pub fn build_specs(
     specs: LArray<Obj>,
     fetch: Obj,
@@ -625,6 +637,7 @@ pub fn build_specs(
 
 /// `Lake.querySpecs specs fmt`: `Job.collectArray (← specs.mapM (·.query fmt))`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.querySpecs", world, boxed)]
 pub fn query_specs(
     specs: LArray<Obj>,
     fmt: u8,
@@ -656,6 +669,7 @@ pub fn query_specs(
 
 /// `Lake.mkConfigBuildSpec info config h`: `{info, buildable := config.buildable, format :=
 /// config.format}` (a `FacetConfig`'s format is its object 3, `buildable` its first scalar).
+#[lean_obj::lean_export("Lake.mkConfigBuildSpec", erased = [3], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn mk_config_build_spec(
     _facet: &lean_types::init::prelude::Name,
     info: Obj,
@@ -670,6 +684,7 @@ pub fn mk_config_build_spec(
 
 /// `Lake.BuildSpec.build self`: `return (← self.fetch).toOpaque`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.BuildSpec.build", world, boxed)]
 pub fn build_spec_build(
     spec: Obj,
     fetch: Obj,
@@ -687,6 +702,7 @@ pub fn build_spec_build(
 
 /// `Lake.resolveCustomTarget pkg name facet config` (private): the target's build spec
 /// (`{info := pkg.target name, format := config.format}`), or `CliError.invalidFacet` for a facet.
+#[lean_obj::lean_export("_private.Lake.CLI.Build.0.Lake.resolveCustomTarget")]
 pub fn resolve_custom_target(
     pkg: Obj,
     name: lean_types::init::prelude::Name,

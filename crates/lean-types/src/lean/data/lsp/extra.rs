@@ -91,12 +91,14 @@ pub struct LeanModule {
 
 #[lean_obj::lean_struct("Lean.Lsp.LeanModuleHierarchyImportedByParams", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(borrowed(ToJson))]
 pub struct LeanModuleHierarchyImportedByParams {
     module: LeanModule,
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.LeanModuleHierarchyImportsParams", trivial)]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(borrowed(ToJson))]
 pub struct LeanModuleHierarchyImportsParams {
     module: LeanModule,
 }

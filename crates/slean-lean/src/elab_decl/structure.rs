@@ -28,6 +28,7 @@ use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
 
 /// `StructView.ctor view`: the structure's one constructor view.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.StructView.ctor", boxed)]
 pub fn struct_view_ctor(view: &StructView) -> CtorView {
     get_bang(view.to_inductive_view().ctors(), 0, || {
         crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_CTOR_VIEW_DEFAULT
@@ -37,16 +38,19 @@ pub fn struct_view_ctor(view: &StructView) -> CtorView {
 }
 
 /// `StructFieldKind.isFromSubobject kind`.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.StructFieldKind.isFromSubobject", boxed)]
 pub fn struct_field_kind_is_from_subobject(kind: &StructFieldKind) -> bool {
     matches!(kind.view(), StructFieldKindView::FromSubobject)
 }
 
 /// `StructFieldKind.isSubobject kind`.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.StructFieldKind.isSubobject", boxed)]
 pub fn struct_field_kind_is_subobject(kind: &StructFieldKind) -> bool {
     matches!(kind.view(), StructFieldKindView::Subobject { .. })
 }
 
 /// `StructFieldKind.isParent kind`.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.StructFieldKind.isParent", boxed)]
 pub fn struct_field_kind_is_parent(kind: &StructFieldKind) -> bool {
     matches!(
         kind.view(),
@@ -55,6 +59,7 @@ pub fn struct_field_kind_is_parent(kind: &StructFieldKind) -> bool {
 }
 
 /// `StructFieldKind.isInCtor kind`.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.StructFieldKind.isInCtor", boxed)]
 pub fn struct_field_kind_is_in_ctor(kind: &StructFieldKind) -> bool {
     matches!(
         kind.view(),
@@ -65,6 +70,7 @@ pub fn struct_field_kind_is_in_ctor(kind: &StructFieldKind) -> bool {
 }
 
 /// `checkValidFieldModifier modifiers`.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.checkValidFieldModifier", boxed)]
 pub fn check_valid_field_modifier(m: &mut TermM<'_>, modifiers: &Modifiers) -> R<()> {
     if crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers) {
         return throw_error(
@@ -94,6 +100,7 @@ pub fn check_valid_field_modifier(m: &mut TermM<'_>, modifiers: &Modifiers) -> R
 }
 
 /// `fieldFromMsg info`: ``field `x` `` (from its source structure).
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.fieldFromMsg")]
 pub fn field_from_msg(info: StructFieldInfo) -> MessageData {
     match info.source_struct_names().iter().next() {
         Some(source) => crate::m!(
@@ -108,6 +115,10 @@ pub fn field_from_msg(info: StructFieldInfo) -> MessageData {
 }
 
 /// `mkToParentName parentStructName`: `toP` for the parent `P`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkToParentName",
+    boxed
+)]
 pub fn mk_to_parent_name(parent_struct_name: &Name) -> Name {
     let s = crate::data::data::name::get_string_bang(
         &slean_init::core_data::init::prelude::name_erase_macro_scopes(parent_struct_name),
@@ -119,6 +130,10 @@ pub fn mk_to_parent_name(parent_struct_name: &Name) -> Name {
 
 /// `StructParentView.mkToParentNames parentView parentStructName`: the raw and resolved names of the
 /// projection to the parent.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.StructParentView.mkToParentNames",
+    boxed
+)]
 pub fn struct_parent_view_mk_to_parent_names(
     parent_view: &StructParentView,
     parent_struct_name: &Name,
@@ -133,6 +148,10 @@ pub fn struct_parent_view_mk_to_parent_names(
 }
 
 /// `registerFailedToInferFieldType fieldName e ref`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.registerFailedToInferFieldType",
+    boxed
+)]
 pub fn register_failed_to_infer_field_type(
     m: &mut TermM<'_>,
     field_name: Name,
@@ -164,6 +183,7 @@ pub fn register_failed_to_infer_field_type(
 }
 
 /// `registerFailedToInferDefaultValue fieldName e ref`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.registerFailedToInferDefaultValue", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn register_failed_to_infer_default_value(
     m: &mut TermM<'_>,
     field_name: Name,
@@ -196,6 +216,10 @@ pub fn register_failed_to_infer_default_value(
 
 /// `checkResultingUniversesForFields fieldInfos u`: every field fits in the structure's resulting
 /// universe.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.checkResultingUniversesForFields",
+    boxed
+)]
 pub fn check_resulting_universes_for_fields(
     m: &mut TermM<'_>,
     field_infos: &LArray<StructFieldInfo>,
@@ -230,6 +254,10 @@ pub fn check_resulting_universes_for_fields(
 }
 
 /// `registerStructure structName infos`: the structure's fields registered in the environment.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.registerStructure",
+    boxed
+)]
 pub fn register_structure(
     m: &mut TermM<'_>,
     struct_name: Name,
@@ -264,6 +292,9 @@ pub fn register_structure(
 }
 
 /// `setSourceInstImplicit type`: the last binder of the telescope made instance implicit.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.setSourceInstImplicit"
+)]
 pub fn set_source_inst_implicit(ty: Expr) -> Expr {
     match ty.view() {
         ExprView::ForallE {
@@ -304,6 +335,10 @@ pub fn set_source_inst_implicit(ty: Expr) -> Expr {
 
 /// `addProjections params r fieldInfos`: the projections of the constructor's fields (with the
 /// parameters' binder updates), and the subobject fields' declaration ranges.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addProjections",
+    boxed
+)]
 pub fn add_projections(
     m: &mut TermM<'_>,
     params: LArray<Expr>,
@@ -379,6 +414,10 @@ pub fn add_projections(
 
 /// `checkDefaults fieldInfos`: unassigned metavariables in the resolved default values are logged
 /// (the defaults are later omitted).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.checkDefaults",
+    boxed
+)]
 pub fn check_defaults(m: &mut TermM<'_>, field_infos: &LArray<StructFieldInfo>) -> R<()> {
     use lean_types::init::prelude::InhabitedApi;
     use lean_types::lean::elab::structure::StructFieldDefaultView;
@@ -421,6 +460,10 @@ static_names! {
 
 /// `checkResolutionOrder structName`: a warning listing the conflicts when the strict resolution
 /// order cannot be computed.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.checkResolutionOrder",
+    boxed
+)]
 pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
     use crate::core::rt::CoreOps;
     use lean_types::BoxedApi;
@@ -497,6 +540,10 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
 
 /// `addParentInstances parents`: each class parent's projection registered as an instance,
 /// unless the parent is an ancestor of another class parent.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addParentInstances",
+    boxed
+)]
 pub fn add_parent_instances(
     m: &mut MetaM<'_>,
     parents: &LArray<lean_types::lean::structure::StructureParentInfo>,
@@ -566,6 +613,12 @@ fn field_at(s: &StructState, idx: &lean_obj::Nat) -> StructFieldInfo {
 }
 
 /// `addParentInfo parent`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addParentInfo",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn add_parent_info(
     _m: &mut TermM<'_>,
     parent: lean_types::lean::elab::structure::StructParentInfo,
@@ -576,6 +629,7 @@ pub fn add_parent_info(
 }
 
 /// `findFieldInfo? fieldName`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.findFieldInfo?", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
 pub fn find_field_info_q(
     _m: &mut TermM<'_>,
     field_name: &Name,
@@ -590,6 +644,7 @@ pub fn find_field_info_q(
 }
 
 /// `hasFieldName fieldName`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.hasFieldName", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
 pub fn has_field_name(
     _m: &mut TermM<'_>,
     field_name: &Name,
@@ -602,6 +657,7 @@ pub fn has_field_name(
 }
 
 /// `findFieldInfoByFVarId? fvarId`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.findFieldInfoByFVarId?", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
 pub fn find_field_info_by_f_var_id_q(
     _m: &mut TermM<'_>,
     fvar_id: &lean_types::lean::expr::FVarId,
@@ -616,6 +672,10 @@ pub fn find_field_info_by_f_var_id_q(
 }
 
 /// `addFieldInfo info`: a new field (Lean's internal error when its name exists).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addFieldInfo",
+    boxed
+)]
 pub fn add_field_info(
     m: &mut TermM<'_>,
     info: StructFieldInfo,
@@ -654,6 +714,7 @@ pub fn add_field_info(
 }
 
 /// `findParentFieldInfo? structName`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.findParentFieldInfo?", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
 pub fn find_parent_field_info_q(
     _m: &mut TermM<'_>,
     struct_name: &Name,
@@ -668,6 +729,7 @@ pub fn find_parent_field_info_q(
 }
 
 /// `replaceFieldInfo info`: the field's info replaced (Lean's internal error when it is missing).
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.replaceFieldInfo", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn replace_field_info(
     m: &mut TermM<'_>,
     info: StructFieldInfo,
@@ -700,6 +762,7 @@ pub fn replace_field_info(
 }
 
 /// `addFieldInheritedDefault fieldName structName d`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addFieldInheritedDefault", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn add_field_inherited_default(
     m: &mut TermM<'_>,
     field_name: Name,
@@ -726,6 +789,10 @@ pub fn add_field_inherited_default(
 
 /// `solveParentMVars e`: natural metavariables of `e` whose type is a parent structure assigned
 /// that parent's field.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.solveParentMVars",
+    boxed
+)]
 pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> StructR<lean_obj::Obj> {
     use lean_containers::tree_map::TreeMapExt;
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
@@ -789,6 +856,10 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
 
 /// `elabParamInfoUpdatesForField structParams binders`: the binder updates of the structure's
 /// parameters among the field's binders (the fields themselves are not parameters).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabParamInfoUpdatesForField",
+    boxed
+)]
 pub fn elab_param_info_updates_for_field(
     m: &mut TermM<'_>,
     struct_params: LArray<Expr>,
@@ -810,6 +881,7 @@ pub fn elab_param_info_updates_for_field(
 }
 
 /// `throwExistingDefaultValue name`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.throwExistingDefaultValue", erased = [0], boxed, red_arg(x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn throw_existing_default_value(
     m: &mut TermM<'_>,
     name: Name,
@@ -825,6 +897,10 @@ pub fn throw_existing_default_value(
 
 /// `elabFieldType structParams view`: the field's type over its own binders (auto-bound implicits
 /// included), its parameter binder updates and the number of its binders.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabFieldType",
+    boxed
+)]
 pub fn elab_field_type(
     m: &mut TermM<'_>,
     struct_params: LArray<Expr>,
@@ -928,6 +1004,10 @@ fn elab_field_type_body(
 
 /// `reduceFieldProjs e zetaDelta`: projections of constructors (or of parent fields, zeta-reduced
 /// when `zetaDelta`) of structures that appeared as parents reduced.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.reduceFieldProjs",
+    boxed
+)]
 pub fn reduce_field_projs(
     m: &mut TermM<'_>,
     e: Expr,
@@ -1031,6 +1111,10 @@ fn reduce_field_projs_post(
 
 /// `fieldNormalizeExpr e zetaDelta`: parent projections reduced (`reduceFieldProjs`), then parent
 /// constructors eta-reduced.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.fieldNormalizeExpr",
+    boxed
+)]
 pub fn field_normalize_expr(
     m: &mut TermM<'_>,
     e: Expr,
@@ -1148,6 +1232,10 @@ fn instantiate_lctx_mvars(
 
 /// `mkCtorLCtx`: the local context of the constructor: non-constructor fields eliminated (their
 /// values substituted), subobject fields as assumptions, `autoParam` defaults on the types.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkCtorLCtx",
+    boxed
+)]
 pub fn mk_ctor_l_ctx(
     m: &mut TermM<'_>,
     s: StructState,
@@ -1290,6 +1378,10 @@ fn with_fresh_cache<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>
 
 /// `mkCtor view r params`: the constructor of the structure over its constructor fields, in
 /// "field normal form", with the parameters' binder updates.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkCtor",
+    boxed
+)]
 pub fn mk_ctor(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -1437,6 +1529,10 @@ fn mk_ctor_core(
 
 /// `mkFlatCtorExpr levelParams params ctor replaceIndFVars`: the flat constructor, taking every
 /// non-parent field directly (parent fields zeta-reduced, `autoParam` defaults kept).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkFlatCtorExpr",
+    boxed
+)]
 pub fn mk_flat_ctor_expr(
     m: &mut TermM<'_>,
     level_params: lean_types::List<Name>,
@@ -1535,6 +1631,10 @@ pub fn mk_flat_ctor_expr(
 
 /// `mkFlatCtor levelParams params structName replaceIndFVars`: the flat constructor added as an
 /// abbreviation.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkFlatCtor",
+    boxed
+)]
 pub fn mk_flat_ctor(
     m: &mut TermM<'_>,
     level_params: lean_types::List<Name>,
@@ -1626,6 +1726,10 @@ pub fn mk_flat_ctor(
 /// `addDefaults levelParams params replaceIndFVars`: the default-value functions of the fields
 /// (own defaults under `mkDefaultFnOfProjFn`, inherited ones under
 /// `mkInheritedDefaultFnOfProjFn`), abstracted over the parameters and the fields they use.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addDefaults",
+    boxed
+)]
 pub fn add_defaults(
     m: &mut TermM<'_>,
     level_params: lean_types::List<Name>,
@@ -1845,6 +1949,10 @@ fn add_default(
 /// `mkCoercionToCopiedParent levelParams params view source parent parentType parentVal`: the
 /// projection to a parent that is not a subobject (a theorem or opaque for propositions).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkCoercionToCopiedParent",
+    boxed
+)]
 pub fn mk_coercion_to_copied_parent(
     m: &mut MetaM<'_>,
     level_params: lean_types::List<Name>,
@@ -1987,6 +2095,10 @@ pub fn mk_coercion_to_copied_parent(
 
 /// `mkRemainingProjections levelParams params view`: the parent projections; copied parents get a
 /// coercion function, with the field fvars replaced by projections of `self`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkRemainingProjections",
+    boxed
+)]
 pub fn mk_remaining_projections(
     m: &mut TermM<'_>,
     level_params: lean_types::List<Name>,
@@ -2232,6 +2344,10 @@ fn instantiate_struct_default_value_fn_q(
 
 /// `getFieldDefaultValue? structName params fieldName`: the default value of the field set at
 /// `structName`, instantiated with the field fvars (a warning when it cannot be).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.getFieldDefaultValue?",
+    boxed
+)]
 pub fn get_field_default_value_q(
     m: &mut TermM<'_>,
     struct_name: Name,
@@ -2275,6 +2391,10 @@ pub fn get_field_default_value_q(
 
 /// `getFieldDefault? structName params fieldName`: the field's default value at `structName`, else
 /// its `autoParam` tactic.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.getFieldDefault?",
+    boxed
+)]
 pub fn get_field_default_q(
     m: &mut TermM<'_>,
     struct_name: Name,
@@ -2333,6 +2453,7 @@ pub fn get_field_default_q(
 }
 
 /// `toModifiers fieldInfo`: the modifiers of an inherited field (protection and visibility).
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.toModifiers", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn to_modifiers(
     m: &mut lean_types::monad::CoreM<'_>,
     field_info: lean_types::lean::structure::StructureFieldInfo,
@@ -2363,6 +2484,9 @@ pub fn to_modifiers(
 
 /// `dropLeadingDeclModifiersDocstring stx`: the syntax without the doc comment of its leading
 /// `declModifiers` (for hint preview spans).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.dropLeadingDeclModifiersDocstring"
+)]
 pub fn drop_leading_decl_modifiers_docstring(stx: Syntax) -> Syntax {
     let (f, _scope_f) = crate::elab::scoped::scoped_fn(1, |args| {
         let xs = LArray::<Syntax>::from_obj(args.into_iter().next().expect("the arguments"));
@@ -2407,6 +2531,10 @@ fn hint_suggestion(
 
 /// `mkDeletePrivateFieldHint stx fullSpan fieldKindDescr`: a hint deleting the `private` modifier
 /// of `stx` (empty when the syntax is not original or has no such modifier).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkDeletePrivateFieldHint",
+    boxed
+)]
 pub fn mk_delete_private_field_hint(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: &lean_types::init::prelude::TSyntax,
@@ -2454,6 +2582,9 @@ static_names! {
 }
 
 /// `defaultCtorName`: a structure's constructor name when it names none, `mk`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName"
+)]
 pub fn default_ctor_name() -> Name {
     DEFAULT_CTOR_NAME.get().clone()
 }
@@ -2487,6 +2618,10 @@ fn check_valid_ctor_modifier(
 
 /// `expandCtor structStx structModifiers structDeclName forcePrivate`: the constructor's view
 /// (the default `mk` when the syntax names none).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandCtor",
+    boxed
+)]
 pub fn expand_ctor(
     m: &mut TermM<'_>,
     struct_stx: &Syntax,
@@ -2681,6 +2816,10 @@ fn mark_ctor_private_hint(
 }
 
 /// `expandParents optExtendsStx`: the views of the `extends` clause's parents.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandParents",
+    boxed
+)]
 pub fn expand_parents(
     m: &mut TermM<'_>,
     opt_extends_stx: &Syntax,
@@ -2745,6 +2884,10 @@ static_names! {
 
 /// `expandFields structStx structModifiers structDeclName`: the views of the fields the structure
 /// declares (one per identifier of each binder).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandFields",
+    boxed
+)]
 pub fn expand_fields(
     m: &mut TermM<'_>,
     struct_stx: &Syntax,
@@ -2946,6 +3089,7 @@ static_names! {
 
 /// `structureSyntaxToView modifiers stx`: the view of a `structure`/`class` declaration (header,
 /// parents, fields and constructor), with its declaration ranges recorded.
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.structureSyntaxToView", boxed)]
 pub fn structure_syntax_to_view(
     m: &mut TermM<'_>,
     modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
@@ -3139,6 +3283,7 @@ use lean_obj::Obj;
 /// adds the field `fieldName` of the parent `structName` (a subobject field brings its own
 /// fields; a field seen before is checked for compatibility).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructField", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
 pub fn with_struct_field(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -3409,6 +3554,7 @@ fn to_parent_hint() -> MessageData {
 /// rawStructFieldName projRef`: adds the parent `structType` (a subobject, or its fields copied)
 /// and runs `k` with the parent's field info.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStruct", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed, repr(x3 = u8))]
 pub fn with_struct(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -3689,6 +3835,7 @@ fn with_struct_k(
 
 /// `withStructFields view sourceStructNames structType inSubobject? k`: the fields of the parent
 /// `structType`, then its non-subobject parents, and `k` with the constructor application.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructFields", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn with_struct_fields(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -3894,6 +4041,7 @@ fn with_struct_fields_go_parents(
 /// `withParent view projRef rawStructFieldName structFieldName structType k`: a parent from the
 /// `extends` clause (instance-implicit for a class parent of a class).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withParent", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn with_parent(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -3973,6 +4121,7 @@ fn with_parent_k(
 
 /// `withParents view rs indFVar k`: the parents of the `extends` clause, each elaborated and added
 /// (duplicates skipped), then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withParents", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_parents(
     m: &mut TermM<'_>,
     view: lean_types::lean::elab::structure::StructView,
@@ -4134,6 +4283,7 @@ fn with_parents_go(
 
 /// `withFields structParams views k`: the types of the declared fields elaborated and each added
 /// as a local (redeclared inherited fields only set defaults), then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withFields", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_fields(
     m: &mut TermM<'_>,
     struct_params: LArray<Expr>,
@@ -4519,6 +4669,10 @@ fn quote_fun(m: &TermM<'_>, binders: LArray<Syntax>, val_stx: Syntax) -> Syntax 
 
 /// `elabStructFieldDefaults views`: the default values (and `autoParam` tactics) of the declared
 /// fields, elaborated with all the fields in scope (but not the field itself or what depends on it).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructFieldDefaults",
+    boxed
+)]
 pub fn elab_struct_field_defaults(
     m: &mut TermM<'_>,
     views: &LArray<lean_types::lean::elab::structure::StructFieldView>,
@@ -4696,6 +4850,10 @@ fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FV
 
 /// `resolveFieldDefaults structName`: each field's default (its own, else the inherited one of the
 /// earliest structure in the resolution order).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.resolveFieldDefaults",
+    boxed
+)]
 pub fn resolve_field_defaults(
     m: &mut TermM<'_>,
     struct_name: Name,
@@ -4786,6 +4944,7 @@ pub fn resolve_field_defaults(
 }
 
 /// `runStructElabM k init`: `k` run from the state `init`, its final state dropped.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.runStructElabM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn run_struct_elab_m(m: &mut TermM<'_>, k: Obj, init: StructState) -> R<Obj> {
     let r = Closure::from_obj(k)
         .call(m, vec![init.into_obj()])
@@ -4878,6 +5037,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Command.Structure.elabStructureCommand",
     lean_src = "Lean/Elab/Structure.lean:1520"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.Structure.elabStructureCommand")]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     // version-diff 4.34..4.35 (V4_35): the fields docstrings and term info leave `withoutExporting` out
     // before v4.35 (`if_else_ge_4_35!` in the field loops).
@@ -4887,6 +5047,11 @@ pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::Ind
 
 /// `elabStructureCommand`'s `mkInductiveView modifiers stx` (`elabStructureCommand._lam_8`): the
 /// structure's view, and its `elabCtors`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Command.Structure.elabStructureCommand._lam_8",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn elab_structure_command_mk_inductive_view(
     m: &mut TermM<'_>,
     modifiers: Obj,
@@ -5367,6 +5532,11 @@ fn structure_finalize(
 /// `instInhabitedStructElabM._redArg._lam_0 ex s …`: `throw ex` in `StructElabM`
 /// (`StateT State TermElabM`), the result `EST.Out.error ex` whatever the state.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn inst_inhabited_struct_elab_m_lam_0(
     ex: lean_obj::Obj,
     _s: &lean_obj::Obj,
@@ -5402,6 +5572,7 @@ static INST_INHABITED_STRUCT_ELAB_M: lean_obj::LeanLazy<lean_obj::Obj> =
     });
 
 /// `instInhabitedStructElabM`: `⟨throw default⟩`.
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_struct_elab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> {
     lean_types::init::prelude::Inhabited::from_obj(INST_INHABITED_STRUCT_ELAB_M.get().clone())
 }

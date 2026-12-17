@@ -23,12 +23,14 @@ pub fn upper_camel_case(s: &str) -> String {
 }
 
 /// `Lake.toUpperCamelCaseString`.
+#[lean_obj::lean_export("Lake.toUpperCamelCaseString")]
 pub fn to_upper_camel_case_string(s: LString) -> LString {
     LString::new(&upper_camel_case(s.as_str()))
 }
 
 /// `Lake.toUpperCamelCase`: every `.str` component rebuilt (`Name.mkStr`) up to the first
 /// `.num` component or `.anonymous`, which is kept as is.
+#[lean_obj::lean_export("Lake.toUpperCamelCase")]
 pub fn to_upper_camel_case(n: Name) -> Name {
     let rebuilt = match n.view() {
         NameView::Str { pre, str } => Some((pre.clone(), upper_camel_case(str.as_str()))),

@@ -15,6 +15,7 @@ pub mod exports {
         keys = "*",
         sets = ""
     )]
+    #[lean_obj::lean_export("reduceCtorIdx", monad = MetaSimpM, boxed)]
     pub fn reduce_ctor_idx(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let f = e.get_app_fn().clone();
         let Some(fn_name) = f.const_name().cloned() else {

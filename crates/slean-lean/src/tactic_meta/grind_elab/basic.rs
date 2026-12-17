@@ -52,17 +52,20 @@ name! {
 }
 
 /// `getGoals`: the goal list, solved goals included.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getGoals", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_goals(t: &mut GrindTacticM<'_>) -> Res<List<Goal>> {
     Ok(goals(t))
 }
 
 /// `setGoals goals`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.setGoals", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn set_goals(t: &mut GrindTacticM<'_>, gs: List<Goal>) -> Res<()> {
     modify(t, move |s| s.with_goals(gs));
     Ok(())
 }
 
 /// `pruneSolvedGoals`: drops the inconsistent goals and those whose metavariable is assigned.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.pruneSolvedGoals", boxed)]
 pub fn prune_solved_goals(t: &mut GrindTacticM<'_>) -> Res<()> {
     let gs = goals(t);
     let mut kept = Vec::new();
@@ -79,12 +82,14 @@ pub fn prune_solved_goals(t: &mut GrindTacticM<'_>) -> Res<()> {
 }
 
 /// `getUnsolvedGoals`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getUnsolvedGoals", boxed)]
 pub fn get_unsolved_goals(t: &mut GrindTacticM<'_>) -> Res<List<Goal>> {
     prune_solved_goals(t)?;
     get_goals(t)
 }
 
 /// `getUnsolvedGoalMVarIds`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getUnsolvedGoalMVarIds", boxed)]
 pub fn get_unsolved_goal_mvar_ids(t: &mut GrindTacticM<'_>) -> Res<List<MVarId>> {
     prune_solved_goals(t)?;
     let gs = get_goals(t)?;
@@ -94,6 +99,7 @@ pub fn get_unsolved_goal_mvar_ids(t: &mut GrindTacticM<'_>) -> Res<List<MVarId>>
 }
 
 /// `Grind.saveState`: the `TermElabM` state and this layer's.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, x5 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn save_state(t: &mut GrindTacticM<'_>) -> Res<SavedState> {
     let term_s = term(t).save_state()?;
     Ok(SavedState::mk(term_s, get(t)))
@@ -111,6 +117,7 @@ pub fn saved_state_restore(
 }
 
 /// The export of `SavedState.restore` (the saved state owned).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.SavedState.restore", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_saved_state_restore(
     t: &mut GrindTacticM<'_>,
     b: SavedState,
@@ -120,6 +127,7 @@ pub fn entry_saved_state_restore(
 }
 
 /// `mkTacticInfo mctxBefore goalsBefore stx`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkTacticInfo", boxed)]
 pub fn mk_tactic_info(
     t: &mut GrindTacticM<'_>,
     mctx_before: MetavarContext,
@@ -248,6 +256,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
 
 /// `evalGrindTactic stx`: a grind tactic sequence, or the macros then the elaborators of its
 /// kind, the first to succeed winning (each failure recorded, the state restored between them).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.evalGrindTactic", boxed)]
 pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::env::core_m_ops::check_system(
         core(t),
@@ -574,6 +583,7 @@ pub fn without_recover<R>(
 }
 
 /// `throwOrLogErrorAt ref msg`: logged when error recovery is on.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.throwOrLogErrorAt", boxed)]
 pub fn throw_or_log_error_at(t: &mut GrindTacticM<'_>, r: &Syntax, msg: MessageData) -> Res<()> {
     if t.ctx().to_context().recover() {
         crate::core::rt::log::log_error_at(t, r, msg)
@@ -583,6 +593,7 @@ pub fn throw_or_log_error_at(t: &mut GrindTacticM<'_>, r: &Syntax, msg: MessageD
 }
 
 /// `throwOrLogError msg`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.throwOrLogError", boxed)]
 pub fn throw_or_log_error(t: &mut GrindTacticM<'_>, msg: MessageData) -> Res<()> {
     let r = core_ctx(t).r#ref().clone();
     throw_or_log_error_at(t, &r, msg)
@@ -609,6 +620,7 @@ pub fn save_tactic_info_for_token(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res
 }
 
 /// The export of `saveTacticInfoForToken`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.saveTacticInfoForToken", boxed)]
 pub fn entry_save_tactic_info_for_token(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     save_tactic_info_for_token(t, &stx)
 }
@@ -630,12 +642,14 @@ pub fn with_macro_expansion<R>(
 }
 
 /// `getMainGoal`: the first consistent goal (the inconsistent ones before it are dropped).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getMainGoal", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn get_main_goal(t: &mut GrindTacticM<'_>) -> Res<Goal> {
     let gs = get_goals(t)?;
     get_main_goal_loop(t, gs)
 }
 
 /// `getMainGoal.loop goals`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.getMainGoal.loop", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_main_goal_loop(t: &mut GrindTacticM<'_>, mut gs: List<Goal>) -> Res<Goal> {
     loop {
         let (goal, rest) = match gs.view() {
@@ -730,6 +744,7 @@ pub fn lift_sym_m<R>(t: &mut GrindTacticM<'_>, k: impl FnOnce(&mut SymM<'_>) -> 
 }
 
 /// `ensureSym`: fails outside `sym =>` mode.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.ensureSym", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn ensure_sym(t: &mut GrindTacticM<'_>) -> Res<()> {
     if !t.ctx().sym() {
         return throw_error(t, m!("tactic is only available in `sym =>` mode"));
@@ -738,6 +753,7 @@ pub fn ensure_sym(t: &mut GrindTacticM<'_>) -> Res<()> {
 }
 
 /// `replaceMainGoal goals`: the main goal replaced by the consistent `goals`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.replaceMainGoal", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn replace_main_goal(t: &mut GrindTacticM<'_>, gs: List<Goal>) -> Res<()> {
     let kept: Vec<Goal> = gs
         .iter()
@@ -797,6 +813,7 @@ pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<LiftAction
 }
 
 /// The export of `liftActionCore` (the action owned).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.liftActionCore", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn entry_lift_action_core(t: &mut GrindTacticM<'_>, a: Obj) -> Res<LiftActionCoreResult> {
     lift_action_core(t, &Closure::from_obj(a))
 }
@@ -807,11 +824,13 @@ pub fn lift_action(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<()> {
 }
 
 /// The export of `liftAction` (the action owned).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.liftAction", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_lift_action(t: &mut GrindTacticM<'_>, a: Obj) -> Res<()> {
     lift_action(t, &Closure::from_obj(a))
 }
 
 /// `done`: reports the unsolved goals (admitting them) and aborts when there are any.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.done", boxed)]
 pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
     prune_solved_goals(t)?;
     let gs = get_goals(t)?;
@@ -914,17 +933,20 @@ pub mod exports {
     }
 
     /// `withTacticInfoContext stx x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withTacticInfoContext", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_tactic_info_context(t: &mut GrindTacticM<'_>, stx: Syntax, x: Obj) -> Res<Obj> {
         let x = Closure::from_obj(x);
         super::with_tactic_info_context(t, &stx, |t| run(t, &x))
     }
 
     /// `throwNoGoalsToBeSolved`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.throwNoGoalsToBeSolved", erased = [0], boxed, red_arg(x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_no_goals_to_be_solved(t: &mut GrindTacticM<'_>) -> Res<Obj> {
         super::throw_no_goals_to_be_solved(t)
     }
 
     /// `Grind.tryCatch x h`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.tryCatch", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn try_catch(t: &mut GrindTacticM<'_>, x: Obj, h: Obj) -> Res<Obj> {
         let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
         super::try_catch_grind(
@@ -935,6 +957,7 @@ pub mod exports {
     }
 
     /// `Grind.orElse x y` (`y` takes `()`).
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn or_else(t: &mut GrindTacticM<'_>, x: Obj, y: Obj) -> Res<Obj> {
         let (x, y) = (Closure::from_obj(x), Closure::from_obj(y));
         super::or_else(
@@ -945,6 +968,7 @@ pub mod exports {
     }
 
     /// `withMacroExpansion beforeStx afterStx x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withMacroExpansion", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn with_macro_expansion(
         t: &mut GrindTacticM<'_>,
         before: Syntax,
@@ -957,6 +981,7 @@ pub mod exports {
 
     /// `adaptExpander exp stx`: `stx` expanded by `exp`, the expansion evaluated on the macro
     /// stack.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.adaptExpander", boxed)]
     pub fn adapt_expander(t: &mut GrindTacticM<'_>, exp: Obj, stx: Syntax) -> Res<()> {
         let exp = Closure::from_obj(exp);
         let stx2 = Syntax::from_obj(
@@ -968,6 +993,7 @@ pub mod exports {
     }
 
     /// `GrindTacticM.run x ctx s` from `TermElabM`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.GrindTacticM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn grind_tactic_m_run(
         m: &mut lean_types::monad::TermM<'_>,
         x: Obj,
@@ -980,60 +1006,70 @@ pub mod exports {
     }
 
     /// `focus k`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.focus", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn focus(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
         super::focus(t, |t| run(t, &k))
     }
 
     /// `withoutRecover x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withoutRecover", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn without_recover(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
         let x = Closure::from_obj(x);
         super::without_recover(t, |t| run(t, &x))
     }
 
     /// `withMainContext x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.withMainContext", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_main_context(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
         let x = Closure::from_obj(x);
         super::with_main_context(t, |t| run(t, &x))
     }
 
     /// `tryTactic? tac`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.tryTactic?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn try_tactic_q(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<lean_types::Option<Obj>> {
         let tac = Closure::from_obj(tac);
         super::try_tactic_q(t, |t| run(t, &tac)).map(lean_types::Option::from_option)
     }
 
     /// `tryTactic tac`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.tryTactic", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn try_tactic(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<bool> {
         let tac = Closure::from_obj(tac);
         super::try_tactic(t, |t| run(t, &tac))
     }
 
     /// `liftGrindM k`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.liftGrindM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn lift_grind_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
         super::lift_grind_m(t, |g| k.call(g, vec![]).map_err(Exception::from_obj))
     }
 
     /// `liftSymM k`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.liftSymM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn lift_sym_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
         super::lift_sym_m(t, |s| k.call(s, vec![]).map_err(Exception::from_obj))
     }
 
     /// `liftGoalM k`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.liftGoalM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn lift_goal_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
         let k = Closure::from_obj(k);
         super::lift_goal_m(t, |g| k.call(g, vec![]).map_err(Exception::from_obj))
     }
 
     /// `focusAndDone tactic`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.focusAndDone", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn focus_and_done(t: &mut GrindTacticM<'_>, tactic: Obj) -> Res<Obj> {
         let tactic = Closure::from_obj(tactic);
         super::focus_and_done(t, |t| run(t, &tactic))
     }
 
     /// `closeUsingOrAdmit tac`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.closeUsingOrAdmit", boxed)]
     pub fn close_using_or_admit(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<()> {
         let tac = Closure::from_obj(tac);
         super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
@@ -1283,6 +1319,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
 }
 
 /// The export of `mkEvalTactic'` (the evaluator as its closure object).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic'", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_eval_tactic_prime(
     m: &mut lean_types::monad::TermM<'_>,
     elaborator: lean_types::init::prelude::Name,
@@ -1293,6 +1330,7 @@ pub fn entry_mk_eval_tactic_prime(
 }
 
 /// The export of `mkEvalTactic`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_eval_tactic(
     t: &mut lean_types::monad::TacticM<'_>,
     params: lean_types::lean::meta::tactic::grind::main::Params,
@@ -1302,6 +1340,7 @@ pub fn entry_mk_eval_tactic(
 }
 
 /// The export of `GrindTacticM.runAtGoal`: `k` is the Lean closure.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.GrindTacticM.runAtGoal", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_grind_tactic_m_run_at_goal(
     t: &mut lean_types::monad::TacticM<'_>,
     mvar_id: MVarId,
@@ -1328,6 +1367,7 @@ fn run_action(t: &mut GrindTacticM<'_>, x: &Obj, args: Vec<Obj>) -> Res<Obj> {
 }
 
 /// The export of `Grind.tryCatchRestore x h` (the actions given as closures).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.tryCatchRestore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_try_catch_restore(t: &mut GrindTacticM<'_>, x: Obj, h: Obj) -> Res<Obj> {
     try_catch_restore(
         t,
@@ -1347,6 +1387,7 @@ fn slot_args(s: [&Obj; 8]) -> Vec<Obj> {
 
 /// `instMonadGrindTacticM`'s `pure` (`i.pure` of the `ReaderT` monad over `StateRefT'`): the value.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadGrindTacticM._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lam_0(
     a: Obj,
     _: &Obj,
@@ -1363,6 +1404,7 @@ pub fn inst_monad_lam_0(
 
 /// `instMonadGrindTacticM`'s `bind` (`i.bind`): `x`, then `f` on its value.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadGrindTacticM._lam_1", erased = [0, 1], world, boxed)]
 pub fn inst_monad_lam_1(
     x: Obj,
     f: Obj,
@@ -1389,6 +1431,11 @@ pub fn inst_monad_lam_1(
 /// `instMonadBacktrackSavedStateGrindTacticM`'s `restoreState b := b.restore` (`restoreInfo :=
 /// false`), through `SavedState.restore`'s export.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM._lam_0",
+    world,
+    boxed
+)]
 pub fn inst_monad_backtrack_lam_0(
     b: Obj,
     s1: &Obj,
@@ -1407,6 +1454,7 @@ pub fn inst_monad_backtrack_lam_0(
 
 /// `instMonadExceptExceptionGrindTacticM`'s `throw := throw`: the exception.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_except_lam_0(
     e: Obj,
     _: &Obj,
@@ -1460,6 +1508,7 @@ static INST_MONAD: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// The value of `instMonadGrindTacticM`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadGrindTacticM")]
 pub fn inst_monad_grind_tactic_m() -> Obj {
     INST_MONAD.get().clone()
 }
@@ -1476,6 +1525,7 @@ static INST_MONAD_BACKTRACK: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|
 });
 
 /// The value of `instMonadBacktrackSavedStateGrindTacticM`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM")]
 pub fn inst_monad_backtrack_saved_state_grind_tactic_m() -> Obj {
     INST_MONAD_BACKTRACK.get().clone()
 }
@@ -1491,6 +1541,7 @@ static INST_MONAD_EXCEPT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// The value of `instMonadExceptExceptionGrindTacticM`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM")]
 pub fn inst_monad_except_exception_grind_tactic_m() -> Obj {
     INST_MONAD_EXCEPT.get().clone()
 }
@@ -1502,6 +1553,7 @@ lean_obj::import! {
 
 /// `mkInitialTacticInfo stx`: the action building the tactic's info node from the metavariable
 /// context and unsolved goals before it runs.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkInitialTacticInfo", boxed)]
 pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
@@ -1523,6 +1575,7 @@ pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
 
 /// `instAlternativeGrindTacticM`'s `failure` (`_lam_0`; the captured `Monad` and `MonadError`
 /// dictionaries unused): `throwError "Failed"`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM._lam_0", erased = [2], via = "Lean.Elab.Tactic.Grind.GrindTacticM", boxed)]
 pub fn alternative_failure(t: &mut GrindTacticM<'_>, _monad: Obj, _error: Obj) -> Res<Obj> {
     throw_error(t, crate::m!("Failed"))
 }
@@ -1567,7 +1620,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
         pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_grind_instalternativegrindtacticm "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM")] pub c_l_lean_elab_tactic_grind_instalternativegrindtacticm "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM" = {
         let v478_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v478_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

@@ -1807,6 +1807,10 @@ pub fn apply_specs(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpSimpStateArgs?",
+        boxed
+    )]
     pub fn wp_simp_state_args_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -1817,6 +1821,10 @@ pub mod exports {
             .map(|r| LOption::from_option(r.map(List::from_vec)))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.commitFrameRule",
+        boxed
+    )]
     pub fn commit_frame_rule(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -1841,6 +1849,10 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpecToFootprint",
+        boxed
+    )]
     pub fn apply_spec_to_footprint(
         g: &mut lean_types::monad::GrindM<'_>,
         info: &WPApp,
@@ -1875,6 +1887,10 @@ pub mod exports {
         })))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.withLetDeclsDND",
+        boxed
+    )]
     pub fn with_let_decls_dnd(
         v: &mut VCGenM<'_>,
         decl_infos: LArray<lean_types::Prod<Name, lean_types::Prod<Expr, Expr>>>,
@@ -1903,6 +1919,10 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.elabFrame",
+        boxed
+    )]
     pub fn elab_frame(
         v: &mut VCGenM<'_>,
         resource_ty: Expr,
@@ -1913,6 +1933,7 @@ pub mod exports {
         super::elab_frame(v, &resource_ty, &entry, &res)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.matchFrame?", boxed)]
     pub fn match_frame_q(
         v: &mut VCGenM<'_>,
         fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
@@ -1922,6 +1943,7 @@ pub mod exports {
         super::match_frame_q(v, &fp, &info).map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.splitLatticeOpCallback", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> MetaResult<lean_obj::Obj> {
         crate::tactic_do::util::init();
         Ok(lean_obj::Value::into_obj(super::split_lattice_op_callback(
@@ -1929,6 +1951,10 @@ pub mod exports {
         )))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpec",
+        boxed
+    )]
     pub fn apply_spec(
         v: &mut VCGenM<'_>,
         scope: lean_types::lean::elab::tactic::vc_gen::context::Scope,
@@ -1943,6 +1969,10 @@ pub mod exports {
             .map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpecs",
+        boxed
+    )]
     pub fn apply_specs(
         v: &mut VCGenM<'_>,
         scope: lean_types::lean::elab::tactic::vc_gen::context::Scope,
@@ -1954,10 +1984,15 @@ pub mod exports {
     }
     use lean_types::Prod;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.isDuplicable",
+        boxed
+    )]
     pub fn is_duplicable(e: &Expr) -> bool {
         super::is_duplicable(e)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.consumeMData?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn consume_mdata_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -1968,14 +2003,23 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.splitProdBinder",
+        boxed
+    )]
     pub fn split_prod_binder(v: &mut VCGenM<'_>, goal: MVarId, target: Expr) -> MetaResult<MVarId> {
         super::split_prod_binder(v, &goal, &target)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.throwIfUnsupportedJP", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn throw_if_unsupported_jp(v: &mut VCGenM<'_>, name: Name, val: &Expr) -> MetaResult<()> {
         super::throw_if_unsupported_jp(v, &name, val)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.targetLetIntro?",
+        boxed
+    )]
     pub fn target_let_intro_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -1987,6 +2031,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.tripleUnfold?",
+        boxed
+    )]
     pub fn triple_unfold_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -1998,6 +2046,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.bareWPToLe?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn bare_wp_to_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2008,10 +2057,12 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.rfl?", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn rfl_q(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<List<MVarId>>> {
         Ok(LOption::from_option(super::rfl_q(v, &goal)?))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedPreFor?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn lifted_pre_for_q(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -2020,6 +2071,10 @@ pub mod exports {
         Ok(LOption::from_option(super::lifted_pre_for_q(v, &scope, e)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedHyp?",
+        boxed
+    )]
     pub fn lifted_hyp_q(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -2033,6 +2088,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedHypBare?",
+        boxed
+    )]
     pub fn lifted_hyp_bare_q(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -2044,6 +2103,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.setAppArg",
+        boxed
+    )]
     pub fn set_app_arg(e: Expr, i: &Nat, n: &Nat, v: Expr) -> Expr {
         super::set_app_arg(
             &e,
@@ -2053,10 +2116,15 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.instantiateWPProg?", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn instantiate_wp_prog_q(v: &mut VCGenM<'_>, rhs: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::instantiate_wp_prog_q(v, &rhs)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.instantiateGoal?",
+        boxed
+    )]
     pub fn instantiate_goal_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2067,6 +2135,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.stripMeetTopPre?",
+        boxed
+    )]
     pub fn strip_meet_top_pre_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2078,6 +2150,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.ofPropPreIntro?",
+        boxed
+    )]
     pub fn of_prop_pre_intro_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2089,6 +2165,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.ofPropMeetPreIntro?",
+        boxed
+    )]
     pub fn of_prop_meet_pre_intro_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2100,6 +2180,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.iSupPreIntro?",
+        boxed
+    )]
     pub fn i_sup_pre_intro_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2111,6 +2195,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.barePreIntro?",
+        boxed
+    )]
     pub fn bare_pre_intro_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2123,6 +2211,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.normalizePreToTop?",
+        boxed
+    )]
     pub fn normalize_pre_to_top_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2135,6 +2227,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.normalizePre?",
+        boxed
+    )]
     pub fn normalize_pre_q(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -2150,6 +2246,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.replaceProgDefEq",
+        boxed
+    )]
     pub fn replace_prog_def_eq(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2159,6 +2259,10 @@ pub mod exports {
         super::replace_prog_def_eq(v, &goal, &info, &prog)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpConsumeMData?",
+        boxed
+    )]
     pub fn wp_consume_mdata_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2169,11 +2273,19 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpLet?",
+        boxed
+    )]
     pub fn wp_let_q(v: &mut VCGenM<'_>, goal: MVarId, info: WPApp) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::wp_let_q(v, &goal, &info)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpFVarZeta?",
+        boxed
+    )]
     pub fn wp_fvar_zeta_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2184,6 +2296,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpHeadReduce?",
+        boxed
+    )]
     pub fn wp_head_reduce_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2194,6 +2310,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.stopOrErrorOnMissingSpec", boxed, red_arg(x0, x1, x2, x3 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
     pub fn stop_or_error_on_missing_spec(
         v: &mut VCGenM<'_>,
         prog: Expr,
@@ -2204,10 +2321,15 @@ pub mod exports {
         super::stop_or_error_on_missing_spec(v, &prog, &monad, &thms)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.matchesUntilPattern", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn matches_until_pattern(v: &mut VCGenM<'_>, prog: Expr) -> MetaResult<bool> {
         super::matches_until_pattern(v, &prog)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.forallIntro?",
+        boxed
+    )]
     pub fn forall_intro_q(
         v: &mut VCGenM<'_>,
         old_goal: MVarId,
@@ -2219,6 +2341,10 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpMatch?",
+        boxed
+    )]
     pub fn wp_match_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2228,6 +2354,7 @@ pub mod exports {
         Ok(LOption::from_option(super::wp_match_q(v, &goal, &info)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.solve", boxed)]
     pub fn solve(v: &mut VCGenM<'_>, scope: Scope, goal: MVarId) -> MetaResult<SolveResult> {
         crate::tactic_do::util::init();
         super::solve(v, &scope, &goal)

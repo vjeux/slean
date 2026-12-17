@@ -86,6 +86,7 @@ fn main_level_(p: &Closure, l: &Level, s: &mut Option<LMVarId>) {
 }
 
 /// `visit p e s`.
+#[lean_obj::lean_export("Lean.FindLevelMVar.visit")]
 pub fn visit(p: Obj, e: Expr, s: LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -93,6 +94,7 @@ pub fn visit(p: Obj, e: Expr, s: LOption<LMVarId>) -> LOption<LMVarId> {
     LOption::from_option(st)
 }
 /// `main p e s`.
+#[lean_obj::lean_export("Lean.FindLevelMVar.main")]
 pub fn main(p: Obj, e: Expr, s: LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -100,6 +102,7 @@ pub fn main(p: Obj, e: Expr, s: LOption<LMVarId>) -> LOption<LMVarId> {
     LOption::from_option(st)
 }
 /// `visitLevel p l s`.
+#[lean_obj::lean_export("Lean.FindLevelMVar.visitLevel", boxed)]
 pub fn visit_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -107,6 +110,7 @@ pub fn visit_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     LOption::from_option(st)
 }
 /// `mainLevel p l s`.
+#[lean_obj::lean_export("Lean.FindLevelMVar.mainLevel", boxed)]
 pub fn main_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -114,6 +118,7 @@ pub fn main_level(p: Obj, l: Level, s: &LOption<LMVarId>) -> LOption<LMVarId> {
     LOption::from_option(st)
 }
 /// `Expr.findLevelMVar? e p`: `main p e none`.
+#[lean_obj::lean_export("Lean.Expr.findLevelMVar?")]
 pub fn find_level_mvar_q(e: Expr, p: Obj) -> LOption<LMVarId> {
     let p = Closure::from_obj(p);
     let mut st = None;

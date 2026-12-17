@@ -36,12 +36,19 @@ fn empty_state() -> State {
 }
 
 /// `isDone ctx`: every parameter was processed.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.isDone",
+    boxed
+)]
 pub fn is_done(ctx: &Context) -> bool {
     ctx.param_decl_idx()
         .ge(&Nat::from_u64(ctx.param_decls().len() as u64))
 }
 
 /// `getNextParam ctx`: the next parameter, and the context past it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.getNextParam"
+)]
 pub fn get_next_param(ctx: Context) -> Prod<Prod<Name, Boxed<BinderInfo>>, Context> {
     let i = nat_usize(ctx.param_decl_idx());
     let d = get_bang(ctx.param_decls(), i, || {
@@ -53,6 +60,7 @@ pub fn get_next_param(ctx: Context) -> Prod<Prod<Name, Boxed<BinderInfo>>, Conte
 
 /// `throwWrongArgCount ctx tooMany`: Lean's "too many"/"not enough" arguments error (after the
 /// named-argument check when arguments are missing).
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.throwWrongArgCount", erased = [0], monad = CollectPatternVarsM, boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn throw_wrong_arg_count(m: &mut M<'_>, ctx: Context, too_many: bool) -> R<lean_obj::Obj> {
     let num_expected_args = if ctx.explicit() {
         ctx.param_decls().len()
@@ -96,6 +104,7 @@ pub fn throw_wrong_arg_count(m: &mut M<'_>, ctx: Context, too_many: bool) -> R<l
 
 /// `throwWrongArgCount.checkNamedArgs`: the named arguments that match none of the remaining
 /// parameters are reported (`throwInvalidNamedArgs`).
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.throwWrongArgCount.checkNamedArgs", monad = CollectPatternVarsM, boxed, types(ret = "()"))]
 pub fn check_named_args(m: &mut M<'_>, ctx: Context) -> R<lean_obj::Obj> {
     use lean_containers::hash_set::HashSetExt;
     let mut ctx = ctx;
@@ -132,6 +141,10 @@ fn erase_idx<T: Value + Clone>(a: LArray<T>, i: usize) -> LArray<T> {
 
 /// `isNextArgAccessible ctx`: constructor fields, and the explicit parameters of
 /// `[match_pattern]` functions, are accessible.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.isNextArgAccessible",
+    boxed
+)]
 pub fn is_next_arg_accessible(ctx: &Context) -> bool {
     let i = nat_usize(ctx.param_decl_idx());
     match ctx.ctor_val_q().get() {
@@ -144,6 +157,7 @@ pub fn is_next_arg_accessible(ctx: &Context) -> bool {
 }
 
 /// `processVar idStx`: records a new pattern variable (atomic, not seen before).
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.processVar", monad = CollectPatternVarsM, boxed)]
 pub fn process_var(m: &mut M<'_>, id_stx: Syntax) -> R<Syntax> {
     use lean_containers::tree_set::TreeSetExt;
     if !is_ident(&id_stx) {
@@ -185,6 +199,10 @@ pub fn process_var(m: &mut M<'_>, id_stx: Syntax) -> R<Syntax> {
 
 /// `samePatternsVariables startingAt s₁ s₂`: the two states found the same variables past
 /// `startingAt` (`Syntax` equality is `structEq`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.samePatternsVariables",
+    boxed
+)]
 pub fn same_patterns_variables(starting_at: Nat, s1: &State, s2: &State) -> bool {
     let (v1, v2) = (s1.vars(), s2.vars());
     if v1.len() != v2.len() {
@@ -200,11 +218,13 @@ pub fn same_patterns_variables(starting_at: Nat, s1: &State, s2: &State) -> bool
 }
 
 /// `collect.processCtor stx`: a constructor (or `[match_pattern]` function) without arguments.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtor", monad = CollectPatternVarsM, boxed)]
 pub fn process_ctor(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     process_ctor_app_core(m, stx, LArray::new(), LArray::new(), false)
 }
 
 /// `collect.processId stx`: an identifier is a constructor-like constant or a pattern variable.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processId", monad = CollectPatternVarsM, boxed)]
 pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     // v4.37 resolves under `withoutCheckDeprecated` (deprecated constructors are reported when the
     // pattern is elaborated; variables are not uses).
@@ -239,6 +259,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 }
 
 /// `collect.pushNewArg accessible ctx arg`: the argument, collected when accessible.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg", monad = CollectPatternVarsM, boxed)]
 pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> R<Context> {
     match arg.view() {
         ArgView::Stx { val } => {
@@ -265,6 +286,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
 
 /// `collect.processCtorAppContext ctx`: the arguments for the remaining parameters, from the named
 /// arguments, the positional ones or holes.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtorAppContext", monad = CollectPatternVarsM, boxed)]
 pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     use lean_containers::hash_set::HashSetExt;
     let mut ctx = ctx;
@@ -308,6 +330,7 @@ static_names! {
 
 /// `collect.processCtorAppCore f namedArgs args ellipsis`: a constructor application (or a
 /// `[match_pattern]` function's), its parameters read off the function's type.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtorAppCore", monad = CollectPatternVarsM, boxed)]
 pub fn process_ctor_app_core(
     m: &mut M<'_>,
     f: Syntax,
@@ -390,6 +413,7 @@ fn param_decls_of(m: &mut TermM<'_>, ty: Expr) -> R<LArray<Prod<Name, Boxed<Bind
 }
 
 /// `CollectPatternVars.main alt`: the alternative with its patterns' variables collected.
+#[lean_obj::lean_export("Lean.Elab.Term.CollectPatternVars.main", monad = CollectPatternVarsM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn main(m: &mut M<'_>, k: &List<Name>, alt: MatchAltView) -> R<MatchAltView> {
     let _ = k;
     let mut patterns = Vec::with_capacity(alt.patterns().len());
@@ -407,6 +431,7 @@ pub fn main(m: &mut M<'_>, k: &List<Name>, alt: MatchAltView) -> R<MatchAltView>
 
 /// `collectPatternVars alt`: the alternative's pattern variables and the updated alternative; the
 /// `choice` nodes the collector resolved are recorded in the info tree.
+#[lean_obj::lean_export("Lean.Elab.Term.collectPatternVars", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn collect_pattern_vars(
     m: &mut TermM<'_>,
     k: &List<Name>,
@@ -428,6 +453,7 @@ pub fn collect_pattern_vars(
 }
 
 /// `getPatternVars patternStx`: the pattern variables of a pattern (after expanding its macros).
+#[lean_obj::lean_export("Lean.Elab.Term.getPatternVars", boxed)]
 pub fn get_pattern_vars(m: &mut TermM<'_>, pattern_stx: Syntax) -> R<LArray<Syntax>> {
     let pattern_stx = crate::elab_decl::term::expand_macros(m, pattern_stx)?;
     let (r, s) = lean_obj::monad::StateLayer::run(empty_state(), m.reborrow(), |sm| {
@@ -438,6 +464,7 @@ pub fn get_pattern_vars(m: &mut TermM<'_>, pattern_stx: Syntax) -> R<LArray<Synt
 }
 
 /// `getPatternsVars patterns`: the pattern variables of several patterns.
+#[lean_obj::lean_export("Lean.Elab.Term.getPatternsVars", boxed)]
 pub fn get_patterns_vars(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArray<Syntax>> {
     let (r, s) = lean_obj::monad::StateLayer::run(empty_state(), m.reborrow(), |sm| {
         let sm = &mut sm.reborrow();
@@ -452,6 +479,7 @@ pub fn get_patterns_vars(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArr
 }
 
 /// `getPatternVarNames pvars`.
+#[lean_obj::lean_export("Lean.Elab.Term.getPatternVarNames")]
 pub fn get_pattern_var_names(pvars: LArray<Syntax>) -> LArray<Name> {
     LArray::from_vec(pvars.iter().map(get_id).collect())
 }
@@ -559,6 +587,7 @@ fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
 
 /// `collect stx`: the pattern variables of `stx` recorded, and `stx` rewritten into the form the
 /// pattern elaborator expects (holes as inaccessible terms, constructor applications completed).
+#[lean_obj::lean_export("Lean.Elab.Term.CollectPatternVars.collect", monad = CollectPatternVarsM, boxed)]
 pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     // version-diff 4.35..4.36 (V4_36): a `choice` node with a `structInst` alternative, see
     // collect_choice (`if_else_ge_4_36!`).
@@ -998,6 +1027,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 
 /// `collect.processExplicitArg accessible ctx`: the next positional argument, or a hole after
 /// `..`.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processExplicitArg", monad = CollectPatternVarsM, boxed)]
 pub fn process_explicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<Context> {
     use lean_types::ListApi;
     let args: Vec<Arg> = ctx.args().iter().cloned().collect();
@@ -1018,6 +1048,7 @@ pub fn process_explicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<
 }
 
 /// `collect.processImplicitArg accessible ctx`: a hole, unless the application is explicit.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processImplicitArg", monad = CollectPatternVarsM, boxed)]
 pub fn process_implicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<Context> {
     if ctx.explicit() {
         process_explicit_arg(m, accessible, ctx)
@@ -1028,6 +1059,7 @@ pub fn process_implicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<
 }
 
 /// `finalize ctx`: `@f args…` once every argument was used.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.finalize", monad = CollectPatternVarsM, boxed)]
 pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     if !ctx.args().iter().next().is_none() {
         return throw_wrong_arg_count(m, ctx, true).map(Syntax::from_obj);
@@ -1054,6 +1086,7 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
 /// `throwCtorExpected ident`: the pattern head is neither a constructor nor a `[match_pattern]`
 /// constant; with an identifier, the public constructors and `[match_pattern]` constants it is a
 /// suffix of are suggested.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.throwCtorExpected", erased = [0], monad = CollectPatternVarsM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj::Obj> {
     throw_ctor_expected_t(m, ident)
 }
@@ -1162,6 +1195,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
 }
 
 /// `throwInvalidPattern`.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.throwInvalidPattern", erased = [0], monad = CollectPatternVarsM, boxed, red_arg(x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_pattern(m: &mut M<'_>) -> R<lean_obj::Obj> {
     throw_invalid_pattern_t(m)
 }
@@ -1172,6 +1206,7 @@ pub(crate) fn throw_invalid_pattern_t<T>(m: &mut M<'_>) -> R<T> {
 
 /// `throwInvalidNamedArgs ctx h`: named arguments that match no parameter, with the unused
 /// parameter names suggested for the first one.
+#[lean_obj::lean_export("_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.throwInvalidNamedArgs", erased = [0, 2], boxed, red_arg(x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_named_args(
     m: &mut lean_types::monad::MetaM<'_>,
     ctx: Context,

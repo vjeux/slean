@@ -15,6 +15,11 @@ use lean_types::lean::parser::extension::{
 use slean_lean::core::rt::names::{Part as P, name_parts as name};
 
 /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3213497322_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_syntax_parser")]),
@@ -65,6 +70,11 @@ pub fn init_fn_3213497322_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1451715088_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_prec_parser")]),

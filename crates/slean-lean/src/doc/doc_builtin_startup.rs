@@ -18,6 +18,11 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 /// `private builtin_initialize leanOutputExt : EnvExtension (NameMap (Array (MessageSeverity ×
 /// String))) ← registerEnvExtension (asyncMode := .local) (pure {})` (Builtin.lean:715): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.765136268._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -36,6 +41,11 @@ pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
 }
 
 /// `leanOutputExt`'s `mkInitial := pure {}` (`initFn._lam_0`, over the hoisted `{}`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.Builtin.765136268._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn lean_output_ext_lam_0(v: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(v))
 }
@@ -50,6 +60,11 @@ fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
 /// registerSimplePersistentEnvExtension { addEntryFn := fun m (key, declName) => m.insert key
 /// declName, addImportedFn := … }` (Postponed.lean:63): its `initFn` (`toArrayFn` the default,
 /// `asyncMode := .mainOnly`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.3792406048._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
@@ -75,6 +90,9 @@ pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
 }
 
 /// `handlerExt`'s `addEntryFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_0._@.Lean.Elab.DocString.Builtin.Postponed.3792406048._hygCtx._hyg.2"
+)]
 pub fn handler_ext_lam_0(m: Obj, e: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::{Prod, ProdApi as _};
@@ -86,6 +104,10 @@ pub fn handler_ext_lam_0(m: Obj, e: Obj) -> Obj {
 
 /// `handlerExt`'s `addImportedFn := fun nss => nss.foldl (init := {}) fun m ns => ns.foldl (init
 /// := m) fun m (key, declName) => m.insert key declName` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_1._@.Lean.Elab.DocString.Builtin.Postponed.3792406048._hygCtx._hyg.2",
+    boxed
+)]
 pub fn handler_ext_lam_1(nss: &Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::{Prod, ProdApi as _};
@@ -100,6 +122,9 @@ pub fn handler_ext_lam_1(nss: &Obj) -> Obj {
 }
 
 /// `handlerExt`'s `toArrayFn := fun es => es.toArray` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_2._@.Lean.Elab.DocString.Builtin.Postponed.3792406048._hygCtx._hyg.2"
+)]
 pub fn handler_ext_lam_2(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     lean_obj::LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
@@ -156,6 +181,12 @@ fn attr_key(
 /// `builtin_initialize registerBuiltinAttribute { name := `deferred_doc_check, applicationTime :=
 /// .afterCompilation, add := fun decl stx kind => do …; modifyEnv (handlerExt.addEntry · (key,
 /// decl)) }` (Postponed.lean:91): its `initFn` (`ref` its own name, `erase` the default).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deferred_doc_check_attr() -> Result<Obj, IoError> {
     let attr = sh(crate::core::rt::names::name(&["deferred_doc_check"]));
     crate::meta::startup::register_builtin_attribute(
@@ -181,6 +212,11 @@ pub fn init_fn_deferred_doc_check_attr() -> Result<Obj, IoError> {
 /// `deferred_doc_check`'s `add` (`initFn._lam_1`, over `Name.anonymous`, `"Lean"`, `0` and the
 /// attribute's name).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_1._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn deferred_doc_check_attr_add(
     m: &mut CoreM<'_>,
     _anonymous: Obj,
@@ -225,6 +261,11 @@ pub fn deferred_doc_check_attr_add(
 
 /// Both deferred-check attributes' default `erase` (`initFn._lam_2`, over the attribute's name):
 /// ``throwError "Attribute `[{name}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_2._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn deferred_doc_check_attr_erase(
     m: &mut CoreM<'_>,
     attr: Obj,
@@ -236,6 +277,12 @@ pub fn deferred_doc_check_attr_erase(
 /// `builtin_initialize registerBuiltinAttribute { name := `builtin_deferred_doc_check, …, add :=
 /// fun decl stx kind => do …; declareBuiltin decl <| mkAppB (.const ``addBuiltinHandler [])
 /// (toExpr key) (.const decl []) }` (Postponed.lean:106): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._@.Lean.Elab.DocString.Builtin.Postponed.195487833._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_builtin_deferred_doc_check_attr() -> Result<Obj, IoError> {
     let attr = sh(crate::core::rt::names::name(&[
         "builtin_deferred_doc_check",
@@ -265,6 +312,11 @@ pub fn init_fn_builtin_deferred_doc_check_attr() -> Result<Obj, IoError> {
 /// `builtin_deferred_doc_check`'s `add` (`initFn._lam_0`, over `"Lean"`, `"Doc"`,
 /// `"DeferredCheck"`, `0` and the attribute's name).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_0._@.Lean.Elab.DocString.Builtin.Postponed.195487833._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn builtin_deferred_doc_check_attr_add(
     m: &mut CoreM<'_>,
     lean: Obj,
@@ -323,13 +375,13 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
-    lean_obj::lean_const! { pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
         let v181_x_1 = s("PostponedName");
         let v181_x_2 = c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8();
         let v181_x_3 = c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4();
         f_l_lean_name_mkstr3(v181_x_3.clone(), v181_x_2.clone(), v181_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8")] pub c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8 "Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8" = {
         let v180_x_1 = s("PostponedKind");
         let v180_x_2 = c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8();
         let v180_x_3 = c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4();
@@ -338,8 +390,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8 "Lean.Doc.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8" = {
         s("Doc")
     } }
-    lean_obj::lean_const! { pub c_l_lean_doc_insttypenamepostponedkind "Lean.Doc.instTypeNamePostponedKind" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8() } }
-    lean_obj::lean_const! { pub c_l_lean_doc_insttypenamepostponedname "Lean.Doc.instTypeNamePostponedName" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedKind")] pub c_l_lean_doc_insttypenamepostponedkind "Lean.Doc.instTypeNamePostponedKind" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.instTypeNamePostponedName")] pub c_l_lean_doc_insttypenamepostponedname "Lean.Doc.instTypeNamePostponedName" = { c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8() } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4 "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._closed_6._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4" = {
         s("Lean")
     } }

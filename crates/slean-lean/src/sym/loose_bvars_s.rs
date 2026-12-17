@@ -92,6 +92,7 @@ pub fn lift_loose_bvars_s(
 }
 
 /// The C entry of `lowerLooseBVarsS'` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.lowerLooseBVarsS'", boxed)]
 pub fn entry_lower_loose_bvars_s_prime(
     e: Expr,
     s: &Nat,
@@ -106,6 +107,7 @@ pub fn entry_lower_loose_bvars_s_prime(
 }
 
 /// The C entry of `lowerLooseBVarsS` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.lowerLooseBVarsS", boxed)]
 pub fn entry_lower_loose_bvars_s(
     s: &mut SymM<'_>,
     e: Expr,
@@ -116,6 +118,7 @@ pub fn entry_lower_loose_bvars_s(
 }
 
 /// The C entry of `liftLooseBVarsS'` (`AlphaShareBuilderM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.liftLooseBVarsS'", boxed)]
 pub fn entry_lift_loose_bvars_s_prime(
     e: Expr,
     s: &Nat,
@@ -130,6 +133,7 @@ pub fn entry_lift_loose_bvars_s_prime(
 }
 
 /// The C entry of `liftLooseBVarsS` (`SymM`).
+#[lean_obj::lean_export("Lean.Meta.Sym.liftLooseBVarsS", boxed)]
 pub fn entry_lift_loose_bvars_s(
     s: &mut SymM<'_>,
     e: Expr,

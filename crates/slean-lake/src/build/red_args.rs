@@ -31,6 +31,7 @@ fn store(o: &Obj) -> &Store {
 
 /// `Lake.SavedTrace.replayIfUpToDate._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.SavedTrace.replayIfUpToDate._redArg", world, boxed)]
 pub fn replay_if_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -62,17 +63,20 @@ pub fn replay_if_up_to_date(
 }
 
 /// `Lake.addLeanTrace._redArg`.
+#[lean_obj::lean_export("Lake.addLeanTrace._redArg", world, boxed)]
 pub fn add_lean_trace(ctx: &Obj, state: Obj) -> Obj {
     with_dropped(|f, p, s, st| common::add_lean_trace(f, p, s, st, ctx, state))
 }
 
 /// `Lake.addPlatformTrace._redArg`.
+#[lean_obj::lean_export("Lake.addPlatformTrace._redArg", world, boxed)]
 pub fn add_platform_trace(state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| common::add_platform_trace(f, p, s, st, &z, state))
 }
 
 /// `Lake.addPureTrace._redArg`.
+#[lean_obj::lean_export("Lake.addPureTrace._redArg", world, boxed)]
 pub fn add_pure_trace(to_string: Obj, compute_hash: Obj, a: Obj, caption: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     let to_string = lean_types::init::data::to_string::basic::ToString::<Obj>::from_obj(to_string);
@@ -94,6 +98,7 @@ pub fn add_pure_trace(to_string: Obj, compute_hash: Obj, a: Obj, caption: Obj, s
 
 /// `Lake.buildFileAfterDep._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildFileAfterDep._redArg", world, boxed)]
 pub fn build_file_after_dep(
     file: Obj,
     dep: Obj,
@@ -124,6 +129,7 @@ pub fn build_file_after_dep(
 
 /// `Lake.buildUnlessUpToDate._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildUnlessUpToDate._redArg", world, boxed)]
 pub fn build_unless_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -160,6 +166,7 @@ pub fn build_unless_up_to_date(
 
 /// `Lake.buildUnlessUpToDate?._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.buildUnlessUpToDate?._redArg", world, boxed)]
 pub fn build_unless_up_to_date_q(
     ce: Obj,
     gm: Obj,
@@ -196,6 +203,7 @@ pub fn build_unless_up_to_date_q(
 
 /// `Lake.checkHashUpToDate._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.checkHashUpToDate._redArg", world, boxed)]
 pub fn check_hash_up_to_date(
     ce: Obj,
     gm: Obj,
@@ -227,6 +235,7 @@ pub fn check_hash_up_to_date(
 
 /// `Lake.getArtifacts?._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.getArtifacts?._redArg", world, boxed)]
 pub fn get_artifacts_q(
     inst: Obj,
     input_hash: u64,
@@ -254,6 +263,7 @@ pub fn get_artifacts_q(
 }
 
 /// `Lake.inputFile._redArg` (no trace reader).
+#[lean_obj::lean_export("Lake.inputFile._redArg", world, boxed)]
 pub fn input_file(
     path: Obj,
     text: u8,
@@ -277,6 +287,7 @@ pub fn input_file(
 }
 
 /// `Lake.mkLinkArgs._redArg`.
+#[lean_obj::lean_export("Lake.mkLinkArgs._redArg", world, boxed)]
 pub fn mk_link_args(objs: &Obj, libs: &Obj, link_deps: u8, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| {
@@ -295,16 +306,19 @@ pub fn mk_link_args(objs: &Obj, libs: &Obj, link_deps: u8, state: Obj) -> Obj {
 }
 
 /// `Lake.OptDataKind.anonymous._redArg`.
+#[lean_obj::lean_export("Lake.OptDataKind.anonymous._redArg", world, boxed)]
 pub fn anonymous() -> Obj {
     data::anonymous()
 }
 
 /// `Lake.OptDataKind.isAnonymous._redArg`.
+#[lean_obj::lean_export("Lake.OptDataKind.isAnonymous._redArg", boxed)]
 pub fn is_anonymous(k: &Obj) -> u8 {
     u8::from(data::is_anonymous(k))
 }
 
 /// `Lake.BuildInfo.fetch._redArg`.
+#[lean_obj::lean_export("Lake.BuildInfo.fetch._redArg", world, boxed)]
 pub fn build_info_fetch(
     info: Obj,
     f: Obj,
@@ -318,6 +332,7 @@ pub fn build_info_fetch(
 }
 
 /// `Lake.FetchM.ofFn._redArg`.
+#[lean_obj::lean_export("Lake.FetchM.ofFn._redArg", world, boxed)]
 pub fn fetch_m_of_fn(
     x: Obj,
     f: Obj,
@@ -331,57 +346,68 @@ pub fn fetch_m_of_fn(
 }
 
 /// `Lake.FetchM.toFn._redArg`.
+#[lean_obj::lean_export("Lake.FetchM.toFn._redArg", world, boxed)]
 pub fn fetch_m_to_fn(x: Obj, f: Obj, pkg_q: Obj, stack: Obj, st: Obj, ctx: Obj, log: Obj) -> Obj {
     fetch::fetch_m_to_fn(x, f, LOption::from_obj(pkg_q), stack, st, ctx, log)
 }
 
 /// `Lake.ConfigTarget.key._redArg` (no kind).
+#[lean_obj::lean_export("Lake.ConfigTarget.key._redArg", boxed)]
 pub fn config_target_key(t: &Obj) -> Obj {
     let z = Obj::boxed(0);
     infos::config_target_key(Name::cast_ref(&z), t)
 }
 
 /// `Lake.JobResult.isCanceled._redArg`.
+#[lean_obj::lean_export("Lake.JobResult.isCanceled._redArg", boxed)]
 pub fn job_result_is_canceled(r: &Obj) -> u8 {
     u8::from(job_basic::job_result_is_canceled(r))
 }
 
 /// `Lake.Job.cast._redArg`.
+#[lean_obj::lean_export("Lake.Job.cast._redArg", boxed)]
 pub fn job_cast(j: &Obj) -> Obj {
     job_basic::cast(j)
 }
 
 /// `Lake.Job.error._redArg`.
+#[lean_obj::lean_export("Lake.Job.error._redArg")]
 pub fn job_error(kind: Obj, log: Obj, caption: Obj) -> Obj {
     job_basic::job_error(kind, log, LString::from_obj(caption))
 }
 
 /// `Lake.Job.getTrace._redArg`.
+#[lean_obj::lean_export("Lake.Job.getTrace._redArg")]
 pub fn job_get_trace(j: Obj) -> Obj {
     job_basic::get_trace(j)
 }
 
 /// `Lake.Job.ofTask._redArg`.
+#[lean_obj::lean_export("Lake.Job.ofTask._redArg")]
 pub fn job_of_task(kind: Obj, task: Obj, caption: Obj) -> Obj {
     job_basic::of_task(kind, task, LString::from_obj(caption))
 }
 
 /// `Lake.Job.setCaption._redArg`.
+#[lean_obj::lean_export("Lake.Job.setCaption._redArg")]
 pub fn job_set_caption(caption: Obj, j: Obj) -> Obj {
     job_basic::set_caption(LString::from_obj(caption), j)
 }
 
 /// `Lake.Job.setCaption?._redArg`.
+#[lean_obj::lean_export("Lake.Job.setCaption?._redArg")]
 pub fn job_set_caption_q(caption: Obj, j: Obj) -> Obj {
     job_basic::set_caption_q(LString::from_obj(caption), j)
 }
 
 /// `Lake.FetchM.runJobM._redArg`.
+#[lean_obj::lean_export("Lake.FetchM.runJobM._redArg", world, boxed)]
 pub fn run_job_m(x: Obj, f: Obj, pkg_q: &Obj, stack: &Obj, st: &Obj, ctx: &Obj, log: Obj) -> Obj {
     job_monad::run_job_m(x, f, pkg(pkg_q), stack, store(st), ctx, log)
 }
 
 /// `Lake.JobM.ofFn._redArg`.
+#[lean_obj::lean_export("Lake.JobM.ofFn._redArg", world, boxed)]
 pub fn job_m_of_fn(
     x: Obj,
     f: Obj,
@@ -395,6 +421,7 @@ pub fn job_m_of_fn(
 }
 
 /// `Lake.JobM.runFetchM._redArg`.
+#[lean_obj::lean_export("Lake.JobM.runFetchM._redArg", world, boxed)]
 pub fn run_fetch_m(
     x: Obj,
     f: Obj,
@@ -408,6 +435,7 @@ pub fn run_fetch_m(
 }
 
 /// `Lake.JobM.runSpawnM._redArg`.
+#[lean_obj::lean_export("Lake.JobM.runSpawnM._redArg", world, boxed)]
 pub fn run_spawn_m(
     x: Obj,
     f: Obj,
@@ -421,27 +449,32 @@ pub fn run_spawn_m(
 }
 
 /// `Lake.JobM.toFn._redArg`.
+#[lean_obj::lean_export("Lake.JobM.toFn._redArg", world, boxed)]
 pub fn job_m_to_fn(x: Obj, f: Obj, pkg_q: Obj, stack: Obj, st: Obj, ctx: Obj, state: Obj) -> Obj {
     job_monad::job_m_to_fn(x, f, LOption::from_obj(pkg_q), stack, st, ctx, state)
 }
 
 /// `Lake.Job.wait._redArg`.
+#[lean_obj::lean_export("Lake.Job.wait._redArg", world, boxed)]
 pub fn job_wait(j: Obj) -> Obj {
     job_monad::wait(j)
 }
 
 /// `Lake.Job.zipResultWith._redArg`.
+#[lean_obj::lean_export("Lake.Job.zipResultWith._redArg", boxed)]
 pub fn zip_result_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Obj, sync: u8) -> Obj {
     job_monad::zip_result_with(kind, f, x, y, Nat::from_obj(prio), sync != 0)
 }
 
 /// `Lake.Job.zipWith._redArg`.
+#[lean_obj::lean_export("Lake.Job.zipWith._redArg", boxed)]
 pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Obj, sync: u8) -> Obj {
     job_monad::zip_with(kind, f, x, y, Nat::from_obj(prio), sync != 0)
 }
 
 /// `Lake.addSubTrace._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.addSubTrace._redArg", world, boxed)]
 pub fn add_sub_trace(
     caption: Obj,
     x: Obj,
@@ -465,24 +498,28 @@ pub fn add_sub_trace(
 }
 
 /// `Lake.addTrace._redArg`.
+#[lean_obj::lean_export("Lake.addTrace._redArg", world, boxed)]
 pub fn add_trace(trace: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::add_trace(trace, f, p, s, st, &z, state))
 }
 
 /// `Lake.getTrace._redArg`.
+#[lean_obj::lean_export("Lake.getTrace._redArg", world, boxed)]
 pub fn get_trace(state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::get_trace(f, p, s, st, &z, state))
 }
 
 /// `Lake.modifyTrace._redArg`.
+#[lean_obj::lean_export("Lake.modifyTrace._redArg", world, boxed)]
 pub fn modify_trace(fun: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::modify_trace(fun, f, p, s, st, &z, state))
 }
 
 /// `Lake.newTrace._redArg`.
+#[lean_obj::lean_export("Lake.newTrace._redArg", world, boxed)]
 pub fn new_trace(caption: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| {
@@ -491,6 +528,7 @@ pub fn new_trace(caption: Obj, state: Obj) -> Obj {
 }
 
 /// `Lake.setTraceCaption._redArg`.
+#[lean_obj::lean_export("Lake.setTraceCaption._redArg", world, boxed)]
 pub fn set_trace_caption(caption: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| {
@@ -499,30 +537,35 @@ pub fn set_trace_caption(caption: Obj, state: Obj) -> Obj {
 }
 
 /// `Lake.setTrace._redArg`.
+#[lean_obj::lean_export("Lake.setTrace._redArg", world, boxed)]
 pub fn set_trace(trace: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::set_trace(trace, f, p, s, st, &z, state))
 }
 
 /// `Lake.swapTrace._redArg`.
+#[lean_obj::lean_export("Lake.swapTrace._redArg", world, boxed)]
 pub fn swap_trace(trace: Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::swap_trace(trace, f, p, s, st, &z, state))
 }
 
 /// `Lake.takeTrace._redArg`.
+#[lean_obj::lean_export("Lake.takeTrace._redArg", world, boxed)]
 pub fn take_trace(state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::take_trace(f, p, s, st, &z, state))
 }
 
 /// `Lake.updateAction._redArg`.
+#[lean_obj::lean_export("Lake.updateAction._redArg", world, boxed)]
 pub fn update_action(action: u8, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| job_monad::update_action(action, f, p, s, st, &z, state))
 }
 
 /// `Lake.maybeRegisterJob._redArg`.
+#[lean_obj::lean_export("Lake.maybeRegisterJob._redArg", world, boxed)]
 pub fn maybe_register_job(caption: Obj, job: Obj, ctx: &Obj, log: Obj) -> Obj {
     with_dropped(|f, p, s, st| {
         register::maybe_register_job(LString::from_obj(caption), job, f, p, s, st, ctx, log)
@@ -531,6 +574,7 @@ pub fn maybe_register_job(caption: Obj, job: Obj, ctx: &Obj, log: Obj) -> Obj {
 
 /// `Lake.withRegisterJob._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.withRegisterJob._redArg", world, boxed)]
 pub fn with_register_job(
     kind: Obj,
     caption: Obj,
@@ -558,6 +602,7 @@ pub fn with_register_job(
 }
 
 /// `Lake.BuildKey.fetch._redArg`.
+#[lean_obj::lean_export("Lake.BuildKey.fetch._redArg", world, boxed)]
 pub fn build_key_fetch(
     this: Obj,
     f: Obj,
@@ -572,6 +617,7 @@ pub fn build_key_fetch(
 
 /// `Lake.LibraryFacetDecl.fetch._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.LibraryFacetDecl.fetch._redArg", world, boxed)]
 pub fn library_facet_decl_fetch(
     lib: Obj,
     this: Obj,
@@ -587,6 +633,7 @@ pub fn library_facet_decl_fetch(
 
 /// `Lake.ModuleFacetDecl.fetch._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.ModuleFacetDecl.fetch._redArg", world, boxed)]
 pub fn module_facet_decl_fetch(
     m: Obj,
     this: Obj,
@@ -602,6 +649,7 @@ pub fn module_facet_decl_fetch(
 
 /// `Lake.PackageFacetDecl.fetch._redArg`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.PackageFacetDecl.fetch._redArg", world, boxed)]
 pub fn package_facet_decl_fetch(
     p: Obj,
     this: &Obj,
@@ -616,47 +664,56 @@ pub fn package_facet_decl_fetch(
 }
 
 /// `Lake.Job.mapResult._redArg`.
+#[lean_obj::lean_export("Lake.Job.mapResult._redArg", boxed)]
 pub fn job_map_result(kind: Obj, f: Obj, this: Obj, prio: Obj, sync: u8) -> Obj {
     job_monad::job_map_result(kind, f, this, Nat::from_obj(prio), sync != 0)
 }
 
 /// `Lake.Job.mapOk._redArg`.
+#[lean_obj::lean_export("Lake.Job.mapOk._redArg", boxed)]
 pub fn job_map_ok(kind: Obj, f: Obj, this: Obj, prio: Obj, sync: u8) -> Obj {
     job_monad::job_map_ok(kind, f, this, Nat::from_obj(prio), sync != 0)
 }
 
 /// `Lake.Job.map._redArg`.
+#[lean_obj::lean_export("Lake.Job.map._redArg", boxed)]
 pub fn job_map(kind: Obj, f: Obj, this: Obj, prio: Obj, sync: u8) -> Obj {
     job_monad::job_map(kind, f, this, Nat::from_obj(prio), sync != 0)
 }
 
 /// `Lake.Job.pure._redArg`.
+#[lean_obj::lean_export("Lake.Job.pure._redArg")]
 pub fn job_pure(kind: Obj, a: Obj, log: Obj, caption: Obj) -> Obj {
     job_monad::job_pure(kind, a, log, LString::from_obj(caption))
 }
 
 /// `Lake.Job.traceRoot._redArg`.
+#[lean_obj::lean_export("Lake.Job.traceRoot._redArg")]
 pub fn job_trace_root(a: Obj, caption: Obj) -> Obj {
     job_monad::job_trace_root(a, LString::from_obj(caption))
 }
 
 /// `Lake.BuildMetadata.ofBuild._redArg`.
+#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild._redArg", boxed)]
 pub fn of_build(to_json: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
     common::of_build(to_json, dep_trace, outputs, log)
 }
 
 /// `Lake.writeBuildTrace._redArg`.
+#[lean_obj::lean_export("Lake.writeBuildTrace._redArg", world, boxed)]
 pub fn write_build_trace(to_json: Obj, path: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
     let r = common::write_build_trace(to_json, FilePath::from_obj(path), dep_trace, outputs, log);
     lean_obj::closure::est_out(r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()))
 }
 
 /// `Lake.Internal.getOutputsRef?._redArg`.
+#[lean_obj::lean_export("Lake.Internal.getOutputsRef?._redArg")]
 pub fn get_outputs_ref_q(functor: Obj, inst: Obj, p: Obj) -> Obj {
     common::get_outputs_ref_q(functor, inst, p)
 }
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate._redArg` (no readers).
+#[lean_obj::lean_export("Lake.SavedTrace.replayOrFetchIfUpToDate._redArg", world, boxed)]
 pub fn replay_or_fetch_if_up_to_date(input_hash: u64, saved: &Obj, state: Obj) -> Obj {
     let z = Obj::boxed(0);
     with_dropped(|f, p, s, st| {
@@ -689,6 +746,7 @@ pub fn workspace_check_no_build(ws: Obj, build: Obj) -> u8 {
 }
 
 /// `Lake.runBuild._redArg`.
+#[lean_obj::lean_export("Lake.runBuild._redArg", world, boxed)]
 pub fn lake_run_build(build: Obj, cfg: Obj, ctx: &Obj) -> Obj {
     io_out(crate::build::run::lake_run_build(build, cfg, ctx))
 }
@@ -758,6 +816,7 @@ pub fn build_trace_compute(to_string: Obj, ch: Obj, lift: Obj, get_mtime: Obj, i
 }
 
 /// `Lake.BuildTrace.checkAgainstTime._redArg` (the `Bool` result as a byte).
+#[lean_obj::lean_export("Lake.BuildTrace.checkAgainstTime._redArg", world, boxed)]
 pub fn check_against_time(get_mtime: Obj, info: Obj, this: &Obj) -> u8 {
     u8::from(crate::build::trace_generics::check_against_time(
         get_mtime, info, this,

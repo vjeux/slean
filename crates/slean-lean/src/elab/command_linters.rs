@@ -1405,6 +1405,7 @@ pub mod entries {
     pub fn run_module_linters_v434(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
         super::run_module_linters(m, cmds, lean_types::Option::none())
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runLinters", boxed)]
     pub fn run_linters(
         m: &mut CommandM<'_>,
         stx: Syntax,
@@ -1413,6 +1414,7 @@ pub mod entries {
     ) -> R<()> {
         super::run_linters(m, stx, info_tree_promise_q, code_quality_promise_q)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runModuleLinters", boxed)]
     pub fn run_module_linters(
         m: &mut CommandM<'_>,
         cmds: LArray<Syntax>,
@@ -1420,6 +1422,7 @@ pub mod entries {
     ) -> R<()> {
         super::run_module_linters(m, cmds, code_quality_promise_q)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runStatefulLinters", boxed)]
     pub fn run_stateful_linters(
         m: &mut CommandM<'_>,
         stx: Syntax,
@@ -1429,23 +1432,29 @@ pub mod entries {
     ) -> R<LArray<Obj>> {
         super::run_stateful_linters(m, stx, prev, info_tree_promise_q, code_quality_promise_q)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.initialLinterStates", world, boxed)]
     pub fn initial_linter_states() -> LArray<Obj> {
         super::initial_linter_states()
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.prevLinterStatesTask", world, boxed)]
     pub fn prev_linter_states_task(
         prev_q: &lean_types::Option<lean_types::Task<LArray<Obj>>>,
     ) -> lean_types::Task<LArray<Obj>> {
         super::prev_linter_states_task(prev_q)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runLintersAsync", boxed)]
     pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::run_linters_async(m, stx)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runModuleLintersAsync", boxed)]
     pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
         super::run_module_linters_async(m, cmds)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.runStatefulLintersAsync", boxed)]
     pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::run_stateful_linters_async(m, stx)
     }
+    #[lean_obj::lean_export("Lean.Elab.Command.registerStatefulLinterImpl", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
     pub fn register_stateful_linter_impl(
         init: Obj,
         pre: Obj,

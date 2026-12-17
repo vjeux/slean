@@ -31,6 +31,7 @@ static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::elab::quot::name(&["ide
     decl = "Lean.Elab.Term.Doc.elabRecommendedSpelling",
     lean_src = "Lean/Elab/RecommendedSpelling.lean:18"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.Doc.elabRecommendedSpelling", boxed)]
 pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     use crate::elab::quot::{arg, is_none, is_of_kind, matches_null};
     use lean_types::OptionApi as _;
@@ -119,6 +120,7 @@ pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<()
 /// `allRecommendedSpellings`: every recommended spelling, the imported modules' then this
 /// module's exported ones (`recommendedSpellingExt`'s states read with the default `#[]`, the
 /// extension's async mode and no async declaration).
+#[lean_obj::lean_export("Lean.Elab.Term.Doc.allRecommendedSpellings", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
 pub fn all_recommended_spellings(
     m: &mut lean_types::monad::MetaM<'_>,
 ) -> Result<LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>, Exception> {

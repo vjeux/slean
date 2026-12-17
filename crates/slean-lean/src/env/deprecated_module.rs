@@ -9,6 +9,7 @@ use lean_types::prelude::*;
 
 /// `formatDeprecatedModuleWarning env idx modName entry`: the entry's message, then the module's
 /// imports other than `Init` as the replacement.
+#[lean_obj::lean_export("Lean.formatDeprecatedModuleWarning", boxed)]
 pub fn format_deprecated_module_warning(
     env: &LeanEnvironment,
     idx: &Nat,
@@ -54,6 +55,7 @@ pub fn format_deprecated_module_warning(
 
 /// `Environment.getDeprecatedModuleByIdx? env idx`: the deprecation entry module `idx` exported
 /// (`deprecatedModuleExt.getStateByIdx? env idx |>.join`).
+#[lean_obj::lean_export("Lean.Environment.getDeprecatedModuleByIdx?", boxed)]
 pub fn get_deprecated_module_by_idx_q(
     env: &LeanEnvironment,
     idx: &Nat,
@@ -78,12 +80,14 @@ lean_obj::import! {
 }
 
 /// `setDeprecatedModule`'s update (`_lam_0`, given the entry): `{ s with state := entry }`.
+#[lean_obj::lean_export("Lean.Environment.setDeprecatedModule._lam_0")]
 pub fn sdm_lam_0(entry: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     crate::env::environment::pess_lam_0(entry, s)
 }
 
 /// `Environment.setDeprecatedModule entry env`: `deprecatedModuleExt.setState env entry` (its
 /// extension's async mode, the generation bumped, an unlogged write).
+#[lean_obj::lean_export("Lean.Environment.setDeprecatedModule")]
 pub fn set_deprecated_module(
     entry: lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry>,
     env: lean_types::lean::environment::LeanEnvironment,

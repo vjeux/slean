@@ -138,10 +138,12 @@ pub mod entries {
     use super::*;
 
     /// `shouldGenerateCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.shouldGenerateCode", boxed)]
     pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::should_generate_code(m, &decl_name)
     }
     /// `isValidMainType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isValidMainType", boxed)]
     pub fn is_valid_main_type(ty: &Expr) -> bool {
         super::is_valid_main_type(ty)
     }
@@ -237,6 +239,7 @@ pub mod driver_entries {
     use super::*;
 
     /// `PassManager.run`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.run", boxed)]
     pub fn pass_manager_run(
         m: &mut lean_types::monad::CompilerM<'_>,
         decl_names: &lean_obj::LArray<Name>,
@@ -246,6 +249,7 @@ pub mod driver_entries {
     }
 
     /// `main`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.main", boxed)]
     pub fn main(
         m: &mut CoreM<'_>,
         decl_names: lean_obj::LArray<Name>,
@@ -255,6 +259,7 @@ pub mod driver_entries {
     }
 
     /// `resumeCompilation`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation", boxed)]
     pub fn resume_compilation(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -264,6 +269,7 @@ pub mod driver_entries {
     }
 
     /// `checkpoint`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkpoint", boxed, repr(x0 = u8))]
     pub fn checkpoint(
         m: &mut lean_types::monad::CompilerM<'_>,
         pu: lean_types::lean::compiler::lcnf::basic::Purity,
@@ -1013,6 +1019,7 @@ fn run_body(
 
 /// `resumeCompilation._lam_1` (src/Lean/Compiler/LCNF/Main.lean): `fun s => declNames.foldl
 /// (·.erase) s` over `postponedCompileDeclsExt`'s `NameMap` state.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation._lam_1", boxed)]
 pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_containers::TreeMapExt as _;
     use lean_obj::Value as _;

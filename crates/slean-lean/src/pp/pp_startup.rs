@@ -20,6 +20,12 @@ fn mk_empty_name_map_ref() -> Result<Obj, IoError> {
 
 /// Formatter.lean:667, `builtin_initialize registerTraceClass `PrettyPrinter.format` (and
 /// `.backtrack`, `.input`, inherited): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.1511140997._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_formatter_1511140997() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -38,6 +44,12 @@ pub fn init_fn_trace_formatter_1511140997() -> Result<Obj, IoError> {
 
 /// Parenthesizer.lean:615, `builtin_initialize registerTraceClass `PrettyPrinter.parenthesize`
 /// (and `.backtrack`, `.input`, inherited): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.2865724961._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_parenthesizer_2865724961() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
@@ -56,12 +68,22 @@ pub fn init_fn_trace_parenthesizer_2865724961() -> Result<Obj, IoError> {
 
 /// Formatter.lean:585, `builtin_initialize formatterAliasesRef : IO.Ref (NameMap
 /// FormatterAliasValue) ← IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_formatter_aliases_ref() -> Result<Obj, IoError> {
     mk_empty_name_map_ref()
 }
 
 /// Parenthesizer.lean:581, `builtin_initialize parenthesizerAliasesRef : IO.Ref (NameMap
 /// ParenthesizerAliasValue) ← IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.initFn._@.Lean.PrettyPrinter.Parenthesizer.2754683709._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parenthesizer_aliases_ref() -> Result<Obj, IoError> {
     mk_empty_name_map_ref()
 }

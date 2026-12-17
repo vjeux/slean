@@ -147,6 +147,7 @@ pub fn collect_used_decls_rs(
 }
 
 /// `Lean.Compiler.LCNF.collectUsedDecls`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.collectUsedDecls", boxed)]
 pub fn collect_used_decls(
     m: &mut CoreM<'_>,
     decls: &LArray<Name>,
@@ -158,6 +159,7 @@ pub fn collect_used_decls(
 
 /// `Lean.Compiler.LCNF.usesModuleFrom`: an import (not only at compile time) under
 /// `modulePrefix`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.usesModuleFrom", boxed)]
 pub fn uses_module_from(env: &LeanEnvironment, module_prefix: &Name) -> bool {
     crate::env::environment::header(env)
         .modules()

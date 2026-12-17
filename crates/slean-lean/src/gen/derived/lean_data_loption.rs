@@ -9,16 +9,19 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.instInhabitedLOption`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedLOption", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_loption() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instInhabitedLOption.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instInhabitedLOption.default", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn lean_inst_inhabited_loption_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instBEqLOption`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.instBEqLOption", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::BEq<lean_obj::Obj>"))]
 pub fn lean_inst_beq_loption<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_instbeqloption_beq_boxed_2(lean_obj::Obj::boxed(0),

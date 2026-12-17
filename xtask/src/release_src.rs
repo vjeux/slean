@@ -344,13 +344,25 @@ pub const MINGW_RUNTIME: [&str; 3] = ["libc++.dll", "libunwind.dll", "libwinpthr
 
 /// LLVM-MinGW's binaries a Windows release carries (`from`, `to`) besides [`MINGW_RUNTIME`]: the
 /// driver, linker and archiver and the other DLLs they load (their import tables: libclang-cpp,
-/// libLLVM-23).
-const MINGW_BIN: [(&str, &str); 5] = [
+/// libLLVM-23), and the driver's configuration files, which clang reads from its own directory for
+/// its default target (x86_64-w64-windows-gnu): LLVM-MinGW's runtime, unwinder, C++ library and
+/// linker (`-rtlib=compiler-rt -unwindlib=libunwind -stdlib=libc++ -fuse-ld=lld`). Without them it
+/// links MinGW's libgcc (`-lgcc -lgcc_eh`), which LLVM-MinGW has none of.
+const MINGW_BIN: [(&str, &str); 8] = [
     ("bin/clang-23.exe", "bin/clang.exe"),
     ("bin/ld.lld.exe", "bin/ld.lld.exe"),
     ("bin/llvm-ar.exe", "bin/llvm-ar.exe"),
     ("bin/libclang-cpp.dll", "bin/libclang-cpp.dll"),
     ("bin/libLLVM-23.dll", "bin/libLLVM-23.dll"),
+    (
+        "bin/x86_64-w64-windows-gnu.cfg",
+        "bin/x86_64-w64-windows-gnu.cfg",
+    ),
+    (
+        "bin/x86_64-pc-windows-gnu.cfg",
+        "bin/x86_64-pc-windows-gnu.cfg",
+    ),
+    ("bin/mingw32-common.cfg", "bin/mingw32-common.cfg"),
 ];
 
 /// spec 035 FR11: copies [`MINGW_RUNTIME`] from the extracted LLVM-MinGW `root` ([`llvm_mingw`]) into
@@ -565,7 +577,8 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
     let complete = root.join(MINGW_BUILTINS).is_file()
         && MINGW_RUNTIME
             .iter()
-            .all(|d| root.join("bin").join(d).is_file());
+            .all(|d| root.join("bin").join(d).is_file())
+        && MINGW_BIN.iter().all(|(f, _)| root.join(f).is_file());
     if !complete {
         let mut members: Vec<String> = MINGW_BIN
             .iter()
@@ -737,6 +750,12 @@ mod tests {
         }
         let read = |f: &str| std::fs::read_to_string(stage.join(f)).ok();
         assert_eq!(read("bin/clang.exe").as_deref(), Some("bin/clang-23.exe"));
+        // The driver's configuration for its default target, beside it (no libgcc).
+        assert_eq!(
+            read("bin/x86_64-w64-windows-gnu.cfg").as_deref(),
+            Some("bin/x86_64-w64-windows-gnu.cfg")
+        );
+        assert!(stage.join("bin/mingw32-common.cfg").is_file());
         assert_eq!(read("lib/libkernel32.a").as_deref(), Some("libkernel32.a"));
         assert_eq!(read("lib/libntdll.a").as_deref(), Some("libntdll.a"));
         assert_eq!(read(MINGW_BUILTINS).as_deref(), Some("builtins"));

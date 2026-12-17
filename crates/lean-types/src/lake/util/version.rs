@@ -26,6 +26,7 @@ pub struct SemVerCore {
 #[lean_obj::lean_struct("Lake.StdVer")]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
 #[lean(default = <StdVer as StdVerApi>::mk(<SemVerCore as crate::derive::Inhabited>::default_value(), lean_obj::LString::new("")))]
+#[lean(no_red(Repr))]
 pub struct StdVer {
     to_sem_ver_core: SemVerCore,
     special_descr: lean_obj::LString,

@@ -24,6 +24,7 @@ name! {
 }
 
 /// `isSupportedType α`: a type cutsat handles or a linarith structure.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isSupportedType", boxed)]
 pub fn is_supported_type(g: &mut GoalM<'_>, a: Expr) -> Res<bool> {
     if crate::grind::arith::cutsat::util::is_supported_type(g, a.clone())? {
         return Ok(true);
@@ -37,6 +38,7 @@ pub fn is_supported_type(g: &mut GoalM<'_>, a: Expr) -> Res<bool> {
 
 /// `isRelevantPred e`: whether `e` is built with `¬`, `∧` and `∨` from (in)equalities and
 /// divisibility over supported types.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isRelevantPred", boxed)]
 pub fn is_relevant_pred(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     let (head, args) = spine(&e);
     if let Some([p]) = app_of(&head, &args, NOT.get(), 1) {

@@ -21,6 +21,10 @@ use lean_types::prelude::*;
 
 /// `ofReduce? r` (private): a step to the reduced term proved by `Eq.refl`, `rfl` when nothing
 /// applied.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Reduce.0.Lean.Meta.Sym.Simp.ofReduce?",
+    boxed
+)]
 pub fn of_reduce_q(s: &mut SymM<'_>, r: LOption<Expr>) -> Res<SResult> {
     let Some(e2) = r.get() else {
         return Ok(SResult::rfl(false, false));
@@ -30,18 +34,21 @@ pub fn of_reduce_q(s: &mut SymM<'_>, r: LOption<Expr>) -> Res<SResult> {
 }
 
 /// `beta e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.beta", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn beta(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let r = reduce_beta_q(sym(d), &e)?;
     of_reduce_q(sym(d), r)
 }
 
 /// `zeta e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.zeta", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn zeta(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let r = reduce_zeta_q(sym(d), &e)?;
     of_reduce_q(sym(d), r)
 }
 
 /// `zetaDelta s e`: the let-bound free variables of `s` unfolded at the head.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.zetaDelta", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn zeta_delta(d: &mut SimpM<'_>, s: TreeSet<FVarId>, e: Expr) -> Res<SResult> {
     let r = reduce_zeta_delta_q(sym(d), &e, |x| {
         s.contains(|a: &FVarId, b: &FVarId| quick_cmp(a.name(), b.name()), x)
@@ -50,18 +57,21 @@ pub fn zeta_delta(d: &mut SimpM<'_>, s: TreeSet<FVarId>, e: Expr) -> Res<SResult
 }
 
 /// `zetaDeltaAll e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.zetaDeltaAll", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn zeta_delta_all(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let r = reduce_zeta_delta_q(sym(d), &e, |_| true)?;
     of_reduce_q(sym(d), r)
 }
 
 /// `reduceProj e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceProj", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn reduce_proj(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let r = reduce_proj_app_q(sym(d), &e)?;
     of_reduce_q(sym(d), r)
 }
 
 /// `reduceMatcher e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceMatcher", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn reduce_matcher(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let r = reduce_matcher_app_q(sym(d), e)?;
     of_reduce_q(sym(d), r)

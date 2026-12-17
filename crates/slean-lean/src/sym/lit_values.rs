@@ -14,8 +14,8 @@ use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
-use lean_calls::init::prelude::char_of_nat;
 use slean_init::arith::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
+use slean_init::core_data::init::prelude::char_of_nat;
 
 name! {
     OF_NAT = "OfNat.ofNat",
@@ -182,7 +182,7 @@ pub fn get_char_value(e: &Expr) -> Option<u32> {
     let [n] = app_of(&head, &args, CHAR_OF_NAT.get(), 1)? else {
         unreachable!()
     };
-    Some(char_of_nat(&lit_nat(n)?))
+    Some(char_of_nat(&lit_nat(n)?) as u32)
 }
 
 /// `getStringValue? e`: `s` for `.lit (.strVal s)`.
@@ -220,66 +220,82 @@ fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
 // ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getNatValue?")]
 pub fn entry_get_nat_value(e: Expr) -> Obj {
     LOption::from_option(get_nat_value(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getIntValue?")]
 pub fn entry_get_int_value(e: Expr) -> Obj {
     LOption::from_option(get_int_value(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getRatValue?")]
 pub fn entry_get_rat_value(e: Expr) -> Obj {
     LOption::from_option(get_rat_value(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getBitVecValue?")]
 pub fn entry_get_bitvec_value(e: Expr) -> Obj {
     LOption::from_option(get_bitvec_value(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getUInt8Value?")]
 pub fn entry_get_uint8_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 8) as u8))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getUInt16Value?")]
 pub fn entry_get_uint16_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 16) as u16))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getUInt32Value?")]
 pub fn entry_get_uint32_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 32) as u32))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getUInt64Value?")]
 pub fn entry_get_uint64_value(e: Expr) -> Obj {
     boxed(get_nat_value(&e).map(|n| nat_bits(&n, 64)))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getInt8Value?")]
 pub fn entry_get_int8_value(e: Expr) -> Obj {
     boxed(get_int_value(&e).map(|i| int_bits(&i, 8) as u8))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getInt16Value?")]
 pub fn entry_get_int16_value(e: Expr) -> Obj {
     boxed(get_int_value(&e).map(|i| int_bits(&i, 16) as u16))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getInt32Value?")]
 pub fn entry_get_int32_value(e: Expr) -> Obj {
     boxed(get_int_value(&e).map(|i| int_bits(&i, 32) as u32))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getInt64Value?")]
 pub fn entry_get_int64_value(e: Expr) -> Obj {
     boxed(get_int_value(&e).map(|i| int_bits(&i, 64)))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getFinValue?")]
 pub fn entry_get_fin_value(e: Expr) -> Obj {
     LOption::from_option(get_fin_value(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getCharValue?")]
 pub fn entry_get_char_value(e: Expr) -> Obj {
     boxed(get_char_value(&e))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getStringValue?")]
 pub fn entry_get_string_value(e: Expr) -> LOption<LString> {
     LOption::from_option(get_string_value(&e))
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.getBoolValue?", boxed)]
 pub fn entry_get_bool_value(e: &Expr) -> Obj {
     boxed(get_bool_value(e))
 }

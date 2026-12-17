@@ -40,6 +40,7 @@ parser_fns! {
     range = "45:25-48:32",
     selection = "45:29-45:36"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.match")]
 pub fn tactic_match() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "match"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("match"), name(
@@ -57,6 +58,7 @@ pub fn tactic_match() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.matchRhs`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchRhs")]
 pub fn tactic_match_rhs() -> Parser {
     crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::HOLE.get().clone(),
         crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::SYNTHETIC_HOLE.get().clone(),
@@ -64,6 +66,7 @@ pub fn tactic_match_rhs() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.matchAlts`
+#[lean_obj::lean_export("Lean.Parser.Tactic.matchAlts")]
 pub fn tactic_match_alts() -> Parser {
     crate::grammar::term::term_match_alts(crate::lean_globals::lean::parser::tactic::MATCH_RHS.get().clone())
 }
@@ -77,6 +80,7 @@ pub fn tactic_match_alts() -> Parser {
     range = "27:25-27:63",
     selection = "27:29-27:41"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.nestedTactic")]
 pub fn tactic_nested_tactic() -> Parser {
     crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_BRACKETED.get().clone()
 }
@@ -89,6 +93,7 @@ pub fn tactic_nested_tactic() -> Parser {
     range = "24:25-25:63",
     selection = "24:29-24:38"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.unknown")]
 pub fn tactic_unknown() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "unknown"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("unknown"),
@@ -106,6 +111,7 @@ pub fn tactic_unknown() -> Parser {
     range = "67:25-68:40",
     selection = "67:29-67:39"
 )]
+#[lean_obj::lean_export("Lean.Parser.Tactic.introMatch")]
 pub fn tactic_intro_match() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Tactic", "introMatch"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("introMatch"),

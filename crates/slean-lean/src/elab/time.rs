@@ -23,6 +23,7 @@ static TIME_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "
     decl = "Lean.Elab.Time.elabTimeCmd",
     lean_src = "Lean/Elab/Time.lean:23"
 )]
+#[lean_obj::lean_export("Lean.Elab.Time.elabTimeCmd", boxed)]
 pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(#time%$tk $stx:command)`
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), TIME_CMD.get()) {

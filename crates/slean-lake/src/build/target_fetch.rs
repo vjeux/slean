@@ -342,6 +342,7 @@ fn partial_str(k: &Obj) -> String {
 
 /// `Lake.PartialBuildKey.fetchInCore defaultPkg self`: the full key and its job (`Σ`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.PartialBuildKey.fetchInCore", world, boxed)]
 pub fn partial_build_key_fetch_in_core(
     default_pkg: Obj,
     this: Obj,
@@ -368,6 +369,7 @@ pub fn partial_build_key_fetch_in_core(
 
 /// `Lake.PartialBuildKey.fetchIn defaultPkg self`: its job, opaque.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.PartialBuildKey.fetchIn", world, boxed)]
 pub fn partial_build_key_fetch_in(
     default_pkg: Obj,
     this: Obj,
@@ -510,6 +512,7 @@ fn fetch_core(c: &Cx<'_>, root: &str, this: &Obj, log: Obj) -> Res<Obj> {
 
 /// `Lake.BuildKey.fetch self`: `fetchCore self self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.BuildKey.fetch", erased = [0, 2], world, boxed)]
 pub fn build_key_fetch(
     this: Obj,
     fetch: Obj,
@@ -558,6 +561,7 @@ fn target_fetch_in(c: &Cx<'_>, kind: &Obj, default_pkg: &Obj, key: &Obj, log: Ob
 
 /// `Lake.Target.fetchIn defaultPkg self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Target.fetchIn", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9, void), red_arg_boxed)]
 pub fn target_fetch_in_port(
     kind: Obj,
     default_pkg: Obj,
@@ -584,6 +588,7 @@ pub fn target_fetch_in_port(
 
 /// `Lake.TargetArray.fetchIn defaultPkg self traceCaption`: the targets' jobs collected.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.TargetArray.fetchIn", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10, void), red_arg_boxed)]
 pub fn target_array_fetch_in(
     kind: Obj,
     default_pkg: Obj,
@@ -625,6 +630,11 @@ pub fn target_array_fetch_in(
 /// `PartialBuildKey.fetchInCoreAux defaultPkg root self facetless`: the key and job of the
 /// partial key (`root` names it in errors).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Target.Fetch.0.Lake.PartialBuildKey.fetchInCoreAux",
+    world,
+    boxed
+)]
 pub fn partial_build_key_fetch_in_core_aux(
     default_pkg: Obj,
     root: Obj,

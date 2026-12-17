@@ -9,10 +9,16 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey`, from its IR.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instBEqAuxDeclCacheKey")]
 pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTBEQAUXDECLCACHEKEY.get().clone()
 }
 /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq",
+    boxed,
+    types(x0 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey", x1 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey")
+)]
 pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
         x_2: &A2) -> bool {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -35,10 +41,16 @@ pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key_beq<A1: lean_obj::Value, A
         &x_6); x_12 } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey`, from its IR.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instHashableAuxDeclCacheKey")]
 pub fn lean_compiler_lcnf_inst_hashable_aux_decl_cache_key() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTHASHABLEAUXDECLCACHEKEY.get().clone()
 }
 /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash",
+    boxed,
+    types(x0 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey")
+)]
 pub fn lean_compiler_lcnf_inst_hashable_aux_decl_cache_key_hash<A1: lean_obj::Value>(x_1: &A1) -> u64 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: u8 = { let c = x_1.ctor().expect("a constructor"); c.u8(8 * (1 - c.num_objs()) + 0) };

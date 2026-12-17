@@ -10,6 +10,10 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 lean_types::lean_items! {
 /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.ConstructorConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr",
+    boxed
+)]
 pub fn _private_lean_elab_tactic_elab_term_0_lean_elab_tactic_inst_eval_expr_constructor_config_eval_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: lean_types::lean::expr::Expr,
@@ -21,6 +25,12 @@ pub fn _private_lean_elab_tactic_elab_term_0_lean_elab_tactic_inst_eval_expr_con
     ).map(|o| o.unbox() == Some(1))
 }
 /// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr._lam_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr._lam_0",
+    world,
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "&lean_obj::Obj", x3 = "&lean_obj::Obj", x4 = "&lean_obj::Obj", x5 = "&lean_obj::Obj", x6 = "&lean_obj::Obj")
+)]
 pub fn _private_lean_elab_tactic_elab_term_0_lean_elab_tactic_inst_eval_expr_constructor_config_eval_expr_lam_0<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value,
         A7: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: &A3, x_4: &A4, x_5: &A5, x_6: &A6, x_7: &A7) -> lean_obj::Obj {

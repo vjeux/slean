@@ -161,6 +161,7 @@ fn register_go(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
 
 /// `mkVar e` (`mkVarImpl`, exported as `lean_grind_cutsat_mk_var`): `e`'s cutsat variable, made
 /// with empty constraint sets when new.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkVarImpl", symbol = "lean_grind_cutsat_mk_var", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     let key = ExprPtr::mk(e.clone());
     let s = get(g)?;
@@ -212,6 +213,7 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
 }
 
 /// `isInt e`: `e`'s type is defeq to `Int`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isInt", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_int(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     let ty = infer_type(meta(g), e)?;
     is_def_eq(meta(g), ty, Expr::r#const(INT.get().clone(), List::nil()))
@@ -222,6 +224,7 @@ fn non_standard(e: &Expr) -> lean_types::lean::message::MessageData {
 }
 
 /// `isAdd? e report`: `(a, b)` when `e` is `a + b` on `Int` (reporting another instance).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isAdd?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn is_add_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<Expr, Expr>>> {
     Ok(LOption::from_option(
         add(g, &e, report)?.map(|(a, b)| Prod::new(a, b)),
@@ -244,11 +247,13 @@ fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
 }
 
 /// `isAdd e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isAdd", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_add(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(add(g, &e, false)?.is_some())
 }
 
 /// `isMul? e report`: `(k, b)` when `e` is `k * b` on `Int` with `k` a numeral.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isMul?", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn is_mul_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<Int, Expr>>> {
     Ok(LOption::from_option(
         mul(g, &e, report)?.map(|(k, b)| Prod::new(k, b)),
@@ -277,12 +282,14 @@ fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
 }
 
 /// `isMul e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isMul", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_mul(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(mul(g, &e, false)?.is_some())
 }
 
 /// `addMonomial e p`: the monomial `e` (`k * x`, a numeral when `p` is zero, or a variable)
 /// added in front of `p`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.addMonomial", boxed)]
 pub fn add_monomial(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Poly> {
     if let Some((k, x)) = mul(g, &e, true)? {
         let v = mk_var(g, x)?;
@@ -307,6 +314,7 @@ pub fn add_monomial(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Poly> {
 }
 
 /// `toPoly e`: the linear polynomial of the sum `e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toPoly", boxed)]
 pub fn to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<Poly> {
     let zero = || Poly::num(Int::from_i64(0));
     let Some((a, b)) = add(g, &e, true)? else {

@@ -19,21 +19,25 @@ pub fn of_string(s: &[u8]) -> std::option::Option<u8> {
 }
 
 /// `Lake.ConfigLang.ofString?`.
+#[lean_obj::lean_export("Lake.ConfigLang.ofString?", boxed)]
 pub fn of_string_q(s: &LString) -> Option<Obj> {
     Option::from_option(of_string(s.as_bytes()).map(|l| Obj::boxed(l as usize)))
 }
 
 /// `Lake.ConfigLang.fileExtension`.
+#[lean_obj::lean_export("Lake.ConfigLang.fileExtension", boxed)]
 pub fn file_extension(l: u8) -> LString {
     LString::new(if l == 0 { "lean" } else { "toml" })
 }
 
 /// `Lake.ConfigLang.ofNat` (derived for the enumeration): `lean` for 0, `toml` for any other.
+#[lean_obj::lean_export("Lake.ConfigLang.ofNat", boxed)]
 pub fn of_nat(n: &Nat) -> u8 {
     u8::from(n.to_u64() != Some(0))
 }
 
 /// `Lake.instDecidableEqConfigLang`.
+#[lean_obj::lean_export("Lake.instDecidableEqConfigLang", boxed)]
 pub fn dec_eq(a: u8, b: u8) -> bool {
     a == b
 }
@@ -59,6 +63,7 @@ lean_obj::import! {
 }
 
 /// `Lake.instToStringConfigLang`: `⟨ConfigLang.fileExtension⟩`.
+#[lean_obj::lean_export("Lake.instToStringConfigLang")]
 pub fn inst_to_string_config_lang() -> Obj {
     file_extension_pap().into_obj()
 }
@@ -72,10 +77,12 @@ pub fn inst_repr_config_lang() -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     /// `Lake.ConfigLang.default`
+    #[lean_obj::lean_export("Lake.ConfigLang.default")]
     pub fn c_l_lake_configlang_default() -> u8 {
         1u8
     }
     /// `Lake.instInhabitedConfigLang`
+    #[lean_obj::lean_export("Lake.instInhabitedConfigLang")]
     pub fn c_l_lake_instinhabitedconfiglang() -> u8 {
         1u8
     }

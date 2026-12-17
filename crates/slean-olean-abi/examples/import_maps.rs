@@ -6,6 +6,8 @@
 use slean_olean::closure::{SearchPath, mod_name, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
+// Lean's Init ports: what the runtime takes from Init.
+use slean_init as _;
 use slean_rt::lean::*;
 use std::path::{Path, PathBuf};
 use std::time::Instant;

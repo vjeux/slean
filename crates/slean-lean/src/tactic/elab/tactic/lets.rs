@@ -223,11 +223,13 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalExtractLets",
         lean_src = "Lean/Elab/Tactic/Lets.lean:44"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalExtractLets", boxed)]
     pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_extract_lets(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.extractLetsAddVarInfo", boxed)]
     pub fn extract_lets_add_var_info(
         t: &mut TacticM<'_>,
         ids: lean_obj::LArray<Syntax>,
@@ -244,6 +246,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalLetToHave",
         lean_src = "Lean/Elab/Tactic/Lets.lean:81"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalLetToHave", boxed)]
     pub fn eval_let_to_have(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_let_to_have(t, &stx)
@@ -254,6 +257,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalLiftLets",
         lean_src = "Lean/Elab/Tactic/Lets.lean:68"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalLiftLets", boxed)]
     pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_lift_lets(t, &stx)
@@ -273,7 +277,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_initfn_closed_6_00_x40_lean_elab_tactic_lets_363591437_hygctx_hyg_4 "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.initFn._closed_6._@.Lean.Elab.Tactic.Lets.363591437._hygCtx._hyg.4" = {
         s("Lean")
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig")] pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig" = {
         let v2029_x_1 = boxed(0);
         let v2033_x_1 = s("ExtractLetsConfig");
         let v2033_x_2 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1();
@@ -287,7 +291,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1 "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig.evalExpr._closed_1" = {
         s("Meta")
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig")] pub c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig" = {
         let v2035_x_1 = boxed(0);
         let v2039_x_1 = s("LiftLetsConfig");
         let v2039_x_2 = c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig_evalexpr_closed_1();

@@ -755,6 +755,12 @@ pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_ob
 
 pub mod exports {
     /// `getSimprocs numIndices useDecide` (private, at `MetaM`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimprocs",
+        boxed,
+        red_arg(x0, x1, void),
+        red_arg_boxed
+    )]
     pub fn get_simprocs(
         _m: &mut lean_types::monad::MetaM<'_>,
         num_indices: lean_obj::Nat,
@@ -803,6 +809,7 @@ pub mod exports {
 
     /// `FindSplitImpl.visit e` (`OptionT FindM Expr`): the candidate (or `none`) with the visited
     /// `PtrSet` after the search.
+    #[lean_obj::lean_export("Lean.Meta.FindSplitImpl.visit", io, boxed)]
     pub fn visit(
         e: Expr,
         ctx: &lean_types::lean::meta::tactic::split_if::Context,
@@ -828,6 +835,13 @@ pub mod exports {
 
     /// `FindSplitImpl.checkVisited e` (`OptionT FindM Unit`): `none` when `e` was visited, else
     /// `some ()` with `e` added.
+    #[lean_obj::lean_export(
+        "Lean.Meta.FindSplitImpl.checkVisited",
+        io,
+        boxed,
+        red_arg(x0, x2, void),
+        red_arg_boxed
+    )]
     pub fn check_visited(
         e: Expr,
         _ctx: &lean_types::lean::meta::tactic::split_if::Context,
@@ -848,6 +862,10 @@ pub mod exports {
     }
 
     /// `FindSplitImpl.isCandidate? env ctx e` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.FindSplitImpl.isCandidate?",
+        boxed
+    )]
     pub fn is_candidate_q(
         env: lean_types::lean::environment::LeanEnvironment,
         ctx: &lean_types::lean::meta::tactic::split_if::Context,
@@ -864,6 +882,7 @@ pub mod exports {
     }
 
     /// `findSplit?.find? kind exceptionSet e` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.find?", boxed, repr(x0 = u8))]
     pub fn find_split_find_q(
         m: &mut MetaM<'_>,
         kind: lean_types::lean::meta::tactic::split_if::SplitKind,
@@ -881,6 +900,7 @@ pub mod exports {
     }
 
     /// `findSplit?.go kind exceptionSet e` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findSplit?.go", boxed, repr(x0 = u8))]
     pub fn find_split_go(
         m: &mut MetaM<'_>,
         kind: lean_types::lean::meta::tactic::split_if::SplitKind,
@@ -898,6 +918,7 @@ pub mod exports {
     }
 
     /// `findIfToSplit? e` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.findIfToSplit?", boxed)]
     pub fn find_if_to_split_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -910,12 +931,14 @@ pub mod exports {
     }
 
     /// `SplitIf.getBinderName e` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getBinderName", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn get_binder_name(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Name> {
         crate::tactic::init_ports();
         super::get_binder_name(m, e)
     }
 
     /// `getSimpContext'` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.getSimpContext'", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_simp_context_prime(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -924,11 +947,13 @@ pub mod exports {
     }
 
     /// `getNumIndices mvarId` (private; tactic-meta).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.getNumIndices", boxed)]
     pub fn get_num_indices(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<lean_obj::Nat> {
         super::get_num_indices(m, &mvar_id)
     }
 
     /// `backward.split : Option Bool` (`defValue := true`).
+    #[lean_obj::lean_export("Lean.Meta.backward.split")]
     pub fn backward_split() -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {
         use lean_types::lean::data::options::OptionApi as _;
         lean_types::lean::data::options::Option::mk(
@@ -938,16 +963,19 @@ pub mod exports {
     }
     use lean_obj::Value;
 
+    #[lean_obj::lean_export("Lean.Meta.SplitKind.considerIte", boxed, repr(x0 = u8))]
     pub fn split_kind_consider_ite(k: lean_types::lean::meta::tactic::split_if::SplitKind) -> bool {
         SplitKind::from_u8(k as u8).consider_ite()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SplitKind.considerMatch", boxed, repr(x0 = u8))]
     pub fn split_kind_consider_match(
         k: lean_types::lean::meta::tactic::split_if::SplitKind,
     ) -> bool {
         SplitKind::from_u8(k as u8).consider_match()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SplitIf.getSimpContext", boxed)]
     pub fn get_simp_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -955,6 +983,10 @@ pub mod exports {
         super::get_simp_context(m)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.reduceIte'",
+        boxed
+    )]
     pub fn reduce_ite_prime(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         num_indices: &lean_obj::Nat,
@@ -965,6 +997,10 @@ pub mod exports {
         super::reduce_ite_prime(s, num_indices, use_decide, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.reduceDIte'",
+        boxed
+    )]
     pub fn reduce_d_ite_prime(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         num_indices: &lean_obj::Nat,
@@ -975,6 +1011,10 @@ pub mod exports {
         super::reduce_d_ite_prime(s, num_indices, use_decide, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.SplitIf.discharge?",
+        boxed
+    )]
     pub fn discharge_q(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         num_indices: &lean_obj::Nat,
@@ -990,11 +1030,13 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SplitIf.mkDischarge?", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_obj::Obj> {
         crate::tactic::init_ports();
         super::mk_discharge_q(m, use_decide)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.findSplit?", boxed, repr(x1 = u8))]
     pub fn find_split_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1013,6 +1055,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SplitIf.splitIfAt?", boxed)]
     pub fn split_if_at_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1028,6 +1071,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.simpIfTarget", boxed)]
     pub fn simp_if_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1038,6 +1082,7 @@ pub mod exports {
         super::simp_if_target(m, &mvar_id, use_decide, use_new)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.simpIfLocalDecl", boxed)]
     pub fn simp_if_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1048,6 +1093,7 @@ pub mod exports {
         super::simp_if_local_decl(m, &mvar_id, &fvar_id, use_new)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.splitIfTarget?", boxed)]
     pub fn split_if_target_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1063,6 +1109,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.splitIfLocalDecl?", boxed)]
     pub fn split_if_local_decl_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

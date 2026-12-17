@@ -72,11 +72,13 @@ pub mod lambdas {
     }
 
     /// `inlineExpr`'s `fun ctx => do …` (BaseIO).
+    #[lean_obj::lean_export("Lean.inlineExpr._lam_0", world, boxed)]
     pub fn inline_lam_0(e: Obj, max: &Obj, ctx: &Obj) -> Obj {
         render(e, max, ctx, false).into_obj()
     }
 
     /// `inlineExpr`'s `fun () => return " `" ++ MessageData.ofExpr e ++ "` "` (BaseIO).
+    #[lean_obj::lean_export("Lean.inlineExpr._lam_2", world, boxed)]
     pub fn inline_lam_2(e: Obj, _unit: Obj) -> Obj {
         quoted(
             super::super::message_format::of_expr_port(Expr::from_obj(e)),
@@ -86,11 +88,13 @@ pub mod lambdas {
     }
 
     /// `inlineExprTrailing`'s `fun ctx => do …` (BaseIO).
+    #[lean_obj::lean_export("Lean.inlineExprTrailing._lam_0", world, boxed)]
     pub fn trailing_lam_0(e: Obj, max: &Obj, ctx: &Obj) -> Obj {
         render(e, max, ctx, true).into_obj()
     }
 
     /// `inlineExprTrailing`'s `fun () => return " `" ++ MessageData.ofExpr e ++ "`"` (BaseIO).
+    #[lean_obj::lean_export("Lean.inlineExprTrailing._lam_2", world, boxed)]
     pub fn trailing_lam_2(e: Obj, _unit: Obj) -> Obj {
         quoted(
             super::super::message_format::of_expr_port(Expr::from_obj(e)),
@@ -100,6 +104,7 @@ pub mod lambdas {
     }
 
     /// `MessageData.ofExpr`'s `fun mctx => (instantiateMVarsCore mctx e).1.hasSyntheticSorry`.
+    #[lean_obj::lean_export("Lean.MessageData.ofExpr._lam_0", boxed)]
     pub fn of_expr_lam_0(e: Obj, mctx: Obj) -> u8 {
         let r = crate::data::vocab::metavar_context::instantiate::instantiate_mvars_core(
             MetavarContext::from_obj(mctx),
@@ -110,6 +115,7 @@ pub mod lambdas {
 }
 
 /// `inlineExpr e maxInlineLength`.
+#[lean_obj::lean_export("Lean.inlineExpr")]
 pub fn inline_expr(e: Expr, max: Nat) -> MessageData {
     message_lazy(
         inline_lam_0_pap(e.clone().into_obj(), max.into_obj()).into_obj(),
@@ -119,6 +125,7 @@ pub fn inline_expr(e: Expr, max: Nat) -> MessageData {
 }
 
 /// `inlineExprTrailing e maxInlineLength`.
+#[lean_obj::lean_export("Lean.inlineExprTrailing")]
 pub fn inline_expr_trailing(e: Expr, max: Nat) -> MessageData {
     message_lazy(
         trailing_lam_0_pap(e.clone().into_obj(), max.into_obj()).into_obj(),
@@ -160,12 +167,14 @@ pub mod hover {
     });
 
     /// `withExprHover`'s `_lam_0`: `fun _ => pure doc` (IO).
+    #[lean_obj::lean_export("Lean.MessageData.withExprHover._lam_0", world, boxed)]
     pub fn doc_lam_0(doc: Obj, _ctx: &Obj) -> Obj {
         doc
     }
 
     /// `MessageData.withExprHover fmt expr lctx location? docString? mkDocString? explicit`: `fmt`
     /// tagged with a delaborator term info for `expr` (its hover).
+    #[lean_obj::lean_export("Lean.MessageData.withExprHover", boxed)]
     pub fn with_expr_hover(
         fmt: Format,
         expr: Expr,
@@ -209,6 +218,7 @@ pub mod hover {
     /// `withExprHoverM fmt expr lctx? location? docString? mkDocString? explicit` (over the caller's
     /// `Monad` and `MonadLCtx` dictionaries): `lctx?.getDM getLCtx`, then `withExprHover`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.MessageData.withExprHoverM", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9), red_arg_boxed)]
     pub fn with_expr_hover_m(
         inst_monad: Monad<Obj>,
         inst_lctx: MonadLCtx<Obj>,
@@ -258,6 +268,7 @@ pub mod hover {
     /// `addMessageContextPartial msgData` (over the caller's `Monad`, `MonadEnv` and
     /// `MonadOptions` dictionaries): the environment (dependency recording off) and the options
     /// as the message's context.
+    #[lean_obj::lean_export("Lean.addMessageContextPartial", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn add_message_context_partial(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -291,6 +302,7 @@ pub mod hover {
 
     /// `addMessageContextFull msgData`: the environment, metavariable and local contexts and the
     /// options as the message's context.
+    #[lean_obj::lean_export("Lean.addMessageContextFull", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
     pub fn add_message_context_full(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -368,11 +380,13 @@ pub mod misc {
     };
 
     /// `msg.kind`: `msg.data.kind`.
+    #[lean_obj::lean_export("Lean.Message.kind", boxed)]
     pub fn message_kind(msg: &BaseMessage<MessageData>) -> lean_types::init::prelude::Name {
         crate::data::vocab::message::kind(msg.data())
     }
 
     /// `log.msgs`: the unreported messages.
+    #[lean_obj::lean_export("Lean.MessageLog.msgs", boxed)]
     pub fn message_log_msgs(
         log: &MessageLog,
     ) -> lean_types::lean::data::persistent_array::PersistentArray<BaseMessage<MessageData>> {
@@ -380,6 +394,7 @@ pub mod misc {
     }
 
     /// `msg.toMessage`: `{ msg with data := msg.data }` (the string as a message).
+    #[lean_obj::lean_export("Lean.SerialMessage.toMessage")]
     pub fn serial_message_to_message(
         msg: lean_types::lean::message::SerialMessage,
     ) -> BaseMessage<MessageData> {
@@ -391,6 +406,7 @@ pub mod misc {
     }
 
     /// `toTraceElem e cls`: `.trace { cls } (toMessageData e) #[]`.
+    #[lean_obj::lean_export("Lean.toTraceElem", erased = [0], red_arg(x1, x2, x3))]
     pub fn to_trace_elem(
         inst: lean_types::lean::message::ToMessageData<Obj>,
         e: Obj,
@@ -483,80 +499,105 @@ pub mod insts {
     /// `errorNameSuffix._closed_0`.
     static ERROR_NAME_SUFFIX: LeanLazy<LString> = LeanLazy::new(|| LString::new("_namedError"));
 
+    #[lean_obj::lean_export("Lean.MessageData.instCoeName")]
     pub fn inst_coe_name() -> Obj {
         COE_NAME.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataName")]
     pub fn inst_to_message_data_name() -> Obj {
         COE_NAME.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeExpr")]
     pub fn inst_coe_expr() -> Obj {
         COE_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataExpr")]
     pub fn inst_to_message_data_expr() -> Obj {
         COE_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeLevel")]
     pub fn inst_coe_level() -> Obj {
         COE_LEVEL.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataLevel")]
     pub fn inst_to_message_data_level() -> Obj {
         COE_LEVEL.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeSyntax")]
     pub fn inst_coe_syntax() -> Obj {
         COE_SYNTAX.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataSyntax")]
     pub fn inst_to_message_data_syntax() -> Obj {
         COE_SYNTAX.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeList")]
     pub fn inst_coe_list() -> Obj {
         COE_LIST.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataString")]
     pub fn inst_to_message_data_string() -> Obj {
         TO_MD_STRING.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeFormat")]
     pub fn inst_coe_format() -> Obj {
         COE_STRING_1.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataFormat")]
     pub fn inst_to_message_data_format() -> Obj {
         COE_STRING_1.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeString")]
     pub fn inst_coe_string() -> Obj {
         COE_STRING_2.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeMVarId")]
     pub fn inst_coe_mvar_id() -> Obj {
         COE_MVAR_ID.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataMVarId")]
     pub fn inst_to_message_data_mvar_id() -> Obj {
         COE_MVAR_ID.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeListExpr")]
     pub fn inst_coe_list_expr() -> Obj {
         COE_LIST_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeArrayExpr")]
     pub fn inst_coe_array_expr() -> Obj {
         COE_ARRAY_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instCoeOptionExpr")]
     pub fn inst_coe_option_expr() -> Obj {
         COE_OPTION_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataOptionExpr")]
     pub fn inst_to_message_data_option_expr() -> Obj {
         TO_MD_OPTION_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.instToMessageDataMessageData")]
     pub fn inst_to_message_data_message_data() -> Obj {
         TO_MD_MD.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageData.instAppend")]
     pub fn inst_append() -> Obj {
         MD_APPEND.get().clone()
     }
+    #[lean_obj::lean_export("Lean.MessageLog.instAppend")]
     pub fn message_log_inst_append() -> Obj {
         LOG_APPEND.get().clone()
     }
+    #[lean_obj::lean_export("Lean.SerialMessage.instToString")]
     pub fn serial_message_inst_to_string() -> Obj {
         SERIAL_TO_STRING.get().clone()
     }
     /// `MessageData.nil`.
+    #[lean_obj::lean_export("Lean.MessageData.nil")]
     pub fn nil() -> MessageData {
         NIL.get().clone()
     }
     /// `errorNameSuffix`.
+    #[lean_obj::lean_export("Lean.errorNameSuffix")]
     pub fn error_name_suffix() -> LString {
         ERROR_NAME_SUFFIX.get().clone()
     }
@@ -566,14 +607,17 @@ pub mod insts {
         use super::*;
 
         /// `instCoeString._lam_0`: `.text s`.
+        #[lean_obj::lean_export("Lean.MessageData.instCoeString._lam_0")]
         pub fn coe_string_lam_0(s: Obj) -> Obj {
             Format::text(LString::from_obj(s)).into_obj()
         }
         /// `instCoeMVarId._lam_0`: `.ofGoal m`.
+        #[lean_obj::lean_export("Lean.MessageData.instCoeMVarId._lam_0")]
         pub fn coe_mvar_id_lam_0(m: Obj) -> Obj {
             MessageData::of_goal(lean_types::lean::expr::MVarId::from_obj(m)).into_obj()
         }
         /// `instCoeListExpr._lam_0`: `.ofList (es.map ofExpr)`.
+        #[lean_obj::lean_export("Lean.MessageData.instCoeListExpr._lam_0")]
         pub fn coe_list_expr_lam_0(es: Obj) -> Obj {
             use lean_types::ListApi;
             let es = lean_types::List::<Expr>::from_obj(es);
@@ -581,6 +625,7 @@ pub mod insts {
             crate::data::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
         }
         /// `instCoeArrayExpr._lam_0`: `arrayExpr.toMessageData es 0 "#["`.
+        #[lean_obj::lean_export("Lean.MessageData.instCoeArrayExpr._lam_0", boxed)]
         pub fn coe_array_expr_lam_0(es: &Obj) -> Obj {
             let es = lean_obj::LArray::<Expr>::cast_ref(es);
             crate::data::vocab::message::message_array_expr(
@@ -591,6 +636,7 @@ pub mod insts {
             .into_obj()
         }
         /// `instCoeOptionExpr._lam_0`: `none` as text, else the expression.
+        #[lean_obj::lean_export("Lean.MessageData.instCoeOptionExpr._lam_0")]
         pub fn coe_option_expr_lam_0(o: Obj) -> Obj {
             match lean_types::Option::<Expr>::cast_ref(&o).get() {
                 None => NONE_TEXT.get().clone().into_obj(),
@@ -598,6 +644,7 @@ pub mod insts {
             }
         }
         /// `instToMessageDataOptionExpr._lam_0`: `<not-available>`, else the expression.
+        #[lean_obj::lean_export("Lean.instToMessageDataOptionExpr._lam_0")]
         pub fn to_md_option_expr_lam_0(o: Obj) -> Obj {
             match lean_types::Option::<Expr>::cast_ref(&o).get() {
                 None => NOT_AVAILABLE.get().clone().into_obj(),
@@ -605,10 +652,12 @@ pub mod insts {
             }
         }
         /// `MessageData.instAppend._lam_0`: `.compose a b`.
+        #[lean_obj::lean_export("Lean.MessageData.instAppend._lam_0")]
         pub fn append_lam_0(a: Obj, b: Obj) -> Obj {
             MessageData::compose(MessageData::from_obj(a), MessageData::from_obj(b)).into_obj()
         }
         /// `SerialMessage.instToString._lam_0`: `msg.toString` (without the end position).
+        #[lean_obj::lean_export("Lean.SerialMessage.instToString._lam_0")]
         pub fn serial_to_string_lam_0(msg: Obj) -> Obj {
             let msg = lean_types::lean::message::SerialMessage::from_obj(msg);
             crate::data::vocab::message_format::serial_message_to_string(msg, false).into_obj()
@@ -655,22 +704,27 @@ pub mod param_insts {
     }
 
     /// `instToMessageDataList`: `fun as => .ofList (as.map toMessageData)`.
+    #[lean_obj::lean_export("Lean.instToMessageDataList", erased = [0], red_arg(x1))]
     pub fn inst_list(inst: ToMd<Obj>) -> ToMd<lean_types::List<Obj>> {
         Value::from_obj(list_lam_0_pap(inst.into_obj()).into_obj())
     }
     /// `instToMessageDataArray`: `fun as => .ofList (as.toList.map toMessageData)`.
+    #[lean_obj::lean_export("Lean.instToMessageDataArray", erased = [0], red_arg(x1))]
     pub fn inst_array(inst: ToMd<Obj>) -> ToMd<lean_obj::LArray<Obj>> {
         Value::from_obj(array_lam_0_pap(inst.into_obj()).into_obj())
     }
     /// `instToMessageDataOption`: `none`, or `some (…)`.
+    #[lean_obj::lean_export("Lean.instToMessageDataOption", erased = [0], red_arg(x1))]
     pub fn inst_option(inst: ToMd<Obj>) -> ToMd<lean_types::Option<Obj>> {
         Value::from_obj(option_lam_0_pap(inst.into_obj()).into_obj())
     }
     /// `instToMessageDataProd`: `(a, b)` as `paren (a ++ "," ++ .line ++ b)`.
+    #[lean_obj::lean_export("Lean.instToMessageDataProd", erased = [0, 1], red_arg(x2, x3))]
     pub fn inst_prod(ia: ToMd<Obj>, ib: ToMd<Obj>) -> ToMd<lean_types::Prod<Obj, Obj>> {
         Value::from_obj(prod_lam_0_pap(ia.into_obj(), ib.into_obj()).into_obj())
     }
     /// `instToMessageDataOfToFormat`: `ofFormat ∘ format`.
+    #[lean_obj::lean_export("Lean.instToMessageDataOfToFormat", erased = [0], red_arg(x1))]
     pub fn inst_of_to_format(
         inst: lean_types::init::data::format::basic::ToFormat<Obj>,
     ) -> ToMd<Obj> {
@@ -684,6 +738,7 @@ pub mod param_insts {
         Value::from_obj(f.into_obj())
     }
     /// `instToMessageDataTSyntax`: `MessageData.ofSyntax`.
+    #[lean_obj::lean_export("Lean.instToMessageDataTSyntax", boxed, red_arg(void), red_arg_boxed)]
     pub fn inst_tsyntax(
         _ks: &lean_types::List<lean_types::init::prelude::Name>,
     ) -> ToMd<lean_types::init::prelude::TSyntax> {
@@ -695,16 +750,19 @@ pub mod param_insts {
         use super::*;
         use lean_types::ListApi;
 
+        #[lean_obj::lean_export("Lean.instToMessageDataList._redArg._lam_0")]
         pub fn list_lam_0(inst: Obj, xs: Obj) -> Obj {
             let xs = lean_types::List::<Obj>::from_obj(xs);
             let v: Vec<MessageData> = xs.iter().map(|x| apply(&inst, x.clone())).collect();
             crate::data::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToMessageDataArray._redArg._lam_0")]
         pub fn array_lam_0(inst: Obj, xs: Obj) -> Obj {
             let xs = lean_obj::LArray::<Obj>::from_obj(xs);
             let v: Vec<MessageData> = xs.iter().map(|x| apply(&inst, x.clone())).collect();
             crate::data::vocab::message::message_of_list(lean_types::List::from_vec(v)).into_obj()
         }
+        #[lean_obj::lean_export("Lean.instToMessageDataOption._redArg._lam_0")]
         pub fn option_lam_0(inst: Obj, o: Obj) -> Obj {
             match lean_types::Option::<Obj>::cast_ref(&o).get() {
                 None => NONE_TEXT.get().clone().into_obj(),
@@ -714,6 +772,7 @@ pub mod param_insts {
                 }
             }
         }
+        #[lean_obj::lean_export("Lean.instToMessageDataProd._redArg._lam_0")]
         pub fn prod_lam_0(ia: Obj, ib: Obj, p: Obj) -> Obj {
             use lean_types::{Prod, ProdApi};
             let p = Prod::<Obj, Obj>::from_obj(p);
@@ -738,6 +797,7 @@ pub mod user_name {
     }
 
     /// `MessageData.ofUserName userName`.
+    #[lean_obj::lean_export("Lean.MessageData.ofUserName", erased = [0], red_arg(x1, x2, x3))]
     pub fn of_user_name(inst_monad: Monad<Obj>, inst_lctx: MonadLCtx<Obj>, user_name: Name) -> Obj {
         let simp = slean_init::core_data::init::prelude::name_simp_macro_scopes(user_name.clone());
         let pure = inst_monad.to_applicative().to_pure().pure().clone();
@@ -757,6 +817,7 @@ pub mod user_name {
     }
 
     /// `ofUserName`'s continuation over the local context.
+    #[lean_obj::lean_export("Lean.MessageData.ofUserName._redArg._lam_0", boxed)]
     pub fn of_user_name_lam_0(
         user: &Obj,
         simp: Obj,
@@ -804,6 +865,7 @@ pub mod misc2 {
     }
 
     /// `instAddMessageContextOfMonadLift`: `⟨fun msg => liftM (addMessageContext msg)⟩`.
+    #[lean_obj::lean_export("Lean.instAddMessageContextOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
     pub fn inst_add_message_context_of_monad_lift(
         lift: lean_types::init::prelude::MonadLift<Obj>,
         ctx: lean_types::lean::message::AddMessageContext<Obj>,
@@ -811,12 +873,14 @@ pub mod misc2 {
         Value::from_obj(lift_lam_0_pap(ctx.into_obj(), lift.into_obj()).into_obj())
     }
     /// `fun msg => monadLift (addMessageContext msg)`.
+    #[lean_obj::lean_export("Lean.instAddMessageContextOfMonadLift._redArg._lam_0")]
     pub fn lift_lam_0(ctx: Obj, lift: Obj, msg: Obj) -> Obj {
         let m = Closure::cast_ref(&ctx).apply1(msg);
         Closure::cast_ref(&lift).apply2(Obj::boxed(0), m)
     }
 
     /// `MessageLog.forM log f`: `f` on the unreported messages, in order.
+    #[lean_obj::lean_export("Lean.MessageLog.forM", erased = [0], red_arg(x1, x2, x3))]
     pub fn message_log_for_m(
         inst_monad: lean_types::init::prelude::Monad<Obj>,
         log: lean_types::lean::message::MessageLog,
@@ -846,6 +910,7 @@ pub mod misc2 {
     });
 
     /// `Kernel.Exception.toMessageData`'s `declTypeMismatch` message.
+    #[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData._lam_0")]
     pub fn kernel_mismatch_lam_0(ty: Obj, n: Obj, expected: Obj) -> Obj {
         let m = MessageData::compose(
             MISMATCH_PRE.get().clone(),
@@ -879,6 +944,7 @@ pub mod to_json {
     }
 
     /// `Message.toJson msg`.
+    #[lean_obj::lean_export("Lean.Message.toJson", world, boxed)]
     pub fn message_to_json(msg: Message) -> Json {
         let data = msg.data().clone();
         let s = super::super::message_format::message_to_string(data.clone());
@@ -934,6 +1000,7 @@ pub mod subarray_inst {
     static STEP: LeanLazy<Obj> = LeanLazy::new(|| lam_0_pap().into_obj());
 
     /// `instToMessageDataSubarray` (`_redArg`: the element instance).
+    #[lean_obj::lean_export("Lean.instToMessageDataSubarray", erased = [0], red_arg(x1))]
     pub fn inst_to_message_data_subarray(
         inst: lean_types::lean::message::ToMessageData<Obj>,
     ) -> lean_types::lean::message::ToMessageData<Obj> {
@@ -960,6 +1027,7 @@ pub mod subarray_inst {
         use super::*;
 
         /// `fun as => .ofList (as.toArray.toList.map toMessageData)`.
+        #[lean_obj::lean_export("Lean.instToMessageDataSubarray._redArg._lam_1")]
         pub fn subarray_lam_1(_step: Obj, inst: Obj, sub: Obj) -> Obj {
             let mds: Vec<MessageData> = elements(&sub)
                 .into_iter()
@@ -968,6 +1036,7 @@ pub mod subarray_inst {
             crate::data::vocab::message::message_of_list(lean_types::List::from_vec(mds)).into_obj()
         }
         /// The copying step of `Subarray.toArray`: the next element pushed, then the rest (`rec`).
+        #[lean_obj::lean_export("Lean.instToMessageDataSubarray._redArg._lam_0")]
         pub fn subarray_lam_0(sub: Obj, acc: Obj, rec: Obj) -> Obj {
             let c = sub.ctor().expect("Subarray");
             let (arr, start, stop) = (

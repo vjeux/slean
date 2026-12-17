@@ -46,6 +46,7 @@ fn insert_group(map: Obj, group: &Obj) -> Obj {
 
 /// `Lake.initFacetConfigs`: the module, package, library, executable, external library, input
 /// file and input directory facets, in that order, over `DNameMap.empty`.
+#[lean_obj::lean_export("Lake.initFacetConfigs")]
 pub fn init_facet_configs() -> Obj {
     static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         [

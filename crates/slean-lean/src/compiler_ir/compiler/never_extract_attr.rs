@@ -32,6 +32,7 @@ fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
 }
 
 /// `Lean.hasNeverExtractAttribute`.
+#[lean_obj::lean_export("Lean.hasNeverExtractAttribute", boxed)]
 pub fn has_never_extract_attribute(env: LeanEnvironment, n: Name) -> bool {
     has_never_extract_attribute_visit(&env, &n)
 }
@@ -61,6 +62,11 @@ crate::static_name! {
     range = "15:0-28:275",
     selection = "27:19-27:35"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn() -> Result<TagAttribute, IoError> {
     crate::env::attributes::register_tag_attribute(
         NEVER_EXTRACT.get().clone(),
@@ -76,6 +82,11 @@ pub fn init_fn() -> Result<TagAttribute, IoError> {
 }
 
 /// `initFn`'s `validate := fun _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_0(
     _m: &mut CoreM<'_>,
     _decl: &lean_obj::Obj,

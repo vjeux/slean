@@ -44,6 +44,7 @@ fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Ex
 /// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
 /// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Sym.preprocessType", boxed)]
 pub fn preprocess_type(
     m: &mut MetaM<'_>,
     ty: Expr,
@@ -143,6 +144,7 @@ pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<P
 
 /// `mkProofInstInfo? declName`: [`mk_proof_inst_arg_info_q`] on the arguments of the
 /// preprocessed type of `declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkProofInstInfo?", boxed)]
 pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = preprocess_type(
@@ -155,6 +157,7 @@ pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<P
 }
 
 /// `getProofInstInfo? declName`, cached in `Sym.State.proofInstInfo`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfo?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn get_proof_inst_info_q(s: &mut SymM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
     type Cache = PersistentHashMap<Name, LOption<ProofInstInfo>>;
     if let Some(r) = s.with_state(|st| {
@@ -173,6 +176,7 @@ pub fn get_proof_inst_info_q(s: &mut SymM<'_>, decl_name: Name) -> Res<LOption<P
 }
 
 /// `getProofInstInfoOfFVar? fvarId`, cached in `Sym.State.proofInstInfoFVar`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfFVar?", boxed)]
 pub fn get_proof_inst_info_of_fvar_q(
     s: &mut SymM<'_>,
     fvar_id: FVarId,
@@ -211,6 +215,7 @@ pub fn get_proof_inst_info_of_expr_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkProofInstArgInfo? xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkProofInstArgInfo?", boxed)]
 pub fn entry_mk_proof_inst_arg_info_q(
     m: &mut MetaM<'_>,
     xs: &LArray<Expr>,
@@ -220,6 +225,7 @@ pub fn entry_mk_proof_inst_arg_info_q(
 }
 
 /// `getProofInstInfoOfExpr? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfExpr?", boxed)]
 pub fn entry_get_proof_inst_info_of_expr_q(
     s: &mut SymM<'_>,
     e: Expr,

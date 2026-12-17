@@ -347,6 +347,7 @@ impl Lift<'_> {
 }
 
 /// `Lean.Compiler.LCNF.Decl.lambdaLifting`: the auxiliary declarations, then `decl` lifted.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.lambdaLifting", boxed)]
 pub fn decl_lambda_lifting(
     m: &mut CompilerM<'_>,
     decl: Decl,
@@ -398,6 +399,11 @@ fn lift_each(
 
 /// `lambdaLifting.run` (`lambdaLifting._lam_0`): `decls.foldlM (init := #[]) fun decls decl =>
 /// return decls ++ (← decl.lambdaLifting false true (suffix := `_lam))`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.lambdaLifting._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn lambda_lifting_lam_0(
     m: &mut CompilerM<'_>,
     capacity: &lean_obj::Obj,
@@ -421,6 +427,11 @@ pub fn lambda_lifting_lam_0(
 /// `eagerLambdaLifting.run` (`eagerLambdaLifting._lam_0`): an inlineable or instance-reducible
 /// declaration kept as it is, the others' local functions taking local instances lifted
 /// (`liftInstParamOnly := true`, `allowEtaContraction := false`, suffix `_elam`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.eagerLambdaLifting._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn eager_lambda_lifting_lam_0(
     m: &mut CompilerM<'_>,
     capacity: &lean_obj::Obj,
@@ -463,6 +474,7 @@ lean_obj::import! {
 }
 
 /// `lambdaLifting : Pass`: from and to the mono phase.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.lambdaLifting")]
 pub fn lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
@@ -477,6 +489,7 @@ pub fn lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
 }
 
 /// `eagerLambdaLifting : Pass`: from and to the base phase.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.eagerLambdaLifting")]
 pub fn eager_lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
@@ -536,18 +549,22 @@ pub mod entries {
     }
 
     /// `LambdaLifting.hasInstParam decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.hasInstParam", boxed)]
     pub fn has_inst_param(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<bool> {
         Lift::has_inst_param(m, decl)
     }
     /// `LambdaLifting.shouldLift decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.shouldLift", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn should_lift(m: &mut LambdaLiftM<'_>, decl: &FunDecl) -> Res<bool> {
         with_lift(m, |s, m| s.should_lift(m, decl))
     }
     /// `LambdaLifting.mkAuxDeclName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_aux_decl_name(m: &mut LambdaLiftM<'_>) -> Res<Name> {
         with_lift(m, |s, m| s.mk_aux_decl_name(m))
     }
     /// `LambdaLifting.replaceFunDecl decl value`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl", boxed, red_arg(x0 borrowed, x1, x6 borrowed, void), red_arg_boxed)]
     pub fn replace_fun_decl(
         m: &mut LambdaLiftM<'_>,
         decl: &FunDecl,
@@ -556,6 +573,7 @@ pub mod entries {
         Lift::replace_fun_decl(m.inner_mut().inner_mut(), decl, value)
     }
     /// `LambdaLifting.mkAuxDecl closure decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn mk_aux_decl(
         m: &mut LambdaLiftM<'_>,
         closure: LArray<Param>,
@@ -565,6 +583,7 @@ pub mod entries {
         with_lift(m, |s, m| s.mk_aux_decl(m, &closure, &decl))
     }
     /// `LambdaLifting.etaContractibleDecl? decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.etaContractibleDecl?", boxed)]
     pub fn eta_contractible_decl_q(
         m: &mut LambdaLiftM<'_>,
         decl: FunDecl,
@@ -576,14 +595,17 @@ pub mod entries {
         })
     }
     /// `LambdaLifting.visitFunDecl decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.visitFunDecl", boxed)]
     pub fn visit_fun_decl(m: &mut LambdaLiftM<'_>, decl: FunDecl) -> Res<FunDecl> {
         with_lift(m, |s, m| s.visit_fun_decl(m, &decl))
     }
     /// `LambdaLifting.visitCode code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.visitCode", boxed)]
     pub fn visit_code(m: &mut LambdaLiftM<'_>, code: Code) -> Res<Code> {
         with_lift(m, |s, m| s.visit_code(m, &code))
     }
     /// `LambdaLifting.main decl`: `decl`'s value lifted, its parameters in scope.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.main", boxed)]
     pub fn main(m: &mut LambdaLiftM<'_>, decl: Decl) -> Res<Decl> {
         with_lift(m, |s, m| {
             let value = s.with_params(decl.to_signature().params(), |s| {

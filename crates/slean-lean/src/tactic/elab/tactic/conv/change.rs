@@ -60,6 +60,7 @@ pub mod exports {
         range = "13:49-23:31",
         selection = "13:53-13:63"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalChange", boxed)]
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_change(t, &stx)

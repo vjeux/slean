@@ -117,19 +117,23 @@ macro_rules! pp_strs {
 
 pp_fns! {
 /// `Lean.Doc.Parser.withoutVersoSyntax.formatter`
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax.formatter", boxed)]
 pub fn lean_doc_parser_without_verso_syntax_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> { frun(m,
         &p) }
 
 /// `Lean.Doc.Parser.metadataContents.formatter`
+#[lean_obj::lean_export("Lean.Doc.Parser.metadataContents.formatter", boxed)]
 pub fn lean_doc_parser_metadata_contents_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_struct_inst_fields_formatter(m,
         PP_C2.get().clone()).map(drop) }
 
 /// `Lean.Doc.Parser.withoutVersoSyntax.parenthesizer`
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax.parenthesizer", boxed)]
 pub fn lean_doc_parser_without_verso_syntax_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(),
         Exception> { prun(m, &p) }
 
 /// `Lean.Doc.Parser.metadataContents.parenthesizer`
+#[lean_obj::lean_export("Lean.Doc.Parser.metadataContents.parenthesizer", boxed)]
 pub fn lean_doc_parser_metadata_contents_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_struct_inst_fields_parenthesizer(m,
         PP_C5.get().clone()).map(drop) }

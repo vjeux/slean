@@ -369,18 +369,21 @@ pub fn open_abstract_mvars_result(
 pub mod exports {
 
     /// `AbstractMVars.abstractExprMVars e` at `StateM State`: the term and the final state.
+    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.abstractExprMVars")]
     pub fn abstract_expr_mvars_e(e: Expr, s: LeanState) -> lean_obj::Obj {
         let mut st = State::of_lean(&s);
         let r = st.abstract_expr_mvars(&e);
         lean_types::Prod::new(r, st.into_lean(&s)).into_obj()
     }
     /// `AbstractMVars.mkFreshId`: the name generator's current name, the generator advanced.
+    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.mkFreshId")]
     pub fn mk_fresh_id_e(s: LeanState) -> lean_obj::Obj {
         let mut st = State::of_lean(&s);
         let n = st.mk_fresh_id();
         lean_types::Prod::new(n, st.into_lean(&s)).into_obj()
     }
     /// `AbstractMVars.mkFreshFVarId`: `{ name := ← mkFreshId }`.
+    #[lean_obj::lean_export("Lean.Meta.AbstractMVars.mkFreshFVarId")]
     pub fn mk_fresh_fvar_id_e(s: LeanState) -> lean_obj::Obj {
         let mut st = State::of_lean(&s);
         let n = st.mk_fresh_id();
@@ -389,6 +392,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.abstractMVars`.
+    #[lean_obj::lean_export("Lean.Meta.abstractMVars", boxed)]
     pub fn abstract_mvars(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -398,6 +402,7 @@ pub mod exports {
     }
 
     /// `Lean.Meta.openAbstractMVarsResult`.
+    #[lean_obj::lean_export("Lean.Meta.openAbstractMVarsResult", boxed)]
     pub fn open_abstract_mvars_result(
         m: &mut MetaM<'_>,
         a: lean_types::lean::meta::basic::AbstractMVarsResult,
@@ -428,7 +433,7 @@ pub mod lean_consts {
         pap fn p_l_statet_bind_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_bind" / 8;
         pap fn p_l_statet_get_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_get" / 4;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_abstractmvars_instmonadmctxm "Lean.Meta.AbstractMVars.instMonadMCtxM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.AbstractMVars.instMonadMCtxM")] pub c_l_lean_meta_abstractmvars_instmonadmctxm "Lean.Meta.AbstractMVars.instMonadMCtxM" = {
         let v925_x_1 = obj(p_l_lean_meta_abstractmvars_instmonadmctxm_lam_1_0());
         let v924_x_1 = obj(p_l_lean_meta_abstractmvars_instmonadmctxm_lam_0_boxed_0());
         let v923_x_1 = c_l_lean_meta_abstractmvars_instmonadmctxm_closed_11();

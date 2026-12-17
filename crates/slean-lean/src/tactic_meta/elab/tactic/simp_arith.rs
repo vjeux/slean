@@ -168,6 +168,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalSimpArith",
         lean_src = "Lean/Elab/Tactic/SimpArith.lean:40"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpArith", boxed)]
     pub fn eval_simp_arith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_arith(t, &stx)
     }
@@ -177,6 +178,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalSimpArithBang",
         lean_src = "Lean/Elab/Tactic/SimpArith.lean:44"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpArithBang", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_simp_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_arith_bang(t, &stx)
     }
@@ -186,6 +188,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalSimpAllArith",
         lean_src = "Lean/Elab/Tactic/SimpArith.lean:48"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpAllArith", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_simp_all_arith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith(t, &stx)
     }
@@ -195,6 +198,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalSimpAllArithBang",
         lean_src = "Lean/Elab/Tactic/SimpArith.lean:52"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpAllArithBang", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_simp_all_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith_bang(t, &stx)
     }

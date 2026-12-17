@@ -90,6 +90,7 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.mkRecOnViaCasesOn?", boxed)]
     pub fn mk_rec_on_via_cases_on_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -99,6 +100,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.mkRecOn", boxed)]
     pub fn mk_rec_on(m: &mut MetaM<'_>, n: Name) -> R<()> {
         super::mk_rec_on(m, &n)
     }

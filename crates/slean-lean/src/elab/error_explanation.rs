@@ -99,6 +99,7 @@ pub mod entries {
     use super::*;
 
     /// `expandNamedErrorMacro` (a `Macro`).
+    #[lean_obj::lean_export("Lean.Elab.ErrorExplanation.expandNamedErrorMacro", boxed)]
     pub fn expand_named_error_macro(
         stx: Syntax,
         ctx: &Context,
@@ -112,6 +113,9 @@ pub mod entries {
 
 /// `macroDeclMap` (private): each named-error macro's kind to the module and the declaration
 /// its expansion needs.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorExplanation.0.Lean.Elab.ErrorExplanation.macroDeclMap"
+)]
 pub fn macro_decl_map() -> lean_obj::Obj {
     use lean_types::prelude::*;
     let pair = |a: lean_obj::Obj, b: lean_obj::Obj| lean_obj::Obj::new_ctor(0, [a, b], 0).finish();
@@ -322,6 +326,7 @@ pub mod term_entries {
         lean_src = "Lean/Elab/ErrorExplanation.lean:65",
         ordinal = "5"
     )]
+    #[lean_obj::lean_export("Lean.Elab.ErrorExplanation.elabCheckedNamedError", boxed)]
     pub fn elab_checked_named_error(
         m: &mut lean_types::monad::TermM<'_>,
         stx: Syntax,
@@ -367,6 +372,7 @@ fn compose_all(
     decl = "Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation",
     lean_src = "Lean/Elab/ErrorExplanation.lean:98"
 )]
+#[lean_obj::lean_export("Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation", boxed)]
 pub fn elab_register_error_explanation(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -496,6 +502,11 @@ pub fn elab_register_error_explanation(
 /// `elabRegisterErrorExplanation._lam_1 ty t b`: the metadata: `t` elaborated against `ty`
 /// (`ErrorExplanation.Metadata`), refused when it has synthetic sorries, then evaluated
 /// (`evalExpr`, safe, `checkMeta := b`).
+#[lean_obj::lean_export(
+    "Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn elab_register_error_explanation_lam_1(
     m: &mut lean_types::monad::TermM<'_>,
     ty: lean_obj::Obj,

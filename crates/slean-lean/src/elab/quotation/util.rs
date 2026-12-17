@@ -40,6 +40,7 @@ fn top_down_first_choice(stx: &Syntax, out: &mut Vec<Syntax>) {
 }
 
 /// `getAntiquotationIds stx`: the identifiers of the antiquotations of `stx`.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.getAntiquotationIds", boxed)]
 pub fn get_antiquotation_ids(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<TSyntax>, Exception> {
     let mut ids = Vec::new();
     let mut nodes = Vec::new();
@@ -62,6 +63,7 @@ pub fn get_antiquotation_ids(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<TS
 }
 
 /// `getPatternVars stx`: the pattern variables (as identifiers) of a syntax pattern.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.getPatternVars", boxed)]
 pub fn get_pattern_vars(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<Syntax>, Exception> {
     if crate::data::vocab::syntax::is_quot(&stx) {
         let ids = get_antiquotation_ids(m, stx)?;
@@ -98,6 +100,7 @@ pub fn get_pattern_vars(m: &mut TermM<'_>, stx: Syntax) -> Result<LArray<Syntax>
 }
 
 /// `getPatternsVars pats`.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.getPatternsVars", boxed)]
 pub fn get_patterns_vars(
     m: &mut TermM<'_>,
     pats: &LArray<Syntax>,
@@ -110,6 +113,7 @@ pub fn get_patterns_vars(
 }
 
 /// `getAntiquotKindSpec? antiquot`: the `"term"` atom of `$e:term`, if present.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.getAntiquotKindSpec?", boxed)]
 pub fn get_antiquot_kind_spec_q(antiquot: &Syntax) -> LOption<Syntax> {
     let n = arg(&arg(antiquot, 3), 1);
     if slean_init::core_data::init::prelude::syntax_is_missing(&n) {

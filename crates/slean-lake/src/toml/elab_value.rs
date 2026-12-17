@@ -55,6 +55,7 @@ fn lit(m: &mut CoreM<'_>, k: &str, x: &Syntax, name: &str) -> CoreResult<String>
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLit x name`: the literal's spelling.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLit", boxed)]
 pub fn elab_lit(m: &mut CoreM<'_>, k: &Name, x: TSyntax, name: &LString) -> CoreResult<LString> {
     let x = raw(&x);
     match slean_init::core_data::init::meta::defs::syntax_is_lit_q(k, x).get() {
@@ -64,6 +65,7 @@ pub fn elab_lit(m: &mut CoreM<'_>, k: &Name, x: TSyntax, name: &LString) -> Core
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBoolean x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBoolean", boxed)]
 pub fn elab_boolean(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<bool> {
     let x = raw(&x);
     if is_of_kind(x, "boolean") {
@@ -93,6 +95,7 @@ fn dec_num(s: &str) -> Nat {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecNum s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecNum", boxed)]
 pub fn decode_dec_num(s: &LString) -> Nat {
     dec_num(s.as_str())
 }
@@ -107,6 +110,7 @@ fn sign(s: &str) -> (bool, &str) {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeSign s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeSign")]
 pub fn decode_sign(s: LString) -> Prod<Boxed<bool>, LString> {
     let (neg, rest) = sign(s.as_str());
     Prod::new(Boxed::new(neg), LString::new(rest))
@@ -123,6 +127,7 @@ fn dec_int(s: &str) -> lean_obj::Int {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecInt s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecInt")]
 pub fn decode_dec_int(s: LString) -> lean_obj::Int {
     dec_int(s.as_str())
 }
@@ -150,6 +155,7 @@ fn mantissa(s: &str) -> (Nat, Nat) {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeMantissa s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeMantissa", boxed)]
 pub fn decode_mantissa(s: &LString) -> Prod<Nat, Nat> {
     let (m, e) = mantissa(s.as_str());
     Prod::new(m, e)
@@ -157,6 +163,7 @@ pub fn decode_mantissa(s: &LString) -> Prod<Nat, Nat> {
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFrExp s`: the mantissa and the decimal
 /// exponent (the fraction's digits subtracted).
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFrExp")]
 pub fn decode_fr_exp(s: LString) -> Prod<Nat, lean_obj::Int> {
     let parts: Vec<&str> = s.as_str().split(['E', 'e']).collect();
     let (m, e) = match parts.as_slice() {
@@ -175,6 +182,7 @@ pub fn decode_fr_exp(s: LString) -> Prod<Nat, lean_obj::Int> {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigit c`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigit", boxed)]
 pub fn decode_hex_digit(c: char) -> Nat {
     Nat::from_u64(u64::from(hex_digit(c as u32)))
 }
@@ -198,6 +206,7 @@ fn hex_digits(s: &str) -> Nat {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigits s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigits")]
 pub fn decode_hex_digits(s: lean_types::init::prelude::SubstringRaw) -> Nat {
     hex_digits(&substring_str(&s))
 }
@@ -224,6 +233,7 @@ fn drop_initial(s: &str) -> &str {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.dropInitialNewline s`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.dropInitialNewline")]
 pub fn drop_initial_newline(s: LString) -> LString {
     let r = drop_initial(s.as_str());
     if r.len() == s.as_str().len() {
@@ -241,11 +251,13 @@ fn strip(s: &str, n: usize, k: usize) -> String {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabDecInt x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabDecInt", boxed)]
 pub fn elab_dec_int(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<lean_obj::Int> {
     Ok(dec_int(&lit(m, "decInt", raw(x), "decimal integer")?))
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabFloat x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabFloat", boxed)]
 pub fn elab_float(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<f64> {
     let s = lit(m, "float", raw(x), "float")?;
     Ok(decode_float_compiled(LString::new(&s)))
@@ -269,21 +281,25 @@ fn radix(m: &mut CoreM<'_>, x: &TSyntax, k: &str, name: &str, base: u64) -> Core
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBinNum x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBinNum", boxed)]
 pub fn elab_bin_num(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<Nat> {
     radix(m, x, "binNum", "binary number", 2)
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabOctNum x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabOctNum", boxed)]
 pub fn elab_oct_num(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<Nat> {
     radix(m, x, "octNum", "octal number", 8)
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabHexNum x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabHexNum", boxed)]
 pub fn elab_hex_num(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<Nat> {
     radix(m, x, "hexNum", "hexadecimal number", 16)
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabDateTime x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabDateTime", boxed)]
 pub fn elab_date_time(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<Obj> {
     let s = lit(m, "dateTime", raw(x), "date-time")?;
     match crate::toml::date_time::date_time_of_string_q(LString::new(&s)).get() {
@@ -293,6 +309,7 @@ pub fn elab_date_time(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<Obj> {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLiteralString x`: the text between the quotes.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabLiteralString", boxed)]
 pub fn elab_literal_string(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<LString> {
     let s = lit(m, "literalString", raw(x), "literalString")?;
     Ok(LString::new(&strip(&s, 1, 1)))
@@ -360,6 +377,7 @@ fn basic_string_core(
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBasicStringCore lit i out`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBasicStringCore", boxed)]
 pub fn elab_basic_string_core(
     m: &mut CoreM<'_>,
     lit: LString,
@@ -391,17 +409,20 @@ fn basic_string(
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBasicString x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabBasicString", boxed)]
 pub fn elab_basic_string(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<LString> {
     basic_string(m, raw(x), "basicString", "basic string", 1)
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabMlLiteralString x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabMlLiteralString", boxed)]
 pub fn elab_ml_literal_string(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<LString> {
     let s = lit(m, "mlLiteralString", raw(x), "multi-line literal string")?;
     Ok(LString::new(drop_initial(&strip(&s, 3, 3))))
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabMlBasicString x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabMlBasicString", boxed)]
 pub fn elab_ml_basic_string(m: &mut CoreM<'_>, x: &TSyntax) -> CoreResult<LString> {
     basic_string(m, raw(x), "mlBasicString", "multi-line basic string", 3)
 }
@@ -429,6 +450,7 @@ fn string_of(m: &mut CoreM<'_>, s: &Syntax) -> Option<CoreResult<LString>> {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabString x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabString", boxed)]
 pub fn elab_string(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<LString> {
     let x = raw(&x);
     if is_of_kind(x, "string") {
@@ -440,11 +462,13 @@ pub fn elab_string(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<LString> {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabUnquotedKey x`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabUnquotedKey", boxed)]
 pub fn elab_unquoted_key(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<LString> {
     lit(m, "unquotedKey", raw(&x), "unquoted key").map(|s| LString::new(&s))
 }
 
 /// `Lake.Toml.elabSimpleKey x`.
+#[lean_obj::lean_export("Lake.Toml.elabSimpleKey", boxed)]
 pub fn elab_simple_key(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<LString> {
     let x = raw(&x);
     if is_of_kind(x, "simpleKey") {
@@ -464,6 +488,7 @@ pub fn elab_simple_key(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<LString> {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabArray x elabVal`: the elements, elaborated.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabArray", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn elab_array(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<LArray<Obj>> {
     let x = raw(&x);
     if !is_of_kind(x, "array") {
@@ -495,6 +520,7 @@ lean_obj::import! {
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat s`: `±inf`, `±nan`, or the decimal
 /// (`Float.ofScientific` of its mantissa and exponent), negated after a `-`.
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat", boxed)]
 pub fn decode_float(s: LString) -> f64 {
     use std::hint::black_box;
     let (neg, rest) = sign(s.as_str());
@@ -538,6 +564,7 @@ fn redefine_msg(k: &Name) -> MessageData {
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable x elabVal`: the table of
 /// `{k = v, …}` (dotted keys define their intermediate tables, which cannot be redefined).
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable", boxed)]
 pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<Obj> {
     let x = raw(&x).clone();
     if !is_of_kind(&x, "inlineTable") {
@@ -612,6 +639,7 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
 }
 
 /// `Lake.Toml.elabVal x`: the TOML value of `x` (its syntax kept as the value's reference).
+#[lean_obj::lean_export("Lake.Toml.elabVal", boxed)]
 pub fn elab_val(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
     let r = raw(&x).clone();
     let mk = |tag: u8, v: Obj| Obj::new_ctor(tag, [r.clone().into_obj(), v], 0).finish();

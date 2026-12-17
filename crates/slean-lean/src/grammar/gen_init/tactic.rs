@@ -30,6 +30,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.255552617._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("tacticSeq")]),
@@ -103,6 +108,11 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
 }
 
 /// `_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Tactic.2276592124._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("matchRhsTacticSeq")]),

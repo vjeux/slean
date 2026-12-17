@@ -194,15 +194,18 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.rwIfOrMatcher", boxed)]
     pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: Nat, e: Expr) -> MetaResult<SimpResult> {
         crate::tactic_do::util::init();
         super::rw_if_or_matcher(m, &idx, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SplitInfo.resTy")]
     pub fn res_ty(info: SplitInfo) -> LOption<Expr> {
         LOption::from_option(super::res_ty(&info))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SplitInfo.altInfos")]
     pub fn alt_infos(info: SplitInfo) -> LArray<Prod<Nat, Expr>> {
         LArray::from_vec(
             super::alt_infos(&info)
@@ -212,10 +215,12 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SplitInfo.expr")]
     pub fn expr(info: SplitInfo) -> Expr {
         super::expr(&info)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SplitInfo.simpDiscrs?", boxed)]
     pub fn simp_discrs_q(
         m: &mut MetaSimpM<'_>,
         info: SplitInfo,
@@ -224,6 +229,7 @@ pub mod exports {
         Ok(LOption::from_option(super::simp_discrs_q(m, &info, &e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.getSplitInfo?", boxed)]
     pub fn get_split_info_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<SplitInfo>> {
         Ok(LOption::from_option(super::get_split_info_q(m, &e)?))
     }

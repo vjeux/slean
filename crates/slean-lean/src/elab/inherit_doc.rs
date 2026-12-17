@@ -42,6 +42,12 @@ lean_obj::import! {
 
 /// `builtin_initialize registerBuiltinAttribute { name := `inherit_doc, descr, add,
 /// applicationTime := .afterCompilation }`: its `initFn` (`ref` is the initFn's own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<Obj, IoError> {
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
@@ -63,6 +69,12 @@ pub fn init_fn() -> Result<Obj, IoError> {
 }
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._regBuiltin._private.Lean.Elab.InheritDoc.0.Lean.initFn.docString_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_doc_string() -> Result<Obj, IoError> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         init_fn_name(),
@@ -74,6 +86,11 @@ pub fn init_fn_doc_string() -> Result<Obj, IoError> {
 }
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_erase(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreResult<Obj> {
     let msg = MessageData::compose(
         MessageData::compose(
@@ -251,6 +268,11 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
 /// the compiled closure's closed terms): `stx` must be `inherit_doc id`, a global attribute;
 /// `decl` inherits `id`'s docstring, with a warning when `decl` has its own and (outside a module,
 /// or in the server) when `id` has none.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_add(
     m: &mut CoreM<'_>,
     _c0: Obj,

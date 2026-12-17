@@ -7,15 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Time.instReprDayPeriodSymbols.repr`.
-    pap fn std_time_inst_repr_day_period_symbols_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprDayPeriodSymbols_repr___boxed" / 2;
-}
-/// `Std.Time.instReprDayPeriodSymbols`: the closure over its one method.
-#[lean_obj::lean_export("Std.Time.instReprDayPeriodSymbols")]
-pub fn std_time_inst_repr_day_period_symbols() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> {
-    <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::date_format::DayPeriodSymbols>>::mk(
-        lean_obj::Value::into_obj(std_time_inst_repr_day_period_symbols_closure()))
-}
-}

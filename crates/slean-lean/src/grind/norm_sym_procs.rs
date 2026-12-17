@@ -173,6 +173,7 @@ fn const_levels(e: &Expr) -> List<Level> {
 }
 
 /// `eraseMData e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.eraseMData", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let ExprView::Mdata { expr, .. } = e.view() else {
         return Ok(rfl());
@@ -183,6 +184,12 @@ pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `preMatchCond e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.NormSym.preMatchCond",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn pre_match_cond(_d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (h, a) = spine(&e);
     if app_of(&h, &a, PRE_MATCH_COND.get(), 1).is_none() {
@@ -192,6 +199,10 @@ pub fn pre_match_cond(_d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `isBoolEqTarget declName` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.NormSymProcs.0.Lean.Meta.Grind.NormSym.isBoolEqTarget",
+    boxed
+)]
 pub fn is_bool_eq_target(decl_name: &Name) -> bool {
     [
         BOOL_AND.get(),
@@ -204,6 +215,7 @@ pub fn is_bool_eq_target(decl_name: &Name) -> bool {
 }
 
 /// `simpEq e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpEq", boxed)]
 pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (f, a) = spine(&e);
     let Some([alpha, lhs, rhs]) = app_of(&f, &a, EQ.get(), 3) else {
@@ -263,6 +275,7 @@ pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `simpDIte e`: a `dite` whose branches ignore their hypothesis as an `ite`.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpDIte", boxed)]
 pub fn simp_d_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (f, args) = spine(&e);
     let Some([alpha, c, inst, a, b]) = app_of(&f, &args, DITE.get(), 5) else {
@@ -310,6 +323,7 @@ pub fn simp_d_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `pushNot e`: `¬` pushed through the connectives, equalities, `ite`, quantifiers.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.pushNot", boxed)]
 pub fn push_not(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (h, a) = spine(&e);
     let Some([p]) = app_of(&h, &a, NOT.get(), 1) else {
@@ -448,6 +462,7 @@ fn is_forall(e: &Expr) -> bool {
 }
 
 /// `simpOr e`: `True`/`False` disjuncts, reassociation, and quantified disjuncts first.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpOr", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (h, a) = spine(&e);
     let Some([p, q]) = app_of(&h, &a, OR.get(), 2) else {
@@ -511,6 +526,7 @@ pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `simpExists e`: `∃` distributed over `∨`, pulled out of `∧` sides it does not mention, and
 /// dropped when its body does not mention it.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpExists", boxed)]
 pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (ex, args) = spine(&e);
     let Some([alpha, fun_]) = app_of(&ex, &args, EXISTS.get(), 2) else {
@@ -605,6 +621,7 @@ name! {
 
 /// `reduceCtorEq e`: `c₁ … = c₂ …` for distinct constructors `c₁` and `c₂` is `False`, by
 /// `noConfusion`. Only `mkEqFalse'` runs under `withDefault` (the nested actions run first).
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.reduceCtorEq", boxed)]
 pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     use crate::meta::basic::MetaOps;
     use lean_types::init::meta_types::TransparencyMode;
@@ -655,6 +672,10 @@ pub fn reduce_ctor_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `isForallOrNot? e` (private): a `∀`'s binder name, domain and body, or `¬ p` as `a : p` to
 /// `False`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.NormSymProcs.0.Lean.Meta.Grind.NormSym.isForallOrNot?",
+    boxed
+)]
 pub fn is_forall_or_not_q(
     e: &Expr,
 ) -> lean_types::Option<lean_types::Prod<Name, lean_types::Prod<Expr, Expr>>> {
@@ -687,6 +708,7 @@ name! {
 
 /// `simpMatchDiscrsOnly e`: under the `Grind.simpMatchDiscrsOnly` marker, only the match's
 /// discriminants are simplified; the result is done either way.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpMatchDiscrsOnly", boxed)]
 pub fn simp_match_discrs_only(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
     use lean_types::lean::meta::sym::simp::simp_m::ResultView;
@@ -822,6 +844,7 @@ fn simp_forall_or(
 
 /// `simpForall e`: implications from or to `True`/`False`, `p → p`, quantifiers over `True` and
 /// `False`, quantified disjuncts (`simp_forall_or`) and `∀ xs, a ∧ b` splits (`forallImpAnd?`).
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpForall", boxed)]
 pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let ExprView::ForallE {
         binder_name,

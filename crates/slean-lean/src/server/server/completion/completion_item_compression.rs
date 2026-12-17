@@ -191,31 +191,50 @@ fn index(i: &Nat) -> usize {
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressItemDataFast acc data`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemDataFast"
+)]
 pub fn compress_item_data_fast(acc: LString, data: ResolvableCompletionItemData) -> LString {
     with_acc(acc, |s| item_data(s, &data))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressMarkupContentFast acc c`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressMarkupContentFast"
+)]
 pub fn compress_markup_content_fast(acc: LString, c: MarkupContent) -> LString {
     with_acc(acc, |s| markup_content(s, &c))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressPositionFast acc p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressPositionFast"
+)]
 pub fn compress_position_fast(acc: LString, p: Position) -> LString {
     with_acc(acc, |s| position(s, &p))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressRangeFast acc range`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressRangeFast"
+)]
 pub fn compress_range_fast(acc: LString, r: Range) -> LString {
     with_acc(acc, |s| range(s, &r))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressEditFast acc edit`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressEditFast"
+)]
 pub fn compress_edit_fast(acc: LString, e: InsertReplaceEdit) -> LString {
     with_acc(acc, |s| edit(s, &e))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressCompletionTagsFast acc tags i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressCompletionTagsFast",
+    boxed
+)]
 pub fn compress_completion_tags_fast(
     acc: LString,
     tags: &LArray<CompletionItemTag>,
@@ -225,11 +244,18 @@ pub fn compress_completion_tags_fast(
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressItemFast acc item`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemFast"
+)]
 pub fn compress_item_fast(acc: LString, it: ResolvableCompletionItem) -> LString {
     with_acc(acc, |s| item(s, &it))
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressItemsFast acc items i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionItemCompression.0.Lean.Lsp.ResolvableCompletionList.compressItemsFast",
+    boxed
+)]
 pub fn compress_items_fast(
     acc: LString,
     its: &LArray<ResolvableCompletionItem>,
@@ -239,6 +265,7 @@ pub fn compress_items_fast(
 }
 
 /// `Lean.Lsp.ResolvableCompletionList.compressFast l`: `(toJson l).compress`.
+#[lean_obj::lean_export("Lean.Lsp.ResolvableCompletionList.compressFast", boxed)]
 pub fn compress_fast(l: &ResolvableCompletionList) -> LString {
     let mut acc = String::from("{\"isIncomplete\":");
     acc.push_str(if l.is_incomplete() { "true" } else { "false" });

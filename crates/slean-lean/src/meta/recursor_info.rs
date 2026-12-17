@@ -595,27 +595,35 @@ pub fn attribute_recursor_get_major_pos(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numParams", boxed)]
     pub fn num_params(info: &RecursorInfo) -> Nat {
         super::num_params(info)
     }
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numIndices", boxed)]
     pub fn num_indices(info: &RecursorInfo) -> Nat {
         super::num_indices(info)
     }
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.motivePos", boxed)]
     pub fn motive_pos(info: &RecursorInfo) -> Nat {
         super::motive_pos(info)
     }
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.firstIndexPos", boxed)]
     pub fn first_index_pos(info: &RecursorInfo) -> Nat {
         super::first_index_pos(info)
     }
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.isMinor", boxed)]
     pub fn is_minor(info: &RecursorInfo, pos: &Nat) -> bool {
         super::is_minor(info, pos)
     }
+    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numMinors", boxed)]
     pub fn num_minors(info: &RecursorInfo) -> Nat {
         super::num_minors(info)
     }
+    #[lean_obj::lean_export("Lean.Meta.getMajorPos?")]
     pub fn get_major_pos_q(env: Environment, decl_name: Name) -> lean_types::Option<Nat> {
         lean_types::Option::from_option(super::get_major_pos_q(env, decl_name))
     }
+    #[lean_obj::lean_export("Lean.Meta.Attribute.Recursor.getMajorPos", boxed)]
     pub fn attribute_recursor_get_major_pos(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         stx: Syntax,
@@ -624,6 +632,7 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.mkRecursorInfo", boxed)]
     pub fn mk_recursor_info(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -644,7 +653,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_recursorinfo_insttostring_lam_0_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_RecursorInfo_instToString___lam__0" / 5;
         pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_recursorinfo_insttostring "Lean.Meta.RecursorInfo.instToString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.RecursorInfo.instToString")] pub c_l_lean_meta_recursorinfo_insttostring "Lean.Meta.RecursorInfo.instToString" = {
         let v1052_x_1 = obj(p_l_lean_meta_insttostringrecursorunivlevelpos_lam_0_0());
         let v1052_x_2 = obj(p_l_insttostringbool_lam_0_boxed_0());
         let v1052_x_3 = c_l_lean_meta_recursorinfo_insttostring_closed_1();

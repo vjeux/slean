@@ -86,6 +86,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Extra.0.Lean.initFn._@.Lean.Parser.Extra.2431976320._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extra.0.Lean.initFn._@.Lean.Parser.Extra.2431976320._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("patternIgnore")]),

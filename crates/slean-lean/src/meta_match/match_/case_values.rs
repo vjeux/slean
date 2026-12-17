@@ -163,6 +163,7 @@ fn case_values_loop(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.caseValues", boxed)]
     pub fn case_values(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -178,6 +179,10 @@ pub mod exports {
 
     /// `caseValues.loop fvarId hNamePrefix needHyps i mvarId values hs subgoals` (private).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValues.loop",
+        boxed
+    )]
     pub fn case_values_loop(
         m: &mut MetaM<'_>,
         fvar_id: FVarId,
@@ -205,6 +210,7 @@ pub mod exports {
     }
 
     /// `caseValue` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValue", boxed)]
     pub fn case_value(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

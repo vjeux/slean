@@ -18,6 +18,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `dsimpAppArgs e`: each argument of `e` simplified (not the head).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpAppArgs", boxed)]
 pub fn dsimp_app_args(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     let num_args = e.get_app_num_args();
     if num_args == 0 {

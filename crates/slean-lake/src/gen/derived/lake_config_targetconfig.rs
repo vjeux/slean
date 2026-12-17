@@ -9,18 +9,33 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedTargetConfig`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedTargetConfig",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::init::prelude::Name", x1 = "&lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_target_config<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedTargetConfig.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.instInhabitedTargetConfig.default",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::init::prelude::Name", x1 = "&lean_types::init::prelude::Name")
+)]
 pub fn lake_inst_inhabited_target_config_default<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,
         _x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lake.instInhabitedTargetConfig.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedTargetConfig.default._redArg._lam_0", world, boxed)]
 pub fn lake_inst_inhabited_target_config_default_red_arg_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj,
         x_7: lean_obj::Obj) -> lean_obj::Obj {
@@ -29,6 +44,7 @@ pub fn lake_inst_inhabited_target_config_default_red_arg_lam_0(_x_1: &lean_obj::
     x_10
 }
 /// `Lake.instInhabitedTargetConfig.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instInhabitedTargetConfig.default._redArg._lam_1", boxed)]
 pub fn lake_inst_inhabited_target_config_default_red_arg_lam_1(_x_1: u8, _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LAKE_INSTINHABITEDTARGETCONFIG_DEFAULT___REDARG___LAM__0___CLOSED__2.get().clone();
     x_3

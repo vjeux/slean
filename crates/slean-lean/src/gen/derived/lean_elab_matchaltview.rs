@@ -9,6 +9,13 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Elab.Term.instInhabitedMatchAltView`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instInhabitedMatchAltView",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::List<lean_types::init::prelude::Name>")
+)]
 pub fn lean_elab_term_inst_inhabited_match_alt_view<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_ELAB_TERM_INSTINHABITEDMATCHALTVIEW_DEFAULT___CLOSED__0.get().clone();
     x_2

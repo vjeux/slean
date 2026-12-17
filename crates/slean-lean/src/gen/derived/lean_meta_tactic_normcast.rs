@@ -8,16 +8,8 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Meta.NormCast.instReprLabel.repr`.
-    pap fn lean_meta_norm_cast_inst_repr_label_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_NormCast_instReprLabel_repr___boxed" / 2;
-}
-/// `Lean.Meta.NormCast.instReprLabel`: the closure over its one method.
-pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> {
-    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>>>::mk(
-        lean_obj::Value::into_obj(lean_meta_norm_cast_inst_repr_label_closure()))
-}
 /// `Lean.Meta.NormCast.Label.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.NormCast.Label.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_norm_cast_label_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
@@ -31,6 +23,7 @@ pub fn lean_meta_norm_cast_label_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
         "a constructor the case lists") }
 }
 /// `Lean.Meta.NormCast.instDecidableEqLabel`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Meta.NormCast.instDecidableEqLabel", boxed, repr(x0 = u8, x1 = u8), types(x0 = "lean_types::lean::meta::tactic::norm_cast::Label", x1 = "lean_types::lean::meta::tactic::norm_cast::Label"))]
 pub fn lean_meta_norm_cast_inst_decidable_eq_label<A1: lean_types::BoxedScalar, A2: lean_types::BoxedScalar>(x_1: A1,
         x_2: A2) -> bool {
     let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;

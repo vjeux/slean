@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_enum("Lean.Widget.TaggedText")]
 #[derive(LeanToJson, LeanFromJson, LeanBEq, LeanRepr)]
+#[lean(no_red(ToJson, FromJson))]
 pub enum TaggedText<T0> {
     Text(lean_obj::LString),
     Append(lean_obj::LArray<TaggedText<T0>>),

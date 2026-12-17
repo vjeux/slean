@@ -78,6 +78,7 @@ fn denote_var(m: &Monad<Obj>, get_struct: &Obj, x: &Nat) -> Obj {
 }
 
 /// `AC.Seq.denoteExpr s`: `vars[x]` for `.var x`, `op vars[x] (denoteExpr s)` for `.cons x s`.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.denoteExpr", erased = [0], red_arg(x1, x2, x3))]
 pub fn seq_denote_expr(m: Monad<Obj>, get_struct: MonadGetStruct<Obj>, s: Seq) -> Obj {
     seq_denote(m, get_struct.into_obj(), s)
 }
@@ -116,6 +117,7 @@ fn seq_denote(m: Monad<Obj>, get_struct: Obj, s: Seq) -> Obj {
 }
 
 /// `AC.Expr.denoteExpr e`: `vars[x]` for `.var x`, `op (denoteExpr lhs) (denoteExpr rhs)`.
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.denoteExpr", erased = [0], red_arg(x1, x2, x3))]
 pub fn expr_denote_expr(m: Monad<Obj>, get_struct: MonadGetStruct<Obj>, e: AcExpr) -> Obj {
     expr_denote(m, get_struct.into_obj(), e)
 }
@@ -204,11 +206,13 @@ fn denote_rel(
 }
 
 /// `EqCnstr.denoteExpr c`: `lhs = rhs` at the structure's type.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.EqCnstr.denoteExpr", erased = [0], red_arg(x1, x2, x3))]
 pub fn eq_cnstr_denote_expr(m: Monad<Obj>, get_struct: MonadGetStruct<Obj>, c: EqCnstr) -> Obj {
     denote_rel(m, get_struct.into_obj(), &N_EQ, c.lhs(), c.rhs())
 }
 
 /// `DiseqCnstr.denoteExpr c`: `lhs ≠ rhs` at the structure's type.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.DiseqCnstr.denoteExpr", erased = [0], red_arg(x1, x2, x3))]
 pub fn diseq_cnstr_denote_expr(
     m: Monad<Obj>,
     get_struct: MonadGetStruct<Obj>,

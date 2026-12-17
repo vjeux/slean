@@ -182,6 +182,10 @@ fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> 
 /// `Lean.LibrarySuggestions.importedRelevantConstants`: the relevant constants of each imported
 /// theorem library suggestions consider, in `env.constants.map₁`'s order, computed in parallel
 /// tasks (one chunk per hardware thread) and cached.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants",
+    boxed
+)]
 pub fn imported_relevant_constants(
     c: &mut CoreM<'_>,
 ) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
@@ -299,6 +303,7 @@ fn compute_imported_relevant_constants(
 
 /// `Lean.LibrarySuggestions.symbolFrequencyMap`: how many imported theorem statements each constant
 /// is relevant to, computed and cached on first use.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.symbolFrequencyMap", boxed)]
 pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<TreeMap<Name, Nat>> {
     let r = get_or_compute(
         c,
@@ -324,6 +329,7 @@ pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<TreeMap<Name, Nat>> {
 }
 
 /// `Lean.LibrarySuggestions.symbolFrequency n`: `n`'s count in `symbolFrequencyMap`, else 0.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.symbolFrequency", boxed)]
 pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
     let map = symbol_frequency_map(c)?;
     Ok(map
@@ -344,18 +350,28 @@ fn run_action(c: &mut CoreM<'_>, x: &Obj) -> R<Obj> {
 
 /// `withUncountedHeartbeats x` (private; compiled code calls it with its action): `x` without a
 /// heartbeat limit, the heartbeat counter restored after.
+#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn with_uncounted_heartbeats_export(c: &mut CoreM<'_>, x: Obj) -> R<Obj> {
     with_uncounted_heartbeats(c, |c| run_action(c, &x))
 }
 
 /// `SharedCache.getOrCompute cache x` (private, its `_redArg` form): the cached value, else `x`'s,
 /// computed once while concurrent callers wait.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn get_or_compute_export(c: &mut CoreM<'_>, cache: &Obj, x: Obj) -> R<Obj> {
     get_or_compute(c, cache, &|c| run_action(c, &x))
 }
 
 /// `(symbolFrequencyMap).getD n 0`'s lookup, specialized in `symbolFrequency`: `m`'s value at
 /// `k` (`Name.quickCmp`), else `default`.
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg",
+    boxed
+)]
 pub fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
     let cmp =
         |a: &Obj, b: &Obj| lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b));

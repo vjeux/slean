@@ -57,6 +57,10 @@ pub fn record_local_hyp(s: &mut SymM<'_>, fvar_id: &FVarId) -> Res<Hyp> {
 }
 
 /// `recordLocalHyp fvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp",
+    boxed
+)]
 pub fn entry_record_local_hyp(s: &mut SymM<'_>, fvar_id: FVarId) -> Res<Hyp> {
     record_local_hyp(s, &fvar_id)
 }
@@ -490,16 +494,28 @@ pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `PreProcessM.collectTargetHyps`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps",
+    boxed
+)]
 pub fn entry_collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
     collect_target_hyps(m)
 }
 
 /// `collectGoalHyps cfg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.collectGoalHyps",
+    boxed
+)]
 pub fn entry_collect_goal_hyps(g: &mut GoalM<'_>, cfg: &BVDecideConfig) -> Res<LArray<Hyp>> {
     collect_goal_hyps(g, cfg).map(LArray::from_vec)
 }
 
 /// `symByContradiction goal`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.symByContradiction",
+    boxed
+)]
 pub fn entry_sym_by_contradiction(
     s: &mut SymM<'_>,
     goal: MVarId,
@@ -509,6 +525,7 @@ pub fn entry_sym_by_contradiction(
 }
 
 /// `setupGrindTarget goal`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupGrindTarget", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_setup_grind_target(
     g: &mut GrindM<'_>,
     goal: Goal,
@@ -518,6 +535,10 @@ pub fn entry_setup_grind_target(
 }
 
 /// `setupTarget`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget",
+    boxed
+)]
 pub fn entry_setup_target(m: &mut PreProcessM<'_>) -> Res<lean_types::Option<LArray<Hyp>>> {
     Ok(match setup_target(m)? {
         Some(h) => lean_types::Option::some(LArray::from_vec(h)),

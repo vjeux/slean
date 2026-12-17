@@ -99,6 +99,7 @@ lean_obj::import! {
 
 /// `instRpcEncodableDiagnosticWith inst._redArg`: `⟨enc inst, dec inst⟩`, closures over the
 /// instance functions.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableDiagnosticWith._redArg")]
 pub fn inst_diagnostic_with_red_arg(inst: Obj) -> Obj {
     rpc_mk(
         diagnostic_with_enc_pap(Obj::boxed(0), inst.clone()).into_obj(),
@@ -107,12 +108,16 @@ pub fn inst_diagnostic_with_red_arg(inst: Obj) -> Obj {
 }
 
 /// `instRpcEncodableDiagnosticWith (α := α) inst`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableDiagnosticWith", erased = [0])]
 pub fn inst_diagnostic_with(inst: RpcEncodable<Obj>) -> RpcEncodable<DiagnosticWith<Obj>> {
     RpcEncodable::from_obj(inst_diagnostic_with_red_arg(inst.into_obj()))
 }
 
 /// The derived `enc`'s `_redArg` form: the packet's JSON (the fields' JSON, the message through
 /// the instance) and the store after the message.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableDiagnosticWith.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2"
+)]
 pub fn diagnostic_with_enc_red_arg(inst: Obj, d: Obj, st: Obj) -> Obj {
     let d = DiagnosticWith::<Obj>::from_obj(d);
     let (message, st) = dict_encode(&inst, d.message().clone(), st);
@@ -135,6 +140,7 @@ pub fn diagnostic_with_enc_red_arg(inst: Obj, d: Obj, st: Obj) -> Obj {
 }
 
 /// The derived `enc inst d st`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableDiagnosticWith.enc._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2", erased = [0])]
 pub fn diagnostic_with_enc(
     inst: RpcEncodable<Obj>,
     d: DiagnosticWith<Obj>,
@@ -145,6 +151,10 @@ pub fn diagnostic_with_enc(
 
 /// The derived `dec`'s `_redArg` form: the packet's fields read back in order, the message
 /// through the instance.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableDiagnosticWith.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2",
+    boxed
+)]
 pub fn diagnostic_with_dec_red_arg(inst: Obj, j: Obj, st: &Obj) -> Obj {
     let j = Json::from_obj(j);
     except((|| {
@@ -173,12 +183,17 @@ pub fn diagnostic_with_dec_red_arg(inst: Obj, j: Obj, st: &Obj) -> Obj {
 }
 
 /// The derived `dec inst j st`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableDiagnosticWith.dec._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2", erased = [0], boxed)]
 pub fn diagnostic_with_dec(inst: RpcEncodable<Obj>, j: Json, st: &RpcObjectStore) -> Obj {
     diagnostic_with_dec_red_arg(inst.into_obj(), j.into_obj(), st.as_obj())
 }
 
 /// The packet's derived `toJson` (its fields: each `DiagnosticWith` field's JSON, `Option Json`
 /// for an `Option` field): `range`, the options, `message`, the rest.
+#[lean_obj::lean_export(
+    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58",
+    boxed
+)]
 pub fn diagnostic_packet_to_json(p: &lean_types::lean::widget::interactive_diagnostic::_2) -> Json {
     let c = p.as_obj().ctor().expect("a DiagnosticWith packet");
     let json = |i: usize| Json::from_obj(c.field(i).clone());
@@ -208,6 +223,7 @@ pub fn diagnostic_packet_to_json(p: &lean_types::lean::widget::interactive_diagn
 // ----- StrictOrLazy -----
 
 /// `instRpcEncodableStrictOrLazy ia ib._redArg`: `⟨enc ia ib, dec ia ib⟩`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableStrictOrLazy._redArg")]
 pub fn inst_strict_or_lazy_red_arg(ia: Obj, ib: Obj) -> Obj {
     rpc_mk(
         strict_or_lazy_enc_pap(Obj::boxed(0), Obj::boxed(0), ia.clone(), ib.clone()).into_obj(),
@@ -216,6 +232,7 @@ pub fn inst_strict_or_lazy_red_arg(ia: Obj, ib: Obj) -> Obj {
 }
 
 /// `instRpcEncodableStrictOrLazy (α := α) (β := β) ia ib`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableStrictOrLazy", erased = [0, 1])]
 pub fn inst_strict_or_lazy(
     ia: RpcEncodable<Obj>,
     ib: RpcEncodable<Obj>,
@@ -229,6 +246,9 @@ fn tagged(k: &str, j: Json) -> Json {
 }
 
 /// The derived `enc`'s `_redArg` form: the constructor's argument through its instance.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableStrictOrLazy.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1"
+)]
 pub fn strict_or_lazy_enc_red_arg(ia: Obj, ib: Obj, x: Obj, st: Obj) -> Obj {
     let x = StrictOrLazy::<Obj, Obj>::from_obj(x);
     let (k, j, st) = match x.view() {
@@ -247,6 +267,7 @@ pub fn strict_or_lazy_enc_red_arg(ia: Obj, ib: Obj, x: Obj, st: Obj) -> Obj {
 }
 
 /// The derived `enc ia ib x st`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableStrictOrLazy.enc._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1", erased = [0, 1])]
 pub fn strict_or_lazy_enc(
     ia: RpcEncodable<Obj>,
     ib: RpcEncodable<Obj>,
@@ -278,6 +299,10 @@ fn packet_from_json(j: &Json) -> R<(bool, Json)> {
 
 /// The derived `dec`'s `_redArg` form: the packet, then its argument through the constructor's
 /// instance.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableStrictOrLazy.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1",
+    boxed
+)]
 pub fn strict_or_lazy_dec_red_arg(ia: Obj, ib: Obj, j: Obj, st: &Obj) -> Obj {
     let j = Json::from_obj(j);
     except((|| {
@@ -292,6 +317,7 @@ pub fn strict_or_lazy_dec_red_arg(ia: Obj, ib: Obj, j: Obj, st: &Obj) -> Obj {
 }
 
 /// The derived `dec ia ib j st`.
+#[lean_obj::lean_export("Lean.Widget.instRpcEncodableStrictOrLazy.dec._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1", erased = [0, 1], boxed)]
 pub fn strict_or_lazy_dec(
     ia: RpcEncodable<Obj>,
     ib: RpcEncodable<Obj>,
@@ -302,6 +328,10 @@ pub fn strict_or_lazy_dec(
 }
 
 /// The packet's derived `toJson`: `{"strict": j}` or `{"lazy": j}`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38",
+    boxed
+)]
 pub fn strict_or_lazy_packet_to_json(
     p: &lean_types::lean::widget::interactive_diagnostic::_2157017296_hygCtx_hyg1,
 ) -> Json {
@@ -311,6 +341,9 @@ pub fn strict_or_lazy_packet_to_json(
 }
 
 /// The packet's derived `fromJson?`.
+#[lean_obj::lean_export(
+    "Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17"
+)]
 pub fn strict_or_lazy_packet_from_json(
     j: Json,
 ) -> Except<LString, lean_types::lean::widget::interactive_diagnostic::_2157017296_hygCtx_hyg1> {
@@ -331,6 +364,9 @@ pub fn strict_or_lazy_packet_from_json(
 /// `instRpcEncodableWidgetInstance.dec._redArg j` (the derived `dec` without its store, which
 /// a `WidgetInstance` never reads: no field is an RPC reference): the derived decoder with an
 /// empty store.
+#[lean_obj::lean_export(
+    "Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1"
+)]
 pub fn widget_instance_dec_red_arg(j: Obj) -> Obj {
     let j = Json::from_obj(j);
     let st = crate::server::server::file_worker::utils::empty_rpc_object_store();
@@ -349,23 +385,23 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableWidgetInstance_dec_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14 "Lean.Widget.instImpl._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instImpl._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14")] pub c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14 "Lean.Widget.instImpl._@.Lean.Widget.InteractiveDiagnostic.72002168._hygCtx._hyg.14" = {
         let v1818_x_1 = s("LazyTraceChildren");
         let v1818_x_2 = s("Widget");
         let v1818_x_3 = s("Lean");
         f_l_lean_name_mkstr3(v1818_x_3.clone(), v1818_x_2.clone(), v1818_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablemsgembed "Lean.Widget.instRpcEncodableMsgEmbed" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableMsgEmbed")] pub c_l_lean_widget_instrpcencodablemsgembed "Lean.Widget.instRpcEncodableMsgEmbed" = {
         let v1848_x_1 = obj(p_l_lean_widget_instrpcencodablemsgembed_dec_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_boxed_0());
         let v1848_x_2 = obj(p_l_lean_widget_instrpcencodablemsgembed_enc_00_x40_lean_widget_interactivediagnostic_1765450820_hygctx_hyg_1_0());
         ctor(0, [v1848_x_2.clone(), v1848_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodablewidgetinstance "Lean.Widget.instRpcEncodableWidgetInstance" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableWidgetInstance")] pub c_l_lean_widget_instrpcencodablewidgetinstance "Lean.Widget.instRpcEncodableWidgetInstance" = {
         let v1860_x_1 = obj(p_l_lean_widget_instrpcencodablewidgetinstance_dec_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_boxed_0());
         let v1860_x_2 = obj(p_l_lean_widget_instrpcencodablewidgetinstance_enc_00_x40_lean_widget_types_2243429567_hygctx_hyg_1_0());
         ctor(0, [v1860_x_2.clone(), v1860_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_insttypenamelazytracechildren "Lean.Widget.instTypeNameLazyTraceChildren" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instTypeNameLazyTraceChildren")] pub c_l_lean_widget_insttypenamelazytracechildren "Lean.Widget.instTypeNameLazyTraceChildren" = {
         c_l_lean_widget_instimpl_00_x40_lean_widget_interactivediagnostic_72002168_hygctx_hyg_14()
     } }
 }

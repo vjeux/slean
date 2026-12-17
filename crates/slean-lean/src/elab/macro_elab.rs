@@ -239,6 +239,7 @@ pub mod entries {
     use super::*;
 
     /// `elabMacro` (a `CommandElab`).
+    #[lean_obj::lean_export("Lean.Elab.Command.elabMacro", boxed)]
     pub fn elab_macro(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_macro(m, &stx)
     }

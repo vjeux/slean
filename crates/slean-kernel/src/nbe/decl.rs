@@ -891,7 +891,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 }
 
 /// Checks the declarations of an export selected by `opts` with the evaluation-based
-/// checker, on `opts.threads` threads (see [`crate::check_export_with`] for the verdict).
+/// checker, on `opts.threads` threads.
 ///
 /// The declarations are checked in namespace order (grouped by the first two components
 /// of their namespace, groups in order of first appearance, file order within a group,

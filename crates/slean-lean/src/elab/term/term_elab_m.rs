@@ -25,33 +25,39 @@ use lean_types::{List, ListApi, Option as LOption};
 type TermResult<T> = Result<T, Exception>;
 
 /// `getLevelNames`: the universe level names the user provided.
+#[lean_obj::lean_export("Lean.Elab.Term.getLevelNames", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_level_names(m: &mut TermM<'_>) -> TermResult<List<Name>> {
     Ok(m.with_state(|s| s.level_names().clone()))
 }
 
 /// `getDeclName?`: the declaration being elaborated, if any.
+#[lean_obj::lean_export("Lean.Elab.Term.getDeclName?", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_decl_name_q(m: &mut TermM<'_>) -> TermResult<LOption<Name>> {
     Ok(m.ctx().decl_name_q().clone())
 }
 
 /// `getLetRecsToLift`: the nested `let rec` declarations to lift.
+#[lean_obj::lean_export("Lean.Elab.Term.getLetRecsToLift", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_let_recs_to_lift(m: &mut TermM<'_>) -> TermResult<List<LetRecToLift>> {
     Ok(m.with_state(|s| s.let_recs_to_lift().clone()))
 }
 
 /// `getMVarDecl mvarId`: the metavariable's declaration (Lean's panic when it is unknown).
+#[lean_obj::lean_export("Lean.Elab.Term.getMVarDecl", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
 pub fn get_mvar_decl(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<MetavarDecl> {
     Ok(m.inner()
         .with_state(|s| crate::data::vocab::metavar_context::mctx_get_decl(s.mctx(), mvar_id)))
 }
 
 /// `setLevelNames levelNames`.
+#[lean_obj::lean_export("Lean.Elab.Term.setLevelNames", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn set_level_names(m: &mut TermM<'_>, level_names: List<Name>) -> TermResult<()> {
     m.state().update(|s| s.with_level_names(level_names));
     Ok(())
 }
 
 /// `registerMVarErrorInfo mvarErrorInfo`: pushed on the error infos.
+#[lean_obj::lean_export("Lean.Elab.Term.registerMVarErrorInfo", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn register_mvar_error_info(m: &mut TermM<'_>, info: MVarErrorInfo) -> TermResult<()> {
     m.state().update(|s| {
         let infos = List::cons(info, s.mvar_error_infos().clone());
@@ -61,6 +67,7 @@ pub fn register_mvar_error_info(m: &mut TermM<'_>, info: MVarErrorInfo) -> TermR
 }
 
 /// `registerMVarErrorHoleInfo mvarId ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.registerMVarErrorHoleInfo", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn register_mvar_error_hole_info(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -70,6 +77,7 @@ pub fn register_mvar_error_hole_info(
 }
 
 /// `registerMVarErrorImplicitArgInfo mvarId ref app`: with the current local context.
+#[lean_obj::lean_export("Lean.Elab.Term.registerMVarErrorImplicitArgInfo", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn register_mvar_error_implicit_arg_info(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -82,6 +90,7 @@ pub fn register_mvar_error_implicit_arg_info(
 }
 
 /// `registerMVarErrorCustomInfo mvarId ref msgData`.
+#[lean_obj::lean_export("Lean.Elab.Term.registerMVarErrorCustomInfo", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn register_mvar_error_custom_info(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -93,6 +102,7 @@ pub fn register_mvar_error_custom_info(
 }
 
 /// `registerCustomErrorIfMVar e ref msgData`: when `e`'s head is a metavariable.
+#[lean_obj::lean_export("Lean.Elab.Term.registerCustomErrorIfMVar", boxed, red_arg(x0 borrowed, x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn register_custom_error_if_mvar(
     m: &mut TermM<'_>,
     e: &Expr,
@@ -108,6 +118,7 @@ pub fn register_custom_error_if_mvar(
 }
 
 /// `registerLevelMVarErrorInfo levelMVarErrorInfo`: pushed on the level error infos.
+#[lean_obj::lean_export("Lean.Elab.Term.registerLevelMVarErrorInfo", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn register_level_mvar_error_info(
     m: &mut TermM<'_>,
     info: LevelMVarErrorInfo,
@@ -120,6 +131,7 @@ pub fn register_level_mvar_error_info(
 }
 
 /// `registerLevelMVarErrorExprInfo expr ref msgData?`: with the current local context.
+#[lean_obj::lean_export("Lean.Elab.Term.registerLevelMVarErrorExprInfo", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn register_level_mvar_error_expr_info(
     m: &mut TermM<'_>,
     expr: Expr,
@@ -137,6 +149,7 @@ static EXPLICIT_BINDER: LeanLazy<Name> = LeanLazy::new(|| {
 });
 
 /// `mkExplicitBinder ident type`: the syntax `(ident : type)`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkExplicitBinder")]
 pub fn mk_explicit_binder(ident: TSyntax, r#type: TSyntax) -> Syntax {
     let args = vec![
         slean_init::core_data::init::prelude::mk_atom(LString::new("(")),
@@ -176,17 +189,20 @@ fn with_reader(
 }
 
 /// `withoutSavingRecAppSyntax x`: `x` without storing syntax for recursive applications.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutSavingRecAppSyntax", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_saving_rec_app_syntax(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     with_reader(m, |c| c.with_save_rec_app_syntax(false), &x)
 }
 
 /// `withoutPostponing x`: `x` with `tryPostpone` a no-op.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutPostponing", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_postponing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     with_reader(m, |c| c.with_may_postpone(false), &x)
 }
 
 /// `withLevelNames levelNames x`: `x` with `levelNames` as the universe level names, the
 /// previous ones restored after (also when `x` throws).
+#[lean_obj::lean_export("Lean.Elab.Term.withLevelNames", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_level_names(m: &mut TermM<'_>, level_names: List<Name>, x: Obj) -> TermResult<Obj> {
     with_level_names_r(m, level_names, |m| run(m, &x))
 }
@@ -212,6 +228,7 @@ static SAVE_INFO: LeanLazy<Name> = LeanLazy::new(|| simple_name("save_info"));
 static NO_IMPLICIT_LAMBDA: LeanLazy<Name> = LeanLazy::new(|| simple_name("noImplicitLambda"));
 
 /// `mkSaveInfoAnnotation e`: a metavariable annotated `save_info` (anything else unchanged).
+#[lean_obj::lean_export("Lean.Elab.Term.mkSaveInfoAnnotation")]
 pub fn mk_save_info_annotation(e: Expr) -> Expr {
     if matches!(e.view(), ExprView::Mvar { .. }) {
         crate::data::vocab::expr3::mk_annotation(SAVE_INFO.get().clone(), e)
@@ -221,11 +238,13 @@ pub fn mk_save_info_annotation(e: Expr) -> Expr {
 }
 
 /// `isSaveInfoAnnotation? e`: the annotated expression of a `save_info` annotation.
+#[lean_obj::lean_export("Lean.Elab.Term.isSaveInfoAnnotation?", boxed)]
 pub fn is_save_info_annotation_q(e: &Expr) -> LOption<Expr> {
     crate::data::vocab::expr3::annotation_q(SAVE_INFO.get(), e)
 }
 
 /// `removeSaveInfoAnnotation e`: `e` without its `save_info` annotations.
+#[lean_obj::lean_export("Lean.Elab.Term.removeSaveInfoAnnotation")]
 pub fn remove_save_info_annotation(e: Expr) -> Expr {
     let mut e = e;
     while let Some(inner) = is_save_info_annotation_q(&e).get().cloned() {
@@ -235,6 +254,7 @@ pub fn remove_save_info_annotation(e: Expr) -> Expr {
 }
 
 /// `hasNoImplicitLambdaAnnotation type`.
+#[lean_obj::lean_export("Lean.Elab.Term.hasNoImplicitLambdaAnnotation", boxed)]
 pub fn has_no_implicit_lambda_annotation(r#type: &Expr) -> bool {
     crate::data::vocab::expr3::annotation_q(NO_IMPLICIT_LAMBDA.get(), r#type)
         .get()
@@ -242,6 +262,7 @@ pub fn has_no_implicit_lambda_annotation(r#type: &Expr) -> bool {
 }
 
 /// `mkNoImplicitLambdaAnnotation type`: `type` annotated `noImplicitLambda`, once.
+#[lean_obj::lean_export("Lean.Elab.Term.mkNoImplicitLambdaAnnotation")]
 pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
     if has_no_implicit_lambda_annotation(&r#type) {
         r#type
@@ -261,6 +282,7 @@ pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<
 }
 
 /// `saveContext`: the parts of the context `withSavedContext` restores.
+#[lean_obj::lean_export("Lean.Elab.Term.saveContext", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let ctx = m.ctx().clone();
     let cold = m.inner().inner().ctx().to_cold().clone();
@@ -280,6 +302,7 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
 }
 
 /// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
+#[lean_obj::lean_export("Lean.Elab.Term.tryPostpone", boxed)]
 pub fn try_postpone(m: &mut TermM<'_>) -> TermResult<()> {
     if m.ctx().may_postpone() {
         return Err(crate::elab::exception::postpone_exception());
@@ -288,6 +311,7 @@ pub fn try_postpone(m: &mut TermM<'_>) -> TermResult<()> {
 }
 
 /// `isMVarApp e`: whether `e` reduces (unfolding `[reducible]` only) to `?m ...`.
+#[lean_obj::lean_export("Lean.Elab.Term.isMVarApp", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn is_mvar_app(m: &mut TermM<'_>, e: Expr) -> TermResult<bool> {
     let e = crate::meta::meta_basic::exports::whnf_r(m.inner_mut(), e)?;
     Ok(matches!(
@@ -297,6 +321,7 @@ pub fn is_mvar_app(m: &mut TermM<'_>, e: Expr) -> TermResult<bool> {
 }
 
 /// `tryPostponeIfMVar e`: postpones (when allowed) if `e`'s head is a metavariable.
+#[lean_obj::lean_export("Lean.Elab.Term.tryPostponeIfMVar", boxed)]
 pub fn try_postpone_if_mvar(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
     if is_mvar_app(m, e)? {
         try_postpone(m)?;
@@ -305,6 +330,7 @@ pub fn try_postpone_if_mvar(m: &mut TermM<'_>, e: Expr) -> TermResult<()> {
 }
 
 /// `tryPostponeIfNoneOrMVar e?`.
+#[lean_obj::lean_export("Lean.Elab.Term.tryPostponeIfNoneOrMVar", boxed)]
 pub fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e_q: LOption<Expr>) -> TermResult<()> {
     match e_q.get() {
         Some(e) => try_postpone_if_mvar(m, e.clone()),
@@ -314,6 +340,7 @@ pub fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e_q: LOption<Expr>) -> Te
 
 /// `mkPartialTermInfo elaborator stx expectedType? lctx?`: the info of a term whose elaboration
 /// failed, in `lctx?` or the current local context.
+#[lean_obj::lean_export("Lean.Elab.Term.mkPartialTermInfo", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_partial_term_info(
     m: &mut TermM<'_>,
     elaborator: Name,
@@ -356,6 +383,7 @@ fn mvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
 }
 
 /// `getSyntheticMVarDecl? mvarId`.
+#[lean_obj::lean_export("Lean.Elab.Term.getSyntheticMVarDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_synthetic_mvar_decl_q(
     m: &mut TermM<'_>,
     mvar_id: &MVarId,
@@ -368,6 +396,7 @@ pub fn get_synthetic_mvar_decl_q(
 
 /// `isTacticOrPostponedHole? e`: the metavariable `e`, when a tactic block or a postponed
 /// elaboration will fill it.
+#[lean_obj::lean_export("Lean.Elab.Term.isTacticOrPostponedHole?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_tactic_or_postponed_hole_q(m: &mut TermM<'_>, e: &Expr) -> TermResult<LOption<MVarId>> {
     let ExprView::Mvar { mvar_id } = e.view() else {
         return Ok(LOption::none());
@@ -389,6 +418,7 @@ pub fn is_tactic_or_postponed_hole_q(m: &mut TermM<'_>, e: &Expr) -> TermResult<
 /// `mkTermInfo elaborator stx e expectedType? lctx? isBinder isDisplayableTerm`: the term's info,
 /// or the hole a later elaboration fills (unless a nested elaboration already emitted it).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.mkTermInfo", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn mk_term_info(
     m: &mut TermM<'_>,
     elaborator: Name,
@@ -429,6 +459,7 @@ pub fn mk_term_info(
 
 /// `ensureType e`: `e` when it is a type, or unifies with a sort, or coerces to one; otherwise
 /// Lean's "type expected" error (abort when `e` already holds a synthetic sorry).
+#[lean_obj::lean_export("Lean.Elab.Term.ensureType", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
     if crate::meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
         return Ok(e);
@@ -480,6 +511,7 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
 }
 
 /// `elabType stx`: `stx` elaborated as a type.
+#[lean_obj::lean_export("Lean.Elab.Term.elabType", boxed)]
 pub fn elab_type(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Expr> {
     let u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
     let sort = crate::data::vocab::expr::mk_sort(u);
@@ -502,6 +534,7 @@ pub(crate) fn with_ref<R>(m: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut Ter
 
 /// `tryPostponeIfHasMVars? expectedType?`: the instantiated expected type, or `none` (after
 /// postponing when allowed) when it is missing or still has metavariables.
+#[lean_obj::lean_export("Lean.Elab.Term.tryPostponeIfHasMVars?", boxed)]
 pub fn try_postpone_if_has_mvars_q(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -521,6 +554,7 @@ pub fn try_postpone_if_has_mvars_q(
 
 /// `withExpectedType expectedType? x`: `x` applied to the expected type, which must be known
 /// (postponing first when it is missing or a metavariable application).
+#[lean_obj::lean_export("Lean.Elab.Term.withExpectedType", boxed)]
 pub fn with_expected_type(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -554,6 +588,7 @@ fn with_core_ctx<R>(
 
 /// `withSavedContext savedCtx x`: `x` in the context `saveContext` saved (its declaration name,
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
+#[lean_obj::lean_export("Lean.Elab.Term.withSavedContext", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
     // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from
     // v4.36 (`lean_types::compat`).
@@ -593,6 +628,7 @@ pub(crate) fn with_saved_context_r<T>(
 }
 
 /// `withPushMacroExpansionStack beforeStx afterStx x`: `x` with that expansion on the macro stack.
+#[lean_obj::lean_export("Lean.Elab.Term.withPushMacroExpansionStack", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_push_macro_expansion_stack(
     m: &mut TermM<'_>,
     before_stx: Syntax,
@@ -614,6 +650,7 @@ pub fn with_push_macro_expansion_stack(
 }
 
 /// `throwErrorIfErrors`: Lean's "Error(s)" when errors were logged (for testing).
+#[lean_obj::lean_export("Lean.Elab.Term.throwErrorIfErrors", boxed)]
 pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
     let errors = m
         .inner()
@@ -631,6 +668,7 @@ pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
 
 /// `levelMVarToParam e except`: unassigned universe metavariables (but those `except` names)
 /// become fresh parameters `u_i`, recorded first in the level names.
+#[lean_obj::lean_export("Lean.Elab.Term.levelMVarToParam", boxed, red_arg(x0, x1, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn level_mvar_to_param(m: &mut TermM<'_>, e: Expr, except: Obj) -> TermResult<Expr> {
     use lean_types::lean::meta::basic::StateApi as _;
     use lean_types::lean::metavar_context::UnivMVarParamResultApi;
@@ -717,6 +755,7 @@ fn lift_level_m<A: lean_obj::Value>(
 }
 
 /// `liftLevelM x`: the `LevelElabM` action `x` run from `TermElabM`.
+#[lean_obj::lean_export("Lean.Elab.Term.liftLevelM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn lift_level_m_entry(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     lift_level_m(m, |c, s| {
         lean_types::init::prelude::Result::from_obj(
@@ -726,11 +765,13 @@ pub fn lift_level_m_entry(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
 }
 
 /// `elabLevel stx`: the universe level `stx` denotes.
+#[lean_obj::lean_export("Lean.Elab.Term.elabLevel", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn elab_level(m: &mut TermM<'_>, stx: Syntax) -> TermResult<lean_types::lean::level::Level> {
     lift_level_m(m, |c, s| crate::elab::level::elab_level(stx, c, s))
 }
 
 /// `registerSyntheticMVar stx mvarId kind`: a pending synthetic metavariable.
+#[lean_obj::lean_export("Lean.Elab.Term.registerSyntheticMVar", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn register_synthetic_mvar(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -751,6 +792,7 @@ pub fn register_synthetic_mvar(
 }
 
 /// `registerSyntheticMVarWithCurrRef mvarId kind`: at the current reference.
+#[lean_obj::lean_export("Lean.Elab.Term.registerSyntheticMVarWithCurrRef", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn register_synthetic_mvar_with_curr_ref(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -762,6 +804,7 @@ pub fn register_synthetic_mvar_with_curr_ref(
 }
 
 /// `registerMVarArgName mvarId argName`.
+#[lean_obj::lean_export("Lean.Elab.Term.registerMVarArgName", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn register_mvar_arg_name(
     m: &mut TermM<'_>,
     mvar_id: MVarId,
@@ -850,6 +893,7 @@ pub(crate) fn commit_when(
 
 /// `mkSyntheticSorryFor expectedType?`: a synthetic `sorry` of the expected type (a fresh type
 /// metavariable when there is none).
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkSyntheticSorryFor", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_synthetic_sorry_for(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -867,6 +911,7 @@ pub fn mk_synthetic_sorry_for(
 
 /// `exceptionToSorry ex expectedType?`: `ex` logged, and a synthetic `sorry` in place of the
 /// failed elaboration.
+#[lean_obj::lean_export("Lean.Elab.Term.exceptionToSorry", boxed)]
 pub fn exception_to_sorry(
     m: &mut TermM<'_>,
     ex: Exception,
@@ -896,6 +941,7 @@ pub(crate) fn with_inc_rec_depth<T>(
 }
 
 /// `withoutAutoBoundImplicit k`: `k` with auto-bound implicits off.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutAutoBoundImplicit", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     with_reader(
         m,
@@ -906,6 +952,7 @@ pub fn without_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj>
 
 /// `withAutoBoundImplicitForbiddenPred p x`: `x` with names satisfying `p` also forbidden as
 /// auto-bound implicits.
+#[lean_obj::lean_export("Lean.Elab.Term.withAutoBoundImplicitForbiddenPred", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_auto_bound_implicit_forbidden_pred(
     m: &mut TermM<'_>,
     p: Obj,
@@ -927,6 +974,7 @@ pub fn with_auto_bound_implicit_forbidden_pred(
 }
 
 /// `LVal.getRef`: the syntax of a field access.
+#[lean_obj::lean_export("Lean.Elab.Term.LVal.getRef", boxed)]
 pub fn lval_get_ref(lval: &lean_types::lean::elab::term::term_elab_m::LVal) -> Syntax {
     use lean_types::lean::elab::term::term_elab_m::LValView;
     match lval.view() {
@@ -936,12 +984,14 @@ pub fn lval_get_ref(lval: &lean_types::lean::elab::term::term_elab_m::LVal) -> S
 }
 
 /// `LVal.isFieldName`.
+#[lean_obj::lean_export("Lean.Elab.Term.LVal.isFieldName", boxed)]
 pub fn lval_is_field_name(lval: &lean_types::lean::elab::term::term_elab_m::LVal) -> bool {
     use lean_types::lean::elab::term::term_elab_m::LValView;
     matches!(lval.view(), LValView::FieldName { .. })
 }
 
 /// `Context.autoBoundImplicit`: whether auto-bound implicits are on.
+#[lean_obj::lean_export("Lean.Elab.Term.Context.autoBoundImplicit", boxed)]
 pub fn context_auto_bound_implicit(ctx: &TermContext) -> bool {
     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
     ctx.auto_bound_implicit_context()
@@ -950,6 +1000,7 @@ pub fn context_auto_bound_implicit(ctx: &TermContext) -> bool {
 }
 
 /// `extraMsgToMsg extraErrorMsg?`: the extra message on its own line, or nothing.
+#[lean_obj::lean_export("Lean.Elab.Term.extraMsgToMsg", boxed)]
 pub fn extra_msg_to_msg(extra_error_msg_q: &LOption<MessageData>) -> MessageData {
     match extra_error_msg_q.get() {
         Some(msg) => MessageData::compose(
@@ -962,6 +1013,7 @@ pub fn extra_msg_to_msg(extra_error_msg_q: &LOption<MessageData>) -> MessageData
 
 /// `observing x`: `x`'s value or error with the state it reached, the state itself rolled back
 /// (info trees included); a postponement rolls back and rethrows.
+#[lean_obj::lean_export("Lean.Elab.Term.observing", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn observing(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     Ok(observing_r(m, |m| run(m, &x))?.into_obj())
 }
@@ -1009,6 +1061,7 @@ pub(crate) fn observing_r<T: Value>(
 }
 
 /// `applyResult result`: the state `observing` captured, then its value or error.
+#[lean_obj::lean_export("Lean.Elab.Term.applyResult", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn apply_result(m: &mut TermM<'_>, result: Obj) -> TermResult<Obj> {
     apply_result_r(m, lean_types::init::prelude::Result::from_obj(result))
 }
@@ -1036,12 +1089,14 @@ pub(crate) fn apply_result_r<T: Value>(
 }
 
 /// `commitIfDidNotPostpone x`: `x`, keeping its state changes unless it postponed.
+#[lean_obj::lean_export("Lean.Elab.Term.commitIfDidNotPostpone", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn commit_if_did_not_postpone(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     let r = observing(m, x)?;
     apply_result(m, r)
 }
 
 /// `throwMVarError m`: abort when errors were already logged, else Lean's error `m`.
+#[lean_obj::lean_export("Lean.Elab.Term.throwMVarError", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     let errors = m
@@ -1059,6 +1114,7 @@ static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
 
 /// `mkTacticMVar type tacticCode kind delayOnMVars`: a synthetic opaque metavariable a tactic
 /// block fills later (or a `sorry` for a proposition under `debug.byAsSorry`).
+#[lean_obj::lean_export("Lean.Elab.Term.mkTacticMVar", boxed)]
 pub fn mk_tactic_mvar(
     m: &mut TermM<'_>,
     r#type: Expr,
@@ -1095,6 +1151,7 @@ pub fn mk_tactic_mvar(
 
 /// `mkInstMVar type extraErrorMsg?`: a synthetic metavariable for an instance, synthesized now or
 /// registered as pending.
+#[lean_obj::lean_export("Lean.Elab.Term.mkInstMVar", boxed)]
 pub fn mk_inst_mvar(
     m: &mut TermM<'_>,
     r#type: Expr,
@@ -1130,6 +1187,7 @@ pub fn mk_inst_mvar(
 
 /// `collectUnassignedMVars type init except`: the unassigned metavariables of `type` (and,
 /// first, those their types depend on) not in `init` and not satisfying `except`, after `init`.
+#[lean_obj::lean_export("Lean.Elab.Term.collectUnassignedMVars", boxed, red_arg(x0, x1, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn collect_unassigned_mvars(
     m: &mut TermM<'_>,
     r#type: Expr,
@@ -1147,6 +1205,7 @@ pub fn collect_unassigned_mvars(
 /// `collectUnassignedMVars.go except mvarIds result visited` (private in Lean): a work list
 /// processed from the front; an unassigned metavariable whose type mentions unvisited ones is
 /// revisited after them.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.collectUnassignedMVars.go", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn collect_unassigned_mvars_go(
     m: &mut TermM<'_>,
     except: Obj,
@@ -1199,6 +1258,7 @@ pub fn collect_unassigned_mvars_go(
 
 /// `ensureNoUnassignedMVars decl`: the unassigned metavariables of `decl` that have error infos
 /// logged as errors, and the command aborted when there were any.
+#[lean_obj::lean_export("Lean.Elab.Term.ensureNoUnassignedMVars", boxed)]
 pub fn ensure_no_unassigned_mvars(
     m: &mut TermM<'_>,
     decl: lean_types::lean::declaration::Declaration,
@@ -1230,6 +1290,7 @@ fn info_or_hole(
 /// `addTermInfo stx e expectedType? lctx? elaborator isBinder force isDisplayableTerm`: `e`'s
 /// term info node (or, in a pattern unless forced, `e` annotated with `stx`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.addTermInfo", boxed)]
 pub fn add_term_info(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1273,6 +1334,7 @@ pub fn add_term_info(
 
 /// `addTermInfo' …`: `addTermInfo`, discarding its result.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.addTermInfo'", boxed)]
 pub fn add_term_info_prime(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1299,6 +1361,7 @@ pub fn add_term_info_prime(
 
 /// `withInfoContext' stx x mkInfo mkInfoOnError` in `TermElabM`: in a pattern, `x`'s value
 /// annotated with `stx`; otherwise `Elab.withInfoContext'`.
+#[lean_obj::lean_export("Lean.Elab.Term.withInfoContext'", boxed)]
 pub fn with_info_context_prime(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1330,6 +1393,7 @@ pub fn with_info_context_prime(
 /// `withTermInfoContext' elaborator stx x expectedType? lctx? isBinder isDisplayableTerm`: `x`
 /// under a term info node for `stx`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.withTermInfoContext'", boxed)]
 pub fn with_term_info_context_prime(
     m: &mut TermM<'_>,
     elaborator: Name,
@@ -1380,6 +1444,10 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// supports `stx` (each recorded in the info tree); errors become `sorry` when allowed, a
 /// postponement restores `s` and postpones `stx`, and an unsupported-syntax signal restores `s`
 /// and tries the next one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux",
+    boxed
+)]
 pub fn elab_using_elab_fns_aux(
     m: &mut TermM<'_>,
     s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
@@ -1462,6 +1530,10 @@ pub fn elab_using_elab_fns_aux(
 
 /// `elabUsingElabFns stx expectedType? catchExPostpone`: `stx` elaborated by the elaborators
 /// registered for its kind.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFns",
+    boxed
+)]
 pub fn elab_using_elab_fns(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1533,6 +1605,10 @@ fn with_term_info_context_r(
 
 /// `useImplicitLambda stx expectedType?`: whether `stx` gets implicit lambdas for an expected
 /// type `{a : α} → β` or `[a : α] → β` (normalized), or must postpone (a local without type).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.useImplicitLambda",
+    boxed
+)]
 pub fn use_implicit_lambda(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1573,6 +1649,7 @@ pub fn use_implicit_lambda(
 
 /// `elabTerm stx expectedType? catchExPostpone implicitLambda`: `stx` elaborated at its own
 /// reference.
+#[lean_obj::lean_export("Lean.Elab.Term.elabTerm", boxed)]
 pub fn elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1588,6 +1665,7 @@ pub fn elab_term(
 /// `elabTermEnsuringType stx expectedType? catchExPostpone implicitLambda errorMsgHeader?`:
 /// `stx` elaborated and coerced to the expected type; a failed coercion becomes `sorry` when
 /// errors may.
+#[lean_obj::lean_export("Lean.Elab.Term.elabTermEnsuringType", boxed)]
 pub fn elab_term_ensuring_type(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1630,6 +1708,7 @@ pub fn elab_term_ensuring_type(
 
 /// `commitIfNoErrors? x`: `x`'s value when it logs no error and throws nothing (its messages kept
 /// after the earlier ones), else `none` with the state restored.
+#[lean_obj::lean_export("Lean.Elab.Term.commitIfNoErrors?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Obj>> {
     use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
     use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi as _;
@@ -1666,6 +1745,7 @@ pub fn commit_if_no_errors_q(m: &mut TermM<'_>, x: Obj) -> TermResult<LOption<Ob
 
 /// `postponeElabTerm stx expectedType?`: a placeholder metavariable for `stx`, elaborated later,
 /// under a term info node.
+#[lean_obj::lean_export("Lean.Elab.Term.postponeElabTerm", boxed)]
 pub fn postpone_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1678,6 +1758,7 @@ pub fn postpone_elab_term(
 }
 
 /// `checkDeprecatedCore constName allowSuggestion`: the deprecation linter, unless switched off.
+#[lean_obj::lean_export("Lean.Elab.Term.checkDeprecatedCore", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn check_deprecated_core(
     m: &mut TermM<'_>,
     const_name: Name,
@@ -1707,6 +1788,7 @@ pub fn check_deprecated_core_v434(m: &mut TermM<'_>, const_name: Name) -> TermRe
 
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
 /// universe metavariables for the rest.
+#[lean_obj::lean_export("Lean.Elab.Term.mkConst", boxed)]
 pub fn mk_const(
     m: &mut TermM<'_>,
     const_name: Name,
@@ -1743,6 +1825,7 @@ pub fn mk_const(
 }
 
 /// `checkDeprecated ref e`: the deprecation linter on `e`'s head constant, at `ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.checkDeprecated", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<()> {
     let f = crate::data::vocab::expr::get_app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view() {
@@ -1753,6 +1836,7 @@ pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<(
 }
 
 /// `throwInvalidExplicitUniversesForLocal e`.
+#[lean_obj::lean_export("Lean.Elab.Term.throwInvalidExplicitUniversesForLocal", erased = [0], boxed, red_arg(x1, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_explicit_universes_for_local(m: &mut TermM<'_>, e: Expr) -> TermResult<Obj> {
     let msg = MessageData::compose(
         MessageData::compose(
@@ -1772,6 +1856,7 @@ pub fn throw_invalid_explicit_universes_for_local(m: &mut TermM<'_>, e: Expr) ->
 /// its projections; the levels go to the constant unless there are projections. Built by
 /// consing, so the order is reversed.
 #[allow(clippy::type_complexity)]
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkConsts", boxed)]
 pub fn mk_consts(
     m: &mut TermM<'_>,
     candidates: List<lean_types::Prod<Name, List<LString>>>,
@@ -1807,6 +1892,7 @@ type Resolution =
 /// `resolveName stx n preresolved explicitLevels expectedType?`: every resolution of `n` (a
 /// local, a section variable a quotation captured, or global constants), with its projections and
 /// the levels for the last one; records `stx`'s identifier completion info.
+#[lean_obj::lean_export("Lean.Elab.Term.resolveName", boxed)]
 pub fn resolve_name(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1869,6 +1955,7 @@ pub fn resolve_name(
 }
 
 /// `addDotCompletionInfo stx e expectedType?`: `e` recorded as a dot-completion target.
+#[lean_obj::lean_export("Lean.Elab.Term.addDotCompletionInfo", boxed)]
 pub fn add_dot_completion_info(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1893,6 +1980,7 @@ pub fn add_dot_completion_info(
 
 /// `resolveId? stx kind withInfo`: the unique resolution of the identifier `stx` without
 /// projections (with its term info when asked), `none` when there is none; ambiguity is an error.
+#[lean_obj::lean_export("Lean.Elab.Term.resolveId?", boxed)]
 pub fn resolve_id_q(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1974,6 +2062,7 @@ pub fn resolve_id_q(
 /// `resolveName' ident explicitLevels expectedType?`: `resolveName` with identifiers for the
 /// main part and each projection, positioned from `ident`.
 #[allow(clippy::type_complexity)]
+#[lean_obj::lean_export("Lean.Elab.Term.resolveName'", boxed)]
 pub fn resolve_name_prime(
     m: &mut TermM<'_>,
     ident: Syntax,
@@ -2037,6 +2126,7 @@ pub fn resolve_name_prime(
 
 /// `universeConstraintsCheckpoint x`: `x`, then an attempt at the postponed universe constraints
 /// (stuck ones are kept).
+#[lean_obj::lean_export("Lean.Elab.Term.universeConstraintsCheckpoint", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn universe_constraints_checkpoint(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     let a = run(m, &x)?;
     crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
@@ -2044,6 +2134,7 @@ pub fn universe_constraints_checkpoint(m: &mut TermM<'_>, x: Obj) -> TermResult<
 }
 
 /// `applyAttributesAt declName attrs applicationTime`.
+#[lean_obj::lean_export("Lean.Elab.Term.applyAttributesAt", boxed, repr(x2 = u8))]
 pub fn apply_attributes_at(
     m: &mut TermM<'_>,
     decl_name: Name,
@@ -2061,6 +2152,7 @@ pub fn apply_attributes_at(
 }
 
 /// `applyAttributes declName attrs`: the attributes at every application time.
+#[lean_obj::lean_export("Lean.Elab.Term.applyAttributes", boxed)]
 pub fn apply_attributes(
     m: &mut TermM<'_>,
     decl_name: Name,
@@ -2071,6 +2163,7 @@ pub fn apply_attributes(
 }
 
 /// `mkTypeMismatchError header? e eType expectedType`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkTypeMismatchError", boxed, red_arg(x0 borrowed, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn mk_type_mismatch_error(
     m: &mut lean_types::monad::MetaM<'_>,
     header_q: &LOption<MessageData>,
@@ -2105,6 +2198,7 @@ pub fn mk_type_mismatch_error(
 
 /// `throwTypeMismatchError header? expectedType eType e f? extraMsg?` (`extraMsg?` unused, as in
 /// Lean).
+#[lean_obj::lean_export("Lean.Elab.Term.throwTypeMismatchError", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn throw_type_mismatch_error(
     m: &mut lean_types::monad::MetaM<'_>,
     header_q: &LOption<MessageData>,
@@ -2157,6 +2251,7 @@ static ELAB_SYNTH_PLACEHOLDER: LeanLazy<Name> =
 
 /// `MVarErrorInfo.logError info extraMsg?`: the error for an unassigned metavariable (an implicit
 /// argument, a placeholder or a custom message), with the argument name when known.
+#[lean_obj::lean_export("Lean.Elab.Term.MVarErrorInfo.logError", boxed)]
 pub fn mvar_error_info_log_error(
     m: &mut TermM<'_>,
     info: lean_types::lean::elab::term::term_elab_m::MVarErrorInfo,
@@ -2246,6 +2341,7 @@ pub fn mvar_error_info_log_error(
 /// `logUnassignedUsingErrorInfos pendingMVarIds extraMsg?`: the errors of the error infos whose
 /// metavariables depend on a pending one (only when no error was logged before); whether there
 /// were any.
+#[lean_obj::lean_export("Lean.Elab.Term.logUnassignedUsingErrorInfos", boxed)]
 pub fn log_unassigned_using_error_infos(
     m: &mut TermM<'_>,
     pending_mvar_ids: &LArray<MVarId>,
@@ -2297,6 +2393,7 @@ pub fn log_unassigned_using_error_infos(
 
 /// `LevelMVarErrorInfo.logError info`: the error for unassigned universe metavariables, with
 /// them exposed in the expression.
+#[lean_obj::lean_export("Lean.Elab.Term.LevelMVarErrorInfo.logError", boxed)]
 pub fn level_mvar_error_info_log_error(
     m: &mut TermM<'_>,
     info: lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
@@ -2320,11 +2417,13 @@ pub fn level_mvar_error_info_log_error(
 }
 
 /// `withoutErrToSorryImp x`: `x` without turning errors into `sorry`.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutErrToSorryImp", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_err_to_sorry_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     with_reader(m, |c| c.with_err_to_sorry(false), &x)
 }
 
 /// `withoutHeedElabAsElimImp x`: `x` ignoring `elab_as_elim`.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutHeedElabAsElimImp", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_heed_elab_as_elim_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     with_reader(m, |c| c.with_heed_elab_as_elim(false), &x)
 }
@@ -2333,6 +2432,7 @@ static PP_MACRO_STACK: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::options::name_of(&["pp", "macroStack"]));
 
 /// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors.
+#[lean_obj::lean_export("Lean.Elab.Term.withoutMacroStackAtErr", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags
     // from v4.36: core_m_ops::context_set_options through `lean_types::compat`.
@@ -2348,6 +2448,7 @@ pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> 
 
 /// `tryPostponeIfHasMVars expectedType? msg`: the instantiated expected type; when it still has
 /// metavariables, postpone, or (when postponing is not allowed) the error `msg`.
+#[lean_obj::lean_export("Lean.Elab.Term.tryPostponeIfHasMVars", boxed)]
 pub fn try_postpone_if_has_mvars(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -2379,6 +2480,7 @@ pub fn try_postpone_if_has_mvars(
 }
 
 /// `isLocalIdent? stx`: the local variable an identifier names (with no field accesses).
+#[lean_obj::lean_export("Lean.Elab.Term.isLocalIdent?", boxed)]
 pub fn is_local_ident_q(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LOption<Expr>> {
     let lean_types::init::prelude::SyntaxView::Ident { val, .. } = stx.view() else {
         return Ok(LOption::none());
@@ -2420,11 +2522,16 @@ fn stx_arg(stx: &Syntax, i: u64) -> Syntax {
 }
 
 /// `isExplicit stx`: `@f`.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isExplicit", boxed)]
 pub fn is_explicit(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_EXPLICIT.get())
 }
 
 /// `isExplicitApp stx`: `@f a ...`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isExplicitApp",
+    boxed
+)]
 pub fn is_explicit_app(stx: Syntax) -> bool {
     lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
@@ -2433,6 +2540,10 @@ pub fn is_explicit_app(stx: Syntax) -> bool {
 }
 
 /// `isLambdaWithImplicit stx`: `fun` with a `{}` or `[]` binder (and no type ascription).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isLambdaWithImplicit",
+    boxed
+)]
 pub fn is_lambda_with_implicit(stx: Syntax) -> bool {
     if !stx_is_of_kind(&stx, K_FUN.get()) {
         return false;
@@ -2455,21 +2566,34 @@ pub fn is_lambda_with_implicit(stx: Syntax) -> bool {
 }
 
 /// `isHole stx`: `_` or `?x`.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isHole", boxed)]
 pub fn is_hole(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_HOLE.get()) || stx_is_of_kind(&stx, K_SYNTHETIC_HOLE.get())
 }
 
 /// `isTacticBlock stx`: `by tacs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isTacticBlock",
+    boxed
+)]
 pub fn is_tactic_block(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_BY_TACTIC.get()) && stx_is_of_kind(&stx_arg(&stx, 1), K_TACTIC_SEQ.get())
 }
 
 /// `isNoImplicitLambda stx`: `no_implicit_lambda% e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isNoImplicitLambda",
+    boxed
+)]
 pub fn is_no_implicit_lambda(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_NO_IMPLICIT_LAMBDA.get())
 }
 
 /// `isTypeAscription stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.isTypeAscription",
+    boxed
+)]
 pub fn is_type_ascription(stx: Syntax) -> bool {
     stx_is_of_kind(&stx, K_TYPE_ASCRIPTION.get())
 }
@@ -2477,6 +2601,7 @@ pub fn is_type_ascription(stx: Syntax) -> bool {
 /// `blockImplicitLambda stx`: implicit lambdas are not introduced for `@f`, `@f a ...`, `fun`
 /// with implicit binders, holes, tactic blocks, `no_implicit_lambda%` and type ascriptions
 /// (parentheses dropped first).
+#[lean_obj::lean_export("Lean.Elab.Term.blockImplicitLambda", boxed)]
 pub fn block_implicit_lambda(stx: Syntax) -> bool {
     let stx = crate::grammar::command_hand::drop_parens(stx);
     is_explicit(stx.clone())
@@ -2490,6 +2615,7 @@ pub fn block_implicit_lambda(stx: Syntax) -> bool {
 
 /// `ensureHasType expectedType? e errorMsgHeader? f?`: `e`, coerced to the expected type when its
 /// type is not definitionally equal to it.
+#[lean_obj::lean_export("Lean.Elab.Term.ensureHasType", boxed)]
 pub fn ensure_has_type(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -2543,6 +2669,10 @@ pub(crate) fn with_fresh_macro_scope_r<R>(
 
 /// `elabImplicitLambdaAux stx catchExPostpone expectedType impFVars`: the body elaborated against
 /// the expected type, abstracted over the implicit variables (errors mention them).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambdaAux",
+    boxed
+)]
 pub fn elab_implicit_lambda_aux(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2598,6 +2728,10 @@ pub fn elab_implicit_lambda_aux(
 
 /// `elabImplicitLambda stx catchExPostpone type`: implicit lambdas introduced for the type's
 /// leading implicit binders, then the body (`elabImplicitLambdaAux`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambda",
+    boxed
+)]
 pub fn elab_implicit_lambda(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2608,6 +2742,10 @@ pub fn elab_implicit_lambda(
 }
 
 /// `elabImplicitLambda.loop stx catchExPostpone type fvars`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabImplicitLambda.loop",
+    boxed
+)]
 pub fn elab_implicit_lambda_loop(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2673,6 +2811,7 @@ pub fn elab_implicit_lambda_loop(
 }
 
 /// `Term.saveState`: the `MetaM` saved state and the term state.
+#[lean_obj::lean_export("Lean.Elab.Term.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn save_state(
     m: &mut TermM<'_>,
 ) -> TermResult<lean_types::lean::elab::term::term_elab_m::TermSavedState> {
@@ -2684,6 +2823,7 @@ pub fn save_state(
 
 /// `Term.SavedState.restore s restoreInfo`: the saved state back, except for the trace messages
 /// and (unless `restoreInfo`) the info trees, which are never backtracked.
+#[lean_obj::lean_export("Lean.Elab.Term.SavedState.restore", boxed)]
 pub fn saved_state_restore(
     m: &mut TermM<'_>,
     s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
@@ -2716,6 +2856,7 @@ static LEAN_SYNTH_INSTANCE_FAILED: LeanLazy<Name> =
 /// `synthesizeInstMVarCore instMVar maxResultSize? extraErrorMsg?`: the instance metavariable
 /// solved by type class resolution: `true` when solved (or consistent with its assignment),
 /// `false` to try again later, an error when resolution or assignment irrevocably fails.
+#[lean_obj::lean_export("Lean.Elab.Term.synthesizeInstMVarCore", boxed)]
 pub fn synthesize_inst_mvar_core(
     m: &mut TermM<'_>,
     inst_mvar: MVarId,
@@ -2901,6 +3042,7 @@ pub fn synthesize_inst_mvar_core(
 
 /// `exprToSyntax e`: a fresh `?m` hole (under a fresh macro scope) elaborated against `e`'s type
 /// and assigned `e`.
+#[lean_obj::lean_export("Lean.Elab.Term.exprToSyntax", boxed)]
 pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
     use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi, SyntaxApi};
     with_fresh_macro_scope_r(m, move |m| {
@@ -2940,6 +3082,7 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
 // Coercions with custom errors, auto-bound implicits, postponement and small helpers.
 
 /// `mkCoeWithErrorMsgs expectedType e mkImmedErrorMsg mkErrorMsg`: `mkCoe` with custom errors.
+#[lean_obj::lean_export("Lean.Elab.Term.mkCoeWithErrorMsgs", boxed)]
 pub fn mk_coe_with_error_msgs(
     m: &mut TermM<'_>,
     expected_type: Expr,
@@ -2960,6 +3103,7 @@ pub fn mk_coe_with_error_msgs(
 
 /// `ensureHasTypeWithErrorMsgs expectedType? e mkImmedErrorMsg mkErrorMsg`: `ensureHasType` with
 /// custom errors.
+#[lean_obj::lean_export("Lean.Elab.Term.ensureHasTypeWithErrorMsgs", boxed)]
 pub fn ensure_has_type_with_error_msgs(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -2980,6 +3124,10 @@ pub fn ensure_has_type_with_error_msgs(
 
 /// `decorateErrorMessageWithLambdaImplicitVars ex impFVars`: an error message extended with the
 /// variables the implicit lambda feature introduced.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.decorateErrorMessageWithLambdaImplicitVars",
+    boxed
+)]
 pub fn decorate_error_message_with_lambda_implicit_vars(
     m: &mut TermM<'_>,
     ex: Exception,
@@ -3023,6 +3171,7 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
 }
 
 /// `getFVarLocalDecl! fvar`: the free variable's local declaration.
+#[lean_obj::lean_export("Lean.Elab.Term.getFVarLocalDecl!", boxed)]
 pub fn get_fvar_local_decl_bang(
     m: &mut TermM<'_>,
     fvar: &Expr,
@@ -3051,6 +3200,7 @@ pub fn get_fvar_local_decl_bang(
 }
 
 /// `mkAuxName suffix`: an auxiliary declaration name of kind `suffix`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkAuxName", boxed)]
 pub fn mk_aux_name(m: &mut TermM<'_>, suffix: Name) -> TermResult<Name> {
     // mkAuxDeclName (kind := suffix): a unique name from Core's declaration name generator.
     use lean_types::ProdApi as _;
@@ -3075,6 +3225,10 @@ static ELAB_LETREC: LeanLazy<Name> =
 
 /// `postponeElabTermCore stx expectedType?`: a synthetic opaque metavariable standing for the
 /// postponed elaboration of `stx` (resumed later in the saved context).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.postponeElabTermCore",
+    boxed
+)]
 pub fn postpone_elab_term_core(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3118,6 +3272,7 @@ pub fn postpone_elab_term_core(
 }
 
 /// `traceAtCmdPos cls msg`: a trace message at the command's position.
+#[lean_obj::lean_export("Lean.Elab.Term.traceAtCmdPos", boxed)]
 pub fn trace_at_cmd_pos(m: &mut TermM<'_>, cls: Name, msg: Obj) -> TermResult<()> {
     let missing = Syntax::missing();
     with_ref(m, &missing, move |m| {
@@ -3129,6 +3284,7 @@ pub fn trace_at_cmd_pos(m: &mut TermM<'_>, cls: Name, msg: Obj) -> TermResult<()
 
 /// `isLetRecAuxMVar mvarId`: whether `mvarId` (up to delayed assignments) stands for a `let rec`
 /// being lifted.
+#[lean_obj::lean_export("Lean.Elab.Term.isLetRecAuxMVar", boxed)]
 pub fn is_let_rec_aux_mvar(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<bool> {
     use lean_types::lean::elab::term::term_elab_m::{LetRecToLiftApi, TermStateApi as _};
     let lifts = m.with_state(|s| s.let_recs_to_lift().clone());
@@ -3172,6 +3328,7 @@ pub fn is_let_rec_aux_mvar(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<boo
 /// `addAutoBoundImplicits xs inlayHintPos?`: the auto-bound implicits (each preceded by the
 /// unassigned metavariables of its type) followed by `xs`; an error when one depends on an
 /// explicitly provided argument.
+#[lean_obj::lean_export("Lean.Elab.Term.addAutoBoundImplicits", boxed)]
 pub fn add_auto_bound_implicits(
     m: &mut TermM<'_>,
     xs: &LArray<Expr>,
@@ -3196,6 +3353,10 @@ pub fn add_auto_bound_implicits(
 }
 
 /// `addAutoBoundImplicits.go xs inlayHintPos? todo autos`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.addAutoBoundImplicits.go",
+    boxed
+)]
 pub fn add_auto_bound_implicits_go(
     m: &mut TermM<'_>,
     xs: &LArray<Expr>,
@@ -3327,6 +3488,7 @@ fn level_mvars_of(
 /// `logUnassignedLevelMVarsUsingErrorInfos pendingLevelMVarIds`: the registered universe errors
 /// mentioning a pending level metavariable logged (unless other errors were already logged);
 /// whether any applied.
+#[lean_obj::lean_export("Lean.Elab.Term.logUnassignedLevelMVarsUsingErrorInfos", boxed)]
 pub fn log_unassigned_level_mvars_using_error_infos(
     m: &mut TermM<'_>,
     pending: &LArray<lean_types::lean::level::LevelMVarId>,
@@ -3362,6 +3524,7 @@ pub fn log_unassigned_level_mvars_using_error_infos(
 
 /// `withoutModifyingElabMetaStateWithInfo x`: `x` with its info trees saved in context, the term
 /// and `MetaM` states put back afterwards (also on error).
+#[lean_obj::lean_export("Lean.Elab.Term.withoutModifyingElabMetaStateWithInfo", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_modifying_elab_meta_state_with_info(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     let s = m.with_state(|s| s.clone());
     let s_meta = m.inner().with_state(|s| s.clone());
@@ -3377,6 +3540,7 @@ pub fn without_modifying_elab_meta_state_with_info(m: &mut TermM<'_>, x: Obj) ->
 
 /// `withoutModifyingStateWithInfoAndMessagesImpl x`: `x` with its state changes discarded except
 /// for the info trees and messages.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.withoutModifyingStateWithInfoAndMessagesImpl", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_modifying_state_with_info_and_messages_impl(
     m: &mut TermM<'_>,
     x: Obj,
@@ -3407,6 +3571,7 @@ pub fn without_modifying_state_with_info_and_messages_impl(
 }
 
 /// `adaptExpander exp`: the term elaborator expanding `stx` with `exp` first.
+#[lean_obj::lean_export("Lean.Elab.Term.adaptExpander", boxed)]
 pub fn adapt_expander(
     m: &mut TermM<'_>,
     exp: Obj,
@@ -3442,6 +3607,7 @@ static AUTO_IMPLICIT: LeanLazy<Name> =
 
 /// `withAutoBoundImplicit k`: `k` with auto-bound implicits enabled (when the option allows):
 /// an unbound identifier makes `k` start over with a new implicit local for it.
+#[lean_obj::lean_export("Lean.Elab.Term.withAutoBoundImplicit", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     use lean_types::lean::elab::auto_bound::{
         AutoBoundImplicitContext, AutoBoundImplicitContextApi,
@@ -3467,6 +3633,7 @@ pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
 }
 
 /// `withAutoBoundImplicit.loop k s ctx`.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.withAutoBoundImplicit.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_auto_bound_implicit_loop(
     m: &mut TermM<'_>,
     k: Obj,
@@ -3640,6 +3807,7 @@ fn contains_pending_mvar_visit(
 
 /// `containsPendingMVar e`: whether `e` contains a pending metavariable (also through local
 /// `let` values).
+#[lean_obj::lean_export("Lean.Elab.Term.containsPendingMVar", boxed)]
 pub fn contains_pending_mvar(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -3649,6 +3817,10 @@ pub fn contains_pending_mvar(
 }
 
 /// `hasInfoHoleFor.go mvarId t`: whether the tree has a hole for `mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.hasInfoHoleFor.go",
+    boxed
+)]
 pub fn has_info_hole_for_go(
     mvar_id: &MVarId,
     t: &lean_types::lean::elab::info_tree::types::InfoTree,
@@ -3672,6 +3844,7 @@ pub fn has_info_hole_for_go(
 }
 
 /// `hasInfoHoleFor mvarId`: whether the current info trees have a hole for `mvarId`.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.hasInfoHoleFor", boxed, red_arg(x0 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<bool> {
     use crate::elab::info_tree::main::InfoTreeM;
     use lean_types::lean::elab::info_tree::types::InfoStateApi;
@@ -3683,6 +3856,7 @@ pub fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<bool
 
 /// `withDeclName name x`: `x` elaborating the declaration `name` (also its info context parent
 /// and auxiliary-name prefix).
+#[lean_obj::lean_export("Lean.Elab.Term.withDeclName", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let ctx = m
@@ -3723,6 +3897,7 @@ static BODY_INFO_TYPE_NAME: LeanLazy<Name> =
 
 /// `mkBodyInfo stx value?`: the custom info node carrying a definition body. (`BodyInfo` has one
 /// field, so it is represented by `value?`; `Dynamic.mk` pairs it with its type name.)
+#[lean_obj::lean_export("Lean.Elab.Term.mkBodyInfo")]
 pub fn mk_body_info(
     stx: Syntax,
     value_q: LOption<Expr>,
@@ -3734,6 +3909,7 @@ pub fn mk_body_info(
 }
 
 /// `getBodyInfo? info`: the body carried by a `mkBodyInfo` node.
+#[lean_obj::lean_export("Lean.Elab.Term.getBodyInfo?", boxed)]
 pub fn get_body_info_q(
     info: &lean_types::lean::elab::info_tree::types::Info,
 ) -> LOption<LOption<Expr>> {
@@ -3756,6 +3932,7 @@ pub fn get_body_info_q(
 
 /// `addAutoBoundImplicits' xs type k inlayHintPos?`: `k` on `xs` extended with the auto-bound
 /// implicits (re-telescoped when some of them are not free variables).
+#[lean_obj::lean_export("Lean.Elab.Term.addAutoBoundImplicits'", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn add_auto_bound_implicits_prime(
     m: &mut TermM<'_>,
     xs: &LArray<Expr>,
@@ -3942,6 +4119,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
 /// visit (and every `f` call) runs under the default `Term.Context`, not the caller's. The compiled
 /// code does the same, and its `_redArg` entry (the one callers use) is not even passed the
 /// caller's context.
+#[lean_obj::lean_export("Lean.Elab.Term.forEachExprWithExposedLevelMVars", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn for_each_expr_with_exposed_level_mvars(
     m: &mut TermM<'_>,
     e: Expr,
@@ -4037,6 +4215,7 @@ pub fn quoted_ident(
 
 /// `exposeLevelMVars e`: `e` with its level metavariables shown when printed (`pp.universes` on
 /// constants and sorts, binder types shown), sorries left alone.
+#[lean_obj::lean_export("Lean.Elab.Term.exposeLevelMVars", boxed)]
 pub fn expose_level_mvars(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -4086,6 +4265,7 @@ pub fn expose_level_mvars(
 
 /// `getInfoTreeWithContext?`: the single info tree (holes substituted) wrapped in the current
 /// command context.
+#[lean_obj::lean_export("Lean.Elab.Term.getInfoTreeWithContext?", boxed, red_arg(x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn get_info_tree_with_context_q(
     m: &mut TermM<'_>,
 ) -> TermResult<LOption<lean_types::lean::elab::info_tree::types::InfoTree>> {
@@ -4151,6 +4331,7 @@ pub fn get_info_tree_with_context_q(
 /// `mkCoe expectedType e f? errorMsgHeader? mkErrorMsg? mkImmedErrorMsg?`: `e` coerced to
 /// `expectedType` (postponed as a synthetic metavariable while undetermined; a type mismatch
 /// error when impossible).
+#[lean_obj::lean_export("Lean.Elab.Term.mkCoe", boxed)]
 pub fn mk_coe(
     m: &mut TermM<'_>,
     expected_type: Expr,
@@ -4334,6 +4515,10 @@ pub fn mk_coe(
 /// `applyAttributesCore declName attrs applicationTime?` (private in Lean): each attribute applied
 /// to `declName` (only those of the given application time, when one is given), with its info
 /// node, trace node and logged errors.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore",
+    boxed
+)]
 pub fn apply_attributes_core(
     m: &mut TermM<'_>,
     decl_name: Name,
@@ -4561,6 +4746,11 @@ mod inlay_hint_paps {
 
 /// The deferred resolution of `addAutoBoundImplicitsInlayHint`'s hint (its `_lam_0`): the tooltip
 /// listing each auto-bound implicit with its type.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.addAutoBoundImplicitsInlayHint._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn add_auto_bound_implicits_inlay_hint_deferred(
     m: &mut lean_types::monad::MetaM<'_>,
     autos: Obj,
@@ -4601,6 +4791,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
 /// `addAutoBoundImplicitsInlayHint autos inlayHintPos`: an inlay hint ` {x y …}` at `inlayHintPos`
 /// naming the auto-bound implicit free variables (their types shown in the tooltip, resolved
 /// lazily).
+#[lean_obj::lean_export("Lean.Elab.Term.addAutoBoundImplicitsInlayHint", boxed)]
 pub fn add_auto_bound_implicits_inlay_hint(
     m: &mut TermM<'_>,
     autos: &LArray<Expr>,
@@ -4663,6 +4854,11 @@ mod wrap_async_paps {
 
 /// The action `wrapAsyncAsSnapshot` hands to `Core.wrapAsyncAsSnapshot` (its `_lam_0`): `act a`
 /// run under the captured term and meta contexts, from the captured states.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.wrapAsyncAsSnapshot._redArg._lam_0",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn wrap_async_as_snapshot_act(
     core: &mut lean_types::monad::CoreM<'_>,
     meta_st: Obj,
@@ -4689,6 +4885,7 @@ pub fn wrap_async_as_snapshot_act(
 /// `wrapAsyncAsSnapshot act cancelTk? desc`: `Core.wrapAsyncAsSnapshot` of `act` run under the
 /// current term and meta contexts and (copies of) their states. The action is a closure over an
 /// exported Rust function, so the objects it captures are marked when it reaches another thread.
+#[lean_obj::lean_export("Lean.Elab.Term.wrapAsyncAsSnapshot", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn wrap_async_as_snapshot(
     m: &mut TermM<'_>,
     act: Obj,
@@ -4723,6 +4920,7 @@ mod backtrack_paps {
 
 /// `instMonadBacktrackSavedStateTermElabM`: `MonadBacktrack SavedState TermElabM` (`saveState`
 /// and `SavedState.restore`, built over exported Rust functions).
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM")]
 pub fn inst_monad_backtrack_saved_state_term_elab_m()
 -> lean_types::lean::util::monad_backtrack::MonadBacktrack<Obj> {
     use lean_types::lean::util::monad_backtrack::MonadBacktrackApi as _;
@@ -4733,6 +4931,11 @@ pub fn inst_monad_backtrack_saved_state_term_elab_m()
 }
 
 /// `instMonadBacktrackSavedStateTermElabM`'s `restoreState b := b.restore`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResult<Obj> {
     saved_state_restore(m, Value::from_obj(b), false)?;
     Ok(Obj::boxed(0))
@@ -4741,6 +4944,10 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux",
+    boxed
+)]
 pub fn elab_term_aux(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
@@ -5025,17 +5232,20 @@ mod parent_decl_paps {
 
 /// `instMonadParentDeclTermElabM`: `MonadParentDecl TermElabM` (a one-field structure:
 /// `getParentDeclName? := getDeclName?`).
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadParentDeclTermElabM")]
 pub fn inst_monad_parent_decl_term_elab_m() -> Obj {
     parent_decl_paps::get_decl_name_q().into_obj()
 }
 
 /// `instMonadAutoImplicitsTermElabM`: `MonadAutoImplicits TermElabM` (a one-field structure).
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadAutoImplicitsTermElabM")]
 pub fn inst_monad_auto_implicits_term_elab_m() -> Obj {
     parent_decl_paps::get_auto_implicits().into_obj()
 }
 
 /// `instMonadAutoImplicitsTermElabM`'s `getAutoImplicits`: the auto-bound implicits collected so
 /// far (none outside an auto-bound context).
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadAutoImplicitsTermElabM._lam_0", via = "Lean.Elab.Term.TermElabM", owned_slots = [0], boxed)]
 pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
@@ -5052,6 +5262,9 @@ pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
 
 /// `MVarErrorInfo.logError.appendExtra extraMsg? msg` (private in Lean): `msg` with the extra
 /// message composed (preserving its kind), when there is one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.MVarErrorInfo.logError.appendExtra"
+)]
 pub fn mvar_error_info_log_error_append_extra(
     extra_msg_q: LOption<MessageData>,
     msg: MessageData,
@@ -5065,6 +5278,7 @@ pub fn mvar_error_info_log_error_append_extra(
 /// `MVarErrorInfo.logError.addArgName mvarErrorInfo msg extra` (private in Lean): `msg` with
 /// `extra` and the metavariable's argument name appended, unless it has none or the name has
 /// macro scopes.
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.MVarErrorInfo.logError.addArgName", boxed, red_arg(x0 borrowed, x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn mvar_error_info_log_error_add_arg_name(
     m: &mut TermM<'_>,
     info: &lean_types::lean::elab::term::term_elab_m::MVarErrorInfo,
@@ -5111,6 +5325,7 @@ pub fn mvar_error_info_log_error_add_arg_name(
 /// `TermElabM.run x ctx s`: `x` from `MetaM` under the elaborator's `isDefEq` configuration
 /// (`withConfig setElabConfig`), over `ctx` and a fresh state reference holding `s`; the result
 /// and the final state.
+#[lean_obj::lean_export("Lean.Elab.Term.TermElabM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn term_elab_m_run(
     m: &mut lean_types::monad::MetaM<'_>,
     x: Obj,
@@ -5149,6 +5364,7 @@ pub fn term_elab_m_run_with<A>(
 }
 
 /// `TermElabM.run' x ctx s`: `TermElabM.run`'s result alone.
+#[lean_obj::lean_export("Lean.Elab.Term.TermElabM.run'", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn term_elab_m_run_prime(
     m: &mut lean_types::monad::MetaM<'_>,
     x: Obj,
@@ -5160,6 +5376,7 @@ pub fn term_elab_m_run_prime(
 }
 
 /// `ppGoal mvarId`: `Meta.ppGoal`.
+#[lean_obj::lean_export("Lean.Elab.Term.ppGoal", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn pp_goal(
     m: &mut TermM<'_>,
     mvar_id: &MVarId,
@@ -5186,6 +5403,7 @@ crate::env::environment::keyed_tags! {
 
 /// `hasDerivingHandler className`: whether `className` was registered as derivable (an `IO` caller
 /// has no environment: every registration counts).
+#[lean_obj::lean_export("Lean.Elab.Term.hasDerivingHandler", io, boxed)]
 pub fn has_deriving_handler(
     class_name: &Name,
 ) -> core::result::Result<bool, lean_types::init::system::io_error::Error> {
@@ -5206,6 +5424,7 @@ pub fn derivable(
 
 /// `registerDerivableClass className`: `className` registered as derivable, only while initializing or
 /// importing modules (`Lean.initializing`, not `IO.initializing`: imported initializers count).
+#[lean_obj::lean_export("Lean.Elab.Term.registerDerivableClass", io, boxed)]
 pub fn register_derivable_class(
     class_name: Name,
 ) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
@@ -5232,6 +5451,7 @@ pub fn register_derivable_class(
     decl = "Lean.Elab.Term.elabFixedTermElab",
     lean_src = "Lean/Elab/Term/TermElabM.lean:855"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabFixedTermElab", boxed)]
 pub fn elab_fixed_term_elab(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -5281,6 +5501,11 @@ mod elab_to_syntax_paps {
 
 /// The fixed term elaborator `elabToSyntax` registers (its `_lam_0`): the hint traced under
 /// `Elab.step`, then `fixedTermElab ty?`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.elabToSyntax._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn elab_to_syntax_fixed_term_elab(
     m: &mut TermM<'_>,
     hint_q: &Obj,
@@ -5310,6 +5535,7 @@ pub fn elab_to_syntax_fixed_term_elab(
 
 /// `elabToSyntax fixedTermElab k hint? ref`: `k` applied to `elabToSyntax% i`, the syntax standing
 /// for `fixedTermElab` (registered as the context's `i`-th fixed term elaborator).
+#[lean_obj::lean_export("Lean.Elab.Term.elabToSyntax", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_to_syntax(
     m: &mut TermM<'_>,
     fixed_term_elab: Obj,
@@ -5345,6 +5571,7 @@ pub fn elab_to_syntax(
 }
 
 /// `instToStringLVal.levelsToString levels`: `.{u,v}` (nothing for no levels).
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringLVal.levelsToString")]
 pub fn inst_to_string_lval_levels_to_string(
     levels: lean_types::List<lean_types::lean::level::Level>,
 ) -> LString {
@@ -5368,6 +5595,7 @@ pub fn inst_to_string_lval_levels_to_string(
 }
 
 /// The function of `instToStringLVal`: the field index or name with its explicit universe levels.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringLVal._lam_0")]
 pub fn inst_to_string_lval_fn(x: Obj) -> Obj {
     use lean_types::lean::elab::term::term_elab_m::{LVal, LValView};
     match LVal::from_obj(x).view() {
@@ -5388,6 +5616,7 @@ pub fn inst_to_string_lval_fn(x: Obj) -> Obj {
 }
 
 /// The function of `instToStringMVarErrorKind`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringMVarErrorKind._lam_0", boxed)]
 pub fn inst_to_string_mvar_error_kind_fn(x: &Obj) -> Obj {
     use lean_types::lean::elab::term::term_elab_m::{MVarErrorKind, MVarErrorKindView};
     let s = match MVarErrorKind::cast_ref(x).view() {
@@ -5400,6 +5629,7 @@ pub fn inst_to_string_mvar_error_kind_fn(x: &Obj) -> Obj {
 }
 
 /// The function of `instToStringSyntheticMVarKind`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringSyntheticMVarKind._lam_0", boxed)]
 pub fn inst_to_string_synthetic_mvar_kind_fn(x: &Obj) -> Obj {
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindView};
     let s = match SyntheticMVarKind::cast_ref(x).view() {
@@ -5421,16 +5651,19 @@ mod to_string_paps {
 }
 
 /// `instToStringLVal : ToString LVal` (a one-method class: the instance is its function).
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringLVal")]
 pub fn inst_to_string_lval() -> Obj {
     to_string_paps::lval().into_obj()
 }
 
 /// `instToStringMVarErrorKind : ToString MVarErrorKind`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringMVarErrorKind")]
 pub fn inst_to_string_mvar_error_kind() -> Obj {
     to_string_paps::mvar_error_kind().into_obj()
 }
 
 /// `instToStringSyntheticMVarKind : ToString SyntheticMVarKind`.
+#[lean_obj::lean_export("Lean.Elab.Term.instToStringSyntheticMVarKind")]
 pub fn inst_to_string_synthetic_mvar_kind() -> Obj {
     to_string_paps::synthetic_mvar_kind().into_obj()
 }
@@ -5438,6 +5671,7 @@ pub fn inst_to_string_synthetic_mvar_kind() -> Obj {
 /// `TermElabM.toIO x ctxCore sCore ctxMeta sMeta ctx s`: `x` run as `IO` from the given contexts
 /// and states, returning its value with the final core, meta and term states.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.TermElabM.toIO", erased = [0], io, boxed, red_arg(x1, x2, x3, x4 borrowed, x5, x6, x7, void), red_arg_boxed)]
 pub fn term_elab_m_to_io(
     x: Obj,
     ctx_core: lean_types::lean::core_m::Context,
@@ -5495,6 +5729,7 @@ pub fn term_elab_m_to_io(
 
 /// `TacticFinishedSnapshot.transform s trans`: `s` with each further snapshot task's tree mapped
 /// through `trans` (synchronous `Task.map`s whose Rust closures run on the tasks' threads).
+#[lean_obj::lean_export("Lean.Elab.Tactic.TacticFinishedSnapshot.transform")]
 pub fn tactic_finished_snapshot_transform(
     s: lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
     trans: lean_types::lean::language::basic::SnapshotTreeTransform,
@@ -5529,12 +5764,14 @@ pub fn tactic_finished_snapshot_transform(
 }
 
 /// `applyTransform`'s map of the finished task (its `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_0")]
 pub fn tactic_parsed_snapshot_apply_transform_finished(transform: Obj, x: Obj) -> Obj {
     tactic_finished_snapshot_transform(Value::from_obj(x), Value::from_obj(transform)).into_obj()
 }
 
 /// `applyTransform`'s map of the inner task (its `_lam_1`): the inner snapshot under the composed
 /// transformation, without subsequent steps.
+#[lean_obj::lean_export("Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_1")]
 pub fn tactic_parsed_snapshot_apply_transform_inner(transform: Obj, x: Obj) -> Obj {
     use lean_types::lean::elab::term::term_elab_m::{
         TacticParsedSnapshot, TacticParsedSnapshotApi as _,
@@ -5557,6 +5794,7 @@ mod apply_transform_paps {
 /// `TacticParsedSnapshot.applyTransform s`: the transformation pushed one level in (the snapshot
 /// and syntax transformed, the tasks mapped through it; the maps' closures are `import!` paps of
 /// exported Rust functions, as they run on the tasks' threads).
+#[lean_obj::lean_export("Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform")]
 pub fn tactic_parsed_snapshot_apply_transform(
     s: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
 ) -> Obj {
@@ -5604,6 +5842,7 @@ pub fn tactic_parsed_snapshot_apply_transform(
 
 /// `mkTermElabAttributeUnsafe ref`: the `term_elab` attribute (builtin `builtin_term_elab`) of
 /// `TermElab`s, keyed by `Lean.Parser.Term` parser names.
+#[lean_obj::lean_export("Lean.Elab.Term.mkTermElabAttributeUnsafe", io, boxed)]
 pub fn mk_term_elab_attribute_unsafe(
     r#ref: Name,
 ) -> core::result::Result<
@@ -5622,12 +5861,14 @@ pub fn mk_term_elab_attribute_unsafe(
 }
 
 /// `FixedTermElab.toFixedTermElabRefImpl m`: `m` itself (`unsafeCast`).
+#[lean_obj::lean_export("Lean.Elab.Term.FixedTermElab.toFixedTermElabRefImpl", boxed)]
 pub fn fixed_term_elab_to_fixed_term_elab_ref_impl(m: &Obj) -> Obj {
     m.clone()
 }
 
 /// `FixedTermElabRef.toFixedTermElabImpl m expectedType?`: the elaborator `m` (cast back) run on
 /// `expectedType?`.
+#[lean_obj::lean_export("Lean.Elab.Term.FixedTermElabRef.toFixedTermElabImpl", boxed)]
 pub fn fixed_term_elab_ref_to_fixed_term_elab_impl(
     m: &mut TermM<'_>,
     f: Obj,
@@ -5641,6 +5882,10 @@ pub fn fixed_term_elab_ref_to_fixed_term_elab_impl(
 
 /// `forEachExprWithExposedLevelMVars.visitLevel f u e` as compiled callers call it (private in
 /// Lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.forEachExprWithExposedLevelMVars.visitLevel",
+    boxed
+)]
 pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
     m: &mut TermM<'_>,
     f: Obj,
@@ -5705,6 +5950,13 @@ pub fn get_const_val(
 /// through lean-calls): [`throw_error`].
 /// Over any view of the message (spec 016 FR54: hand-written callers hold a `MessageData`, the
 /// export glue an `Obj`; the same object).
+#[lean_obj::lean_export("Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9", erased = [0], via = "Lean.Elab.Term.TermElabM", boxed, types(x1 = "lean_obj::Obj"))]
+#[lean_obj::lean_export(
+    "Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed,
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn throw_error_spec<M: lean_obj::Value>(m: &mut TermM<'_>, msg: M) -> TermResult<Obj> {
     throw_error(m, MessageData::from_obj(msg.into_obj()))
 }
@@ -5713,6 +5965,12 @@ pub fn throw_error_spec<M: lean_obj::Value>(m: &mut TermM<'_>, msg: M) -> TermRe
 /// hand-written Rust calls through lean-calls).
 /// Over any view of the expression (spec 016 FR54: hand-written callers hold an `Expr`, the export
 /// glue an `Obj`; the same object).
+#[lean_obj::lean_export(
+    "Lean.instantiateMVars._at_.Lean.Elab.Term.MVarErrorInfo.logError.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed,
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn instantiate_mvars_spec<E: lean_obj::Value>(m: &mut TermM<'_>, e: E) -> TermResult<E> {
     use crate::meta::basic::MetaOps as _;
     Ok(E::from_obj(
@@ -5732,6 +5990,11 @@ pub fn mvar_id_is_assigned_typed(
 
 /// `mvarId.isAssigned` in `TermElabM` (specialized in `synthesizeInstMVarCore`; the symbol
 /// hand-written Rust calls through lean-calls): whether the metavariable context assigns it.
+#[lean_obj::lean_export(
+    "Lean.MVarId.isAssigned._at_.Lean.Elab.Term.synthesizeInstMVarCore.spec_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn mvar_id_is_assigned_spec(m: &mut TermM<'_>, mvar_id: &Obj) -> TermResult<Obj> {
     use lean_containers::phash_map::PersistentHashMapExt as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
@@ -5764,6 +6027,7 @@ pub fn meta_throw_error<T>(
 
 /// `Lean.throwError` specialized in `throwTypeMismatchError` (`MetaM`; the symbol hand-written Rust
 /// calls through lean-calls): [`meta_throw_error`].
+#[lean_obj::lean_export("Lean.throwError._at_.Lean.Elab.Term.throwTypeMismatchError.spec_0", erased = [0], via = "Lean.Meta.MetaM", boxed)]
 pub fn meta_throw_error_spec(m: &mut lean_types::monad::MetaM<'_>, msg: Obj) -> TermResult<Obj> {
     meta_throw_error(m, MessageData::from_obj(msg))
 }
@@ -5958,6 +6222,11 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::TacticM<'_> {
 
 /// `liftMacroM x` specialized in `elabTermAux` (`TermElabM`; the symbol hand-written Rust calls
 /// through lean-calls): [`crate::elab::util::lift_macro_m`].
+#[lean_obj::lean_export(
+    "Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn lift_macro_m_spec(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     crate::elab::util::lift_macro_m(m, &x)
 }
@@ -6559,6 +6828,7 @@ pub fn with_local_instances_with<R>(
 /// `withFreshMacroScope <| MonadQuotation.addMacroScope `x`, built from the dictionaries as the
 /// compiled code builds it (`getContext >>= fun mainModule => getCurrMacroScope >>= fun scp =>
 /// pure (addMacroScope mainModule `x scp)`).
+#[lean_obj::lean_export("Lean.Elab.Term.mkFreshBinderName._redArg")]
 pub fn mk_fresh_binder_name_red_arg(inst_monad: Obj, inst_quot: Obj) -> Obj {
     use lean_obj::closure::Closure;
     let field = |o: &Obj, i: usize| o.ctor().expect("a structure instance").field(i).clone();
@@ -6602,6 +6872,7 @@ pub fn mk_fresh_binder_name_red_arg(inst_monad: Obj, inst_quot: Obj) -> Obj {
 
 /// `mkFreshIdent ref canonical` over `Monad m` and `MonadQuotation m` (its `_redArg`):
 /// `return mkIdentFrom ref (← mkFreshBinderName) canonical`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkFreshIdent._redArg", boxed)]
 pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical: u8) -> Obj {
     use lean_obj::closure::Closure;
     let field = |o: &Obj, i: usize| o.ctor().expect("a structure instance").field(i).clone();
@@ -6628,6 +6899,11 @@ pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical
 
 /// `instMonadMacroAdapterTermElabM`'s `getNextMacroScope` (its `_lam_0`): Core's
 /// `nextMacroScope`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn inst_monad_macro_adapter_lam_0(m: &mut TermM<'_>) -> TermResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     Ok(m.inner()
@@ -6638,6 +6914,11 @@ pub fn inst_monad_macro_adapter_lam_0(m: &mut TermM<'_>) -> TermResult<Obj> {
 
 /// `instMonadMacroAdapterTermElabM`'s `setNextMacroScope next` (its `_lam_1`): Core's
 /// `nextMacroScope` set to `next`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_1",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResult<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     let next = lean_obj::Nat::from_obj(next);
@@ -6650,12 +6931,18 @@ pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResul
 
 /// `instInhabitedTermElabM`'s `default := throw default` (its `_redArg._lam_0`): the captured
 /// default exception, thrown.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instInhabitedTermElabM._redArg._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn inst_inhabited_term_elab_m_lam_0(_m: &mut TermM<'_>, ex: Obj) -> TermResult<Obj> {
     Err(Exception::from_obj(ex))
 }
 
 /// `useTraceSynthMsg`'s lazy message (its `_lam_2`): nothing when `trace.Meta.synthInstance` is
 /// on in the context's options, otherwise the hint to set it.
+#[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg._lam_2", world, boxed)]
 pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::data::pp_context::PPContextApi as _;
@@ -6676,12 +6963,14 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
 }
 
 /// `MessageData.lazy`'s default `hasSyntheticSorry := fun _ => false` (`useTraceSynthMsg._lam_1`).
+#[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg._lam_1", boxed)]
 pub fn use_trace_synth_msg_lam_1(_mctx: &Obj) -> u8 {
     0
 }
 
 /// `MessageData.lazy`'s default `onMissingContext` (`useTraceSynthMsg._lam_0`): the message
 /// "(invalid MessageData.lazy, missing context)".
+#[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg._lam_0", world, boxed)]
 pub fn use_trace_synth_msg_lam_0(_unit: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     crate::data::vocab::message::message_of_format(Format::text(LString::new(
@@ -6691,6 +6980,7 @@ pub fn use_trace_synth_msg_lam_0(_unit: Obj) -> Obj {
 }
 
 /// `mkFreshBinderName` (its erased monad dropped): [`mk_fresh_binder_name_red_arg`].
+#[lean_obj::lean_export("Lean.Elab.Term.mkFreshBinderName", erased = [0])]
 pub fn mk_fresh_binder_name(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_quot: lean_types::init::prelude::MonadQuotation<Obj>,
@@ -6699,6 +6989,7 @@ pub fn mk_fresh_binder_name(
 }
 
 /// `mkFreshIdent ref canonical` (its erased monad dropped): [`mk_fresh_ident_red_arg`].
+#[lean_obj::lean_export("Lean.Elab.Term.mkFreshIdent", erased = [0], boxed)]
 pub fn mk_fresh_ident(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_quot: lean_types::init::prelude::MonadQuotation<Obj>,
@@ -6715,6 +7006,11 @@ pub fn mk_fresh_ident(
 
 /// `Lean.throwError` specialized in `throwErrorIfErrors` (`TermElabM`; hand-written Rust in other
 /// modules calls the symbol): [`throw_error`].
+#[lean_obj::lean_export(
+    "Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn throw_error_if_errors_spec(m: &mut TermM<'_>, msg: Obj) -> TermResult<Obj> {
     throw_error(m, MessageData::from_obj(msg))
 }
@@ -6814,6 +7110,7 @@ mod term_monad_paps {
 /// `instance : Monad TermElabM := let i : Monad TermElabM := inferInstance; { pure := i.pure, bind
 /// := i.bind }` (Lean/Elab/Term/TermElabM.lean): the ReaderT-over-StateRefT instance over MetaM's
 /// (Init's compiled builders), its `pure` and `bind` the exported `_lam_0`/`_lam_1`.
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadTermElabM")]
 pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
     use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
     let meta = crate::lean_globals::lean::meta::basic::INST_MONAD_META_M
@@ -6832,6 +7129,7 @@ pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
 }
 
 /// `instance : Monad TermElabM`'s `pure` (`instMonadTermElabM._lam_0`): `EST.Out.ok a`.
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadTermElabM._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_term_elab_m_pure(
     a: Obj,
     _ctx: &Obj,
@@ -6847,6 +7145,7 @@ pub fn inst_monad_term_elab_m_pure(
 /// `instance : Monad TermElabM`'s `bind` (`instMonadTermElabM._lam_1`): `x` run with the six
 /// contexts, then `f a` on its value; an exception passes through.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.instMonadTermElabM._lam_1", erased = [0, 1], world, boxed)]
 pub fn inst_monad_term_elab_m_bind(
     x: Obj,
     f: Obj,
@@ -6894,6 +7193,7 @@ fn monad_options_term_elab_m() -> lean_types::lean::data::options::MonadOptions<
 /// `instance : AddErrorMessageContext TermElabM` (Lean/Elab/Term/TermElabM.lean): its one field,
 /// `add`, the exported `_lam_0` over the dictionaries its compiled body captures (MetaM's
 /// `MonadOptions`, TermElabM's `Monad` and `MonadOptions`).
+#[lean_obj::lean_export("Lean.Elab.Term.instAddErrorMessageContextTermElabM")]
 pub fn inst_add_error_message_context_term_elab_m() -> Obj {
     term_monad_paps::add_error_context(
         crate::meta::inst_globals::monad_options_meta_m().into_obj(),
@@ -6905,6 +7205,11 @@ pub fn inst_add_error_message_context_term_elab_m() -> Obj {
 
 /// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): [`add_error_context`]; the
 /// captured dictionaries are TermElabM's own instances, which it uses directly.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.instAddErrorMessageContextTermElabM._lam_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn inst_add_error_message_context_add(
     m: &mut TermM<'_>,
     _options_meta: Obj,
@@ -6920,6 +7225,10 @@ pub fn inst_add_error_message_context_add(
 
 /// `instance : ToSnapshotTree TacticFinishedSnapshot`'s `(·.transform)` on a `moreSnaps` task
 /// (`_lam_0`, Lean/Elab/Term/TermElabM.lean): `SnapshotTask.transformWith x f trans`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot._lam_0",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_0(f: Obj, x: Obj, trans: &Obj) -> Obj {
     crate::elab::language::basic::transform_with(
         lean_types::lean::language::basic::SnapshotTask::<Obj>::from_obj(x),
@@ -6932,6 +7241,10 @@ pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_0(f: Obj, x: Obj, tran
 /// `⟨← Snapshot.transform s.toSnapshot, ← s.moreSnaps.mapM (·.transform)⟩` in `ReaderT
 /// SnapshotTreeTransform Id` (`f` is `_lam_0`'s closure; the monad dictionary is `Id`'s, so the
 /// `mapM` is each task's transform in order).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot._lam_1",
+    boxed
+)]
 pub fn inst_to_snapshot_tree_tactic_finished_snapshot_lam_1(
     _monad: Obj,
     f: Obj,
@@ -7069,6 +7382,7 @@ mod tactic_parsed_snapshot_imports {
 /// `trans` composed with `s.transformed.transform` (its node transformed, its `inner?` task through
 /// `go` and its `finished` task through `TacticFinishedSnapshot`'s instance), then `s.next`'s tasks
 /// through `go` under `trans` itself.
+#[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot.go", boxed)]
 pub fn inst_to_snapshot_tree_tactic_parsed_snapshot_go(
     s: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
     trans: &lean_types::lean::language::basic::SnapshotTreeTransform,
@@ -7122,6 +7436,7 @@ pub fn inst_to_snapshot_tree_tactic_parsed_snapshot_go(
 
 /// `instance : Inhabited (TermElabM α) where default := throw default`, its `_redArg`: the action
 /// throwing `default : Exception` (`_lam_0` over it).
+#[lean_obj::lean_export("Lean.Elab.Term.instInhabitedTermElabM._redArg", world, boxed)]
 pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
     lean_obj::import! {
         pap fn throw_default(ex: lean_obj::Obj) -> lean_obj::closure::Closure =
@@ -7144,11 +7459,13 @@ pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
 }
 
 /// `instInhabitedTermElabM α` (`α` erased): [`inst_inhabited_term_elab_m_red_arg`] as the `Inhabited` instance.
+#[lean_obj::lean_export("Lean.Elab.Term.instInhabitedTermElabM", erased = [0])]
 pub fn inst_inhabited_term_elab_m() -> lean_types::init::prelude::Inhabited<Obj> {
     lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_term_elab_m_red_arg())
 }
 
 /// `levelNames.elem n` in `levelMVarToParam` (its `List.elem` specialization at `Name`).
+#[lean_obj::lean_export("List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0", boxed)]
 pub fn level_names_elem(n: &Obj, level_names: &Obj) -> u8 {
     let n = Name::cast_ref(n);
     List::<Name>::cast_ref(level_names).iter().any(|m| m == n) as u8
@@ -7214,7 +7531,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_LANGUAGE_SNAPSHOT_INSTINHABITEDDIAGNOSTICS_DEFAULT: lean_obj::Obj = "l_Lean_Language_Snapshot_instInhabitedDiagnostics_default";
         pub static G_L_LEAN_PARSER_NUMLIT: lean_obj::Obj = "l_Lean_Parser_numLit";
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot "Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot")] pub c_l_lean_elab_tactic_instinhabitedtacticfinishedsnapshot "Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot" = {
         let _x_1 = nat(0);
         let v514_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v514_x_2 = boxed(0);
@@ -7238,10 +7555,10 @@ pub mod lean_consts {
         let x_5 = s("");
         ctor(0, [x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot" = {
         c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default")] pub c_l_lean_elab_tactic_instinhabitedtacticparsedsnapshot_default "Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default" = {
         let _x_1 = nat(0);
         let v518_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v516_x_1 = G_L_LEAN_LANGUAGE_INSTINHABITEDSNAPSHOTTREETRANSFORM_DEFAULT.get().clone();
@@ -7254,7 +7571,7 @@ pub mod lean_consts {
         let v518_x_2 = ctor(0, [v516_x_2.clone(), v516_x_1.clone()], 0).finish();
         ctor(0, [v518_x_2.clone(), v518_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot")] pub c_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot" = {
         let v534_x_1 = obj(p_l_lean_language_snapshottree_transform_boxed_0());
         let v535_x_1 = obj(p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_0_boxed_1(v534_x_1.clone()));
         let v543_x_1 = obj(p_l_id_instmonad_lam_6_0());
@@ -7270,24 +7587,24 @@ pub mod lean_consts {
         let v535_x_2 = f_l_readert_instmonad_redarg(v532_x_1.clone());
         obj(p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_1_boxed_2(v535_x_2.clone(), v535_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot")] pub c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot "Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot" = {
         obj(p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.2377040249._hygCtx._hyg.9" = {
         let v563_x_1 = s("CoeExpansionTrace");
         let v563_x_2 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_12();
         let v563_x_3 = c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1();
         let v563_x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(v563_x_4.clone(), v563_x_3.clone(), v563_x_2.clone(), v563_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.4118479936._hygCtx._hyg.9" = {
         let v564_x_1 = s("BodyInfo");
         let v564_x_2 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_12();
         let v564_x_3 = c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1();
         let v564_x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(v564_x_4.clone(), v564_x_3.clone(), v564_x_2.clone(), v564_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_instmonadmacroadaptertermelabm "Lean.Elab.Term.instMonadMacroAdapterTermElabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instMonadMacroAdapterTermElabM")] pub c_l_lean_elab_term_instmonadmacroadaptertermelabm "Lean.Elab.Term.instMonadMacroAdapterTermElabM" = {
         let v567_x_1 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_1_boxed_0());
         let v567_x_2 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_0_boxed_0());
         let v585_x_1 = G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM.get().clone();
@@ -7305,11 +7622,11 @@ pub mod lean_consts {
         let v567_x_3 = f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(v588_x_3.clone(), v588_x_2.clone(), v588_x_1.clone());
         ctor(0, [v567_x_3.clone(), v567_x_2.clone(), v567_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_insttypenamebodyinfo "Lean.Elab.Term.instTypeNameBodyInfo" = { c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9() } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_insttypenamecoeexpansiontrace "Lean.Elab.Term.instTypeNameCoeExpansionTrace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameBodyInfo")] pub c_l_lean_elab_term_insttypenamebodyinfo "Lean.Elab.Term.instTypeNameBodyInfo" = { c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameCoeExpansionTrace")] pub c_l_lean_elab_term_insttypenamecoeexpansiontrace "Lean.Elab.Term.instTypeNameCoeExpansionTrace" = {
         c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_usetracesynthmsg "Lean.Elab.Term.useTraceSynthMsg" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg")] pub c_l_lean_elab_term_usetracesynthmsg "Lean.Elab.Term.useTraceSynthMsg" = {
         let v582_x_1 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_0_boxed_0());
         let v582_x_2 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_1_boxed_0());
         let v582_x_3 = obj(p_l_lean_elab_term_usetracesynthmsg_lam_2_boxed_0());
@@ -7324,7 +7641,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_15 "Lean.Elab.Term.withRestoreOrSaveFull._redArg._closed_15" = {
         obj(p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(boxed(0), boxed(0), boxed(0)))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_term_wrapasyncassnapshot_auto_1 "Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1")] pub c_l_lean_elab_term_wrapasyncassnapshot_auto_1 "Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1" = {
         let v605_x_1 = boxed(0);
         let v604_x_1 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_25();
         let v605_x_2 = f_l_lean_name_mkstr1(v604_x_1.clone());
@@ -7414,7 +7731,7 @@ pub mod lean_consts {
         lean_src = "Lean/Elab/Term/TermElabM.lean:846",
         doc
     )]
-    pub c_l_lean_parser_term_elabtosyntax = {
+    #[lean_obj::lean_export("Lean.Parser.Term.elabToSyntax")] pub c_l_lean_parser_term_elabtosyntax = {
         let v1485_x_1 = G_L_LEAN_PARSER_NUMLIT.get().clone();
         let v1484_x_1 = s("elabToSyntax% ");
         let v1485_x_2 = f_l_lean_parser_symbol(v1484_x_1.clone());
@@ -7439,5 +7756,5 @@ pub mod lean_consts {
         let x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
 }

@@ -209,6 +209,10 @@ pub fn mk_refl_beq_instance_handler(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstanceHandler",
+        boxed
+    )]
     pub fn mk_refl_beq_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_names: &LArray<Name>,
@@ -217,6 +221,10 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_refl_beq_instance_handler(c, &names)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstance",
+        boxed
+    )]
     pub fn mk_refl_beq_instance(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_name: Name,
@@ -225,6 +233,10 @@ pub mod exports {
         super::mk_refl_beq_instance(c, &decl_name)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.mkReflBEqInstanceCmds",
+        boxed
+    )]
     pub fn mk_refl_beq_instance_cmds(
         t: &mut TermM<'_>,
         decl_name: Name,

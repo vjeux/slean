@@ -210,11 +210,20 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `structuresPass._lam_1`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.structuresPass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_structures_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
     Ok(lean_obj::Obj::boxed(structures_run(m)? as usize))
 }
 
 /// `structuresPass.postprocess goal`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess",
+    boxed
+)]
 pub fn entry_postprocess(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<bool> {
     postprocess(m, &goal)
 }
@@ -444,6 +453,7 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
 }
 
 /// `addStructureSimpLemmas methods`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addStructureSimpLemmas", boxed)]
 pub fn entry_add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> Res<Methods> {
     add_structure_simp_lemmas(m, methods)
 }
@@ -456,7 +466,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_structurespass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_structuresPass___lam__1___boxed" / 12;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_structurespass "Lean.Meta.Tactic.BVDecide.Normalize.structuresPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.structuresPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_structurespass "Lean.Meta.Tactic.BVDecide.Normalize.structuresPass" = {
         let v1177_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_structurespass_lam_1_boxed_0());
         let v1176_x_1 = s("structures");
         let v1177_x_2 = f_l_lean_name_mkstr1(v1176_x_1.clone());

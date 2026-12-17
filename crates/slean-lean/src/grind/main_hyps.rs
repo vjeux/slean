@@ -96,12 +96,14 @@ pub fn process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: Option<Nat>) -> R
 }
 
 /// `processHypotheses`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.processHypotheses", boxed)]
 pub fn entry_process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: LOption<Nat>) -> Res<Goal> {
     process_hypotheses(m, goal, num.get().cloned())
 }
 
 /// `assertExtra params`: the parameters' extra facts asserted, and their extra E-matching and
 /// injectivity theorems activated (generation 0).
+#[lean_obj::lean_export("Lean.Meta.Grind.assertExtra", boxed)]
 pub fn assert_extra(
     g: &mut GoalM<'_>,
     params: &lean_types::lean::meta::tactic::grind::main::Params,
@@ -146,6 +148,10 @@ name! {
 
 /// `discharge? e` (private, `Main.lean`): the legacy normalizer's `simp` discharger, without
 /// assumptions: `e` simplified, then closed by `rfl` (through `Eq.mpr`) or by `True`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.discharge?",
+    boxed
+)]
 pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOption<Expr>> {
     let e = crate::data::vocab::expr2::cleanup_annotations(e);
     let r = crate::simp::main::exports::simp_impl(m, e.clone())?;
@@ -214,11 +220,16 @@ pub fn mk_clean_state(
 }
 
 /// `initENodeCore`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initENodeCore", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_init_enode_core(g: &mut GoalM<'_>, e: Expr, interpreted: bool, ctor: bool) -> Res<()> {
     init_enode_core(g, e, interpreted, ctor)
 }
 
 /// `mkCleanState`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.mkCleanState",
+    boxed
+)]
 pub fn entry_mk_clean_state(
     m: &mut GrindM<'_>,
     mvar_id: lean_types::lean::expr::MVarId,
@@ -262,6 +273,10 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
 }
 
 /// `initCore`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initCore",
+    boxed
+)]
 pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
     init_core(m, mvar_id)
 }
@@ -325,6 +340,10 @@ fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 
 /// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments at the current
 /// depth resolved (`withProtectedMCtx`'s proof), an unresolved one at that depth an error.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments",
+    boxed
+)]
 pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::metavar_context::{MetavarContextApi, MetavarDeclApi};
@@ -349,6 +368,10 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
 }
 
 /// `resolveDelayedMVarAssignments.go`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments.go",
+    boxed
+)]
 pub fn entry_resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     resolve_delayed_go(m, e)
 }
@@ -360,6 +383,10 @@ crate::name! {
 
 /// `withProtectedMCtx.finalize config val` (private): the proof, abstracted into an auxiliary
 /// theorem (or definition, when not a proposition) when `config.abstractProof`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.withProtectedMCtx.finalize",
+    boxed
+)]
 pub fn with_protected_mctx_finalize(
     m: &mut MetaM<'_>,
     config: &lean_types::init::grind::config::Config,

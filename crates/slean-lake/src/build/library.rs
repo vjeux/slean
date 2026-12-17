@@ -66,6 +66,11 @@ fn mix_module_facets(
 
 /// `LeanLib.recBuildElabArts self`: the mix of the library's modules' `elabArts` jobs.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildElabArts",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_elab_arts(
     lib: Obj,
     fetch: Obj,
@@ -90,6 +95,11 @@ pub fn lean_lib_rec_build_elab_arts(
 
 /// `LeanLib.recBuildIRArts self`: the mix of the library's modules' `irArts` jobs.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildIRArts",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_ir_arts(
     lib: Obj,
     fetch: Obj,
@@ -114,6 +124,11 @@ pub fn lean_lib_rec_build_ir_arts(
 
 /// `LeanLib.recBuildDefaultFacets self`: `Job.mixArray` of the library's default facets' jobs.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildDefaultFacets",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_default_facets(
     lib: Obj,
     fetch: Obj,
@@ -165,6 +180,11 @@ fn name_str(n: &Obj) -> String {
 /// package's `extraDep` job, the library's extra dependency targets and its `needs` (fetched in
 /// its package). A `LeanLibConfig` holds `needs` at field 5.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildExtraDepTargets",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_extra_dep_targets(
     lib: Obj,
     fetch: Obj,
@@ -331,6 +351,11 @@ fn collect_go(
 /// `LeanLib.recCollectLocalModules self`: the library's modules and their local imports, imports
 /// first, each once; when some failed, an error that some modules have bad imports.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recCollectLocalModules",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_collect_local_modules(
     lib: Obj,
     fetch: Obj,
@@ -460,6 +485,11 @@ fn fetch_targets_in(
 /// `a` artifact, restored); registered as `<name>:static`, with `(with|without exports)` when
 /// verbose.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildStatic",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_static(
     lib: Obj,
     should_export: bool,
@@ -596,6 +626,11 @@ pub fn lean_lib_rec_build_static(
 /// other libraries its modules import, its extra link libraries and its package's extern
 /// libraries' dynlibs (`buildLeanSharedLib`); registered as `<name>:shared`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared",
+    world,
+    boxed
+)]
 pub fn lean_lib_rec_build_shared(
     lib: Obj,
     fetch: Obj,

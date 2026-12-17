@@ -10,6 +10,7 @@ use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
 use lean_types::prelude::*;
 
 /// `Seq.renameVars s f`.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.renameVars", boxed)]
 pub fn seq_rename_vars(s: Seq, f: &VarRename) -> Seq {
     match s.view() {
         SeqView::Var { x } => Seq::var(rename(f, x)),
@@ -18,6 +19,7 @@ pub fn seq_rename_vars(s: Seq, f: &VarRename) -> Seq {
 }
 
 /// `Expr.renameVars e f`.
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.renameVars", boxed)]
 pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
     match e.view() {
         ExprView::Var { x } => Expr::var(rename(f, x)),
@@ -29,6 +31,7 @@ pub fn expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
 }
 
 /// `Seq.collectVars s acc`: the variables, in order.
+#[lean_obj::lean_export("Lean.Grind.AC.Seq.collectVars")]
 pub fn seq_collect_vars(s: Seq, mut acc: FoundVars) -> FoundVars {
     let mut s = &s;
     loop {
@@ -43,6 +46,7 @@ pub fn seq_collect_vars(s: Seq, mut acc: FoundVars) -> FoundVars {
 }
 
 /// `Expr.collectVars e acc`: the variables, left to right.
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.collectVars")]
 pub fn expr_collect_vars(e: Expr, acc: FoundVars) -> FoundVars {
     collect(&e, acc)
 }

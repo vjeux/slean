@@ -67,6 +67,12 @@ fn default_num_threads() -> u32 {
 }
 
 /// `mkShellOptions ()` (`lean_shell_options_mk`): the default options.
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.mkShellOptions",
+    symbol = "lean_shell_options_mk",
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn mk_shell_options(_u: Obj) -> ShellOptions {
     ShellOptions::mk(
         opts_api::empty(),
@@ -98,17 +104,32 @@ pub fn mk_shell_options(_u: Obj) -> ShellOptions {
 }
 
 /// `opts.getRun` (`lean_shell_options_get_run`).
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.ShellOptions.getRun",
+    symbol = "lean_shell_options_get_run",
+    boxed
+)]
 pub fn get_run(opts: ShellOptions) -> bool {
     opts.run()
 }
 
 /// `profiler.get opts.leanOpts` (`lean_shell_options_get_profiler`).
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.ShellOptions.getProfiler",
+    symbol = "lean_shell_options_get_profiler",
+    boxed
+)]
 pub fn get_profiler(opts: ShellOptions) -> bool {
     let p = crate::lean_globals::lean::util::profile::PROFILER.get();
     opts_api::get_bool(opts.lean_opts(), p.name(), p.def_value().get())
 }
 
 /// `opts.numThreads` (`lean_shell_options_get_num_threads`).
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.ShellOptions.getNumThreads",
+    symbol = "lean_shell_options_get_num_threads",
+    boxed
+)]
 pub fn get_num_threads(opts: ShellOptions) -> u32 {
     opts.num_threads()
 }
@@ -116,6 +137,7 @@ pub fn get_num_threads(opts: ShellOptions) -> u32 {
 // ----- the options' arguments -----
 
 /// `checkOptArg optName optArg?`: the option's argument, else an error naming the option.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.checkOptArg", io, boxed)]
 pub fn check_opt_arg(opt_name: &LString, opt_arg: LOption<LString>) -> IoResult<LString> {
     match opt_arg.get() {
         Some(arg) => Ok(arg.clone()),
@@ -156,6 +178,7 @@ fn to_nat_q(s: &str) -> Option<Nat> {
 
 /// `setConfigOption opts arg` (`-D name=value`): a registered option's value parsed by its
 /// declaration, any other one stored as a string (imports may register it later).
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.setConfigOption", io, boxed)]
 pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
     let s = arg.as_str();
     let Some(pos) = s.find('=') else {
@@ -178,6 +201,7 @@ pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
 }
 
 /// `displayHelp useStderr`: the usage message.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.displayHelp", io, boxed)]
 pub fn display_help(use_stderr: bool) -> IoResult<()> {
     let out = if use_stderr {
         lean_types::externs::init::system::io::get_stderr()
@@ -339,6 +363,12 @@ fn set_bool_option(
 /// `opts.process opt optArg?` (`lean_shell_options_process`): one command-line option parsed by
 /// the C++ shell. Runs under `IO.initializing` and without a task manager. An `EIO UInt32`
 /// error is the exit code to stop with.
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.ShellOptions.process",
+    symbol = "lean_shell_options_process",
+    io,
+    boxed
+)]
 pub fn process(
     opts: ShellOptions,
     opt: char,
@@ -572,6 +602,7 @@ lean_obj::import! {
 }
 
 /// `shellMain`'s `_lam_0`: `fun _ _ v => v`.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shellMain._lam_0", boxed)]
 pub fn merge_lam_0(_name: &Obj, _v1: &Obj, v2: &Obj) -> Obj {
     v2.clone()
 }
@@ -735,6 +766,12 @@ pub fn return_at_the_end() {
 }
 
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.shellMain",
+    symbol = "lean_shell_main",
+    io,
+    boxed
+)]
 pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResult<u32> {
     let lean_opts = crate::data::data::options::merge_by(
         merge_lam_0_pap().into_obj(),
@@ -964,27 +1001,40 @@ pub mod entries {
     use super::*;
 
     /// `ShellOptions.process.eprint msg`.
+    #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process.eprint", io, boxed)]
     pub fn eprint(msg: LString) -> Result<(), lean_types::Boxed<u32>> {
         process_eprint(msg.as_str());
         Ok(())
     }
 
     /// `ShellOptions.process.liftIO x` (`x` a compiled `IO` action).
+    #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
     pub fn lift_io(x: Obj) -> Result<Obj, lean_types::Boxed<u32>> {
         super::lift_io(run_io(&x)).map_err(lean_types::Boxed::new)
     }
 
     /// `ShellOptions.process.throwExpectedNumeric opt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Shell.0.Lean.ShellOptions.process.throwExpectedNumeric",
+        io,
+        boxed
+    )]
     pub fn throw_expected_numeric(opt: &LString) -> Result<(), lean_types::Boxed<u32>> {
         super::throw_expected_numeric(opt.as_str()).map_err(lean_types::Boxed::new)
     }
 
     /// `ShellOptions.process.throwTooLarge opt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Shell.0.Lean.ShellOptions.process.throwTooLarge",
+        io,
+        boxed
+    )]
     pub fn throw_too_large(opt: &LString) -> Result<(), lean_types::Boxed<u32>> {
         super::throw_too_large(opt.as_str()).map_err(lean_types::Boxed::new)
     }
 
     /// `shellMain.writeFileAtomically name f` (`f` a compiled `IO.FS.Handle → IO Unit`).
+    #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shellMain.writeFileAtomically", io, boxed)]
     pub fn write_file_atomically(name: FilePath, f: Obj) -> IoResult<()> {
         super::write_file_atomically(name, move |h| {
             run_io(&Closure::cast_ref(&f).apply1(h.clone()))
@@ -1078,6 +1128,7 @@ fn init_string(o: &Obj) -> String {
 
 /// `shortVersionString` (Shell.lean:102): `versionStringCore`, with `-specialDesc` when there is
 /// one, else `-pre` unless a release.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shortVersionString")]
 pub fn short_version_string() -> LString {
     let core = init_string(VERSION_STRING_CORE.get());
     let special = init_string(VERSION_SPECIAL_DESC.get());
@@ -1092,6 +1143,7 @@ pub fn short_version_string() -> LString {
 
 /// `versionHeader` (Shell.lean:111): `Lean (version <short>[, <target>][, commit <githash>],
 /// <build type>)`.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.versionHeader")]
 pub fn version_header() -> LString {
     let mut ver = short_version_string().as_str().to_owned();
     let target = slean_init::system::init::system::platform::target()
@@ -1111,6 +1163,7 @@ pub fn version_header() -> LString {
 }
 
 /// `featuresString` (Shell.lean:124): `[LLVM]` with the LLVM backend, else `[]`.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.featuresString")]
 pub fn features_string() -> LString {
     LString::new(
         if lean_types::externs::init::meta::defs::has_llvm_backend(unit()) {
@@ -1122,11 +1175,13 @@ pub fn features_string() -> LString {
 }
 
 /// `defaultTrustLevel` (Shell.lean:207), as the module's constant.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultTrustLevel")]
 pub fn default_trust_level_const() -> u32 {
     default_trust_level()
 }
 
 /// `defaultNumThreads` (Shell.lean:211), as the module's constant.
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultNumThreads")]
 pub fn default_num_threads_const() -> u32 {
     default_num_threads()
 }
@@ -1146,6 +1201,11 @@ lean_obj::import! {
 /// `builtin_initialize maxMemory : Lean.Option Nat ← Lean.Option.register `max_memory {defValue
 /// := Internal.getDefaultMaxMemory ()}`: its `initFn` (`ref := decl_name%`, the private
 /// `maxMemory`, no description).
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1059550402._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
         crate::data::data::options::name("max_memory"),
@@ -1157,6 +1217,11 @@ pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<
 
 /// `builtin_initialize timeout : Lean.Option Nat ← Lean.Option.register `timeout {defValue :=
 /// Internal.getDefaultMaxHeartbeat ()}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.2938679178._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_nat_option(
         crate::data::data::options::name("timeout"),
@@ -1168,6 +1233,11 @@ pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj
 
 /// `builtin_initialize verbose : Lean.Option Bool ← Lean.Option.register `verbose {defValue :=
 /// Internal.getDefaultVerbose ()}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1321479241._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
     crate::data::data::options::register_builtin_bool_option(
         crate::data::data::options::name("verbose"),
@@ -1181,8 +1251,8 @@ pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1")] pub c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1")] pub c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }

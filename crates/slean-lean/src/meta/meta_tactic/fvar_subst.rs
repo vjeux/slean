@@ -30,6 +30,7 @@ fn from_entries(es: Vec<(FVarId, Expr)>) -> Map {
 }
 
 /// `FVarSubst.empty`.
+#[lean_obj::lean_export("Lean.Meta.FVarSubst.empty")]
 pub fn empty() -> FVarSubst {
     FVarSubst::mk(Map::nil())
 }
@@ -156,6 +157,7 @@ pub fn local_decl_apply(s: &FVarSubst, d: &LocalDecl) -> LocalDecl {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.any", boxed)]
     pub fn any(p: lean_obj::Obj, s: FVarSubst) -> bool {
         use lean_obj::Value;
         let p = lean_obj::closure::Closure::from_obj(p);
@@ -169,22 +171,27 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.isEmpty", boxed)]
     pub fn is_empty(s: &FVarSubst) -> bool {
         super::is_empty(s)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.contains", boxed)]
     pub fn contains(s: &FVarSubst, fvar_id: &FVarId) -> bool {
         super::contains(s, fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.insert")]
     pub fn insert(s: FVarSubst, fvar_id: FVarId, v: Expr) -> FVarSubst {
         super::insert(s, fvar_id, v)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.erase", boxed)]
     pub fn erase(s: FVarSubst, fvar_id: &FVarId) -> FVarSubst {
         super::erase(&s, fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.find?", boxed)]
     pub fn find_q(s: &FVarSubst, fvar_id: &FVarId) -> lean_types::Option<Expr> {
         match super::find(s, fvar_id) {
             Some(e) => lean_types::Option::some(e),
@@ -192,26 +199,32 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.get", boxed)]
     pub fn get(s: &FVarSubst, fvar_id: FVarId) -> Expr {
         super::get(s, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.apply", boxed)]
     pub fn apply(s: FVarSubst, e: &Expr) -> Expr {
         super::apply(&s, e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.domain", boxed)]
     pub fn domain(s: &FVarSubst) -> List<FVarId> {
         super::domain(s)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.FVarSubst.append")]
     pub fn append(s: FVarSubst, t: FVarSubst) -> FVarSubst {
         super::append(&s, &t)
     }
 
+    #[lean_obj::lean_export("Lean.LocalDecl.applyFVarSubst")]
     pub fn local_decl_apply(s: FVarSubst, d: LocalDecl) -> LocalDecl {
         super::local_decl_apply(&s, &d)
     }
 
+    #[lean_obj::lean_export("Lean.Expr.applyFVarSubst", boxed)]
     pub fn expr_apply(s: FVarSubst, e: &Expr) -> Expr {
         super::apply(&s, e)
     }

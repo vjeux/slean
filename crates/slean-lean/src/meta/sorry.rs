@@ -254,6 +254,7 @@ pub fn mk_labeled_sorry(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.mkSorry", boxed)]
     pub fn mk_sorry(
         m: &mut crate::meta::basic::MetaM<'_>,
         ty: Expr,
@@ -261,12 +262,14 @@ pub mod exports {
     ) -> crate::meta::imports::MetaResult<Expr> {
         super::mk_sorry(m, ty, synthetic)
     }
+    #[lean_obj::lean_export("Lean.Meta.SorryLabelView.encode", boxed)]
     pub fn sorry_label_view_encode(
         c: &mut crate::core::rt::core_m::CoreM<'_>,
         view: SorryLabelView,
     ) -> crate::meta::imports::MetaResult<Name> {
         super::sorry_label_view_encode(c, &view)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkLabeledSorry", boxed)]
     pub fn mk_labeled_sorry(
         m: &mut crate::meta::basic::MetaM<'_>,
         ty: Expr,
@@ -277,12 +280,15 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.SorryLabelView.decode?", boxed)]
     pub fn decode_q(name: &Name) -> lean_types::Option<SorryLabelView> {
         lean_types::Option::from_option(super::decode_q(name))
     }
+    #[lean_obj::lean_export("Lean.Meta.isLabeledSorry?", boxed)]
     pub fn is_labeled_sorry_q(e: &Expr) -> lean_types::Option<SorryLabelView> {
         lean_types::Option::from_option(super::is_labeled_sorry_q(e))
     }
+    #[lean_obj::lean_export("Lean.Expr.getSorry?", boxed)]
     pub fn get_sorry_q(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::get_sorry_q(e))
     }

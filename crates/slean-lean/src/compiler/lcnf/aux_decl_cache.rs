@@ -136,6 +136,7 @@ pub mod entries {
         super::key_beq(lean_obj::Value::as_obj(a), lean_obj::Value::as_obj(b))
     }
     /// `cacheAuxDecl`: `.new` is the boxed scalar 0, `.alreadyCached n` a constructor.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.cacheAuxDecl", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn cache_aux_decl(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Result<Obj, Exception> {
         Ok(match super::cache_aux_decl(m, pu, &decl)? {
             CacheAuxDeclResult::New => Obj::boxed(0),

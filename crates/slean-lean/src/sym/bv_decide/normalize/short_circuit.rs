@@ -39,11 +39,21 @@ pub fn short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<bool> {
 }
 
 /// `shortCircuitPass._lam_1 f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<Obj> {
     Ok(Obj::boxed(short_circuit_run(m, pre)? as usize))
 }
 
 /// `shortCircuitPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_0",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn short_circuit_pass_lam_0(
     _m: &mut lean_types::monad::SimpM<'_>,
     _e: &lean_obj::Obj,
@@ -61,7 +71,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__0___boxed" / 11;
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed" / 13;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass" = {
         let v1170_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0());
         let v1173_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(v1170_x_1.clone()));
         let v1172_x_1 = s("shortCircuitPass");

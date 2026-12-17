@@ -74,6 +74,7 @@ fn kernel_check_started(
 
 /// `Kernel.Environment.addDecl env opts decl cancelTk?`: the kernel's check, or no check under
 /// `debug.skipKernelTC`.
+#[lean_obj::lean_export("Lean.Kernel.Environment.addDecl", boxed)]
 pub fn kernel_environment_add_decl(
     env: KernelEnvironment,
     opts: &Options,
@@ -96,6 +97,7 @@ pub fn kernel_environment_add_decl(
     }
 }
 /// `Environment.addDeclAux env opts decl cancelTk?`.
+#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.Environment.addDeclAux", boxed)]
 pub fn add_decl_aux(
     env: LeanEnvironment,
     opts: &Options,
@@ -112,6 +114,7 @@ pub fn add_decl_aux(
     )
 }
 /// `recordOriginalConstKind env declName kind`: `privateConstKindsExt.insert env declName kind`.
+#[lean_obj::lean_export("Lean.recordOriginalConstKind", boxed, repr(x2 = u8))]
 pub fn record_original_const_kind(
     env: LeanEnvironment,
     decl_name: Name,
@@ -130,6 +133,7 @@ pub fn record_original_const_kind(
 
 /// `addAndCompile decl logCompileErrors markMeta`: `addDecl decl`, its declarations marked `meta`
 /// when asked (each through `modifyEnv`, which empties the cache), then `compileDecl`.
+#[lean_obj::lean_export("Lean.addAndCompile", boxed, types(ret = "()"))]
 pub fn add_and_compile(
     m: &mut lean_types::monad::CoreM<'_>,
     decl: Declaration,
@@ -165,6 +169,7 @@ lean_obj::import! {
 /// registered (Mathlib's; core registers none), unless `declName` is an auxiliary or private
 /// declaration, each option's value under the current linter options recorded for it in
 /// `envLinterSnapshotExt`.
+#[lean_obj::lean_export("Lean.snapshotEnvLinterOptions", boxed, types(ret = "()"))]
 pub fn snapshot_env_linter_options(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -251,6 +256,7 @@ static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
 /// `sorry` in the declaration, a warning naming the `sorry` found (a synthetic one first, else
 /// the first), each found in `MetaM` (`{}` context and state) by `Declaration.forEachSorryM`,
 /// which enters binders with fresh free variables as the original does.
+#[lean_obj::lean_export("Lean.warnIfUsesSorry", boxed, types(ret = "()"))]
 pub fn warn_if_uses_sorry(
     m: &mut lean_types::monad::CoreM<'_>,
     decl: Declaration,
@@ -465,6 +471,7 @@ fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
 
 /// `addDecl decl forceExpose`: `addDeclCore`, then each top-level name's environment linter
 /// options snapshot.
+#[lean_obj::lean_export("Lean.addDecl", boxed, types(ret = "()"))]
 pub fn add_decl(
     m: &mut CoreM<'_>,
     decl: Declaration,
@@ -481,6 +488,7 @@ pub fn add_decl(
 /// asynchronously when it is a theorem, a definition, an opaque or an axiom (its preliminary
 /// constant committed at once, the kernel check in a task under `Elab.async`), otherwise
 /// synchronously; each exporting decision traced as the original does.
+#[lean_obj::lean_export("_private.Lean.AddDecl.0.Lean.addDeclCore", boxed, types(ret = "()"))]
 pub fn add_decl_core(
     m: &mut CoreM<'_>,
     decl: Declaration,
@@ -792,6 +800,11 @@ fn add_decl_core_do_add_and_commit(
 /// `addDeclCore.doAdd`: `warnIfUsesSorry`, then the kernel's check; when it fails, the declaration
 /// is added as an axiom (`addAsAxiom`) to avoid follow-up errors and the error rethrown. With the
 /// profiler or a `Kernel` trace on, the original (which records them).
+#[lean_obj::lean_export(
+    "_private.Lean.AddDecl.0.Lean.addDeclCore.doAdd",
+    boxed,
+    types(ret = "()")
+)]
 pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     // `profileitM Exception "type checking" (← getOptions) do withTraceNode `Kernel …`
     let opts = ad_options(m);
@@ -862,6 +875,11 @@ fn add_decl_core_do_add_body(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj
 
 /// `addDeclCore.addAsAxiom`: a definition or theorem as an axiom of its type, else each of the
 /// declaration's names as an axiom of type `sorryAx Prop true`, the first the kernel accepts.
+#[lean_obj::lean_export(
+    "_private.Lean.AddDecl.0.Lean.addDeclCore.addAsAxiom",
+    boxed,
+    types(ret = "()")
+)]
 pub fn add_decl_core_add_as_axiom(
     m: &mut CoreM<'_>,
     decl: Declaration,

@@ -955,6 +955,7 @@ pub fn is_support(
 /// `Sym.canon e`: `e` canonicalized at reducible transparency (under the profiler's
 /// `sym canon` category when it is on).
 #[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Sym.canon", boxed)]
 pub fn sym_canon(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     // v4.37 changed `canon`'s helpers (ports-compat.txt holds it): Rust callers reach the compiled
     // original (spec 036 FR4).
@@ -992,6 +993,7 @@ fn reducible_ctx(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `isSupport pinfos i arg`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Canon.isSupport", boxed)]
 pub fn entry_is_support(
     m: &mut MetaM<'_>,
     pinfos: &LArray<ParamInfo>,
@@ -1012,11 +1014,16 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 }
 
 /// `normNumLit? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Canon.normNumLit?", boxed)]
 pub fn entry_norm_num_lit_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Expr>> {
     norm_num_lit_q(m, &e).map(LOption::from_option)
 }
 
 /// `normOfNatArgs? args`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.normOfNatArgs?",
+    boxed
+)]
 pub fn entry_norm_of_nat_args_q(
     m: &mut MetaM<'_>,
     args: LArray<Expr>,
@@ -1028,11 +1035,16 @@ pub fn entry_norm_of_nat_args_q(
 }
 
 /// `isTrueCond e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isTrueCond", boxed)]
 pub fn entry_is_true_cond(e: Expr) -> bool {
     is_true_cond(&e)
 }
 
 /// `isFalseCond e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond",
+    boxed
+)]
 pub fn entry_is_false_cond(e: Expr) -> bool {
     is_false_cond(&e)
 }
@@ -1041,6 +1053,10 @@ pub fn entry_is_false_cond(e: Expr) -> bool {
 // lambda.
 
 /// `instReprShouldCanonResult._lam_0 r prec`: the constructor's name as a `Format.text`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0",
+    boxed
+)]
 pub fn entry_inst_repr_should_canon_result_lam_0(
     r: u8,
     _prec: &lean_obj::Obj,
@@ -1060,6 +1076,9 @@ lean_obj::import! {
 }
 
 /// `instReprShouldCanonResult`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult"
+)]
 pub fn inst_repr_should_canon_result() -> lean_obj::Obj {
     lean_obj::Value::into_obj(repr_pap())
 }

@@ -299,6 +299,7 @@ pub fn trim(proof: &LArray<IntAction>) -> Result<Vec<IntAction>, String> {
 }
 
 /// `trim proof` (the compiled signature's forms: `Except String (Array IntAction)`).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LRAT.trim", boxed)]
 pub fn entry_trim(proof: &LArray<IntAction>) -> Except<LString, LArray<IntAction>> {
     match trim(proof) {
         Ok(v) => Except::ok(LArray::from_vec(v)),

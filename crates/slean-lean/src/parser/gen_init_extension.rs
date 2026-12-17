@@ -15,6 +15,11 @@ use lean_types::lean::parser::extension::{
 use slean_lean::core::rt::names::{Part as P, name_parts as name};
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("term_parser")]),
@@ -42,6 +47,11 @@ pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
         slean_init::lean_globals::init::prelude::CHOICE_KIND
@@ -97,6 +107,11 @@ pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3226070615._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3226070615._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
         name(&[P::S("command_parser")]),
@@ -124,6 +139,11 @@ pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::
 }
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.346849000._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.346849000._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_term_parser")]),
@@ -152,6 +172,11 @@ pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::E
 }
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.2342493449._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.2342493449._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_2342493449_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
         name(&[P::S("builtin_command_parser")]),

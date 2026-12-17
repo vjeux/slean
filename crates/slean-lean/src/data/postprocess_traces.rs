@@ -20,6 +20,7 @@ type CoreResult<T> = Result<T, Exception>;
 type Message = BaseMessage<MessageData>;
 
 /// `TraceTree.data?`: the node's `TraceData`, `none` for a leaf.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.data?", boxed)]
 pub fn data_q(t: &TraceTree) -> lean_types::Option<TraceData> {
     match t.view() {
         TraceTreeView::Node { data, .. } => lean_types::Option::some(data.clone()),
@@ -29,6 +30,7 @@ pub fn data_q(t: &TraceTree) -> lean_types::Option<TraceData> {
 }
 
 /// `TraceTree.children`: a node's children, `#[]` for a leaf.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.children", boxed)]
 pub fn children(t: &TraceTree) -> LArray<TraceTree> {
     match t.view() {
         TraceTreeView::Node { children, .. } => children.clone(),
@@ -38,6 +40,7 @@ pub fn children(t: &TraceTree) -> LArray<TraceTree> {
 }
 
 /// `TraceTree.withChildren t children`: a node with its children replaced; a leaf unchanged.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.withChildren")]
 pub fn with_children(t: TraceTree, children: LArray<TraceTree>) -> TraceTree {
     match t.view() {
         TraceTreeView::Node {
@@ -49,6 +52,7 @@ pub fn with_children(t: TraceTree, children: LArray<TraceTree>) -> TraceTree {
 }
 
 /// `TraceTree.modifyData t f`: a node with `f` applied to its `TraceData`; a leaf unchanged.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.modifyData")]
 pub fn modify_data(t: TraceTree, f: Obj) -> TraceTree {
     match t.view() {
         TraceTreeView::Node {
@@ -71,6 +75,7 @@ pub fn modify_data(t: TraceTree, f: Obj) -> TraceTree {
 }
 
 /// `TraceTree.elapsed`: the node's `stopTime - startTime` in seconds, `0` without data.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.elapsed", boxed)]
 pub fn elapsed(t: &TraceTree) -> f64 {
     match t.view() {
         TraceTreeView::Node { data, .. } => data.stop_time() - data.start_time(),
@@ -81,6 +86,7 @@ pub fn elapsed(t: &TraceTree) -> f64 {
 
 /// `TraceTree.selfElapsed`: `max 0 (t.elapsed - t.children.foldl (· + ·.elapsed) 0)`
 /// (`max` of `maxOfLe`: `if 0 ≤ x then x else 0`).
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.selfElapsed", boxed)]
 pub fn self_elapsed(t: &TraceTree) -> f64 {
     let kids = children(t).iter().fold(0.0, |s, c| s + elapsed(c));
     let x = elapsed(t) - kids;
@@ -127,6 +133,7 @@ fn id_closure() -> Obj {
 
 /// `TraceTree.ofMessageData msg`: trace message data decomposed into a tree, the context
 /// wrappers peeled off above each node kept as its `wrap`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.ofMessageData")]
 pub fn of_message_data(msg: MessageData) -> TraceTree {
     of_message_data_go(None, msg)
 }
@@ -163,6 +170,7 @@ fn of_message_data_go(wrap: Option<Obj>, m: MessageData) -> TraceTree {
 
 /// `TraceTree.toMessageData`: a node's `wrap` around `.trace data msg` of its reassembled
 /// children; a leaf's message.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.toMessageData")]
 pub fn to_message_data(t: TraceTree) -> MessageData {
     to_message_data_ref(&t)
 }
@@ -194,6 +202,7 @@ fn pattern(m: &mut CoreM<'_>, p: &Obj, t: &TraceTree) -> CoreResult<bool> {
 
 /// `TraceTree.collectSubtrees p t acc`: `acc` with `t` pushed when `p t`, else with the
 /// maximal matching subtrees of its children, in order.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.collectSubtrees", boxed)]
 pub fn collect_subtrees(
     m: &mut CoreM<'_>,
     p: Obj,
@@ -212,6 +221,7 @@ pub fn collect_subtrees(
 
 /// `TraceTree.filterSubtrees p t`: `t` when `p t`; else `t` over its children's filtered
 /// subtrees, `none` when none is left.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.filterSubtrees", boxed)]
 pub fn filter_subtrees(
     m: &mut CoreM<'_>,
     p: Obj,
@@ -238,6 +248,7 @@ pub fn filter_subtrees(
 /// `traceContainer? data`: the container `addTraceAsMessages` makes (``.tagged `trace <| .trace
 /// _ _ roots``, maybe inside context wrappers) as the function rebuilding it from new roots and
 /// its roots; `none` for any other message data.
+#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.traceContainer?")]
 pub fn trace_container_q(
     data: MessageData,
 ) -> lean_types::Option<lean_types::Prod<Obj, LArray<MessageData>>> {
@@ -300,6 +311,7 @@ fn trace_container_go(
 
 /// `postprocessMessage post msg`: a trace message's roots through `post` (a
 /// `TracePostprocessor`), `none` when it drops them all; any other message unchanged.
+#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.postprocessMessage", boxed)]
 pub fn postprocess_message(
     m: &mut CoreM<'_>,
     post: Obj,
@@ -325,6 +337,7 @@ pub fn postprocess_message(
 }
 
 /// `TraceTree.cls?`: a node's trace class, `none` for a leaf.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.cls?", boxed)]
 pub fn cls_q(t: &TraceTree) -> lean_types::Option<Name> {
     match t.view() {
         TraceTreeView::Node { data, .. } => lean_types::Option::some(data.cls().clone()),
@@ -346,6 +359,7 @@ pub fn result_q(t: &TraceTree) -> Option<TraceResult> {
 }
 
 /// `TraceTree.result?` as Lean's `Option TraceResult`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.result?", boxed)]
 pub fn result_q_obj(t: &TraceTree) -> lean_types::Option<lean_types::Boxed<TraceResult>> {
     match result_q(t) {
         Some(r) => {
@@ -368,6 +382,7 @@ fn to_emoji(r: TraceResult) -> &'static str {
 
 /// `TraceTree.headText`: the node's message (its `wrap` around it, without its children) as a
 /// string, after its result's emoji; a leaf's message as a string.
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.headText", world, boxed)]
 pub fn head_text(t: TraceTree) -> lean_obj::LString {
     match t.view() {
         TraceTreeView::Node { msg, wrap, .. } => {
@@ -388,6 +403,7 @@ pub fn head_text(t: TraceTree) -> lean_obj::LString {
 // Lean/PostprocessTraces/Postprocessors.lean: the built-in trace patterns and postprocessors.
 
 /// `ofClass cls t`: whether the node's class is `cls`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.ofClass", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn of_class(_m: &mut CoreM<'_>, cls: Name, t: &TraceTree) -> CoreResult<bool> {
     Ok(cls_q(&t)
         .get()
@@ -395,6 +411,12 @@ pub fn of_class(_m: &mut CoreM<'_>, cls: Name, t: &TraceTree) -> CoreResult<bool
 }
 
 /// `containsString pat t`: whether the node's class (`toString`) or head text contains `pat`.
+#[lean_obj::lean_export(
+    "Lean.PostprocessTraces.containsString",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn contains_string(
     _m: &mut CoreM<'_>,
     pat: lean_obj::LString,
@@ -410,21 +432,25 @@ pub fn contains_string(
 }
 
 /// `succeeded t`: `t.result? == some .success`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.succeeded", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn succeeded(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
     Ok(result_q(&t) == Some(TraceResult::Success))
 }
 
 /// `failed t`: `t.result? == some .failure`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.failed", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn failed(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
     Ok(result_q(&t) == Some(TraceResult::Failure))
 }
 
 /// `errored t`: `t.result? == some .error`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.errored", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn errored(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
     Ok(result_q(&t) == Some(TraceResult::Error))
 }
 
 /// `unsuccessful t`: a failure or an error.
+#[lean_obj::lean_export("Lean.PostprocessTraces.unsuccessful", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn unsuccessful(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
     Ok(matches!(
         result_q(&t),
@@ -433,16 +459,19 @@ pub fn unsuccessful(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
 }
 
 /// `minTimeMs ms t`: `t.elapsed * 1000 ≥ ms`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.minTimeMs", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn min_time_ms(_m: &mut CoreM<'_>, ms: f64, t: &TraceTree) -> CoreResult<bool> {
     Ok(ms <= elapsed(&t) * 1000.0)
 }
 
 /// `minSelfTimeMs ms t`: `t.selfElapsed * 1000 ≥ ms`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.minSelfTimeMs", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn min_self_time_ms(_m: &mut CoreM<'_>, ms: f64, t: &TraceTree) -> CoreResult<bool> {
     Ok(ms <= self_elapsed(&t) * 1000.0)
 }
 
 /// `filterSubtrees p roots`: `roots.filterMapM (·.filterSubtrees p)`.
+#[lean_obj::lean_export("Lean.PostprocessTraces.filterSubtrees", boxed)]
 pub fn filter_roots(
     m: &mut CoreM<'_>,
     p: Obj,
@@ -458,6 +487,7 @@ pub fn filter_roots(
 }
 
 /// `hoist p roots`: the matching subtrees of every root, in order (`collectSubtrees`).
+#[lean_obj::lean_export("Lean.PostprocessTraces.hoist", boxed)]
 pub fn hoist(
     m: &mut CoreM<'_>,
     p: Obj,
@@ -506,6 +536,7 @@ fn expose_go(m: &mut CoreM<'_>, p: &Obj, t: TraceTree) -> CoreResult<(TraceTree,
 }
 
 /// `exposeSubtrees p roots`: each root with the ancestors of its matches expanded.
+#[lean_obj::lean_export("Lean.PostprocessTraces.exposeSubtrees", boxed)]
 pub fn expose_subtrees(
     m: &mut CoreM<'_>,
     p: Obj,
@@ -556,6 +587,12 @@ fn count_go(t: &TraceTree) -> (TraceTree, u64) {
 }
 
 /// `countNodes roots`: every subtree's node count appended to its head message.
+#[lean_obj::lean_export(
+    "Lean.PostprocessTraces.countNodes",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn count_nodes(_m: &mut CoreM<'_>, roots: LArray<TraceTree>) -> CoreResult<LArray<TraceTree>> {
     Ok(LArray::from_vec(
         roots.iter().map(|r| count_go(r).0).collect(),
@@ -601,6 +638,12 @@ fn self_time_go(t: &TraceTree) -> TraceTree {
 }
 
 /// `selfTime roots`: every timed subtree's self time appended to its head message.
+#[lean_obj::lean_export(
+    "Lean.PostprocessTraces.selfTime",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn self_time(_m: &mut CoreM<'_>, roots: LArray<TraceTree>) -> CoreResult<LArray<TraceTree>> {
     Ok(LArray::from_vec(roots.iter().map(self_time_go).collect()))
 }
@@ -709,6 +752,10 @@ fn abort_term() -> Exception {
 /// `evalPostprocessor post` (private): the postprocessor term, opened in `Lean.PostprocessTraces`
 /// and ascribed `TracePostprocessor`, elaborated without modifying the environment and evaluated;
 /// elaboration errors abort (`throwAbortTerm`) instead of a redundant `sorryAx` evaluation error.
+#[lean_obj::lean_export(
+    "_private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor",
+    boxed
+)]
 pub fn eval_postprocessor(
     m: &mut TermM<'_>,
     post: lean_types::init::prelude::TSyntax,
@@ -791,6 +838,7 @@ fn meta_set_env(m: &mut TermM<'_>, env: lean_types::lean::environment::LeanEnvir
 
 /// `evalPostprocessorTopLevel post`: the postprocessor evaluated by `runTermElabM`, the trace
 /// state restored afterwards so that the term's own elaboration leaves no traces.
+#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel", boxed)]
 pub fn eval_postprocessor_top_level(
     m: &mut CommandM<'_>,
     post: lean_types::init::prelude::TSyntax,
@@ -815,6 +863,7 @@ pub fn eval_postprocessor_top_level(
 /// `runAndCollectMessages cmd`: every message the command produces, synchronous ones and its
 /// snapshot tasks' (which are then cleared, so nothing is reported twice); the message log and
 /// the info trees recorded before are restored around it, even on an exception.
+#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.runAndCollectMessages", boxed)]
 pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult<LArray<Message>> {
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     use lean_types::lean::language::basic::{
@@ -874,6 +923,11 @@ fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CoreResult<()> {
 /// `elabPostprocessTraces` (`@[command_elab postprocessTracesCmd]`): `postprocess_traces post in
 /// cmd` runs `cmd` and adds each message it produced through `post` (an error in `post` logged
 /// and the identity used; a failure of `post` on a message logged and the message kept).
+#[lean_obj::lean_export(
+    "Lean.Elab.PostprocessTraces.elabPostprocessTraces",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<Obj> {
     let kind = name_of(&["Lean", "PostprocessTraces", "postprocessTracesCmd"]);
     let (post, cmd) = match stx.view() {
@@ -945,6 +999,11 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
 
 /// `instance : Inhabited TracePostprocessor := ⟨fun roots => pure roots⟩`'s lambda (a `CoreM`
 /// action): the roots unchanged.
+#[lean_obj::lean_export(
+    "Lean.PostprocessTraces.instInhabitedTracePostprocessor._lam_0",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn inst_inhabited_trace_postprocessor_lam_0(
     _m: &mut lean_types::monad::CoreM<'_>,
     roots: Obj,
@@ -962,6 +1021,7 @@ lean_obj::import! {
 /// `Lean.throwError` specialized at `elabStoreTraceAs` (StoredTraces.lean's `store_traces_as`
 /// command, through `addConstInfo`'s unknown-constant error; `CommandElabM`): `throwError msg` in
 /// `CommandElabM`, which [`command_throw_error_pap`] is.
+#[lean_obj::lean_export("Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18", erased = [0], world, boxed)]
 pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
     command_throw_error_pap().apply(vec![
         Obj::boxed(0),
@@ -991,14 +1051,14 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_MESSAGEDATA_NIL: lean_obj::Obj = "l_Lean_MessageData_nil";
     }
-    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_instinhabitedtracepostprocessor "Lean.PostprocessTraces.instInhabitedTracePostprocessor" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTracePostprocessor")] pub c_l_lean_postprocesstraces_instinhabitedtracepostprocessor "Lean.PostprocessTraces.instInhabitedTracePostprocessor" = {
         obj(p_l_lean_postprocesstraces_instinhabitedtracepostprocessor_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_instinhabitedtracetree "Lean.PostprocessTraces.instInhabitedTraceTree" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.instInhabitedTraceTree")] pub c_l_lean_postprocesstraces_instinhabitedtracetree "Lean.PostprocessTraces.instInhabitedTraceTree" = {
         let v1555_x_1 = G_L_LEAN_MESSAGEDATA_NIL.get().clone();
         ctor(1, [v1555_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessTracesCmd")] pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
         let v1584_x_1 = nat(0);
         let v1583_x_1 = s("command");
         let v1584_x_2 = f_l_lean_name_mkstr1(v1583_x_1.clone());

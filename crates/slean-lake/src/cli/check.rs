@@ -60,11 +60,13 @@ fn project_dir(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getProjectDir`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getProjectDir", io, boxed)]
 pub fn get_project_dir(ctx: &Obj) -> Result<FilePath, IoError> {
     Ok(project_dir(ctx))
 }
 
 /// `Lake.Check.getLegalAxioms`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLegalAxioms", io, boxed)]
 pub fn get_legal_axioms(ctx: &Obj) -> Result<LArray<lean_types::init::prelude::Name>, IoError> {
     Ok(LArray::cast_ref(field(ctx, 5)).clone())
 }
@@ -75,6 +77,7 @@ fn lean_prefix(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getLeanPrefix`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLeanPrefix", io, boxed)]
 pub fn get_lean_prefix(ctx: &Obj) -> Result<FilePath, IoError> {
     Ok(lean_prefix(ctx))
 }
@@ -85,11 +88,13 @@ fn lake_home(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getLakeHome`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLakeHome", io, boxed)]
 pub fn get_lake_home(ctx: &Obj) -> Result<FilePath, IoError> {
     Ok(lake_home(ctx))
 }
 
 /// `Lake.Check.whichExe exe`: `which exe`'s trimmed answer, nothing when it fails or is empty.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.whichExe", io, boxed)]
 pub fn which_exe(exe: LString) -> Result<LOption<FilePath>, IoError> {
     let args = spawn_args("which", &[exe.as_str().to_string()], None, vec![]);
     let Ok(out) = slean_init::system::init::system::io::output(args, &LOption::none()) else {
@@ -107,6 +112,7 @@ pub fn which_exe(exe: LString) -> Result<LOption<FilePath>, IoError> {
 }
 
 /// `Lake.Check.missingSandboxError cmd exe`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.missingSandboxError", boxed)]
 pub fn missing_sandbox_error(cmd: &LString, exe: &LString) -> LString {
     let (cmd, exe) = (cmd.as_str(), exe.as_str());
     LString::new(&format!(
@@ -146,6 +152,7 @@ fn env_array(env: &[(String, String)]) -> LArray<Prod<LString, LString>> {
 }
 
 /// `Lake.Check.sandboxEnv spawnArgs`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.sandboxEnv", io, boxed)]
 pub fn sandbox_env_port(sa: &Obj) -> Result<LArray<Prod<LString, LString>>, IoError> {
     Ok(env_array(&sandbox_env(sa)))
 }
@@ -232,6 +239,7 @@ fn sandbox_args(sa: &Obj, env: &[(String, String)], project_dir: &str) -> Vec<St
 }
 
 /// `Lake.Check.buildSandboxArgs spawnArgs env projectDir`: the `bwrap` command line.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.buildSandboxArgs", boxed)]
 pub fn build_sandbox_args(
     sa: Obj,
     env: &LArray<Prod<LString, LString>>,
@@ -278,12 +286,18 @@ fn sandbox_spawn(sa: &Obj, ctx: &Obj) -> SpawnArgs {
 }
 
 /// `Lake.Check.sandboxSpawnArgs spawnArgs`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.sandboxSpawnArgs", io, boxed)]
 pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
     Ok(sandbox_spawn(&sa, ctx))
 }
 
 /// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed through),
 /// a non-zero exit an error.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdout",
+    io,
+    boxed
+)]
 pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
     let out =
         slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
@@ -305,11 +319,13 @@ fn exit_code(sa: &Obj, ctx: &Obj) -> Result<u32, IoError> {
 }
 
 /// `Lake.Check.runSandBoxedExitCode spawnArgs`: the run's exit code, its output let through.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedExitCode", io, boxed)]
 pub fn run_sandboxed_exit_code(sa: Obj, ctx: &Obj) -> Result<u32, IoError> {
     exit_code(&sa, ctx)
 }
 
 /// `Lake.Check.runSandBoxed spawnArgs`: a non-zero exit is an error.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runSandBoxed", io, boxed)]
 pub fn run_sandboxed(sa: Obj, ctx: &Obj) -> Result<(), IoError> {
     let ret = exit_code(&sa, ctx)?;
     if ret != 0 {
@@ -371,6 +387,7 @@ fn grants(ctx: &Obj) -> Vec<FilePath> {
 
 /// `Lake.Check.safeResolveWorkspace`: `lake env` in the sandbox (with the network), its
 /// `LEAN_PATH` and `PATH`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeResolveWorkspace", io, boxed)]
 pub fn safe_resolve_workspace(ctx: &Obj) -> Result<Prod<LString, LString>, IoError> {
     println("Resolving dependencies")?;
     let dot_lake = ensure_dot_lake(ctx)?;
@@ -402,6 +419,7 @@ pub fn safe_resolve_workspace(ctx: &Obj) -> Result<Prod<LString, LString>, IoErr
 }
 
 /// `Lake.Check.safeResolveDeps`: `lake resolve-deps` in the sandbox (with the network).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeResolveDeps", io, boxed)]
 pub fn safe_resolve_deps(ctx: &Obj) -> Result<(), IoError> {
     println("Resolving dependencies")?;
     let dot_lake = ensure_dot_lake(ctx)?;
@@ -425,6 +443,7 @@ fn forbidden_paths() -> Vec<FilePath> {
 }
 
 /// `Lake.Check.safeLakeBuild targets`: `lake build targets` in the sandbox (no network).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeLakeBuild", io, boxed)]
 pub fn safe_lake_build(
     targets: LArray<lean_types::init::prelude::Name>,
     ctx: &Obj,
@@ -644,32 +663,42 @@ fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
 }
 
 /// `Lake.Check.getExternalKernels`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getExternalKernels", io, boxed)]
 pub fn get_external_kernels(ctx: &Obj) -> Result<Obj, IoError> {
     Ok(field(ctx, ctx_field::EXTERNAL_KERNELS).clone())
 }
 
 /// `Lake.Check.getTheoremNames`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getTheoremNames", io, boxed)]
 pub fn get_theorem_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(names(ctx, ctx_field::THEOREM_NAMES))
 }
 
 /// `Lake.Check.getDefinitionNames`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getDefinitionNames", io, boxed)]
 pub fn get_definition_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(names(ctx, ctx_field::DEFINITION_NAMES))
 }
 
 /// `Lake.Check.getChallengeModule`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getChallengeModule", io, boxed)]
 pub fn get_challenge_module(ctx: &Obj) -> Result<Name, IoError> {
     Ok(Name::cast_ref(field(ctx, ctx_field::CHALLENGE_MODULE)).clone())
 }
 
 /// `Lake.Check.getSolutionModule`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getSolutionModule", io, boxed)]
 pub fn get_solution_module(ctx: &Obj) -> Result<Name, IoError> {
     Ok(Name::cast_ref(field(ctx, ctx_field::SOLUTION_MODULE)).clone())
 }
 
 /// `Lake.Check.runSandBoxedWithStdoutTo handle spawnArgs`: the run's standard output copied
 /// to `handle`, its standard error passed through, a non-zero exit an error.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdoutTo",
+    io,
+    boxed
+)]
 pub fn run_sandboxed_with_stdout_to(handle: Obj, sa: Obj, ctx: &Obj) -> Result<(), IoError> {
     let (stderr, rc) = piped_output(&handle, sandbox_spawn(&sa, ctx))?;
     eprint(stderr)?;
@@ -694,6 +723,7 @@ fn piped_output_loop(out: &Obj, handle: &Obj) -> Result<Obj, IoError> {
 
 /// `Lake.Check.runSandBoxedWithStdoutTo.pipedOutput.loop handle child` as an entry (the second
 /// argument, the spawn arguments, is unused).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdoutTo.pipedOutput.loop", io, boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, types(x1 = "&lean_types::init::system::io::SpawnArgs", x2 = "&lean_types::init::system::io::Child"))]
 pub fn piped_output_loop_port<A: Value, C: Value>(
     handle: &Obj,
     _args: &A,
@@ -742,12 +772,18 @@ fn piped_output(handle: &Obj, args: SpawnArgs) -> Result<(LString, u32), IoError
 }
 
 /// `Lake.Check.runSandBoxedWithStdoutTo.pipedOutput` as an entry.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdoutTo.pipedOutput",
+    io,
+    boxed
+)]
 pub fn piped_output_port(handle: Obj, args: SpawnArgs) -> Result<Prod<LString, Obj>, IoError> {
     let (stderr, rc) = piped_output(&handle, args)?;
     Ok(Prod::new(stderr, boxed_rc(rc)))
 }
 
 /// `Lake.Check.forbiddenPaths`: masked with a tmpfs in every sandbox.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.forbiddenPaths")]
 pub fn forbidden_paths_array() -> LArray<FilePath> {
     LArray::from_vec(forbidden_paths())
 }
@@ -780,6 +816,7 @@ fn safe_check_export<T>(
 
 /// `Lake.Check.withSafeCheckExport f`: the export of the check, the module store's or built and
 /// exported by `lake check` in the sandbox (`LAKE_CHECK_EXPORT`).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeCheckExport", erased = [0], io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
 pub fn with_safe_check_export(f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
     safe_check_export(ctx, |p| call_m(&f, p, ctx))
 }
@@ -821,6 +858,7 @@ fn run_exporter<T>(
 
 /// `Lake.Check.withRunExporter args f`: the bundled exporter run in the sandbox, `f` on its
 /// export.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withRunExporter", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn with_run_exporter(args: LArray<LString>, f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
     run_exporter(&args, ctx, |p| call_m(&f, p, ctx))
 }
@@ -843,6 +881,7 @@ fn safe_export<T>(
 }
 
 /// `Lake.Check.withSafeExport module decls f`: the declarations of the module exported.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn with_safe_export(
     module: Name,
     decls: LArray<Name>,
@@ -869,6 +908,7 @@ fn safe_build_and_export<T>(
 
 /// `Lake.Check.withSafeBuildAndExport kind module decls f`: the module's export, the module
 /// store's or built and exported in the sandbox.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeBuildAndExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, void), red_arg_boxed)]
 pub fn with_safe_build_and_export(
     kind: u8,
     module: Name,
@@ -880,6 +920,10 @@ pub fn with_safe_build_and_export(
 }
 
 /// `Lake.Check.runExternalKernel.isNanodaKernel kernelName`: a heuristic (`noda` in the name).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.runExternalKernel.isNanodaKernel",
+    boxed
+)]
 pub fn is_nanoda_kernel(kernel_name: LString) -> bool {
     kernel_name.as_str().contains("noda")
 }
@@ -895,6 +939,7 @@ fn json_nat(n: u64) -> lean_types::lean::data::json::basic::Json {
 
 /// `Lake.Check.runExternalKernel kernelName kernelCommand solutionPath`: the kernel run in the
 /// sandbox on the solution (with a nanoda-like configuration file), why it rejected it.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runExternalKernel", io, boxed)]
 pub fn run_external_kernel(
     kernel_name: LString,
     kernel_command: LArray<LString>,
@@ -999,6 +1044,7 @@ pub fn run_external_kernel(
 }
 
 /// `Lake.Check.runBuiltinKernel solutionPath`: `leanchecker` on the export.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runBuiltinKernel", io, boxed)]
 pub fn run_builtin_kernel(solution_path: FilePath, ctx: &Obj) -> Result<LOption<LString>, IoError> {
     let checker = path_str(field(ctx, ctx_field::WHICH_LEAN_CHECKER));
     let cmd = LArray::from_vec(vec![
@@ -1011,6 +1057,7 @@ pub fn run_builtin_kernel(solution_path: FilePath, ctx: &Obj) -> Result<LOption<
 
 /// `Lake.Check.runKernels exportPath`: every checker the context names over the export, Lean's
 /// own kernel last; the first rejection thrown.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runKernels", io, boxed)]
 pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
     use lean_containers::TreeMapExt;
     use lean_types::containers::ProdApi;
@@ -1041,6 +1088,13 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
 
 /// `Lake.Check.primitiveTargets`: the kernel's built-in constants, which the challenge must
 /// have (from `git grep new_persistent_expr_const src/kernel/`).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.primitiveTargets",
+    io,
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(LArray::from_vec(
         [
@@ -1077,6 +1131,7 @@ pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
 }
 
 /// `Lake.Check.builtinTargets`: the quotient constants when `Quot.sound` is permitted.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.builtinTargets", io, boxed)]
 pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
     let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
     let sound = name_lit("Quot.sound");
@@ -1089,6 +1144,11 @@ pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
 
 /// `Lake.Check.verifyMatch.verifyCompare`: the solution's statements against the challenge's,
 /// and its axioms.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.verifyMatch.verifyCompare",
+    io,
+    boxed
+)]
 pub fn verify_compare(
     challenge_path: &FilePath,
     solution_path: &FilePath,
@@ -1119,6 +1179,7 @@ pub fn verify_compare(
 
 /// `Lake.Check.verifyMatch challengeExportPath solutionExportPath`: the comparison, then the
 /// kernels on the solution.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.verifyMatch", io, boxed)]
 pub fn verify_match(
     challenge_path: &FilePath,
     solution_path: FilePath,
@@ -1129,6 +1190,7 @@ pub fn verify_match(
 }
 
 /// `Lake.Check.compareIt`: the challenge and the solution exported, then judged.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.compareIt", io, boxed)]
 pub fn compare_it(ctx: &Obj) -> Result<(), IoError> {
     let mut export_targets: Vec<Name> = Vec::new();
     export_targets.extend(builtin_targets(ctx)?.iter().cloned());
@@ -1160,6 +1222,7 @@ pub fn compare_it(ctx: &Obj) -> Result<(), IoError> {
 }
 
 /// `Lake.Check.cannotRun msg`: a failure to even start (distinct from a judgment), exit code 2.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun", io, boxed)]
 pub fn cannot_run(msg: &LString) -> Result<u32, IoError> {
     eprintln(&format!("error: {}", msg.as_str()))?;
     Ok(2)
@@ -1171,6 +1234,7 @@ fn cannot_run_str(msg: &str) -> Result<u32, IoError> {
 
 /// `Lake.Check.checkManifest cmd projectDir`: why sandboxed resolution cannot run without the
 /// project's `lake-manifest.json` (the sandbox cannot write it).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.checkManifest", io, boxed)]
 pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Obj>, IoError> {
     if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json"))
     {
@@ -1186,6 +1250,7 @@ pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Ob
 
 /// `Lake.Check.bundledKernels lean`: the checkers release toolchains bundle besides
 /// `leanchecker` (`System.FilePath.exeExtension` is empty here).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.bundledKernels")]
 pub fn bundled_kernels(lean: Obj) -> LArray<Prod<LString, LArray<LString>>> {
     let bin_dir = FilePath::cast_ref(field(&lean, 6)).clone();
     let exe = |name: &str| LString::new(join(&bin_dir, name).to_string().as_str());
@@ -1244,6 +1309,14 @@ fn module_store(
 
 /// `Lake.Check.resolveModuleStore cmd entries`: the exports given on the command line, each
 /// checked to be a file, by kind (their real paths).
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.resolveModuleStore",
+    io,
+    boxed,
+    types(
+        x1 = "&lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::Prod<lean_obj::Obj, lean_types::Option<lean_types::init::system::file_path::FilePath>>>>"
+    )
+)]
 pub fn resolve_module_store<T: Value>(cmd: &LString, entries: &LArray<T>) -> Result<Obj, IoError> {
     let es: Vec<(String, u8, Option<Obj>)> = entries
         .iter()
@@ -1355,6 +1428,14 @@ fn context(
 
 /// `Lake.Check.mkContext cmd paranoid inadvisablyNoSandbox lean lake projectDir moduleStore`:
 /// the external tools resolved and the shared context, or why that is not possible.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.mkContext",
+    io,
+    boxed,
+    types(
+        x6 = "lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_types::init::system::file_path::FilePath>"
+    )
+)]
 pub fn mk_context<M: Value>(
     cmd: &LString,
     paranoid: bool,
@@ -1424,12 +1505,18 @@ fn external_kernels(cfg: &Obj) -> Result<Result<Obj, u32>, IoError> {
 
 /// `Lake.Check.resolveExternalKernels cfg`: the external kernels the configuration asks for,
 /// each found on `PATH`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.resolveExternalKernels",
+    io,
+    boxed
+)]
 pub fn resolve_external_kernels(cfg: Obj) -> Result<Obj, IoError> {
     let r = external_kernels(&cfg)?;
     Ok(except(r.map_err(boxed_rc)))
 }
 
 /// `Lake.Check.standardAxioms`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.standardAxioms")]
 pub fn standard_axioms() -> LArray<Name> {
     LArray::from_vec(
         ["propext", "Classical.choice", "Quot.sound"]
@@ -1440,6 +1527,13 @@ pub fn standard_axioms() -> LArray<Name> {
 
 /// `Lake.Check.checkUsedAxioms exported`: the axioms the checked modules rest on reported, any
 /// beyond `standardAxioms` rejected.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.checkUsedAxioms",
+    io,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn check_used_axioms(
     exported: lean_types::lean_export::parse::ExportedEnv,
     _ctx: &Obj,
@@ -1481,6 +1575,7 @@ pub fn check_used_axioms(
 }
 
 /// `Lake.Check.checkProject`: the module roots checked against the kernels with no challenge.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.checkProject", io, boxed)]
 pub fn check_project(ctx: &Obj) -> Result<(), IoError> {
     if module_store_get(ctx, MK_CHECK).is_none() {
         safe_resolve_deps(ctx)?;
@@ -1495,6 +1590,7 @@ pub fn check_project(ctx: &Obj) -> Result<(), IoError> {
 /// `Lake.Check.runComparator configFile? challengeFromExport? solutionFromExport? paranoid
 /// inadvisablyNoSandbox lean lake projectDir`: `lake comparator`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Check.runComparator", io, boxed)]
 pub fn run_comparator(
     config_file: &LOption<FilePath>,
     challenge_from_export: LOption<FilePath>,
@@ -1647,6 +1743,7 @@ fn project_dir_of(ctx: &Obj) -> FilePath {
 /// `Lake.Check.runCheck fromExport? paranoid inadvisablyNoSandbox lean lake projectDir`:
 /// `lake check`, the default targets judged by the kernels, with the axioms `standardAxioms`
 /// permits.
+#[lean_obj::lean_export("Lake.Check.runCheck", io, boxed)]
 pub fn run_check(
     from_export: LOption<FilePath>,
     paranoid: bool,
@@ -1695,7 +1792,7 @@ pub fn run_check(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._boxed_const_1")] pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._lam_0._closed_0._boxed_const_1")] pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1")] pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
 }

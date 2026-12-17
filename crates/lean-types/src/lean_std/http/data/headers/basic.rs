@@ -9,6 +9,7 @@ pub struct Connection {
 
 #[lean_obj::lean_struct("Std.Http.Header.ContentLength", trivial)]
 #[derive(LeanBEq, LeanRepr)]
+#[lean(skip(BEq, Repr))]
 pub struct ContentLength {
     length: lean_obj::Nat,
 }

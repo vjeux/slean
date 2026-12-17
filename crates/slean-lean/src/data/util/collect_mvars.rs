@@ -89,24 +89,28 @@ impl St {
 }
 
 /// `visit e s`.
+#[lean_obj::lean_export("Lean.CollectMVars.visit")]
 pub fn visit(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.visit(&e);
     st.state()
 }
 /// `main e s`.
+#[lean_obj::lean_export("Lean.CollectMVars.main")]
 pub fn main(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.main(&e);
     st.state()
 }
 /// `Expr.collectMVars s e`: `visit e s`.
+#[lean_obj::lean_export("Lean.Expr.collectMVars")]
 pub fn collect_mvars(s: State, e: Expr) -> State {
     visit(e, s)
 }
 
 /// `instance : Inhabited State := ⟨{}⟩`: an empty visited set (`Std.HashSet.empty`, 16 buckets),
 /// in v4.37 an empty `mvarSet` (a `TreeSet`'s leaf), and no result.
+#[lean_obj::lean_export("Lean.CollectMVars.instInhabitedState")]
 pub fn inst_inhabited_state() -> lean_obj::Obj {
     let buckets: LArray<lean_obj::Obj> = LArray::from_vec(vec![lean_obj::Obj::boxed(0); 16]);
     let set = lean_obj::Obj::new_ctor(

@@ -10,6 +10,12 @@ use lean_types::init::system::io_error::Error as IoError;
 /// `src/Lean/Linter/DocsOnAlt.lean`'s `builtin_initialize addLinter docsOnAlt`: its `initFn`, the
 /// linter as its closed term builds it (`run` the pap of the ported `docsOnAlt._lam_3` over the
 /// paps of `_lam_2`, `_lam_1` and `_lam_0`; `name` its private declaration name), FR25/FR26.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.initFn._@.Lean.Linter.DocsOnAlt.3556210182._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_add_docs_on_alt() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::{Linter, LinterApi as _};
@@ -45,6 +51,11 @@ type NameMap =
 /// registerPersistentEnvExtension { mkInitial, addImportedFn, addEntryFn, exportEntriesFn, statsFn
 /// }`: its `initFn`, every callback the pap of an exported lambda the compiled closed terms build
 /// (`mkInitial`/`addImportedFn` over `builtinHandlersRef`), FR25/FR26.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -95,6 +106,9 @@ fn local_entries(s: &Obj) -> lean_obj::LArray<Obj> {
 }
 
 /// `missingDocsExt`'s `exportEntriesFn := fun s => s.1.reverse.toArray` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2"
+)]
 pub fn missing_docs_ext_lam_0(s: Obj) -> Obj {
     use lean_obj::Value as _;
     local_entries(&s).into_obj()
@@ -102,6 +116,9 @@ pub fn missing_docs_ext_lam_0(s: Obj) -> Obj {
 
 /// `missingDocsExt`'s `statsFn := fun s => format "number of local entries: " ++ format
 /// s.1.length` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2"
+)]
 pub fn missing_docs_ext_lam_1(s: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
@@ -118,6 +135,10 @@ pub fn missing_docs_ext_lam_1(s: Obj) -> Obj {
 
 /// `missingDocsExt`'s `exportEntriesFnEx`, derived from `exportEntriesFn` (`initFn._lam_2`): the
 /// entries at every `.olean` level.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2",
+    boxed
+)]
 pub fn missing_docs_ext_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -127,6 +148,9 @@ pub fn missing_docs_ext_lam_2(_env: &Obj, s: Obj) -> Obj {
 
 /// `missingDocsExt`'s `addEntryFn := fun (entries, s) (n, k, h) => ((n, k)::entries, s.insert k
 /// h)` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2"
+)]
 pub fn missing_docs_ext_lam_3(st: Obj, e: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_obj::Value as _;
@@ -147,6 +171,11 @@ pub fn missing_docs_ext_lam_3(st: Obj, e: Obj) -> Obj {
 }
 
 /// `missingDocsExt`'s `mkInitial := return ([], ← builtinHandlersRef.get)` (`initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_4._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn missing_docs_ext_lam_4(r: &Obj) -> Obj {
     use lean_types::ProdApi as _;
     use lean_types::containers::ListApi as _;
@@ -162,6 +191,11 @@ pub fn missing_docs_ext_lam_4(r: &Obj) -> Obj {
 
 /// `missingDocsExt`'s `addImportedFn` (`initFn._lam_5`, at `ImportM`): the builtin handlers, then
 /// every imported `(declName, key)` inserted with `mkHandler declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_5._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn missing_docs_ext_lam_5(r: &Obj, mods: &Obj, ctx: &Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_obj::Value as _;
@@ -202,6 +236,12 @@ lean_obj::import! {
 /// `src/Lean/Linter/MissingDocs.lean`'s `builtin_initialize let mkAttr builtin name :=
 /// registerBuiltinAttribute {…}; mkAttr true `builtin_missing_docs_handler; mkAttr false
 /// `missing_docs_handler`: its `initFn` (`mkAttr` inlined; `ref` the initFn's own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_missing_docs_handler_attrs() -> Result<Obj, IoError> {
     missing_docs_handler_attr(true, "builtin_missing_docs_handler")?;
     missing_docs_handler_attr(false, "missing_docs_handler")
@@ -245,6 +285,11 @@ fn missing_docs_handler_attr(builtin: bool, attr_name: &str) -> Result<Obj, IoEr
 
 /// The missing-docs-handler attributes' default `erase` (`initFn._lam_0`): the attribute cannot
 /// be erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn missing_docs_handler_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -259,6 +304,11 @@ pub fn missing_docs_handler_attr_erase(
 /// declName (addBuiltinHandler key h)`, else `missingDocsExt.addEntry env (declName, key, ←
 /// mkHandler declName)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn missing_docs_handler_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     lean: Obj,

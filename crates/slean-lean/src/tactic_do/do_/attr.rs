@@ -1254,16 +1254,19 @@ pub fn add_simp_spec_theorems_from_const(
 const PRIO_HIGH: usize = 10000;
 
 /// `explicitSpecPrio`: `eval_prio high + 3000`, the band of a spec named in `vcgen [...]`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.explicitSpecPrio")]
 pub fn explicit_spec_prio() -> Nat {
     Nat::small(PRIO_HIGH + 3000)
 }
 
 /// `starSpecPrio`: `eval_prio high + 2000`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.starSpecPrio")]
 pub fn star_spec_prio() -> Nat {
     Nat::small(PRIO_HIGH + 2000)
 }
 
 /// `unfoldSpecPrio`: `eval_prio high + 1000`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.unfoldSpecPrio")]
 pub fn unfold_spec_prio() -> Nat {
     Nat::small(PRIO_HIGH + 1000)
 }
@@ -1286,6 +1289,7 @@ static SIMP_S_PRED_CONFIG_V: lean_obj::LeanLazy<lean_types::lean::meta::basic::C
 
 /// `simpSPredConfig`: `simpGlobalConfig`'s configuration with `iota`, `beta`, `zeta`, `zetaDelta`
 /// and `proj := .yesWithDelta` (built once, spec 002 FR16).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.simpSPredConfig")]
 pub fn simp_s_pred_config() -> lean_types::lean::meta::basic::ConfigWithKey {
     SIMP_S_PRED_CONFIG_V.get().clone()
 }
@@ -1359,6 +1363,7 @@ static DO_INST_TO_MESSAGE_DATA_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_to_message_data_spec_proof_pap()));
 
 /// The legacy `instToMessageDataSpecProof` (the instance is its one method's closure).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instToMessageDataSpecProof")]
 pub fn do_inst_to_message_data_spec_proof() -> lean_obj::Obj {
     DO_INST_TO_MESSAGE_DATA_SPEC_PROOF_V.get().clone()
 }
@@ -1367,6 +1372,7 @@ static INST_TO_MESSAGE_DATA_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_message_data_spec_proof_pap()));
 
 /// `instToMessageDataSpecProof` (the instance is its one method's closure).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instToMessageDataSpecProof")]
 pub fn inst_to_message_data_spec_proof() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_SPEC_PROOF_V.get().clone()
 }
@@ -1380,6 +1386,7 @@ static DO_INST_HASHABLE_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_hashable_spec_proof_pap()));
 
 /// The legacy `instHashableSpecProof`: `hash sp := hash sp.key` (spec 002 FR16).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof")]
 pub fn do_inst_hashable_spec_proof() -> lean_obj::Obj {
     DO_INST_HASHABLE_SPEC_PROOF_V.get().clone()
 }
@@ -1388,6 +1395,7 @@ static INST_HASHABLE_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_hashable_spec_proof_pap()));
 
 /// `instHashableSpecProof`: `hash sp := hash sp.key`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof")]
 pub fn inst_hashable_spec_proof() -> lean_obj::Obj {
     INST_HASHABLE_SPEC_PROOF_V.get().clone()
 }
@@ -1408,6 +1416,7 @@ pub fn spec_theorem_beq(
 }
 
 /// `instBEqSpecTheorem`: `beq a b := a.proof == b.proof`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecTheorem")]
 pub fn inst_beq_spec_theorem() -> lean_obj::Obj {
     INST_BEQ_SPEC_THEOREM_V.get().clone()
 }
@@ -1528,21 +1537,25 @@ pub fn spec_theorems_erase(
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 /// `mkSpecExt`'s `exportEntry?` (`_lam_0`, its default): `.uniform (some e)`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_0", boxed)]
 pub fn mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
     crate::meta::startup::export_uniform(env.clone(), e)
 }
 
 /// `mkSpecExt`'s `finalizeImport` (`_lam_1`, its default `id`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_1", boxed)]
 pub fn mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// The legacy `mkSpecExt`'s `exportEntry?` (`_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_0", boxed)]
 pub fn do_mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
     mk_spec_ext_export(env, e)
 }
 
 /// The legacy `mkSpecExt`'s `finalizeImport` (`_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_1", boxed)]
 pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
     mk_spec_ext_finalize(s)
 }
@@ -1553,6 +1566,7 @@ pub mod exports {
         do_mk_spec_ext_export, do_mk_spec_ext_finalize, mk_spec_ext_export, mk_spec_ext_finalize,
     };
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecExtension.addSpecTheoremFromConst", boxed, repr(x3 = u8))]
     pub fn do_add_spec_theorem_from_const(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -1564,6 +1578,10 @@ pub mod exports {
         super::do_add_spec_theorem_from_const(m, &ext, &decl_name, &prio, attr_kind)
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.SpecAttr.SpecExtension.addSpecTheoremFromLocal",
+        boxed
+    )]
     pub fn do_add_spec_theorem_from_local(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -1574,6 +1592,7 @@ pub mod exports {
         super::do_add_spec_theorem_from_local(m, &ext, &fvar, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecExtension.addSpecTheoremFromConst", boxed, repr(x3 = u8))]
     pub fn add_spec_theorem_from_const(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -1585,6 +1604,10 @@ pub mod exports {
         super::add_spec_theorem_from_const(m, &ext, &decl_name, &prio, attr_kind)
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.VCGen.SpecAttr.SpecExtension.addSpecTheoremFromLocal",
+        boxed
+    )]
     pub fn add_spec_theorem_from_local(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -1595,6 +1618,7 @@ pub mod exports {
         super::add_spec_theorem_from_local(m, &ext, &fvar, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecExtension.addSimpSpecTheoremsFromConst", boxed, repr(x3 = u8))]
     pub fn add_simp_spec_theorems_from_const(
         m: &mut MetaM<'_>,
         ext: lean_obj::Obj,
@@ -1606,6 +1630,7 @@ pub mod exports {
         super::add_simp_spec_theorems_from_const(m, &ext, &decl_name, &prio, attr_kind)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.insert")]
     pub fn do_spec_theorems_insert(
         d: DoSpecAttrSpecTheorems,
         e: DoSpecAttrSpecTheorem,
@@ -1613,6 +1638,7 @@ pub mod exports {
         super::do_spec_theorems_insert(d, e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.isErased", boxed)]
     pub fn do_spec_theorems_is_erased(
         d: &DoSpecAttrSpecTheorems,
         thm_id: &DoSpecAttrSpecProof,
@@ -1620,6 +1646,7 @@ pub mod exports {
         super::do_spec_theorems_is_erased(d, thm_id)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.erase")]
     pub fn do_spec_theorems_erase(
         d: DoSpecAttrSpecTheorems,
         thm_id: DoSpecAttrSpecProof,
@@ -1627,6 +1654,7 @@ pub mod exports {
         super::do_spec_theorems_erase(d, thm_id)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.insert")]
     pub fn spec_theorems_insert(
         d: VCGenSpecAttrSpecTheorems,
         e: VCGenSpecAttrSpecTheorem,
@@ -1634,6 +1662,7 @@ pub mod exports {
         super::spec_theorems_insert(d, e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.isErased", boxed)]
     pub fn spec_theorems_is_erased(
         d: &VCGenSpecAttrSpecTheorems,
         thm_id: &VCGenSpecAttrSpecProof,
@@ -1641,6 +1670,7 @@ pub mod exports {
         super::spec_theorems_is_erased(d, thm_id)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.erase")]
     pub fn spec_theorems_erase(
         d: VCGenSpecAttrSpecTheorems,
         thm_id: VCGenSpecAttrSpecProof,
@@ -1649,16 +1679,19 @@ pub mod exports {
     }
 
     /// The legacy `instToMessageDataSpecProof._lam_0`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instToMessageDataSpecProof._lam_0")]
     pub fn do_spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {
         super::do_spec_proof_to_message_data(&DoSpecAttrSpecProof::from_obj(p)).into_obj()
     }
 
     /// `instToMessageDataSpecProof._lam_0`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instToMessageDataSpecProof._lam_0")]
     pub fn spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {
         super::spec_proof_to_message_data(&VCGenSpecAttrSpecProof::from_obj(p)).into_obj()
     }
 
     /// The legacy `instHashableSpecProof._lam_0`: `hash sp.key`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof._lam_0", boxed)]
     pub fn do_spec_proof_hash(p: &lean_obj::Obj) -> u64 {
         super::name_hash(&super::do_spec_proof_key(&DoSpecAttrSpecProof::from_obj(
             p.clone(),
@@ -1666,6 +1699,7 @@ pub mod exports {
     }
 
     /// `instHashableSpecProof._lam_0`: `hash sp.key`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0", boxed)]
     pub fn spec_proof_hash(p: &lean_obj::Obj) -> u64 {
         super::name_hash(&super::spec_proof_key(&VCGenSpecAttrSpecProof::from_obj(
             p.clone(),
@@ -1673,6 +1707,7 @@ pub mod exports {
     }
 
     /// `instBEqSpecTheorem._lam_0`: `a.proof == b.proof`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecTheorem._lam_0", boxed)]
     pub fn spec_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
         use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem as T;
         u8::from(super::spec_theorem_beq(
@@ -1681,6 +1716,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.getSpecSimpTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_spec_simp_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
     ) -> Result<
@@ -1691,6 +1727,7 @@ pub mod exports {
         super::get_spec_simp_theorems(c)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecExtension.getTheorems", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn do_spec_extension_get_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
         ext: &lean_obj::Obj,
@@ -1702,6 +1739,7 @@ pub mod exports {
         Ok(super::do_spec_extension_get_theorems(c, ext))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.getSpecTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn do_get_spec_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
     ) -> Result<
@@ -1712,6 +1750,7 @@ pub mod exports {
         Ok(super::do_get_spec_theorems(c))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecExtension.getTheorems", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn spec_extension_get_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
         ext: &lean_obj::Obj,
@@ -1723,6 +1762,7 @@ pub mod exports {
         Ok(super::spec_extension_get_theorems(c, ext))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.getSpecTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_spec_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
     ) -> Result<
@@ -1733,6 +1773,7 @@ pub mod exports {
         Ok(super::get_spec_theorems(c))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.computeMVarBetaPotentialForSPred", boxed)]
     pub fn compute_m_var_beta_potential_for_s_pred(
         m: &mut MetaM<'_>,
         xs: LArray<Expr>,
@@ -1744,11 +1785,13 @@ pub mod exports {
         super::compute_m_var_beta_potential_for_s_pred(m, &xs, &sigmas, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.unfoldSpecEqn?", boxed)]
     pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LOption<Name>> {
         crate::tactic_do::util::init();
         super::unfold_spec_eqn_q(m, &decl_name).map(LOption::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.simpSpecTheorems", boxed)]
     pub fn simp_spec_theorems(
         m: &mut MetaM<'_>,
         entries: &LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>,
@@ -1759,6 +1802,7 @@ pub mod exports {
         super::simp_spec_theorems(m, &entries, &prio).map(LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.specEraseProofs", boxed)]
     pub fn spec_erase_proofs(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -1767,6 +1811,7 @@ pub mod exports {
         super::spec_erase_proofs(m, &decl_name).map(LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.isSpecInvariantType", boxed)]
     pub fn is_spec_invariant_type(
         env: lean_types::lean::environment::LeanEnvironment,
         ty: &Expr,
@@ -1775,6 +1820,10 @@ pub mod exports {
         super::is_spec_invariant_type(&env, ty)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.mkSpecTheorem",
+        boxed
+    )]
     pub fn do_mk_spec_theorem(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1785,6 +1834,7 @@ pub mod exports {
         super::do_mk_spec_theorem(m, &ty, proof, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecTheoremFromConst", boxed)]
     pub fn do_mk_spec_theorem_from_const(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -1794,6 +1844,7 @@ pub mod exports {
         super::do_mk_spec_theorem_from_const(m, &decl_name, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecTheoremFromLocal", boxed)]
     pub fn do_mk_spec_theorem_from_local(
         m: &mut MetaM<'_>,
         fvar: FVarId,
@@ -1803,6 +1854,7 @@ pub mod exports {
         super::do_mk_spec_theorem_from_local(m, &fvar, &prio)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecTheoremFromStx", boxed)]
     pub fn do_mk_spec_theorem_from_stx(
         m: &mut MetaM<'_>,
         r: lean_types::init::prelude::Syntax,
@@ -1827,14 +1879,17 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecProof.key", boxed)]
     pub fn do_spec_proof_key(p: &DoSpecAttrSpecProof) -> Name {
         super::do_spec_proof_key(p)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecProof.ofOrigin")]
     pub fn do_spec_proof_of_origin(o: Origin) -> LOption<DoSpecAttrSpecProof> {
         LOption::from_option(super::do_spec_proof_of_origin(&o))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecProof.getProof", boxed)]
     pub fn do_spec_proof_get_proof(
         m: &mut MetaM<'_>,
         p: DoSpecAttrSpecProof,
@@ -1843,6 +1898,7 @@ pub mod exports {
         Ok(Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecProof.instantiate", boxed)]
     pub fn do_spec_proof_instantiate(
         m: &mut MetaM<'_>,
         p: DoSpecAttrSpecProof,
@@ -1850,6 +1906,10 @@ pub mod exports {
         Ok(inst(super::do_spec_proof_instantiate(m, &p)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.countBVarDependentMVars",
+        boxed
+    )]
     pub fn count_bvar_dependent_mvars(
         m: &mut MetaM<'_>,
         xs: &LArray<Expr>,
@@ -1859,15 +1919,26 @@ pub mod exports {
         Ok(Nat::small(super::count_bvar_dependent_mvars(m, &xs, e)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.etaExpandEqPattern"
+    )]
     pub fn eta_expand_eq_pattern(pattern: Pattern, eq_ty: Expr) -> Prod<Pattern, Nat> {
         let (p, k) = super::eta_expand_eq_pattern(&pattern, &eq_ty);
         Prod::new(p, Nat::small(k))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.hasOverlapHypothesis",
+        boxed
+    )]
     pub fn has_overlap_hypothesis(e: Expr) -> bool {
         super::has_overlap_hypothesis(&e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheorem",
+        boxed
+    )]
     pub fn mk_spec_theorem(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1879,14 +1950,17 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.key", boxed)]
     pub fn spec_proof_key(p: &VCGenSpecAttrSpecProof) -> Name {
         super::spec_proof_key(p)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.ofOrigin")]
     pub fn spec_proof_of_origin(o: Origin) -> LOption<VCGenSpecAttrSpecProof> {
         LOption::from_option(super::spec_proof_of_origin(&o))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.getProof", boxed)]
     pub fn spec_proof_get_proof(
         m: &mut MetaM<'_>,
         p: VCGenSpecAttrSpecProof,
@@ -1895,6 +1969,7 @@ pub mod exports {
         Ok(Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.tripleToWpProof?", boxed)]
     pub fn triple_to_wp_proof_q(
         m: &mut MetaM<'_>,
         proof: Expr,
@@ -1905,6 +1980,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.instantiate", boxed)]
     pub fn spec_proof_instantiate(
         m: &mut MetaM<'_>,
         p: VCGenSpecAttrSpecProof,
@@ -1912,20 +1988,24 @@ pub mod exports {
         Ok(inst(super::spec_proof_instantiate(m, &p)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.eraseUnusedVarsFromPattern")]
     pub fn erase_unused_vars_from_pattern(p: Pattern) -> Pattern {
         super::erase_unused_vars_from_pattern(&p)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.progArgIdx?", boxed)]
     pub fn prog_arg_idx_q(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LOption<Nat>> {
         Ok(LOption::from_option(
             super::prog_arg_idx_q(m, &decl_name)?.map(Nat::small),
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.selectProg", boxed)]
     pub fn select_prog(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::select_prog(m, &ty)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecPatternFromExpr", boxed)]
     pub fn mk_spec_pattern_from_expr(
         m: &mut MetaM<'_>,
         expr: Expr,
@@ -1934,6 +2014,7 @@ pub mod exports {
         super::mk_spec_pattern_from_expr(m, &expr, &level_params)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromConst", boxed)]
     pub fn mk_spec_theorem_from_const(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -1944,6 +2025,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromLocal", boxed)]
     pub fn mk_spec_theorem_from_local(
         m: &mut MetaM<'_>,
         fvar: FVarId,
@@ -1954,6 +2036,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromStx", boxed)]
     pub fn mk_spec_theorem_from_stx(
         m: &mut MetaM<'_>,
         r: Syntax,
@@ -1965,6 +2048,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromSimpDecl?", boxed)]
     pub fn mk_spec_theorem_from_simp_decl_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -1975,6 +2059,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromSimpExpr?", boxed)]
     pub fn mk_spec_theorem_from_simp_expr_q(
         m: &mut MetaM<'_>,
         r: Syntax,
@@ -2017,7 +2102,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0 "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_0" = {
         f_l_lean_meta_discrtree_empty_redarg()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_do_specattr_mkspecattr "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr")] pub c_l_lean_elab_tactic_do_specattr_mkspecattr "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr" = {
         let v450_x_1 = c_l_lean_elab_tactic_do_specattr_mkspecattr_closed_5();
         let v453_x_1 = obj(p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_2_boxed_1(v450_x_1.clone()));
         let v446_x_1 = c_l_private_lean_elab_tactic_do_attr_0_lean_elab_tactic_do_specattr_initfn_closed_7_00_x40_lean_elab_tactic_do_attr_1315642830_hygctx_hyg_2();
@@ -2041,7 +2126,7 @@ pub mod lean_consts {
         ctor(0, [v453_x_3.clone(), v453_x_2.clone(), v453_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_do_specattr_mkspecattr_closed_5 "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_5" = { let x_1 = s("spec"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_do_specattr_mkspecext "Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt")] pub c_l_lean_elab_tactic_do_specattr_mkspecext "Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt" = {
         let v459_x_1 = boxed(0);
         let v459_x_2 = 0u8;
         let v459_x_3 = obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0());
@@ -2054,7 +2139,7 @@ pub mod lean_consts {
         let v459_x_7 = f_l_lean_name_mkstr1(v458_x_1.clone());
         ctor(0, [v459_x_7.clone(), v459_x_6.clone(), v459_x_5.clone(), v459_x_4.clone(), v459_x_3.clone(), v459_x_1.clone()], 2).u8(0, v459_x_2).u8(1, v459_x_2).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_vcgen_specattr_mkspecext "Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt")] pub c_l_lean_elab_tactic_vcgen_specattr_mkspecext "Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt" = {
         let v557_x_1 = boxed(0);
         let v557_x_2 = 0u8;
         let v557_x_3 = obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0());

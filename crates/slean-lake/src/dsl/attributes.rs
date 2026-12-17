@@ -34,6 +34,12 @@ fn field(o: &Obj, i: usize) -> &Obj {
 /// `testDriverAttr`'s description and application time, whose `add` logs "@[test_runner] has been
 /// deprecated, use @[test_driver] instead" and then adds `@[test_driver]`, and whose `erase` erases
 /// it. Its `ref` is the initFn's own name.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_test_runner() -> Result<Obj, IoError> {
     let test_driver = TEST_DRIVER_ATTR.get();
     let attr = field(test_driver, 0);
@@ -72,6 +78,11 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
 /// `initFn._lam_0 add decl stx attrKind` (`test_runner`'s `add`): "@[test_runner] has been
 /// deprecated, use @[test_driver] instead" logged at the syntax, then
 /// `testDriverAttr.attr.add decl stx attrKind`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_0._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn test_runner_add_lam(
     m: &mut CoreM<'_>,
     add: Obj,
@@ -92,6 +103,11 @@ pub fn test_runner_add_lam(
 }
 
 /// `initFn._lam_1 erase decl` (`test_runner`'s `erase`): `testDriverAttr.attr.erase decl`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_1._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn test_runner_erase_lam(m: &mut CoreM<'_>, erase: Obj, decl: Obj) -> Result<Obj, Exception> {
     Closure::cast_ref(&erase)
         .call(m, vec![decl])

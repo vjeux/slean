@@ -52,6 +52,7 @@ fn main_(p: &Closure, e: &Expr, s: &mut Option<MVarId>) {
 }
 
 /// `visit p e s`.
+#[lean_obj::lean_export("Lean.FindMVar.visit", boxed)]
 pub fn visit(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -59,6 +60,7 @@ pub fn visit(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     LOption::from_option(st)
 }
 /// `main p e s`.
+#[lean_obj::lean_export("Lean.FindMVar.main", boxed)]
 pub fn main(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     let p = Closure::from_obj(p);
     let mut st = s.get().cloned();
@@ -66,6 +68,7 @@ pub fn main(p: Obj, e: Expr, s: &LOption<MVarId>) -> LOption<MVarId> {
     LOption::from_option(st)
 }
 /// `Expr.findMVar? e p`: `main p e none`.
+#[lean_obj::lean_export("Lean.Expr.findMVar?")]
 pub fn find_mvar_q(e: Expr, p: Obj) -> LOption<MVarId> {
     let p = Closure::from_obj(p);
     let mut st = None;

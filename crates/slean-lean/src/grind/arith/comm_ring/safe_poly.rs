@@ -67,6 +67,7 @@ fn poly_failed<T>(m: &mut RingM<'_>) -> Res<T> {
 }
 
 /// `Expr.toPolyM? e`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyM?", boxed)]
 pub fn expr_to_poly_m_q(
     m: &mut RingM<'_>,
     e: lean_types::init::grind::ring::comm_solver::Expr,
@@ -77,12 +78,14 @@ pub fn expr_to_poly_m_q(
 }
 
 /// `Poly.mulConstM p k`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConstM", boxed)]
 pub fn poly_mul_const_m(m: &mut RingM<'_>, p: Poly, k: &Int) -> Res<Poly> {
     let cfg = poly_config(m)?;
     Ok(sym_poly::mul_const(&cfg, k, p))
 }
 
 /// `Poly.mulMonM p k m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMonM", boxed)]
 pub fn poly_mul_mon_m(m: &mut RingM<'_>, p: Poly, k: &Int, mon: Mon) -> Res<Poly> {
     let cfg = poly_config(m)?;
     Ok(sym_poly::mul_mon(&cfg, k, mon, p))
@@ -299,18 +302,22 @@ fn _unused(_: Power) {}
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `Poly.mulM`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulM", boxed)]
 pub fn entry_poly_mul_m(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<Poly> {
     poly_mul_m(m, &p1, &p2)
 }
 /// `Poly.combineM`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combineM", boxed)]
 pub fn entry_poly_combine_m(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<Poly> {
     poly_combine_m(m, &p1, &p2)
 }
 /// `Poly.spolM`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.spolM", boxed)]
 pub fn entry_poly_spol_m(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<SPolResult> {
     poly_spol_m(m, &p1, &p2)
 }
 /// `Mon.findInvNumeralVar?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findInvNumeralVar?", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_mon_find_inv_numeral_var_q(
     m: &mut RingM<'_>,
     mon: Mon,
@@ -318,6 +325,7 @@ pub fn entry_mon_find_inv_numeral_var_q(
     mon_find_inv_numeral_var_q(m, &mon)
 }
 /// `Poly.findInvNumeralVar?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.findInvNumeralVar?", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_poly_find_inv_numeral_var_q(
     m: &mut RingM<'_>,
     p: Poly,
@@ -325,6 +333,7 @@ pub fn entry_poly_find_inv_numeral_var_q(
     poly_find_inv_numeral_var_q(m, &p)
 }
 /// `Poly.simpM?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.simpM?", boxed)]
 pub fn entry_poly_simp_m_q(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<LOption<SimpResult>> {
     // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).

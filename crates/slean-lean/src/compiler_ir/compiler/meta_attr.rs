@@ -28,6 +28,7 @@ fn async_mode_of(o: &Obj) -> lean_types::lean::environment::AsyncMode {
 }
 
 /// `Lean.markMeta`: `metaExt.tag env declName`.
+#[lean_obj::lean_export("Lean.markMeta")]
 pub fn mark_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     crate::env::env_extension::tag(
         crate::lean_globals::lean::compiler::meta_attr::META_EXT
@@ -39,6 +40,7 @@ pub fn mark_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
 }
 
 /// `Lean.isMarkedMeta`: `metaExt.isTagged env declName`.
+#[lean_obj::lean_export("Lean.isMarkedMeta", boxed)]
 pub fn is_marked_meta(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::compiler::meta_attr::META_EXT.get();
     crate::env::env_extension::is_tagged(ext, env, decl_name, &async_mode_of(ext))
@@ -51,6 +53,7 @@ fn name_set_inhabited() -> Inhabited<Obj> {
 
 /// `Lean.isDeclMeta`: whether a declaration's IR is exported for interpretation (a `_boxed`
 /// declaration as its base declaration).
+#[lean_obj::lean_export("Lean.isDeclMeta", boxed)]
 pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
     if !crate::env::environment::header(&env).is_module() {
         return true;
@@ -97,6 +100,7 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
 }
 
 /// `Lean.setDeclMeta`: `declMetaExt.addEntry env declName` unless it is already meta.
+#[lean_obj::lean_export("Lean.setDeclMeta")]
 pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     if is_decl_meta(env.clone(), &decl_name) {
         return env;
@@ -114,6 +118,7 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
 
 /// `Lean.getIRPhases`: the IR phases of `declName` that are accessible (outside the language
 /// server's additional IR).
+#[lean_obj::lean_export("Lean.getIRPhases", boxed, ret_repr = u8)]
 pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
     if !crate::env::environment::header(&env).is_module() {
         return IRPhases::All;
@@ -180,6 +185,11 @@ static PRIVATE_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
 /// `private builtin_initialize metaExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension (asyncMode := .async .mainEnv)`: its `initFn`, the defaults spelled
 /// out (`name := decl_name%`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
     crate::env::env_extension::mk_tag_declaration_extension(
@@ -201,6 +211,11 @@ static PRIVATE_DECL_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new
 /// `private builtin_initialize declMetaExt : SimplePersistentEnvExtension Name NameSet ←
 /// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out (`name :=
 /// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
@@ -228,17 +243,28 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
 }
 
 /// `initFn`'s `addImportedFn := fun _ => {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_0(_imported: &Obj) -> Obj {
     TreeSet::<Name>::empty().into_obj()
 }
 
 /// `initFn`'s `toArrayFn := fun es => es.toArray` (the field's default).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_1(es: Obj) -> Obj {
     let es = lean_types::List::<Name>::from_obj(es);
     lean_obj::LArray::from_iter(es.iter().map(|n| n.clone().into_obj())).into_obj()
 }
 
 /// `initFn`'s `replay?` filter `(!·.contains ·)`: whether the replayed entry is new.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(s: &Obj, n: &Obj) -> u8 {
     let s = TreeSet::<Name>::cast_ref(s);
     u8::from(!s.contains(quick_cmp, Name::cast_ref(n)))
@@ -247,6 +273,10 @@ pub fn init_fn_lam_2(s: &Obj, n: &Obj) -> u8 {
 /// `initFn`'s `exportEntriesFnEx? := some fun env s entries => …`: no exported or server entries;
 /// the private ones sorted by `Name.quickLt`. (`_capacity` is the lifted `#[]`'s initial
 /// capacity, 0.)
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_3._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_3(_capacity: Obj, _env: &Obj, _s: &Obj, entries: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let entries = lean_types::List::<Name>::from_obj(entries);

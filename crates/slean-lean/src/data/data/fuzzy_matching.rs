@@ -61,6 +61,7 @@ fn iterate_lookaround<A>(
 }
 
 /// `Lean.FuzzyMatching.iterateLookaround f string` (its C entry): `f` a Lean closure.
+#[lean_obj::lean_export("_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.iterateLookaround", erased = [0], red_arg(x1, x2))]
 pub fn iterate_lookaround_entry(f: Obj, string: LString) -> LArray<Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
     let opt = |c: Option<char>| match c {
@@ -75,6 +76,10 @@ pub fn iterate_lookaround_entry(f: Obj, string: LString) -> LArray<Obj> {
 
 /// `containsInOrderLower a b`: `a`'s characters occur in `b` in order, compared by
 /// `Char.toLower`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.containsInOrderLower",
+    boxed
+)]
 pub fn contains_in_order_lower(a: &LString, b: &LString) -> bool {
     contains_in_order_lower_go(a.as_str(), b.as_str(), 0, 0)
 }
@@ -98,6 +103,10 @@ fn contains_in_order_lower_go(a: &str, b: &str, mut a_pos: usize, mut b_pos: usi
 }
 
 /// `containsInOrderLower.go a b aPos bPos` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.containsInOrderLower.go",
+    boxed
+)]
 pub fn contains_in_order_lower_go_entry(
     a: &LString,
     b: &LString,
@@ -112,6 +121,7 @@ pub fn contains_in_order_lower_go_entry(
 }
 
 /// `charType c`: ASCII alphanumerics are upper or lower, everything else a separator.
+#[lean_obj::lean_export("Lean.FuzzyMatching.charType", boxed, ret_repr = u8)]
 pub fn char_type(c: char) -> CharType {
     if c.is_ascii_alphanumeric() {
         if c.is_ascii_uppercase() {
@@ -140,6 +150,7 @@ fn char_role(prev: Option<CharType>, curr: CharType, next: Option<CharType>) -> 
 }
 
 /// `Lean.FuzzyMatching.charRole prev? curr next?` (its C entry).
+#[lean_obj::lean_export("Lean.FuzzyMatching.charRole", boxed, repr(x1 = u8), ret_repr = u8)]
 pub fn char_role_entry(
     prev: &LOption<Boxed<CharType>>,
     curr: CharType,
@@ -187,6 +198,10 @@ fn string_info_chars(cs: &[char]) -> Vec<CharRole> {
 }
 
 /// `stringInfo s` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.stringInfo",
+    boxed
+)]
 pub fn string_info_entry(s: &LString) -> LArray<Boxed<CharRole>> {
     LArray::from_vec(
         string_info(s.as_str())
@@ -245,16 +260,25 @@ fn select_best(miss_score: i16, match_score: i16) -> i16 {
 }
 
 /// `Score.awful` (its C entry).
+#[lean_obj::lean_export("_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful")]
 pub fn score_awful_entry() -> u16 {
     score_awful() as u16
 }
 
 /// `Score.isAwful x` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.isAwful",
+    boxed
+)]
 pub fn score_is_awful_entry(x: u16) -> bool {
     score_is_awful(x as i16)
 }
 
 /// `Score.map x f` (its C entry): `f` a Lean closure on `Int16`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.map",
+    boxed
+)]
 pub fn score_map_entry(x: u16, f: Obj) -> u16 {
     let f = lean_obj::closure::Closure::from_obj(f);
     score_map(x as i16, |y| {
@@ -263,21 +287,37 @@ pub fn score_map_entry(x: u16, f: Obj) -> u16 {
 }
 
 /// `Score.toInt16? x` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.toInt16?",
+    boxed
+)]
 pub fn score_to_int16_q_entry(x: u16) -> LOption<Boxed<u16>> {
     LOption::from_option(score_to_int16_q(x as i16).map(|y| Boxed::new(y as u16)))
 }
 
 /// `Score.toInt? x` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.toInt?",
+    boxed
+)]
 pub fn score_to_int_q_entry(x: u16) -> LOption<Int> {
     LOption::from_option(score_to_int_q(x as i16).map(Int::from_i64))
 }
 
 /// `Score.ofInt16! x` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.ofInt16!",
+    boxed
+)]
 pub fn score_of_int16_bang_entry(x: u16) -> u16 {
     score_of_int16_bang(x as i16) as u16
 }
 
 /// `selectBest missScore matchScore` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.selectBest",
+    boxed
+)]
 pub fn select_best_entry(miss_score: u16, match_score: u16) -> u16 {
     select_best(miss_score as i16, match_score as i16) as u16
 }
@@ -461,6 +501,10 @@ fn fuzzy_match_core_in(
 }
 
 /// `fuzzyMatchCore pattern word patternRoles wordRoles` (its C entry).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.fuzzyMatchCore",
+    boxed
+)]
 pub fn fuzzy_match_core_entry(
     pattern: &LString,
     word: &LString,
@@ -538,11 +582,13 @@ fn score(pattern: &LString, word: &LString) -> Option<f64> {
 }
 
 /// `fuzzyMatchScore? pattern word`: a score in `[0, 1]`, or `none` without a match.
+#[lean_obj::lean_export("Lean.FuzzyMatching.fuzzyMatchScore?", boxed)]
 pub fn fuzzy_match_score_q(pattern: &LString, word: &LString) -> LOption<Boxed<f64>> {
     LOption::from_option(score(pattern, word).map(Boxed::new))
 }
 
 /// `fuzzyMatchScoreWithThreshold? pattern word threshold`.
+#[lean_obj::lean_export("Lean.FuzzyMatching.fuzzyMatchScoreWithThreshold?", boxed)]
 pub fn fuzzy_match_score_with_threshold_q(
     pattern: &LString,
     word: &LString,
@@ -556,12 +602,14 @@ pub fn fuzzy_match_score_with_threshold_q(
 }
 
 /// `fuzzyMatch pattern word threshold`.
+#[lean_obj::lean_export("Lean.FuzzyMatching.fuzzyMatch", boxed)]
 pub fn fuzzy_match(pattern: &LString, word: &LString, threshold: f64) -> bool {
     score(pattern, word).is_some_and(|s| s > threshold)
 }
 
 /// `fuzzyMatchScore?._closed_3._boxed_const_1` (src/Lean/Data/FuzzyMatching.lean): `Float.ofNat 1`
 /// boxed, a closed constant of the module's initializer.
+#[lean_obj::lean_export("Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1")]
 pub fn fuzzy_match_score_q_boxed_const_1() -> lean_obj::Obj {
     use lean_types::containers::BoxedApi as _;
     lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(1.0))

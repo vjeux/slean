@@ -482,6 +482,7 @@ pub mod exports {
 
     /// `withInDSimpWithCache k`: the state's dsimp cache taken out (left empty), `k` (a Lean
     /// function of it) run in `inDSimp`, its returned cache put back.
+    #[lean_obj::lean_export("Lean.Meta.Simp.withInDSimpWithCache", erased = [0], monad = MetaSimpM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_in_dsimp_with_cache(m: &mut SimpM<'_>, k: Obj) -> R<Obj> {
         let cache = m.with_simp_state(|s| s.dsimp_cache().clone());
         m.modify_simp_state(|s| s.with_dsimp_cache(lean_containers::hash_map::raw::empty(8)));
@@ -499,6 +500,7 @@ pub mod exports {
     }
 
     /// `dsimpImpl e` (`@[export lean_dsimp]`).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.dsimpImpl", symbol = "lean_dsimp", monad = MetaSimpM, owned_slots = [0, 1, 2, 3, 4, 5, 6], boxed)]
     pub fn dsimp_impl(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
         super::dsimp_impl(m, e)
     }

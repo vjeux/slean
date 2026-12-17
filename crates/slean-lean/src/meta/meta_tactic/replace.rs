@@ -465,6 +465,7 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.withReverted", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_reverted(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -484,6 +485,7 @@ pub mod exports {
         Ok(Prod::new(r, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.withRevertedFrom", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_reverted_from(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -496,6 +498,7 @@ pub mod exports {
         Ok(Prod::new(r, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.replaceLocalDecl", boxed)]
     pub fn replace_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -509,6 +512,7 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.replace", boxed)]
     pub fn replace(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -538,6 +542,7 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.modifyTarget", boxed)]
     pub fn modify_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -548,6 +553,7 @@ pub mod exports {
         super::modify_target(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.modifyTargetEqLHS", boxed)]
     pub fn modify_target_eq_lhs(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -558,6 +564,7 @@ pub mod exports {
         super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.replaceTargetEq", boxed)]
     pub fn replace_target_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -567,6 +574,7 @@ pub mod exports {
         super::replace_target_eq(m, &mvar_id, target_new, eq_proof)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEq", boxed)]
     pub fn replace_target_def_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -575,6 +583,7 @@ pub mod exports {
         super::replace_target_def_eq(m, &mvar_id, target_new)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.replaceLocalDeclDefEq", boxed)]
     pub fn replace_local_decl_def_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -584,6 +593,7 @@ pub mod exports {
         super::replace_local_decl_def_eq(m, &mvar_id, &fvar_id, type_new)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.change", boxed)]
     pub fn change(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -593,6 +603,7 @@ pub mod exports {
         super::change(m, &mvar_id, target_new, check_def_eq)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.changeLocalDecl", boxed)]
     pub fn change_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -603,6 +614,7 @@ pub mod exports {
         super::change_local_decl(m, &mvar_id, &fvar_id, type_new, check_def_eq)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.clearValue", boxed)]
     pub fn clear_value(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
         super::clear_value(m, &mvar_id, &fvar_id)
     }

@@ -77,6 +77,7 @@ pub mod entries {
     use lean_types::init::prelude::TSyntax;
 
     /// `makeStringMatcher`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.makeStringMatcher", boxed)]
     pub fn make_string_matcher(
         m: &mut TermM<'_>,
         discr: TSyntax,
@@ -465,6 +466,10 @@ pub mod derivation_entries {
     use super::*;
 
     /// `planDerivation className type extraDeps`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.planDerivation",
+        boxed
+    )]
     pub fn plan_derivation(
         m: &mut TermM<'_>,
         class_name: Name,
@@ -475,6 +480,10 @@ pub mod derivation_entries {
     }
 
     /// `planDerivation.go className extraDeps plan processing type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.planDerivation.go",
+        boxed
+    )]
     pub fn plan_derivation_go(
         m: &mut TermM<'_>,
         class_name: Name,
@@ -489,6 +498,10 @@ pub mod derivation_entries {
 
     /// `planDerivation.tryInst className extraDeps plan processing cls inst`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.planDerivation.tryInst",
+        boxed
+    )]
     pub fn plan_derivation_try_inst(
         m: &mut TermM<'_>,
         class_name: Name,
@@ -504,6 +517,10 @@ pub mod derivation_entries {
     }
 
     /// `planDerivation.useDepTypes className extraDeps plan processing depTypes`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.Util.0.Lean.Elab.ConfigEval.planDerivation.useDepTypes",
+        boxed
+    )]
     pub fn plan_derivation_use_dep_types(
         m: &mut TermM<'_>,
         class_name: Name,
@@ -519,6 +536,7 @@ pub mod derivation_entries {
     }
 
     /// `withClassInstDeps className type extraDeps mkCmd`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.withClassInstDeps", boxed)]
     pub fn with_class_inst_deps(
         m: &mut CommandM<'_>,
         class_name: Name,

@@ -138,22 +138,27 @@ pub fn ext_theorems_erase(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Ext.getExtTheorems", boxed)]
     pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
         super::get_ext_theorems(m, ty)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.eraseCore")]
     pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
         super::ext_theorems_erase_core(d, decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.contains", boxed)]
     pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: Name) -> bool {
         super::ext_theorems_contains(d, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Ext.isExtTheorem", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::is_ext_theorem(c, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Ext.ExtTheorems.erase", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn ext_theorems_erase(
         monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         error: lean_types::lean::exception::MonadError<lean_obj::Obj>,

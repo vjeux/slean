@@ -389,36 +389,43 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `BitVec.mkType w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType")]
 pub fn entry_mk_type(w: Expr) -> Expr {
     mk_type(&w)
 }
 
 /// `BitVec.mkInstMul w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul")]
 pub fn entry_mk_inst_mul(w: Expr) -> Expr {
     mk_inst_mul(&w)
 }
 
 /// `BitVec.mkInstHMul w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul")]
 pub fn entry_mk_inst_hmul(w: Expr) -> Expr {
     mk_inst_hmul(&w)
 }
 
 /// `mkBitVecLit w n`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit")]
 pub fn entry_mk_bit_vec_lit(w: Expr, n: Nat) -> Expr {
     mk_bit_vec_lit(&w, &n)
 }
 
 /// `proveEqualityByAC x y`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC", boxed)]
 pub fn entry_prove_equality_by_ac(m: &mut MetaM<'_>, x: Expr, y: Expr) -> Res<Expr> {
     prove_equality_by_ac(m, &x, &y)
 }
 
 /// `canonicalizeWithSharing P lhs rhs`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing", boxed)]
 pub fn entry_canonicalize_with_sharing(d: &mut SimpM<'_>, p: Expr, lhs: Expr, rhs: Expr) -> Res<R> {
     canonicalize_with_sharing(d, &p, &lhs, &rhs)
 }
 
 /// `bvAcNfpost e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost", boxed)]
 pub fn entry_bv_ac_nfpost(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     bv_ac_nfpost(d, &e)
 }
@@ -441,26 +448,31 @@ lean_obj::import! {
 }
 
 /// `Op.toExpr op`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.toExpr")]
 pub fn entry_op_to_expr(op: AcOp) -> Expr {
     op_of(op).to_expr()
 }
 
 /// `Op.neutralElement op`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.neutralElement")]
 pub fn entry_op_neutral_element(op: AcOp) -> Expr {
     op_of(op).neutral_element()
 }
 
 /// `Op.isSameKind op op'`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind", boxed)]
 pub fn entry_op_is_same_kind(op: &AcOp, e: Expr) -> bool {
     op_of(op.clone()).is_same_kind(&e)
 }
 
 /// `Op.isSameKind op op'` (the operator unused).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg", boxed)]
 pub fn entry_op_is_same_kind_red_arg(e: lean_obj::Obj) -> u8 {
     Op::of_expr_q(&<Expr as lean_obj::Value>::from_obj(e)).is_some() as u8
 }
 
 /// `Op.instToMessageData._lam_0 op`: `m!"{toExpr op}"`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData._lam_0")]
 pub fn entry_op_to_message_data(op: lean_obj::Obj) -> MessageData {
     Op {
         w: <Expr as lean_obj::Value>::from_obj(op),
@@ -469,6 +481,7 @@ pub fn entry_op_to_message_data(op: lean_obj::Obj) -> MessageData {
 }
 
 /// `instance : ToMessageData Op`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.instToMessageData")]
 pub fn inst_to_message_data_op() -> lean_obj::Obj {
     use lean_obj::Value as _;
     op_to_message_data_pap().into_obj()
@@ -477,6 +490,11 @@ pub fn inst_to_message_data_op() -> lean_obj::Obj {
 /// `bvAcNormalizePass.run'` (`_lam_1`; src/Lean/Meta/Tactic/BVDecide/Normalize/AC.lean): in the
 /// goal's context, `PreProcessM.simpHyps .ac { post := bvAcNfpost } { maxSteps := cfg.maxSteps }`
 /// (the methods' `pre` the default `.rfl`), whether some hypothesis changed.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_bv_ac_normalize_run(
     m: &mut lean_types::monad::PreProcessM<'_>,
 ) -> Result<lean_obj::Obj, Exception> {
@@ -524,7 +542,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_bvAcNormalizePass___lam__1___boxed" / 12;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass")] pub c_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass "Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass" = {
         let v1150_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_bvacnormalizepass_lam_1_boxed_0());
         let v1149_x_1 = s("bv_ac_nf");
         let v1150_x_2 = f_l_lean_name_mkstr1(v1149_x_1.clone());

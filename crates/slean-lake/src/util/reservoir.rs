@@ -12,6 +12,7 @@ use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::lean::data::json::basic::Json;
 
 /// `Lake.Reservoir.lakeHeaders`: the API versions Lake speaks.
+#[lean_obj::lean_export("Lake.Reservoir.lakeHeaders")]
 pub fn lake_headers() -> LArray<LString> {
     LArray::from_vec(vec![
         LString::new("X-Reservoir-Api-Version:1.0.0"),
@@ -38,6 +39,7 @@ pub(crate) fn from_json_with<T>(
 }
 
 /// `Lake.ReservoirResp.fromJson? val`, the data decoded by the `FromJson` instance (a closure).
+#[lean_obj::lean_export("Lake.ReservoirResp.fromJson?", erased = [0], red_arg(x1, x2))]
 pub fn reservoir_resp_from_json_q(
     inst: lean_types::lean::data::json::from_to_json::basic::FromJson<Obj>,
     val: Json,

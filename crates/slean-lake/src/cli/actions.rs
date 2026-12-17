@@ -65,6 +65,7 @@ fn log_of(r: &Obj) -> Obj {
 }
 
 /// `Lake.Package.pack pkg file`: the build directory archived into `file`, a `LogIO` computation.
+#[lean_obj::lean_export("Lake.Package.pack", world, boxed)]
 pub fn pack(pkg: Obj, file: FilePath, log: Obj) -> Obj {
     let mut l = Log::of(log);
     l.push(INFO, &format!("packing {}", path_str(&file)));
@@ -78,6 +79,7 @@ pub fn pack(pkg: Obj, file: FilePath, log: Obj) -> Obj {
 }
 
 /// `Lake.Package.unpack pkg file`: `file` unpacked into the build directory.
+#[lean_obj::lean_export("Lake.Package.unpack", world, boxed)]
 pub fn unpack(pkg: Obj, file: FilePath, log: Obj) -> Obj {
     let mut l = Log::of(log);
     l.push(INFO, &format!("unpacking {}", path_str(&file)));
@@ -86,6 +88,7 @@ pub fn unpack(pkg: Obj, file: FilePath, log: Obj) -> Obj {
 
 /// `Lake.Package.uploadRelease pkg tag`: the package packed, then its archive uploaded to the
 /// GitHub release `tag` (`gh release upload`).
+#[lean_obj::lean_export("Lake.Package.uploadRelease", world, boxed)]
 pub fn upload_release(pkg: Obj, tag: LString, log: Obj) -> Obj {
     let file = pkg_build_archive_file(pkg.clone());
     let r = pack(pkg.clone(), file.clone(), log);
@@ -135,6 +138,7 @@ fn inherit() -> lean_types::init::system::io::Stdio {
 
 /// `Lake.Package.resolveDriver pkg kind driver`: the package and name of a `pkg/driver` or
 /// `driver` specifier, in `LakeT IO` (`ctx` is the workspace).
+#[lean_obj::lean_export("Lake.Package.resolveDriver", io, boxed)]
 pub fn resolve_driver(
     pkg: Obj,
     kind: &LString,
@@ -215,6 +219,7 @@ fn spawn_in_env(cmd: LString, args: LArray<LString>, env: Obj) -> (SpawnArgs, St
 
 /// `Lake.env cmd args`: the command run in the workspace's augmented environment, its exit
 /// code.
+#[lean_obj::lean_export("Lake.env", io, boxed)]
 pub fn env(cmd: LString, args: LArray<LString>, ctx: &Obj) -> Result<u32, IoError> {
     let (spawn, stdio) = spawn_in_env(cmd, args, augmented_env_vars(ctx.clone()));
     let child = lean_types::externs::init::system::io::spawn(spawn)?;
@@ -227,6 +232,7 @@ fn run_build(ctx: &Obj, build: lean_obj::closure::Closure, cfg: Obj) -> Result<O
 }
 
 /// `Lake.exe name args buildConfig`: the workspace's executable built and run.
+#[lean_obj::lean_export("Lake.exe", io, boxed)]
 pub fn exe(
     name: Name,
     args: LArray<LString>,
@@ -339,6 +345,7 @@ fn run_driver(
 }
 
 /// `Lake.Package.test pkg args buildConfig`: the package's test driver run.
+#[lean_obj::lean_export("Lake.Package.test", io, boxed)]
 pub fn package_test(
     pkg: Obj,
     args: lean_types::List<LString>,
@@ -351,6 +358,7 @@ pub fn package_test(
 }
 
 /// `Lake.Package.lint pkg args buildConfig`: the package's lint driver run.
+#[lean_obj::lean_export("Lake.Package.lint", io, boxed)]
 pub fn package_lint(
     pkg: Obj,
     args: lean_types::List<LString>,
@@ -364,6 +372,7 @@ pub fn package_lint(
 
 /// `Lake.Workspace.evalLeanFile ws leanFile moreArgs buildConfig`: `lean` run on the file with
 /// the workspace's configuration, its dependencies built first.
+#[lean_obj::lean_export("Lake.Workspace.evalLeanFile", io, boxed)]
 pub fn workspace_eval_lean_file(
     ws: Obj,
     lean_file: FilePath,
@@ -382,5 +391,5 @@ pub fn workspace_eval_lean_file(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Package.test._boxed_const_1")] pub c_l_lake_package_test_boxed_const_1 "Lake.Package.test._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }

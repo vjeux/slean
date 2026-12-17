@@ -48,16 +48,19 @@ fn facet_of_target(facet: &Name, k: &Obj, tag: u8) -> bool {
 }
 
 /// `_private.Lake.Build.Store.0.Lake.BuildStore.getModuleFacetJob? facet k v`.
+#[lean_obj::lean_export("_private.Lake.Build.Store.0.Lake.BuildStore.getModuleFacetJob?", erased = [0, 2], boxed, red_arg(x1 borrowed, x3, x4), red_arg_boxed)]
 pub fn get_module_facet_job_q(facet: &Name, k: Obj, v: Obj) -> LOption<Prod<Name, Obj>> {
     LOption::from_option(module_facet(facet, &k).map(|m| Prod::new(m, v)))
 }
 
 /// `_private.Lake.Build.Store.0.Lake.BuildStore.getPackageFacetJob? facet k v`.
+#[lean_obj::lean_export("_private.Lake.Build.Store.0.Lake.BuildStore.getPackageFacetJob?", erased = [0, 2], boxed, red_arg(x1 borrowed, x3, x4), red_arg_boxed)]
 pub fn get_package_facet_job_q(facet: &Name, k: Obj, v: Obj) -> LOption<Obj> {
     LOption::from_option(facet_of_target(facet, &k, 1).then_some(v))
 }
 
 /// `_private.Lake.Build.Store.0.Lake.BuildStore.getTargetFacetJob? facet k v`.
+#[lean_obj::lean_export("_private.Lake.Build.Store.0.Lake.BuildStore.getTargetFacetJob?", erased = [0, 2], boxed, red_arg(x1 borrowed, x3 borrowed, x4), red_arg_boxed)]
 pub fn get_target_facet_job_q(facet: &Name, k: &Obj, v: Obj) -> LOption<Obj> {
     LOption::from_option(facet_of_target(facet, k, 3).then_some(v))
 }
@@ -74,27 +77,32 @@ fn collect(store: &DTreeMap<Obj, Obj>, keep: impl Fn(&Obj) -> bool) -> LArray<Ob
 }
 
 /// `Lake.BuildStore.collectModuleFacetArray self facet` (deprecated).
+#[lean_obj::lean_export("Lake.BuildStore.collectModuleFacetArray", erased = [0, 3], red_arg(x1, x2))]
 pub fn collect_module_facet_array(store: DTreeMap<Obj, Obj>, facet: Name) -> LArray<Obj> {
     collect(&store, |k| module_facet(&facet, k).is_some())
 }
 
 /// `Lake.BuildStore.collectPackageFacetArray self facet` (deprecated).
+#[lean_obj::lean_export("Lake.BuildStore.collectPackageFacetArray", erased = [0, 3], red_arg(x1, x2))]
 pub fn collect_package_facet_array(store: DTreeMap<Obj, Obj>, facet: Name) -> LArray<Obj> {
     collect(&store, |k| facet_of_target(&facet, k, 1))
 }
 
 /// `Lake.BuildStore.collectTargetFacetArray self facet` (deprecated).
+#[lean_obj::lean_export("Lake.BuildStore.collectTargetFacetArray", erased = [0, 3], red_arg(x1, x2))]
 pub fn collect_target_facet_array(store: DTreeMap<Obj, Obj>, facet: Name) -> LArray<Obj> {
     collect(&store, |k| facet_of_target(&facet, k, 3))
 }
 
 /// `Lake.BuildStore.empty`.
+#[lean_obj::lean_export("Lake.BuildStore.empty")]
 pub fn build_store_empty() -> DTreeMap<Obj, Obj> {
     DTreeMap::from_obj(Obj::boxed(1))
 }
 
 /// `Lake.BuildStore.collectModuleFacetMap self facet` (deprecated): the jobs of the facet by
 /// module name (a later key's job replacing an earlier one's).
+#[lean_obj::lean_export("Lake.BuildStore.collectModuleFacetMap", erased = [0, 3], red_arg(x1, x2))]
 pub fn collect_module_facet_map(store: DTreeMap<Obj, Obj>, facet: Name) -> Obj {
     use lean_containers::TreeMapExt;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -111,6 +119,7 @@ pub fn collect_module_facet_map(store: DTreeMap<Obj, Obj>, facet: Name) -> Obj {
 
 /// `Lake.BuildStore.collectSharedExternLibs self`: the jobs of the extern libraries' `shared`
 /// facet (`externLib.shared`).
+#[lean_obj::lean_export("Lake.BuildStore.collectSharedExternLibs", erased = [0, 2], red_arg(x1))]
 pub fn collect_shared_extern_libs(store: DTreeMap<Obj, Obj>) -> LArray<Obj> {
     use lean_types::init::prelude::NameApi;
     let facet = Name::str(

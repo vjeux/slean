@@ -583,10 +583,12 @@ pub mod entries {
     use super::*;
 
     /// `Decl.check`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.check", boxed, repr(x0 = u8))]
     pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res<()> {
         super::decl_check(m, pu, &decl)
     }
     /// `Check.Pure.isCtorParam`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.isCtorParam", boxed)]
     pub fn is_ctor_param(m: &mut CoreM<'_>, f: Expr, i: &Nat) -> Res<bool> {
         super::is_ctor_param(m, &f, i)
     }
@@ -672,6 +674,7 @@ pub mod check_m_entries {
     }
 
     /// `Check.Pure.run x`: `x |>.run {} |>.run' {} |>.run {}` from `CompilerM`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn run_entry(m: &mut CompilerM<'_>, x: Obj) -> Res<Obj> {
         use lean_obj::monad::MonadHandle as _;
         let lctx = crate::compiler::lcnf::infer_type::empty_lctx();
@@ -688,6 +691,7 @@ pub mod check_m_entries {
     }
 
     /// `checkTypes`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkTypes", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
     pub fn check_types(c: &mut LcnfCheckM<'_>) -> Res<bool> {
         use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
         Ok(
@@ -697,46 +701,55 @@ pub mod check_m_entries {
     }
 
     /// `checkFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkFVar", boxed)]
     pub fn check_fvar(c: &mut LcnfCheckM<'_>, f: FVarId) -> Res<()> {
         with_check(c, |k, m| k.fvar(m, &f))
     }
 
     /// `checkAppArgs f args`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkAppArgs", boxed)]
     pub fn check_app_args(c: &mut LcnfCheckM<'_>, f: Expr, args: LArray<Arg>) -> Res<()> {
         with_check(c, |k, m| k.app_args(m, &f, &args))
     }
 
     /// `checkLetValue e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkLetValue", boxed)]
     pub fn check_let_value(c: &mut LcnfCheckM<'_>, e: LetValue) -> Res<()> {
         with_check(c, |k, m| k.let_value(m, &e))
     }
 
     /// `checkJpInScope jp`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkJpInScope", boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_jp_in_scope(c: &mut LcnfCheckM<'_>, jp: FVarId) -> Res<()> {
         with_check(c, |k, m| k.jp_in_scope(m, &jp))
     }
 
     /// `checkParam param`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkParam", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_param(c: &mut LcnfCheckM<'_>, p: Param) -> Res<()> {
         with_check(c, |k, m| k.param(m, &p))
     }
 
     /// `checkParams params`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkParams", boxed)]
     pub fn check_params(c: &mut LcnfCheckM<'_>, ps: &LArray<Param>) -> Res<()> {
         with_check(c, |k, m| k.params(m, ps))
     }
 
     /// `checkLetDecl letDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkLetDecl", boxed)]
     pub fn check_let_decl(c: &mut LcnfCheckM<'_>, d: LetDecl) -> Res<()> {
         with_check(c, |k, m| k.let_decl(m, &d))
     }
 
     /// `addFVarId fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.addFVarId", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn add_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId) -> Res<()> {
         with_check(c, |k, m| k.add_fvar_id(m, &f))
     }
 
     /// `withFVarId fvarId x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.withFVarId", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
@@ -745,6 +758,7 @@ pub mod check_m_entries {
     }
 
     /// `withJp fvarId x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.withJp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_jp(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
@@ -753,6 +767,7 @@ pub mod check_m_entries {
     }
 
     /// `withParams params x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.withParams", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_params(c: &mut LcnfCheckM<'_>, ps: LArray<Param>, x: Obj) -> Res<Obj> {
         for p in ps.iter() {
             add_fvar_id(c, p.fvar_id().clone())?;
@@ -766,6 +781,7 @@ pub mod check_m_entries {
     }
 
     /// `checkFunDeclCore declName params type value`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkFunDeclCore", boxed)]
     pub fn check_fun_decl_core(
         c: &mut LcnfCheckM<'_>,
         n: Name,
@@ -777,16 +793,19 @@ pub mod check_m_entries {
     }
 
     /// `checkFunDecl funDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkFunDecl", boxed)]
     pub fn check_fun_decl(c: &mut LcnfCheckM<'_>, d: FunDecl) -> Res<()> {
         with_check(c, |k, m| k.fun_decl(m, &d))
     }
 
     /// `checkCases c`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkCases", boxed)]
     pub fn check_cases(c: &mut LcnfCheckM<'_>, cs: Cases) -> Res<()> {
         with_check(c, |k, m| k.cases(m, &cs))
     }
 
     /// `check code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.check", owned_slots = [0], boxed)]
     pub fn check(c: &mut LcnfCheckM<'_>, code: Code) -> Res<()> {
         with_check(c, |k, m| k.code(m, &code))
     }

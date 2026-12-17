@@ -481,6 +481,9 @@ fn entry(e: &E) -> MessageOverview {
 }
 
 /// `protocolOverview`: the complete overview of the Lean LSP API, request by request.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview"
+)]
 pub fn protocol_overview() -> LArray<MessageOverview> {
     LArray::from_vec(ENTRIES.iter().map(entry).collect())
 }

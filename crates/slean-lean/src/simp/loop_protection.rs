@@ -165,6 +165,7 @@ pub fn check_loops(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.checkLoops", boxed)]
     pub fn check_loops(
         m: &mut MetaM<'_>,
         force: bool,
@@ -176,13 +177,19 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.ppOrigins",
+        boxed
+    )]
     pub fn pp_origins(_m: &mut MetaM<'_>, origins: LArray<Origin>) -> MetaResult<MessageData> {
         let v: Vec<Origin> = origins.iter().cloned().collect();
         Ok(super::pp_origins(&v))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.mkLoopWarningMsg", boxed)]
     pub fn mk_loop_warning_msg(m: &mut MetaSimpM<'_>, thm: SimpTheorem) -> MetaResult<MessageData> {
         Ok(super::mk_loop_warning_msg(m, &thm))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.shouldCheckLoops", boxed)]
     pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> CoreResult<bool> {
         super::should_check_loops(m, force, ctxt)
     }

@@ -43,6 +43,7 @@ pub struct Environment {
 
 #[lean_obj::lean_struct("Std.Async.System.GroupId", trivial)]
 #[derive(LeanInhabited, LeanDecidableEq, LeanOrd)]
+#[lean(skip(Inhabited, DecidableEq, Ord))]
 #[lean(default = <GroupId as GroupIdApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct GroupId {
     to_nat: lean_obj::Nat,
@@ -83,6 +84,7 @@ pub struct SystemUser {
 
 #[lean_obj::lean_struct("Std.Async.System.UserId", trivial)]
 #[derive(LeanInhabited, LeanDecidableEq, LeanOrd)]
+#[lean(skip(Inhabited, DecidableEq, Ord))]
 #[lean(default = <UserId as UserIdApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct UserId {
     to_nat: lean_obj::Nat,

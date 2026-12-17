@@ -18,6 +18,7 @@ use lean_types::init::prelude::Name;
 use std::cmp::Ordering;
 
 /// `Lake.FacetConfigMap.get? name self`: the tree's binary search.
+#[lean_obj::lean_export("Lake.FacetConfigMap.get?", boxed)]
 pub fn facet_config_map_get_q(name: &Name, map: &Obj) -> LOption<Obj> {
     let mut t = map;
     while let Some(c) = t.ctor().filter(|c| c.tag() == 0) {
@@ -32,6 +33,7 @@ pub fn facet_config_map_get_q(name: &Name, map: &Obj) -> LOption<Obj> {
 
 /// `Lake.FacetConfig.toKind? kind self`: the configuration itself when its kind is `kind` (the
 /// facet's name, an implicit argument, comes first).
+#[lean_obj::lean_export("Lake.FacetConfig.toKind?", boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
     let k = Name::cast_ref(cfg.ctor().expect("a FacetConfig is a structure").field(0));
     if name_eq(k, kind) {
@@ -44,21 +46,28 @@ pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 /// `Lake.instTypeNameModuleFacetDecl` (and its `unsafe_1`): at run time the type's name.
+#[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameModuleFacetDecl")]
 pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
 }
 
 /// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
+#[lean_obj::lean_export("Lake.instTypeNamePackageFacetDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNamePackageFacetDecl")]
 pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
 }
 
 /// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
+#[lean_obj::lean_export("Lake.instTypeNameLibraryFacetDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameLibraryFacetDecl")]
 pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
     lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
 }
 
 /// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.
+#[lean_obj::lean_export("Lake.KFacetConfig.kind_eq._autoParam")]
 pub fn by_rfl_auto_param() -> lean_obj::Obj {
     crate::util::insts::by_rfl_syntax()
 }
@@ -66,6 +75,7 @@ pub fn by_rfl_auto_param() -> lean_obj::Obj {
 // ----- `FacetConfig.name` and `KFacetConfig.run`
 
 /// `Lake.FacetConfig.name self`: the facet's name (the type index).
+#[lean_obj::lean_export("Lake.FacetConfig.name", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn facet_config_name(
     name: &lean_types::init::prelude::Name,
     _cfg: &Obj,
@@ -76,6 +86,7 @@ pub fn facet_config_name(
 /// `Lake.KFacetConfig.run self info`: `self.fetchFn info` (in `FetchM`: its context arguments
 /// and the world follow).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.KFacetConfig.run", erased = [1, 3, 4, 5], world, boxed, red_arg(x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13, void), red_arg_boxed)]
 pub fn k_facet_config_run(
     _kind: &lean_types::init::prelude::Name,
     _facet: &lean_types::init::prelude::Name,
@@ -107,6 +118,7 @@ lean_obj::import! {
 
 /// `Lake.mkFacetJobConfig build buildable memoize`: `{buildable, memoize, outKind, fetchFn :=
 /// build, format := formatQuery}` (the casts along `FamilyOut`'s equations are erased).
+#[lean_obj::lean_export("Lake.mkFacetJobConfig", erased = [0, 2, 6, 7], boxed, red_arg(x1, x4, x5, x8, x9, x10), red_arg_boxed)]
 pub fn mk_facet_job_config(
     kind: lean_types::init::prelude::Name,
     _facet: &lean_types::init::prelude::Name,

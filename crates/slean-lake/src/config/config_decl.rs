@@ -46,142 +46,170 @@ fn opaque_config(d: &Obj) -> LOption<Obj> {
 }
 
 /// `Lake.ConfigDecl.config? kind self`.
+#[lean_obj::lean_export("Lake.ConfigDecl.config?", boxed)]
 pub fn config_decl_config_q(kind: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, kind)
 }
 
 /// `Lake.PConfigDecl.config? kind self`.
+#[lean_obj::lean_export("Lake.PConfigDecl.config?", boxed)]
 pub fn p_config_decl_config_q(_p: &Name, kind: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, kind)
 }
 
 /// `Lake.PConfigDecl.config?._redArg kind self`: without the package index.
+#[lean_obj::lean_export("Lake.PConfigDecl.config?._redArg", boxed)]
 pub fn p_config_decl_config_q_red_arg(kind: &Obj, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, Name::cast_ref(kind))
 }
 
 /// `Lake.NConfigDecl.config? kind self`.
+#[lean_obj::lean_export("Lake.NConfigDecl.config?", boxed)]
 pub fn n_config_decl_config_q(_p: &Name, _n: &Name, kind: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, kind)
 }
 
 /// `Lake.NConfigDecl.config?._redArg kind self`: without the package and name indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.config?._redArg", boxed)]
 pub fn n_config_decl_config_q_red_arg(kind: &Obj, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, Name::cast_ref(kind))
 }
 
 /// `Lake.PConfigDecl.config'`.
+#[lean_obj::lean_export("Lake.PConfigDecl.config'", boxed)]
 pub fn p_config_decl_config_prime(_p: &Name, d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.NConfigDecl.config'`.
+#[lean_obj::lean_export("Lake.NConfigDecl.config'", boxed)]
 pub fn n_config_decl_config_prime(_p: &Name, _n: &Name, d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.ConfigDecl.leanLibConfig?`.
+#[lean_obj::lean_export("Lake.ConfigDecl.leanLibConfig?", boxed)]
 pub fn config_decl_lean_lib_config_q(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.NConfigDecl.leanLibConfig?`.
+#[lean_obj::lean_export("Lake.NConfigDecl.leanLibConfig?", boxed)]
 pub fn n_config_decl_lean_lib_config_q(_p: &Name, _n: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.ConfigDecl.leanExeConfig?`.
+#[lean_obj::lean_export("Lake.ConfigDecl.leanExeConfig?", boxed)]
 pub fn config_decl_lean_exe_config_q(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_EXE_CONFIG_KIND.get())
 }
 
 /// `Lake.NConfigDecl.leanExeConfig?`.
+#[lean_obj::lean_export("Lake.NConfigDecl.leanExeConfig?", boxed)]
 pub fn n_config_decl_lean_exe_config_q(_p: &Name, _n: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_EXE_CONFIG_KIND.get())
 }
 
 /// `Lake.PConfigDecl.externLibConfig?`.
+#[lean_obj::lean_export("Lake.PConfigDecl.externLibConfig?", boxed)]
 pub fn p_config_decl_extern_lib_config_q(_p: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.NConfigDecl.externLibConfig?`.
+#[lean_obj::lean_export("Lake.NConfigDecl.externLibConfig?", boxed)]
 pub fn n_config_decl_extern_lib_config_q(_p: &Name, _n: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.PConfigDecl.opaqueTargetConfig self h`.
+#[lean_obj::lean_export("Lake.PConfigDecl.opaqueTargetConfig", erased = [2], boxed)]
 pub fn p_config_decl_opaque_target_config(_p: &Name, d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.NConfigDecl.opaqueTargetConfig self h`.
+#[lean_obj::lean_export("Lake.NConfigDecl.opaqueTargetConfig", erased = [3], boxed)]
 pub fn n_config_decl_opaque_target_config(_p: &Name, _n: &Name, d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.PConfigDecl.opaqueTargetConfig?`: the configuration of a custom (kindless) target.
+#[lean_obj::lean_export("Lake.PConfigDecl.opaqueTargetConfig?", boxed)]
 pub fn p_config_decl_opaque_target_config_q(_p: &Name, d: &Obj) -> LOption<Obj> {
     opaque_config(d)
 }
 
 /// `Lake.NConfigDecl.opaqueTargetConfig?`.
+#[lean_obj::lean_export("Lake.NConfigDecl.opaqueTargetConfig?", boxed)]
 pub fn n_config_decl_opaque_target_config_q(_p: &Name, _n: &Name, d: &Obj) -> LOption<Obj> {
     opaque_config(d)
 }
 
 /// `Lake.ConfigDecl.partialKey`: `.packageTarget .anonymous name`.
+#[lean_obj::lean_export("Lake.ConfigDecl.partialKey", boxed)]
 pub fn config_decl_partial_key(d: &Obj) -> Obj {
     let anon = lean_obj::Obj::boxed(0);
     Obj::new_ctor(3, [anon, field(d, 1).clone()], 0).finish()
 }
 
 /// `Lake.PConfigDecl.config'._redArg`: without the index.
+#[lean_obj::lean_export("Lake.PConfigDecl.config'._redArg", boxed)]
 pub fn p_config_decl_config_prime_red_arg(d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.NConfigDecl.config'._redArg`: without the indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.config'._redArg", boxed)]
 pub fn n_config_decl_config_prime_red_arg(d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.NConfigDecl.leanLibConfig?._redArg`: without the indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.leanLibConfig?._redArg", boxed)]
 pub fn n_config_decl_lean_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.NConfigDecl.leanExeConfig?._redArg`: without the indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.leanExeConfig?._redArg", boxed)]
 pub fn n_config_decl_lean_exe_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, LEAN_EXE_CONFIG_KIND.get())
 }
 
 /// `Lake.PConfigDecl.externLibConfig?._redArg`: without the index.
+#[lean_obj::lean_export("Lake.PConfigDecl.externLibConfig?._redArg", boxed)]
 pub fn p_config_decl_extern_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.NConfigDecl.externLibConfig?._redArg`: without the indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.externLibConfig?._redArg", boxed)]
 pub fn n_config_decl_extern_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
 }
 
 /// `Lake.PConfigDecl.opaqueTargetConfig._redArg`: without the index and the proof.
+#[lean_obj::lean_export("Lake.PConfigDecl.opaqueTargetConfig._redArg", boxed)]
 pub fn p_config_decl_opaque_target_config_red_arg(d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.NConfigDecl.opaqueTargetConfig._redArg`: without the indices and the proof.
+#[lean_obj::lean_export("Lake.NConfigDecl.opaqueTargetConfig._redArg", boxed)]
 pub fn n_config_decl_opaque_target_config_red_arg(d: &Obj) -> Obj {
     config(d)
 }
 
 /// `Lake.PConfigDecl.opaqueTargetConfig?._redArg`: without the index.
+#[lean_obj::lean_export("Lake.PConfigDecl.opaqueTargetConfig?._redArg", boxed)]
 pub fn p_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     opaque_config(d)
 }
 
 /// `Lake.NConfigDecl.opaqueTargetConfig?._redArg`: without the indices.
+#[lean_obj::lean_export("Lake.NConfigDecl.opaqueTargetConfig?._redArg", boxed)]
 pub fn n_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     opaque_config(d)
 }
@@ -199,32 +227,45 @@ fn dotted(s: &str) -> lean_types::init::prelude::Name {
 
 /// `Lake.instTypeNameLeanLibDecl` (and its `unsafe_1`): `unsafe (.mk _ ``LeanLibDecl)`, at run
 /// time the type's name.
+#[lean_obj::lean_export("Lake.instTypeNameLeanLibDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameLeanLibDecl")]
 pub fn inst_type_name_lean_lib_decl() -> Obj {
     dotted("Lake.LeanLibDecl").into_obj()
 }
 
 /// `Lake.instTypeNameLeanExeDecl` (and its `unsafe_1`).
+#[lean_obj::lean_export("Lake.instTypeNameLeanExeDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameLeanExeDecl")]
 pub fn inst_type_name_lean_exe_decl() -> Obj {
     dotted("Lake.LeanExeDecl").into_obj()
 }
 
 /// `Lake.instTypeNameInputFileDecl` (and its `unsafe_1`).
+#[lean_obj::lean_export("Lake.instTypeNameInputFileDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameInputFileDecl")]
 pub fn inst_type_name_input_file_decl() -> Obj {
     dotted("Lake.InputFileDecl").into_obj()
 }
 
 /// `Lake.instTypeNameInputDirDecl` (and its `unsafe_1`).
+#[lean_obj::lean_export("Lake.instTypeNameInputDirDecl.unsafe_1")]
+#[lean_obj::lean_export("Lake.instTypeNameInputDirDecl")]
 pub fn inst_type_name_input_dir_decl() -> Obj {
     dotted("Lake.InputDirDecl").into_obj()
 }
 
 /// `Lake.instTypeNameConfigDecl` (`deriving TypeName`, and its hygienic `instImpl`).
+#[lean_obj::lean_export("Lake.instImpl._@.Lake.Config.ConfigDecl.1050678479._hygCtx._hyg.43")]
+#[lean_obj::lean_export("Lake.instTypeNameConfigDecl")]
 pub fn inst_type_name_config_decl() -> Obj {
     dotted("Lake.ConfigDecl").into_obj()
 }
 
 /// The `by rfl` of `PConfigDecl.pkg_eq`, `NConfigDecl.name_eq` and `KConfigDecl.kind_eq`: their
 /// `_autoParam`, the tactic block's syntax.
+#[lean_obj::lean_export("Lake.KConfigDecl.kind_eq._autoParam")]
+#[lean_obj::lean_export("Lake.NConfigDecl.name_eq._autoParam")]
+#[lean_obj::lean_export("Lake.PConfigDecl.pkg_eq._autoParam")]
 pub fn by_rfl_auto_param() -> Obj {
     crate::util::insts::by_rfl_syntax()
 }
@@ -234,6 +275,12 @@ lean_obj::import! {
 }
 
 /// `instance : CoeOut (KConfigDecl k) PartialBuildKey` (`.packageTarget .anonymous decl.name`).
+#[lean_obj::lean_export(
+    "Lake.instCoeOutKConfigDeclPartialBuildKey",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn inst_coe_out_partial_build_key(
     _k: &lean_types::init::prelude::Name,
 ) -> lean_types::init::coe::CoeOut<Obj> {
@@ -241,6 +288,7 @@ pub fn inst_coe_out_partial_build_key(
 }
 
 /// Its coercion: `BuildKey.packageTarget .anonymous decl.name` (constructor 3).
+#[lean_obj::lean_export("Lake.instCoeOutKConfigDeclPartialBuildKey._redArg._lam_0", boxed)]
 pub fn inst_coe_out_partial_build_key_lam_0(decl: &Obj) -> Obj {
     let n = decl.ctor().expect("a config declaration").field(1).clone();
     Obj::new_ctor(3, [Obj::boxed(0), n], 0).finish()

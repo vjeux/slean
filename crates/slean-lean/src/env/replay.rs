@@ -315,6 +315,7 @@ fn missing(n: &Name) -> IoError {
 }
 
 /// `Kernel.Environment.replay newConstants env`.
+#[lean_obj::lean_export("Lean.Kernel.Environment.replay", io, boxed)]
 pub fn kernel_replay(
     new_constants: &HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
@@ -354,6 +355,7 @@ pub fn kernel_replay(
     Ok(r.env)
 }
 /// `Environment.replay newConstants env` (deprecated): through the kernel environment.
+#[lean_obj::lean_export("Lean.Environment.replay", io, boxed)]
 pub fn environment_replay(
     new_constants: &HashMap<Name, ConstantInfo>,
     env: LeanEnvironment,

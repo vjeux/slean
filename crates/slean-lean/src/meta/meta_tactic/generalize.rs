@@ -199,6 +199,7 @@ pub mod exports {
     use lean_obj::LArray;
     use lean_types::Prod;
 
+    #[lean_obj::lean_export("Lean.MVarId.generalize", boxed, repr(x2 = u8))]
     pub fn generalize(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -210,6 +211,7 @@ pub mod exports {
         Ok(Prod::new(LArray::from_vec(vars), g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.generalizeHyp", boxed, repr(x4 = u8))]
     pub fn generalize_hyp(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

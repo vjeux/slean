@@ -10,6 +10,7 @@ use lean_types::prelude::*;
 type LOption<T> = lean_types::Option<T>;
 
 /// `isControl c`.
+#[lean_obj::lean_export("Lean.Html.isControl", boxed)]
 pub fn is_control(c: char) -> bool {
     is_control_u(c as u32)
 }
@@ -17,6 +18,7 @@ fn is_control_u(c: u32) -> bool {
     c <= 0x001F || (0x007F..=0x009F).contains(&c)
 }
 /// `isAsciiWhitespace c`.
+#[lean_obj::lean_export("Lean.Html.isAsciiWhitespace", boxed)]
 pub fn is_ascii_whitespace(c: char) -> bool {
     is_ascii_whitespace_u(c as u32)
 }
@@ -24,6 +26,7 @@ fn is_ascii_whitespace_u(c: u32) -> bool {
     matches!(c, 0x0009 | 0x000A | 0x000C | 0x000D | 0x0020)
 }
 /// `isNonCharacter c`.
+#[lean_obj::lean_export("Lean.Html.isNonCharacter", boxed)]
 pub fn is_non_character(c: char) -> bool {
     is_non_character_u(c as u32)
 }
@@ -2184,6 +2187,7 @@ fn named(r: &str) -> Option<LString> {
         .map(|i| LString::new(refs[i].1))
 }
 /// `namedCharacterReference? ref`.
+#[lean_obj::lean_export("Lean.Html.namedCharacterReference?")]
 pub fn named_character_reference_q(r: LString) -> LOption<LString> {
     LOption::from_option(named(r.as_str()))
 }
@@ -2221,6 +2225,7 @@ fn numeric(radix: u32, digits: &str) -> Option<LString> {
     char::from_u32(c).map(|c| LString::new(&c.to_string()))
 }
 /// `characterReference? ref`: `#` and decimal or `#x`/`#X` and hexadecimal digits, or a name.
+#[lean_obj::lean_export("Lean.Html.characterReference?")]
 pub fn character_reference_q(r: LString) -> LOption<LString> {
     let s = r.as_str();
     LOption::from_option(match s.strip_prefix('#') {
@@ -2242,6 +2247,7 @@ const VOID_ELEMENTS: [&str; 14] = [
     "track", "wbr",
 ];
 /// `isVoidElement tagName`: case-insensitively (`String.toLower`, ASCII letters).
+#[lean_obj::lean_export("Lean.Html.isVoidElement", boxed)]
 pub fn is_void_element(tag: LString) -> bool {
     void_element(tag.as_str())
 }
@@ -2257,6 +2263,7 @@ use lean_obj::LArray;
 use lean_types::lean::data::html::basic::{Html, HtmlApi, HtmlView};
 
 /// `Html.empty`.
+#[lean_obj::lean_export("Lean.Html.empty")]
 pub fn empty() -> Html {
     Html::seq(LArray::from_vec(Vec::new()))
 }
@@ -2268,10 +2275,12 @@ fn is_empty_u(h: &Html) -> bool {
     }
 }
 /// `Html.isEmpty h`.
+#[lean_obj::lean_export("Lean.Html.isEmpty", boxed)]
 pub fn is_empty(h: &Html) -> bool {
     is_empty_u(h)
 }
 /// `Html.ofString escape s`.
+#[lean_obj::lean_export("Lean.Html.ofString", boxed)]
 pub fn of_string(escape: bool, s: LString) -> Html {
     if escape { Html::text(s) } else { Html::raw(s) }
 }
@@ -2279,6 +2288,7 @@ fn seq(v: Vec<Html>) -> Html {
     Html::seq(LArray::from_vec(v))
 }
 /// `Html.append x y`: empty sequences dropped, sequences merged.
+#[lean_obj::lean_export("Lean.Html.append")]
 pub fn append(x: Html, y: Html) -> Html {
     match (x.view(), y.view()) {
         (HtmlView::Seq { a0: xs }, HtmlView::Seq { a0: ys }) => {
@@ -2314,14 +2324,17 @@ pub fn append(x: Html, y: Html) -> Html {
     }
 }
 /// `Html.ofArray hs`: appended one by one from `empty`.
+#[lean_obj::lean_export("Lean.Html.ofArray", boxed)]
 pub fn of_array(hs: &LArray<Html>) -> Html {
     hs.iter().fold(empty(), |acc, h| append(acc, h.clone()))
 }
 /// `Html.ofList hs`.
+#[lean_obj::lean_export("Lean.Html.ofList", boxed)]
 pub fn of_list(hs: &lean_types::List<Html>) -> Html {
     hs.iter().fold(empty(), |acc, h| append(acc, h.clone()))
 }
 /// `Html.ofOption h?`.
+#[lean_obj::lean_export("Lean.Html.ofOption", boxed)]
 pub fn of_option(h: &LOption<Html>) -> Html {
     h.get().cloned().unwrap_or_else(empty)
 }
@@ -2396,6 +2409,7 @@ impl RenderWorkItemStack {
 }
 
 /// `Html.render h`: HTML5 syntax, attribute values double-quoted, empty values minimized.
+#[lean_obj::lean_export("Lean.Html.render")]
 pub fn render(h: Html) -> LString {
     use RenderWorkItemKind as K;
     let q = RenderWorkItemStack {
@@ -2549,6 +2563,7 @@ fn quote_array<T: lean_obj::Value>(
 }
 
 /// `Lean.Html.instQuoteMkStr1.q h`: the term building `h`.
+#[lean_obj::lean_export("Lean.Html.instQuoteMkStr1.q")]
 pub fn quote_html(h: Html) -> lean_types::init::prelude::TSyntax {
     match h.view() {
         HtmlView::Element {
@@ -2584,6 +2599,7 @@ pub fn quote_html(h: Html) -> lean_types::init::prelude::TSyntax {
 
 /// `Lean.Html.rewritePost fn h`: `fn` applied to every node, children first (`rewritePostM` in
 /// `Id`).
+#[lean_obj::lean_export("Lean.Html.rewritePost")]
 pub fn rewrite_post(f: lean_obj::Obj, h: Html) -> Html {
     let f = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f);
     fn go(f: &lean_obj::closure::Closure, h: Html) -> Html {
@@ -2607,6 +2623,7 @@ pub fn rewrite_post(f: lean_obj::Obj, h: Html) -> Html {
 
 /// `Lean.Html.ofCollection hs`: `hs`'s elements appended in order, through its `ForIn Id`
 /// instance (`for h in hs do out := out ++ h`, from `empty`).
+#[lean_obj::lean_export("Lean.Html.ofCollection", erased = [0], red_arg(x1, x2))]
 pub fn of_collection(
     inst: lean_types::init::core::ForIn<lean_obj::Obj, lean_obj::Obj>,
     hs: lean_obj::Obj,
@@ -2633,6 +2650,7 @@ pub fn of_collection(
 
 /// `Lean.Html.rewritePostM fn h` (monad-generic, over the caller's `Monad` dictionary): `fn` on
 /// every node in post-order, elements and sequences receiving their rewritten children.
+#[lean_obj::lean_export("Lean.Html.rewritePostM", erased = [0], red_arg(x1, x2, x3))]
 pub fn rewrite_post_m(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     f: lean_obj::Obj,
@@ -2693,6 +2711,7 @@ fn rewrite_post_m_go(d: &crate::data::monad::Dict, f: &lean_obj::Obj, h: Html) -
 
 /// `Lean.Html.instToJson.to`: the compact JSON encoding (strings for text, `{r}` raw, `{t, a, c}`
 /// elements with `[k, v]` attributes, arrays for sequences).
+#[lean_obj::lean_export("Lean.Html.instToJson.to")]
 pub fn to_json_to(h: Html) -> lean_types::lean::data::json::basic::Json {
     use lean_types::lean::data::json::basic::{Json, JsonApi as _};
     use lean_types::{List, Prod};
@@ -2730,6 +2749,7 @@ pub fn to_json_to(h: Html) -> lean_types::lean::data::json::basic::Json {
 }
 
 /// `Lean.Html.instFromJson.from?`: the inverse of `to`, with the instance's error messages.
+#[lean_obj::lean_export("Lean.Html.instFromJson.from?")]
 pub fn from_json_from_q(
     j: lean_types::lean::data::json::basic::Json,
 ) -> lean_types::init::prelude::Except<LString, Html> {
@@ -2857,6 +2877,7 @@ lean_obj::import! {
 }
 
 /// `instance : Coe String Html := ⟨.text⟩`.
+#[lean_obj::lean_export("Lean.Html.instCoeString")]
 pub fn inst_coe_string() -> lean_obj::Obj {
     use lean_obj::Value as _;
     crate::data::data::lsp::closure_fn(1, |mut a| {
@@ -2866,30 +2887,35 @@ pub fn inst_coe_string() -> lean_obj::Obj {
 }
 
 /// `instance : Append Html := ⟨.append⟩`.
+#[lean_obj::lean_export("Lean.Html.instAppend")]
 pub fn inst_append() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_append_pap().into_obj()
 }
 
 /// `instance : Coe (Array Html) Html := ⟨ofArray⟩`.
+#[lean_obj::lean_export("Lean.Html.instCoeArray")]
 pub fn inst_coe_array() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_array_pap().into_obj()
 }
 
 /// `instance : Coe (List Html) Html := ⟨ofList⟩`.
+#[lean_obj::lean_export("Lean.Html.instCoeList")]
 pub fn inst_coe_list() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_list_pap().into_obj()
 }
 
 /// `instance : Coe (Option Html) Html := ⟨ofOption⟩`.
+#[lean_obj::lean_export("Lean.Html.instCoeOption")]
 pub fn inst_coe_option() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_of_option_pap().into_obj()
 }
 
 /// `instance : ToJson Html where toJson := to`.
+#[lean_obj::lean_export("Lean.Html.instToJson")]
 pub fn inst_to_json() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_to_json_to_pap().into_obj()
@@ -2897,6 +2923,7 @@ pub fn inst_to_json() -> lean_obj::Obj {
 
 /// `instance : FromJson Html`: `from? j`, its error prefixed with `Failed to deserialize HTML
 /// from JSON {j.compress}: `.
+#[lean_obj::lean_export("Lean.Html.instFromJson")]
 pub fn inst_from_json() -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
@@ -2919,6 +2946,7 @@ pub fn inst_from_json() -> lean_obj::Obj {
 }
 
 /// `instance : Quote Html `term where quote := q`.
+#[lean_obj::lean_export("Lean.Html.instQuoteMkStr1")]
 pub fn inst_quote_mk_str1() -> lean_obj::Obj {
     use lean_obj::Value as _;
     html_quote_q_pap().into_obj()
@@ -2926,6 +2954,7 @@ pub fn inst_quote_mk_str1() -> lean_obj::Obj {
 
 /// `namedCharacterReferences : Array (String × String)` (private, src/Lean/Data/Html/CharRef.lean):
 /// `parseNamedCharRefData namedCharRefData`, the global itself.
+#[lean_obj::lean_export("_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharacterReferences")]
 pub fn named_character_references() -> lean_obj::LArray<lean_types::Prod<LString, LString>> {
     let refs =
         NAMED_CHARACTER_REFERENCES.get_or_init(|| parse_named_char_ref_data(NAMED_CHAR_REF_DATA));
@@ -2955,12 +2984,12 @@ pub mod lean_consts {
         let x_2 = s("Lean");
         f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_insttoexprhtml "Lean.instToExprHtml" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToExprHtml")] pub c_l_lean_insttoexprhtml "Lean.instToExprHtml" = {
         let v773_x_1 = boxed(0);
         let v773_x_2 = c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140();
         let v772_x_1 = f_l_lean_expr_const_override(v773_x_2.clone(), v773_x_1.clone());
         let v772_x_2 = obj(p_l_lean_insttoexprhtml_toexpr_0());
         ctor(0, [v772_x_2.clone(), v772_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_140() } }
 }

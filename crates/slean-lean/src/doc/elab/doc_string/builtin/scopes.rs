@@ -25,6 +25,7 @@ static IMPORTS_KIND: LeanLazy<Name> = LeanLazy::new(|| {
 });
 
 /// `imports`: `leading_parser sepBy1 ident ", "`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports")]
 pub fn imports() -> Parser {
     let kind = IMPORTS_KIND.get().clone();
     crate::parser::safe::entries::with_cache(
@@ -53,6 +54,7 @@ pub fn imports() -> Parser {
 }
 
 /// `importsM`: `imports` (built as its own global, so that neither initializer reads the other).
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM")]
 pub fn imports_m() -> Parser {
     imports()
 }
@@ -85,6 +87,7 @@ fn around(a: &str, stx: &Syntax, b: &str) -> MessageData {
 
 /// `instFromDocArgDocScope`'s `fromDocArg v`: a string of comma-separated module names (the
 /// scope of those imports) or the identifier `local`.
+#[lean_obj::lean_export("Lean.Doc.instFromDocArgDocScope._private_1", boxed)]
 pub fn from_doc_arg_doc_scope(t: &mut TermM<'_>, v: DocArg) -> R<DocScope> {
     match v.view() {
         DocArgView::Str { val: s } => {
@@ -139,6 +142,7 @@ pub fn from_doc_arg_doc_scope(t: &mut TermM<'_>, v: DocArg) -> R<DocScope> {
 }
 
 /// `instFromDocArgDocScope` (spec 002 FR16): an `import!` pap of its ported method.
+#[lean_obj::lean_export("Lean.Doc.instFromDocArgDocScope")]
 pub fn inst_from_doc_arg_doc_scope() -> FromDocArg<DocScope> {
     FromDocArg::from_obj(paps::from_doc_arg().into_obj())
 }

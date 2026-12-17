@@ -69,6 +69,10 @@ fn cleanup<A: Clone>(
 }
 
 /// `RingIneqCnstr.cleanupDenominators c`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.RingIneqCnstr.cleanupDenominators",
+    boxed
+)]
 pub fn ring_ineq_cnstr_cleanup_denominators(
     m: &mut LinearM<'_>,
     c: RingIneqCnstr,
@@ -85,6 +89,7 @@ pub fn ring_ineq_cnstr_cleanup_denominators(
 }
 
 /// `RingEqCnstr.cleanupDenominators c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.RingEqCnstr.cleanupDenominators", boxed)]
 pub fn ring_eq_cnstr_cleanup_denominators(m: &mut LinearM<'_>, c: RingEqCnstr) -> Res<RingEqCnstr> {
     cleanup(
         m,
@@ -95,6 +100,10 @@ pub fn ring_eq_cnstr_cleanup_denominators(m: &mut LinearM<'_>, c: RingEqCnstr) -
 }
 
 /// `RingDiseqCnstr.cleanupDenominators c` (only without nat zero divisors).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstr.cleanupDenominators",
+    boxed
+)]
 pub fn ring_diseq_cnstr_cleanup_denominators(
     m: &mut LinearM<'_>,
     c: RingDiseqCnstr,

@@ -298,6 +298,7 @@ fn try_abstract(g: &mut GoalM<'_>, lhs0: Expr, rhs0: Expr) -> Res<Option<Expr>> 
 
 /// `proveEq? lhs rhs abstract`: a proof of `lhs = rhs` from congruence closure and propagation,
 /// leaving the goal unchanged.
+#[lean_obj::lean_export("Lean.Meta.Grind.proveEq?", boxed)]
 pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> Res<LOption<Expr>> {
     let (l2, r2) = (lhs.clone(), rhs.clone());
     trace(g, CLS.get(), |_| {
@@ -334,6 +335,7 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
 }
 
 /// `proveHEq? lhs rhs`: as `proveEq?`, for `lhs ≍ rhs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.proveHEq?", boxed)]
 pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>> {
     if crate::grind::goal_types::already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
         if crate::grind::goal_types::is_eqv(g, &lhs, &rhs)? {

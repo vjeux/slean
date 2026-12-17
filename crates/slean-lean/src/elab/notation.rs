@@ -312,11 +312,13 @@ pub mod entries {
     use super::*;
 
     /// `antiquote` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.Notation.0.Lean.Elab.Command.antiquote", boxed)]
     pub fn antiquote(vars: &LArray<Syntax>, stx: Syntax) -> Syntax {
         let v: Vec<Syntax> = vars.iter().cloned().collect();
         super::antiquote(&v, &stx)
     }
     /// `addInheritDocDefault`.
+    #[lean_obj::lean_export("Lean.Elab.Command.addInheritDocDefault")]
     pub fn add_inherit_doc_default(
         rhs: lean_types::init::prelude::TSyntax,
         attrs: lean_types::Option<lean_types::init::prelude::TSepArray>,
@@ -329,6 +331,7 @@ pub mod entries {
         lean_types::Option::from_option(r.map(|v| TSepArray::mk(LArray::from_vec(v))))
     }
     /// `expandNotationItemIntoSyntaxItem`.
+    #[lean_obj::lean_export("Lean.Elab.Command.expandNotationItemIntoSyntaxItem", boxed)]
     pub fn expand_notation_item_into_syntax_item(
         stx: lean_types::init::prelude::TSyntax,
         ctx: &Context,
@@ -341,6 +344,11 @@ pub mod entries {
         m.finish(r)
     }
     /// `expandNotationItemIntoPattern`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.expandNotationItemIntoPattern",
+        boxed,
+        red_arg(x0, x2)
+    )]
     pub fn expand_notation_item_into_pattern(
         stx: Syntax,
         ctx: &Context,
@@ -351,10 +359,12 @@ pub mod entries {
         m.finish(r)
     }
     /// `removeParenthesesAux`.
+    #[lean_obj::lean_export("Lean.Elab.Command.removeParenthesesAux", boxed)]
     pub fn remove_parentheses_aux(parens: &Syntax, body: Syntax) -> Syntax {
         super::remove_parentheses_aux(parens, &body)
     }
     /// `removeParentheses`.
+    #[lean_obj::lean_export("Lean.Elab.Command.removeParentheses", boxed)]
     pub fn remove_parentheses(
         stx: Syntax,
         ctx: &Context,
@@ -365,6 +375,7 @@ pub mod entries {
         m.finish(r)
     }
     /// `hasDuplicateAntiquot`.
+    #[lean_obj::lean_export("Lean.Elab.Command.hasDuplicateAntiquot", boxed)]
     pub fn has_duplicate_antiquot(stxs: &LArray<Syntax>) -> bool {
         let v: Vec<Syntax> = stxs.iter().cloned().collect();
         super::has_duplicate_antiquot(&v)
@@ -546,6 +557,7 @@ pub mod unexpander_entries {
     type TS = lean_types::init::prelude::TSyntax;
 
     /// `mkUnexpander` (OptionT MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Command.mkUnexpander", boxed)]
     pub fn mk_unexpander(
         attr_kind: TS,
         pat: TS,
@@ -793,6 +805,7 @@ pub mod en_entries {
     use super::*;
 
     /// `elabNotation` (a `CommandElab`).
+    #[lean_obj::lean_export("Lean.Elab.Command.elabNotation", boxed)]
     pub fn elab_notation(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
         super::elab_notation(m, &stx)
     }

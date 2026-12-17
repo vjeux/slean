@@ -9,22 +9,39 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2",
+    boxed
+)]
 pub fn lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_2(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__2___CLOSED__1.get().clone();
     x_3
 }
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_3",
+    boxed
+)]
 pub fn lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_1",
+    boxed
+)]
 pub fn lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_1(x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     x_1.clone()
 }
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0",
+    world,
+    boxed
+)]
 pub fn lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_0(_x_1: &lean_obj::Obj,
         _x_2: &lean_obj::Obj) -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__1.get().clone();

@@ -1524,6 +1524,7 @@ pub fn try_matcher(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.withCbvOpaqueGuard", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn with_cbv_opaque_guard(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
         crate::tactic_meta::init_ports();
         super::with_cbv_opaque_guard(m, |m| {
@@ -1539,6 +1540,10 @@ pub mod exports {
         keys = "c:ite:5 * * * * *",
         phase = "pre"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpIteCbv",
+        boxed
+    )]
     pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_ite_cbv(d, &e)
@@ -1549,6 +1554,10 @@ pub mod exports {
         lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:292",
         keys = "c:dite:5 * * * * *",
         phase = "pre"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIteCbv",
+        boxed
     )]
     pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
@@ -1561,6 +1570,10 @@ pub mod exports {
         keys = "c:Decidable.decide:2 * *",
         phase = "pre"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDecideCbv",
+        boxed
+    )]
     pub fn simp_decide_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_decide_cbv(d, &e)
@@ -1572,11 +1585,16 @@ pub mod exports {
         keys = "c:cond:4 * * * *",
         phase = "pre"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpCbvCond",
+        boxed
+    )]
     pub fn simp_cbv_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_cbv_cond(d, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.reduceRecMatcher", boxed)]
     pub fn reduce_rec_matcher(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::reduce_rec_matcher(d, &e)
@@ -1588,11 +1606,19 @@ pub mod exports {
         keys = "c:Decidable.rec:4 * * * *",
         phase = "pre"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpDecidableRec",
+        boxed
+    )]
     pub fn simp_decidable_rec(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_decidable_rec(d, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.tryMatchEquations",
+        boxed
+    )]
     pub fn try_match_equations(
         d: &mut SimpM<'_>,
         app_fn: lean_types::init::prelude::Name,
@@ -1602,6 +1628,7 @@ pub mod exports {
         super::try_match_equations(d, &app_fn, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.tryMatcher", boxed)]
     pub fn try_matcher(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::try_matcher(d, &e)

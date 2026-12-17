@@ -12,58 +12,64 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Check"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_check = 395883478: "Meta.check", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Check.0.Lean.Meta.initFn._@.Lean.Meta.Check.395883478._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_check = 395883478: "Meta.check", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Closure"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_closure = 210311863: "Meta.Closure", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Closure.0.Lean.Meta.initFn._@.Lean.Meta.Closure.210311863._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_closure = 210311863: "Meta.Closure", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "CongrTheorems"];
     namespace ["Lean", "Meta"];
-    init_fn_congr_thm = 3482611248: "congr.thm", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.3482611248._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_congr_thm = 3482611248: "congr.thm", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "DecLevel"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_is_level_def_eq_step = 3263537904: "Meta.isLevelDefEq.step", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.DecLevel.0.Lean.Meta.initFn._@.Lean.Meta.DecLevel.3263537904._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_is_level_def_eq_step = 3263537904: "Meta.isLevelDefEq.step", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Injective"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_injective = 4172903888: "Meta.injective", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.4172903888._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_injective = 4172903888: "Meta.injective", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "MethodSpecs"];
     namespace ["Lean"];
-    init_fn_meta_method_specs = 2329740376: "Meta.MethodSpecs", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2329740376._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_method_specs = 2329740376: "Meta.MethodSpecs", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "MkIffOfInductiveProp"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_mk_iff_of_inductive_prop = 3649998058: "Meta.MkIffOfInductiveProp", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.initFn._@.Lean.Meta.MkIffOfInductiveProp.3649998058._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_mk_iff_of_inductive_prop = 3649998058: "Meta.MkIffOfInductiveProp", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "UnificationHint"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_is_def_eq_hint = 2674080740: "Meta.isDefEq.hint", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.2674080740._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_is_def_eq_hint = 2674080740: "Meta.isDefEq.hint", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "WrapInstance"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_wrap_instance = 3246864463: "Meta.wrapInstance", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.initFn._@.Lean.Meta.WrapInstance.3246864463._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_wrap_instance = 3246864463: "Meta.wrapInstance", false;
 }
 
 /// `builtin_initialize` of 3 `registerTraceClass`es (Lean.Meta.AppBuilder): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.AppBuilder.0.Lean.Meta.initFn._@.Lean.Meta.AppBuilder.902289040._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_app_builder() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -92,6 +98,12 @@ pub fn init_fn_meta_app_builder() -> Result<lean_obj::Obj, lean_types::init::sys
 }
 
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.Basic): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.initFn._@.Lean.Meta.Basic.2682336532._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_is_level_def_eq_postponed()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -116,6 +128,11 @@ pub fn init_fn_meta_is_level_def_eq_postponed()
 }
 
 /// `builtin_initialize … ← registerInternalExceptionId `isDefEqStuck` (Lean.Meta.Basic): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4017134330._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
@@ -126,6 +143,12 @@ pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
 }
 
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.Basic): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4196696338._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Basic"],
@@ -146,6 +169,12 @@ pub fn init_fn_meta() -> Result<lean_obj::Obj, lean_types::init::system::io_erro
 }
 
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.LetToHave): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.LetToHave.0.Lean.Meta.initFn._@.Lean.Meta.LetToHave.1606831773._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_let_to_have() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -168,6 +197,12 @@ pub fn init_fn_meta_let_to_have() -> Result<lean_obj::Obj, lean_types::init::sys
 }
 
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.LevelDefEq): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.LevelDefEq.0.Lean.Meta.initFn._@.Lean.Meta.LevelDefEq.1935786688._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_meta_is_level_def_eq()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -190,6 +225,11 @@ pub fn init_fn_meta_is_level_def_eq()
 }
 
 /// `builtin_initialize … ← registerSimpAttr `method_specs_simp` (Lean.Meta.MethodSpecs): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2970555752._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_method_specs_simp_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::simp::attr::exports::register_simp_attr(
@@ -210,6 +250,11 @@ pub fn init_fn_method_specs_simp_simp_attr()
 
 /// `builtin_initialize completionBlackListExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension` (Lean.Meta.CompletionName; `.mainOnly`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CompletionName.0.Lean.Meta.initFn._@.Lean.Meta.CompletionName.3302084676._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_completion_black_list_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -221,6 +266,11 @@ pub fn init_fn_completion_black_list_ext()
 
 /// `builtin_initialize recExt : TagDeclarationExtension ← mkTagDeclarationExtension `recExt
 /// (asyncMode := .async .asyncEnv)` (Lean.Meta.RecExt): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.RecExt.0.Lean.Meta.initFn._@.Lean.Meta.RecExt.2067193597._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_rec_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
     mk_tag_declaration_extension(
@@ -232,6 +282,11 @@ pub fn init_fn_rec_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_e
 /// `builtin_initialize congrKindsExt : MapDeclarationExtension (Array CongrArgKind) ←
 /// mkMapDeclarationExtension` (Lean.Meta.CongrTheorems; the default `exportEntriesFn`): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.118617060._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_congr_kinds_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     mk_map_declaration_extension(
@@ -246,6 +301,10 @@ pub fn init_fn_congr_kinds_ext() -> Result<lean_obj::Obj, lean_types::init::syst
 
 /// CongrTheorems' predicate (`_lam_0`): `.str p s` with `s` an `hcongr_<n>` or `congr_simp`
 /// suffix of a declaration `p` the environment has.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2",
+    boxed
+)]
 pub fn congr_theorems_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     congr_theorems_reserved_name_predicate_core(env, n) as u8
 }
@@ -270,6 +329,10 @@ fn congr_theorems_reserved_name_predicate_ref(
 }
 
 /// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ctor_idx_hinj_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     ctor_idx_hinj_reserved_name_predicate_core(env, n) as u8
 }
@@ -302,6 +365,10 @@ fn ctor_idx_hinj_reserved_name_predicate_ref(
 
 /// Eqns' predicate (`_lam_0`): an equation-like name exactly as `mkEqLikeNameFor` builds it for
 /// its declaration and suffix (the private prefix included).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2",
+    boxed
+)]
 pub fn eqns_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     eqns_reserved_name_predicate_core(env, n) as u8
 }
@@ -328,6 +395,10 @@ fn eqns_reserved_name_predicate_ref(
 }
 
 /// Injective's predicate (`_lam_0`): `.str p "hinj"` with `p` a constructor.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2",
+    boxed
+)]
 pub fn injective_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     injective_reserved_name_predicate_core(env, n) as u8
 }
@@ -357,6 +428,10 @@ fn injective_reserved_name_predicate_ref(
 }
 
 /// MethodSpecs' predicate (`_lam_0`): a spec theorem name of an instance.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2",
+    boxed
+)]
 pub fn method_specs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
     method_specs_reserved_name_predicate_core(env, n) as u8
 }
@@ -380,24 +455,48 @@ fn method_specs_reserved_name_predicate_ref(
 // initFns are held there (their `_lam_0` is now that filter).
 
 /// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_congr_theorems_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(congr_theorems_predicate_pap())
 }
 
 /// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_ctor_idx_hinj_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(ctor_idx_hinj_predicate_pap())
 }
 
 /// Eqns' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_eqns_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(eqns_predicate_pap())
 }
 
 /// Injective's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_injective_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(injective_predicate_pap())
@@ -443,6 +542,12 @@ fn realize_theorem(
 }
 
 /// Injective's action: `.str p "hinj"` of a constructor `p`, its `hinj` theorem realized.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.677622092._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_injective_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::declaration::ConstantInfoView;
@@ -480,6 +585,12 @@ pub fn init_fn_injective_reserved_name_action()
 
 /// CtorIdxHInj's action: `.str p "hinj"` of a `ctorIdx` declaration `p`, its `hinj` theorem
 /// realized.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.1686831688._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_ctor_idx_hinj_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
@@ -521,6 +632,12 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
 // Up to v4.36 (held on v4.37, as the other reserved-name predicates' initFns are).
 
 /// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_method_specs_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_builtin_reserved_name_predicate(method_specs_predicate_pap())?;
@@ -538,6 +655,12 @@ pub fn init_fn_method_specs_reserved_names()
 
 /// Eqns' `builtin_initialize` of its reserved-name action (equation and unfold theorems, under a
 /// `ReservedNameAction` trace node) and the `Elab.definition.eqns` trace class: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.3137104340._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_eqns_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
@@ -600,6 +723,11 @@ lean_obj::import! {
 }
 
 /// Coe's `coe_decl` tag attribute's `validate` (`_lam_0`, the default `fun _ => pure ()`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn coe_decl_attr_validate(
     _c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -618,6 +746,11 @@ pub fn coe_decl_attr_validate(
     doc,
     range = "13:0-22:112",
     selection = "21:19-21:30"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Coe.0.Lean.Meta.initFn._@.Lean.Meta.Coe.1863807188._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -648,6 +781,11 @@ lean_obj::import! {
 /// UnificationHint's `builtin_initialize unificationHintExtension : SimpleScopedEnvExtension
 /// UnificationHintEntry UnificationHints ← registerSimpleScopedEnvExtension { addEntry :=
 /// UnificationHints.add, initial := {}, trackGen := true }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3890461423._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_unification_hint_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::unification_hint::{UnificationHintEntry, UnificationHints};
@@ -670,6 +808,11 @@ pub fn init_fn_unification_hint_extension()
 
 /// UnificationHint's `unification_hint` attribute's `add` (`_lam_0`; two hoisted constants
 /// first): no arguments, then `addUnificationHint declName kind` at `MetaM.run`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn unification_hint_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -688,6 +831,11 @@ pub fn unification_hint_attr_add(
 
 /// UnificationHint's `unification_hint` attribute's `erase` (`_lam_1`; the attribute's name
 /// captured): the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn unification_hint_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -698,6 +846,12 @@ pub fn unification_hint_attr_erase(
 
 /// UnificationHint's `builtin_initialize registerBuiltinAttribute { name := `unification_hint,
 /// … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3033092106._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_unification_hint_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -722,6 +876,11 @@ pub fn init_fn_unification_hint_attr()
 /// CoeAttr's `initialize coeExt : SimpleScopedEnvExtension (Name × CoeFnInfo) (NameMap CoeFnInfo)
 /// ← registerSimpleScopedEnvExtension { addEntry := fun st (n, i) => st.insert n i, initial :=
 /// {} }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.477343235._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_coe_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::{Prod, ProdApi as _};
@@ -749,6 +908,11 @@ pub fn init_fn_coe_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_e
 
 /// CoeAttr's `coe` attribute's `add` (`_lam_1`; three hoisted constants first): global only, then
 /// `registerCoercion decl` at `MetaM.run'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn coe_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -769,6 +933,11 @@ pub fn coe_attr_add(
 }
 
 /// CoeAttr's `coe` attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn coe_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -778,6 +947,12 @@ pub fn coe_attr_erase(
 }
 
 /// CoeAttr's `builtin_initialize registerBuiltinAttribute { name := `coe, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CoeAttr.0.Lean.Meta.initFn._@.Lean.Meta.CoeAttr.3842861879._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_coe_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "CoeAttr"],
@@ -834,6 +1009,11 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
 /// Instances ← registerSimpleScopedEnvExtension { initial := {}, addEntry := addInstanceEntry,
 /// exportEntry? := …, trackGen := true }`: its `initFn`. An instance exports at every level
 /// unless it has no global name or a private one (then at the private level only).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_instance_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -872,6 +1052,11 @@ pub fn init_fn_instance_extension()
 
 /// Instances' `instance` attribute's `add` (`_lam_2`; two hoisted constants first): the priority
 /// from `stx[1]`, then `addInstance declName attrKind prio` at `MetaM.run`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn instance_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -896,6 +1081,11 @@ pub fn instance_attr_add(
 /// Instances' `instance` attribute's `erase` (`_lam_1`; the state's `Inhabited` instance
 /// captured): `Instances.erase` of `instanceExtension`'s state (an error when the declaration is
 /// no instance), written back with `modifyState`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn instance_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _inst: &lean_obj::Obj,
@@ -939,6 +1129,12 @@ pub fn instance_attr_erase(
 
 /// Instances' `builtin_initialize registerBuiltinAttribute { name := `instance, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Instances"],
@@ -963,6 +1159,11 @@ pub fn init_fn_instance_attr() -> Result<lean_obj::Obj, lean_types::init::system
 /// addDefaultInstanceEntry, addImportedFn := fun es => mkStateFromImportedEntries
 /// addDefaultInstanceEntry {} es, exportEntriesFnEx? := … }`: its `initFn`. A default instance
 /// exports at the exported and server levels only when the exported environment has it.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.1412103510._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_default_instance_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::Closure;
@@ -1056,6 +1257,11 @@ pub fn init_fn_default_instance_extension()
 
 /// Instances' `default_instance` attribute's `add` (`_lam_0`; three hoisted constants first): the
 /// priority from `stx[1]`, global only, then `addDefaultInstance declName prio` at `MetaM.run`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn default_instance_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -1087,6 +1293,11 @@ pub fn default_instance_attr_add(
 
 /// Instances' `default_instance` attribute's `erase` (`_lam_1`; the attribute's name captured):
 /// the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn default_instance_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -1097,6 +1308,12 @@ pub fn default_instance_attr_erase(
 
 /// Instances' `builtin_initialize` of the `default_instance` attribute and the `Meta.synthOrder`
 /// trace class: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.397728026._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_default_instance_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -1136,6 +1353,11 @@ lean_obj::import! {
 
 /// RecursorInfo's `recursor` attribute's `getParam` (`_lam_0`): `Attribute.Recursor.getMajorPos
 /// stx` at `AttrM`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn recursor_attr_get_param(
     c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -1151,6 +1373,11 @@ pub fn recursor_attr_get_param(
 
 /// RecursorInfo's `recursor` attribute's `afterSet` (`_lam_1`; a hoisted constant first):
 /// `discard <| mkRecursorInfoCore declName (some majorPos) |>.run'`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn recursor_attr_after_set(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -1170,6 +1397,10 @@ pub fn recursor_attr_after_set(
 
 /// RecursorInfo's `recursor` attribute's `filterExport` (`_lam_2`, the default; `skipRealize`
 /// captured): the declarations the environment has.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    boxed
+)]
 pub fn recursor_attr_filter_export(
     skip_realize: u8,
     env: lean_obj::Obj,
@@ -1187,6 +1418,11 @@ pub fn recursor_attr_filter_export(
 /// registerParametricAttribute { name := `recursor, descr, getParam, afterSet }`: its `initFn`.
 /// `getParam`, `afterSet` and `filterExport` end up in the attribute's implementation (in the
 /// environment), so they are paps of the exported lambdas (spec 002 FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.RecursorInfo.0.Lean.Meta.initFn._@.Lean.Meta.RecursorInfo.3248140585._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_recursor_attribute()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -1221,6 +1457,11 @@ lean_obj::import! {
 
 /// MethodSpecs' `method_specs` attribute's `afterSet` (`_lam_0`, the default `fun _ _ => pure
 /// ()`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn method_specs_attr_after_set(
     _c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -1231,6 +1472,10 @@ pub fn method_specs_attr_after_set(
 
 /// MethodSpecs' `method_specs` attribute's `filterExport` (`_lam_1`, the default; `skipRealize`
 /// captured): the declarations the environment has.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    boxed
+)]
 pub fn method_specs_attr_filter_export(
     skip_realize: u8,
     env: lean_obj::Obj,
@@ -1262,6 +1507,11 @@ pub fn method_specs_attr_filter_export(
     doc,
     range = "100:0-124:44",
     selection = "115:19-115:34"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    io,
+    boxed
 )]
 pub fn init_fn_method_specs_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
@@ -1379,6 +1629,12 @@ fn realize_congr_theorem(
 /// `mkHCongrWithArity f n`'s theorem and `congr_simp` `mkCongrSimpCore? f info kinds`'s (`f` the
 /// constant at its level parameters), each recording its argument kinds; any failure gives false
 /// (`try MetaM.run' … catch _ => return false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.4172217453._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_congr_theorems_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     #[allow(unused_imports)]
@@ -1437,6 +1693,11 @@ pub fn init_fn_congr_theorems_reserved_name_action()
 
 /// Lean.Meta.Instances's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
 /// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Instances.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_instance_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
     let n = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Instances"],
@@ -1461,7 +1722,7 @@ pub mod lean_consts {
         pap fn p_l_lean_insttoformatname_lean_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instToFormatName__lean___lam__0" / 1;
         pap fn p_l_lean_meta_insttoformatunificationhints_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_instToFormatUnificationHints___lam__0" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_insttoformatunificationhints "Lean.Meta.instToFormatUnificationHints" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instToFormatUnificationHints")] pub c_l_lean_meta_insttoformatunificationhints "Lean.Meta.instToFormatUnificationHints" = {
         let v990_x_1 = obj(p_l_lean_insttoformatname_lean_lam_0_0());
         obj(p_l_lean_meta_insttoformatunificationhints_lam_0_1(v990_x_1.clone()))
     } }

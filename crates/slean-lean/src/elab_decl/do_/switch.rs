@@ -25,6 +25,7 @@ fn legacy(m: &TermM<'_>) -> bool {
     decl = "Lean.Elab.Term.elabDo",
     lean_src = "Lean/Elab/Do/Switch.lean:39"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDo", boxed)]
 pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         crate::elab_decl::do_::legacy::elab_do(m, stx, expected_type_q)
@@ -39,6 +40,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
     decl = "Lean.Elab.Term.elabTermNestedAction",
     lean_src = "Lean/Elab/Do/Switch.lean:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabTermNestedAction", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_term_nested_action(m: &mut TermM<'_>, stx: Syntax, ty: &LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         crate::elab_decl::do_::legacy::elab_nested_action(m, &stx, ty)
@@ -66,6 +68,7 @@ static K_DO_SEQ_ITEM: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 
 /// `toDoElem newKind` (private): the term `stx` re-kinded as the `do` element `newKind`, in a
 /// `do` block.
+#[lean_obj::lean_export("_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.toDoElem", boxed)]
 pub fn to_do_elem(
     new_kind: lean_types::init::prelude::Name,
     stx: Syntax,
@@ -110,7 +113,7 @@ to_do_elem_macro! {
         range = "1805:0-1805:57",
         selection = "1805:4-1805:17"
     )]
-    expand_term_for = "doFor";
+    #[lean_obj::lean_export("Lean.Elab.Term.expandTermFor", boxed)] expand_term_for = "doFor";
     /// `expandTermTry`: a term-level `try` is the `doTry` element of a `do` block.
     #[lean_obj::builtin_macro(
         "Lean.Parser.Term.termTry",
@@ -119,7 +122,7 @@ to_do_elem_macro! {
         range = "1808:0-1808:57",
         selection = "1808:4-1808:17"
     )]
-    expand_term_try = "doTry";
+    #[lean_obj::lean_export("Lean.Elab.Term.expandTermTry", boxed)] expand_term_try = "doTry";
     /// `expandTermUnless`: a term-level `unless` is the `doUnless` element of a `do` block.
     #[lean_obj::builtin_macro(
         "Lean.Parser.Term.termUnless",
@@ -128,7 +131,7 @@ to_do_elem_macro! {
         range = "1811:0-1811:63",
         selection = "1811:4-1811:20"
     )]
-    expand_term_unless = "doUnless";
+    #[lean_obj::lean_export("Lean.Elab.Term.expandTermUnless", boxed)] expand_term_unless = "doUnless";
     /// `expandTermReturn`: a term-level `return` is the `doReturn` element of a `do` block.
     #[lean_obj::builtin_macro(
         "Lean.Parser.Term.termReturn",
@@ -137,5 +140,5 @@ to_do_elem_macro! {
         range = "1814:0-1814:63",
         selection = "1814:4-1814:20"
     )]
-    expand_term_return = "doReturn";
+    #[lean_obj::lean_export("Lean.Elab.Term.expandTermReturn", boxed)] expand_term_return = "doReturn";
 }

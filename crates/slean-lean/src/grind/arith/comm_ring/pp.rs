@@ -149,6 +149,7 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
 }
 
 /// `pp? goal rings`: the ring solver state of `goal`, one node per ring with something to show.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.pp?", boxed)]
 pub fn pp_q(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -189,6 +190,7 @@ pub fn pp_q(
 }
 
 /// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addThresholdMessage", io, boxed)]
 pub fn add_threshold_message(
     goal: &Goal,
     c: Config,
@@ -220,6 +222,9 @@ pub fn add_threshold_message(
 }
 
 /// The export of `push`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
+)]
 pub fn entry_push(
     msgs: LArray<MessageData>,
     msg: lean_types::Option<MessageData>,
@@ -353,11 +358,21 @@ fn field(o: &Obj, i: usize) -> Obj {
 }
 
 /// `instMonadCommRingM`'s `fun s σ => pure (s.ring, σ)` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn comm_ring_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
     Ok(pair(field(&s, 0), sigma))
 }
 
 /// `instMonadCommRingM`'s `modifyCommRing f` (`_lam_1`): `((), { s with ring := f s.ring })`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn comm_ring_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
     let ring = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 0)]);
@@ -365,12 +380,22 @@ pub fn comm_ring_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
 }
 
 /// `instMonadCommRingStateM`'s `fun s σ => pure (s.state, σ)` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn comm_ring_state_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
     Ok(pair(field(&s, 1), sigma))
 }
 
 /// `instMonadCommRingStateM`'s `modifyCommRingState f` (`_lam_1`): `((), { s with state := f
 /// s.state })`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._lam_1",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn comm_ring_state_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
     let state = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 1)]);
@@ -378,6 +403,11 @@ pub fn comm_ring_state_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
 }
 
 /// `instMonadGetVarM`'s `getVar x` (`_lam_0`): `(s.state.vars[x]!, s)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn comm_ring_get_var(_m: &mut MetaM<'_>, _inh: &Obj, x: &Obj, s: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
     let vars = field(&field(&field(&s, 1), 0), 0);
@@ -412,7 +442,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDEXPR: lean_obj::Obj = "l_Lean_instInhabitedExpr";
     }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM")] pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM" = {
         let x_1 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -471,7 +501,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_7 "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_7" = {
         obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM")] pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM" = {
         let x_1 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -514,7 +544,7 @@ pub mod lean_consts {
         let x_40 = obj(p_l_statet_bind_7(boxed(0), boxed(0), x_38.clone(), boxed(0), boxed(0), x_39.clone(), x_27.clone()));
         ctor(0, [x_40.clone(), x_28.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM")] pub c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM" = {
         let v2163_x_1 = G_L_LEAN_INSTINHABITEDEXPR.get().clone();
         obj(p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm_lam_0_boxed_1(v2163_x_1.clone()))
     } }

@@ -45,6 +45,10 @@ fn find<'a>(enodes: &'a ENodeMap, e: &Expr) -> Option<&'a ENode> {
 }
 
 /// `hashRoot enodes e` (private): the address hash of `e`'s root (of `e` when not internalized).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hashRoot",
+    boxed
+)]
 pub fn hash_root(enodes: &Obj, e: &Expr) -> u64 {
     match find(map(enodes), e) {
         Some(n) => hash_ptr(n.root()),
@@ -53,6 +57,10 @@ pub fn hash_root(enodes: &Obj, e: &Expr) -> u64 {
 }
 
 /// `hasSameRoot enodes a b` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hasSameRoot",
+    boxed
+)]
 pub fn has_same_root(enodes: &Obj, a: &Expr, b: &Expr) -> bool {
     if a.ptr_eq(b) {
         return true;
@@ -65,6 +73,10 @@ pub fn has_same_root(enodes: &Obj, a: &Expr, b: &Expr) -> bool {
 }
 
 /// `useFunCC' enodes e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.useFunCC'",
+    boxed
+)]
 pub fn use_fun_cc_prime(enodes: &Obj, e: &Expr) -> bool {
     find(map(enodes), e).is_some_and(|n| n.fun_cc())
 }
@@ -120,6 +132,10 @@ pub fn congr_hash(enodes: &Obj, e: &Expr) -> u64 {
 }
 
 /// `congrHash`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash",
+    boxed
+)]
 pub fn entry_congr_hash(enodes: &Obj, e: Expr) -> u64 {
     congr_hash(enodes, &e)
 }
@@ -196,6 +212,10 @@ pub fn is_congruent(enodes: &Obj, e1: &Expr, e2: &Expr) -> bool {
 }
 
 /// `isCongruent`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.isCongruent",
+    boxed
+)]
 pub fn entry_is_congruent(enodes: &Obj, e1: Expr, e2: Expr) -> bool {
     is_congruent(enodes, &e1, &e2)
 }

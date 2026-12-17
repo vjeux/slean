@@ -35,6 +35,7 @@ fn triple(a: impl Value, b: impl Value, c: impl Value) -> Obj {
 }
 
 /// `Lean.AsyncList.ofList`: `List.foldr AsyncList.cons AsyncList.nil`.
+#[lean_obj::lean_export("Lean.AsyncList.ofList", erased = [0, 1], red_arg(x2))]
 pub fn of_list(l: List<Obj>) -> AL {
     let xs: Vec<Obj> = l.iter().cloned().collect();
     xs.into_iter()
@@ -44,6 +45,7 @@ pub fn of_list(l: List<Obj>) -> AL {
 
 /// `Lean.AsyncList.waitUntil p xs`: a task returning the prefix up to and including the first
 /// element satisfying `p` (the whole list when none does), and the terminating error, if any.
+#[lean_obj::lean_export("Lean.AsyncList.waitUntil", erased = [0, 1], red_arg(x2, x3))]
 pub fn wait_until(p: Obj, xs: AL) -> ServerTask<Obj> {
     match xs.view() {
         AsyncListView::Cons { hd, tl } => {
@@ -83,6 +85,7 @@ pub fn wait_until(p: Obj, xs: AL) -> ServerTask<Obj> {
 }
 
 /// `Lean.AsyncList.waitAll`: `waitUntil (fun _ => false)`.
+#[lean_obj::lean_export("Lean.AsyncList.waitAll", erased = [0, 1], red_arg(x2))]
 pub fn wait_all(xs: AL) -> ServerTask<Obj> {
     let never = crate::server::support::closure_fn(1, |_| Obj::boxed(0));
     wait_until(never.into_obj(), xs)
@@ -90,6 +93,7 @@ pub fn wait_all(xs: AL) -> ServerTask<Obj> {
 
 /// `Lean.AsyncList.waitFind? p xs`: like `List.find?`, waiting for delayed tails; a tail's
 /// terminating value is thrown.
+#[lean_obj::lean_export("Lean.AsyncList.waitFind?", erased = [0, 1], red_arg(x2, x3))]
 pub fn wait_find_q(p: Obj, xs: AL) -> ServerTask<Obj> {
     match xs.view() {
         AsyncListView::Nil => {
@@ -125,6 +129,7 @@ pub fn wait_find_q(p: Obj, xs: AL) -> ServerTask<Obj> {
 
 /// `Lean.AsyncList.getFinishedPrefix xs` (BaseIO): the already computed prefix, the terminating
 /// error if computation ended with one, and whether the whole list was returned.
+#[lean_obj::lean_export("Lean.AsyncList.getFinishedPrefix", erased = [0, 1], world, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn get_finished_prefix(xs: AL) -> Obj {
     let mut items = Vec::new();
     let mut cur = xs;
@@ -161,6 +166,7 @@ pub fn get_finished_prefix(xs: AL) -> Obj {
 
 /// `Lean.AsyncList.getFinishedPrefixWithTimeout xs timeoutMs cancelTks` (BaseIO): the finished
 /// prefix, waiting up to `timeoutMs` (0: not at all) or until a cancellation task finishes.
+#[lean_obj::lean_export("Lean.AsyncList.getFinishedPrefixWithTimeout", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
 pub fn get_finished_prefix_with_timeout(
     xs: AL,
     timeout_ms: u32,
@@ -183,6 +189,7 @@ pub fn get_finished_prefix_with_timeout(
 }
 
 /// `Lean.AsyncList.getFinishedPrefixWithTimeout.go`.
+#[lean_obj::lean_export("_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithTimeout.go", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
 pub fn get_finished_prefix_with_timeout_go(
     cancel_tks: List<ServerTask<Obj>>,
     timeout_task: ServerTask<Sum<Obj, Except<Obj, AL>>>,
@@ -249,6 +256,7 @@ pub fn get_finished_prefix_with_timeout_go(
 
 /// `Lean.AsyncList.getFinishedPrefixWithConsistentLatency xs latencyMs cancelTks` (BaseIO): the
 /// finished prefix, taking `latencyMs` in total unless cancelled.
+#[lean_obj::lean_export("Lean.AsyncList.getFinishedPrefixWithConsistentLatency", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
 pub fn get_finished_prefix_with_consistent_latency(
     xs: AL,
     latency_ms: u32,
@@ -265,6 +273,11 @@ pub fn get_finished_prefix_with_consistent_latency(
 }
 
 /// `Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation` (BaseIO).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation",
+    world,
+    boxed
+)]
 pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
     cancel_tks: List<ServerTask<Obj>>,
     sleep_duration_ms: u32,
@@ -294,11 +307,13 @@ lean_obj::import! {
 }
 
 /// `Lean.AsyncList.instInhabited`: `⟨nil⟩`.
+#[lean_obj::lean_export("Lean.AsyncList.instInhabited", erased = [0, 1])]
 pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<AL> {
     lean_types::init::prelude::Inhabited::from_obj(AL::nil().into_obj())
 }
 
 /// `Lean.AsyncList.instCoeList`: `⟨ofList⟩`.
+#[lean_obj::lean_export("Lean.AsyncList.instCoeList", erased = [0, 1])]
 pub fn inst_coe_list() -> lean_types::init::coe::Coe<AL> {
     static COE: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| of_list_pap(Obj::boxed(0), Obj::boxed(0)).into_obj());
@@ -306,11 +321,13 @@ pub fn inst_coe_list() -> lean_types::init::coe::Coe<AL> {
 }
 
 /// `Lean.AsyncList.instInhabited._redArg`.
+#[lean_obj::lean_export("Lean.AsyncList.instInhabited._redArg", world, boxed)]
 pub fn inst_inhabited_red_arg() -> Obj {
     inst_inhabited().into_obj()
 }
 
 /// `Lean.AsyncList.instCoeList._redArg`.
+#[lean_obj::lean_export("Lean.AsyncList.instCoeList._redArg", world, boxed)]
 pub fn inst_coe_list_red_arg() -> Obj {
     inst_coe_list().into_obj()
 }

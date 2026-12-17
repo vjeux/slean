@@ -9,10 +9,15 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Simp", "SimpAll"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_simp_all = 816399212: "Meta.Tactic.simp.all", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Simp.SimpAll.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpAll.816399212._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_simp_all = 816399212: "Meta.Tactic.simp.all", false;
 }
 
 /// `builtin_initialize … ← registerSimpAttr `seval` (Lean.Meta.Tactic.Simp.Attr): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.1436443379._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_seval_simp_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     crate::simp::attr::exports::register_simp_attr(
@@ -29,6 +34,11 @@ pub fn init_fn_seval_simp_attr() -> Result<lean_obj::Obj, lean_types::init::syst
 }
 
 /// `builtin_initialize … ← registerSimpAttr `simp` (Lean.Meta.Tactic.Simp.Attr): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Attr.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.Attr.3725168437._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simp_simp_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     crate::simp::attr::exports::register_simp_attr(
@@ -45,6 +55,11 @@ pub fn init_fn_simp_simp_attr() -> Result<lean_obj::Obj, lean_types::init::syste
 }
 
 /// `builtin_initialize … ← registerInternalExceptionId `congrHypothesisFailed` (Lean.Meta.Tactic.Simp.Main): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.774992428._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_congr_hypothesis_failed_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
@@ -59,6 +74,11 @@ pub fn init_fn_congr_hypothesis_failed_exception_id() -> Result<
 /// SimpCongrTheorem SimpCongrTheorems ← registerSimpleScopedEnvExtension { initial := {},
 /// addEntry := addSimpCongrTheoremEntry, finalizeImport := fun s => { s with lemmas :=
 /// s.lemmas.switch } }` (`SimpCongrTheorems` is its `SMap`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_congr_extension() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_containers::SMapExt as _;
@@ -87,6 +107,11 @@ pub fn init_fn_congr_extension() -> Result<lean_obj::Obj, lean_types::init::syst
 
 /// SimpCongrTheorems' `congr` attribute's `add` (`_lam_0`; two hoisted constants first): the
 /// priority from `stx[1]`, then `addSimpCongrTheorem declName attrKind prio` at `MetaM.run`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn congr_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -110,6 +135,11 @@ pub fn congr_attr_add(
 
 /// SimpCongrTheorems' `congr` attribute's `erase` (`_lam_1`; the attribute's name captured): the
 /// default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn congr_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -120,6 +150,12 @@ pub fn congr_attr_erase(
 
 /// SimpCongrTheorems' `builtin_initialize registerBuiltinAttribute { name := `congr, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_congr_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Tactic", "Simp", "SimpCongrTheorems"],
@@ -175,6 +211,11 @@ fn empty_simprocs() -> lean_obj::Obj {
 
 /// Simp.Simproc's `builtin_initialize builtinSimprocDeclsRef : IO.Ref BuiltinSimprocs ← IO.mkRef
 /// {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1481072680._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_simproc_decls_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::HashMapExt as _;
@@ -188,6 +229,11 @@ pub fn init_fn_builtin_simproc_decls_ref()
 
 /// Simp.Simproc's `builtin_initialize builtinSimprocsRef : IO.Ref Simprocs ← IO.mkRef {}`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.4225812397._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_simprocs_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(shared_ref(empty_simprocs()))
@@ -195,6 +241,11 @@ pub fn init_fn_builtin_simprocs_ref()
 
 /// Simp.Simproc's `builtin_initialize builtinSEvalprocsRef : IO.Ref Simprocs ← IO.mkRef {}`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1207380286._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_s_evalprocs_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(shared_ref(empty_simprocs()))
@@ -202,6 +253,11 @@ pub fn init_fn_builtin_s_evalprocs_ref()
 
 /// Simp.Simproc's `builtin_initialize simprocExtensionMapRef : IO.Ref SimprocExtensionMap ←
 /// IO.mkRef {}`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.2499117766._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simproc_extension_map_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::HashMapExt as _;
@@ -235,6 +291,11 @@ fn simproc_decl_ext_initial() -> lean_obj::Obj {
 /// addEntryFn, exportEntriesFn }`: its `initFn`. The initial and imported states take the builtin
 /// keys from `builtinSimprocDeclsRef`; a module exports its new entries sorted by
 /// `SimprocDecl.lt` (`Name.quickLt`), the same at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1881898657._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_containers::PersistentHashMapExt as _;
@@ -343,6 +404,11 @@ fn register_simproc_attr_with(
 
 /// Simp.Simproc's `builtin_initialize simprocExtension : SimprocExtension ← registerSimprocAttr
 /// `simprocAttr "Simplification procedure" (some builtinSimprocsRef)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.3132623482._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simproc_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_simproc_attr_with(
@@ -356,6 +422,11 @@ pub fn init_fn_simproc_extension()
 /// Simp.Simproc's `builtin_initialize simprocSEvalExtension : SimprocExtension ←
 /// registerSimprocAttr `sevalprocAttr "Symbolic evaluator procedure" (some
 /// builtinSEvalprocsRef)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.302158981._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simproc_s_eval_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_simproc_attr_with(
@@ -386,6 +457,11 @@ fn builtin_simproc_attr_add(
 }
 
 /// `simprocBuiltinAttr`'s `add` (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn simproc_builtin_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _lean: lean_obj::Obj,
@@ -399,6 +475,11 @@ pub fn simproc_builtin_attr_add(
 }
 
 /// `sevalprocBuiltinAttr`'s `add` (`_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_1._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn seval_proc_builtin_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _lean: lean_obj::Obj,
@@ -421,6 +502,11 @@ fn throw_core(c: &mut lean_types::monad::CoreM<'_>, msg: &str) -> CoreR<lean_obj
 }
 
 /// `simprocBuiltinAttr`'s `erase` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn simproc_builtin_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -429,6 +515,11 @@ pub fn simproc_builtin_attr_erase(
 }
 
 /// `sevalprocBuiltinAttr`'s `erase` (`_lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn seval_proc_builtin_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     _decl: &lean_obj::Obj,
@@ -445,6 +536,12 @@ fn lean_meta_simp() -> [lean_obj::Obj; 3] {
 
 /// Simp.Simproc's `builtin_initialize registerBuiltinAttribute { name := `simprocBuiltinAttr, …
 /// }` (after compilation): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1616411946._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_simproc_builtin_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -466,6 +563,12 @@ pub fn init_fn_simproc_builtin_attr()
 
 /// Simp.Simproc's `builtin_initialize registerBuiltinAttribute { name := `sevalprocBuiltinAttr,
 /// … }` (after compilation): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_seval_proc_builtin_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -494,6 +597,11 @@ lean_obj::import! {
 
 /// Lean.Meta.Tactic.Simp.SimpCongrTheorems's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
 /// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_congr_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
     let n = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Tactic", "Simp", "SimpCongrTheorems"],

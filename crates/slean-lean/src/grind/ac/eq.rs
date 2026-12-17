@@ -165,6 +165,7 @@ pub fn with_exprs(
 }
 
 /// `asACExpr e`: `e`'s reified expression, or its variable.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.asACExpr", boxed)]
 pub fn as_ac_expr(m: &mut ACM<'_>, e: &Expr) -> Res<AcExpr> {
     let st = get_struct(m)?;
     let key = lean_types::lean::meta::sym::expr_ptr::ExprPtr::mk(e.clone());
@@ -544,6 +545,10 @@ fn save_diseq(m: &mut ACM<'_>, c: DiseqCnstr) {
 }
 
 /// `DiseqCnstr.assert c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.DiseqCnstr.assert",
+    boxed
+)]
 pub fn diseq_cnstr_assert(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
     let c = erase_dup(m, c)?;
     let c = simplify(m, c)?;
@@ -827,6 +832,10 @@ fn add_to_basis(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `EqCnstr.assert c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.assert",
+    boxed
+)]
 pub fn eq_cnstr_assert(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
     let c = simplify(m, c)?;
     if seq_eq(c.c_lhs(), c.c_rhs()) {
@@ -845,6 +854,7 @@ pub fn eq_cnstr_assert(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `processNewEq a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.processNewEq", boxed)]
 pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     with_exprs(g, &a, &b, |m| {
         let ea = as_ac_expr(m, &a)?;
@@ -858,6 +868,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `processNewDiseq a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.processNewDiseq", boxed)]
 pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     with_exprs(g, &a, &b, |m| {
         let ea = as_ac_expr(m, &a)?;
@@ -923,6 +934,7 @@ fn check_diseqs(m: &mut ACM<'_>) -> Res<()> {
 }
 
 /// `EqCnstr.simplifyRHS c`: the right-hand side normalized by the basis.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.EqCnstr.simplifyRHS", boxed)]
 pub fn simplify_rhs(m: &mut ACM<'_>, c: EqCnstr) -> Res<EqCnstr> {
     let comm = is_commutative(m)?;
     let idempotent = is_idempotent(m)?;
@@ -965,6 +977,7 @@ pub fn simplify_rhs(m: &mut ACM<'_>, c: EqCnstr) -> Res<EqCnstr> {
 }
 
 /// `checkStruct` (private): the completion loop for the current operator.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.checkStruct", boxed, ret_repr = u8)]
 pub fn check_struct(
     m: &mut ACM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::grind::check_result::CheckResult> {
@@ -1005,6 +1018,7 @@ pub fn check_struct(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `norm`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.norm", boxed)]
 pub fn entry_norm(m: &mut ACM<'_>, e: AcExpr) -> Res<Seq> {
     norm(m, &e)
 }
@@ -1024,6 +1038,7 @@ fn check_result_of(n: u8) -> lean_types::lean::meta::tactic::grind::check_result
 
 /// `check` (`AC/Eq.lean`): every operator's structure checked (under `profileitM "grind ac"`),
 /// the invariants checked before and after (also when a check throws).
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.check", boxed, ret_repr = u8)]
 pub fn check(
     g: &mut GoalM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::grind::check_result::CheckResult> {
@@ -1056,12 +1071,14 @@ pub fn check(
 }
 
 /// `check'`: whether `check` did anything.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.check'", boxed)]
 pub fn check_prime(g: &mut GoalM<'_>) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
     Ok(check(g)? != CheckResult::None)
 }
 
 /// `mkEqData e r`: `e`'s normal form `s` as the simplified constraint `s = s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.mkEqData", boxed)]
 pub fn mk_eq_data(
     m: &mut ACM<'_>,
     e: Expr,
@@ -1075,6 +1092,7 @@ pub fn mk_eq_data(
 }
 
 /// `EqCnstr.compare`'s C entry signature (`AC/Types.lean`; `Ordering` as its constructor index).
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.EqCnstr.compare", boxed, ret_repr = u8)]
 pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
     match eq_cnstr_compare(c1.obj(), c2.obj()) {
         Ordering::Less => 0,
@@ -1084,6 +1102,7 @@ pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
 }
 
 /// `withExprs`'s C entry signature (`k` a Lean `ACM Unit`).
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.withExprs", boxed)]
 pub fn entry_with_exprs(g: &mut GoalM<'_>, a: &Expr, b: &Expr, k: lean_obj::Obj) -> Res<()> {
     with_exprs(g, a, b, |m| {
         lean_obj::closure::Closure::cast_ref(&k)
@@ -1184,6 +1203,10 @@ fn propagate_eqs_process(
 
 /// `propagateEqs` (private, `AC/Eq.lean`): equalities between the structure's terms whose normal
 /// forms reach the same sequence; `true` when one was propagated. Stops at the step limit.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs",
+    boxed
+)]
 pub fn propagate_eqs(m: &mut ACM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(goal(m))? {
         return Ok(false);

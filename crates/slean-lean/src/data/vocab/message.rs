@@ -44,6 +44,7 @@ static ERROR_NAME_SUFFIX_STR: LeanLazy<LString> = LeanLazy::new(|| LString::new(
 static OF_LINE: LeanLazy<MessageData> = LeanLazy::new(|| of_format(Format::line()));
 
 /// `MessageSeverity.toString s`.
+#[lean_obj::lean_export("Lean.MessageSeverity.toString", boxed, repr(x0 = u8))]
 pub fn severity_to_string(s: MessageSeverity) -> LString {
     match s {
         MessageSeverity::Information => &S_INFORMATION,
@@ -54,6 +55,7 @@ pub fn severity_to_string(s: MessageSeverity) -> LString {
     .clone()
 }
 /// `TraceResult.toEmoji r`.
+#[lean_obj::lean_export("Lean.TraceResult.toEmoji", boxed, repr(x0 = u8))]
 pub fn trace_result_to_emoji(r: TraceResult) -> LString {
     match r {
         TraceResult::Success => &S_SUCCESS_EMOJI,
@@ -70,6 +72,7 @@ fn of_format(fmt: Format) -> MessageData {
 }
 
 /// `MessageData.hasTag p msg`: a tag (or trace class) satisfying `p`, outside lazy subtrees.
+#[lean_obj::lean_export("Lean.MessageData.hasTag", boxed)]
 pub fn has_tag(p: Obj, msg: MessageData) -> bool {
     let p = Closure::from_obj(p);
     has_tag_u(
@@ -108,10 +111,12 @@ fn kind_u(msg: &MessageData) -> Name {
     }
 }
 /// `MessageData.kind msg`: the top-level tag, `anonymous` if none.
+#[lean_obj::lean_export("Lean.MessageData.kind", boxed)]
 pub fn kind(msg: &MessageData) -> Name {
     kind_u(msg)
 }
 /// `MessageData.originatingSyntax? msg`.
+#[lean_obj::lean_export("Lean.MessageData.originatingSyntax?")]
 pub fn originating_syntax_q(msg: MessageData) -> Prod<LOption<Syntax>, MessageData> {
     match msg.view() {
         MessageDataView::OfOriginatingSyntax { a0, a1 } => {
@@ -134,10 +139,12 @@ fn is_trace_u(msg: &MessageData) -> bool {
     }
 }
 /// `MessageData.isTrace msg`.
+#[lean_obj::lean_export("Lean.MessageData.isTrace", boxed)]
 pub fn is_trace(msg: &MessageData) -> bool {
     is_trace_u(msg)
 }
 /// `MessageData.composePreservingKind msg msg'`: `msg'` appended inside `msg`'s tag.
+#[lean_obj::lean_export("Lean.MessageData.composePreservingKind")]
 pub fn compose_preserving_kind(msg: MessageData, msg2: MessageData) -> MessageData {
     match msg.view() {
         MessageDataView::WithContext { a0, a1 } => {
@@ -160,10 +167,12 @@ pub fn compose_preserving_kind(msg: MessageData, msg2: MessageData) -> MessageDa
 // ----- Error names -----
 
 /// `kindOfErrorName errorName`.
+#[lean_obj::lean_export("Lean.kindOfErrorName")]
 pub fn kind_of_error_name(n: Name) -> Name {
     Name::str(n, ERROR_NAME_SUFFIX_STR.get().clone())
 }
 /// `MessageData.tagWithErrorName msg name`.
+#[lean_obj::lean_export("Lean.MessageData.tagWithErrorName")]
 pub fn tag_with_error_name(msg: MessageData, name: Name) -> MessageData {
     MessageData::tagged(kind_of_error_name(name), msg)
 }
@@ -183,6 +192,9 @@ fn strip_nested_name_prefix(n: &Name) -> Name {
     }
 }
 /// `stripNestedTags.stripNestedNamePrefix n` (private), its compiled entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Message.0.Lean.MessageData.stripNestedTags.stripNestedNamePrefix"
+)]
 pub fn strip_nested_name_prefix_e(n: Name) -> Name {
     strip_nested_name_prefix(&n)
 }
@@ -195,6 +207,7 @@ impl AnonymousTest for Name {
     }
 }
 /// `MessageData.stripNestedTags msg`.
+#[lean_obj::lean_export("Lean.MessageData.stripNestedTags")]
 pub fn strip_nested_tags(msg: MessageData) -> MessageData {
     match msg.view() {
         MessageDataView::WithContext { a0, a1 } => {
@@ -219,18 +232,22 @@ fn error_name_of_kind(n: &Name) -> Option<Name> {
     }
 }
 /// `errorNameOfKind? n`.
+#[lean_obj::lean_export("Lean.errorNameOfKind?", boxed)]
 pub fn error_name_of_kind_q(n: &Name) -> LOption<Name> {
     LOption::from_option(error_name_of_kind(n))
 }
 /// `MessageData.errorName? msg`.
+#[lean_obj::lean_export("Lean.MessageData.errorName?", boxed)]
 pub fn message_data_error_name_q(msg: &MessageData) -> LOption<Name> {
     LOption::from_option(error_name_of_kind(&kind_u(msg)))
 }
 /// `Message.errorName? msg`.
+#[lean_obj::lean_export("Lean.Message.errorName?", boxed)]
 pub fn message_error_name_q(msg: &Message) -> LOption<Name> {
     LOption::from_option(error_name_of_kind(&kind_u(msg.data())))
 }
 /// `Message.isTrace msg`.
+#[lean_obj::lean_export("Lean.Message.isTrace", boxed)]
 pub fn message_is_trace(msg: &Message) -> bool {
     is_trace_u(msg.data())
 }
@@ -254,14 +271,17 @@ fn log_of(unreported: PArr) -> MessageLog {
     empty.clone().with_unreported(typed(unreported))
 }
 /// `MessageLog.reportedPlusUnreported log`.
+#[lean_obj::lean_export("Lean.MessageLog.reportedPlusUnreported")]
 pub fn reported_plus_unreported(log: MessageLog) -> PersistentArray<Message> {
     typed(pa::append(parr(log.reported()), &parr(log.unreported())))
 }
 /// `MessageLog.hasUnreported log`.
+#[lean_obj::lean_export("Lean.MessageLog.hasUnreported", boxed)]
 pub fn has_unreported(log: &MessageLog) -> bool {
     !pa::is_empty(&parr(log.unreported()))
 }
 /// `MessageLog.add msg log`.
+#[lean_obj::lean_export("Lean.MessageLog.add")]
 pub fn add(msg: Message, log: MessageLog) -> MessageLog {
     let u = parr(log.unreported());
     log.with_unreported(typed(pa::push(u, msg.into_obj())))
@@ -272,10 +292,12 @@ fn any_error(p: &PArr) -> bool {
         .any(|m| severity_of(m) == MessageSeverity::Error)
 }
 /// `MessageLog.hasErrors log`: an error, reported or not.
+#[lean_obj::lean_export("Lean.MessageLog.hasErrors", boxed)]
 pub fn has_errors(log: &MessageLog) -> bool {
     any_error(&parr(log.reported())) || any_error(&parr(log.unreported()))
 }
 /// `MessageLog.markAllReported log`.
+#[lean_obj::lean_export("Lean.MessageLog.markAllReported")]
 pub fn mark_all_reported(log: MessageLog) -> MessageLog {
     let reported = pa::append(parr(log.reported()), &parr(log.unreported()));
     log.with_unreported(typed(pa::empty()))
@@ -293,10 +315,12 @@ fn map_severity(log: &MessageLog, to: MessageSeverity) -> MessageLog {
     log_of(pa::map(f.into_obj(), parr(log.unreported())))
 }
 /// `MessageLog.errorsToWarnings log`.
+#[lean_obj::lean_export("Lean.MessageLog.errorsToWarnings")]
 pub fn errors_to_warnings(log: MessageLog) -> MessageLog {
     map_severity(&log, MessageSeverity::Warning)
 }
 /// `MessageLog.errorsToInfos log`.
+#[lean_obj::lean_export("Lean.MessageLog.errorsToInfos")]
 pub fn errors_to_infos(log: MessageLog) -> MessageLog {
     map_severity(&log, MessageSeverity::Information)
 }
@@ -307,26 +331,32 @@ fn only(log: &MessageLog, s: MessageSeverity) -> MessageLog {
     log_of(pa::filter(parr(log.unreported()), p.into_obj()))
 }
 /// `MessageLog.getInfoMessages log`.
+#[lean_obj::lean_export("Lean.MessageLog.getInfoMessages")]
 pub fn get_info_messages(log: MessageLog) -> MessageLog {
     only(&log, MessageSeverity::Information)
 }
 /// `MessageLog.getWarningMessages log`.
+#[lean_obj::lean_export("Lean.MessageLog.getWarningMessages")]
 pub fn get_warning_messages(log: MessageLog) -> MessageLog {
     only(&log, MessageSeverity::Warning)
 }
 /// `MessageLog.toList log`.
+#[lean_obj::lean_export("Lean.MessageLog.toList", boxed)]
 pub fn to_list(log: &MessageLog) -> List<Message> {
     List::from_obj(pa::to_list(&parr(log.unreported())).into_obj())
 }
 /// `MessageLog.toArray log`.
+#[lean_obj::lean_export("Lean.MessageLog.toArray", boxed)]
 pub fn to_array(log: &MessageLog) -> LArray<Message> {
     LArray::from_obj(pa::to_array(&parr(log.unreported())).into_obj())
 }
 /// `MessageData.nestD msg`.
+#[lean_obj::lean_export("Lean.MessageData.nestD")]
 pub fn nest_d(msg: MessageData) -> MessageData {
     MessageData::nest(Nat::small(2), msg)
 }
 /// `indentD msg`: `nestD (Format.line ++ msg)`.
+#[lean_obj::lean_export("Lean.indentD")]
 pub fn indent_d(msg: MessageData) -> MessageData {
     nest_d(MessageData::compose(OF_LINE.get().clone(), msg))
 }
@@ -342,16 +372,19 @@ fn cat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
 /// `MessageData.ofFormat fmt`.
+#[lean_obj::lean_export("Lean.MessageData.ofFormat")]
 pub fn message_of_format(fmt: Format) -> MessageData {
     of_format(fmt)
 }
 /// `MessageData.ofName n`: `format n`.
+#[lean_obj::lean_export("Lean.MessageData.ofName")]
 pub fn message_of_name(n: Name) -> MessageData {
     of_format(Format::text(
         slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
     ))
 }
 /// `MessageData.bracket l f r`: `group (nest l.length (l ++ f ++ r))`.
+#[lean_obj::lean_export("Lean.MessageData.bracket")]
 pub fn message_bracket(l: LString, f: MessageData, r: LString) -> MessageData {
     let (l, r) = (&l, &r);
     let len = Nat::small(l.as_str().chars().count());
@@ -362,10 +395,12 @@ pub fn message_bracket(l: LString, f: MessageData, r: LString) -> MessageData {
     MessageData::group(MessageData::nest(len, inner))
 }
 /// `MessageData.paren f`.
+#[lean_obj::lean_export("Lean.MessageData.paren")]
 pub fn message_paren(f: MessageData) -> MessageData {
     message_bracket(LString::new("("), f, LString::new(")"))
 }
 /// `MessageData.sbracket f`.
+#[lean_obj::lean_export("Lean.MessageData.sbracket")]
 pub fn message_sbracket(f: MessageData) -> MessageData {
     message_bracket(LString::new("["), f, LString::new("]"))
 }
@@ -377,6 +412,7 @@ fn join_sep_u(xs: &[MessageData], sep: &MessageData) -> MessageData {
     }
 }
 /// `MessageData.joinSep xs sep`: `a ++ sep ++ joinSep as sep`, nested to the right.
+#[lean_obj::lean_export("Lean.MessageData.joinSep")]
 pub fn message_join_sep(xs: List<MessageData>, sep: MessageData) -> MessageData {
     let v: Vec<MessageData> = xs.iter().cloned().collect();
     join_sep_u(&v, &sep)
@@ -392,11 +428,13 @@ fn of_list_u(v: &[MessageData]) -> MessageData {
     message_sbracket(join_sep_u(v, &sep))
 }
 /// `MessageData.ofList xs`.
+#[lean_obj::lean_export("Lean.MessageData.ofList")]
 pub fn message_of_list(xs: List<MessageData>) -> MessageData {
     let v: Vec<MessageData> = xs.iter().cloned().collect();
     of_list_u(&v)
 }
 /// `MessageData.ofArray msgs`.
+#[lean_obj::lean_export("Lean.MessageData.ofArray")]
 pub fn message_of_array(msgs: LArray<MessageData>) -> MessageData {
     let v: Vec<MessageData> = msgs.iter().cloned().collect();
     of_list_u(&v)
@@ -414,10 +452,12 @@ fn serial_list(xs: List<MessageData>, word: &str) -> MessageData {
     }
 }
 /// `MessageData.orList xs`: `a, b, or c`.
+#[lean_obj::lean_export("Lean.MessageData.orList")]
 pub fn message_or_list(xs: List<MessageData>) -> MessageData {
     serial_list(xs, "or")
 }
 /// `MessageData.andList xs`: `a, b, and c`.
+#[lean_obj::lean_export("Lean.MessageData.andList")]
 pub fn message_and_list(xs: List<MessageData>) -> MessageData {
     serial_list(xs, "and")
 }
@@ -426,15 +466,18 @@ fn labeled(label: &str, m: MessageData) -> MessageData {
     cat(cat(cat(line(), line()), s(label)), m)
 }
 /// `MessageData.note m`: two line breaks, `Note: `, then `m`.
+#[lean_obj::lean_export("Lean.MessageData.note")]
 pub fn message_note(m: MessageData) -> MessageData {
     labeled("Note: ", m)
 }
 /// `MessageData.hint' m`.
+#[lean_obj::lean_export("Lean.MessageData.hint'")]
 pub fn message_hint_prime(m: MessageData) -> MessageData {
     labeled("Hint: ", m)
 }
 /// `MessageData.arrayExpr.toMessageData es i acc`: `acc` then the expressions from `i`, separated
 /// by `, `, then `]`.
+#[lean_obj::lean_export("Lean.MessageData.arrayExpr.toMessageData", boxed)]
 pub fn message_array_expr(
     es: &LArray<lean_types::lean::expr::Expr>,
     i: Nat,
@@ -491,12 +534,14 @@ fn has_synthetic_sorry_u(
     }
 }
 /// `MessageData.hasSyntheticSorry msg`.
+#[lean_obj::lean_export("Lean.MessageData.hasSyntheticSorry", boxed)]
 pub fn message_has_synthetic_sorry(m: MessageData) -> bool {
     has_synthetic_sorry_u(None, &m)
 }
 
 /// `MessageLog.append l₁ l₂`: the reported and unreported messages concatenated, the logged kinds
 /// merged.
+#[lean_obj::lean_export("Lean.MessageLog.append")]
 pub fn message_log_append(l1: MessageLog, l2: MessageLog) -> MessageLog {
     let reported = pa::append(parr(l1.reported()), &parr(l2.reported()));
     let unreported = pa::append(parr(l1.unreported()), &parr(l2.unreported()));
@@ -508,6 +553,10 @@ pub fn message_log_append(l1: MessageLog, l2: MessageLog) -> MessageLog {
 }
 
 /// `MessageData.hasSyntheticSorry.visit mctx? msg` (private): the compiled entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Message.0.Lean.MessageData.hasSyntheticSorry.visit",
+    boxed
+)]
 pub fn has_synthetic_sorry_visit(
     mctx: lean_types::Option<lean_types::lean::metavar_context::MetavarContext>,
     m: MessageData,
@@ -537,6 +586,7 @@ pub mod closed_terms {
         )
     });
     /// `MessageLog.empty`.
+    #[lean_obj::lean_export("Lean.MessageLog.empty")]
     pub fn message_log_empty() -> MessageLog {
         MESSAGE_LOG_EMPTY.get().clone()
     }
@@ -548,6 +598,7 @@ pub mod closed_terms {
         )
     });
     /// `instTypeNameMessageData`.
+    #[lean_obj::lean_export("Lean.instTypeNameMessageData")]
     pub fn inst_type_name_message_data() -> Name {
         TYPE_NAME_MESSAGE_DATA.get().clone()
     }
@@ -555,6 +606,7 @@ pub mod closed_terms {
     static TO_STRING_SEVERITY: LeanLazy<Obj> =
         LeanLazy::new(|| severity_to_string_pap().into_obj());
     /// `instToStringMessageSeverity`.
+    #[lean_obj::lean_export("Lean.instToStringMessageSeverity")]
     pub fn inst_to_string_message_severity() -> Obj {
         TO_STRING_SEVERITY.get().clone()
     }
@@ -568,13 +620,13 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139")] pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
         let v733_x_1 = s("MessageData");
         let v733_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
         f_l_lean_name_mkstr2(v733_x_2.clone(), v733_x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.139" = { s("Lean") } }
-    lean_obj::lean_const! { pub c_l_lean_termm_x21 "Lean.termM!_" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termM!_")] pub c_l_lean_termm_x21 "Lean.termM!_" = {
         let v1741_x_1 = nat(0);
         let v1752_x_1 = s("term");
         let v1741_x_2 = f_l_lean_name_mkstr1(v1752_x_1.clone());

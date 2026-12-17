@@ -2082,6 +2082,7 @@ pub mod exports {
     /// `cleanupNatOffsetMajor e` (private, WHNF.lean:219): an offset `e + k` as `e` (k = 0),
     /// `Nat.succ e` (k = 1) or `Nat.succ (e + (k - 1))` (`toExpr` of the literal); anything else
     /// unchanged.
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor", boxed)]
     pub fn cleanup_nat_offset_major(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         let Some((b, k)) = crate::meta::offset::is_offset_q(m, &e)? else {
             return Ok(e);
@@ -2103,6 +2104,7 @@ pub mod exports {
     /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
     /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are the runtime's own
     /// `lean_find_expr`/`lean_replace_expr` (Rust in every slean binary).
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte", boxed)]
     pub fn unfold_nested_d_ite(
         m: &mut lean_types::monad::CoreM<'_>,
         e: Expr,
@@ -2159,6 +2161,7 @@ pub mod exports {
     }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
+    #[lean_obj::lean_export("Lean.Meta.whnfEasyCases", boxed)]
     pub fn whnf_easy_cases_e(m: &mut MetaM<'_>, e: Expr, k: lean_obj::Obj) -> MetaResult<Expr> {
         let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
         super::whnf_easy_cases(m, e, &mut |m, e| {
@@ -2168,6 +2171,7 @@ pub mod exports {
         })
     }
     /// `withNatValue a k` with `k` a Lean function `Nat → MetaM (Option α)`.
+    #[lean_obj::lean_export("Lean.Meta.withNatValue", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_nat_value_e(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -2183,6 +2187,7 @@ pub mod exports {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     /// `reduceUnaryNatOp f a` with `f` a Lean function `Nat → Nat`.
+    #[lean_obj::lean_export("Lean.Meta.reduceUnaryNatOp", boxed)]
     pub fn reduce_unary_nat_op_e(
         m: &mut MetaM<'_>,
         f: lean_obj::Obj,
@@ -2200,6 +2205,7 @@ pub mod exports {
 
     // The helpers' own entries (the module's sweep).
 
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.getConstInfo?", boxed)]
     pub fn get_const_info_q_e(
         m: &mut MetaM<'_>,
         n: Name,
@@ -2209,6 +2215,7 @@ pub mod exports {
             m, &n, ignore,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.getConstInfoNoEx?", boxed)]
     pub fn get_const_info_no_ex_q_e(
         m: &mut MetaM<'_>,
         n: Name,
@@ -2218,11 +2225,13 @@ pub mod exports {
             super::get_const_info_no_ex_q(m, &n, ignore)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.getFirstCtor", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn get_first_ctor_e(m: &mut MetaM<'_>, d: Name) -> MetaResult<lean_types::Option<Name>> {
         Ok(lean_types::Option::from_option(super::get_first_ctor(
             m, &d,
         )))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.mkNullaryCtor", boxed, red_arg(x0, x1 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn mk_nullary_ctor_e(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -2234,12 +2243,14 @@ pub mod exports {
             super::nat_usize(nparams),
         )))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.getRecRuleFor", boxed)]
     pub fn get_rec_rule_for_e(
         rec_val: &RecursorVal,
         major: &Expr,
     ) -> lean_types::Option<RecursorRule> {
         lean_types::Option::from_option(super::get_rec_rule_for(rec_val, major))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenK", boxed)]
     pub fn to_ctor_when_k_e(
         m: &mut MetaM<'_>,
         rec_val: RecursorVal,
@@ -2248,6 +2259,7 @@ pub mod exports {
         super::to_ctor_when_k(m, &rec_val, major)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure", boxed)]
     pub fn to_ctor_when_structure_e(
         m: &mut MetaM<'_>,
         induct_name: Name,
@@ -2256,12 +2268,15 @@ pub mod exports {
         super::to_ctor_when_structure(m, &induct_name, major)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isWFRec", boxed)]
     pub fn is_wf_rec_e(n: &Name) -> bool {
         super::is_wf_rec(n)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.whnfMatcher", boxed)]
     pub fn whnf_matcher_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_matcher(m, e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.whnfDelayedAssigned?", boxed)]
     pub fn whnf_delayed_assigned_q_e(
         m: &mut MetaM<'_>,
         f2: &Expr,
@@ -2271,24 +2286,32 @@ pub mod exports {
             super::whnf_delayed_assigned_q(m, f2, &e)?,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.whnfCore.go", boxed)]
     pub fn whnf_core_go_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_core_go(m, e)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.go", boxed)]
     pub fn smart_unfolding_reduce_go_e(
         m: &mut MetaM<'_>,
         e: Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::su_go(m, &e)?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.goMatch",
+        boxed
+    )]
     pub fn smart_unfolding_reduce_go_match_e(
         m: &mut MetaM<'_>,
         e: &Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::su_go_match(m, e)?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isProjInst", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_proj_inst_e(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
         Ok(super::is_proj_inst(m, &n))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.unfoldDefault", boxed)]
     pub fn unfold_default_e(
         m: &mut MetaM<'_>,
         f_info: &ConstantInfo,
@@ -2299,12 +2322,15 @@ pub mod exports {
             m, f_info, &us, &e,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.useWHNFCache", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn use_whnf_cache_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         Ok(super::use_whnf_cache(m, e))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.cache", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn cache_e(m: &mut MetaM<'_>, use_cache: bool, e: Expr, r: Expr) -> MetaResult<Expr> {
         super::cache(m, use_cache, &e, r)
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isRecStuck?", boxed)]
     pub fn is_rec_stuck_q_e(
         m: &mut MetaM<'_>,
         rec_val: &RecursorVal,
@@ -2315,6 +2341,7 @@ pub mod exports {
             m, rec_val, &args,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isQuotRecStuck?", boxed)]
     pub fn is_quot_rec_stuck_q_e(
         m: &mut MetaM<'_>,
         rec_val: &lean_types::lean::declaration::QuotVal,
@@ -2328,6 +2355,7 @@ pub mod exports {
 
     use lean_obj::closure::Closure;
 
+    #[lean_obj::lean_export("Lean.Meta.mkProjFn", boxed, red_arg(x0, x1, x2 borrowed, x3, x4, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_proj_fn(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         ctor_val: ConstructorVal,
@@ -2351,30 +2379,38 @@ pub mod exports {
         };
         Ok(r)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkSmartUnfoldingNameFor")]
     pub fn mk_smart_unfolding_name_for(n: Name) -> Name {
         super::mk_smart_unfolding_name_for(&n)
     }
+    #[lean_obj::lean_export("Lean.Meta.hasSmartUnfoldingDecl", boxed)]
     pub fn has_smart_unfolding_decl(
         env: lean_types::lean::environment::LeanEnvironment,
         n: Name,
     ) -> bool {
         crate::env::environment::contains(env, super::mk_smart_unfolding_name_for(&n), true)
     }
+    #[lean_obj::lean_export("Lean.Meta.markSmartUnfoldingMatch")]
     pub fn mark_smart_unfolding_match(e: Expr) -> Expr {
         crate::data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
     }
+    #[lean_obj::lean_export("Lean.Meta.smartUnfoldingMatch?", boxed)]
     pub fn smart_unfolding_match_q(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::smart_unfolding_match_q(e))
     }
+    #[lean_obj::lean_export("Lean.Meta.markSmartUnfoldingMatchAlt")]
     pub fn mark_smart_unfolding_match_alt(e: Expr) -> Expr {
         crate::data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH_ALT.get().clone(), e)
     }
+    #[lean_obj::lean_export("Lean.Meta.smartUnfoldingMatchAlt?", boxed)]
     pub fn smart_unfolding_match_alt_q(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::smart_unfolding_match_alt_q(e))
     }
+    #[lean_obj::lean_export("Lean.Meta.isAuxDef", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_aux_def(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
         Ok(super::is_aux_def(m, &n))
     }
+    #[lean_obj::lean_export("Lean.Meta.reduceBinNatOp", boxed)]
     pub fn reduce_bin_nat_op(
         m: &mut MetaM<'_>,
         f: lean_obj::Obj,
@@ -2388,11 +2424,13 @@ pub mod exports {
             m, &g, &a, &b,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.reducePow", boxed)]
     pub fn reduce_pow(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::reduce_pow(
             m, &a, &b,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.reduceBinNatPred", boxed)]
     pub fn reduce_bin_nat_pred(
         m: &mut MetaM<'_>,
         f: lean_obj::Obj,
@@ -2409,6 +2447,7 @@ pub mod exports {
             m, &g, &a, &b,
         )?))
     }
+    #[lean_obj::lean_export("Lean.Meta.whnfHeadPred", boxed)]
     pub fn whnf_head_pred(m: &mut MetaM<'_>, e: Expr, pred: lean_obj::Obj) -> MetaResult<Expr> {
         let c = Closure::from_obj(pred);
         super::whnf_head_pred(m, e, &mut |m, x| {
@@ -2418,6 +2457,7 @@ pub mod exports {
             Ok(r.unbox() == Some(1))
         })
     }
+    #[lean_obj::lean_export("Lean.Meta.reduceProjOf?", boxed)]
     pub fn reduce_proj_of_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2445,16 +2485,19 @@ pub mod exports {
     }
 
     /// `whnfImp e` (`@[export lean_whnf]`).
+    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_imp(m, e)
     }
 
     /// `whnfCore e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfCore", boxed)]
     pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_core(m, e)
     }
 
     /// `unfoldDefinition? e ignoreTransparency`.
+    #[lean_obj::lean_export("Lean.Meta.unfoldDefinition?", boxed)]
     pub fn unfold_definition_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2464,11 +2507,13 @@ pub mod exports {
     }
 
     /// `unfoldDefinition e`.
+    #[lean_obj::lean_export("Lean.Meta.unfoldDefinition", boxed)]
     pub fn unfold_definition(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::unfold_definition(m, &e)
     }
 
     /// `reduceMatcher? e`.
+    #[lean_obj::lean_export("Lean.Meta.reduceMatcher?", boxed)]
     pub fn reduce_matcher_q(
         m: &mut MetaM<'_>,
         e: &Expr,
@@ -2477,11 +2522,13 @@ pub mod exports {
     }
 
     /// `getStuckMVar? e`.
+    #[lean_obj::lean_export("Lean.Meta.getStuckMVar?", boxed)]
     pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<MVarId>> {
         super::get_stuck_mvar_q(m, &e).map(opt)
     }
 
     /// `smartUnfoldingReduce? e`.
+    #[lean_obj::lean_export("Lean.Meta.smartUnfoldingReduce?", boxed)]
     pub fn smart_unfolding_reduce_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2490,11 +2537,13 @@ pub mod exports {
     }
 
     /// `unfoldProjInst? e`.
+    #[lean_obj::lean_export("Lean.Meta.unfoldProjInst?", boxed)]
     pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
         super::unfold_proj_inst_q(m, &e).map(opt)
     }
 
     /// `unfoldProjInstWhenInstances? e`.
+    #[lean_obj::lean_export("Lean.Meta.unfoldProjInstWhenInstances?", boxed)]
     pub fn unfold_proj_inst_when_instances_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2503,11 +2552,13 @@ pub mod exports {
     }
 
     /// `reduceNat? e`.
+    #[lean_obj::lean_export("Lean.Meta.reduceNat?", boxed)]
     pub fn reduce_nat_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
         super::reduce_nat_q(m, &e).map(opt)
     }
 
     /// `reduceRecMatcher? e`.
+    #[lean_obj::lean_export("Lean.Meta.reduceRecMatcher?", boxed)]
     pub fn reduce_rec_matcher_q(
         m: &mut MetaM<'_>,
         e: &Expr,
@@ -2516,6 +2567,7 @@ pub mod exports {
     }
 
     /// `whnfUntil e declName`.
+    #[lean_obj::lean_export("Lean.Meta.whnfUntil", boxed)]
     pub fn whnf_until(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2525,11 +2577,13 @@ pub mod exports {
     }
 
     /// `whnfCoreUnfoldingAnnotations e`.
+    #[lean_obj::lean_export("Lean.Meta.whnfCoreUnfoldingAnnotations", boxed)]
     pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_core_unfolding_annotations(m, e)
     }
 
     /// `projectCore? e i`.
+    #[lean_obj::lean_export("Lean.Meta.projectCore?", boxed)]
     pub fn project_core_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -2539,26 +2593,31 @@ pub mod exports {
     }
 
     /// `project? e i`.
+    #[lean_obj::lean_export("Lean.Meta.project?", boxed)]
     pub fn project_q(m: &mut MetaM<'_>, e: Expr, i: &Nat) -> MetaResult<lean_types::Option<Expr>> {
         super::project_q(m, e, nat_usize(i)).map(opt)
     }
 
     /// `reduceProj? e`.
+    #[lean_obj::lean_export("Lean.Meta.reduceProj?", boxed)]
     pub fn reduce_proj_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
         super::reduce_proj_q(m, &e).map(opt)
     }
 
     /// `expandLet e vs zetaHave`.
+    #[lean_obj::lean_export("Lean.Meta.expandLet", boxed)]
     pub fn expand_let(e: &Expr, vs: LArray<Expr>, zeta_have: bool) -> Expr {
         super::expand_let(e, vs.iter().cloned().collect(), zeta_have)
     }
 
     /// `consumeUnusedLet e consumeNondep`.
+    #[lean_obj::lean_export("Lean.Meta.consumeUnusedLet", boxed)]
     pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
         super::consume_unused_let(e, consume_nondep)
     }
 
     /// `e.toCtorIfLit`.
+    #[lean_obj::lean_export("Lean.Expr.toCtorIfLit", boxed)]
     pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::to_ctor_if_lit(m, e)
     }

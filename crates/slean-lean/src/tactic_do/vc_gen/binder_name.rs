@@ -212,18 +212,33 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.BinderName.0.Lean.Elab.Tactic.VCGen.stateMatcherAltNames?",
+        boxed
+    )]
     pub fn state_matcher_alt_names_q(v: &mut VCGenM<'_>, f: Expr) -> MetaResult<LArray<Name>> {
         Ok(LArray::from_vec(super::state_matcher_alt_names_q(v, &f)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.BinderName.0.Lean.Elab.Tactic.VCGen.hintNames",
+        boxed
+    )]
     pub fn hint_names(v: &mut VCGenM<'_>, binder: Expr) -> MetaResult<LArray<Name>> {
         Ok(LArray::from_vec(super::hint_names(v, &binder)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.BinderName.0.Lean.Elab.Tactic.VCGen.tupleLeaves"
+    )]
     pub fn tuple_leaves(e: Expr, acc: LArray<Expr>) -> LArray<Expr> {
         LArray::from_vec(super::tuple_leaves(&e, acc.iter().cloned().collect()))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.BinderName.0.Lean.Elab.Tactic.VCGen.consumeBinderNameHintExpr",
+        boxed
+    )]
     pub fn consume_binder_name_hint_expr(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -236,6 +251,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.consumeBinderNameHint?", boxed)]
     pub fn consume_binder_name_hint_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,

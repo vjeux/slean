@@ -23,18 +23,21 @@ fn sub(cache: &FilePath, name: &str) -> String {
 }
 
 /// `Lake.Cache.artifactDir`: `dir / "artifacts"`.
+#[lean_obj::lean_export("Lake.Cache.artifactDir")]
 pub fn artifact_dir(cache: Obj) -> FilePath {
     let cache = FilePath::from_obj(cache);
     path(sub(&cache, "artifacts"))
 }
 
 /// `Lake.Cache.outputsDir`: `dir / "outputs"`.
+#[lean_obj::lean_export("Lake.Cache.outputsDir")]
 pub fn outputs_dir(cache: Obj) -> FilePath {
     let cache = FilePath::from_obj(cache);
     path(sub(&cache, "outputs"))
 }
 
 /// `Lake.Cache.outputsFile cache scope inputHash`: `outputsDir / scope / "{inputHash}.json"`.
+#[lean_obj::lean_export("Lake.Cache.outputsFile", boxed)]
 pub fn outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
     let cache = FilePath::from_obj(cache);
     let dir = join(&sub(&cache, "outputs"), scope.as_str());
@@ -43,12 +46,14 @@ pub fn outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
 }
 
 /// `Lake.Cache.revisionDir`: `dir / "revisions"`.
+#[lean_obj::lean_export("Lake.Cache.revisionDir")]
 pub fn revision_dir(cache: Obj) -> FilePath {
     let cache = FilePath::from_obj(cache);
     path(sub(&cache, "revisions"))
 }
 
 /// `Lake.Cache.revisionPath cache scope rev`: `revisionDir / scope / "{rev}.jsonl"`.
+#[lean_obj::lean_export("Lake.Cache.revisionPath")]
 pub fn revision_path(cache: Obj, scope: LString, rev: LString) -> FilePath {
     let cache = FilePath::from_obj(cache);
     let dir = join(&sub(&cache, "revisions"), scope.as_str());
@@ -70,26 +75,31 @@ fn key_string(s: LString) -> LString {
 }
 
 /// `Lake.CachePlatform.length`.
+#[lean_obj::lean_export("Lake.CachePlatform.length", boxed)]
 pub fn platform_length(k: &Obj) -> Nat {
     char_count(LString::cast_ref(k))
 }
 
 /// `Lake.CachePlatform.toString`.
+#[lean_obj::lean_export("Lake.CachePlatform.toString", boxed)]
 pub fn platform_to_string(k: &Obj) -> LString {
     key_string(LString::cast_ref(k).clone())
 }
 
 /// `Lake.CacheToolchain.ofString s`: the normalized toolchain (`normalizeToolchain`).
+#[lean_obj::lean_export("Lake.CacheToolchain.ofString")]
 pub fn toolchain_of_string(s: LString) -> Obj {
     crate::util::version::normalize_toolchain(s).into_obj()
 }
 
 /// `Lake.CacheToolchain.length`.
+#[lean_obj::lean_export("Lake.CacheToolchain.length", boxed)]
 pub fn toolchain_length(k: &Obj) -> Nat {
     char_count(LString::cast_ref(k))
 }
 
 /// `Lake.CacheToolchain.toString`.
+#[lean_obj::lean_export("Lake.CacheToolchain.toString", boxed)]
 pub fn toolchain_to_string(k: &Obj) -> LString {
     key_string(LString::cast_ref(k).clone())
 }
@@ -111,11 +121,13 @@ fn json_str(s: &str) -> Json {
 }
 
 /// `Lake.CacheServiceScope.ofString s`.
+#[lean_obj::lean_export("Lake.CacheServiceScope.ofString")]
 pub fn scope_of_string(s: LString) -> Obj {
     Obj::new_ctor(0, [s.into_obj()], 0).finish()
 }
 
 /// `Lake.CacheServiceScope.ofRepo fullName`.
+#[lean_obj::lean_export("Lake.CacheServiceScope.ofRepo")]
 pub fn scope_of_repo(s: LString) -> Obj {
     Obj::new_ctor(1, [s.into_obj()], 0).finish()
 }
@@ -126,26 +138,31 @@ fn scope_parts(scope: &Obj) -> (bool, &LString) {
 }
 
 /// `Lake.CacheServiceScope.isRepo`.
+#[lean_obj::lean_export("Lake.CacheServiceScope.isRepo", boxed)]
 pub fn scope_is_repo(scope: &Obj) -> bool {
     scope_parts(scope).0
 }
 
 /// `Lake.CacheServiceScope.toString`.
+#[lean_obj::lean_export("Lake.CacheServiceScope.toString", boxed)]
 pub fn scope_to_string(scope: &Obj) -> LString {
     scope_parts(scope).1.clone()
 }
 
 /// `CacheServiceScope.toJson`: its string.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceScope.toJson")]
 pub fn scope_to_json(scope: Obj) -> Json {
     json_str(scope_parts(&scope).1.as_str())
 }
 
 /// `CacheServiceName.toJson`: its string.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceName.toJson")]
 pub fn service_name_to_json(name: Obj) -> Json {
     json_str(LString::cast_ref(&name).as_str())
 }
 
 /// `Lake.CacheOutput.ofData data`.
+#[lean_obj::lean_export("Lake.CacheOutput.ofData")]
 pub fn cache_output_of_data(data: Json) -> Obj {
     let none = || LOption::<Obj>::none().into_obj();
     Obj::new_ctor(0, [data.into_obj(), none(), none()], 0).finish()
@@ -153,6 +170,7 @@ pub fn cache_output_of_data(data: Json) -> Obj {
 
 /// `Lake.CacheOutput.toJson`: `schemaVersion`, `service`, the scope as `repo` or `scope` when
 /// there is one, then `data`, inserted in that order (Lake's `JsonObject.insertJson`).
+#[lean_obj::lean_export("Lake.CacheOutput.toJson")]
 pub fn cache_output_to_json(out: Obj) -> Json {
     let out = &out;
     let c = out.ctor().expect("a CacheOutput");
@@ -222,6 +240,7 @@ fn decode_output(json: &Obj) -> Decoded<Obj> {
 }
 
 /// `Lake.CacheOutput.fromJson?`: a versioned output object, else the JSON itself as its data.
+#[lean_obj::lean_export("Lake.CacheOutput.fromJson?")]
 pub fn cache_output_from_json_q(json: Json) -> lean_types::init::prelude::Except<LString, Obj> {
     use lean_types::init::prelude::{Except, ExceptApi};
     match decode_output(json.obj()) {
@@ -246,6 +265,7 @@ fn lstr(o: &Obj) -> &LString {
 }
 
 /// `Lake.Cache.artifactPath cache contentHash ext`: `artifacts/<hash>.<ext>` in the cache.
+#[lean_obj::lean_export("Lake.Cache.artifactPath", boxed)]
 pub fn artifact_path(cache: Obj, content_hash: u64, ext: &LString) -> FilePath {
     let dir = artifact_dir(cache);
     let rel = crate::config::artifact::artifact_path(content_hash, ext);
@@ -272,6 +292,7 @@ fn artifact_of(descr: Obj, p: FilePath, mtime: Obj) -> Obj {
 }
 
 /// `Lake.Cache.getArtifact? cache descr`: the cached artifact, if its file exists.
+#[lean_obj::lean_export("Lake.Cache.getArtifact?", world, boxed)]
 pub fn get_artifact_q(cache: Obj, descr: Obj) -> LOption<Obj> {
     let (p, m) = artifact_in(cache, descr.clone());
     // not a Lean exception: the artifact's `IO` error.
@@ -282,6 +303,7 @@ pub fn get_artifact_q(cache: Obj, descr: Obj) -> LOption<Obj> {
 }
 
 /// `Lake.Cache.getArtifact cache descr` (`EIO String`).
+#[lean_obj::lean_export("Lake.Cache.getArtifact", io, boxed)]
 pub fn get_artifact(cache: Obj, descr: Obj) -> Result<Obj, LString> {
     let (p, m) = artifact_in(cache, descr.clone());
     let ps = p.to_string().as_str().to_string();
@@ -302,12 +324,14 @@ pub fn get_artifact(cache: Obj, descr: Obj) -> Result<Obj, LString> {
 }
 
 /// `Lake.CacheOutput.schemaVersion`.
+#[lean_obj::lean_export("Lake.CacheOutput.schemaVersion")]
 pub fn cache_output_schema_version() -> LString {
     LString::new("2026-02-25")
 }
 
 /// `Lake.Cache.writeOutputsCore cache scope inputHash out service? remoteScope? overwrite`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore", io, boxed)]
 pub fn write_outputs_core(
     cache: Obj,
     scope: LString,
@@ -335,6 +359,7 @@ pub fn write_outputs_core(
 }
 
 /// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file.
+#[lean_obj::lean_export("Lake.Cache.readOutputs?", world, boxed)]
 pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let file = outputs_file(cache, scope, input_hash);
@@ -362,16 +387,19 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
 }
 
 /// `Lake.CachePlatform.none`.
+#[lean_obj::lean_export("Lake.CachePlatform.none")]
 pub fn cache_platform_none() -> Obj {
     LString::new("").into_obj()
 }
 
 /// `Lake.CachePlatform.isNone`.
+#[lean_obj::lean_export("Lake.CachePlatform.isNone", boxed)]
 pub fn cache_platform_is_none(p: &Obj) -> bool {
     lstr(p).as_str().is_empty()
 }
 
 /// `Lake.CachePlatform.system`: the platform's target triple.
+#[lean_obj::lean_export("Lake.CachePlatform.system")]
 pub fn cache_platform_system() -> Obj {
     crate::build::common::PLATFORM_TARGET
         .get()
@@ -380,41 +408,49 @@ pub fn cache_platform_system() -> Obj {
 }
 
 /// `Lake.CachePlatform.ofString`.
+#[lean_obj::lean_export("Lake.CachePlatform.ofString", boxed)]
 pub fn cache_platform_of_string(s: &LString) -> Obj {
     s.clone().into_obj()
 }
 
 /// `Lake.CacheToolchain.none`.
+#[lean_obj::lean_export("Lake.CacheToolchain.none")]
 pub fn cache_toolchain_none() -> Obj {
     LString::new("").into_obj()
 }
 
 /// `Lake.CacheToolchain.isNone`.
+#[lean_obj::lean_export("Lake.CacheToolchain.isNone", boxed)]
 pub fn cache_toolchain_is_none(t: &Obj) -> bool {
     lstr(t).as_str().is_empty()
 }
 
 /// `Lake.CacheToolchain.ofElanToolchain`: the name as is.
+#[lean_obj::lean_export("Lake.CacheToolchain.ofElanToolchain", boxed)]
 pub fn cache_toolchain_of_elan_toolchain(s: &LString) -> Obj {
     s.clone().into_obj()
 }
 
 /// `Lake.CacheServiceName.reservoir`.
+#[lean_obj::lean_export("Lake.CacheServiceName.reservoir")]
 pub fn cache_service_name_reservoir() -> Obj {
     LString::new("reservoir").into_obj()
 }
 
 /// `Lake.CacheServiceName.ofString`.
+#[lean_obj::lean_export("Lake.CacheServiceName.ofString", boxed)]
 pub fn cache_service_name_of_string(s: &LString) -> Obj {
     s.clone().into_obj()
 }
 
 /// `Lake.CacheServiceName.toString`.
+#[lean_obj::lean_export("Lake.CacheServiceName.toString", boxed)]
 pub fn cache_service_name_to_string(n: &Obj) -> LString {
     lstr(n).clone()
 }
 
 /// `Lake.CacheServiceName.fromJson?`: a string.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheServiceName.fromJson?")]
 pub fn cache_service_name_from_json_q(j: Json) -> lean_types::init::prelude::Except<LString, Obj> {
     use lean_types::init::prelude::{Except, ExceptApi};
     match j.obj().ctor() {
@@ -425,6 +461,7 @@ pub fn cache_service_name_from_json_q(j: Json) -> lean_types::init::prelude::Exc
 
 /// `Lake.downloadArtifactCore hash url path`: download, then check the content hash (a mismatch
 /// removes the file and fails).
+#[lean_obj::lean_export("Lake.downloadArtifactCore", world, boxed)]
 pub fn download_artifact_core(hash: u64, url: LString, p: FilePath, log: Obj) -> Obj {
     let r = crate::build::actions::download(url, p.clone(), &lean_obj::LArray::new(), log);
     let c = r.ctor().expect("an EResult");
@@ -468,21 +505,25 @@ fn service(name: LOption<Obj>, key: &str, art: &str, rev: &str, reservoir: bool,
 }
 
 /// `Lake.CacheService.name?`.
+#[lean_obj::lean_export("Lake.CacheService.name?", boxed)]
 pub fn cache_service_name_q(s: &Obj) -> LOption<Obj> {
     LOption::cast_ref(service_field(s, 0)).clone()
 }
 
 /// `Lake.CacheService.isReservoir`.
+#[lean_obj::lean_export("Lake.CacheService.isReservoir", boxed)]
 pub fn cache_service_is_reservoir(s: &Obj) -> bool {
     s.ctor().expect("a CacheService").u8(0) != 0
 }
 
 /// `Lake.CacheService.reservoirService apiEndpoint name?`.
+#[lean_obj::lean_export("Lake.CacheService.reservoirService")]
 pub fn reservoir_service(api: LString, name: LOption<Obj>) -> Obj {
     service(name, "", "", "", true, api.as_str())
 }
 
 /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`.
+#[lean_obj::lean_export("Lake.CacheService.uploadService")]
 pub fn upload_service(key: LString, art: LString, rev: LString) -> Obj {
     service(
         LOption::none(),
@@ -495,16 +536,19 @@ pub fn upload_service(key: LString, art: LString, rev: LString) -> Obj {
 }
 
 /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint name?`.
+#[lean_obj::lean_export("Lake.CacheService.downloadService")]
 pub fn download_service(art: LString, rev: LString, name: LOption<Obj>) -> Obj {
     service(name, "", art.as_str(), rev.as_str(), false, "")
 }
 
 /// `Lake.CacheService.downloadArtsService artifactEndpoint name?`.
+#[lean_obj::lean_export("Lake.CacheService.downloadArtsService")]
 pub fn download_arts_service(art: LString, name: LOption<Obj>) -> Obj {
     service(name, "", art.as_str(), "", false, "")
 }
 
 /// `Lake.CacheService.withKey service key`.
+#[lean_obj::lean_export("Lake.CacheService.withKey")]
 pub fn with_key(s: Obj, key: LString) -> Obj {
     let c = s.ctor().expect("a CacheService");
     let fields = [
@@ -518,11 +562,13 @@ pub fn with_key(s: Obj, key: LString) -> Obj {
 }
 
 /// `Lake.CacheService.artifactContentType`.
+#[lean_obj::lean_export("Lake.CacheService.artifactContentType")]
 pub fn artifact_content_type() -> LString {
     LString::new("application/vnd.reservoir.artifact")
 }
 
 /// `Lake.CacheService.mapContentType`.
+#[lean_obj::lean_export("Lake.CacheService.mapContentType")]
 pub fn map_content_type() -> LString {
     LString::new("application/vnd.reservoir.outputs+json-lines")
 }
@@ -540,6 +586,7 @@ fn append(endpoint: &str, scope: &str) -> String {
 }
 
 /// `Lake.CacheService.appendScope endpoint scope`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.appendScope")]
 pub fn append_scope(endpoint: LString, scope: LString) -> LString {
     LString::new(&append(endpoint.as_str(), scope.as_str()))
 }
@@ -556,6 +603,7 @@ fn s3_artifact(hash: u64, s: &Obj, scope: &Obj) -> String {
 }
 
 /// `Lake.CacheService.s3ArtifactUrl contentHash service scope`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.s3ArtifactUrl", boxed)]
 pub fn s3_artifact_url(hash: u64, s: Obj, scope: Obj) -> LString {
     LString::new(&s3_artifact(hash, &s, &scope))
 }
@@ -569,6 +617,7 @@ fn reservoir_scope(s: &Obj, scope: &Obj) -> String {
 }
 
 /// `Lake.CacheService.artifactUrl contentHash service scope`.
+#[lean_obj::lean_export("Lake.CacheService.artifactUrl", boxed)]
 pub fn artifact_url(hash: u64, s: Obj, scope: Obj) -> LString {
     if cache_service_is_reservoir(&s) {
         let endpoint = reservoir_scope(&s, &scope);
@@ -582,6 +631,7 @@ pub fn artifact_url(hash: u64, s: Obj, scope: Obj) -> LString {
 }
 
 /// `Lake.CacheService.reservoirArtifactsUrl service scope`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.reservoirArtifactsUrl")]
 pub fn reservoir_artifacts_url(s: Obj, scope: Obj) -> LString {
     LString::new(&format!("{}/artifacts", reservoir_scope(&s, &scope)))
 }
@@ -611,6 +661,7 @@ fn s3_revision(rev: &str, s: &Obj, scope: &Obj, platform: &Obj, toolchain: &Obj)
 }
 
 /// `Lake.CacheService.s3RevisionUrl rev service scope platform toolchain`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.s3RevisionUrl", boxed)]
 pub fn s3_revision_url(
     rev: &LString,
     s: Obj,
@@ -622,6 +673,7 @@ pub fn s3_revision_url(
 }
 
 /// `Lake.CacheService.revisionUrl rev service scope platform toolchain`.
+#[lean_obj::lean_export("Lake.CacheService.revisionUrl", boxed)]
 pub fn revision_url(rev: &LString, s: Obj, scope: Obj, platform: &Obj, toolchain: &Obj) -> LString {
     if !cache_service_is_reservoir(&s) {
         return LString::new(&s3_revision(rev.as_str(), &s, &scope, platform, toolchain));
@@ -641,6 +693,7 @@ pub fn revision_url(rev: &LString, s: Obj, scope: Obj, platform: &Obj, toolchain
 }
 
 /// `Lake.CacheService.tmpPath path`: `path.tmp`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.tmpPath")]
 pub fn tmp_path(p: FilePath) -> FilePath {
     path(crate::config::module::add_extension(
         p.to_string().as_str(),
@@ -660,6 +713,7 @@ fn hash_key(h: u64) -> lean_types::Boxed<u64> {
 }
 
 /// `Lake.CacheMap.get? inputHash cache`: the output data of the input hash.
+#[lean_obj::lean_export("Lake.CacheMap.get?", boxed)]
 pub fn cache_map_get_q(h: u64, cache: &CacheMap) -> LOption<Json> {
     use lean_containers::HashMapExt;
     LOption::from_option(
@@ -671,6 +725,7 @@ pub fn cache_map_get_q(h: u64, cache: &CacheMap) -> LOption<Json> {
 
 /// `_private.Lake.Config.Cache.0.Lake.CacheMap.insertCore inputHash out cache
 /// platformIndependent`.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheMap.insertCore", boxed)]
 pub fn cache_map_insert_core(
     h: u64,
     out: Json,
@@ -690,6 +745,7 @@ lean_obj::import! {
 }
 
 /// `Lake.CacheRef.get? inputHash cache`: the map's output data of the input hash.
+#[lean_obj::lean_export("Lake.CacheRef.get?", world, boxed)]
 pub fn cache_ref_get_q(h: u64, cache: &Obj) -> LOption<Json> {
     let m = st_ref_get(cache);
     cache_map_get_q(h, CacheMap::cast_ref(&m))
@@ -727,6 +783,7 @@ fn nat_obj(n: u64) -> Obj {
 }
 
 /// `Lake.CacheMap.schemaVersion`: 2026-03-17.
+#[lean_obj::lean_export("Lake.CacheMap.schemaVersion")]
 pub fn cache_map_schema_version() -> Obj {
     Obj::new_ctor(0, [nat_obj(2026), nat_obj(3), nat_obj(17)], 0).finish()
 }
@@ -791,6 +848,11 @@ fn check_schema(log: &mut ELog, input_name: &str, line: &str) -> Result<(), LogF
 
 /// `_private.Lake.Config.Cache.0.Lake.CacheMap.checkSchemaVersion inputName line`: warns about an
 /// older or invalid schema version on the first line, fails without one.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheMap.checkSchemaVersion",
+    world,
+    boxed
+)]
 pub fn check_schema_version(input_name: LString, line: LString, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = check_schema(&mut log, input_name.as_str(), line.as_str()).map(|()| Obj::boxed(0));
@@ -822,6 +884,7 @@ fn parse_entry(line: &str) -> Result<(u64, Json), String> {
 }
 
 /// `parseCacheEntry.go` (private): the cache with the line's mapping.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheMap.parseCacheEntry.go", boxed)]
 pub fn parse_cache_entry_go(
     cache: CacheMap,
     line: LString,
@@ -919,6 +982,7 @@ fn parse_lines(
 /// `parse.loop inputName platformIndependent i cache pos` (private): the mappings from line `i`,
 /// up to a blank line or the end.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheMap.parse.loop", io, boxed)]
 pub fn cache_map_parse_loop(
     input_name: LString,
     platform_independent: bool,
@@ -947,6 +1011,7 @@ pub fn cache_map_parse_loop(
 
 /// `Lake.CacheMap.parse inputName contents platformIndependent`: a cache map from JSON Lines (the
 /// schema version first; invalid lines are warnings).
+#[lean_obj::lean_export("Lake.CacheMap.parse", io, boxed)]
 pub fn cache_map_parse(
     input_name: LString,
     contents: LString,
@@ -1000,6 +1065,11 @@ fn load_lines(
 }
 
 /// `loadCore.loop h fileName platformIndependent i cache` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheMap.loadCore.loop",
+    world,
+    boxed
+)]
 pub fn load_core_loop(
     h: &Obj,
     file_name: LString,
@@ -1041,6 +1111,7 @@ fn load_core_in(
 }
 
 /// `loadCore h fileName platformIndependent` (private): a cache map from an open file.
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheMap.loadCore", world, boxed)]
 pub fn load_core(h: &Obj, file_name: LString, platform_independent: bool, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r =
@@ -1081,6 +1152,7 @@ fn load_in(
 
 /// `Lake.CacheMap.load file platformIndependent`: the cache map of a JSON Lines file, read under a
 /// shared lock.
+#[lean_obj::lean_export("Lake.CacheMap.load", world, boxed)]
 pub fn cache_map_load(file: FilePath, platform_independent: bool, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = load_in(&mut log, &file, platform_independent, false)
@@ -1089,6 +1161,7 @@ pub fn cache_map_load(file: FilePath, platform_independent: bool, log: Obj) -> O
 }
 
 /// `Lake.CacheMap.load? file platformIndependent`: as `load`, nothing for a missing file.
+#[lean_obj::lean_export("Lake.CacheMap.load?", world, boxed)]
 pub fn cache_map_load_q(file: FilePath, platform_independent: bool, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = load_in(&mut log, &file, platform_independent, true)
@@ -1128,6 +1201,11 @@ fn write_entries(
 }
 
 /// `writeCacheEntries h cache platformIndependent` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheMap.writeCacheEntries",
+    world,
+    boxed
+)]
 pub fn write_cache_entries(h: &Obj, cache: CacheMap, platform_independent: bool, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = write_entries(&mut log, h, &cache, platform_independent).map(|()| Obj::boxed(0));
@@ -1146,6 +1224,7 @@ fn open_failed(log: &mut ELog, file: &FilePath, e: IoError) -> LogFailed {
 
 /// `Lake.CacheMap.updateFile file cache`: the file's mappings updated with the map's, under an
 /// exclusive lock (entries only in the file are kept).
+#[lean_obj::lean_export("Lake.CacheMap.updateFile", world, boxed)]
 pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj {
     use lean_containers::HashMapExt;
     let mut log = ELog::of(log);
@@ -1173,6 +1252,7 @@ pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj 
 
 /// `Lake.CacheMap.writeFile file cache platformIndependent`: the schema version, then the map's
 /// mappings (only the platform-independent ones when `platformIndependent`).
+#[lean_obj::lean_export("Lake.CacheMap.writeFile", world, boxed)]
 pub fn cache_map_write_file(
     file: FilePath,
     cache: CacheMap,
@@ -1255,6 +1335,11 @@ fn collect_go(log: &mut ELog, mut acc: LArray<Obj>, o: &Obj) -> LArray<Obj> {
 }
 
 /// `collectOutputDescrs.go as o` (private): the artifact descriptions of an output's data.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheMap.collectOutputDescrs.go",
+    world,
+    boxed
+)]
 pub fn collect_output_descrs_go(acc: LArray<Obj>, o: Json, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = collect_go(&mut log, acc, o.as_obj());
@@ -1279,6 +1364,7 @@ fn collect_in(log: &mut ELog, map: &CacheMap) -> Result<LArray<Obj>, LogFailed> 
 
 /// `Lake.CacheMap.collectOutputDescrs map`: the artifact descriptions of every output, failing
 /// with the unsupported ones logged.
+#[lean_obj::lean_export("Lake.CacheMap.collectOutputDescrs", world, boxed)]
 pub fn collect_output_descrs(map: CacheMap, log: Obj) -> Obj {
     let mut log = ELog::of(log);
     let r = collect_in(&mut log, &map).map(LArray::into_obj);
@@ -1286,6 +1372,7 @@ pub fn collect_output_descrs(map: CacheMap, log: Obj) -> Obj {
 }
 
 /// `Lake.CacheRef.mk init`.
+#[lean_obj::lean_export("Lake.CacheRef.mk", world, boxed)]
 pub fn cache_ref_mk(init: CacheMap) -> Obj {
     slean_init::system::init::system::io::mk_ref(::lean_obj::retype(init))
 }
@@ -1317,6 +1404,7 @@ fn write_map_in(
 }
 
 /// `Lake.Cache.writeMap cache scope map service? remoteScope? overwrite`.
+#[lean_obj::lean_export("Lake.Cache.writeMap", io, boxed, types(ret = "()"))]
 pub fn write_map(
     cache: Obj,
     scope: LString,
@@ -1398,6 +1486,12 @@ fn upload_s3_in(
 }
 
 /// `uploadS3 file contentType url key` (private): an upload with the Amazon S3 protocol.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.uploadS3",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn upload_s3(
     file: FilePath,
     content_type: &LString,
@@ -1434,6 +1528,7 @@ fn hash_str(h: u64) -> String {
 
 /// `Lake.CacheService.downloadArtifact descr cache service scope force`: the artifact, unless it is
 /// in the cache already (or `force`).
+#[lean_obj::lean_export("Lake.CacheService.downloadArtifact", io, boxed, types(ret = "()"))]
 pub fn download_artifact(
     descr: &Obj,
     cache: Obj,
@@ -1461,6 +1556,7 @@ pub fn download_artifact(
 }
 
 /// `Lake.CacheService.uploadArtifact contentHash art service scope`.
+#[lean_obj::lean_export("Lake.CacheService.uploadArtifact", io, boxed, types(ret = "()"))]
 pub fn upload_artifact(
     content_hash: u64,
     art: FilePath,
@@ -1508,6 +1604,10 @@ fn info_parts(info: &Obj) -> (&LString, u64, &FilePath, &LArray<FilePath>) {
 
 /// `TransferInfo.addPath self path extra` (private): another path for a downloaded artifact (an
 /// extra copy, or the preferred path, the old one becoming a copy).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferInfo.addPath",
+    boxed
+)]
 pub fn transfer_info_add_path(info: Obj, p: FilePath, extra: bool) -> Obj {
     let (url, hash, old, extras) = info_parts(&info);
     let (url, old, extras) = (url.clone(), old.clone(), extras.clone());
@@ -1541,12 +1641,17 @@ fn dict(infos: LArray<Obj>, indices: Indices) -> Obj {
 }
 
 /// `TransferDict.empty` (private).
+#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.empty")]
 pub fn transfer_dict_empty() -> Obj {
     use lean_containers::HashMapExt;
     dict(LArray::new(), Indices::empty())
 }
 
 /// `TransferDict.push self url hash path` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.push",
+    boxed
+)]
 pub fn transfer_dict_push(d: Obj, url: LString, hash: u64, p: FilePath) -> Obj {
     use lean_containers::HashMapExt;
     let (infos, indices) = dict_parts(&d);
@@ -1563,6 +1668,10 @@ pub fn transfer_dict_push(d: Obj, url: LString, hash: u64, p: FilePath) -> Obj {
 }
 
 /// `TransferDict.addIfNew self url hash path` (private).
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.addIfNew",
+    boxed
+)]
 pub fn transfer_dict_add_if_new(d: Obj, url: LString, hash: u64, p: FilePath) -> Obj {
     use lean_containers::HashMapExt;
     if dict_parts(&d).1.contains(&hash_key(hash)) {
@@ -1574,6 +1683,10 @@ pub fn transfer_dict_add_if_new(d: Obj, url: LString, hash: u64, p: FilePath) ->
 
 /// `TransferDict.add self url hash path extra` (private): another path of a known artifact, or a
 /// new transfer.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.TransferDict.add",
+    boxed
+)]
 pub fn transfer_dict_add(d: Obj, url: LString, hash: u64, p: FilePath, extra: bool) -> Obj {
     use lean_containers::HashMapExt;
     let j = dict_parts(&d)
@@ -1644,6 +1757,10 @@ fn scope_name(scope: &Obj) -> &str {
 }
 
 /// `monitorTransfer.getInfo? out` (private): the transfer a curl report's `urlnum` names.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer.getInfo?",
+    boxed
+)]
 pub fn monitor_transfer_get_info_q(cfg: &Obj, out: &Raw<LString, Json>) -> LOption<Obj> {
     LOption::from_option(get_info(cfg, out.as_obj()))
 }
@@ -1722,6 +1839,12 @@ fn handle_failure_in(
 /// `monitorTransfer.handleFailure info code? out line` (private): the failed transfer's error,
 /// with the response when it is not an artifact.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer.handleFailure",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn monitor_transfer_handle_failure(
     cfg: Obj,
     h_out: &Obj,
@@ -1856,6 +1979,11 @@ fn handle_transfer_in(
 /// `monitorTransfer.handleTransfer info code out line` (private, `StateT TransferState
 /// LoggerIO`): a completed transfer (a download checked against its hash and moved into place).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer.handleTransfer",
+    io,
+    boxed
+)]
 pub fn monitor_transfer_handle_transfer(
     cfg: Obj,
     h_out: &Obj,
@@ -1934,6 +2062,11 @@ fn monitor_in(
 
 /// `monitorTransfer cfg h hOut s` (private): the transfers curl reports on `h`, one JSON object a
 /// line.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer",
+    io,
+    boxed
+)]
 pub fn monitor_transfer(cfg: Obj, h: &Obj, h_out: Obj, s: Obj, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     let r = monitor_in(&lg, &cfg, h, &h_out, TransferState::of(&s));
@@ -2068,12 +2201,24 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
 
 /// `transferArtifacts cfg` (private): the transfers with one curl process (`-Z`), monitored
 /// through its JSON reports.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.transferArtifacts",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn transfer_artifacts(cfg: Obj, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     lio_ret(transfer_in(&lg, &cfg)).map(|()| Obj::boxed(0))
 }
 
 /// `downloadArtifacts.createExtraPaths path extraPaths` (private): copies of the artifact.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.downloadArtifacts.createExtraPaths",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn download_artifacts_create_extra_paths(
     p: &FilePath,
     extra_paths: &LArray<FilePath>,
@@ -2213,6 +2358,11 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
 
 /// `downloadArtifacts.fetchUrls url infos` (private): the artifacts' cloud storage URLs, from one
 /// Reservoir request.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Cache.0.Lake.CacheService.downloadArtifacts.fetchUrls",
+    io,
+    boxed
+)]
 pub fn download_artifacts_fetch_urls(
     url: LString,
     infos: LArray<Obj>,
@@ -2287,6 +2437,7 @@ fn download_artifacts_in(
 
 /// `Lake.CacheService.downloadArtifacts descrs cache service scope force`: the artifacts not in the
 /// cache yet (copies of the ones it has), with one curl process.
+#[lean_obj::lean_export("Lake.CacheService.downloadArtifacts", io, boxed, types(ret = "()"))]
 pub fn download_artifacts(
     descrs: &LArray<Obj>,
     cache: Obj,
@@ -2302,6 +2453,12 @@ pub fn download_artifacts(
 
 /// `Lake.CacheService.downloadOutputArtifacts map cache service localScope remoteScope force`
 /// (deprecated): the map's outputs written to the cache, then their artifacts downloaded.
+#[lean_obj::lean_export(
+    "Lake.CacheService.downloadOutputArtifacts",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn download_output_artifacts(
     map: CacheMap,
     cache: Obj,
@@ -2330,6 +2487,7 @@ pub fn download_output_artifacts(
 
 /// `Lake.CacheService.uploadArtifacts descrs paths service scope`: the artifacts, once each, with
 /// one curl process.
+#[lean_obj::lean_export("Lake.CacheService.uploadArtifacts", io, boxed, types(ret = "()"))]
 pub fn upload_artifacts(
     n: Nat,
     descrs: &lean_types::init::data::vector::basic::Vector<Obj>,
@@ -2363,6 +2521,7 @@ pub fn upload_artifacts(
 /// toolchain force`: the revision's input-to-output mappings, downloaded unless they are in the
 /// cache (nothing when the service has none).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.CacheService.downloadRevisionOutputs?", io, boxed)]
 pub fn download_revision_outputs_q(
     rev: LString,
     cache: Obj,
@@ -2431,6 +2590,12 @@ pub fn download_revision_outputs_q(
 }
 
 /// `Lake.CacheService.uploadRevisionOutputs rev outputs service scope platform toolchain`.
+#[lean_obj::lean_export(
+    "Lake.CacheService.uploadRevisionOutputs",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn upload_revision_outputs(
     rev: &LString,
     outputs: FilePath,
@@ -2471,21 +2636,25 @@ lean_obj::import! {
 }
 
 /// `Lake.CacheOutput.instFromJson`: `⟨CacheOutput.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.CacheOutput.instFromJson")]
 pub fn cache_output_inst_from_json() -> Obj {
     cache_output_from_json_pap().into_obj()
 }
 
 /// `Lake.CacheOutput.instToJson`: `⟨CacheOutput.toJson⟩`.
+#[lean_obj::lean_export("Lake.CacheOutput.instToJson")]
 pub fn cache_output_inst_to_json() -> Obj {
     cache_output_to_json_pap().into_obj()
 }
 
 /// `Lake.CacheServiceName.instToString`: `⟨CacheServiceName.toString⟩`.
+#[lean_obj::lean_export("Lake.CacheServiceName.instToString")]
 pub fn cache_service_name_inst_to_string() -> Obj {
     service_name_to_string_pap().into_obj()
 }
 
 /// `Lake.CacheServiceScope.instToString`: `⟨CacheServiceScope.toString⟩`.
+#[lean_obj::lean_export("Lake.CacheServiceScope.instToString")]
 pub fn cache_service_scope_inst_to_string() -> Obj {
     service_scope_to_string_pap().into_obj()
 }
@@ -2520,6 +2689,7 @@ fn to_json_with(inst: &Obj, v: Obj) -> Json {
 
 /// `Lake.CacheMap.insert inputHash val cache platformIndependent`: `cache.insertCore inputHash
 /// (toJson val) platformIndependent`.
+#[lean_obj::lean_export("Lake.CacheMap.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn cache_map_insert(
     inst: ToJson<Obj>,
     h: u64,
@@ -2537,6 +2707,7 @@ pub fn cache_map_insert(
 
 /// `Lake.CacheRef.insert inputHash val cache platformIndependent`: the reference's map updated
 /// with `CacheMap.insert`.
+#[lean_obj::lean_export("Lake.CacheRef.insert", erased = [0], world, boxed, red_arg(x1, x2, x3, x4 borrowed, x5, void), red_arg_boxed)]
 pub fn cache_ref_insert(
     inst: ToJson<Obj>,
     h: u64,
@@ -2552,6 +2723,7 @@ pub fn cache_ref_insert(
 /// `Lake.Cache.writeOutputs cache scope inputHash outputs service? remoteScope? overwrite`:
 /// `cache.writeOutputsCore scope inputHash (toJson outputs) service? remoteScope? overwrite`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Cache.writeOutputs", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, void), red_arg_boxed)]
 pub fn cache_write_outputs(
     inst: ToJson<Obj>,
     cache: Obj,

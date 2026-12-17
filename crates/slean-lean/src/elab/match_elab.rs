@@ -33,6 +33,7 @@ fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
 }
 
 /// `mkUserNameFor e`: a fresh user name for a discriminant, after the variable's own name.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.mkUserNameFor", boxed)]
 pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> Result<Name> {
     match e.view() {
         ExprView::Fvar { fvar_id } => {
@@ -49,6 +50,7 @@ pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> Result<Name> {
 }
 
 /// `isAtomicDiscr discr`: an identifier, `@x` or `?x` (aborting on a missing discriminant).
+#[lean_obj::lean_export("Lean.Elab.Term.isAtomicDiscr", boxed)]
 pub fn is_atomic_discr(m: &mut TermM<'_>, discr: Syntax) -> Result<bool> {
     let _ = m;
     if is_of_kind(&discr, IDENT.get()) {
@@ -66,11 +68,16 @@ pub fn is_atomic_discr(m: &mut TermM<'_>, discr: Syntax) -> Result<bool> {
 }
 
 /// `elabAtomicDiscr discr`: the term of a discriminant annotation.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabAtomicDiscr", boxed)]
 pub fn elab_atomic_discr(m: &mut TermM<'_>, discr: &Syntax) -> Result<Expr> {
     tem::elab_term(m, arg(discr, 1), LOption::none(), true, true)
 }
 
 /// `mkFreshDiscrIdentFrom stx`: a fresh `h` identifier with `stx`'s source information.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.mkFreshDiscrIdentFrom",
+    boxed
+)]
 pub fn mk_fresh_discr_ident_from(m: &mut CoreM<'_>, stx: &Syntax) -> Result<Syntax> {
     let n = crate::env::core_m_ops::mk_fresh_user_name(m, H.get().clone())?;
     Ok(
@@ -88,6 +95,7 @@ pub fn mk_fresh_discr_ident_from(m: &mut CoreM<'_>, stx: &Syntax) -> Result<Synt
     range = "157:34-159:25",
     selection = "157:38-157:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabInaccessible", boxed)]
 pub fn elab_inaccessible(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -98,6 +106,7 @@ pub fn elab_inaccessible(
 }
 
 /// `withPatternElabConfig x`: `x` in pattern mode without error-to-`sorry`.
+#[lean_obj::lean_export("Lean.Elab.Term.withPatternElabConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
     let ctx = m
         .ctx()
@@ -378,6 +387,10 @@ fn app_args(e: &Expr) -> Vec<Expr> {
 /// `elabMatchTypeAndDiscrs discrStxs matchOptMotive matchAltViews expectedType`: the
 /// discriminants and the match type (the motive's, when the user gave one, else abstracted from
 /// the expected type).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchTypeAndDiscrs",
+    boxed
+)]
 pub fn elab_match_type_and_discrs(
     m: &mut TermM<'_>,
     discr_stxs: &LArray<Syntax>,
@@ -409,6 +422,10 @@ pub fn elab_match_type_and_discrs(
 
 /// `elabMatchTypeAndDiscrs.elabDiscrsWithMatchType matchType`: the discriminants elaborated
 /// against the user's motive.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchTypeAndDiscrs.elabDiscrsWithMatchType",
+    boxed
+)]
 pub fn elab_discrs_with_match_type(
     m: &mut TermM<'_>,
     discr_stxs: &LArray<Syntax>,
@@ -464,11 +481,15 @@ pub fn elab_discrs_with_match_type(
 }
 
 /// `elabMatchTypeAndDiscrs.markIsDep r`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchTypeAndDiscrs.markIsDep"
+)]
 pub fn mark_is_dep(r: ElabMatchTypeAndDiscrsResult) -> ElabMatchTypeAndDiscrsResult {
     r.with_is_dep(true)
 }
 
 /// `elabMatchTypeAndDiscrs.expandDiscrIdent stx`: a `_` annotation becomes a fresh `h`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchTypeAndDiscrs.expandDiscrIdent", boxed, red_arg(x0, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn expand_discr_ident(m: &mut MetaM<'_>, stx: Syntax) -> Result<Syntax> {
     if is_of_kind(&stx, TERM_HOLE.get()) {
         mk_fresh_discr_ident_from(m.inner_mut(), &stx)
@@ -479,6 +500,10 @@ pub fn expand_discr_ident(m: &mut MetaM<'_>, stx: Syntax) -> Result<Syntax> {
 
 /// `elabMatchTypeAndDiscrs.elabDiscrs i discrs`: the discriminants from `i` on, the match type
 /// abstracted over them from the expected type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchTypeAndDiscrs.elabDiscrs",
+    boxed
+)]
 pub fn elab_discrs(
     m: &mut TermM<'_>,
     discr_stxs: &LArray<Syntax>,
@@ -539,6 +564,7 @@ fn transform_used_let_only(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
 // --------------------------------------------------------------------------------- alternatives
 
 /// `getMatchAlt k alt`: the view of a `| ps,* => rhs` alternative (one pattern group).
+#[lean_obj::lean_export("Lean.Elab.Term.getMatchAlt", boxed, red_arg(x1))]
 pub fn get_match_alt(k: &LList<Name>, alt: Syntax) -> LOption<MatchAltView> {
     let _ = k;
     if !is_of_kind(&alt, TERM_MATCH_ALT.get()) {
@@ -559,6 +585,7 @@ pub fn get_match_alt(k: &LList<Name>, alt: Syntax) -> LOption<MatchAltView> {
 }
 
 /// `getMatchAlts k stx`: the alternatives of a `match` expression.
+#[lean_obj::lean_export("Lean.Elab.Term.getMatchAlts", boxed)]
 pub fn get_match_alts(k: &LList<Name>, stx: Syntax) -> LArray<MatchAltView> {
     if !is_of_kind(&stx, TERM_MATCH.get()) {
         return LArray::new();
@@ -586,11 +613,13 @@ pub fn get_match_alts(k: &LList<Name>, stx: Syntax) -> LArray<MatchAltView> {
 // ---------------------------------------------------------------------------- pattern variables
 
 /// `withPatternVars pVars k`: `k` with a local declaration of a fresh type per pattern variable.
+#[lean_obj::lean_export("Lean.Elab.Term.withPatternVars", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_pattern_vars(m: &mut TermM<'_>, p_vars: LArray<Syntax>, k: Obj) -> Result<Obj> {
     with_pattern_vars_loop(m, p_vars, k, Nat::from_u64(0), LArray::new(), LArray::new())
 }
 
 /// `withPatternVars.loop i decls userNames`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.withPatternVars.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_pattern_vars_loop(
     m: &mut TermM<'_>,
     p_vars: LArray<Syntax>,
@@ -639,6 +668,10 @@ pub fn with_pattern_vars_loop(
 
 /// `findDiscrRefinementPath pattern expected`: the path to the index of the discriminant's type
 /// that the pattern's type disagrees on, if the disagreement can be refined.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.findDiscrRefinementPath",
+    boxed
+)]
 pub fn find_discr_refinement_path(
     m: &mut MetaM<'_>,
     pattern: Expr,
@@ -651,6 +684,10 @@ pub fn find_discr_refinement_path(
 
 /// `findDiscrRefinementPath.checkCompatibleApps t d`: both are applications of constants, with
 /// as many arguments, whose heads are definitionally equal.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.findDiscrRefinementPath.checkCompatibleApps",
+    boxed
+)]
 pub fn check_compatible_apps(m: &mut MetaM<'_>, t: &Expr, d: &Expr) -> Result<LOption<Obj>> {
     if !matches!(d.view(), ExprView::App { .. }) {
         return Ok(LOption::none());
@@ -678,6 +715,10 @@ fn nat_list_cons(i: usize, rest: LList<Nat>) -> LList<Nat> {
 }
 
 /// `findDiscrRefinementPath.goType t d`: the visitor for inductive types.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.findDiscrRefinementPath.goType",
+    boxed
+)]
 pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>>> {
     let t = crate::meta::whnf::exports::whnf_imp(m, t)?;
     let d = crate::meta::whnf::exports::whnf_imp(m, d)?;
@@ -716,6 +757,10 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
 }
 
 /// `findDiscrRefinementPath.goIndex t d`: the visitor for indexed families.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.findDiscrRefinementPath.goIndex",
+    boxed
+)]
 pub fn go_index(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>>> {
     let t = crate::meta::meta_basic::exports::whnf_d(m, t)?;
     let d = crate::meta::meta_basic::exports::whnf_d(m, d)?;
@@ -754,6 +799,7 @@ pub fn go_index(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat
 }
 
 /// `eraseIndices type`: the type with its (nested) indices replaced by fresh metavariables.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.eraseIndices", boxed)]
 pub fn erase_indices(m: &mut MetaM<'_>, ty: Expr) -> Result<Expr> {
     let ty2 = crate::meta::meta_basic::exports::whnf_d(m, ty.clone())?;
     let env = meta_env(m);
@@ -836,6 +882,7 @@ fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FV
 }
 
 /// `ToDepElimPattern.throwInvalidPattern e`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.throwInvalidPattern", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Obj> {
     let msg = mcat(
         mtext("Invalid pattern"),
@@ -845,6 +892,7 @@ pub fn throw_invalid_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Obj> {
 }
 
 /// `ToDepElimPattern.isExplicitPatternVar e`: `e` is a pattern variable the user wrote.
+#[lean_obj::lean_export("Lean.Elab.Term.ToDepElimPattern.isExplicitPatternVar", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_explicit_pattern_var(m: &mut ToDepElimPatternM<'_>, e: &Expr) -> Result<bool> {
     if let ExprView::Fvar { fvar_id } = e.view() {
         Ok(m.ctx()
@@ -858,6 +906,7 @@ pub fn is_explicit_pattern_var(m: &mut ToDepElimPatternM<'_>, e: &Expr) -> Resul
 
 /// `ToDepElimPattern.withMVar mvarId x`: `x` remembering the metavariable's user name, when the
 /// context has none yet.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.withMVar", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn with_mvar(
     m: &mut ToDepElimPatternM<'_>,
     mvar_id: lean_types::lean::expr::MVarId,
@@ -889,6 +938,10 @@ fn with_mvar_core<T>(
 
 /// `ToDepElimPattern.applyRefMap e map`: restores the `patternWithRef` annotations of
 /// `mkPatternRefMap` on the subterms that lost them.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.applyRefMap",
+    boxed
+)]
 pub fn apply_ref_map(e: &Expr, map: Obj) -> Expr {
     use lean_containers::hash_map::HashMapExt;
     let map = lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Expr>::from_obj(map);
@@ -910,6 +963,10 @@ pub fn apply_ref_map(e: &Expr, map: Obj) -> Expr {
 
 /// `ToDepElimPattern.whnfPreservingPatternRef e`: `whnf`, keeping the `patternWithRef`
 /// annotations unless the result is a constructor application.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.whnfPreservingPatternRef",
+    boxed
+)]
 pub fn whnf_preserving_pattern_ref(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
     let e_new = crate::meta::whnf::exports::whnf_imp(m, e.clone())?;
     if crate::meta::dec_level::exports::is_constructor_app(m, e_new.clone())? {
@@ -922,6 +979,7 @@ pub fn whnf_preserving_pattern_ref(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
 
 /// `ToDepElimPattern.normalize e`: the pattern normalized (inaccessible annotations where the
 /// pattern cannot be matched on), its pattern variables collected.
+#[lean_obj::lean_export("Lean.Elab.Term.ToDepElimPattern.normalize", boxed)]
 pub fn normalize(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     if let Some(e) = crate::data::vocab::expr3::inaccessible_q(&e).get().cloned() {
         return process_inaccessible(m, e);
@@ -1050,6 +1108,7 @@ fn nat_usize_m(n: &Nat) -> usize {
 }
 
 /// `normalize.addVar e`: records a pattern variable, once.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.normalize.addVar", boxed, red_arg(x0, x2 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn add_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<()> {
     let e = crate::meta::transform::exports::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
@@ -1066,6 +1125,7 @@ pub fn add_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<()> {
 }
 
 /// `normalize.processVar e`: a pattern variable (inaccessible when it occurred before).
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.normalize.processVar", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     let e2 = crate::meta::transform::exports::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
@@ -1095,6 +1155,10 @@ pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
 }
 
 /// `normalize.processInaccessible e`: the body of an inaccessible pattern `.(e)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.normalize.processInaccessible",
+    boxed
+)]
 pub fn process_inaccessible(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
     let e2 = crate::meta::transform::exports::erase_pattern_ref_annotations(
         m.inner_mut().inner_mut().inner_mut(),
@@ -1131,6 +1195,10 @@ pub fn process_inaccessible(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Ex
 
 /// `ToDepElimPattern.packMatchTypePatterns matchType ps`: `PProd.mk` nests of the match type
 /// and the patterns.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.packMatchTypePatterns",
+    boxed
+)]
 pub fn pack_match_type_patterns(
     m: &mut MetaM<'_>,
     match_type: Expr,
@@ -1148,6 +1216,9 @@ pub fn pack_match_type_patterns(
 }
 
 /// `ToDepElimPattern.unpackMatchTypePatterns p`: the inverse of `packMatchTypePatterns`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.unpackMatchTypePatterns"
+)]
 pub fn unpack_match_type_patterns(p: Expr) -> Prod<Expr, LArray<Expr>> {
     if crate::data::vocab::expr::is_app_of(&p, PPROD_MK.get()) {
         let args = app_args(&p);
@@ -1160,6 +1231,10 @@ pub fn unpack_match_type_patterns(p: Expr) -> Prod<Expr, LArray<Expr>> {
 }
 
 /// `ToDepElimPattern.toPattern e`: the `Pattern` a normalized pattern encodes.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.toPattern",
+    boxed
+)]
 pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
     if let Some(e) = crate::data::vocab::expr3::inaccessible_q(&e).get().cloned() {
         return Ok(Pattern::inaccessible(e));
@@ -1242,6 +1317,10 @@ pub fn top_sort_v434(m: &mut TermM<'_>, pattern_vars: LArray<Expr>) -> Result<LA
     top_sort(m, &pattern_vars)
 }
 
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.topSort",
+    boxed
+)]
 pub fn top_sort(m: &mut TermM<'_>, pattern_vars: &LArray<Expr>) -> Result<LArray<Expr>> {
     use lean_containers::TreeSetExt;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -1258,6 +1337,10 @@ pub fn top_sort(m: &mut TermM<'_>, pattern_vars: &LArray<Expr>) -> Result<LArray
 }
 
 /// `topSort.visit e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.topSort.visit",
+    boxed
+)]
 pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Result<()> {
     use lean_containers::TreeSetExt;
     match e.view() {
@@ -1350,6 +1433,7 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
 /// `ToDepElimPattern.main patternVarDecls ps matchType k`: the patterns normalized, their
 /// pattern variables (explicit and implicit) abstracted and redeclared, then `k` with their
 /// local declarations, the patterns and the match type.
+#[lean_obj::lean_export("Lean.Elab.Term.ToDepElimPattern.main", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn main(
     m: &mut TermM<'_>,
     pattern_var_decls: LArray<PatternVarDecl>,
@@ -1516,11 +1600,13 @@ fn with_erased_fvars<T>(
 }
 
 /// `main.unpack packed k`: the packed pattern variables redeclared, then `k`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.main.unpack", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn unpack(m: &mut TermM<'_>, packed: Expr, k: Obj) -> Result<Obj> {
     unpack_go(m, k, packed, LArray::new())
 }
 
 /// `main.unpack.go packed patternVars`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.main.unpack.go", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn unpack_go(
     m: &mut TermM<'_>,
     k: Obj,
@@ -1604,6 +1690,7 @@ fn unpack_core(
 }
 
 /// `withDepElimPatterns patternVarDecls ps matchType k`.
+#[lean_obj::lean_export("Lean.Elab.Term.withDepElimPatterns", erased = [0], boxed)]
 pub fn with_dep_elim_patterns(
     m: &mut TermM<'_>,
     pattern_var_decls: LArray<PatternVarDecl>,
@@ -1618,6 +1705,7 @@ pub fn with_dep_elim_patterns(
 
 /// `withToClear toClear type k`: `k` with the variables of `toClear` that nothing depends on
 /// cleared.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.withToClear", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_to_clear(
     m: &mut TermM<'_>,
     to_clear: LArray<lean_types::lean::expr::FVarId>,
@@ -1693,6 +1781,7 @@ fn lctx_decls(
 
 /// `withEqs discrs patterns k`: `k` with an equation `h : discr = pattern` per discriminant
 /// annotated with `h :`.
+#[lean_obj::lean_export("Lean.Elab.Term.withEqs", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_eqs(
     m: &mut TermM<'_>,
     discrs: LArray<Discr>,
@@ -1703,6 +1792,7 @@ pub fn with_eqs(
 }
 
 /// `withEqs.go i ps eqs`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.withEqs.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn with_eqs_go(
     m: &mut TermM<'_>,
     discrs: LArray<Discr>,
@@ -1762,6 +1852,7 @@ pub fn with_eqs_go(
 }
 
 /// `getIndexToInclude? discr pathToIndex`: the index of the discriminant's type at the path.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.getIndexToInclude?", boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn get_index_to_include_q(
     m: &mut TermM<'_>,
     discr: Expr,
@@ -1772,6 +1863,10 @@ pub fn get_index_to_include_q(
 }
 
 /// `getIndexToInclude?.go e path`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.getIndexToInclude?.go",
+    boxed
+)]
 pub fn get_index_to_include_go(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -1798,6 +1893,7 @@ pub fn get_index_to_include_go(
 /// `generalize discrs matchType altViews generalizing?`: the variables depending on the
 /// discriminants added as new discriminants (and pattern variables), when the match type stays
 /// type correct.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.generalize", boxed)]
 pub fn generalize(
     m: &mut TermM<'_>,
     discrs: LArray<Discr>,
@@ -1939,6 +2035,7 @@ pub fn generalize(
 
 /// `elabMatchAltViews generalizing? discrs matchType altViews`: the alternatives elaborated, the
 /// discriminants refined as needed (the refinement loop stays compiled).
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews", boxed)]
 pub fn elab_match_alt_views(
     m: &mut TermM<'_>,
     generalizing_q: LOption<lean_types::Boxed<bool>>,
@@ -1966,12 +2063,14 @@ type SavedFirst = Prod<lean_types::lean::elab::term::term_elab_m::TermSavedState
 
 /// `elabMatchAltViews.throwEx p`: the saved state restored (with its info trees), then the
 /// exception.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.throwEx", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn throw_ex(m: &mut TermM<'_>, p: SavedFirst) -> Result<Obj> {
     crate::elab::term::term_elab_m::saved_state_restore(m, p.fst().clone(), true)?;
     Err(p.snd().clone())
 }
 
 /// `elabMatchAltViews.updateFirst first? ex`: the first error with the state it was raised in.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.updateFirst", boxed, red_arg(x0, x1, x3 borrowed, x5 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn update_first(
     m: &mut TermM<'_>,
     first_q: LOption<SavedFirst>,
@@ -1987,6 +2086,10 @@ pub fn update_first(
 }
 
 /// `elabMatchAltViews.containsFVar es fvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.containsFVar",
+    boxed
+)]
 pub fn contains_fvar(es: &LArray<Expr>, fvar_id: &lean_types::lean::expr::FVarId) -> bool {
     es.iter().any(|e| match e.view() {
         ExprView::Fvar { fvar_id: x } => fvar_id_eq(x, fvar_id),
@@ -1996,6 +2099,10 @@ pub fn contains_fvar(es: &LArray<Expr>, fvar_id: &lean_types::lean::expr::FVarId
 
 /// `elabMatchAltViews.collectDeps indices discrs`: the indices, with the variables the
 /// discriminants' types depend on that depend on them.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.collectDeps",
+    boxed
+)]
 pub fn collect_deps(
     m: &mut TermM<'_>,
     indices: &LArray<Expr>,
@@ -2046,6 +2153,10 @@ pub fn collect_deps(
 
 /// `elabMatchAltViews.updateMatchType indices matchType`: the match type abstracted over the new
 /// discriminants (type checked).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.updateMatchType",
+    boxed
+)]
 pub fn update_match_type(
     m: &mut TermM<'_>,
     indices: &LArray<Expr>,
@@ -2078,6 +2189,7 @@ pub fn update_match_type(
 }
 
 /// `mkMatcher input`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkMatcher", boxed)]
 pub fn mk_matcher(
     m: &mut TermM<'_>,
     input: lean_types::lean::meta::r#match::r#match::MkMatcherInput,
@@ -2086,6 +2198,7 @@ pub fn mk_matcher(
 }
 
 /// `mkRedundantAlternativeMsg altName? altMsg?`.
+#[lean_obj::lean_export("Lean.Elab.Term.mkRedundantAlternativeMsg")]
 pub fn mk_redundant_alternative_msg(
     alt_name_q: LOption<Name>,
     alt_msg_q: LOption<MessageData>,
@@ -2121,6 +2234,7 @@ pub fn mk_redundant_alternative_msg(
 
 /// `instantiateAltLHSs lhss`: the left-hand sides with their metavariables instantiated
 /// (postponing, then reporting, the ones that remain).
+#[lean_obj::lean_export("Lean.Elab.Term.instantiateAltLHSs", boxed)]
 pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<LList<AltLHS>> {
     let mut out = Vec::with_capacity(lhss.len());
     for alt_lhs in lhss.iter() {
@@ -2196,6 +2310,7 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
 static TERM_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["term"]));
 
 /// `elabMatchAux generalizing? discrStxs altViews matchOptMotive expectedType`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAux", boxed)]
 pub fn elab_match_aux(
     m: &mut TermM<'_>,
     generalizing_q: LOption<lean_types::Boxed<bool>>,
@@ -2373,16 +2488,19 @@ fn elab_match_aux_body(
 }
 
 /// `getDiscrs matchStx`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.getDiscrs", boxed)]
 pub fn get_discrs(match_stx: &Syntax) -> LArray<Syntax> {
     sep_elems(&get_args(&arg(match_stx, 3)))
 }
 
 /// `getMatchOptMotive matchStx`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.getMatchOptMotive", boxed)]
 pub fn get_match_opt_motive(match_stx: &Syntax) -> Syntax {
     arg(match_stx, 2)
 }
 
 /// `waitExpectedType expectedType?`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.waitExpectedType", boxed)]
 pub fn wait_expected_type(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     match expected_type_q.get() {
@@ -2397,6 +2515,10 @@ pub fn wait_expected_type(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> 
 
 /// `tryPostponeIfDiscrTypeIsMVar matchStx`: postpones when a discriminant's type is not known yet
 /// (when the user gave no motive).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.tryPostponeIfDiscrTypeIsMVar",
+    boxed
+)]
 pub fn try_postpone_if_discr_type_is_mvar(m: &mut TermM<'_>, match_stx: &Syntax) -> Result<()> {
     if is_none_stx(&get_match_opt_motive(match_stx)) {
         let discrs = get_discrs(match_stx);
@@ -2421,6 +2543,10 @@ pub fn try_postpone_if_discr_type_is_mvar(m: &mut TermM<'_>, match_stx: &Syntax)
 }
 
 /// `waitExpectedTypeAndDiscrs matchStx expectedType?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.waitExpectedTypeAndDiscrs",
+    boxed
+)]
 pub fn wait_expected_type_and_discrs(
     m: &mut TermM<'_>,
     match_stx: &Syntax,
@@ -2439,6 +2565,7 @@ pub fn wait_expected_type_and_discrs(
 }
 
 /// `elabMatchCore stx expectedType?`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchCore", boxed)]
 pub fn elab_match_core(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2461,6 +2588,7 @@ pub fn elab_match_core(
 
 /// `isPatternVar stx`: an identifier that does not resolve to a constructor or a `match_pattern`
 /// function.
+#[lean_obj::lean_export("Lean.Elab.Term.isPatternVar", boxed)]
 pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
     // Held on v4.37 (it resolves the identifier under `withoutCheckDeprecated` there): Rust callers
     // reach the compiled original.
@@ -2489,6 +2617,10 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
 }
 
 /// `isPatternVar.isAtomicIdent stx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.isPatternVar.isAtomicIdent",
+    boxed
+)]
 pub fn is_atomic_ident(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
@@ -2511,6 +2643,7 @@ static TERM_MATCH_DISCR: LeanLazy<Name> =
     range = "1219:29-1236:37",
     selection = "1219:33-1219:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabMatch", boxed)]
 pub fn elab_match(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     // `(match $discr:term with | $y:ident => $rhs)`
     let simple = (|| {
@@ -2570,6 +2703,10 @@ pub fn elab_match(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>
 }
 
 /// `elabMatch.elabMatchDefault stx expectedType?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatch.elabMatchDefault",
+    boxed
+)]
 pub fn elab_match_default(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2649,6 +2786,7 @@ static BY_TACTIC: LeanLazy<Name> =
 
 /// `expandMacrosInPatterns matchAlts` (`MacroM`): the alternatives' patterns macro-expanded (with
 /// `expandMacros`' default filter, which stops at `by` blocks).
+#[lean_obj::lean_export("Lean.Elab.Term.expandMacrosInPatterns", boxed)]
 pub fn expand_macros_in_patterns(
     k: &LList<Name>,
     match_alts: LArray<MatchAltView>,
@@ -2704,6 +2842,7 @@ type PatternResult = lean_types::init::prelude::Except<
 /// `elabPatterns patternStxs numDiscrs matchType`: the patterns elaborated against the match
 /// type's domains (a type mismatch that refining a discriminant could fix is reported as a
 /// `PatternElabException`).
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabPatterns", boxed)]
 pub fn elab_patterns(
     m: &mut TermM<'_>,
     pattern_stxs: LArray<Syntax>,
@@ -2837,6 +2976,7 @@ pub fn elab_patterns(
 
 /// `withElaboratedLHS patternVarDecls patternStxs lhsStx numDiscrs matchType k`: the patterns
 /// elaborated and turned into dependent-elimination patterns, then `k` with the left-hand side.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.withElaboratedLHS", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn with_elaborated_lhs(
     m: &mut TermM<'_>,
     pattern_var_decls: LArray<PatternVarDecl>,
@@ -2941,6 +3081,7 @@ type AltResult = lean_types::init::prelude::Except<
 
 /// `elabMatchAltView discrs alt matchType toClear`: one alternative elaborated (its pattern
 /// variables, left-hand side, equations and right-hand side).
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltView", boxed)]
 pub fn elab_match_alt_view(
     m: &mut TermM<'_>,
     discrs: LArray<Discr>,
@@ -3172,6 +3313,7 @@ static LEAN_REDUNDANT_MATCH_ALT: LeanLazy<Name> =
 
 /// `reportMatcherResultErrors altLHSS result`: the missing cases (the first
 /// `match.maxCounterExamples`), else the redundant alternatives.
+#[lean_obj::lean_export("Lean.Elab.Term.reportMatcherResultErrors", boxed)]
 pub fn report_matcher_result_errors(
     m: &mut TermM<'_>,
     alt_lhss: &LList<AltLHS>,
@@ -3288,6 +3430,7 @@ static PUNIT_UNIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["PUnit", "unit"])
 
 /// `isMatchUnit? altLHSS rhss`: the body of the single alternative `| PUnit.unit => b` when it
 /// does not use its argument.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.isMatchUnit?", boxed)]
 pub fn is_match_unit_q(
     m: &mut MetaM<'_>,
     alt_lhss: &LList<AltLHS>,
@@ -3366,6 +3509,7 @@ fn with_let_decl_t<T>(
 
 /// `savePatternInfo p`: the info trees of the patterns' `patternWithRef` annotations (a free
 /// variable outside an inaccessible pattern is a binder).
+#[lean_obj::lean_export("Lean.Elab.Term.ToDepElimPattern.savePatternInfo", boxed)]
 pub fn save_pattern_info(m: &mut TermM<'_>, p: Expr) -> Result<Expr> {
     save_pattern_info_go(m, p, false)
 }
@@ -3532,6 +3676,7 @@ fn quote_hole(m: &TermM<'_>) -> Syntax {
 
 /// `checkNumPatterns numDiscrs patternStxs`: too few patterns are logged and padded with holes,
 /// too many are an error.
+#[lean_obj::lean_export("Lean.Elab.Term.checkNumPatterns", boxed)]
 pub fn check_num_patterns(
     m: &mut TermM<'_>,
     num_discrs: Nat,
@@ -3569,6 +3714,7 @@ static TERM_MATCH_ALTS_KIND: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "matchAlts"]));
 
 /// `getMatchGeneralizing? stx`: the `(generalizing := true|false)` option of a `match`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.getMatchGeneralizing?")]
 pub fn get_match_generalizing_q(stx: Syntax) -> LOption<lean_types::Boxed<bool>> {
     use lean_types::BoxedApi;
     if !is_of_kind(&stx, TERM_MATCH.get()) {
@@ -3609,6 +3755,7 @@ static TERM_LET_ID: LeanLazy<Name> =
 
 /// `expandSimpleMatch stx discr lhsVar rhs expectedType?`: `match discr with | x => rhs`
 /// elaborated as `let x := discr; rhs`.
+#[lean_obj::lean_export("_private.Lean.Elab.Match.0.Lean.Elab.Term.expandSimpleMatch", boxed)]
 pub fn expand_simple_match(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3721,6 +3868,10 @@ fn quote_synthetic_hole_x(
 
 /// `expandNonAtomicDiscrs? matchStx`: without an explicit motive, the non-atomic discriminants
 /// become `let_mvar% ?x := discr; …` around the `match` on `?x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.expandNonAtomicDiscrs?",
+    boxed
+)]
 pub fn expand_non_atomic_discrs_q(m: &mut TermM<'_>, match_stx: Syntax) -> Result<LOption<Syntax>> {
     let match_opt_motive = get_match_opt_motive(&match_stx);
     if !is_none_stx(&match_opt_motive) {
@@ -3822,6 +3973,7 @@ fn null_node(info: lean_types::init::prelude::SourceInfo, args: Vec<Syntax>) -> 
     range = "1242:31-1271:31",
     selection = "1242:35-1242:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNoMatch", boxed)]
 pub fn elab_no_match(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3940,6 +4092,7 @@ fn elab_no_match_loop(
     range = "1273:29-1281:31",
     selection = "1273:33-1273:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNoFun", boxed)]
 pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use crate::core::rt::CoreOps;
     use lean_types::init::prelude::SyntaxApi;
@@ -4028,6 +4181,10 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
 /// `elabMatchAltViews.loop discrs toClear matchType altViews first?`: the "discriminant refinement"
 /// loop. A pattern whose type mismatch an index could fix adds that index (and its dependencies)
 /// as new discriminants, with `?x` or `_` patterns, and the alternatives are elaborated again.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltViews.loop",
+    boxed
+)]
 pub fn elab_match_alt_views_loop(
     m: &mut TermM<'_>,
     generalizing_q: LOption<lean_types::Boxed<bool>>,
@@ -4234,6 +4391,10 @@ pub fn elab_match_alt_views_loop(
 /// `ToDepElimPattern.main.pack patternVars ps matchType`: the pattern variables abstracted over
 /// the packed match type and patterns, the anonymous metavariables first named after the
 /// constructor parameters they stand for (the names reset afterwards).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.main.pack",
+    boxed
+)]
 pub fn main_pack(
     m: &mut MetaM<'_>,
     pattern_vars: LArray<Expr>,
@@ -4273,6 +4434,9 @@ pub fn main_pack(
 /// `ToDepElimPattern.mkPatternRefMap e`: `b ↦ e'` for each `patternWithRef` subterm `e'` of `e`
 /// annotating `b` (an `Expr.forEachWhere` traversal with the original's pointer cache of 8191
 /// slots; a later annotation of the same term wins).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.mkPatternRefMap"
+)]
 pub fn mk_pattern_ref_map(e: Expr) -> Obj {
     use lean_containers::hash_map::HashMapExt;
     type ExprMap = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr>;
@@ -4369,6 +4533,7 @@ fn get_even_elems(xs: &LArray<Syntax>) -> Vec<Syntax> {
     decl = "Lean.Elab.Term.precheckMatch",
     lean_src = "Lean/Elab/Match.lean:185"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.precheckMatch", boxed)]
 pub fn precheck_match(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
@@ -4439,6 +4604,7 @@ pub fn precheck_match(
 }
 
 /// `mkMatcher._redArg input`: `mkMatcher` with its unused term-level slots dropped (`MetaM`).
+#[lean_obj::lean_export("Lean.Elab.Term.mkMatcher._redArg", via = "Lean.Meta.MetaM", boxed)]
 pub fn mk_matcher_red_arg(m: &mut lean_types::monad::MetaM<'_>, input: Obj) -> Result<Obj> {
     use lean_obj::Value;
     let input = lean_types::lean::meta::r#match::r#match::MkMatcherInput::from_obj(input);
@@ -4446,6 +4612,11 @@ pub fn mk_matcher_red_arg(m: &mut lean_types::monad::MetaM<'_>, input: Obj) -> R
 }
 
 /// `withDepElimPatterns._redArg`: `withDepElimPatterns` without its erased result type.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.withDepElimPatterns._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn with_dep_elim_patterns_red_arg(
     m: &mut TermM<'_>,
     pattern_var_decls: Obj,

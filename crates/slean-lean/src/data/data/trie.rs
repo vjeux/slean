@@ -59,6 +59,7 @@ fn child(ts: &LArray<Obj>, idx: usize) -> Obj {
 }
 
 /// `empty`: `leaf none`.
+#[lean_obj::lean_export("Lean.Data.Trie.empty", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn empty() -> Trie<Obj> {
     Trie::from_obj(leaf(Obj::boxed(0)))
 }
@@ -143,16 +144,19 @@ fn upsert_loop(s: &[u8], i: usize, t: Obj, f: &Closure) -> Obj {
     }
 }
 /// `upsert t s f`.
+#[lean_obj::lean_export("Lean.Data.Trie.upsert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn upsert(t: Trie<Obj>, s: &LString, f: Obj) -> Trie<Obj> {
     let f = Closure::from_obj(f);
     Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
 }
 /// `insert t s val`: `upsert t s fun _ => val`.
+#[lean_obj::lean_export("Lean.Data.Trie.insert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
     let f = Closure::from_fn_with(vec![val], 1, |c, _| c[0].clone());
     Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
 }
 /// `find? t s`.
+#[lean_obj::lean_export("Lean.Data.Trie.find?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find_q(t: &Trie<Obj>, s: &LString) -> LOption<Obj> {
     // Walked by reference: the trie is borrowed for the whole call, so no node is cloned on the
     // way (each clone and drop is a reference-count update on shared, often multi-threaded nodes).
@@ -221,12 +225,14 @@ fn values_into(t: &Obj, out: &mut Vec<Obj>) {
     }
 }
 /// `values t`.
+#[lean_obj::lean_export("Lean.Data.Trie.values", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn values(t: &Trie<Obj>) -> LArray<Obj> {
     let mut out = Vec::new();
     values_into(t.as_obj(), &mut out);
     LArray::from_vec(out)
 }
 /// `findPrefix t pre`: the values under the node of `pre`.
+#[lean_obj::lean_export("Lean.Data.Trie.findPrefix", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn find_prefix(t: &Trie<Obj>, pre: &LString) -> LArray<Obj> {
     let pre = pre.as_str().as_bytes();
     let mut t = t.as_obj().clone();
@@ -251,6 +257,7 @@ pub fn find_prefix(t: &Trie<Obj>, pre: &LString) -> LArray<Obj> {
     LArray::from_vec(out)
 }
 /// `matchPrefix s t i endByte`: the value of the longest prefix of `s[i:endByte]` in `t`.
+#[lean_obj::lean_export("Lean.Data.Trie.matchPrefix", erased = [0, 5], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4 borrowed), red_arg_boxed)]
 pub fn match_prefix(
     s: &LString,
     t: &Trie<Obj>,
@@ -313,7 +320,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_data_trie_matchprefix_auto_1 "Lean.Data.Trie.matchPrefix._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Data.Trie.matchPrefix._auto_1")] pub c_l_lean_data_trie_matchprefix_auto_1 "Lean.Data.Trie.matchPrefix._auto_1" = {
         let v120_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
         let v119_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();
         let v118_x_1 = c_l_lean_data_trie_matchprefix_auto_1_closed_16();

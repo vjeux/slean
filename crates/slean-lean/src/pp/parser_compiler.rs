@@ -402,14 +402,17 @@ pub mod entries {
     use super::*;
 
     /// `ParserCompiler.Context.tyName`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.Context.tyName", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn context_ty_name(ctx: &Ctx) -> Name {
         super::ty_name(ctx)
     }
     /// `ParserCompiler.replaceParserTy`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.replaceParserTy", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
     pub fn replace_parser_ty(ctx: Ctx, e: &Expr) -> Expr {
         super::replace_parser_ty(&ctx, e)
     }
     /// `ParserCompiler.parserNodeKind?`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.parserNodeKind?", boxed)]
     pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Name>> {
         Ok(match super::parser_node_kind_q(m, e)? {
             Some(n) => lean_types::Option::some(n),
@@ -417,6 +420,7 @@ pub mod entries {
         })
     }
     /// `ParserCompiler.compileParserExpr`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.compileParserExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn compile_parser_expr(
         m: &mut MetaM<'_>,
         ctx: Ctx,
@@ -427,6 +431,7 @@ pub mod entries {
         super::compile_parser_expr(m, &ctx, builtin, force, e)
     }
     /// `ParserCompiler.compileEmbeddedParsers`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.compileEmbeddedParsers", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn compile_embedded_parsers(
         m: &mut MetaM<'_>,
         ctx: Ctx,
@@ -468,6 +473,7 @@ pub mod attribute_entries {
     use super::*;
 
     /// `CombinatorAttribute.getDeclFor?`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.CombinatorAttribute.getDeclFor?", boxed)]
     pub fn get_decl_for_q(
         attr: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
         env: lean_types::lean::environment::LeanEnvironment,
@@ -496,6 +502,7 @@ lean_obj::import! {
 
 /// `registerParserCompiler ctx` (src/Lean/ParserCompiler.lean): the parser-attribute hook
 /// compiling each new parser for `ctx` (its `postAdd` a native closure of its lambda, Lean's).
+#[lean_obj::lean_export("Lean.ParserCompiler.registerParserCompiler", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn register_parser_compiler(ctx: Ctx) -> Result<(), IoError> {
     // `ParserAttributeHook` is represented by its only field, `postAdd`
     let hook = lean_types::lean::parser::extension::ParserAttributeHook::from_obj(
@@ -508,6 +515,7 @@ pub fn register_parser_compiler(ctx: Ctx) -> Result<(), IoError> {
 /// (src/Lean/ParserCompiler/Attribute.lean): the extension mapping parsers to their combinators
 /// (`NameMap Name`, the descriptor's other fields their defaults) and the builtin attribute adding
 /// to it, every function a native closure of its lambda (Lean's).
+#[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute", io, boxed)]
 pub fn register_combinator_attribute(
     name: Name,
     descr: LString,
@@ -558,6 +566,7 @@ pub fn register_combinator_attribute(
 
 /// `Lean.PrettyPrinter.registerParserCompilers` (src/Lean/PrettyPrinter.lean): the parenthesizer
 /// and formatter compilers.
+#[lean_obj::lean_export("Lean.PrettyPrinter.registerParserCompilers", io, boxed)]
 pub fn register_parser_compilers() -> Result<(), IoError> {
     let ctx =
         |var: &str,
@@ -584,6 +593,7 @@ pub fn register_parser_compilers() -> Result<(), IoError> {
 /// `CombinatorAttribute.setDeclFor attr env parserDecl decl` (src/Lean/ParserCompiler/Attribute.lean):
 /// `attr.ext.addEntry env (parserDecl, decl)` (`PersistentEnvExtension.addEntry`'s defaults:
 /// `asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`, `log := .missing`).
+#[lean_obj::lean_export("Lean.ParserCompiler.CombinatorAttribute.setDeclFor")]
 pub fn combinator_attribute_set_decl_for(
     attr: lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
     env: lean_types::lean::environment::LeanEnvironment,
@@ -639,12 +649,14 @@ pub mod combinator_lams {
 
     /// `registerCombinatorAttribute._lam_2`, the extension's `addEntryFn`: `fun s p => s.insert
     /// p.1 p.2` (a `NameMap Name`).
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_2")]
     pub fn add_entry_lam_2(s: Obj, p: Obj) -> Obj {
         let (k, v) = entry(&p);
         crate::data::data::name_map::basic::name_map_insert(s, k, v).into_obj()
     }
 
     /// `registerCombinatorAttribute._lam_1`, the extension's `toArrayFn`: `fun es => es.toArray`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_1")]
     pub fn to_array_lam_1(es: Obj) -> Obj {
         let es = lean_types::List::<Obj>::from_obj(es);
         lean_obj::LArray::from_vec(es.iter().cloned().collect()).into_obj()
@@ -653,6 +665,10 @@ pub mod combinator_lams {
     /// `mkStateFromImportedEntries (fun s p => s.insert p.1 p.2) {}` (its specialization at
     /// `registerCombinatorAttribute`), the extension's `addImportedFn`: every module's entries
     /// inserted in order.
+    #[lean_obj::lean_export(
+        "Lean.mkStateFromImportedEntries._at_.Lean.ParserCompiler.registerCombinatorAttribute.spec_1",
+        boxed
+    )]
     pub fn mk_state_from_imported_entries_spec_1(init_state: Obj, r#as: &Obj) -> Obj {
         let r#as = lean_obj::LArray::<lean_obj::LArray<Obj>>::cast_ref(r#as);
         let mut s = init_state;
@@ -667,6 +683,11 @@ pub mod combinator_lams {
 
     /// `registerCombinatorAttribute._lam_0`, the attribute's `erase` (`AttributeImpl`'s default):
     /// ``throwError "Attribute `[{name}]` cannot be erased"``.
+    #[lean_obj::lean_export(
+        "Lean.ParserCompiler.registerCombinatorAttribute._lam_0",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn erase_lam_0(
         m: &mut lean_types::monad::CoreM<'_>,
         name: Obj,
@@ -689,6 +710,7 @@ pub mod combinator_lams {
 /// `CombinatorAttribute.runDeclFor attr parserDecl` (`unsafe`, `CoreM`): `evalConst` of the
 /// declaration `attr` maps `parserDecl` to (`checkMeta`; its error thrown as a message), else
 /// ``throwError "no declaration of attribute [{attr.impl.name}] found for `{parserDecl}`"``.
+#[lean_obj::lean_export("Lean.ParserCompiler.CombinatorAttribute.runDeclFor", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn run_decl_for(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
@@ -747,6 +769,11 @@ fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> {
 /// info and recorded as an extra module use (`isMeta`, its first argument, closed over), then
 /// `(parserDeclName, decl)` added to the extension of the environment read first (as Lean's code
 /// does, so changes the resolution made to the environment are not kept).
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.registerCombinatorAttribute._lam_4",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn register_combinator_attribute_lam_4(
     m: &mut lean_types::monad::CoreM<'_>,
     is_meta: u8,
@@ -855,6 +882,11 @@ fn eval_const_check_core(
 /// evaluated and its embedded parsers compiled; any other parser compiled from its constant (forced
 /// for `[run_builtin_parser_attribute_hooks]`, the anonymous category). Its first argument is
 /// unused.
+#[lean_obj::lean_export(
+    "Lean.ParserCompiler.registerParserCompiler._redArg._lam_1",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn register_parser_compiler_lam_1(
     m: &mut lean_types::monad::CoreM<'_>,
     _x: Obj,
@@ -913,10 +945,10 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
     }
-    lean_obj::lean_const! { pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute "Lean.ParserCompiler.instInhabitedCombinatorAttribute" = {
         c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.instInhabitedCombinatorAttribute.default")] pub c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default" = {
         let v1523_x_1 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_3_boxed_0());
         let v1523_x_2 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_2_boxed_0());
         let v1523_x_3 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_1_boxed_0());
@@ -927,7 +959,7 @@ pub mod lean_consts {
         let v1524_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
         ctor(0, [v1524_x_2.clone(), v1524_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parsercompiler_registercombinatorattribute_auto_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._auto_1")] pub c_l_lean_parsercompiler_registercombinatorattribute_auto_1 "Lean.ParserCompiler.registerCombinatorAttribute._auto_1" = {
         let v1532_x_1 = s("decl_name%");
         let v1533_x_1 = f_l_lean_mkatom(v1532_x_1.clone());
         let v1533_x_2 = c_l_lean_parsercompiler_registercombinatorattribute_auto_1_closed_5();

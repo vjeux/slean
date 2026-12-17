@@ -1598,6 +1598,7 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 pub mod exports {
 
     /// `SynthInstance.getInstances type`.
+    #[lean_obj::lean_export("Lean.Meta.SynthInstance.getInstances", boxed)]
     pub fn get_instances(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1611,6 +1612,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.SynthInstance.getMaxHeartbeats", boxed)]
     pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
         super::get_max_heartbeats_ported(opts)
     }
@@ -1622,6 +1624,7 @@ pub mod exports {
     }
 
     /// `synthInstanceCore? type maxResultSize?`.
+    #[lean_obj::lean_export("Lean.Meta.synthInstanceCore?", boxed)]
     pub fn synth_instance_core_q(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1631,6 +1634,7 @@ pub mod exports {
     }
 
     /// `synthInstance? type maxResultSize?`.
+    #[lean_obj::lean_export("Lean.Meta.synthInstance?", boxed)]
     pub fn synth_instance_q(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1640,6 +1644,7 @@ pub mod exports {
     }
 
     /// `trySynthInstance type maxResultSize?`.
+    #[lean_obj::lean_export("Lean.Meta.trySynthInstance", boxed)]
     pub fn try_synth_instance(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1656,6 +1661,7 @@ pub mod exports {
     }
 
     /// `synthInstance type maxResultSize?`.
+    #[lean_obj::lean_export("Lean.Meta.synthInstance", boxed)]
     pub fn synth_instance(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -1665,11 +1671,13 @@ pub mod exports {
     }
 
     /// `throwFailedToSynthesize type`.
+    #[lean_obj::lean_export("Lean.Meta.throwFailedToSynthesize", boxed)]
     pub fn throw_failed_to_synthesize(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
         super::throw_failed_to_synthesize(m, &ty)
     }
 
     /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).
+    #[lean_obj::lean_export("_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp", symbol = "lean_synth_pending", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn synth_pending_imp(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::synth_pending(m, mvar_id)
     }
@@ -2468,7 +2476,7 @@ pub mod lean_consts {
         pap fn p_l_statet_bind_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_bind" / 8;
         pap fn p_l_statet_get_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_get" / 4;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm "Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM")] pub c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm "Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM" = {
         let v1132_x_1 = obj(p_l_lean_meta_synthinstance_mktablekey_instmonadmctxm_lam_1_0());
         let v1131_x_1 = obj(p_l_lean_meta_synthinstance_mktablekey_instmonadmctxm_lam_0_boxed_0());
         let v1130_x_1 = c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm_closed_11();

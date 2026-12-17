@@ -21,6 +21,7 @@ use crate::server::support::name;
 type Result<T> = core::result::Result<T, Exception>;
 
 /// `Lean.Server.RpcEncodable.isOptField n`: whether the field's name ends in `?`.
+#[lean_obj::lean_export("Lean.Server.RpcEncodable.isOptField", boxed)]
 pub fn is_opt_field(n: Name) -> bool {
     slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
         .as_str()
@@ -162,6 +163,10 @@ fn field_init(q: &Quot, fid: &Syntax, f: &str) -> Syntax {
 /// `Lean.Server.RpcEncodable.deriveStructureInstance indVal params encInstBinders` (TermElabM):
 /// the `RpcEncodablePacket` structure with a `Json` field per field and the instance encoding
 /// through it.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInstance",
+    boxed
+)]
 pub fn derive_structure_instance(
     m: &mut TermM<'_>,
     ind_val: InductiveVal,
@@ -832,6 +837,10 @@ fn derive_inductive_ctor(
 /// `Lean.Server.RpcEncodable.deriveInductiveInstance indVal params encInstBinders` (TermElabM):
 /// the `RpcEncodablePacket` inductive mirroring the constructors with `Json` fields and the
 /// (partial) instance encoding through it.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance",
+    boxed
+)]
 pub fn derive_inductive_instance(
     m: &mut TermM<'_>,
     ind_val: InductiveVal,
@@ -1262,6 +1271,10 @@ fn derive_instance_body(
 
 /// `Lean.Server.RpcEncodable.deriveInstance declNames` (CommandElabM): the `RpcEncodable`
 /// deriving handler for one inductive type without indices.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance",
+    boxed
+)]
 pub fn derive_instance(
     m: &mut lean_types::monad::CommandM<'_>,
     decl_names: &LArray<Name>,
@@ -1353,6 +1366,9 @@ pub fn derive_instance(
 }
 
 /// `matchAltTerm`: `Lean.Parser.Term.matchAlt (rhsParser := Lean.Parser.termParser)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm"
+)]
 pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
     crate::grammar::term::term_match_alt(crate::parser::safe::entries::term_parser(
         lean_obj::Nat::small(0),
@@ -1361,11 +1377,18 @@ pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
 
 /// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance's function
 /// (`coe s := ⟨s⟩`, `_lam_0`): the same syntax.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4._lam_0",
+    boxed
+)]
 pub fn coe_match_alt_term(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4"
+)]
 pub fn inst_coe_match_alt_term() -> lean_obj::Obj {
     crate::server::support::closure_fn(1, |a| coe_match_alt_term(&a[0])).into_obj()
 }

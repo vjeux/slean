@@ -45,12 +45,14 @@ fn inhabited_array() -> Inhabited<Obj> {
 }
 
 /// `mkLabelExt`'s `exportEntry?` (`_lam_0`): `fun _ a => .uniform (some a)`.
+#[lean_obj::lean_export("Lean.mkLabelExt._lam_0", boxed)]
 pub fn mk_label_ext_lam_0(_env: &Obj, a: Obj) -> Obj {
     let some = lean_types::Option::<Obj>::some(a);
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
 /// `mkLabelExt`'s `addEntry` (`_lam_1`): `fun d e => if d.contains e then d else d.push e`.
+#[lean_obj::lean_export("Lean.mkLabelExt._lam_1")]
 pub fn mk_label_ext_lam_1(d: Obj, e: Obj) -> Obj {
     let d = LArray::<Name>::from_obj(d);
     let e = Name::from_obj(e);
@@ -62,11 +64,13 @@ pub fn mk_label_ext_lam_1(d: Obj, e: Obj) -> Obj {
 }
 
 /// `mkLabelExt`'s `finalizeImport` (`_lam_2`): `id`.
+#[lean_obj::lean_export("Lean.mkLabelExt._lam_2", boxed)]
 pub fn mk_label_ext_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `mkLabelExt name`: a simple scoped extension tracking an array of names.
+#[lean_obj::lean_export("Lean.mkLabelExt", io, boxed)]
 pub fn mk_label_ext(name: Name) -> Result<Obj, IoError> {
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
@@ -82,6 +86,7 @@ pub fn mk_label_ext(name: Name) -> Result<Obj, IoError> {
 }
 
 /// `mkLabelAttr`'s `add` (`_lam_0`): `fun declName _ kind => ext.add declName kind`.
+#[lean_obj::lean_export("Lean.mkLabelAttr._lam_0", via = "Lean.Core.CoreM", boxed)]
 pub fn mk_label_attr_lam_0(
     m: &mut CoreM<'_>,
     ext: Obj,
@@ -99,6 +104,7 @@ pub fn mk_label_attr_lam_0(
 }
 
 /// `mkLabelAttr`'s state update in `erase` (`_lam_1`): `fun _ => s.erase declName`.
+#[lean_obj::lean_export("Lean.mkLabelAttr._lam_1", boxed)]
 pub fn mk_label_attr_lam_1(s: Obj, decl_name: &Obj, _old: &Obj) -> Obj {
     let s = LArray::<Name>::from_obj(s);
     let decl_name = Name::cast_ref(decl_name);
@@ -118,6 +124,7 @@ pub fn mk_label_attr_lam_1(s: Obj, decl_name: &Obj, _old: &Obj) -> Obj {
 
 /// `mkLabelAttr`'s `erase` (`_lam_2`): `let s := ext.getState (← getEnv); modifyEnv fun env =>
 /// ext.modifyState env fun _ => s.erase declName`.
+#[lean_obj::lean_export("Lean.mkLabelAttr._lam_2", via = "Lean.Core.CoreM", boxed)]
 pub fn mk_label_attr_lam_2(
     m: &mut CoreM<'_>,
     ext: Obj,
@@ -136,6 +143,7 @@ pub fn mk_label_attr_lam_2(
 
 /// `mkLabelAttr attrName attrDescr ext ref`: the builtin attribute adding to `ext` (after
 /// compilation) and erasing from its state.
+#[lean_obj::lean_export("Lean.mkLabelAttr", io, boxed)]
 pub fn mk_label_attr(
     attr_name: Name,
     attr_descr: LString,
@@ -158,6 +166,7 @@ pub fn mk_label_attr(
 
 /// `registerLabelAttr attrName attrDescr ref`: the extension and the attribute, recorded in
 /// `labelExtensionMapRef` under the attribute's name.
+#[lean_obj::lean_export("Lean.registerLabelAttr", io, boxed)]
 pub fn register_label_attr(
     attr_name: Name,
     attr_descr: LString,
@@ -204,6 +213,7 @@ pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(||
 });
 
 /// `labelled attrName`: the declarations labelled with `attrName`, else "No extension named".
+#[lean_obj::lean_export("Lean.labelled", boxed)]
 pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exception> {
     use lean_containers::HashMapExt;
     use lean_types::lean::core_m::StateApi;
@@ -250,8 +260,8 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
     }
-    lean_obj::lean_const! { pub c_l_lean_mklabelattr_auto_1 "Lean.mkLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
-    lean_obj::lean_const! { pub c_l_lean_mklabelext_auto_1 "Lean.mkLabelExt._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelAttr._auto_1")] pub c_l_lean_mklabelattr_auto_1 "Lean.mkLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.mkLabelExt._auto_1")] pub c_l_lean_mklabelext_auto_1 "Lean.mkLabelExt._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_0 "Lean.mkLabelExt._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_1 "Lean.mkLabelExt._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_10 "Lean.mkLabelExt._auto_1._closed_10" = { s("exact") } }
@@ -306,7 +316,7 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_mklabelext_auto_1_closed_5 "Lean.mkLabelExt._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { pub c_l_lean_parser_command_registerlabelattr "Lean.Parser.Command.registerLabelAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerLabelAttr")] pub c_l_lean_parser_command_registerlabelattr "Lean.Parser.Command.registerLabelAttr" = {
         let v1345_x_1 = s("ident");
         let v1346_x_1 = f_l_lean_name_mkstr1(v1345_x_1.clone());
         let v1347_x_1 = ctor(0, [v1346_x_1.clone()], 0).finish();
@@ -332,5 +342,5 @@ pub mod lean_consts {
         ctor(3, [v1348_x_3.clone(), v1348_x_2.clone(), v1348_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_registerlabelattr_closed_5 "Lean.Parser.Command.registerLabelAttr._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_registerlabelattr_auto_1 "Lean.registerLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.registerLabelAttr._auto_1")] pub c_l_lean_registerlabelattr_auto_1 "Lean.registerLabelAttr._auto_1" = { c_l_lean_mklabelext_auto_1_closed_28() } }
 }

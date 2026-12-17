@@ -28,6 +28,7 @@ fn t(s: Syntax) -> TSyntax {
 
 /// `Forward.matchApp? e`: for an application whose last argument is a `do← body`, possibly
 /// under `fun` binders, the head with the other arguments and that argument.
+#[lean_obj::lean_export("Lean.Elab.Do.Forward.matchApp?")]
 pub fn forward_match_app_q(e: TSyntax) -> LOption<Prod<TSyntax, ForwardArg>> {
     LOption::from_option(match_app(e))
 }

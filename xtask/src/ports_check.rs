@@ -760,16 +760,17 @@ mod marked_tests {
     fn marked_declarations_are_read_from_unreferenced_lines() {
         use super::marked_symbols;
         let root = std::env::temp_dir().join(format!("refscan-marked-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("crates/x")).unwrap();
-        std::fs::write(
-            root.join("crates/x/ports.txt"),
-            "Lean.A.f = a::f\n# unreferenced (oracle refscan abc: no reference): _private.Lean.M.0.Lean.g\n",
-        )
-        .unwrap();
+        let f = "pub mod a {\n    #[lean_obj::lean_export(\"Lean.A.f\")]\n    pub fn f() -> Obj { todo!() }\n}\n";
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/x"),
+            &format!(
+                "lean_obj::lean_ports! {{\n    unreferenced \"_private.Lean.M.0.Lean.g\" = \"oracle refscan abc: no reference\";\n}}\n{f}"
+            ),
+        );
         let marked = marked_symbols(&root);
         assert!(marked.contains("l___private_Lean_M_0__Lean_g"));
         assert!(!marked.contains("l_Lean_A_f"));
-        std::fs::write(root.join("crates/x/ports.txt"), "Lean.A.f = a::f\n").unwrap();
+        std::fs::write(root.join("crates/x/src/lib.rs"), f).unwrap();
         assert!(marked_symbols(&root).is_empty());
         let _ = std::fs::remove_dir_all(&root);
     }

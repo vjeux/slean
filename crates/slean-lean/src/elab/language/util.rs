@@ -123,10 +123,15 @@ pub mod entries {
     use super::*;
 
     /// `SnapshotTree.trace s`.
+    #[lean_obj::lean_export("Lean.Language.SnapshotTree.trace", boxed)]
     pub fn trace(m: &mut CoreM<'_>, s: SnapshotTree) -> CoreResult<()> {
         super::snapshot_tree_trace(m, s)
     }
     /// `SnapshotTree.trace.go range? s`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Language.Util.0.Lean.Language.SnapshotTree.trace.go",
+        boxed
+    )]
     pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> CoreResult<()> {
         super::trace_go(m, range, s)
     }

@@ -262,16 +262,22 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `Result.hasFailed`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Result.hasFailed", boxed)]
 pub fn entry_result_has_failed(r: &GrindResult) -> bool {
     result_has_failed(r)
 }
 
 /// `Result.toMessageData`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Result.toMessageData", boxed)]
 pub fn entry_result_to_message_data(m: &mut MetaM<'_>, r: GrindResult) -> Res<MessageData> {
     result_to_message_data(m, &r)
 }
 
 /// `countersToMessageData`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.countersToMessageData",
+    boxed
+)]
 pub fn entry_counters_to_message_data(
     _m: &mut MetaM<'_>,
     header: LString,

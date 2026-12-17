@@ -808,73 +808,81 @@ pub mod entries {
     }
 
     macro_rules! of_entries {
-        ($($name:ident => $f:ident : $t:ty;)*) => {
-            $( #[doc = concat!("`", stringify!($t), ".of`.")] pub fn $name(stx: TSyntax) -> lean_types::Option<$t> { opt(super::$f(stx.raw())) } )*
+        ($($(#[$name_lean:meta])* $name:ident => $f:ident : $t:ty;)*) => {
+            $( #[doc = concat!("`", stringify!($t), ".of`.")] $(#[$name_lean])* pub fn $name(stx: TSyntax) -> lean_types::Option<$t> { opt(super::$f(stx.raw())) } )*
         };
     }
 
     of_entries! {
-        arg_val_view_of => arg_val_view_of: ArgValView;
-        arg_view_of => arg_view_of: ArgView;
-        link_target_view_of => link_target_view_of: LinkTargetView;
-        text_view_of => text_view_of: TextView;
-        emph_view_of => emph_view_of: EmphView;
-        bold_view_of => bold_view_of: BoldView;
-        code_view_of => code_view_of: CodeView;
-        math_view_of => math_view_of: MathView;
-        link_view_of => link_view_of: LinkView;
-        image_view_of => image_view_of: ImageView;
-        footnote_view_of => footnote_view_of: FootnoteView;
-        linebreak_view_of => linebreak_view_of: LinebreakView;
-        role_view_of => role_view_of: RoleView;
-        inline_view_of => inline_view_of: InlineView;
-        unordered_list_item_view_of => unordered_list_item_view_of: UnorderedListItemView;
-        ordered_list_item_view_of => ordered_list_item_view_of: OrderedListItemView;
-        desc_item_view_of => desc_item_view_of: DescItemView;
-        para_view_of => para_view_of: ParaView;
-        unordered_list_view_of => unordered_list_view_of: UnorderedListView;
-        ordered_list_view_of => ordered_list_view_of: OrderedListView;
-        desc_list_view_of => desc_list_view_of: DescListView;
-        blockquote_view_of => blockquote_view_of: BlockquoteView;
-        code_block_view_of => code_block_view_of: CodeBlockView;
-        directive_view_of => directive_view_of: DirectiveView;
-        command_view_of => command_view_of: CommandView;
-        header_view_of => header_view_of: HeaderView;
-        link_ref_view_of => link_ref_view_of: LinkRefView;
-        footnote_ref_view_of => footnote_ref_view_of: FootnoteRefView;
-        metadata_view_of => metadata_view_of: MetadataView;
-        block_view_of => block_view_of: BlockView;
+        #[lean_obj::lean_export("Lean.Doc.ArgValView.of")] arg_val_view_of => arg_val_view_of: ArgValView;
+        #[lean_obj::lean_export("Lean.Doc.ArgView.of")] arg_view_of => arg_view_of: ArgView;
+        #[lean_obj::lean_export("Lean.Doc.LinkTargetView.of")] link_target_view_of => link_target_view_of: LinkTargetView;
+        #[lean_obj::lean_export("Lean.Doc.TextView.of")] text_view_of => text_view_of: TextView;
+        #[lean_obj::lean_export("Lean.Doc.EmphView.of")] emph_view_of => emph_view_of: EmphView;
+        #[lean_obj::lean_export("Lean.Doc.BoldView.of")] bold_view_of => bold_view_of: BoldView;
+        #[lean_obj::lean_export("Lean.Doc.CodeView.of")] code_view_of => code_view_of: CodeView;
+        #[lean_obj::lean_export("Lean.Doc.MathView.of")] math_view_of => math_view_of: MathView;
+        #[lean_obj::lean_export("Lean.Doc.LinkView.of")] link_view_of => link_view_of: LinkView;
+        #[lean_obj::lean_export("Lean.Doc.ImageView.of")] image_view_of => image_view_of: ImageView;
+        #[lean_obj::lean_export("Lean.Doc.FootnoteView.of")] footnote_view_of => footnote_view_of: FootnoteView;
+        #[lean_obj::lean_export("Lean.Doc.LinebreakView.of")] linebreak_view_of => linebreak_view_of: LinebreakView;
+        #[lean_obj::lean_export("Lean.Doc.RoleView.of")] role_view_of => role_view_of: RoleView;
+        #[lean_obj::lean_export("Lean.Doc.InlineView.of")] inline_view_of => inline_view_of: InlineView;
+        #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of")] unordered_list_item_view_of => unordered_list_item_view_of: UnorderedListItemView;
+        #[lean_obj::lean_export("Lean.Doc.OrderedListItemView.of")] ordered_list_item_view_of => ordered_list_item_view_of: OrderedListItemView;
+        #[lean_obj::lean_export("Lean.Doc.DescItemView.of")] desc_item_view_of => desc_item_view_of: DescItemView;
+        #[lean_obj::lean_export("Lean.Doc.ParaView.of")] para_view_of => para_view_of: ParaView;
+        #[lean_obj::lean_export("Lean.Doc.UnorderedListView.of")] unordered_list_view_of => unordered_list_view_of: UnorderedListView;
+        #[lean_obj::lean_export("Lean.Doc.OrderedListView.of")] ordered_list_view_of => ordered_list_view_of: OrderedListView;
+        #[lean_obj::lean_export("Lean.Doc.DescListView.of")] desc_list_view_of => desc_list_view_of: DescListView;
+        #[lean_obj::lean_export("Lean.Doc.BlockquoteView.of")] blockquote_view_of => blockquote_view_of: BlockquoteView;
+        #[lean_obj::lean_export("Lean.Doc.CodeBlockView.of")] code_block_view_of => code_block_view_of: CodeBlockView;
+        #[lean_obj::lean_export("Lean.Doc.DirectiveView.of")] directive_view_of => directive_view_of: DirectiveView;
+        #[lean_obj::lean_export("Lean.Doc.CommandView.of")] command_view_of => command_view_of: CommandView;
+        #[lean_obj::lean_export("Lean.Doc.HeaderView.of")] header_view_of => header_view_of: HeaderView;
+        #[lean_obj::lean_export("Lean.Doc.LinkRefView.of")] link_ref_view_of => link_ref_view_of: LinkRefView;
+        #[lean_obj::lean_export("Lean.Doc.FootnoteRefView.of")] footnote_ref_view_of => footnote_ref_view_of: FootnoteRefView;
+        #[lean_obj::lean_export("Lean.Doc.MetadataView.of")] metadata_view_of => metadata_view_of: MetadataView;
+        #[lean_obj::lean_export("Lean.Doc.BlockView.of")] block_view_of => block_view_of: BlockView;
     }
 
     /// `OrderedListItemView.number`.
+    #[lean_obj::lean_export("Lean.Doc.OrderedListItemView.number")]
     pub fn ordered_list_item_view_number(v: OrderedListItemView) -> lean_types::Option<Nat> {
         opt(super::ordered_list_item_number(v.marker().raw()))
     }
     /// `mkVersoTextFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoTextFrom", boxed)]
     pub fn mk_verso_text_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_text_from(src, value.as_str(), canonical))
     }
     /// `mkVersoRefNameFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoRefNameFrom", boxed)]
     pub fn mk_verso_ref_name_from(src: &Syntax, value: LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_ref_name_from(src, &value, canonical))
     }
     /// `mkVersoLinkUrlFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoLinkUrlFrom", boxed)]
     pub fn mk_verso_link_url_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_link_url_from(src, value, canonical))
     }
     /// `mkVersoImageAltFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoImageAltFrom", boxed)]
     pub fn mk_verso_image_alt_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_image_alt_from(src, value, canonical))
     }
     /// `mkVersoLinkRefUrlFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoLinkRefUrlFrom", boxed)]
     pub fn mk_verso_link_ref_url_from(src: &Syntax, value: LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_link_ref_url_from(src, &value, canonical))
     }
     /// `mkVersoCodeFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoCodeFrom", boxed)]
     pub fn mk_verso_code_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_code_from(src, value.as_str(), canonical))
     }
     /// `mkVersoCodeBlockFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoCodeBlockFrom", boxed)]
     pub fn mk_verso_code_block_from(src: &Syntax, value: &LString, canonical: bool) -> TSyntax {
         ts(super::mk_verso_code_block_from(
             src,
@@ -883,18 +891,22 @@ pub mod entries {
         ))
     }
     /// `mkVersoLinebreakFrom`.
+    #[lean_obj::lean_export("Lean.Doc.mkVersoLinebreakFrom", boxed)]
     pub fn mk_verso_linebreak_from(src: &Syntax, canonical: bool) -> TSyntax {
         ts(super::mk_verso_linebreak_from(src, canonical))
     }
     /// `emptyContentInfo` (private).
+    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.emptyContentInfo", boxed)]
     pub fn empty_content_info(tok: &Syntax) -> SourceInfo {
         super::empty_content_info(tok)
     }
     /// `escapeVersoText` (private).
+    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.escapeVersoText", boxed)]
     pub fn escape_verso_text(value: &LString) -> LString {
         ls(&super::escape_verso_text(value.as_str()))
     }
     /// `codeLinesFrom` (private).
+    #[lean_obj::lean_export("_private.Lean.DocString.View.0.Lean.Doc.codeLinesFrom", boxed)]
     pub fn code_lines_from(info: SourceInfo, value: &LString) -> LArray<Syntax> {
         LArray::from_vec(super::code_lines_from(&info, value.as_str()))
     }
@@ -935,199 +947,243 @@ pub mod coe_constants {
     }
 
     /// `instCoeTextViewInlineView`'s method: `.text`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeTextViewInlineView._lam_0")]
     pub fn inst_coe_text_lam_0(v: Obj) -> Obj {
         InlineView::text(TextView::from_obj(v)).into_obj()
     }
     /// `instCoeTextViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeTextViewInlineView")]
     pub fn inst_coe_text() -> Obj {
         paps::text().into_obj()
     }
 
     /// `instCoeEmphViewInlineView`'s method: `.emph`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeEmphViewInlineView._lam_0")]
     pub fn inst_coe_emph_lam_0(v: Obj) -> Obj {
         InlineView::emph(EmphView::from_obj(v)).into_obj()
     }
     /// `instCoeEmphViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeEmphViewInlineView")]
     pub fn inst_coe_emph() -> Obj {
         paps::emph().into_obj()
     }
 
     /// `instCoeBoldViewInlineView`'s method: `.bold`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeBoldViewInlineView._lam_0")]
     pub fn inst_coe_bold_lam_0(v: Obj) -> Obj {
         InlineView::bold(BoldView::from_obj(v)).into_obj()
     }
     /// `instCoeBoldViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeBoldViewInlineView")]
     pub fn inst_coe_bold() -> Obj {
         paps::bold().into_obj()
     }
 
     /// `instCoeCodeViewInlineView`'s method: `.code`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCodeViewInlineView._lam_0")]
     pub fn inst_coe_code_lam_0(v: Obj) -> Obj {
         InlineView::code(CodeView::from_obj(v)).into_obj()
     }
     /// `instCoeCodeViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCodeViewInlineView")]
     pub fn inst_coe_code() -> Obj {
         paps::code().into_obj()
     }
 
     /// `instCoeMathViewInlineView`'s method: `.math`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeMathViewInlineView._lam_0")]
     pub fn inst_coe_math_lam_0(v: Obj) -> Obj {
         InlineView::math(MathView::from_obj(v)).into_obj()
     }
     /// `instCoeMathViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeMathViewInlineView")]
     pub fn inst_coe_math() -> Obj {
         paps::math().into_obj()
     }
 
     /// `instCoeLinkViewInlineView`'s method: `.link`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkViewInlineView._lam_0")]
     pub fn inst_coe_link_lam_0(v: Obj) -> Obj {
         InlineView::link(LinkView::from_obj(v)).into_obj()
     }
     /// `instCoeLinkViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkViewInlineView")]
     pub fn inst_coe_link() -> Obj {
         paps::link().into_obj()
     }
 
     /// `instCoeImageViewInlineView`'s method: `.image`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeImageViewInlineView._lam_0")]
     pub fn inst_coe_image_lam_0(v: Obj) -> Obj {
         InlineView::image(ImageView::from_obj(v)).into_obj()
     }
     /// `instCoeImageViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeImageViewInlineView")]
     pub fn inst_coe_image() -> Obj {
         paps::image().into_obj()
     }
 
     /// `instCoeFootnoteViewInlineView`'s method: `.footnote`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteViewInlineView._lam_0")]
     pub fn inst_coe_footnote_lam_0(v: Obj) -> Obj {
         InlineView::footnote(FootnoteView::from_obj(v)).into_obj()
     }
     /// `instCoeFootnoteViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteViewInlineView")]
     pub fn inst_coe_footnote() -> Obj {
         paps::footnote().into_obj()
     }
 
     /// `instCoeLinebreakViewInlineView`'s method: `.linebreak`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinebreakViewInlineView._lam_0")]
     pub fn inst_coe_linebreak_lam_0(v: Obj) -> Obj {
         InlineView::linebreak(LinebreakView::from_obj(v)).into_obj()
     }
     /// `instCoeLinebreakViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinebreakViewInlineView")]
     pub fn inst_coe_linebreak() -> Obj {
         paps::linebreak().into_obj()
     }
 
     /// `instCoeRoleViewInlineView`'s method: `.role`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeRoleViewInlineView._lam_0")]
     pub fn inst_coe_role_lam_0(v: Obj) -> Obj {
         InlineView::role(RoleView::from_obj(v)).into_obj()
     }
     /// `instCoeRoleViewInlineView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeRoleViewInlineView")]
     pub fn inst_coe_role() -> Obj {
         paps::role().into_obj()
     }
 
     /// `instCoeParaViewBlockView`'s method: `.para`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeParaViewBlockView._lam_0")]
     pub fn inst_coe_para_lam_0(v: Obj) -> Obj {
         BlockView::para(ParaView::from_obj(v)).into_obj()
     }
     /// `instCoeParaViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeParaViewBlockView")]
     pub fn inst_coe_para() -> Obj {
         paps::para().into_obj()
     }
 
     /// `instCoeUnorderedListViewBlockView`'s method: `.ul`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeUnorderedListViewBlockView._lam_0")]
     pub fn inst_coe_unordered_list_lam_0(v: Obj) -> Obj {
         BlockView::ul(UnorderedListView::from_obj(v)).into_obj()
     }
     /// `instCoeUnorderedListViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeUnorderedListViewBlockView")]
     pub fn inst_coe_unordered_list() -> Obj {
         paps::unordered_list().into_obj()
     }
 
     /// `instCoeOrderedListViewBlockView`'s method: `.ol`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeOrderedListViewBlockView._lam_0")]
     pub fn inst_coe_ordered_list_lam_0(v: Obj) -> Obj {
         BlockView::ol(OrderedListView::from_obj(v)).into_obj()
     }
     /// `instCoeOrderedListViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeOrderedListViewBlockView")]
     pub fn inst_coe_ordered_list() -> Obj {
         paps::ordered_list().into_obj()
     }
 
     /// `instCoeDescListViewBlockView`'s method: `.dl`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeDescListViewBlockView._lam_0")]
     pub fn inst_coe_desc_list_lam_0(v: Obj) -> Obj {
         BlockView::dl(DescListView::from_obj(v)).into_obj()
     }
     /// `instCoeDescListViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeDescListViewBlockView")]
     pub fn inst_coe_desc_list() -> Obj {
         paps::desc_list().into_obj()
     }
 
     /// `instCoeBlockquoteViewBlockView`'s method: `.blockquote`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeBlockquoteViewBlockView._lam_0")]
     pub fn inst_coe_blockquote_lam_0(v: Obj) -> Obj {
         BlockView::blockquote(BlockquoteView::from_obj(v)).into_obj()
     }
     /// `instCoeBlockquoteViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeBlockquoteViewBlockView")]
     pub fn inst_coe_blockquote() -> Obj {
         paps::blockquote().into_obj()
     }
 
     /// `instCoeCodeBlockViewBlockView`'s method: `.codeblock`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCodeBlockViewBlockView._lam_0")]
     pub fn inst_coe_code_block_lam_0(v: Obj) -> Obj {
         BlockView::codeblock(CodeBlockView::from_obj(v)).into_obj()
     }
     /// `instCoeCodeBlockViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCodeBlockViewBlockView")]
     pub fn inst_coe_code_block() -> Obj {
         paps::code_block().into_obj()
     }
 
     /// `instCoeDirectiveViewBlockView`'s method: `.directive`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeDirectiveViewBlockView._lam_0")]
     pub fn inst_coe_directive_lam_0(v: Obj) -> Obj {
         BlockView::directive(DirectiveView::from_obj(v)).into_obj()
     }
     /// `instCoeDirectiveViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeDirectiveViewBlockView")]
     pub fn inst_coe_directive() -> Obj {
         paps::directive().into_obj()
     }
 
     /// `instCoeCommandViewBlockView`'s method: `.command`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCommandViewBlockView._lam_0")]
     pub fn inst_coe_command_lam_0(v: Obj) -> Obj {
         BlockView::command(CommandView::from_obj(v)).into_obj()
     }
     /// `instCoeCommandViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeCommandViewBlockView")]
     pub fn inst_coe_command() -> Obj {
         paps::command().into_obj()
     }
 
     /// `instCoeHeaderViewBlockView`'s method: `.header`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeHeaderViewBlockView._lam_0")]
     pub fn inst_coe_header_lam_0(v: Obj) -> Obj {
         BlockView::header(HeaderView::from_obj(v)).into_obj()
     }
     /// `instCoeHeaderViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeHeaderViewBlockView")]
     pub fn inst_coe_header() -> Obj {
         paps::header().into_obj()
     }
 
     /// `instCoeLinkRefViewBlockView`'s method: `.link_ref`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkRefViewBlockView._lam_0")]
     pub fn inst_coe_link_ref_lam_0(v: Obj) -> Obj {
         BlockView::link_ref(LinkRefView::from_obj(v)).into_obj()
     }
     /// `instCoeLinkRefViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeLinkRefViewBlockView")]
     pub fn inst_coe_link_ref() -> Obj {
         paps::link_ref().into_obj()
     }
 
     /// `instCoeFootnoteRefViewBlockView`'s method: `.footnote_ref`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteRefViewBlockView._lam_0")]
     pub fn inst_coe_footnote_ref_lam_0(v: Obj) -> Obj {
         BlockView::footnote_ref(FootnoteRefView::from_obj(v)).into_obj()
     }
     /// `instCoeFootnoteRefViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeFootnoteRefViewBlockView")]
     pub fn inst_coe_footnote_ref() -> Obj {
         paps::footnote_ref().into_obj()
     }
 
     /// `instCoeMetadataViewBlockView`'s method: `.metadata`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeMetadataViewBlockView._lam_0")]
     pub fn inst_coe_metadata_lam_0(v: Obj) -> Obj {
         BlockView::metadata(MetadataView::from_obj(v)).into_obj()
     }
     /// `instCoeMetadataViewBlockView`.
+    #[lean_obj::lean_export("Lean.Doc.instCoeMetadataViewBlockView")]
     pub fn inst_coe_metadata() -> Obj {
         paps::metadata().into_obj()
     }
@@ -1142,6 +1198,7 @@ pub mod getters {
     use lean_types::lean::doc_string::view::*;
 
     /// `ArgView.stx`.
+    #[lean_obj::lean_export("Lean.Doc.ArgView.stx", boxed)]
     pub fn arg_view_stx(v: &ArgView) -> TSyntax {
         match v.view() {
             ArgViewView::Anon { stx, .. }
@@ -1152,6 +1209,7 @@ pub mod getters {
     }
 
     /// `InlineView.stx`.
+    #[lean_obj::lean_export("Lean.Doc.InlineView.stx", boxed)]
     pub fn inline_view_stx(v: &InlineView) -> TSyntax {
         match v.view() {
             InlineViewView::Text { view_ } => view_.stx().clone(),
@@ -1169,6 +1227,7 @@ pub mod getters {
     }
 
     /// `BlockView.stx`.
+    #[lean_obj::lean_export("Lean.Doc.BlockView.stx", boxed)]
     pub fn block_view_stx(v: &BlockView) -> TSyntax {
         match v.view() {
             BlockViewView::Para { view_ } => view_.stx().clone(),
@@ -1188,47 +1247,58 @@ pub mod getters {
     }
 
     /// `TextView.getVersoText`.
+    #[lean_obj::lean_export("Lean.Doc.TextView.getVersoText", boxed)]
     pub fn text_view_get_verso_text(v: &TextView) -> LString {
         syn::get_verso_text(v.content())
     }
     /// `TextView.getVersoTextSource`.
+    #[lean_obj::lean_export("Lean.Doc.TextView.getVersoTextSource", boxed)]
     pub fn text_view_get_verso_text_source(v: &TextView) -> LString {
         syn::get_verso_text_source(v.content())
     }
     /// `CodeView.getVersoCode`.
+    #[lean_obj::lean_export("Lean.Doc.CodeView.getVersoCode", boxed)]
     pub fn code_view_get_verso_code(v: &CodeView) -> LString {
         syn::get_verso_code(v.content())
     }
     /// `MathView.getVersoCode`.
+    #[lean_obj::lean_export("Lean.Doc.MathView.getVersoCode", boxed)]
     pub fn math_view_get_verso_code(v: &MathView) -> LString {
         code_view_get_verso_code(v.code())
     }
     /// `ImageView.getAlt`.
+    #[lean_obj::lean_export("Lean.Doc.ImageView.getAlt", boxed)]
     pub fn image_view_get_alt(v: &ImageView) -> LString {
         syn::get_verso_image_alt(v.alt())
     }
     /// `FootnoteView.getName`.
+    #[lean_obj::lean_export("Lean.Doc.FootnoteView.getName", boxed)]
     pub fn footnote_view_get_name(v: &FootnoteView) -> LString {
         syn::get_verso_ref_name(v.name())
     }
     /// `CodeBlockView.getVersoCodeBlock`.
+    #[lean_obj::lean_export("Lean.Doc.CodeBlockView.getVersoCodeBlock", boxed)]
     pub fn code_block_view_get_verso_code_block(v: &CodeBlockView) -> LString {
         syn::get_verso_code_block(v.content())
     }
     /// `LinkRefView.getName`.
+    #[lean_obj::lean_export("Lean.Doc.LinkRefView.getName", boxed)]
     pub fn link_ref_view_get_name(v: &LinkRefView) -> LString {
         syn::get_verso_ref_name(v.name())
     }
     /// `LinkRefView.getUrl`.
+    #[lean_obj::lean_export("Lean.Doc.LinkRefView.getUrl", boxed)]
     pub fn link_ref_view_get_url(v: &LinkRefView) -> LString {
         syn::get_verso_link_ref_url(v.url())
     }
     /// `FootnoteRefView.getName`.
+    #[lean_obj::lean_export("Lean.Doc.FootnoteRefView.getName", boxed)]
     pub fn footnote_ref_view_get_name(v: &FootnoteRefView) -> LString {
         syn::get_verso_ref_name(v.name())
     }
 
     /// `MetadataView.fields`: the contents' separated arguments.
+    #[lean_obj::lean_export("Lean.Doc.MetadataView.fields", boxed)]
     pub fn metadata_view_fields(v: &MetadataView) -> LArray<TSyntax> {
         let first = slean_init::core_data::init::prelude::syntax_get_arg(
             v.contents().raw(),
@@ -1243,6 +1313,7 @@ pub mod getters {
     }
 
     /// `VersoInline.view stx`: its view, `default` when it is malformed.
+    #[lean_obj::lean_export("Lean.Doc.VersoInline.view")]
     pub fn verso_inline_view(stx: TSyntax) -> InlineView {
         super::inline_view_of(stx.raw()).unwrap_or_else(|| {
             crate::lean_globals::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
@@ -1252,6 +1323,7 @@ pub mod getters {
     }
 
     /// `VersoBlock.view stx`: its view, `default` when it is malformed.
+    #[lean_obj::lean_export("Lean.Doc.VersoBlock.view")]
     pub fn verso_block_view(stx: TSyntax) -> BlockView {
         super::block_view_of(stx.raw()).unwrap_or_else(|| {
             crate::lean_globals::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
@@ -1265,7 +1337,7 @@ pub mod getters {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_5_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1" = { let x_1 = 43u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_6_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1" = { let x_1 = 45u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_doc_unorderedlistitemview_of_closed_7_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_5_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_5._boxed_const_1" = { let x_1 = 43u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_6_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_6._boxed_const_1" = { let x_1 = 45u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1")] pub c_l_lean_doc_unorderedlistitemview_of_closed_7_boxed_const_1 "Lean.Doc.UnorderedListItemView.of._closed_7._boxed_const_1" = { let x_1 = 42u32; boxed(x_1 as usize) } }
 }

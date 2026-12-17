@@ -69,6 +69,7 @@ fn unique_ids_check_decl(d: &Decl, s: &mut TreeSet<Nat>) -> bool {
 }
 
 /// `Lean.IR.Decl.uniqueIds`: whether variable, parameter and join point ids are unique.
+#[lean_obj::lean_export("Lean.IR.Decl.uniqueIds", boxed)]
 pub fn decl_unique_ids(d: Decl) -> bool {
     let mut s = TreeSet::<Nat>::empty();
     unique_ids_check_decl(&d, &mut s)
@@ -80,6 +81,7 @@ pub fn decl_unique_ids(d: Decl) -> bool {
 type Renaming = TreeMap<Nat, Nat>;
 
 /// `Lean.IR.NormalizeIds.normIndex`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normIndex", boxed)]
 pub fn normalize_ids_norm_index(x: &Nat, m: &Renaming) -> Nat {
     match m.get(index_cmp, x) {
         Some(y) => y.clone(),
@@ -88,11 +90,13 @@ pub fn normalize_ids_norm_index(x: &Nat, m: &Renaming) -> Nat {
 }
 
 /// `Lean.IR.NormalizeIds.normVar`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normVar", boxed)]
 pub fn normalize_ids_norm_var(x: &VarId, m: &Renaming) -> VarId {
     VarId::mk(normalize_ids_norm_index(var_idx(x), m))
 }
 
 /// `Lean.IR.NormalizeIds.normJP`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normJP", boxed)]
 pub fn normalize_ids_norm_jp(x: &JoinPointId, m: &Renaming) -> JoinPointId {
     JoinPointId::mk(normalize_ids_norm_index(jp_idx(x), m))
 }
@@ -111,16 +115,19 @@ pub fn normalize_ids_norm_args(as_: &LArray<Arg>, m: &Renaming) -> LArray<Arg> {
 }
 
 /// `Lean.IR.NormalizeIds.normArg` (owned argument).
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArg", boxed)]
 pub fn normalize_ids_norm_arg_entry(a: Arg, m: &Renaming) -> Arg {
     normalize_ids_norm_arg(&a, m)
 }
 
 /// `Lean.IR.NormalizeIds.normArgs` (owned arguments).
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArgs", boxed)]
 pub fn normalize_ids_norm_args_entry(as_: LArray<Arg>, m: &Renaming) -> LArray<Arg> {
     normalize_ids_norm_args(&as_, m)
 }
 
 /// `Lean.IR.NormalizeIds.normExpr`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normExpr", boxed)]
 pub fn normalize_ids_norm_expr(e: Expr, m: &Renaming) -> Expr {
     let v = |x: &VarId| normalize_ids_norm_var(x, m);
     let a = |ys: &LArray<Arg>| normalize_ids_norm_args(ys, m);
@@ -292,6 +299,7 @@ fn normalize_ids_norm_decl(d: Decl, m: &Renaming, n: &mut Nat) -> Decl {
 }
 
 /// `Lean.IR.Decl.normalizeIds`: an equivalent declaration whose indices are unique (from 1).
+#[lean_obj::lean_export("Lean.IR.Decl.normalizeIds")]
 pub fn decl_normalize_ids(d: Decl) -> Decl {
     let mut n = Nat::small(1);
     normalize_ids_norm_decl(d, &Renaming::empty(), &mut n)
@@ -396,31 +404,37 @@ fn lean_var_fn(f: &Obj) -> impl Fn(&VarId) -> VarId + '_ {
 }
 
 /// `Lean.IR.MapVars.mapArg`.
+#[lean_obj::lean_export("Lean.IR.MapVars.mapArg")]
 pub fn map_vars_map_arg(f: Obj, a: Arg) -> Arg {
     map_vars_map_arg_with(&lean_var_fn(&f), &a)
 }
 
 /// `Lean.IR.MapVars.mapArgs`.
+#[lean_obj::lean_export("Lean.IR.MapVars.mapArgs")]
 pub fn map_vars_map_args(f: Obj, as_: LArray<Arg>) -> LArray<Arg> {
     map_vars_map_args_with(&lean_var_fn(&f), &as_)
 }
 
 /// `Lean.IR.MapVars.mapExpr`.
+#[lean_obj::lean_export("Lean.IR.MapVars.mapExpr")]
 pub fn map_vars_map_expr(f: Obj, e: Expr) -> Expr {
     map_vars_map_expr_with(&lean_var_fn(&f), e)
 }
 
 /// `Lean.IR.MapVars.mapFnBody`.
+#[lean_obj::lean_export("Lean.IR.MapVars.mapFnBody")]
 pub fn map_vars_map_fn_body(f: Obj, b: FnBody) -> FnBody {
     map_vars_map_fn_body_with(&lean_var_fn(&f), &b)
 }
 
 /// `Lean.IR.FnBody.mapVars`.
+#[lean_obj::lean_export("Lean.IR.FnBody.mapVars")]
 pub fn fn_body_map_vars(f: Obj, b: FnBody) -> FnBody {
     map_vars_map_fn_body(f, b)
 }
 
 /// `Lean.IR.FnBody.replaceVar`: `y` for `x` in `b` (no shadowing of `x` in `b`).
+#[lean_obj::lean_export("Lean.IR.FnBody.replaceVar")]
 pub fn fn_body_replace_var(x: VarId, y: VarId, b: FnBody) -> FnBody {
     map_vars_map_fn_body_with(
         &|z: &VarId| {
@@ -436,6 +450,7 @@ pub fn fn_body_replace_var(x: VarId, y: VarId, b: FnBody) -> FnBody {
 
 /// `instance : MonadLift M N := ⟨fun x m => return x m⟩`: its function (`N`'s state passed
 /// through).
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.instMonadLiftMN._lam_0", erased = [0])]
 pub fn inst_monad_lift_mn_lam_0(
     x: lean_obj::Obj,
     m: lean_obj::Obj,
@@ -447,6 +462,7 @@ pub fn inst_monad_lift_mn_lam_0(
 }
 
 /// `instMonadLiftMN` (own constant, spec 002 FR16).
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.instMonadLiftMN")]
 pub fn inst_monad_lift_mn() -> lean_obj::Obj {
     static I: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_monad_lift_mn_pap()));

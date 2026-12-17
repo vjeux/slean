@@ -114,6 +114,7 @@ lean_obj::global! {
 /// Parser.Tactic.ImpossibleConfig`): the shared configuration elaborator over lean-types'
 /// `ImpossibleConfigCfg` descriptor. The configuration is a one-`Bool` structure, so its object is
 /// the boxed `levels`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.elabImpossibleConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_impossible_config(
     t: &mut lean_types::monad::TacticM<'_>,
     cfg: lean_types::init::prelude::Syntax,
@@ -225,6 +226,10 @@ pub mod exports {
     pub use super::elab_impossible_config;
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType",
+        boxed
+    )]
     pub fn mk_impossible_neg_type(
         m: &mut MetaM<'_>,
         main_goal: MVarId,
@@ -239,6 +244,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalImpossible",
         lean_src = "Lean/Elab/Tactic/Impossible.lean:58"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalImpossible", boxed)]
     pub fn eval_impossible(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -280,7 +286,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         pap fn p_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig")] pub c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig" = {
         let v2020_x_1 = boxed(0);
         let v2027_x_1 = s("ImpossibleConfig");
         let v2027_x_2 = s("Tactic");

@@ -23,6 +23,7 @@ fn default_async_mode<T: Value>(ext: &MapDeclarationExtension<T>) -> &AsyncMode 
 }
 
 /// `addProjectionFnInfo env projName ctorName numParams i fromClass`
+#[lean_obj::lean_export("Lean.addProjectionFnInfo", boxed)]
 pub fn add_projection_fn_info(
     env: LeanEnvironment,
     proj_name: Name,
@@ -44,6 +45,7 @@ pub fn add_projection_fn_info(
 }
 
 /// `Environment.getProjectionFnInfo? env projName := projectionFnInfoExt.find? env projName`
+#[lean_obj::lean_export("Lean.Environment.getProjectionFnInfo?")]
 pub fn get_projection_fn_info_q(
     env: LeanEnvironment,
     proj_name: Name,
@@ -64,6 +66,7 @@ pub fn get_projection_fn_info_q(
 }
 
 /// `Environment.isProjectionFn env declName := projectionFnInfoExt.contains env declName`
+#[lean_obj::lean_export("Lean.Environment.isProjectionFn", boxed)]
 pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();
     let default =
@@ -81,6 +84,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
 
 /// `Environment.getProjectionStructureName? env projName`: the structure of a projection
 /// function, through its constructor's `induct`.
+#[lean_obj::lean_export("Lean.Environment.getProjectionStructureName?")]
 pub fn get_projection_structure_name_q(env: LeanEnvironment, proj_name: Name) -> LOption<Name> {
     let info = get_projection_fn_info_q(env.clone(), proj_name);
     let Some(info) = info.get() else {
@@ -94,6 +98,7 @@ pub fn get_projection_structure_name_q(env: LeanEnvironment, proj_name: Name) ->
 }
 
 /// `addAuxParentProjectionInfo env projName numParams fromClass`
+#[lean_obj::lean_export("Lean.addAuxParentProjectionInfo", boxed)]
 pub fn add_aux_parent_projection_info(
     env: LeanEnvironment,
     proj_name: Name,
@@ -114,6 +119,7 @@ pub fn add_aux_parent_projection_info(
 
 /// `Environment.getAuxParentProjectionInfo? env projName := auxParentProjInfoExt.find? env
 /// projName`
+#[lean_obj::lean_export("Lean.Environment.getAuxParentProjectionInfo?")]
 pub fn get_aux_parent_projection_info_q(
     env: LeanEnvironment,
     proj_name: Name,

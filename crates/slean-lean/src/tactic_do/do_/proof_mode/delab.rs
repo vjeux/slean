@@ -195,6 +195,10 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Delab.lean:19"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal",
+        boxed
+    )]
     pub fn delab_mgoal(m: &mut DelabM<'_>) -> R<TSyntax> {
         crate::tactic_do::util::init();
         super::delab_mgoal(m)
@@ -205,11 +209,19 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabHypMarker",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Delab.lean:71"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabHypMarker",
+        boxed
+    )]
     pub fn delab_hyp_marker(m: &mut DelabM<'_>) -> R<TSyntax> {
         crate::tactic_do::util::init();
         super::delab_hyp_marker(m)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ProofMode.Delab.0.Lean.Elab.Tactic.Do.ProofMode.delabMGoal.delabHypotheses",
+        boxed
+    )]
     pub fn delab_hypotheses(
         m: &mut DelabM<'_>,
         acc: lean_types::Prod<lean_obj::Obj, lean_types::Prod<lean_obj::Obj, LArray<TSyntax>>>,

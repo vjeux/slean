@@ -38,6 +38,7 @@ fn nat(n: u64) -> Nat {
 
 /// `Lake.Date.maxDay` on numbers of any size: the leap-year test on the year's residues, the
 /// month's parity.
+#[lean_obj::lean_export("Lake.Date.maxDay", boxed)]
 pub fn max_day_port(y: &Nat, m: &Nat) -> Nat {
     if let (Some(y), Some(m)) = (y.to_u64(), m.to_u64()) {
         return nat(max_day(y, m));
@@ -63,6 +64,7 @@ fn date(y: Nat, m: Nat, d: Nat) -> Obj {
 
 /// `Lake.Date.ofValid?`: `1 ≤ month ≤ 12` and `1 ≤ day ≤ maxDay year month`, on numbers of any
 /// size.
+#[lean_obj::lean_export("Lake.Date.ofValid?")]
 pub fn of_valid_q(y: Nat, m: Nat, d: Nat) -> Option<Obj> {
     let ok = nat(1) <= m && m <= nat(12) && nat(1) <= d && d <= max_day_port(&y, &m);
     Option::from_option(ok.then(|| date(y, m, d)))
@@ -109,6 +111,7 @@ fn to_nat(s: &[u8]) -> std::option::Option<Nat> {
 }
 
 /// `Lake.Date.ofString?`: three `-`-separated decimal numbers forming a valid date.
+#[lean_obj::lean_export("Lake.Date.ofString?")]
 pub fn of_string_q(t: LString) -> Option<Obj> {
     let parts: Vec<&[u8]> = t.as_bytes().split(|&c| c == b'-').collect();
     let [y, m, d] = parts.as_slice() else {
@@ -135,16 +138,19 @@ fn date_string(d: &Obj) -> String {
 }
 
 /// `Lake.Date.toString`.
+#[lean_obj::lean_export("Lake.Date.toString")]
 pub fn to_string_port(d: Obj) -> LString {
     LString::new(&date_string(&d))
 }
 
 /// `Lake.Date.toJson`: the date's string.
+#[lean_obj::lean_export("Lake.Date.toJson")]
 pub fn to_json(d: Obj) -> Json {
     Json::str(LString::new(&date_string(&d)))
 }
 
 /// `Lake.Date.fromJson?`: a JSON string holding a valid date, else `expected date`.
+#[lean_obj::lean_export("Lake.Date.fromJson?")]
 pub fn from_json_q(j: Json) -> Except<LString, Obj> {
     let s = match j.view() {
         JsonView::Str { s } => Some(s.clone()),
@@ -217,26 +223,31 @@ lean_obj::import! {
 }
 
 /// `Lake.Date.instFromJson`: `⟨Date.fromJson?⟩`.
+#[lean_obj::lean_export("Lake.Date.instFromJson")]
 pub fn inst_from_json() -> Obj {
     from_json_pap().into_obj()
 }
 
 /// `Lake.Date.instToJson`: `⟨Date.toJson⟩`.
+#[lean_obj::lean_export("Lake.Date.instToJson")]
 pub fn inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
 
 /// `Lake.Date.instToString`: `⟨Date.toString⟩`.
+#[lean_obj::lean_export("Lake.Date.instToString")]
 pub fn inst_to_string() -> Obj {
     to_string_pap().into_obj()
 }
 
 /// `Lake.Date.instMax`: `maxOfLe` over `leOfOrd`.
+#[lean_obj::lean_export("Lake.Date.instMax")]
 pub fn inst_max() -> Obj {
     max_pap().into_obj()
 }
 
 /// `Lake.Date.instMin`: `minOfLe` over `leOfOrd`.
+#[lean_obj::lean_export("Lake.Date.instMin")]
 pub fn inst_min() -> Obj {
     min_pap().into_obj()
 }
@@ -259,6 +270,8 @@ pub fn inst_inhabited_default() -> Obj {
 
 /// `Lake.Date.instLE` and `Lake.Date.instLT`: `leOfOrd`/`ltOfOrd`, a structure of a proof
 /// (nothing at run time).
+#[lean_obj::lean_export("Lake.Date.instLT")]
+#[lean_obj::lean_export("Lake.Date.instLE")]
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
@@ -266,6 +279,7 @@ pub fn inst_le() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.Date.instMax._lam_0`: `maxOfLe` over `leOfOrd` (`a` if `a > b`, else `b`).
+#[lean_obj::lean_export("Lake.Date.instMax._lam_0", boxed)]
 pub fn inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
     if matches!(ord(a, b), Ordering::Gt) {
         a.clone()
@@ -275,6 +289,7 @@ pub fn inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
 }
 
 /// `Lake.Date.instMin._lam_0`: `minOfLe` over `leOfOrd` (`b` if `a > b`, else `a`).
+#[lean_obj::lean_export("Lake.Date.instMin._lam_0", boxed)]
 pub fn inst_min_lam_0(a: &Obj, b: &Obj) -> Obj {
     if matches!(ord(a, b), Ordering::Gt) {
         b.clone()

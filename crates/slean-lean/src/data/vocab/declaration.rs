@@ -19,6 +19,11 @@ use lean_types::prelude::*;
 type LOption<T> = lean_types::Option<T>;
 
 /// `ReducibilityHints.getHeightEx h` (`lean_reducibility_hints_get_height`).
+#[lean_obj::lean_export(
+    "Lean.ReducibilityHints.getHeightEx",
+    symbol = "lean_reducibility_hints_get_height",
+    boxed
+)]
 pub fn get_height_ex(h: ReducibilityHints) -> u32 {
     match h.view() {
         ReducibilityHintsView::Regular { a0 } => a0,
@@ -26,6 +31,7 @@ pub fn get_height_ex(h: ReducibilityHints) -> u32 {
     }
 }
 /// `ReducibilityHints.lt a b`: `abbrev` first, then higher definitions first, `opaque` last.
+#[lean_obj::lean_export("Lean.ReducibilityHints.lt", boxed)]
 pub fn hints_lt(a: &ReducibilityHints, b: &ReducibilityHints) -> bool {
     use ReducibilityHintsView::*;
     match (a.view(), b.view()) {
@@ -37,6 +43,7 @@ pub fn hints_lt(a: &ReducibilityHints, b: &ReducibilityHints) -> bool {
     }
 }
 /// `ReducibilityHints.compare a b`.
+#[lean_obj::lean_export("Lean.ReducibilityHints.compare", boxed, ret_repr = u8)]
 pub fn hints_compare(a: &ReducibilityHints, b: &ReducibilityHints) -> LOrdering {
     use ReducibilityHintsView::*;
     match (a.view(), b.view()) {
@@ -55,28 +62,38 @@ pub fn hints_compare(a: &ReducibilityHints, b: &ReducibilityHints) -> LOrdering 
     }
 }
 /// `ReducibilityHints.isAbbrev`.
+#[lean_obj::lean_export("Lean.ReducibilityHints.isAbbrev", boxed)]
 pub fn is_abbrev(h: &ReducibilityHints) -> bool {
     matches!(h.view(), ReducibilityHintsView::Abbrev)
 }
 /// `ReducibilityHints.isRegular`.
+#[lean_obj::lean_export("Lean.ReducibilityHints.isRegular", boxed)]
 pub fn is_regular(h: &ReducibilityHints) -> bool {
     matches!(h.view(), ReducibilityHintsView::Regular { .. })
 }
 
 /// `AxiomVal.isUnsafeEx v` (`lean_axiom_val_is_unsafe`).
+#[lean_obj::lean_export("Lean.AxiomVal.isUnsafeEx", symbol = "lean_axiom_val_is_unsafe", boxed)]
 pub fn axiom_is_unsafe_ex(v: AxiomVal) -> bool {
     v.is_unsafe()
 }
 /// `DefinitionVal.getSafetyEx v` (`lean_definition_val_get_safety`).
+#[lean_obj::lean_export("Lean.DefinitionVal.getSafetyEx", symbol = "lean_definition_val_get_safety", boxed, ret_repr = u8)]
 pub fn definition_get_safety_ex(v: DefinitionVal) -> DefinitionSafety {
     v.safety()
 }
 /// `OpaqueVal.isUnsafeEx v` (`lean_opaque_val_is_unsafe`).
+#[lean_obj::lean_export(
+    "Lean.OpaqueVal.isUnsafeEx",
+    symbol = "lean_opaque_val_is_unsafe",
+    boxed
+)]
 pub fn opaque_is_unsafe_ex(v: OpaqueVal) -> bool {
     v.is_unsafe()
 }
 /// `mkDefinitionValEx` (`lean_mk_definition_val`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.mkDefinitionValEx", symbol = "lean_mk_definition_val", boxed, repr(x5 = u8))]
 pub fn mk_definition_val_ex(
     n: Name,
     level_params: List<Name>,
@@ -95,6 +112,7 @@ pub fn mk_definition_val_ex(
     )
 }
 /// `mkInductiveDeclEs` (`lean_mk_inductive_decl`).
+#[lean_obj::lean_export("Lean.mkInductiveDeclEs", symbol = "lean_mk_inductive_decl", boxed)]
 pub fn mk_inductive_decl_es(
     lparams: List<Name>,
     nparams: Nat,
@@ -104,6 +122,11 @@ pub fn mk_inductive_decl_es(
     Declaration::induct_decl(lparams, nparams, types, is_unsafe)
 }
 /// `Declaration.isUnsafeInductiveDeclEx d` (`lean_is_unsafe_inductive_decl`).
+#[lean_obj::lean_export(
+    "Lean.Declaration.isUnsafeInductiveDeclEx",
+    symbol = "lean_is_unsafe_inductive_decl",
+    boxed
+)]
 pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
     matches!(
         d.view(),
@@ -115,6 +138,7 @@ pub fn is_unsafe_inductive_decl_ex(d: Declaration) -> bool {
 }
 /// `Declaration.definitionVal! d`; not a definition is the source's `panic!`, returning
 /// `default`.
+#[lean_obj::lean_export("Lean.Declaration.definitionVal!", boxed)]
 pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
     match d.view() {
         DeclarationView::DefnDecl { val } => val.clone(),
@@ -142,6 +166,7 @@ static QUOT_NAMES: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
     )
 });
 /// `Declaration.getTopLevelNames d`.
+#[lean_obj::lean_export("Lean.Declaration.getTopLevelNames")]
 pub fn get_top_level_names(d: Declaration) -> List<Name> {
     let one = |c: &ConstantVal| List::from_vec(vec![c.name().clone()]);
     match d.view() {
@@ -164,6 +189,7 @@ pub fn get_top_level_names(d: Declaration) -> List<Name> {
 }
 /// `Declaration.getNames d`: the top-level names, `Quot`'s four, and each inductive type's
 /// recursor and constructors.
+#[lean_obj::lean_export("Lean.Declaration.getNames")]
 pub fn get_names(d: Declaration) -> List<Name> {
     match d.view() {
         DeclarationView::QuotDecl => QUOT_NAMES.get().clone(),
@@ -184,6 +210,7 @@ pub fn get_names(d: Declaration) -> List<Name> {
 }
 /// `mkInductiveValEx` (`lean_mk_inductive_val`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.mkInductiveValEx", symbol = "lean_mk_inductive_val", boxed)]
 pub fn mk_inductive_val_ex(
     n: Name,
     level_params: List<Name>,
@@ -210,31 +237,50 @@ pub fn mk_inductive_val_ex(
     )
 }
 /// `InductiveVal.isRecEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.isRecEx",
+    symbol = "lean_inductive_val_is_rec",
+    boxed
+)]
 pub fn inductive_is_rec_ex(v: InductiveVal) -> bool {
     v.is_rec()
 }
 /// `InductiveVal.isUnsafeEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.isUnsafeEx",
+    symbol = "lean_inductive_val_is_unsafe",
+    boxed
+)]
 pub fn inductive_is_unsafe_ex(v: InductiveVal) -> bool {
     v.is_unsafe()
 }
 /// `InductiveVal.isReflexiveEx v`.
+#[lean_obj::lean_export(
+    "Lean.InductiveVal.isReflexiveEx",
+    symbol = "lean_inductive_val_is_reflexive",
+    boxed
+)]
 pub fn inductive_is_reflexive_ex(v: InductiveVal) -> bool {
     v.is_reflexive()
 }
 /// `InductiveVal.numCtors v`.
+#[lean_obj::lean_export("Lean.InductiveVal.numCtors", boxed)]
 pub fn num_ctors(v: &InductiveVal) -> Nat {
     Nat::from_u64(v.ctors().iter().count() as u64)
 }
 /// `InductiveVal.isNested v`.
+#[lean_obj::lean_export("Lean.InductiveVal.isNested", boxed)]
 pub fn is_nested(v: &InductiveVal) -> bool {
     !v.num_nested().is_zero()
 }
 /// `InductiveVal.numTypeFormers v`.
+#[lean_obj::lean_export("Lean.InductiveVal.numTypeFormers", boxed)]
 pub fn num_type_formers(v: &InductiveVal) -> Nat {
     Nat::from_u64(v.all().iter().count() as u64).add(v.num_nested())
 }
 /// `mkConstructorValEx` (`lean_mk_constructor_val`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.mkConstructorValEx", symbol = "lean_mk_constructor_val", boxed)]
 pub fn mk_constructor_val_ex(
     n: Name,
     level_params: List<Name>,
@@ -255,11 +301,17 @@ pub fn mk_constructor_val_ex(
     )
 }
 /// `ConstructorVal.isUnsafeEx v`.
+#[lean_obj::lean_export(
+    "Lean.ConstructorVal.isUnsafeEx",
+    symbol = "lean_constructor_val_is_unsafe",
+    boxed
+)]
 pub fn constructor_is_unsafe_ex(v: ConstructorVal) -> bool {
     v.is_unsafe()
 }
 /// `mkRecursorValEx` (`lean_mk_recursor_val`).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.mkRecursorValEx", symbol = "lean_mk_recursor_val", boxed)]
 pub fn mk_recursor_val_ex(
     n: Name,
     level_params: List<Name>,
@@ -286,26 +338,36 @@ pub fn mk_recursor_val_ex(
     )
 }
 /// `RecursorVal.kEx v`.
+#[lean_obj::lean_export("Lean.RecursorVal.kEx", symbol = "lean_recursor_k", boxed)]
 pub fn recursor_k_ex(v: RecursorVal) -> bool {
     v.k()
 }
 /// `RecursorVal.isUnsafeEx v`.
+#[lean_obj::lean_export(
+    "Lean.RecursorVal.isUnsafeEx",
+    symbol = "lean_recursor_is_unsafe",
+    boxed
+)]
 pub fn recursor_is_unsafe_ex(v: RecursorVal) -> bool {
     v.is_unsafe()
 }
 /// `RecursorVal.getMajorIdx v`.
+#[lean_obj::lean_export("Lean.RecursorVal.getMajorIdx", boxed)]
 pub fn get_major_idx(v: &RecursorVal) -> Nat {
     get_first_index_idx(v).add(v.num_indices())
 }
 /// `RecursorVal.getFirstIndexIdx v`.
+#[lean_obj::lean_export("Lean.RecursorVal.getFirstIndexIdx", boxed)]
 pub fn get_first_index_idx(v: &RecursorVal) -> Nat {
     get_first_minor_idx(v).add(v.num_minors())
 }
 /// `RecursorVal.getFirstMinorIdx v`.
+#[lean_obj::lean_export("Lean.RecursorVal.getFirstMinorIdx", boxed)]
 pub fn get_first_minor_idx(v: &RecursorVal) -> Nat {
     v.num_params().add(v.num_motives())
 }
 /// `mkQuotValEx` (`lean_mk_quot_val`).
+#[lean_obj::lean_export("Lean.mkQuotValEx", symbol = "lean_mk_quot_val", boxed, repr(x3 = u8))]
 pub fn mk_quot_val_ex(n: Name, level_params: List<Name>, ty: Expr, kind: QuotKind) -> QuotVal {
     QuotVal::mk(ConstantVal::mk(n, level_params, ty), kind)
 }
@@ -324,10 +386,12 @@ fn constant_val(c: &ConstantInfo) -> &ConstantVal {
     }
 }
 /// `ConstantInfo.toConstantVal c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.toConstantVal", boxed)]
 pub fn to_constant_val(c: &ConstantInfo) -> ConstantVal {
     constant_val(c).clone()
 }
 /// `ConstantInfo.isUnsafe c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isUnsafe", boxed)]
 pub fn is_unsafe(c: &ConstantInfo) -> bool {
     match c.view() {
         ConstantInfoView::DefnInfo { val } => val.safety() == DefinitionSafety::Unsafe,
@@ -340,26 +404,32 @@ pub fn is_unsafe(c: &ConstantInfo) -> bool {
     }
 }
 /// `ConstantInfo.isPartial c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isPartial", boxed)]
 pub fn is_partial(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::DefnInfo { val } if val.safety() == DefinitionSafety::Partial)
 }
 /// `ConstantInfo.name c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.name", boxed)]
 pub fn ci_name(c: &ConstantInfo) -> Name {
     constant_val(c).name().clone()
 }
 /// `ConstantInfo.levelParams c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.levelParams", boxed)]
 pub fn level_params(c: &ConstantInfo) -> List<Name> {
     constant_val(c).level_params().clone()
 }
 /// `ConstantInfo.numLevelParams c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.numLevelParams", boxed)]
 pub fn num_level_params(c: &ConstantInfo) -> Nat {
     Nat::from_u64(constant_val(c).level_params().iter().count() as u64)
 }
 /// `ConstantInfo.type c`.
+#[lean_obj::lean_export("Lean.ConstantInfo.type", boxed)]
 pub fn ci_type(c: &ConstantInfo) -> Expr {
     constant_val(c).r#type().clone()
 }
 /// `ConstantInfo.value? c allowOpaque`.
+#[lean_obj::lean_export("Lean.ConstantInfo.value?", boxed)]
 pub fn value_q(c: ConstantInfo, allow_opaque: bool) -> LOption<Expr> {
     LOption::from_option(match c.view() {
         ConstantInfoView::DefnInfo { val } => Some(val.value().clone()),
@@ -369,6 +439,7 @@ pub fn value_q(c: ConstantInfo, allow_opaque: bool) -> LOption<Expr> {
     })
 }
 /// `ConstantInfo.hasValue c allowOpaque`.
+#[lean_obj::lean_export("Lean.ConstantInfo.hasValue", boxed)]
 pub fn has_value(c: &ConstantInfo, allow_opaque: bool) -> bool {
     match c.view() {
         ConstantInfoView::DefnInfo { .. } => true,
@@ -379,6 +450,7 @@ pub fn has_value(c: &ConstantInfo, allow_opaque: bool) -> bool {
 /// `ConstantInfo.value! c allowOpaque`; no value is one of the source's `panic!`s
 /// (Lean/Declaration.lean:485-487), returning `default`. The entry is held compiled: the fallback
 /// must not call the compiled `value!`, which is this function once held entries are on.
+#[lean_obj::lean_export("Lean.ConstantInfo.value!", boxed)]
 pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
     let no_value = |line: u64, col: u64, msg: &str| {
         crate::data::panic::panic_with_pos(
@@ -407,6 +479,7 @@ pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
     }
 }
 /// `ConstantInfo.hints c`: a definition's, else `opaque`.
+#[lean_obj::lean_export("Lean.ConstantInfo.hints", boxed)]
 pub fn hints(c: &ConstantInfo) -> ReducibilityHints {
     match c.view() {
         ConstantInfoView::DefnInfo { val } => val.hints().clone(),
@@ -414,27 +487,33 @@ pub fn hints(c: &ConstantInfo) -> ReducibilityHints {
     }
 }
 /// `ConstantInfo.isCtor`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isCtor", boxed)]
 pub fn is_ctor(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::CtorInfo { .. })
 }
 /// `ConstantInfo.isAxiom`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isAxiom", boxed)]
 pub fn is_axiom(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::AxiomInfo { .. })
 }
 /// `ConstantInfo.isInductive`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isInductive", boxed)]
 pub fn is_inductive(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::InductInfo { .. })
 }
 /// `ConstantInfo.isDefinition`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isDefinition", boxed)]
 pub fn is_definition(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::DefnInfo { .. })
 }
 /// `ConstantInfo.isTheorem`.
+#[lean_obj::lean_export("Lean.ConstantInfo.isTheorem", boxed)]
 pub fn is_theorem(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::ThmInfo { .. })
 }
 /// `ConstantInfo.inductiveVal! c`; not an inductive is the source's `panic!`
 /// (Lean/Declaration.lean:515), returning `default` (held compiled: see `value_bang`).
+#[lean_obj::lean_export("Lean.ConstantInfo.inductiveVal!", boxed)]
 pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
     match c.view() {
         ConstantInfoView::InductInfo { val } => val.clone(),
@@ -451,6 +530,7 @@ pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
     }
 }
 /// `ConstantInfo.all c`: the declarations of its mutual block.
+#[lean_obj::lean_export("Lean.ConstantInfo.all", boxed)]
 pub fn all(c: &ConstantInfo) -> List<Name> {
     match c.view() {
         ConstantInfoView::InductInfo { val } => val.all().clone(),
@@ -461,12 +541,14 @@ pub fn all(c: &ConstantInfo) -> List<Name> {
     }
 }
 /// `mkRecName declName`.
+#[lean_obj::lean_export("Lean.mkRecName")]
 pub fn mk_rec_name(n: Name) -> Name {
     Name::str(n, super::closed::REC.get().clone())
 }
 
 /// `RecursorVal.getMajorInduct v`: the head constant of the major premise's type (the binder at
 /// `getMajorIdx`); an unexpected type shape panics as the original does.
+#[lean_obj::lean_export("Lean.RecursorVal.getMajorInduct")]
 pub fn recursor_get_major_induct(v: lean_types::lean::declaration::RecursorVal) -> Name {
     use lean_types::lean::declaration::RecursorValApi;
     use lean_types::lean::expr::ExprView;
@@ -508,6 +590,7 @@ pub fn recursor_get_major_induct(v: lean_types::lean::declaration::RecursorVal) 
 
 /// `RecursorVal.getMajorInduct.go n e` (Declaration.lean:385): under `n` binders,
 /// `e.bindingDomain!.getAppFn.constName!` (each `!` panicking as Lean's does).
+#[lean_obj::lean_export("_private.Lean.Declaration.0.Lean.RecursorVal.getMajorInduct.go")]
 pub fn recursor_get_major_induct_go(n: lean_obj::Nat, e: lean_types::lean::expr::Expr) -> Name {
     use crate::data::vocab::expr::{
         binding_body_bang, binding_domain_bang, const_name_bang, get_app_fn,
@@ -529,5 +612,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_reducibilityhints_instord "Lean.ReducibilityHints.instOrd" = { obj(p_l_lean_reducibilityhints_compare_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.ReducibilityHints.instOrd")] pub c_l_lean_reducibilityhints_instord "Lean.ReducibilityHints.instOrd" = { obj(p_l_lean_reducibilityhints_compare_boxed_0()) } }
 }

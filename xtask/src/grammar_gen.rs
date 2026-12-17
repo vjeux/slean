@@ -326,6 +326,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (text, ports_lines, left_out) =
             crate::grammar_gen_init::emit_init_module(&lib, m, &krate)?;
         let out = out.ok_or("--emit-init needs --out <file.rs>")?;
+        // spec 016 FR67: the attributed crate's #[lean_export]s on these functions stay.
+        let text = match std::fs::read_to_string(&out) {
+            Ok(old) => crate::lean_export::carry_attributes(&old, &text),
+            Err(_) => text,
+        };
         std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
         let status = std::process::Command::new("rustfmt")
             .args(["--edition", "2024"])
@@ -355,6 +360,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             emit_module(&lib, m, &out_crate(out.as_deref()))?
         };
         let out = out.ok_or("--emit needs --out <file.rs>")?;
+        // spec 016 FR67: the attributed crate's #[lean_export]s on these functions stay.
+        let text = match std::fs::read_to_string(&out) {
+            Ok(old) => crate::lean_export::carry_attributes(&old, &text),
+            Err(_) => text,
+        };
         std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
         let status = std::process::Command::new("rustfmt")
             .args(["--edition", "2024"])

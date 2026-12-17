@@ -51,6 +51,7 @@ fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> MResult<T> {
 /// `Lean.Server.GoToKind.determineTargetExprs kind ti`: for `.type`, the constants and free
 /// variables of the term's type (each structurally distinct one once, in `forEach` order); else
 /// the term.
+#[lean_obj::lean_export("Lean.Server.GoToKind.determineTargetExprs", boxed, repr(x0 = u8))]
 pub fn go_to_kind_determine_target_exprs(
     m: &mut MetaM<'_>,
     kind: GoToKind,
@@ -129,6 +130,7 @@ fn for_each_visit(
 
 /// `Lean.Server.getInstanceProjectionArg? e`: the instance argument of the projection `e`
 /// reduces to (reducible transparency).
+#[lean_obj::lean_export("Lean.Server.getInstanceProjectionArg?", boxed)]
 pub fn get_instance_projection_arg_q(m: &mut MetaM<'_>, e: Expr) -> MResult<LOption<Expr>> {
     let r = m.with_reducible(|m| get_instance_projection_arg_reduce_to_projection_q(m, e))?;
     let Some(pr) = r.get() else {
@@ -145,6 +147,10 @@ pub fn get_instance_projection_arg_q(m: &mut MetaM<'_>, e: Expr) -> MResult<LOpt
 
 /// `Lean.Server.getInstanceProjectionArg?.reduceToProjection? e`: `e` unfolded until its head is
 /// a projection function.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.GoTo.0.Lean.Server.getInstanceProjectionArg?.reduceToProjection?",
+    boxed
+)]
 pub fn get_instance_projection_arg_reduce_to_projection_q(
     m: &mut MetaM<'_>,
     e: Expr,
@@ -164,12 +170,14 @@ pub fn get_instance_projection_arg_reduce_to_projection_q(
 }
 
 /// `Lean.Server.isInstanceProjection e`.
+#[lean_obj::lean_export("Lean.Server.isInstanceProjection", boxed)]
 pub fn is_instance_projection(m: &mut MetaM<'_>, e: Expr) -> MResult<bool> {
     Ok(get_instance_projection_arg_q(m, e)?.get().is_some())
 }
 
 /// `Lean.Server.isInstanceProjectionInfoFor kind ti1 ti2`: whether `ti1` is an instance
 /// projection info that subsumes `ti2`.
+#[lean_obj::lean_export("Lean.Server.isInstanceProjectionInfoFor", boxed, repr(x0 = u8))]
 pub fn is_instance_projection_info_for(
     m: &mut MetaM<'_>,
     kind: GoToKind,
@@ -208,6 +216,7 @@ pub fn is_instance_projection_info_for(
 }
 
 /// `Lean.Server.GoToM.run ctx ci lctx act` (IO): `act` in `ci`'s context with `lctx`.
+#[lean_obj::lean_export("Lean.Server.GoToM.run", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn go_to_m_run(
     ctx: GoToContext,
     ci: ContextInfo,
@@ -293,6 +302,7 @@ fn link(
 }
 
 /// `Lean.Server.locationLinksFromDecl declName`: the declaration's location.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromDecl", boxed)]
 pub fn location_links_from_decl(m: &mut GoToM<'_>, decl_name: Name) -> MResult<Links> {
     let env = m.inner().env();
     if !crate::env::environment::contains(env, decl_name.clone(), true) {
@@ -325,6 +335,10 @@ pub fn location_links_from_decl(m: &mut GoToM<'_>, decl_name: Name) -> MResult<L
 
 /// `Lean.Server.locationLinksFromDecl.declMod?`: the declaration's module and its URI (the
 /// current document for a declaration of this file).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromDecl.declMod?",
+    boxed
+)]
 pub fn location_links_from_decl_decl_mod_q(
     m: &mut GoToM<'_>,
     decl_name: Name,
@@ -349,6 +363,7 @@ pub fn location_links_from_decl_decl_mod_q(
 }
 
 /// `Lean.Server.locationLinksFromBinder id`: the binder of the free variable.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromBinder", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn location_links_from_binder(m: &mut GoToM<'_>, id: FVarId) -> MResult<Links> {
     let ctx = m.ctx();
     let doc = ctx.doc();
@@ -377,6 +392,7 @@ pub fn location_links_from_binder(m: &mut GoToM<'_>, id: FVarId) -> MResult<Link
 }
 
 /// `Lean.Server.locationLinksFromBinder.binderInfo?`: the binder's term info in the info tree.
+#[lean_obj::lean_export("_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromBinder.binderInfo?", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn location_links_from_binder_binder_info_q(
     m: &mut GoToM<'_>,
     id: FVarId,
@@ -404,6 +420,7 @@ pub fn location_links_from_binder_binder_info_q(
 
 /// `Lean.Server.locationLinksDefault`: the elaborator of the origin info (and its syntax kind's
 /// declaration, for go-to-declaration), as default links.
+#[lean_obj::lean_export("Lean.Server.locationLinksDefault", boxed)]
 pub fn location_links_default(m: &mut GoToM<'_>) -> MResult<Links> {
     let names = location_links_default_default_decl_names(m)?;
     let mut ll: Vec<LeanLocationLink> = Vec::new();
@@ -416,6 +433,7 @@ pub fn location_links_default(m: &mut GoToM<'_>) -> MResult<Links> {
 }
 
 /// `Lean.Server.locationLinksDefault.defaultDeclNames`.
+#[lean_obj::lean_export("_private.Lean.Server.GoTo.0.Lean.Server.locationLinksDefault.defaultDeclNames", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn location_links_default_default_decl_names(m: &mut GoToM<'_>) -> MResult<LArray<Name>> {
     let ctx = m.ctx();
     let env = m.inner().env();
@@ -451,6 +469,7 @@ pub fn location_links_default_default_decl_names(m: &mut GoToM<'_>) -> MResult<L
 }
 
 /// `Lean.Server.locationLinksFromErrorNameInfo eni`: the error explanation's declaration.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromErrorNameInfo", boxed)]
 pub fn location_links_from_error_name_info(
     m: &mut GoToM<'_>,
     eni: &ErrorNameInfo,
@@ -493,6 +512,7 @@ pub fn location_links_from_error_name_info(
 
 /// `Lean.Server.locationLinksFromInstanceProjection e`: the instances in the projection's
 /// instance argument, then the projection.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromInstanceProjection", boxed)]
 pub fn location_links_from_instance_projection(m: &mut GoToM<'_>, e: Expr) -> MResult<Links> {
     let head = crate::data::vocab::expr::consume_mdata(&crate::data::vocab::expr::get_app_fn(&e));
     let ExprView::Const { decl_name: n, .. } = head.view() else {
@@ -515,6 +535,7 @@ pub fn location_links_from_instance_projection(m: &mut GoToM<'_>, e: Expr) -> MR
 
 /// `Lean.Server.locationLinksFromInstanceProjection.extractInstances e`: the instance constants
 /// of `e`, arguments before functions.
+#[lean_obj::lean_export("_private.Lean.Server.GoTo.0.Lean.Server.locationLinksFromInstanceProjection.extractInstances", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
 pub fn location_links_from_instance_projection_extract_instances(
     m: &mut GoToM<'_>,
     e: Expr,
@@ -542,6 +563,7 @@ pub fn location_links_from_instance_projection_extract_instances(
 }
 
 /// `Lean.Server.locationLinksFromTermInfo ti`.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromTermInfo", boxed)]
 pub fn location_links_from_term_info(m: &mut GoToM<'_>, ti: TermInfo) -> MResult<Links> {
     let kind = m.ctx().kind();
     let mut ll: Vec<LeanLocationLink> = Vec::new();
@@ -559,6 +581,7 @@ pub fn location_links_from_term_info(m: &mut GoToM<'_>, ti: TermInfo) -> MResult
 
 /// `Lean.Server.locationLinksFromDelabTermInfo dti`: the delaborated term's recorded location,
 /// else its term's links.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromDelabTermInfo", boxed)]
 pub fn location_links_from_delab_term_info(
     m: &mut GoToM<'_>,
     dti: DelabTermInfo,
@@ -598,6 +621,7 @@ pub fn location_links_from_delab_term_info(
 
 /// `Lean.Server.locationLinksFromFieldInfo fi`: the projection, or for go-to-type the head of
 /// the field value's type.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromFieldInfo", boxed)]
 pub fn location_links_from_field_info(m: &mut GoToM<'_>, fi: FieldInfo) -> MResult<Links> {
     if m.ctx().kind() != GoToKind::Type {
         return location_links_from_decl(m, fi.proj_name().clone());
@@ -615,11 +639,13 @@ pub fn location_links_from_field_info(m: &mut GoToM<'_>, fi: FieldInfo) -> MResu
 }
 
 /// `Lean.Server.locationLinksFromOptionInfo i`.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromOptionInfo", boxed)]
 pub fn location_links_from_option_info(m: &mut GoToM<'_>, i: OptionInfo) -> MResult<Links> {
     location_links_from_decl(m, i.decl_name().clone())
 }
 
 /// `Lean.Server.locationLinksFromCommandInfo i`: an `import`'s module.
+#[lean_obj::lean_export("Lean.Server.locationLinksFromCommandInfo", boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn location_links_from_command_info(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<Links> {
     let is_import = *i.to_elab_info().elaborator() == support::name(&["import"]);
     if !is_import || m.ctx().kind() == GoToKind::Type {
@@ -643,6 +669,7 @@ fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, i: usize, k: &Name)
 
 /// `Lean.Server.locationLinksFromImport i`: the imported module (the pattern
 /// `(Parser.Module.import| $[public]? $[meta]? import $[all]? $mod)` matched on `i.stx`).
+#[lean_obj::lean_export("Lean.Server.locationLinksFromImport", boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn location_links_from_import(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<Links> {
     let stx = i.to_elab_info().stx().clone();
     let k = |s: &str| support::name(&["Lean", "Parser", "Module", s]);
@@ -690,6 +717,7 @@ pub fn location_links_from_import(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<
 
 /// `Lean.Server.locationLinksOfInfo doc kind ictx infoTree?` (IO): the links of the info node,
 /// with the default ones for go-to-declaration or when there are none.
+#[lean_obj::lean_export("Lean.Server.locationLinksOfInfo", io, boxed, repr(x1 = u8))]
 pub fn location_links_of_info(
     doc: DocumentMeta,
     kind: GoToKind,

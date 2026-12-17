@@ -146,12 +146,17 @@ fn run<R>(
 }
 
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
+#[lean_obj::lean_export("_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect", boxed)]
 pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
 }
 /// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards is the source's
 /// `panic!` (Lean/Util/CollectAxioms.lean:81), whose `default` at `M (Array Name)` is `pure #[]`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet",
+    boxed
+)]
 pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     let (axs, s) = run(ext_find, env, s, |m| {
         m.collect(&c);
@@ -176,6 +181,10 @@ pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) 
     }
 }
 /// `ExportedAxiomsState.find? s env c`: a binary search in the module's sorted entries.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find?",
+    boxed
+)]
 pub fn exported_find_q(
     s: &ExportedAxiomsState,
     env: &LeanEnvironment,
@@ -208,6 +217,7 @@ pub fn exported_find_q(
 }
 
 /// `runM env x` (private): `x` run with the environment and an empty state, its value.
+#[lean_obj::lean_export("_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.runM", erased = [0], red_arg(x1, x2))]
 pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
     use lean_types::lean::util::collect_axioms::{State as CState, StateApi as CStateApi};
     use lean_types::{Prod, ProdApi};
@@ -240,6 +250,7 @@ pub mod generic {
     }
 
     /// `collectAxioms constName`.
+    #[lean_obj::lean_export("Lean.collectAxioms", erased = [0], red_arg(x1, x2, x3))]
     pub fn collect_axioms(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, c: Name) -> Obj {
         let pure = inst_monad.to_applicative().to_pure().pure().clone();
         let k = collect_lam_0_pap(INST_INHABITED_STATE.get().clone(), c.into_obj(), pure);
@@ -252,6 +263,7 @@ pub mod generic {
     }
 
     /// `collectAxioms`' continuation over the environment.
+    #[lean_obj::lean_export("Lean.collectAxioms._redArg._lam_0")]
     pub fn collect_lam_0(inh: Obj, c: Obj, pure: Obj, env: Obj) -> Obj {
         let env = LeanEnvironment::from_obj(env);
         let env2 = crate::env::environment::set_exporting(env.clone(), false);
@@ -274,6 +286,10 @@ pub mod generic {
 }
 
 /// `CollectAxioms.insertArray s axs` (private): the compiled entry.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray",
+    boxed
+)]
 pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
     insert_array(s, axs)
 }
@@ -297,6 +313,11 @@ lean_obj::import! {
 /// addEntryFn := fun s _ => s, exportEntriesFnEx := …, asyncMode := .mainOnly }`: its `initFn`,
 /// the descriptor's defaults spelled out (`name := decl_name%`, `statsFn := fun _ => .nil`, no
 /// `replay?`, `exportEntriesFn := fun _ => #[]`).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_exported_axioms_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<
         Prod<Name, LArray<Name>>,
@@ -349,27 +370,49 @@ pub fn init_fn_exported_axioms_ext() -> Result<
 }
 
 /// `exportEntriesFn`'s default given `exportEntriesFnEx` (`_lam_0`): `fun _ => #[]`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    boxed
+)]
 pub fn eae_export_entries_l(_s: &Obj) -> Obj {
     LArray::<Obj>::new().into_obj()
 }
 
 /// `statsFn`'s default (`_lam_1`): `fun _ => Format.nil`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    boxed
+)]
 pub fn eae_stats_l(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `addEntryFn := fun s _ => s` (`_lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    boxed
+)]
 pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
     s.clone()
 }
 
 /// `addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries }`
 /// (`_lam_3`; a one-field structure is its field).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn eae_add_imported_l(imported: Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(imported))
 }
 
 /// `mkInitial := pure {}` (`_lam_6`, given the default).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn eae_mk_initial_l(default: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(default))
 }
@@ -379,6 +422,9 @@ pub fn eae_mk_initial_l(default: Obj) -> Obj {
 /// axioms it depends on, computed in one shared state over the private view (`CollectAxioms.runM
 /// (env.setExporting false) (allNames.mapM fun name => return (name, ← collectAndGet s.find?
 /// name))`), sorted by `Name.quickLt` and the same at every level (`.uniform`).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2"
+)]
 pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     use lean_containers::PersistentHashMapExt as _;
     use lean_types::lean::data::s_map::SMapApi as _;
@@ -428,7 +474,7 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{nat, obj};
-    lean_obj::lean_const! { pub c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate "_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState")] pub c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate "_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState" = {
         let _x_1 = nat(0);
         obj(lean_obj::LArray::<lean_obj::Obj>::new())
     } }

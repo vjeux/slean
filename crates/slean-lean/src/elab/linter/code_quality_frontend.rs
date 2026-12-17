@@ -176,14 +176,17 @@ pub mod entries {
     use super::*;
 
     /// `getPackageCheck declName`.
+    #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageCheck", boxed)]
     pub fn get_package_check(m: &mut CoreM<'_>, decl: Name) -> R<NamedPackageCheck> {
         super::get_package_check(m, &decl)
     }
     /// `getPackageChecks`.
+    #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageChecks", boxed)]
     pub fn get_package_checks(m: &mut CoreM<'_>) -> R<LArray<NamedPackageCheck>> {
         super::get_package_checks(m).map(LArray::from_vec)
     }
     /// `runPackageChecks checks ctx`.
+    #[lean_obj::lean_export("Lean.Linter.CodeQuality.runPackageChecks", boxed)]
     pub fn run_package_checks(
         m: &mut CoreM<'_>,
         checks: LArray<NamedPackageCheck>,
@@ -196,6 +199,11 @@ pub mod entries {
 /// `builtin_initialize packageCheckExt : SimplePersistentEnvExtension Name (Array Name) ←
 /// registerSimplePersistentEnvExtension { addImportedFn := fun nss => nss.foldl (init := #[])
 /// (· ++ ·), addEntryFn := Array.push }`: its `initFn`, every descriptor function a Rust closure.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_package_check_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::Closure;
@@ -358,6 +366,11 @@ pub mod package_code_quality_check_attr {
     /// The attribute's `add` (`_lam_1`; six hoisted values first: the anonymous name, the
     /// strings `Lean`, `Linter`, `CodeQuality`, 0, an empty `NameMap`).
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn package_code_quality_check_attr_add(
         c: &mut CoreM<'_>,
         _x0: Obj,
@@ -374,6 +387,11 @@ pub mod package_code_quality_check_attr {
     }
 
     /// The attribute's `erase` (`_lam_2`; the attribute's name captured): the default.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn package_code_quality_check_attr_erase(
         c: &mut CoreM<'_>,
         attr: Obj,
@@ -384,6 +402,12 @@ pub mod package_code_quality_check_attr {
 
     /// The attribute's `initFn`: `add`/`erase` are paps of the initFn lambdas' exported entries
     /// with the compiled closed term's values (spec 002 FR26).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2",
+        io,
+        boxed,
+        types(ret = "()")
+    )]
     pub fn init_fn_package_code_quality_check_attr()
     -> Result<Obj, lean_types::init::system::io_error::Error> {
         let attr_name = name(&["package_code_quality_check"]);

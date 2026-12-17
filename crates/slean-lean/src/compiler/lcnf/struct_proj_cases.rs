@@ -304,6 +304,7 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
 
 /// `StructProjCases.visitDecl`, run by the pass (`structProjCases`) from an empty state. The
 /// state is this port's own; Lean's cell in the handle is left as given (spec 019 FR3).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitDecl", boxed)]
 pub fn visit_decl(m: &mut StructProjCasesM<'_>, decl: Decl) -> Res<Decl> {
     visit_decl_from_empty(m.inner_mut(), decl)
 }
@@ -320,6 +321,11 @@ fn visit_decl_from_empty(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `structProjCases`'s per-declaration function, `(StructProjCases.visitDecl · |>.run)`
 /// (`structProjCases._lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.structProjCases._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn struct_proj_cases_lam_0(m: &mut CompilerM<'_>, decl: lean_obj::Obj) -> Res<lean_obj::Obj> {
     Ok(visit_decl_from_empty(m, Decl::from_obj(decl))?.into_obj())
 }
@@ -331,6 +337,7 @@ lean_obj::import! {
 
 /// `structProjCases : Pass := .mkPerDeclaration `structProjCases .mono (StructProjCases.visitDecl
 /// · |>.run)`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.structProjCases")]
 pub fn struct_proj_cases() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     crate::compiler::lcnf::pass_manager::pass_entries::mk_per_declaration(
@@ -383,21 +390,25 @@ pub mod entries {
     }
 
     /// `StructProjCases.remapFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.remapFVar", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn remap_fvar_entry(m: &mut StructProjCasesM<'_>, fvar_id: FVarId) -> Res<FVarId> {
         Ok(remap_fvar(&peek(m), &fvar_id))
     }
 
     /// `StructProjCases.visitArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitArg", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn visit_arg_entry(m: &mut StructProjCasesM<'_>, arg: Arg) -> Res<Arg> {
         Ok(visit_arg(&peek(m), &arg))
     }
 
     /// `StructProjCases.visitLetValue v`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitLetValue", boxed)]
     pub fn visit_let_value_entry(m: &mut StructProjCasesM<'_>, v: LetValue) -> Res<LetValue> {
         Ok(visit_let_value(&peek(m), &v))
     }
 
     /// `StructProjCases.visitAlt alt`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitAlt", boxed)]
     pub fn visit_alt_entry(m: &mut StructProjCasesM<'_>, alt: Alt) -> Res<Alt> {
         let mut st = take(m);
         let r = visit_alt(m.inner_mut(), &mut st, &alt);
@@ -406,6 +417,7 @@ pub mod entries {
     }
 
     /// `StructProjCases.visitDecl decl` from Lean's state is `visit_decl`; `visitCode code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.visitCode", boxed)]
     pub fn visit_code_entry(m: &mut StructProjCasesM<'_>, code: Code) -> Res<Code> {
         let mut st = take(m);
         let r = visit_code(m.inner_mut(), &mut st, &code);
@@ -414,6 +426,7 @@ pub mod entries {
     }
 
     /// `StructProjCases.M.run x`: `x |>.run' {}`, the Lean action from an empty state.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.M.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn m_run(m: &mut CompilerM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
         use lean_obj::Value as _;
         use lean_obj::monad::MonadHandle as _;
@@ -429,6 +442,7 @@ pub mod entries {
 
     /// `StructProjCases.findStructCtorInfo? typeName`: the constructor of an inductive type with
     /// exactly one (`getConstInfo`'s unknown-constant error otherwise).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.findStructCtorInfo?", boxed)]
     pub fn find_struct_ctor_info_q(
         m: &mut CoreM<'_>,
         type_name: Name,
@@ -458,6 +472,7 @@ pub mod entries {
     /// `StructProjCases.mkFieldParamsForCtorType ctorType numParams numFields`: the constructor's
     /// field parameters, from its LCNF type (`Meta.MetaM.run'` from Lean's default context and
     /// state) made mono.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType", boxed)]
     pub fn mk_field_params_for_ctor_type(
         m: &mut CompilerM<'_>,
         ctor_type: Expr,

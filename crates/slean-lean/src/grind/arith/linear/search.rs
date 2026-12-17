@@ -128,6 +128,10 @@ fn trace_assignment(m: &mut LinearM<'_>, x: &Nat, v: &Rat) -> Res<()> {
 }
 
 /// `setAssignment x v` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.setAssignment",
+    boxed
+)]
 pub fn set_assignment(m: &mut LinearM<'_>, x: &Nat, v: Rat) -> Res<()> {
     check_is_next_var(m, x)?;
     trace_assignment(m, x, &v)?;
@@ -153,6 +157,7 @@ fn cnstrs_at<T: Value>(arr: &lean_obj::Obj, x: &Nat) -> Res<Vec<T>> {
 
 /// `getBestLower? x`: the largest lower bound of `x` (strict preferred on ties) and its
 /// constraint.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getBestLower?", boxed)]
 pub fn get_best_lower_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
     let s = get_struct(m)?;
     let mut best: Option<(Rat, IneqCnstr)> = None;
@@ -179,6 +184,7 @@ pub fn get_best_lower_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, I
 }
 
 /// `getBestUpper? x`: the smallest upper bound of `x` (strict preferred on ties).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getBestUpper?", boxed)]
 pub fn get_best_upper_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
     let s = get_struct(m)?;
     let mut best: Option<(Rat, IneqCnstr)> = None;
@@ -205,6 +211,7 @@ pub fn get_best_upper_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, I
 }
 
 /// `getDiseqValues x`: the values of `x` its disequalities exclude.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getDiseqValues", boxed)]
 pub fn get_diseq_values(m: &mut LinearM<'_>, x: &Nat) -> Res<LArray<Prod<Rat, DiseqCnstr>>> {
     let s = get_struct(m)?;
     let mut r = Vec::new();
@@ -222,6 +229,7 @@ pub fn get_diseq_values(m: &mut LinearM<'_>, x: &Nat) -> Res<LArray<Prod<Rat, Di
 }
 
 /// `findDiseq? v dvals`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.findDiseq?", boxed)]
 pub fn find_diseq_q(v: &Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
@@ -232,11 +240,13 @@ pub fn find_diseq_q(v: &Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> LOption<D
 }
 
 /// `inDiseqValues v dvals`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.inDiseqValues", boxed)]
 pub fn in_diseq_values(v: &Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> bool {
     dvals.iter().any(|p| rat_eq(p.fst(), v))
 }
 
 /// `geAvoiding v dvals`: the first of `v, v+1, …` not excluded.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.geAvoiding", boxed)]
 pub fn ge_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
     let mut v = v;
     while in_diseq_values(&v, dvals) {
@@ -246,6 +256,7 @@ pub fn ge_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
 }
 
 /// `leAvoiding v dvals`: the first of `v, v-1, …` not excluded.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.leAvoiding", boxed)]
 pub fn le_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
     let mut v = v;
     while in_diseq_values(&v, dvals) {
@@ -255,6 +266,7 @@ pub fn le_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
 }
 
 /// `resolveLowerUpperConflict c₁ c₂`: the combination of conflicting bounds asserted.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resolveLowerUpperConflict", boxed)]
 pub fn resolve_lower_upper_conflict(m: &mut LinearM<'_>, c1: IneqCnstr, c2: IneqCnstr) -> Res<()> {
     if crate::grind::handles::is_tracing_enabled(m.inner_mut(), CLS_CONFLICT.get()) {
         let e1 = ineq_cnstr_denote_expr(m, &c1)?;
@@ -312,6 +324,7 @@ pub fn find_int_q(
 }
 
 /// `findRat lower upper dvals`: the midpoint, moved toward `upper` while excluded.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.findRat", boxed)]
 pub fn find_rat(lower: Rat, upper: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
     let mut lower = lower;
     loop {
@@ -328,6 +341,7 @@ pub fn find_rat(lower: Rat, upper: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -
 }
 
 /// `hasAssignment`: every variable has a value.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.hasAssignment", boxed)]
 pub fn has_assignment(m: &mut LinearM<'_>) -> Res<bool> {
     let s = get_struct(m)?;
     Ok(
@@ -343,6 +357,7 @@ fn _z() -> Rat {
 }
 
 /// `findInt?`'s C entry signature (the bounds owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.findInt?", boxed)]
 pub fn entry_find_int_q(
     lower: Rat,
     lower_strict: bool,
@@ -438,6 +453,7 @@ fn mk_fresh_fvar_id(m: &mut LinearSearchM<'_>) -> FVarId {
 }
 
 /// `mkCase c` (`SearchM.lean`): a decision variable for splitting `c`, the structure saved.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkCase", boxed)]
 pub fn mk_case(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<FVarId> {
     let fvar_id = mk_fresh_fvar_id(m);
     let saved = get_struct(m.inner_mut())?;
@@ -483,6 +499,7 @@ impl lean_containers::key::KeyOps for PolyOps {
 
 /// `DiseqCnstr.split c`: the strict inequality of `c`'s case split (its decision variable reused
 /// when `c`'s polynomial was split before).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.split", boxed)]
 pub fn diseq_cnstr_split(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<IneqCnstr> {
     let s = get_struct(m.inner_mut())?;
     let key = c.p().clone().into_obj();
@@ -527,6 +544,7 @@ pub fn diseq_cnstr_split(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<IneqCn
 
 /// `resolveLowerDiseqConflict c₁ c`: `c` split (with a positive leading coefficient) and its
 /// upper bound resolved with the lower bound `c₁`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resolveLowerDiseqConflict", boxed)]
 pub fn resolve_lower_diseq_conflict(
     m: &mut LinearSearchM<'_>,
     c1: IneqCnstr,
@@ -545,6 +563,7 @@ pub fn resolve_lower_diseq_conflict(
 }
 
 /// `processVar x`: `x`'s value under its bounds and disequalities, or the bounds' conflict.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.processVar", boxed)]
 pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
     let x = x.clone();
     let lower = get_best_lower_q(m.inner_mut(), &x)?.get().cloned();
@@ -716,6 +735,7 @@ fn collect_dec_vars(h: &UnsatProof, _dec_vars: &TreeSet<FVarId>) -> TreeSet<FVar
 
 /// `resolveConflict h`: the goal closed when `h` depends on no decision, else the innermost
 /// decision it depends on flipped.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resolveConflict", boxed)]
 pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
     trace_s(m, CLS_BACKTRACK.get(), |m| {
         let s = m.with_state(|s| s.clone());
@@ -871,6 +891,10 @@ fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
 
 /// `searchAssignment` (private): the search run from an empty decision stack, its changes
 /// (except the assignment) backtracked.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.searchAssignment",
+    boxed
+)]
 pub fn search_assignment(m: &mut LinearM<'_>) -> Res<()> {
     let init = SearchState::mk(
         <PersistentArray<Case> as PersistentArrayExt<Case>>::empty().into_obj(),
@@ -885,27 +909,41 @@ pub fn search_assignment(m: &mut LinearM<'_>) -> Res<()> {
 }
 
 /// `assignElimVars`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.assignElimVars",
+    boxed
+)]
 pub fn entry_assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
     assign_elim_vars(m)
 }
 
 /// `searchAssignmentMain`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.searchAssignmentMain",
+    boxed
+)]
 pub fn entry_search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
     search_assignment_main(m)
 }
 
 /// `resetDecisionStack`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.resetDecisionStack", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
     reset_decision_stack(m)
 }
 
 /// `findCase`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Search.0.Lean.Meta.Grind.Arith.Linear.findCase",
+    boxed
+)]
 pub fn entry_find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
     find_case(m, dec_vars)
 }
 
 /// `check`: an assignment searched for every structure without one, under `profileitM
 /// "grind linarith"`; whether any work was done (an assignment built or an inconsistency found).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.check", boxed)]
 pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
     crate::grind::handles::profileit_goal(g, "grind linarith", |g| {
         let n = {
@@ -933,16 +971,19 @@ pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
 }
 
 /// `IneqCnstr.throwUnexpected`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_ineq_throw_unexpected(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<lean_obj::Obj> {
     throw_unexpected_ineq(m, c)
 }
 
 /// `DiseqCnstr.throwUnexpected`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_diseq_throw_unexpected(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<lean_obj::Obj> {
     throw_unexpected_diseq(m, c)
 }
 
 /// `EqCnstr.throwUnexpected`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.EqCnstr.throwUnexpected", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_eq_throw_unexpected(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<lean_obj::Obj> {
     throw_unexpected_eq(m, c)
 }

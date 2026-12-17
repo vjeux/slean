@@ -611,6 +611,7 @@ fn binding_parts(e: &Expr) -> (Expr, Expr) {
 }
 
 /// `simpArrow e`: an arrow `p → q` with both sides simplified.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpArrow", boxed)]
 pub fn simp_arrow(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (p, q) = binding_parts(&e);
     let pr = simp(d, p.clone())?;
@@ -696,6 +697,10 @@ pub fn simp_arrow(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `mkPropDomainCastS p₁ p₂ h a` (private): `h.substr a : p₁` for `h : p₁ = p₂`, `a : p₂`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkPropDomainCastS",
+    boxed
+)]
 pub fn mk_prop_domain_cast_s(s: &mut SymM<'_>, p1: Expr, p2: Expr, h: Expr, a: Expr) -> Res<Expr> {
     let prop = mk_sort_s(s, lzero())?;
     let h = share_common(s, h)?;
@@ -895,6 +900,7 @@ fn simp_prop_domain(
 
 /// `simpExistsPropDomain e`: the propositional domain of `∃ a : p₁, q a` simplified, the body
 /// left for the simplifier to visit.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpExistsPropDomain", boxed)]
 pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (ex, args) = spine(&e);
     let Some([_, fn_]) = app_of(&ex, &args, EXISTS.get(), 2) else {
@@ -944,16 +950,22 @@ pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `simpForall e` (`simpForall' simpArrow simp`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpForall", boxed)]
 pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_forall_prime(d, &mut simp_arrow, &mut |d, b| simp(d, b), &e)
 }
 
 /// `mkForallCongrFor xs` (the compiled signature's argument forms).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkForallCongrFor",
+    boxed
+)]
 pub fn entry_mk_forall_congr_for(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
     mk_forall_congr_for(m, &xs)
 }
 
 /// `simpArrowTelescope simpBody e` for a compiled `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpArrowTelescope", boxed)]
 pub fn entry_simp_arrow_telescope(
     d: &mut SimpM<'_>,
     simp_body: lean_obj::Obj,
@@ -968,6 +980,7 @@ pub fn entry_simp_arrow_telescope(
 }
 
 /// `simpForall' simpArrow simpBody e` for compiled `simpArrow` and `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpForall'", boxed)]
 pub fn entry_simp_forall_prime(
     d: &mut SimpM<'_>,
     simp_arrow: lean_obj::Obj,

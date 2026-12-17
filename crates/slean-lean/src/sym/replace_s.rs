@@ -213,6 +213,7 @@ fn call_lean_fn(
 
 /// `replaceS' e f` as compiled code calls it: `f` a Lean closure, run in `AlphaShareBuilderM`
 /// (the debug flag, the context, the hash-consing state).
+#[lean_obj::lean_export("Lean.Meta.Sym.replaceS'", boxed)]
 pub fn replace_s_prime_lean(
     e: Expr,
     f: lean_obj::Obj,
@@ -229,6 +230,7 @@ pub fn replace_s_prime_lean(
 
 /// `replaceS e f` as compiled code calls it (`f` a Lean closure): [`replace_s_prime_lean`]'s walk
 /// on the `SymM` hash-consing state, the callback's context the environment with no checks.
+#[lean_obj::lean_export("Lean.Meta.Sym.replaceS", boxed)]
 pub fn replace_s_lean(s: &mut SymM<'_>, e: Expr, f: lean_obj::Obj) -> Result<Expr, Exception> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::meta::sym::alpha_share_common::ContextApi as _;
@@ -335,6 +337,7 @@ fn visit_lean(
 
 /// `visit e offset fn` (private) as compiled code calls it: `M` (`StateT` of the Lean cache over
 /// `AlphaShareBuilderM`), its result the term and the cache.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit", boxed)]
 pub fn visit_entry(
     e: Expr,
     offset: lean_obj::Nat,
@@ -359,6 +362,11 @@ pub fn visit_entry(
 
 /// `save key r` (private) as compiled code calls it: `r` cached under `key`, returned with the
 /// cache.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save",
+    boxed,
+    red_arg(x0, x1, x2, x5)
+)]
 pub fn save_entry(
     key: lean_types::Prod<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
     r: Expr,

@@ -47,20 +47,24 @@ pub(crate) fn char_starts(s: &[u8]) -> u64 {
 }
 
 /// `Position.lt a b`: lexicographic on line, then column.
+#[lean_obj::lean_export("Lean.Position.lt", boxed)]
 pub fn lt(a: Position, b: Position) -> bool {
     (a.line(), a.column()) < (b.line(), b.column())
 }
 /// `FileMap.getLastLine fmap`: `positions.size - 1`.
+#[lean_obj::lean_export("Lean.FileMap.getLastLine", boxed)]
 pub fn get_last_line(fmap: &FileMap) -> Nat {
     nat(fmap.positions().len().saturating_sub(1))
 }
 /// `FileMap.getLine fmap x`: `min (x + 1) fmap.getLastLine`.
+#[lean_obj::lean_export("Lean.FileMap.getLine", boxed)]
 pub fn get_line(fmap: &FileMap, x: &Nat) -> Nat {
     let a = x.add(&nat(1));
     let b = get_last_line(fmap);
     if a <= b { a } else { b }
 }
 /// `FileMap.ofString s`: the start of each line, then the end.
+#[lean_obj::lean_export("Lean.FileMap.ofString")]
 pub fn of_string(s: LString) -> FileMap {
     let bytes = s.as_str().as_bytes();
     let mut ps = vec![pos(0)];
@@ -76,10 +80,12 @@ pub fn of_string(s: LString) -> FileMap {
     FileMap::mk(s, LArray::from_vec(ps))
 }
 /// `String.toFileMap s`.
+#[lean_obj::lean_export("Lean.String.toFileMap")]
 pub fn string_to_file_map(s: LString) -> FileMap {
     of_string(s)
 }
 /// `FileMap.toPosition fmap pos`: the line by binary search, the column in characters.
+#[lean_obj::lean_export("Lean.FileMap.toPosition", boxed)]
 pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     let src = fmap.source().as_str().as_bytes();
     // The line starts are read in place: copying them was O(lines) per call.
@@ -125,6 +131,7 @@ pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     }
 }
 /// `FileMap.lineStart map line`: the start of (1-based) line `line`, else the last position.
+#[lean_obj::lean_export("Lean.FileMap.lineStart", boxed)]
 pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
     let ps = map.positions();
     let idx = line.sub(&nat(1));
@@ -141,6 +148,7 @@ pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
 /// the end, 0 for an empty map), advanced by `pos.column` characters, stopping at the end. A line
 /// start that is not a character boundary of the source goes through Init's own
 /// `String.Slice.pos!` (its panic) and `String.Slice.Pos.nextn`, as the compiled original does.
+#[lean_obj::lean_export("Lean.FileMap.ofPosition", boxed)]
 pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
     let positions = text.positions();
     let line = p.line().to_u64().map_or(usize::MAX, |n| n as usize);
@@ -194,6 +202,7 @@ pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
 
 /// `FileMap.ofString.loop s i line` (private): the line starts from `i` on (a start after each
 /// `'\n'`), then the end.
+#[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.ofString.loop")]
 pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
     let bytes = s.as_str().as_bytes();
     let mut ps: Vec<PosRaw> = line.iter().cloned().collect();
@@ -211,6 +220,10 @@ pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
 
 /// `FileMap.toPosition.toColumn splitPos str pos c` (private): `c` plus the characters from `pos`
 /// to `splitPos` (or the end).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Position.0.Lean.FileMap.toPosition.toColumn",
+    boxed
+)]
 pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat) -> Nat {
     let bytes = s.as_str().as_bytes();
     let target = byte(split_pos);
@@ -225,6 +238,7 @@ pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat)
 
 /// `FileMap.toPosition.loop fmap pos str ps b e` (private): the binary search for `pos`'s line
 /// between `ps[b]` and `ps[e]`.
+#[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.toPosition.loop", boxed)]
 pub fn to_position_loop(
     fmap: &FileMap,
     p: &PosRaw,
@@ -295,12 +309,15 @@ pub mod insts {
     static TO_FORMAT: LeanLazy<Obj> = LeanLazy::new(|| to_format_lam_0_pap().into_obj());
     static TO_STRING: LeanLazy<Obj> = LeanLazy::new(|| to_string_lam_0_pap().into_obj());
 
+    #[lean_obj::lean_export("Lean.Position.instToExpr")]
     pub fn inst_to_expr() -> Obj {
         TO_EXPR.get().clone()
     }
+    #[lean_obj::lean_export("Lean.Position.instToFormat")]
     pub fn inst_to_format() -> Obj {
         TO_FORMAT.get().clone()
     }
+    #[lean_obj::lean_export("Lean.Position.instToString")]
     pub fn inst_to_string() -> Obj {
         TO_STRING.get().clone()
     }
@@ -310,6 +327,7 @@ pub mod insts {
         use super::*;
 
         /// `instToExpr._lam_0`: `mkAppN (.const ``Position.mk []) #[toExpr line, toExpr column]`.
+        #[lean_obj::lean_export("Lean.Position.instToExpr._lam_0")]
         pub fn to_expr_lam_0(p: Obj) -> Obj {
             let p = Position::from_obj(p);
             let args = LArray::from_vec(vec![
@@ -319,6 +337,7 @@ pub mod insts {
             crate::data::vocab::expr::mk_app_n(POSITION_MK.get().clone(), &args).into_obj()
         }
         /// `instToFormat._lam_0`: `"⟨" ++ line ++ ", " ++ column ++ "⟩"` as text pieces.
+        #[lean_obj::lean_export("Lean.Position.instToFormat._lam_0")]
         pub fn to_format_lam_0(p: Obj) -> Obj {
             let p = Position::from_obj(p);
             let t = |s: &str| Format::text(LString::new(s));
@@ -330,6 +349,7 @@ pub mod insts {
             Format::append(f, t("⟩")).into_obj()
         }
         /// `instToString._lam_0`: `"⟨" ++ toString line ++ ", " ++ toString column ++ "⟩"`.
+        #[lean_obj::lean_export("Lean.Position.instToString._lam_0")]
         pub fn to_string_lam_0(p: Obj) -> Obj {
             let p = Position::from_obj(p);
             LString::new(&format!("⟨{}, {}⟩", p.line(), p.column())).into_obj()

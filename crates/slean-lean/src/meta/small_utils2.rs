@@ -158,21 +158,27 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
+    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.hash", boxed, repr(x0 = u8))]
     pub fn transparency_hash(t: T) -> u64 {
         super::transparency_hash(t)
     }
+    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.toString", boxed, repr(x0 = u8))]
     pub fn transparency_to_string(t: T) -> lean_obj::LString {
         lean_obj::LString::new(super::transparency_to_string(t))
     }
+    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.lt", boxed, repr(x0 = u8, x1 = u8))]
     pub fn transparency_lt(a: T, b: T) -> bool {
         crate::meta::imports::transparency_lt(a, b)
     }
+    #[lean_obj::lean_export("Lean.Meta.compatibleCtors", boxed)]
     pub fn compatible_ctors(m: &mut MetaM<'_>, c1: Name, c2: Name) -> R<bool> {
         super::compatible_ctors(m, &c1, &c2)
     }
+    #[lean_obj::lean_export("Lean.Meta.CheckTactic.mkCheckGoalType", boxed)]
     pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: Expr, ty: Expr) -> R<Expr> {
         super::mk_check_goal_type(m, &val, &ty)
     }
+    #[lean_obj::lean_export("Lean.Meta.CheckTactic.matchCheckGoalType", boxed)]
     pub fn match_check_goal_type(
         m: &mut MetaM<'_>,
         stx: &Syntax,
@@ -193,5 +199,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_meta_transparencymode_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_TransparencyMode_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_transparencymode_insthashable_lean "Lean.Meta.TransparencyMode.instHashable_lean" = { obj(p_l_lean_meta_transparencymode_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.TransparencyMode.instHashable_lean")] pub c_l_lean_meta_transparencymode_insthashable_lean "Lean.Meta.TransparencyMode.instHashable_lean" = { obj(p_l_lean_meta_transparencymode_hash_boxed_0()) } }
 }

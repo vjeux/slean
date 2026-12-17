@@ -9,6 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.EResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.EResult.ctorElim", erased = [0, 1, 2, 3, 6], boxed, red_arg(x5, x7), types(x4 = "&lean_obj::Nat", x5 = "lean_obj::Obj", x7 = "lean_obj::Obj"))]
 pub fn lake_eresult_ctor_elim<A5: lean_obj::Value, A6: lean_obj::Value, A8: lean_obj::Value>(_x_5: &A5, x_6: A6,
         x_8: A8) -> lean_obj::Obj {
     let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
@@ -21,6 +22,7 @@ pub fn lake_eresult_ctor_elim<A5: lean_obj::Value, A6: lean_obj::Value, A8: lean
     x_9
 }
 /// `Lake.EResult.error.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.EResult.error.elim", erased = [0, 1, 2, 3, 5], red_arg(x4, x6), types(x4 = "lean_obj::Obj", x6 = "lean_obj::Obj"))]
 pub fn lake_eresult_error_elim<A5: lean_obj::Value, A7: lean_obj::Value>(x_5: A5, x_7: A7) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);
@@ -32,6 +34,7 @@ pub fn lake_eresult_error_elim<A5: lean_obj::Value, A7: lean_obj::Value>(x_5: A5
     x_8
 }
 /// `Lake.EResult.ok.elim`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.EResult.ok.elim", erased = [0, 1, 2, 3, 5], red_arg(x4, x6), types(x4 = "lean_obj::Obj", x6 = "lean_obj::Obj"))]
 pub fn lake_eresult_ok_elim<A5: lean_obj::Value, A7: lean_obj::Value>(x_5: A5, x_7: A7) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);

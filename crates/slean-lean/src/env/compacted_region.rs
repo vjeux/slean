@@ -5,6 +5,7 @@ use lean_obj::Obj;
 
 /// `opaque CompactorSpec : NonemptyType.{0}`: the opaque's value, `Nonempty`'s witness erased
 /// (`box(0)`).
+#[lean_obj::lean_export("_private.Lean.CompactedRegion.0.Lean.CompactorSpec")]
 pub fn compactor_spec() -> Obj {
     Obj::boxed(0)
 }

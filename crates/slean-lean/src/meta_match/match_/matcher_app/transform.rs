@@ -958,6 +958,10 @@ pub mod exports {
     use super::*;
 
     /// `updateAlts unrefinedArgType typeNew altNumParams alts refined i` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.updateAlts",
+        boxed
+    )]
     pub fn update_alts_e(
         m: &mut MetaM<'_>,
         unrefined_arg_type: Expr,
@@ -983,6 +987,7 @@ pub mod exports {
         Ok(LArray::from_vec(r))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.withUserNamesImpl", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_user_names_impl(
         m: &mut MetaM<'_>,
         fvars: &LArray<Expr>,
@@ -996,22 +1001,26 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.TransformAltFVars.altParams")]
     pub fn alt_params(
         fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
     ) -> LArray<Expr> {
         LArray::from_vec(super::transform_alt_fvars_alt_params(&fvars))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.TransformAltFVars.all")]
     pub fn all(
         fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
     ) -> LArray<Expr> {
         LArray::from_vec(super::transform_alt_fvars_all(&fvars))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.addArg", boxed)]
     pub fn add_arg(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<MatcherApp> {
         super::add_arg(m, &ma, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.addArg?", boxed)]
     pub fn add_arg_q(
         m: &mut MetaM<'_>,
         ma: MatcherApp,
@@ -1022,14 +1031,17 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.refineThrough", boxed)]
     pub fn refine_through(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<LArray<Expr>> {
         Ok(LArray::from_vec(super::refine_through(m, &ma, &e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.inferMatchType", boxed)]
     pub fn infer_match_type(m: &mut MetaM<'_>, ma: MatcherApp) -> R<MatcherApp> {
         super::infer_match_type(m, &ma)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.refineThrough?", boxed)]
     pub fn refine_through_q(
         m: &mut MetaM<'_>,
         ma: MatcherApp,
@@ -1048,6 +1060,7 @@ pub mod generic {
     use lean_obj::closure::Closure;
     use lean_obj::{Obj, Value};
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.withUserNames", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
     pub fn with_user_names(
         inst_control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
         inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -1209,6 +1222,7 @@ pub mod generic_transform {
 
     /// `matcherApp.transform useSplitter addEqualities onParams onMotive onAlt onRemaining`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.transform", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x9, x10, x11, x12, x13, x14, x15), red_arg_boxed)]
     pub fn transform(
         inst_lift: MonadLiftT<Obj, Obj>,
         inst_ctl: MonadControlT<Obj, Obj>,
@@ -1610,6 +1624,7 @@ pub mod generic_transform {
 
     /// `forallAltTelescope' origAltType altInfo k`: `Match.forallAltVarsTelescope` lifted to `n`
     /// (`map2MetaM`), `k ys args` getting the fields and the alternative's arguments.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.forallAltTelescope'", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
     pub fn forall_alt_telescope_prime(
         monad: Monad<Obj>,
         ctl: MonadControlT<Obj, Obj>,

@@ -34,6 +34,7 @@ pub mod entries {
     use super::*;
 
     /// `toConfigOptions`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.toConfigOptions", boxed)]
     pub fn to_config_options(opts: &Options) -> ConfigOptions {
         super::to_config_options(opts)
     }

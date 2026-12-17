@@ -1698,6 +1698,7 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
 }
 
 /// `evalGround config e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) -> Res<SResult> {
     eval_ground_core(d, config, e)
 }
@@ -1708,6 +1709,11 @@ pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) ->
 /// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
 /// compiled form keeps only Sym's, Meta's and Core's slots: `evalGroundCore` reads no Simp
 /// methods, context or state, so [`eval_ground_core`] runs over Simp layers built empty.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg",
+    via = "Lean.Meta.Sym.SymM",
+    boxed
+)]
 pub fn entry_eval_ground_core_red(
     s: &mut lean_types::monad::SymM<'_>,
     e: lean_obj::Obj,

@@ -24,6 +24,7 @@ lean_obj::import! {
 }
 
 /// `Lake.fetchOrCreate key create`: the stored value, or `create`'s, stored.
+#[lean_obj::lean_export("Lake.fetchOrCreate", erased = [0, 1, 2], boxed, red_arg(x3, x5, x6))]
 pub fn fetch_or_create(
     monad: lean_types::init::prelude::Monad<Obj>,
     _key: &Obj,
@@ -40,6 +41,7 @@ pub fn fetch_or_create(
 }
 
 /// `Lake.fetchOrCreate._redArg._lam_2`: `pure val`, or `create >>= k`.
+#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_2")]
 pub fn fetch_or_create_lam_2(bind: Obj, create: Obj, k: Obj, pure: Obj, val: Obj) -> Obj {
     match val.ctor() {
         Some(c) => app(&pure, vec![Obj::boxed(0), c.field(0).clone()]),
@@ -48,6 +50,7 @@ pub fn fetch_or_create_lam_2(bind: Obj, create: Obj, k: Obj, pure: Obj, val: Obj
 }
 
 /// `Lake.fetchOrCreate._redArg._lam_1`: `store key val >>= fun _ => pure val`.
+#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_1")]
 pub fn fetch_or_create_lam_1(pure: Obj, store: Obj, bind: Obj, val: Obj) -> Obj {
     let k = k0_pap(pure, val.clone()).into_obj();
     let stored = app(&store, vec![val]);
@@ -55,6 +58,7 @@ pub fn fetch_or_create_lam_1(pure: Obj, store: Obj, bind: Obj, val: Obj) -> Obj 
 }
 
 /// `Lake.fetchOrCreate._redArg._lam_0`: `fun _ => pure val`.
+#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_0")]
 pub fn fetch_or_create_lam_0(pure: Obj, val: Obj, _u: Obj) -> Obj {
     app(&pure, vec![Obj::boxed(0), val])
 }
@@ -76,6 +80,7 @@ fn sapp(f: &Obj, args: Vec<Obj>) -> Obj {
 }
 
 /// `instance [MonadLift m n] [MonadDStore κ β m] : MonadDStore κ β n`.
+#[lean_obj::lean_export("Lake.instMonadDStoreOfMonadLift", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn inst_dstore_of_lift(lift: lean_types::init::prelude::MonadLift<Obj>, dstore: Obj) -> Obj {
     let lift = lift.into_obj();
     let fetch = lift_fetch_pap(dstore.clone(), lift.clone()).into_obj();
@@ -84,23 +89,27 @@ pub fn inst_dstore_of_lift(lift: lean_types::init::prelude::MonadLift<Obj>, dsto
 }
 
 /// Its `fetch? k`: `liftM (fetch? k)`.
+#[lean_obj::lean_export("Lake.instMonadDStoreOfMonadLift._redArg._lam_0")]
 pub fn inst_dstore_of_lift_lam_0(dstore: Obj, lift: Obj, k: Obj) -> Obj {
     let x = sapp(&sfield(&dstore, 0), vec![k]);
     sapp(&lift, vec![Obj::boxed(0), x])
 }
 
 /// Its `store k a`: `liftM (store k a)`.
+#[lean_obj::lean_export("Lake.instMonadDStoreOfMonadLift._redArg._lam_1")]
 pub fn inst_dstore_of_lift_lam_1(dstore: Obj, lift: Obj, k: Obj, a: Obj) -> Obj {
     let x = sapp(&sfield(&dstore, 1), vec![k, a]);
     sapp(&lift, vec![Obj::boxed(0), x])
 }
 
 /// `instance [MonadStore1Of k α m] : MonadStore1 k α m` (the same functions).
+#[lean_obj::lean_export("Lake.instMonadStore1OfMonadStore1Of", erased = [0, 2, 3], boxed, red_arg(x4))]
 pub fn inst_store1_of_store1_of(_k: &Obj, inst: Obj) -> Obj {
     Obj::new_ctor(0, [sfield(&inst, 0), sfield(&inst, 1)], 0).finish()
 }
 
 /// `instance [MonadDStore κ β m] : MonadStore1Of k (β k) m`: `fetch? k` and `store k`.
+#[lean_obj::lean_export("Lake.instMonadStore1OfOfMonadDStore", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn inst_store1_of_dstore(key: Obj, dstore: Obj) -> Obj {
     let fetch = sapp(&sfield(&dstore, 0), vec![key.clone()]);
     let store = store1_store_pap(sfield(&dstore, 1), key).into_obj();
@@ -108,6 +117,7 @@ pub fn inst_store1_of_dstore(key: Obj, dstore: Obj) -> Obj {
 }
 
 /// Its `store a`: `store key a`.
+#[lean_obj::lean_export("Lake.instMonadStore1OfOfMonadDStore._redArg._lam_0")]
 pub fn inst_store1_of_dstore_lam_0(store: Obj, key: Obj, a: Obj) -> Obj {
     sapp(&store, vec![key, a])
 }

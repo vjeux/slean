@@ -30,6 +30,7 @@ static PROJ_NON_PROP_FROM_PROP: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["lean", "projNonPropFromProp"]));
 
 /// `hasElabWithoutExpectedType env declName`: the declaration has `elab_without_expected_type`.
+#[lean_obj::lean_export("Lean.Elab.Term.hasElabWithoutExpectedType", boxed)]
 pub fn has_elab_without_expected_type(env: LeanEnvironment, decl_name: Name) -> bool {
     crate::env::attributes::has_tag(
         crate::lean_globals::lean::elab::app::ELAB_WITHOUT_EXPECTED_TYPE_ATTR.get(),
@@ -40,6 +41,7 @@ pub fn has_elab_without_expected_type(env: LeanEnvironment, decl_name: Name) -> 
 
 /// `ensureArgType f arg expectedType`: `arg` coerced to `expectedType`; a failure becomes `sorry`
 /// when errors may.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ensureArgType", boxed)]
 pub fn ensure_arg_type(m: &mut TermM<'_>, f: Expr, arg: Expr, expected_type: Expr) -> Result<Expr> {
     let r = crate::elab::term::term_elab_m::ensure_has_type(
         m,
@@ -71,6 +73,7 @@ pub fn ensure_arg_type(m: &mut TermM<'_>, f: Expr, arg: Expr, expected_type: Exp
 
 /// `mkProjAndCheck structName idx e`: the projection, refused when it would project a
 /// non-proposition out of a proof.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck", boxed)]
 pub fn mk_proj_and_check(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr) -> Result<Expr> {
     let r = crate::data::vocab::expr::mk_proj(struct_name, idx, e.clone());
     let e_type = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
@@ -108,6 +111,7 @@ pub fn mk_proj_and_check(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr
 
 /// `synthesizeAppInstMVars instMVars app`: the instance arguments synthesized now, or registered
 /// as synthetic metavariables to synthesize later.
+#[lean_obj::lean_export("Lean.Elab.Term.synthesizeAppInstMVars", boxed)]
 pub fn synthesize_app_inst_mvars(
     m: &mut TermM<'_>,
     inst_mvars: &LArray<MVarId>,
@@ -139,6 +143,7 @@ pub fn synthesize_app_inst_mvars(
 }
 
 /// `findNamedArg? namedArgs binderName`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.findNamedArg?", boxed)]
 pub fn find_named_arg_q(named_args: &List<NamedArg>, binder_name: &Name) -> LOption<NamedArg> {
     match named_args.iter().find(|a| name_beq(a.name(), binder_name)) {
         Some(a) => LOption::some(a.clone()),
@@ -147,6 +152,7 @@ pub fn find_named_arg_q(named_args: &List<NamedArg>, binder_name: &Name) -> LOpt
 }
 
 /// `eraseNamedArg namedArgs binderName`.
+#[lean_obj::lean_export("Lean.Elab.Term.eraseNamedArg", boxed)]
 pub fn erase_named_arg(named_args: List<NamedArg>, binder_name: &Name) -> List<NamedArg> {
     let v: Vec<NamedArg> = named_args
         .iter()
@@ -157,6 +163,7 @@ pub fn erase_named_arg(named_args: List<NamedArg>, binder_name: &Name) -> List<N
 }
 
 /// `hasOptAutoParams type`: whether some parameter is an `optParam` or `autoParam`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.hasOptAutoParams", boxed)]
 pub fn has_opt_auto_params(m: &mut MetaM<'_>, r#type: Expr) -> Result<bool> {
     let k = Closure::from_monadic_fn::<MetaFamily>(2, |m, args| {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
@@ -199,6 +206,10 @@ fn nat_msg(n: &Nat) -> MessageData {
 
 /// `findNamedArgDependsOn? fType namedArgs`: a named argument whose parameter's type depends on
 /// the next parameter.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.findNamedArgDependsOn?",
+    boxed
+)]
 pub fn find_named_arg_depends_on_q(
     m: &mut MetaM<'_>,
     f_type: Expr,
@@ -258,6 +269,10 @@ fn fvar_id_of(e: &Expr) -> lean_types::lean::expr::FVarId {
 /// `getResultingTypeCore? explicit ellipsis numImplicitParams paramIdx numArgs namedArgs fType`:
 /// the application's type, simulating `ElabAppArgs.main` without elaborating, when it is known.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?",
+    boxed
+)]
 pub fn get_resulting_type_core_q(
     m: &mut TermM<'_>,
     explicit: bool,
@@ -300,6 +315,10 @@ pub fn get_resulting_type_core_q(
 
 /// `getResultingTypeCore?.main'`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?.main'",
+    boxed
+)]
 pub fn get_resulting_type_core_q_main_prime(
     m: &mut TermM<'_>,
     explicit: bool,
@@ -423,6 +442,10 @@ pub fn get_resulting_type_core_q_main_prime(
 
 /// `getResultingTypeCore?.finalize' fType`: the type, unless it depends on arguments not yet
 /// elaborated.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingTypeCore?.finalize'",
+    boxed
+)]
 pub fn get_resulting_type_core_q_finalize_prime(
     m: &mut MetaM<'_>,
     f_type: Expr,
@@ -444,6 +467,10 @@ pub fn get_resulting_type_core_q_finalize_prime(
 
 /// `shouldPropagateExpectedTypeFor nextArg`: an argument still to elaborate that is not a hole or a
 /// tactic block.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.shouldPropagateExpectedTypeFor",
+    boxed
+)]
 pub fn should_propagate_expected_type_for(next_arg: lean_types::lean::elab::arg::Arg) -> bool {
     use lean_types::lean::elab::arg::ArgView;
     match next_arg.view() {
@@ -488,6 +515,7 @@ fn state_get_f_type(s: &ElabAppArgsState) -> Expr {
 
 /// `fTypeIsForall`: whether `fType` is a function type, after `whnf` if needed (updating `fType`);
 /// the domain has no loose bound variables afterwards.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.fTypeIsForall", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
     use lean_types::lean::expr::{ExprApi, ExprView};
     // Only fields are cloned (not the state object), so the updates below stay in place.
@@ -526,6 +554,7 @@ pub fn f_type_is_forall(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
 }
 
 /// `getParamName`: the current parameter's name (after `fTypeIsForall`).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getParamName", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_param_name(m: &mut ElabAppArgsM<'_>) -> Result<Name> {
     Ok(crate::data::vocab::expr::binding_name_bang(&st(m, |s| {
         s.f_type().clone()
@@ -533,6 +562,7 @@ pub fn get_param_name(m: &mut ElabAppArgsM<'_>) -> Result<Name> {
 }
 
 /// `getParamType`: the current parameter's type (after `fTypeIsForall`).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getParamType", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_param_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     Ok(crate::data::vocab::expr::binding_domain_bang(&st(m, |s| {
         s.f_type().clone()
@@ -540,17 +570,20 @@ pub fn get_param_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 }
 
 /// `getParamInfo`: the current parameter's binder annotation (after `fTypeIsForall`).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getParamInfo", boxed, red_arg(x1 borrowed, void), red_arg_boxed, ret_repr = u8)]
 pub fn get_param_info(m: &mut ElabAppArgsM<'_>) -> Result<u8> {
     Ok(crate::data::vocab::expr::binding_info_bang(&st(m, |s| s.f_type().clone())) as u8)
 }
 
 /// `getArgExpectedType`: the current parameter's type without type annotations.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getArgExpectedType", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_arg_expected_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     let t = get_param_type(m)?;
     Ok(crate::data::vocab::expr2::consume_type_annotations(t))
 }
 
 /// `getFType`: `fType` with loose bound variables instantiated (cached).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getFType", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_f_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     modify(m, |s| {
         let t = state_get_f_type(&s);
@@ -560,6 +593,7 @@ pub fn get_f_type(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 }
 
 /// `getFType'`: `fType` with loose bound variables and metavariables instantiated (cached).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getFType'", boxed)]
 pub fn get_f_type_prime(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     let t = get_f_type(m)?;
     let t = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
@@ -571,11 +605,13 @@ pub fn get_f_type_prime(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 }
 
 /// `hasArgsToProcess`: positional or named arguments remain.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.hasArgsToProcess", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_args_to_process(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
     Ok(st(m, |s| !s.args().is_nil() || !s.named_args().is_nil()))
 }
 
 /// `nextArgHole?`: the next positional argument when it is `_`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.nextArgHole?", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn next_arg_hole_q(
     m: &mut ElabAppArgsM<'_>,
 ) -> Result<LOption<lean_types::init::prelude::Syntax>> {
@@ -592,6 +628,7 @@ pub fn next_arg_hole_q(
 }
 
 /// `eraseNamedArg binderName` (in `M`).
+#[lean_obj::lean_export("Lean.Elab.Term.ElabAppArgs.eraseNamedArg", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_app_args_erase_named_arg(m: &mut ElabAppArgsM<'_>, binder_name: &Name) -> Result<()> {
     let n = binder_name.clone();
     modify(m, move |s| {
@@ -602,6 +639,7 @@ pub fn elab_app_args_erase_named_arg(m: &mut ElabAppArgsM<'_>, binder_name: &Nam
 }
 
 /// `pushFoundNamedArg name`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.pushFoundNamedArg", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn push_found_named_arg(m: &mut ElabAppArgsM<'_>, name: Name) -> Result<()> {
     modify(m, move |s| {
         let a = s.found_named_args().clone().push(name);
@@ -611,11 +649,13 @@ pub fn push_found_named_arg(m: &mut ElabAppArgsM<'_>, name: Name) -> Result<()> 
 }
 
 /// `getFoundNamedArgs`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getFoundNamedArgs", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_found_named_args(m: &mut ElabAppArgsM<'_>) -> Result<LArray<Name>> {
     Ok(st(m, |s| s.found_named_args().clone()))
 }
 
 /// `findNamedArgDependsOnCurrent?`: a named argument that depends on the next parameter.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.findNamedArgDependsOnCurrent?", boxed, red_arg(x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn find_named_arg_depends_on_current_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<NamedArg>> {
     if st(m, |s| s.named_args().is_nil()) {
         return Ok(LOption::none());
@@ -630,6 +670,7 @@ pub fn find_named_arg_depends_on_current_q(m: &mut ElabAppArgsM<'_>) -> Result<L
 
 /// `trySynthesizeAppInstMVars`: the instance arguments whose types are known synthesized; the
 /// others stay pending.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabAppArgs.trySynthesizeAppInstMVars", boxed)]
 pub fn try_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
     use lean_types::lean::expr::{ExprApi, ExprView};
     let inst_mvars = st(m, |s| s.inst_m_vars().clone());
@@ -666,6 +707,7 @@ pub fn try_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
 }
 
 /// `synthesizeAppInstMVars` (in `M`): the instance arguments synthesized or registered.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabAppArgs.synthesizeAppInstMVars", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_app_args_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Result<()> {
     let (inst_mvars, f) = st(m, |s| (s.inst_m_vars().clone(), s.f().clone()));
     synthesize_app_inst_mvars(m.inner_mut(), &inst_mvars, f)?;
@@ -674,6 +716,7 @@ pub fn elab_app_args_synthesize_app_inst_mvars(m: &mut ElabAppArgsM<'_>) -> Resu
 }
 
 /// `addInstMVar mvarId`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addInstMVar", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn add_inst_mvar(m: &mut ElabAppArgsM<'_>, mvar_id: MVarId) -> Result<()> {
     modify(m, move |s| {
         let a = s.inst_m_vars().clone().push(mvar_id);
@@ -683,6 +726,7 @@ pub fn add_inst_mvar(m: &mut ElabAppArgsM<'_>, mvar_id: MVarId) -> Result<()> {
 }
 
 /// `addNewArg argName arg`: `f := f arg`, with `fType` moved past the parameter.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addNewArg", boxed)]
 pub fn add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Expr) -> Result<()> {
     use lean_types::lean::expr::ExprView;
     let param_idx = st(m, |s| s.f_args().len() as u64);
@@ -726,6 +770,10 @@ pub fn add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Expr) -> Resul
 
 /// `elabAndAddNewArg argName arg`: the argument elaborated (when still syntax) and coerced to the
 /// parameter's type, then added.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.elabAndAddNewArg",
+    boxed
+)]
 pub fn elab_and_add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Arg) -> Result<()> {
     let f = st(m, |s| s.f().clone());
     let expected_type = get_arg_expected_type(m)?;
@@ -750,6 +798,10 @@ pub fn elab_and_add_new_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name, arg: Arg) 
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.isResultType type i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.isNextOutParamOfLocalInstanceAndResult.isResultType",
+    boxed
+)]
 pub fn is_result_type(r#type: &Expr, i: Nat) -> bool {
     use lean_types::lean::expr::ExprView;
     let mut t = r#type.clone();
@@ -768,6 +820,10 @@ pub fn is_result_type(r#type: &Expr, i: Nat) -> bool {
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.hasLocalInstanceWithOutParams env type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.isNextOutParamOfLocalInstanceAndResult.hasLocalInstanceWithOutParams",
+    boxed
+)]
 pub fn has_local_instance_with_out_params(env: LeanEnvironment, r#type: &Expr) -> bool {
     use lean_types::lean::expr::{BinderInfo, ExprView};
     let mut t = r#type.clone();
@@ -796,6 +852,10 @@ pub fn has_local_instance_with_out_params(env: LeanEnvironment, r#type: &Expr) -
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.isOutParamOf x i args cType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.isNextOutParamOfLocalInstanceAndResult.isOutParamOf",
+    boxed
+)]
 pub fn is_out_param_of(
     m: &mut MetaM<'_>,
     x: &Expr,
@@ -832,6 +892,10 @@ fn expr_eq_app(a: &Expr, b: &Expr) -> bool {
 }
 
 /// `isNextOutParamOfLocalInstanceAndResult.isOutParamOfLocalInstance x type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.isNextOutParamOfLocalInstanceAndResult.isOutParamOfLocalInstance",
+    boxed
+)]
 pub fn is_out_param_of_local_instance(m: &mut MetaM<'_>, x: &Expr, r#type: Expr) -> Result<bool> {
     use lean_types::lean::expr::{BinderInfo, ExprView};
     let mut t = r#type;
@@ -868,6 +932,10 @@ pub fn is_out_param_of_local_instance(m: &mut MetaM<'_>, x: &Expr, r#type: Expr)
 
 /// `isNextOutParamOfLocalInstanceAndResult`: the next argument is the result type and an output
 /// parameter of a local instance (with `resultIsOutParamSupport`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.isNextOutParamOfLocalInstanceAndResult",
+    boxed
+)]
 pub fn is_next_out_param_of_local_instance_and_result(m: &mut ElabAppArgsM<'_>) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     if !(m.ctx().result_is_out_param_support()
@@ -895,6 +963,10 @@ pub fn is_next_out_param_of_local_instance_and_result(m: &mut ElabAppArgsM<'_>) 
 }
 
 /// `addImplicitArg argName`: a fresh metavariable for the implicit argument, then the main loop.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addImplicitArg",
+    boxed
+)]
 pub fn add_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
     let arg_type = get_arg_expected_type(m)?;
@@ -939,6 +1011,10 @@ fn mvar_id_of(e: &Expr) -> MVarId {
 }
 
 /// `processImplicitArg argName`: `{x : A} → B x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processImplicitArg",
+    boxed
+)]
 pub fn process_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     if m.ctx().explicit() {
         process_explicit_arg(m, arg_name)
@@ -948,6 +1024,10 @@ pub fn process_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
 }
 
 /// `processStrictImplicitArg argName`: `⦃x : A⦄ → B x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processStrictImplicitArg",
+    boxed
+)]
 pub fn process_strict_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     if m.ctx().explicit() {
         process_explicit_arg(m, arg_name)
@@ -960,6 +1040,10 @@ pub fn process_strict_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> 
 
 /// `processInstImplicitArg.mkInstMVar argName ty`: a synthetic metavariable for the instance,
 /// recorded and added.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processInstImplicitArg.mkInstMVar",
+    boxed
+)]
 pub fn process_inst_implicit_arg_mk_inst_mvar(
     m: &mut ElabAppArgsM<'_>,
     arg_name: Name,
@@ -978,6 +1062,10 @@ pub fn process_inst_implicit_arg_mk_inst_mvar(
 }
 
 /// `processInstImplicitArg argName`: `[x : A] → B x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processInstImplicitArg",
+    boxed
+)]
 pub fn process_inst_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     if m.ctx().explicit() {
         if let Some(stx) = next_arg_hole_q(m)?.get().cloned() {
@@ -1012,6 +1100,7 @@ pub fn process_inst_implicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Re
 }
 
 /// `main`: the arguments elaborated, parameter by parameter.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabAppArgs.main", boxed)]
 pub fn elab_app_args_main(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     use lean_types::lean::expr::BinderInfo;
     loop {
@@ -1086,6 +1175,10 @@ fn defeq_msg(a: &Expr, b: &Expr) -> MessageData {
 
 /// `getResultingType?`: the application's type when enough is known (see
 /// `getResultingTypeCore?`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.getResultingType?",
+    boxed
+)]
 pub fn get_resulting_type_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<Expr>> {
     crate::core::rt::trace::with_trace_node(
         m,
@@ -1134,6 +1227,10 @@ pub fn get_resulting_type_q(m: &mut ElabAppArgsM<'_>) -> Result<LOption<Expr>> {
 
 /// `propagateExpectedType arg`: before the first explicit argument, unify the expected type with
 /// the application's resulting type when it is known (not for `Prop`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.propagateExpectedType",
+    boxed
+)]
 pub fn propagate_expected_type(m: &mut ElabAppArgsM<'_>, arg: Arg) -> Result<()> {
     if !should_propagate_expected_type_for(arg) {
         return Ok(());
@@ -1198,6 +1295,7 @@ pub fn propagate_expected_type(m: &mut ElabAppArgsM<'_>, arg: Arg) -> Result<()>
 
 /// `finalize`: after the arguments, the application (eta-expanded over `etaArgs`), with the
 /// expected type propagated and the instance arguments synthesized.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.finalize", boxed)]
 pub fn elab_app_args_finalize(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
     crate::core::rt::trace::with_trace_node(
         m,
@@ -1351,6 +1449,7 @@ fn elab_app_args_finalize_body(m: &mut ElabAppArgsM<'_>) -> Result<Expr> {
 
 /// `addEtaArg argName`: a fresh local for the parameter, recorded in `etaArgs` and added, then the
 /// main loop inside its scope.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addEtaArg", boxed)]
 pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     let r#type = get_arg_expected_type(m)?;
     let user_name = crate::env::core_m_ops::mk_fresh_user_name(
@@ -1372,6 +1471,10 @@ pub fn add_eta_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
 /// `processExplicitArg argName`: `(x : A) → B x`: the next positional argument, or (when there is
 /// none) a default value, an `autoParam` tactic block, an implicit argument, an eta argument, or
 /// the end of the application.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.processExplicitArg",
+    boxed
+)]
 pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<Expr> {
     use lean_types::init::prelude::{ExceptView, Syntax, SyntaxApi};
     use lean_types::lean::elab::term::term_elab_m::{
@@ -1542,6 +1645,7 @@ fn emodify(m: &mut ElabElimM<'_>, f: impl FnOnce(ElabElimState) -> ElabElimState
 
 /// `ElabElim.getNextArg? binderName binderInfo`: the named argument for the parameter, else the
 /// next positional one for an explicit parameter (`undef` when there is none), else `none`.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.getNextArg?", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn elab_elim_get_next_arg_q(
     m: &mut ElabElimM<'_>,
     binder_name: &Name,
@@ -1574,6 +1678,7 @@ pub fn elab_elim_get_next_arg_q(
 }
 
 /// `ElabElim.setMotive motive`.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.setMotive", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_elim_set_motive(m: &mut ElabElimM<'_>, motive: Expr) -> Result<()> {
     emodify(m, move |s| s.with_motive_q(LOption::some(motive)));
     Ok(())
@@ -1581,6 +1686,7 @@ pub fn elab_elim_set_motive(m: &mut ElabElimM<'_>, motive: Expr) -> Result<()> {
 
 /// `ElabElim.elabArg arg argExpectedType`: the argument elaborated (when still syntax) and coerced
 /// to the parameter's type.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabElim.elabArg", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn elab_elim_elab_arg(
     m: &mut ElabElimM<'_>,
     arg: Arg,
@@ -1610,6 +1716,7 @@ pub fn elab_elim_elab_arg(
 }
 
 /// `ElabElim.saveArgInfo arg binderName`: the argument's name for error messages.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.saveArgInfo", boxed, red_arg(x0 borrowed, x1, x5 borrowed, void), red_arg_boxed)]
 pub fn elab_elim_save_arg_info(m: &mut ElabElimM<'_>, arg: &Expr, binder_name: Name) -> Result<()> {
     if let lean_types::lean::expr::ExprView::Mvar { mvar_id } = arg.view() {
         crate::elab::term::term_elab_m::register_mvar_arg_name(
@@ -1623,6 +1730,7 @@ pub fn elab_elim_save_arg_info(m: &mut ElabElimM<'_>, arg: &Expr, binder_name: N
 
 /// `ElabElim.mkImplicitArg argExpectedType bi`: a fresh metavariable (synthetic for an instance,
 /// recorded in `instMVars`).
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.mkImplicitArg", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn elab_elim_mk_implicit_arg(
     m: &mut ElabElimM<'_>,
     arg_expected_type: Expr,
@@ -1654,6 +1762,7 @@ pub fn elab_elim_mk_implicit_arg(
 
 /// `ElabElim.main`: the motive, the major premises and the other arguments, parameter by
 /// parameter, then `finalize`.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.main", boxed)]
 pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
     use lean_types::lean::expr::ExprView;
     loop {
@@ -1737,6 +1846,7 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
 
 /// `shouldElabAsElim declName`: recursors, `casesOn`/`brecOn`/`recOn`, and `elab_as_elim`
 /// declarations are elaborated as eliminators.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.shouldElabAsElim", boxed)]
 pub fn should_elab_as_elim(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
@@ -1757,6 +1867,7 @@ pub fn should_elab_as_elim(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name
 }
 
 /// `propagateExpectedTypeFor f`: unless the head constant has `elab_without_expected_type`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.propagateExpectedTypeFor", boxed, red_arg(x0 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn propagate_expected_type_for(m: &mut TermM<'_>, f: &Expr) -> Result<bool> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::expr::ExprView;
@@ -1770,6 +1881,7 @@ pub fn propagate_expected_type_for(m: &mut TermM<'_>, f: &Expr) -> Result<bool> 
 }
 
 /// `getElabElimInfo elimName`.
+#[lean_obj::lean_export("Lean.Elab.Term.getElabElimInfo", boxed)]
 pub fn get_elab_elim_info(
     m: &mut MetaM<'_>,
     elim_name: Name,
@@ -1780,6 +1892,7 @@ pub fn get_elab_elim_info(
 
 /// `ElabElim.mkMotive discrs expectedType`: the motive, abstracting the discriminants
 /// (`kabstract`) from the expected type, last first.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.mkMotive", boxed)]
 pub fn elab_elim_mk_motive(
     m: &mut MetaM<'_>,
     discrs: &LArray<Expr>,
@@ -1819,6 +1932,7 @@ pub fn elab_elim_mk_motive(
 /// `ElabElim.revertArgs args f expectedType`: an over-applied eliminator's extra arguments
 /// generalized in the expected type (last first); the function applied to them and the new
 /// expected type.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.revertArgs", boxed)]
 pub fn elab_elim_revert_args(
     m: &mut TermM<'_>,
     args: List<Arg>,
@@ -2020,6 +2134,7 @@ fn elab_as_elim_q(
 /// `elabAppArgs f namedArgs args expectedType? explicit ellipsis resultIsOutParamSupport`: the
 /// application of `f` to the arguments, by `ElabElim` for eliminators and `ElabAppArgs` otherwise.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Term.elabAppArgs", boxed)]
 pub fn elab_app_args(
     m: &mut TermM<'_>,
     f: Expr,
@@ -2263,6 +2378,7 @@ use lean_types::init::prelude::Syntax;
 
 /// `annotateIfRec stx e`: a recursive application (of an auxiliary declaration) annotated with its
 /// syntax, for `WF`/`Structural`'s error positions, when `saveRecAppSyntax` is on.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.annotateIfRec", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn annotate_if_rec(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::ExprView;
@@ -2286,6 +2402,7 @@ pub fn annotate_if_rec(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> 
     range = "1492:25-1495:90",
     selection = "1492:29-1492:36"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabApp", boxed)]
 pub fn elab_app(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::{BoxedApi, ProdApi};
     let r = crate::elab::arg::expand_app(m.inner_mut(), &stx)?;
@@ -2304,6 +2421,7 @@ pub fn elab_app(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) 
 
 /// `elabAtom`: an identifier, field access, dotted identifier, ... as an application without
 /// arguments.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAtom", boxed)]
 pub fn elab_atom(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let e = crate::elab::app::elab_app_aux(
         m,
@@ -2324,6 +2442,7 @@ pub fn elab_atom(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     range = "1500:27-1500:63",
     selection = "1500:31-1500:40"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabIdent", boxed)]
 pub fn elab_ident(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
@@ -2336,6 +2455,7 @@ pub fn elab_ident(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>
     range = "1501:34-1501:77",
     selection = "1501:38-1501:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabNamedPattern", boxed)]
 pub fn elab_named_pattern(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2352,6 +2472,7 @@ pub fn elab_named_pattern(
     range = "1502:30-1502:69",
     selection = "1502:34-1502:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabDotIdent", boxed)]
 pub fn elab_dot_ident(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2368,6 +2489,7 @@ pub fn elab_dot_ident(
     range = "1503:34-1503:77",
     selection = "1503:38-1503:54"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabExplicitUniv", boxed)]
 pub fn elab_explicit_univ(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2384,6 +2506,7 @@ pub fn elab_explicit_univ(
     range = "1519:28-1519:65",
     selection = "1519:32-1519:42"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabChoice", boxed)]
 pub fn elab_choice(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
@@ -2396,6 +2519,7 @@ pub fn elab_choice(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
     range = "1520:26-1520:61",
     selection = "1520:30-1520:38"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabProj", boxed)]
 pub fn elab_proj(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_atom(m, stx, expected_type_q)
 }
@@ -2415,6 +2539,7 @@ static SELF: LeanLazy<Name> = LeanLazy::new(|| name_of(&["self"]));
 /// `consumeImplicits stx e eType hasArgs`: `e` applied to fresh metavariables for its leading
 /// implicit (and, with arguments, strict implicit) and instance parameters, and to the defaults of
 /// its leading `optParam`s.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.consumeImplicits", boxed)]
 pub fn consume_implicits(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2476,6 +2601,7 @@ pub fn consume_implicits(
 
 /// `resolveLValLoop lval e eType hasArgs`: the field resolved on `e`'s type, unfolding the type's
 /// head definition while resolution fails.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValLoop", boxed)]
 pub fn resolve_lval_loop(
     m: &mut TermM<'_>,
     lval: LVal,
@@ -2525,6 +2651,7 @@ pub fn resolve_lval_loop(
 }
 
 /// `resolveLVal e lval hasArgs`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLVal", boxed)]
 pub fn resolve_lval(
     m: &mut TermM<'_>,
     e: Expr,
@@ -2537,6 +2664,7 @@ pub fn resolve_lval(
 
 /// `mkBaseProjections baseStructName structName e`: `e`'s projections to the parent structure
 /// `baseStructName`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mkBaseProjections", boxed)]
 pub fn mk_base_projections(
     m: &mut TermM<'_>,
     base_struct_name: &Name,
@@ -2572,6 +2700,7 @@ pub fn mk_base_projections(
 /// `addProjTermInfo stx e expectedType? lctx? elaborator isBinder force isDisplayableTerm`: term
 /// info for a projection, on an `identProj` node around `stx`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addProjTermInfo", boxed)]
 pub fn add_proj_term_info(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2619,6 +2748,7 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
 /// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
 /// accesses applied one by one, then the arguments.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop", boxed)]
 pub fn elab_app_lvals_aux_loop(
     m: &mut TermM<'_>,
     named_args: LArray<NamedArg>,
@@ -2875,6 +3005,7 @@ pub fn elab_app_lvals_aux_loop(
 
 /// `elabAppLValsAux namedArgs args expectedType? explicit ellipsis f lvals`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux", boxed)]
 pub fn elab_app_lvals_aux(
     m: &mut TermM<'_>,
     named_args: LArray<NamedArg>,
@@ -2899,6 +3030,7 @@ pub fn elab_app_lvals_aux(
 
 /// `elabAppLVals f lvals namedArgs args expectedType? explicit ellipsis`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLVals", boxed)]
 pub fn elab_app_lvals(
     m: &mut TermM<'_>,
     f: Expr,
@@ -2922,6 +3054,7 @@ pub fn elab_app_lvals(
 }
 
 /// `elabExplicitUnivs lvls`: the universe levels of `.{u, v}`.
+#[lean_obj::lean_export("Lean.Elab.Term.elabExplicitUnivs", boxed)]
 pub fn elab_explicit_univs(
     m: &mut TermM<'_>,
     lvls: &LArray<Syntax>,
@@ -2940,6 +3073,7 @@ pub fn elab_explicit_univs(
 /// acc forceTermInfo`: one `observing` candidate per resolution of the function's name, its
 /// trailing name components turned into field accesses.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions", boxed)]
 pub fn elab_app_fn_resolutions(
     m: &mut TermM<'_>,
     f_ref: Syntax,
@@ -3088,6 +3222,7 @@ fn try_or_false(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Result<bool
 
 /// `getSuccesses candidates`: the successful candidates, narrowed (when more than one) to those
 /// whose result is not a pending coercion, then to those whose pending problems all resolve.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.getSuccesses", boxed)]
 pub fn get_successes(m: &mut TermM<'_>, candidates: &LArray<Obj>) -> Result<LArray<Obj>> {
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
     use lean_types::lean::elab::term::term_elab_m::{
@@ -3175,6 +3310,7 @@ fn is_mvar_expr(e: &Expr) -> bool {
 /// `elabAppFnId fIdent fExplicitUnivs lvals namedArgs args expectedType? explicit ellipsis
 /// overloaded acc`: the candidates for an identifier in function position, one per resolution.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId", boxed)]
 pub fn elab_app_fn_id(
     m: &mut TermM<'_>,
     f_ident: Syntax,
@@ -3239,6 +3375,7 @@ static FUNCTION: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Function"]));
 
 /// `typeMatchesBaseName type baseName`: whether `type` (unfolded with instance transparency) is
 /// an application of `baseName` (`Function`: a pi type).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.typeMatchesBaseName", boxed)]
 pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> Result<bool> {
     with_transparency_m(
         m,
@@ -3271,6 +3408,7 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
 
 /// `addChoiceResolutionInfo choiceStx chosenAltIdx r`: a successful candidate records which
 /// alternative of the choice node it stems from (when info trees are enabled).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addChoiceResolutionInfo")]
 pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
     let _ = (&choice_stx, &chosen_alt_idx);
 
@@ -3316,6 +3454,7 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
     range = "1511:30-1517:50",
     selection = "1511:34-1511:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabExplicit", boxed)]
 pub fn elab_explicit(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3386,6 +3525,7 @@ pub fn elab_explicit(
 }
 
 /// `mkTupleHint.prodArity type`: the number of nested `Prod`s in `type`'s second components.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint.prodArity", boxed)]
 pub fn mk_tuple_hint_prod_arity(ty: &Expr) -> Nat {
     use lean_types::ProdApi;
     let mut n: u64 = 0;
@@ -3399,6 +3539,7 @@ pub fn mk_tuple_hint_prod_arity(ty: &Expr) -> Nat {
 
 /// `getElabElimExprInfo elimExpr`: the motive position and the major parameter positions of an
 /// `elab_as_elim` eliminator.
+#[lean_obj::lean_export("Lean.Elab.Term.getElabElimExprInfo", boxed)]
 pub fn get_elab_elim_expr_info(
     m: &mut MetaM<'_>,
     elim_expr: Expr,
@@ -3588,6 +3729,7 @@ fn elab_elim_expr_info_body(
 
 /// `elabAppFnResolutions.toName fields` (private in Lean): the dotted name the field syntaxes
 /// spell, each component its identifier's string.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions.toName")]
 pub fn elab_app_fn_resolutions_to_name(fields: List<lean_types::init::prelude::Syntax>) -> Name {
     elab_app_fn_resolutions_to_name_go(&List::from_vec(
         fields
@@ -3601,6 +3743,10 @@ pub fn elab_app_fn_resolutions_to_name(fields: List<lean_types::init::prelude::S
 }
 
 /// `elabAppFnResolutions.toName.go`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions.toName.go",
+    boxed
+)]
 pub fn elab_app_fn_resolutions_to_name_go(
     fields: &List<lean_types::init::prelude::Syntax>,
 ) -> Name {
@@ -3617,6 +3763,7 @@ pub fn elab_app_fn_resolutions_to_name_go(
 
 /// `addLValArg.funMsg fPreCoercion? f` (private in Lean): the function named for a field notation
 /// error (and what it was coerced from).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.funMsg", boxed)]
 pub fn add_lval_arg_fun_msg(f_pre_coercion_q: &LOption<Expr>, f: &Expr) -> MessageData {
     let msg = |e: &Expr| -> MessageData {
         let e = crate::data::vocab::expr3::eta(crate::data::vocab::expr::get_app_fn(e));
@@ -3649,6 +3796,11 @@ pub fn add_lval_arg_fun_msg(f_pre_coercion_q: &LOption<Expr>, f: &Expr) -> Messa
 
 /// `addLValArg.throwUnusableParameter fPreCoercion? f allowNamed xDecl` (private in Lean): the
 /// error for a field notation whose target parameter cannot be used.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.throwUnusableParameter",
+    boxed,
+    types(ret = "()")
+)]
 pub fn add_lval_arg_throw_unusable_parameter(
     m: &mut MetaM<'_>,
     f_pre_coercion_q: &LOption<Expr>,
@@ -3723,6 +3875,7 @@ pub fn add_lval_arg_throw_unusable_parameter(
 /// `elabAppAux f namedArgs args ellipsis expectedType?` (private in Lean): the application
 /// elaborated; with several successful interpretations, an ambiguity error (their info trees kept
 /// under a choice node), with none, the merged failures.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux", boxed)]
 pub fn elab_app_aux(
     m: &mut TermM<'_>,
     f: lean_types::init::prelude::Syntax,
@@ -3923,6 +4076,7 @@ fn ambiguous_candidate_info(
 
 /// `findMethod? structName fieldName` (private in Lean): the structure in `structName`'s
 /// resolution order whose namespace has a declaration `fieldName` (and that declaration).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.findMethod?", boxed)]
 pub fn find_method_q(
     m: &mut MetaM<'_>,
     struct_name: Name,
@@ -4025,6 +4179,10 @@ fn find_method_in(
 
 /// `elabAppArgs.elabAsElim?` (private in Lean): the eliminator info to elaborate `f args` with
 /// when `f` is an `elab_as_elim` constant whose motive the arguments do not provide.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim?",
+    boxed
+)]
 pub fn elab_app_args_elab_as_elim_q(
     m: &mut TermM<'_>,
     f: Expr,
@@ -4118,6 +4276,7 @@ pub fn elab_app_args_elab_as_elim_q(
 /// `resolveLValAux e eType lval` (private in Lean): how the field notation `lval` applies to `e
 /// : eType` (a projection function or index, a namespace function, or a local recursive
 /// call), or the error explaining why it does not.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux", boxed)]
 pub fn resolve_lval_aux(
     m: &mut TermM<'_>,
     e: Expr,
@@ -4587,12 +4746,17 @@ pub fn resolve_lval_aux(
 }
 
 /// `ElabAppArgs.State.paramIdx s` (private in Lean): the index of the parameter being worked on.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.paramIdx",
+    boxed
+)]
 pub fn elab_app_args_state_param_idx(s: &ElabAppArgsState) -> Nat {
     Nat::from_u64(s.f_args().len() as u64)
 }
 
 /// `ElabAppArgs.State.getFType s` (private in Lean): `s.fType` with its loose bound variables
 /// instantiated by the arguments so far.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.getFType")]
 pub fn elab_app_args_state_get_f_type(s: ElabAppArgsState) -> Expr {
     state_get_f_type(&s)
 }
@@ -4600,6 +4764,10 @@ pub fn elab_app_args_state_get_f_type(s: ElabAppArgsState) -> Expr {
 /// `ElabAppArgs.synthesizePendingAndNormalizeFunType` (private in Lean): pending instances and
 /// synthetic metavariables synthesized; a non-function `f` coerced to a function, or the error
 /// (deprecated or invalid named arguments first).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormalizeFunType",
+    boxed
+)]
 pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Result<()> {
     use lean_types::lean::elab::arg::ArgView;
     try_synthesize_app_inst_mvars(m)?;
@@ -4681,6 +4849,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     range = "1504:30-1509:34",
     selection = "1504:34-1504:46"
 )]
+#[lean_obj::lean_export("Lean.Elab.Term.elabPipeProj", boxed)]
 pub fn elab_pipe_proj(
     m: &mut TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -4754,6 +4923,7 @@ pub fn elab_pipe_proj(
 /// `ElabElim.finalize`: the eliminator application once its arguments are processed: the expected
 /// type specialized (under-application) or generalized over the extra arguments
 /// (over-application), the motive computed and unified, pending instances synthesized.
+#[lean_obj::lean_export("Lean.Elab.Term.ElabElim.finalize", boxed)]
 pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
     use lean_types::lean::elab::app::{ElabElimContextApi as _, ElabElimStateApi as _};
     let text =
@@ -4999,6 +5169,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
 
 /// `resolveDottedIdentFn.withForallBody type k` (private in Lean): `k` applied to the body of
 /// `type` under its binders, reducing with `whnfCore` (annotations unfolded) only.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.withForallBody", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn resolve_dotted_ident_fn_with_forall_body(
     m: &mut TermM<'_>,
     ty: Expr,
@@ -5019,6 +5190,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
 
 /// `throwInvalidNamedArg namedArg fn? validNames`: the invalid-argument-name error, with the valid
 /// names as code-action suggestions (when the argument's name has a source position) or listed.
+#[lean_obj::lean_export("Lean.Elab.Term.throwInvalidNamedArg", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_named_arg(
     m: &mut TermM<'_>,
     named_arg: NamedArg,
@@ -5103,6 +5275,7 @@ pub fn throw_invalid_named_arg(
 
 /// `resolveDottedIdentFn.throwNoExpectedType id` (private in Lean): the "expected type of `.id`
 /// could not be determined" error, with the constants named `id` as suggestions.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType", erased = [1], boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Name) -> Result<Obj> {
     use lean_types::lean::core_m::StateApi as _;
     let text =
@@ -5157,6 +5330,11 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
 /// `elabAppFnId.throwUnknownIdWithSuggestions n` (private in Lean): the unknown-identifier error
 /// at `fIdent`: a private name out of scope, an auto-bound implicit (when allowed), or the
 /// suggestions.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId.throwUnknownIdWithSuggestions",
+    boxed,
+    types(ret = "()")
+)]
 pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
     m: &mut TermM<'_>,
     f_ident: &lean_types::init::prelude::Syntax,
@@ -5257,6 +5435,10 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
 /// `findDeprecatedBinderName? namedArgs f binderName` (private in Lean): the named argument whose
 /// deprecated name was renamed to `binderName`, with its deprecation warning logged
 /// ([`deprecated_binder_name_loop`]).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName?",
+    boxed
+)]
 pub fn find_deprecated_binder_name_q(
     m: &mut TermM<'_>,
     named_args: &List<NamedArg>,
@@ -5282,6 +5464,10 @@ pub fn find_deprecated_binder_name_q(
 }
 
 /// `mkTupleHint`'s code-action title `s!"Change projection `{idx}` to `{s}`"`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint._redArg._lam_0",
+    boxed
+)]
 pub fn mk_tuple_hint_code_action_title(idx: Obj, s: &Obj) -> Obj {
     let idx = Nat::from_obj(idx);
     let s = LString::cast_ref(s);
@@ -5370,6 +5556,7 @@ fn mk_tuple_hint_core(
 }
 
 /// `mkTupleHint eType idx ref` (private in Lean).
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint", boxed, red_arg(x0 borrowed, x1, x2, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn mk_tuple_hint(
     m: &mut TermM<'_>,
     e_type: &Expr,
@@ -5384,6 +5571,7 @@ pub fn mk_tuple_hint(
 /// `@[suggest_for]` alternatives of `fullName` in its namespace as code-action suggestions (the
 /// suggestion builders stay compiled).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt", erased = [2], boxed, red_arg(x0, x1, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn resolve_lval_aux_throw_invalid_field_at(
     m: &mut TermM<'_>,
     e: Expr,
@@ -5482,6 +5670,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
 /// `resolveDottedIdentFn idRef id explicitUnivs expectedType?` (private in Lean): the candidates
 /// for `.id`, resolved in the namespace of the expected type's head (under its binders; the
 /// resolution loop `go` stays compiled), with deprecation checks left to the caller.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn", boxed)]
 pub fn resolve_dotted_ident_fn(
     m: &mut TermM<'_>,
     id_ref: lean_types::init::prelude::Syntax,
@@ -5534,6 +5723,7 @@ pub fn resolve_dotted_ident_fn(
 
 /// `mergeFailures failures` (private in Lean): every failed overload's info tree (in its saved
 /// context) under one choice node, then the "overloaded" error with each failure nested.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
     // version-diff 4.34..4.35 (V4_35): the failures' trees get their command context from v4.35
     // (merge_failures_push_trees, `if_else_ge_4_35!`).
@@ -5583,6 +5773,11 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
 
 /// The type-constructor message of `addLValArg.go`'s error (its `_lam_0`, run lazily as
 /// `MessageData.ofLazyM`): `baseName`, followed by ` ...` when it takes arguments.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn add_lval_arg_ty_ctor_msg(m: &mut MetaM<'_>, base_name: Obj) -> Result<Obj> {
     let base_name = Name::from_obj(base_name);
     let env = m.inner().with_state(|s| s.env().clone());
@@ -5618,6 +5813,7 @@ mod add_lval_arg_paps {
 /// within `args`, else by name; `f`'s result type is unfolded (and coerced to a function) until
 /// one does.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go", owned_slots = [2], boxed)]
 pub fn add_lval_arg_go(
     m: &mut MetaM<'_>,
     base_name: Name,
@@ -5721,6 +5917,7 @@ pub fn add_lval_arg_go(
 /// `addLValArg baseName e args namedArgs f explicit` (private in Lean): `args`/`namedArgs` with
 /// `e` added for `f`'s first parameter of type `baseName …` (field notation), the metavariables
 /// of the search undone.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg", boxed)]
 pub fn add_lval_arg(
     m: &mut MetaM<'_>,
     base_name: Name,
@@ -5758,6 +5955,10 @@ pub fn add_lval_arg(
 /// type, unfolding that type while resolution fails (the earlier failures logged when none is
 /// left).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.go",
+    boxed
+)]
 pub fn resolve_dotted_ident_fn_go(
     m: &mut TermM<'_>,
     id: Name,
@@ -5957,6 +6158,16 @@ pub fn resolve_dotted_ident_fn_go(
 
 /// `Lean.throwError` specialized in `getElabElimExprInfo` (`MetaM`; the symbol hand-written Rust
 /// calls through lean-calls).
+#[lean_obj::lean_export(
+    "Lean.throwError._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_0._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.throwError._at_.Lean.Elab.Term.getElabElimExprInfo.spec_1._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn throw_error_meta_spec(
     m: &mut lean_types::monad::MetaM<'_>,
     msg: lean_obj::Obj,
@@ -5969,6 +6180,11 @@ pub fn throw_error_meta_spec(
 
 /// `Lean.throwNamedError` specialized in `mkProjAndCheck` (`MetaM`; called through lean-calls):
 /// the message tagged with the error name, thrown with the full context.
+#[lean_obj::lean_export(
+    "Lean.throwNamedError._at_._private.Lean.Elab.App.0.Lean.Elab.Term.mkProjAndCheck.spec_0._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn throw_named_error_meta_spec(
     m: &mut lean_types::monad::MetaM<'_>,
     name: lean_obj::Obj,
@@ -5982,6 +6198,18 @@ pub fn throw_named_error_meta_spec(
 }
 
 /// `instantiateMVars` specialized in `ElabElim.mkMotive` (`MetaM`; called through lean-calls).
+#[lean_obj::lean_export(
+    "Lean.instantiateMVars._at_._private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.getMVarFromUserName.spec_1",
+    via = "Lean.Meta.MetaM",
+    boxed,
+    types(x0 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export(
+    "Lean.instantiateMVars._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_0",
+    via = "Lean.Meta.MetaM",
+    boxed,
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn instantiate_mvars_meta_spec<E: lean_obj::Value>(
     m: &mut lean_types::monad::MetaM<'_>,
     e: E,
@@ -5996,6 +6224,16 @@ pub fn instantiate_mvars_meta_spec<E: lean_obj::Value>(
 
 /// `addCompletionInfo info` specialized in `resolveDottedIdentFn` (`TermElabM`; called through
 /// lean-calls): `pushInfoLeaf (.ofCompletionInfo info)`.
+#[lean_obj::lean_export(
+    "Lean.Elab.addCompletionInfo._at_.Lean.Elab.Term.elabCompletion.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.Elab.addCompletionInfo._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.spec_0",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn add_completion_info_term_spec(
     m: &mut lean_types::monad::TermM<'_>,
     info: lean_obj::Obj,
@@ -6027,6 +6265,16 @@ pub fn mk_fresh_binder_name_typed(
 
 /// `withoutExporting x when` specialized in `resolveLValAux` (`TermElabM`; called through
 /// lean-calls): `withExporting x (isExporting := false)` when `when`, else `x`.
+#[lean_obj::lean_export(
+    "Lean.withoutExporting._at_.Lean.Elab.Term.elabDoubleQuotedName.spec_1._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
+#[lean_obj::lean_export(
+    "Lean.withoutExporting._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.spec_5._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn without_exporting_term_spec(
     m: &mut lean_types::monad::TermM<'_>,
     x: lean_obj::Obj,
@@ -6041,6 +6289,11 @@ pub fn without_exporting_term_spec(
 
 /// `throwErrorAt ref msg` specialized in `throwInvalidNamedArg` (`TermElabM`; called through
 /// lean-calls): `withRef ref (throwError msg)`.
+#[lean_obj::lean_export(
+    "Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn throw_error_at_term_spec(
     m: &mut lean_types::monad::TermM<'_>,
     r: &lean_obj::Obj,
@@ -6055,6 +6308,11 @@ pub fn throw_error_at_term_spec(
 /// `mkFreshBinderName` in `CoreM` (its specialization in `ElabElim.mkMotive`, called through
 /// lean-calls): `withFreshMacroScope (MonadQuotation.addMacroScope `x)`: a fresh macro scope taken
 /// from Core's counter, added to `x` in the context's quotation context.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn mk_fresh_binder_name_core_spec(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> core::result::Result<lean_obj::Obj, Exception> {
@@ -6268,6 +6526,7 @@ fn name_is_internal(n: &Name) -> bool {
 
 /// `reverseFieldLookup env fieldName` (private in Lean): every constant whose last component is
 /// `fieldName` and that is not internal, sorted by `Name.lt`.
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup")]
 pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
     // v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean), not an `SMap`: held there.
     {
@@ -6430,6 +6689,7 @@ fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
 /// Lean): the candidates for the function `f` (one per alternative of a choice node and per
 /// resolution of a name), each an `observing` result pushed on `acc`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn", boxed)]
 pub fn elab_app_fn(
     m: &mut TermM<'_>,
     f: Syntax,
@@ -6714,6 +6974,11 @@ pub use crate::env::resolve_name::direct::resolve_global_name;
 /// `forallTelescopeReducing type k whnfType cleanupAnnotations` as `elabAppArgs.elabAsElim?`'s
 /// compiled specialization (`TermElabM`; other crates' Rust calls the symbol):
 /// [`crate::elab::term::term_elab_m::forall_telescope_reducing`].
+#[lean_obj::lean_export(
+    "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim?.spec_2._redArg",
+    via = "Lean.Elab.Term.TermElabM",
+    boxed
+)]
 pub fn forall_telescope_reducing_at_elab_as_elim(
     m: &mut TermM<'_>,
     ty: Obj,
@@ -6732,6 +6997,10 @@ pub fn forall_telescope_reducing_at_elab_as_elim(
 
 /// `throwInvalidNamedArg`'s code-action title (its suggestions' `_lam_0`):
 /// `` s!"Change argument name `{namedArg.name}` to `{s}`" `` (`tick` is the closing `` ` ``).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_1._lam_0",
+    boxed
+)]
 pub fn invalid_named_arg_title(named_arg: Obj, escape: u8, tick: &Obj, s: &Obj) -> Obj {
     use lean_types::lean::elab::arg::NamedArgApi as _;
     let name = NamedArg::from_obj(named_arg).name().clone();
@@ -6747,17 +7016,29 @@ pub fn invalid_named_arg_title(named_arg: Obj, escape: u8, tick: &Obj, s: &Obj) 
 }
 
 /// `throwNoExpectedType`'s code-action title (its suggestions' `_lam_0`): `s!"Change to {s}"`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType.spec_0._lam_0",
+    boxed
+)]
 pub fn change_to_title(s: &Obj) -> Obj {
     LString::new(&format!("Change to {}", LString::cast_ref(s).as_str())).into_obj()
 }
 
 /// `throwInvalidFieldAt`'s code-action title (its suggestions' `_lam_0`): `s!"Change to .{s}"`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt.spec_4._lam_0",
+    boxed
+)]
 pub fn change_to_field_title(s: &Obj) -> Obj {
     LString::new(&format!("Change to .{}", LString::cast_ref(s).as_str())).into_obj()
 }
 
 /// `findDeprecatedBinderName?`'s code-action title (its loop's `_lam_0`):
 /// `` s!"Rename argument `{entry.oldArg}` to `{s}`" ``.
+#[lean_obj::lean_export(
+    "List.forIn'.loop._at_._private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName?.spec_3._redArg._lam_0",
+    boxed
+)]
 pub fn rename_argument_title(old_arg: Obj, escape: u8, s: &Obj) -> Obj {
     let old = slean_init::core_data::init::data::to_string::name::name_to_string(
         Name::from_obj(old_arg),
@@ -6773,6 +7054,10 @@ pub fn rename_argument_title(old_arg: Obj, escape: u8, s: &Obj) -> Obj {
 
 /// `synthesizePendingAndNormalizeFunType`'s code-action title (its loop's `_lam_0`):
 /// `` s!"Delete deprecated argument `{entry.oldArg}`" ``.
+#[lean_obj::lean_export(
+    "List.forIn'.loop._at_._private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormalizeFunType.spec_1._redArg._lam_0",
+    boxed
+)]
 pub fn delete_argument_title(old_arg: Obj, escape: u8, _s: &Obj) -> Obj {
     let old = slean_init::core_data::init::data::to_string::name::name_to_string(
         Name::from_obj(old_arg),

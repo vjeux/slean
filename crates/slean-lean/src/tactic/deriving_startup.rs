@@ -32,6 +32,12 @@ fn register(
 }
 
 /// `src/Lean/Elab/Deriving/BEq.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.BEq.0.Lean.Elab.Deriving.BEq.initFn._@.Lean.Elab.Deriving.BEq.993467269._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_beq() -> Result<Obj, IoError> {
     register(
         &[(&["BEq"], beq())],
@@ -48,6 +54,12 @@ pub fn init_fn_deriving_beq() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/DecEq.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.initFn._@.Lean.Elab.Deriving.DecEq.2689463041._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_dec_eq() -> Result<Obj, IoError> {
     register(
         &[(&["DecidableEq"], dec_eq())],
@@ -64,6 +76,12 @@ pub fn init_fn_deriving_dec_eq() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/FromToJson.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.initFn._@.Lean.Elab.Deriving.FromToJson.2304768170._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_from_to_json() -> Result<Obj, IoError> {
     register(
         &[
@@ -86,6 +104,12 @@ pub fn init_fn_deriving_from_to_json() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/Hashable.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Hashable.0.Lean.Elab.Deriving.Hashable.initFn._@.Lean.Elab.Deriving.Hashable.4079464183._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_hashable() -> Result<Obj, IoError> {
     register(
         &[(&["Hashable"], hashable())],
@@ -102,6 +126,12 @@ pub fn init_fn_deriving_hashable() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/Inhabited.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.initFn._@.Lean.Elab.Deriving.Inhabited.1810264634._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_inhabited() -> Result<Obj, IoError> {
     register(
         &[(&["Inhabited"], inhabited())],
@@ -118,6 +148,12 @@ pub fn init_fn_deriving_inhabited() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/LawfulBEq.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.LawfulBEq.0.Lean.Elab.Deriving.LawfulBEq.initFn._@.Lean.Elab.Deriving.LawfulBEq.3244286355._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_lawful_beq() -> Result<Obj, IoError> {
     register(
         &[(&["LawfulBEq"], lawful_beq())],
@@ -134,11 +170,23 @@ pub fn init_fn_deriving_lawful_beq() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/Nonempty.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Nonempty.0.Lean.Elab.Deriving.initFn._@.Lean.Elab.Deriving.Nonempty.1889502729._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_nonempty() -> Result<Obj, IoError> {
     register(&[(&["Nonempty"], nonempty())], &[], || unreachable!())
 }
 
 /// `src/Lean/Elab/Deriving/Ord.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Ord.0.Lean.Elab.Deriving.Ord.initFn._@.Lean.Elab.Deriving.Ord.1187715530._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_ord() -> Result<Obj, IoError> {
     register(
         &[(&["Ord"], ord())],
@@ -155,6 +203,12 @@ pub fn init_fn_deriving_ord() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/ReflBEq.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.ReflBEq.0.Lean.Elab.Deriving.ReflBEq.initFn._@.Lean.Elab.Deriving.ReflBEq.333339820._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_refl_beq() -> Result<Obj, IoError> {
     register(
         &[(&["ReflBEq"], refl_beq())],
@@ -171,6 +225,12 @@ pub fn init_fn_deriving_refl_beq() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/Repr.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.initFn._@.Lean.Elab.Deriving.Repr.1829928117._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_repr() -> Result<Obj, IoError> {
     register(
         &[(&["Repr"], repr())],
@@ -187,11 +247,23 @@ pub fn init_fn_deriving_repr() -> Result<Obj, IoError> {
 }
 
 /// `src/Lean/Elab/Deriving/SizeOf.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.SizeOf.0.Lean.Elab.Deriving.SizeOf.initFn._@.Lean.Elab.Deriving.SizeOf.388027031._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_size_of() -> Result<Obj, IoError> {
     register(&[(&["SizeOf"], size_of())], &[], || unreachable!())
 }
 
 /// `src/Lean/Elab/Deriving/ToExpr.lean`'s `builtin_initialize`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.initFn._@.Lean.Elab.Deriving.ToExpr.1932707508._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deriving_to_expr() -> Result<Obj, IoError> {
     register(
         &[(&["Lean", "ToExpr"], to_expr())],

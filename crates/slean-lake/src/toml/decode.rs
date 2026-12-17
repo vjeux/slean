@@ -43,6 +43,7 @@ fn value_ref(v: &Obj) -> Obj {
 }
 
 /// `Lake.Toml.logDecodeErrorAt ref msg`.
+#[lean_obj::lean_export("Lake.Toml.logDecodeErrorAt")]
 pub fn log_decode_error_at(r: Syntax, msg: LString, es: Errors) -> EResult<Obj, Errors, Unit> {
     let e = Obj::new_ctor(0, [r.into_obj(), msg.into_obj()], 0).finish();
     EResult::ok(Unit::unit(), es.push(e))
@@ -59,11 +60,13 @@ fn of_tag<T: Value>(v: Obj, tag: u8, msg: &str, es: Errors) -> EResult<Unit, Err
 }
 
 /// `Lake.Toml.Value.decodeString`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeString")]
 pub fn decode_string(v: Obj, es: Errors) -> EResult<Unit, Errors, LString> {
     of_tag(v, 0, "expected string", es)
 }
 
 /// `Lake.Toml.Value.decodeName`: a string, read as a name (`String.toName`), not anonymous.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeName")]
 pub fn decode_name(v: Obj, es: Errors) -> EResult<Unit, Errors, Name> {
     let r = value_ref(&v);
     let c = v.ctor().expect("a TOML value");
@@ -81,11 +84,13 @@ pub fn decode_name(v: Obj, es: Errors) -> EResult<Unit, Errors, Name> {
 }
 
 /// `Lake.Toml.Value.decodeInt`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeInt")]
 pub fn decode_int(v: Obj, es: Errors) -> EResult<Unit, Errors, Int> {
     of_tag(v, 1, "expected integer", es)
 }
 
 /// `Lake.Toml.Value.decodeNat`: a nonnegative integer.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeNat")]
 pub fn decode_nat(v: Obj, es: Errors) -> EResult<Unit, Errors, Nat> {
     let c = v.ctor().expect("a TOML value");
     if c.tag() == 1 {
@@ -98,6 +103,7 @@ pub fn decode_nat(v: Obj, es: Errors) -> EResult<Unit, Errors, Nat> {
 }
 
 /// `Lake.Toml.Value.decodeFloat`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeFloat")]
 pub fn decode_float(v: Obj, es: Errors) -> EResult<Unit, Errors, Boxed<f64>> {
     let c = v.ctor().expect("a TOML value");
     if c.tag() == 2 {
@@ -108,6 +114,7 @@ pub fn decode_float(v: Obj, es: Errors) -> EResult<Unit, Errors, Boxed<f64>> {
 }
 
 /// `Lake.Toml.Value.decodeBool`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeBool")]
 pub fn decode_bool(v: Obj, es: Errors) -> EResult<Unit, Errors, Boxed<bool>> {
     let c = v.ctor().expect("a TOML value");
     if c.tag() == 3 {
@@ -118,16 +125,19 @@ pub fn decode_bool(v: Obj, es: Errors) -> EResult<Unit, Errors, Boxed<bool>> {
 }
 
 /// `Lake.Toml.Value.decodeDateTime`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeDateTime")]
 pub fn decode_date_time(v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     of_tag(v, 4, "expected date-time", es)
 }
 
 /// `Lake.Toml.Value.decodeValueArray`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeValueArray")]
 pub fn decode_value_array(v: Obj, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
     of_tag(v, 5, "expected array", es)
 }
 
 /// `Lake.Toml.Value.decodeTable`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeTable")]
 pub fn decode_table(v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     of_tag(v, 6, "expected table", es)
 }
@@ -143,6 +153,7 @@ pub(crate) fn table_find<'a>(t: &'a Obj, k: &Name) -> Option<&'a Obj> {
 }
 
 /// `Lake.Toml.Table.decodeValue t k ref`: the key's value, or the error that it is missing.
+#[lean_obj::lean_export("Lake.Toml.Table.decodeValue")]
 pub fn decode_value(t: Obj, k: Name, r: Syntax, es: Errors) -> EResult<Unit, Errors, Obj> {
     match table_find(&t, &k) {
         Some(v) => EResult::ok(v.clone(), es),
@@ -160,6 +171,7 @@ pub fn decode_value(t: Obj, k: Name, r: Syntax, es: Errors) -> EResult<Unit, Err
 /// `Lake.Toml.Table.decodeNameMap dec t`: the table's values, each decoded by the instance (its
 /// `decode` function), into a name map. After the first value that fails to decode, the rest
 /// are not decoded (`mergeErrors` passes an earlier error through).
+#[lean_obj::lean_export("Lake.Toml.Table.decodeNameMap", erased = [0], red_arg(x1, x2, x3))]
 pub fn decode_name_map(dec: Obj, t: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     use lean_containers::TreeMapExt;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -212,18 +224,21 @@ fn fail<T: Value>(es: Errors) -> EResult<Unit, Errors, T> {
 }
 
 /// `Lake.Toml.ensureDecode x`: `x`'s value if it logged no errors, else an error.
+#[lean_obj::lean_export("Lake.Toml.ensureDecode", erased = [0])]
 pub fn ensure_decode(x: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     let (_, a, es) = run(&x, es);
     if es.is_empty() { ok(a, es) } else { fail(es) }
 }
 
 /// `Lake.Toml.tryDecodeD default x`.
+#[lean_obj::lean_export("Lake.Toml.tryDecodeD", erased = [0])]
 pub fn try_decode_d(default: Obj, x: Obj, es: Errors) -> EResult<Obj, Errors, Obj> {
     let (tag, a, es) = run(&x, es);
     ok(if tag == 0 { a } else { default }, es)
 }
 
 /// `Lake.Toml.tryDecode? x`.
+#[lean_obj::lean_export("Lake.Toml.tryDecode?", erased = [0])]
 pub fn try_decode_q(x: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
     let (tag, a, es) = run(&x, es);
     ok(
@@ -237,6 +252,7 @@ pub fn try_decode_q(x: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
 }
 
 /// `Lake.Toml.tryDecode x` (the instance's default on an error).
+#[lean_obj::lean_export("Lake.Toml.tryDecode", erased = [0])]
 pub fn try_decode(
     inst: lean_types::init::prelude::Inhabited<Obj>,
     x: Obj,
@@ -246,6 +262,7 @@ pub fn try_decode(
 }
 
 /// `Lake.Toml.optDecodeD default a? f`.
+#[lean_obj::lean_export("Lake.Toml.optDecodeD", erased = [0, 1])]
 pub fn opt_decode_d(
     default: Obj,
     a_q: LOption<Obj>,
@@ -262,6 +279,7 @@ pub fn opt_decode_d(
 }
 
 /// `Lake.Toml.optDecode a? f` (the instance's default).
+#[lean_obj::lean_export("Lake.Toml.optDecode", erased = [0, 1])]
 pub fn opt_decode(
     inst: lean_types::init::prelude::Inhabited<Obj>,
     a_q: LOption<Obj>,
@@ -272,6 +290,7 @@ pub fn opt_decode(
 }
 
 /// `Lake.Toml.optDecode? a? f`: `none`, or `f a` as `some` (`none` on its error).
+#[lean_obj::lean_export("Lake.Toml.optDecode?", erased = [0, 1])]
 pub fn opt_decode_q(a_q: LOption<Obj>, f: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
     match a_q.get() {
         Some(a) => {
@@ -283,6 +302,7 @@ pub fn opt_decode_q(a_q: LOption<Obj>, f: Obj, es: Errors) -> EResult<Obj, Error
 }
 
 /// `Lake.Toml.mergeErrors x₁ x₂ f`: both values under `f`; after an error of `x₁`, `x₂` is not run.
+#[lean_obj::lean_export("Lake.Toml.mergeErrors", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn merge_errors(x1: Obj, x2: Obj, f: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     let (t1, a, es) = run(&x1, es);
     if t1 != 0 {
@@ -296,6 +316,7 @@ pub fn merge_errors(x1: Obj, x2: Obj, f: Obj, es: Errors) -> EResult<Unit, Error
 }
 
 /// `Lake.Toml.throwDecodeErrorAt ref msg`.
+#[lean_obj::lean_export("Lake.Toml.throwDecodeErrorAt", erased = [0])]
 pub fn throw_decode_error_at(r: Syntax, msg: LString, es: Errors) -> EResult<Unit, Errors, Obj> {
     let e = Obj::new_ctor(0, [r.into_obj(), msg.into_obj()], 0).finish();
     fail(es.push(e))
@@ -303,6 +324,7 @@ pub fn throw_decode_error_at(r: Syntax, msg: LString, es: Errors) -> EResult<Uni
 
 /// `Lake.Toml.decodeArray vs`: each value decoded and pushed; after the first error, the rest
 /// are not decoded (`mergeErrors`).
+#[lean_obj::lean_export("Lake.Toml.decodeArray", erased = [0], red_arg(x1, x2, x3))]
 pub fn decode_array(dec: Obj, vs: LArray<Obj>, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
     let mut out = Vec::with_capacity(vs.len());
     let mut es = es;
@@ -318,12 +340,14 @@ pub fn decode_array(dec: Obj, vs: LArray<Obj>, es: Errors) -> EResult<Unit, Erro
 }
 
 /// `Lake.decodeToml v` (`DecodeToml.decode`).
+#[lean_obj::lean_export("Lake.decodeToml", erased = [0])]
 pub fn decode_toml(dec: Obj, v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     let (tag, a, es) = decode_with(&dec, v, es);
     if tag == 0 { ok(a, es) } else { fail(es) }
 }
 
 /// `Lake.Toml.Value.decodeArray v`: an array value, its elements decoded.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeArray", erased = [0])]
 pub fn value_decode_array(dec: Obj, v: Obj, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
     let c = v.ctor().expect("a TOML value");
     if c.tag() != 5 {
@@ -333,6 +357,7 @@ pub fn value_decode_array(dec: Obj, v: Obj, es: Errors) -> EResult<Unit, Errors,
 }
 
 /// `Lake.Toml.Value.decodeArrayOrSingleton v`: an array's elements decoded, or the one value.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeArrayOrSingleton", erased = [0])]
 pub fn decode_array_or_singleton(
     dec: Obj,
     v: Obj,
@@ -352,6 +377,7 @@ pub fn decode_array_or_singleton(
 
 /// `Lake.Toml.decodeKeyval k v`: the value decoded, the errors it adds prefixed with
 /// `key <k>: `.
+#[lean_obj::lean_export("Lake.Toml.decodeKeyval", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn decode_keyval(dec: Obj, k: Name, v: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     let ini = es.len();
     let (tag, a, es) = decode_with(&dec, v, es);
@@ -378,6 +404,7 @@ pub fn decode_keyval(dec: Obj, k: Name, v: Obj, es: Errors) -> EResult<Unit, Err
 }
 
 /// `Lake.Toml.Table.decode t k ref`: the key's value (or the missing-key error) decoded.
+#[lean_obj::lean_export("Lake.Toml.Table.decode", erased = [0])]
 pub fn table_decode(
     dec: Obj,
     t: Obj,
@@ -399,6 +426,7 @@ pub fn table_decode(
 }
 
 /// `Lake.Toml.Table.decode? t k`.
+#[lean_obj::lean_export("Lake.Toml.Table.decode?", erased = [0])]
 pub fn table_decode_q(
     dec: Obj,
     t: Obj,
@@ -427,6 +455,7 @@ pub fn table_decode_q(
 }
 
 /// `Lake.Toml.Table.decodeD t k default`.
+#[lean_obj::lean_export("Lake.Toml.Table.decodeD", erased = [0])]
 pub fn table_decode_d(
     dec: Obj,
     t: Obj,
@@ -441,6 +470,7 @@ pub fn table_decode_d(
 }
 
 /// `Lake.Toml.Table.tryDecode t k ref` (the instance's default on an error).
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecode", erased = [0])]
 pub fn table_try_decode(
     inst: lean_types::init::prelude::Inhabited<Obj>,
     dec: Obj,
@@ -463,6 +493,7 @@ pub fn table_try_decode(
 }
 
 /// `Lake.Toml.Table.tryDecode? t k`: `optDecode? (t.find? k) dec.decode`.
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecode?", erased = [0])]
 pub fn table_try_decode_q(
     dec: Obj,
     t: Obj,
@@ -486,6 +517,7 @@ pub fn table_try_decode_q(
 }
 
 /// `Lake.Toml.Table.tryDecodeD k default t`: `optDecodeD default (t.find? k) dec.decode`.
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecodeD", erased = [0])]
 pub fn table_try_decode_d(
     dec: Obj,
     k: Name,
@@ -506,21 +538,25 @@ pub fn table_try_decode_d(
 // erased arguments, on untyped objects.
 
 /// `Lake.Toml.ensureDecode._redArg`.
+#[lean_obj::lean_export("Lake.Toml.ensureDecode._redArg")]
 pub fn ensure_decode_red_arg(x: Obj, es: Obj) -> Obj {
     ensure_decode(x, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.tryDecodeD._redArg`.
+#[lean_obj::lean_export("Lake.Toml.tryDecodeD._redArg")]
 pub fn try_decode_d_red_arg(default: Obj, x: Obj, es: Obj) -> Obj {
     try_decode_d(default, x, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.tryDecode?._redArg`.
+#[lean_obj::lean_export("Lake.Toml.tryDecode?._redArg")]
 pub fn try_decode_q_red_arg(x: Obj, es: Obj) -> Obj {
     try_decode_q(x, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.tryDecode._redArg`.
+#[lean_obj::lean_export("Lake.Toml.tryDecode._redArg")]
 pub fn try_decode_red_arg(inst: Obj, x: Obj, es: Obj) -> Obj {
     try_decode(
         lean_types::init::prelude::Inhabited::from_obj(inst),
@@ -531,11 +567,13 @@ pub fn try_decode_red_arg(inst: Obj, x: Obj, es: Obj) -> Obj {
 }
 
 /// `Lake.Toml.optDecodeD._redArg`.
+#[lean_obj::lean_export("Lake.Toml.optDecodeD._redArg")]
 pub fn opt_decode_d_red_arg(default: Obj, a_q: Obj, f: Obj, es: Obj) -> Obj {
     opt_decode_d(default, LOption::from_obj(a_q), f, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.optDecode._redArg`.
+#[lean_obj::lean_export("Lake.Toml.optDecode._redArg")]
 pub fn opt_decode_red_arg(inst: Obj, a_q: Obj, f: Obj, es: Obj) -> Obj {
     opt_decode(
         lean_types::init::prelude::Inhabited::from_obj(inst),
@@ -547,11 +585,13 @@ pub fn opt_decode_red_arg(inst: Obj, a_q: Obj, f: Obj, es: Obj) -> Obj {
 }
 
 /// `Lake.Toml.optDecode?._redArg`.
+#[lean_obj::lean_export("Lake.Toml.optDecode?._redArg")]
 pub fn opt_decode_q_red_arg(a_q: Obj, f: Obj, es: Obj) -> Obj {
     opt_decode_q(LOption::from_obj(a_q), f, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.throwDecodeErrorAt._redArg`.
+#[lean_obj::lean_export("Lake.Toml.throwDecodeErrorAt._redArg")]
 pub fn throw_decode_error_at_red_arg(r: Obj, msg: Obj, es: Obj) -> Obj {
     throw_decode_error_at(
         Syntax::from_obj(r),
@@ -562,21 +602,25 @@ pub fn throw_decode_error_at_red_arg(r: Obj, msg: Obj, es: Obj) -> Obj {
 }
 
 /// `Lake.decodeToml._redArg`.
+#[lean_obj::lean_export("Lake.decodeToml._redArg")]
 pub fn decode_toml_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
     decode_toml(dec, v, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Value.decodeArray._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeArray._redArg")]
 pub fn value_decode_array_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
     value_decode_array(dec, v, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Value.decodeArrayOrSingleton._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Value.decodeArrayOrSingleton._redArg")]
 pub fn decode_array_or_singleton_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
     decode_array_or_singleton(dec, v, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Table.decode._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.decode._redArg")]
 pub fn table_decode_red_arg(dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
     table_decode(
         dec,
@@ -589,16 +633,19 @@ pub fn table_decode_red_arg(dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
 }
 
 /// `Lake.Toml.Table.decode?._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.decode?._redArg")]
 pub fn table_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
     table_decode_q(dec, t, Name::from_obj(k), Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Table.decodeD._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.decodeD._redArg")]
 pub fn table_decode_d_red_arg(dec: Obj, t: Obj, k: Obj, default: Obj, es: Obj) -> Obj {
     table_decode_d(dec, t, Name::from_obj(k), default, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Table.tryDecode._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecode._redArg")]
 pub fn table_try_decode_red_arg(inst: Obj, dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
     table_try_decode(
         lean_types::init::prelude::Inhabited::from_obj(inst),
@@ -612,11 +659,13 @@ pub fn table_try_decode_red_arg(inst: Obj, dec: Obj, t: Obj, k: Obj, r: Obj, es:
 }
 
 /// `Lake.Toml.Table.tryDecode?._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecode?._redArg")]
 pub fn table_try_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
     table_try_decode_q(dec, t, Name::from_obj(k), Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Table.tryDecodeD._redArg`.
+#[lean_obj::lean_export("Lake.Toml.Table.tryDecodeD._redArg")]
 pub fn table_try_decode_d_red_arg(dec: Obj, k: Obj, default: Obj, t: Obj, es: Obj) -> Obj {
     table_try_decode_d(dec, Name::from_obj(k), default, t, Errors::from_obj(es)).into_obj()
 }
@@ -635,47 +684,56 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.Value.instDecodeTomlBool`: `⟨Value.decodeBool⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlBool")]
 pub fn inst_decode_toml_bool() -> Obj {
     decode_bool_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlDateTime`: `⟨Value.decodeDateTime⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlDateTime")]
 pub fn inst_decode_toml_date_time() -> Obj {
     decode_date_time_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlFilePath`: `⟨fun v => FilePath.mk <$> v.decodeString⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFilePath")]
 pub fn inst_decode_toml_file_path() -> Obj {
     decode_file_path_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlFloat`: `⟨Value.decodeFloat⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFloat")]
 pub fn inst_decode_toml_float() -> Obj {
     decode_float_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlInt`: `⟨Value.decodeInt⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlInt")]
 pub fn inst_decode_toml_int() -> Obj {
     decode_int_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlName`: `⟨Value.decodeName⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlName")]
 pub fn inst_decode_toml_name() -> Obj {
     decode_name_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlNat`: `⟨Value.decodeNat⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlNat")]
 pub fn inst_decode_toml_nat() -> Obj {
     decode_nat_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlString`: `⟨Value.decodeString⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlString")]
 pub fn inst_decode_toml_string() -> Obj {
     decode_string_pap().into_obj()
 }
 
 /// `Lake.Toml.Value.instDecodeTomlFilePath._lam_0`: `FilePath.mk <$> v.decodeString` (a path is
 /// its string).
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlFilePath._lam_0")]
 pub fn inst_decode_toml_file_path_lam_0(v: Obj, es: Obj) -> Obj {
     decode_string(v, Errors::from_obj(es)).into_obj()
 }
@@ -692,26 +750,31 @@ lean_obj::import! {
 }
 
 /// `instance : DecodeToml Value := ⟨pure⟩` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Decode.0.Lake.Toml.instDecodeTomlValue")]
 pub fn inst_decode_toml_value() -> Obj {
     estate_pure_pap(Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)).into_obj()
 }
 
 /// `instance : DecodeToml Table := ⟨Value.decodeTable⟩` (private).
+#[lean_obj::lean_export("_private.Lake.Toml.Decode.0.Lake.Toml.Value.instDecodeTomlTable")]
 pub fn inst_decode_toml_table() -> Obj {
     decode_table_pap().into_obj()
 }
 
 /// `instance [DecodeToml α] : DecodeToml (Array α) := ⟨Value.decodeArray⟩`.
+#[lean_obj::lean_export("Lake.Toml.Value.instDecodeTomlArray", erased = [0], red_arg(x1))]
 pub fn inst_decode_toml_array(inst: Obj) -> Obj {
     decode_array_pap(Obj::boxed(0), inst).into_obj()
 }
 
 /// `instance [DecodeToml α] : DecodeToml (NameMap α)`: the value as a table, then its entries.
+#[lean_obj::lean_export("Lake.Toml.Table.instDecodeTomlNameMap", erased = [0], red_arg(x1))]
 pub fn inst_decode_toml_name_map(inst: Obj) -> Obj {
     decode_name_map_k_pap(inst).into_obj()
 }
 
 /// Its decoder: `decodeNameMap (← v.decodeTable)`.
+#[lean_obj::lean_export("Lake.Toml.Table.instDecodeTomlNameMap._redArg._lam_0")]
 pub fn inst_decode_toml_name_map_lam_0(inst: Obj, v: Obj, s: Obj) -> Obj {
     let r = decode_table_c(v, s);
     let c = r.ctor().expect("an EStateM.Result");

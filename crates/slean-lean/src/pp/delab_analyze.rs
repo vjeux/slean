@@ -275,58 +275,75 @@ pub mod entries {
     use super::*;
 
     /// `isNonConstFun`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isNonConstFun", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn is_non_const_fun(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
         Ok(super::is_non_const_fun(motive))
     }
     /// `isType2Type`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isType2Type", boxed)]
     pub fn is_type2_type(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
         super::is_type2_type(m, &motive)
     }
     /// `isFOLike`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isFOLike", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn is_fo_like(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
         Ok(super::is_fo_like(motive))
     }
     /// `isIdLike`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isIdLike", boxed)]
     pub fn is_id_like(arg: &Expr) -> bool {
         super::is_id_like(arg)
     }
     /// `isStructureInstance`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isStructureInstance", boxed)]
     pub fn is_structure_instance(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_structure_instance(m, &e)
     }
     /// `TopDownAnalyze.hasMVarAtCurrDepth`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasMVarAtCurrDepth", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn has_mvar_at_curr_depth(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         Ok(super::has_mvar_at_curr_depth(m, &e))
     }
     /// `TopDownAnalyze.hasLevelMVarAtCurrDepth`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasLevelMVarAtCurrDepth", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn has_level_mvar_at_curr_depth(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         Ok(super::has_level_mvar_at_curr_depth(m, &e))
     }
     /// `TopDownAnalyze.isHBinOp`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHBinOp", boxed)]
     pub fn is_h_bin_op(e: &Expr) -> bool {
         super::is_h_bin_op(e)
     }
     /// `TopDownAnalyze.isHigherOrder`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHigherOrder", boxed)]
     pub fn is_higher_order(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
         super::is_higher_order(m, &ty)
     }
     /// `TopDownAnalyze.isFunLike`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isFunLike", boxed)]
     pub fn is_fun_like(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::is_fun_like(m, &e)
     }
     /// `TopDownAnalyze.isSubstLike`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isSubstLike", boxed)]
     pub fn is_subst_like(e: &Expr) -> bool {
         super::is_subst_like(e)
     }
     /// `TopDownAnalyze.nameNotRoundtrippable`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable",
+        boxed
+    )]
     pub fn name_not_roundtrippable(n: &Name) -> bool {
         super::name_not_roundtrippable(n)
     }
     /// `TopDownAnalyze.mvarName`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.mvarName", boxed)]
     pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
         super::mvar_name(m, mvar)
     }
     /// `TopDownAnalyze.containsBadMax`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.containsBadMax", boxed)]
     pub fn contains_bad_max(l: &Level) -> bool {
         super::contains_bad_max(l)
     }
@@ -1342,18 +1359,28 @@ pub mod entries2 {
     use super::*;
 
     /// `TopDownAnalyze.replaceLPsWithVars`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.replaceLPsWithVars",
+        boxed
+    )]
     pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::replace_lps_with_vars(m, e)
     }
     /// `TopDownAnalyze.isDefEqAssigning`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isDefEqAssigning",
+        boxed
+    )]
     pub fn is_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
         super::is_def_eq_assigning(m, t, s)
     }
     /// `TopDownAnalyze.checkpointDefEq`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkpointDefEq", boxed)]
     pub fn checkpoint_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
         super::checkpoint_def_eq_assigning(m, t, s)
     }
     /// `topDownAnalyze`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.topDownAnalyze", boxed)]
     pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<TreeMap<Nat, Options>> {
         super::top_down_analyze(m, e)
     }
@@ -1361,6 +1388,7 @@ pub mod entries2 {
 
 /// `returnsPi motive` (`src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`): whether the
 /// motive's body under its lambdas is a function type.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.returnsPi", boxed)]
 pub fn returns_pi(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
     // `lambdaTelescope` = `lambdaTelescopeImp e true false true false none k`
     crate::meta::imports::lambda_telescope_imp(
@@ -1382,20 +1410,33 @@ pub mod entries3 {
     use super::*;
 
     /// `isSimpleHOFun motive`: `!(← returnsPi motive) && !(← isNonConstFun motive)`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isSimpleHOFun", boxed)]
     pub fn is_simple_ho_fun(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
         let returns_pi = super::returns_pi(m, motive.clone())?;
         let non_const = super::is_non_const_fun(&motive);
         Ok(!returns_pi && !non_const)
     }
     /// `valUnknown e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown",
+        boxed
+    )]
     pub fn val_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::val_unknown(m, &e)
     }
     /// `typeUnknown e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.typeUnknown",
+        boxed
+    )]
     pub fn type_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::type_unknown(m, &e)
     }
     /// `nameNotRoundtrippable.containsNum n`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable.containsNum",
+        boxed
+    )]
     pub fn contains_num(n: &Name) -> bool {
         super::contains_num(n)
     }
@@ -1418,50 +1459,62 @@ pub mod option_globals {
     }
 
     /// `pp.analyze` (`false`).
+    #[lean_obj::lean_export("Lean.pp.analyze")]
     pub fn analyze() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze"], false)
     }
     /// `pp.analyze.checkInstances` (`false`).
+    #[lean_obj::lean_export("Lean.pp.analyze.checkInstances")]
     pub fn check_instances() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "checkInstances"], false)
     }
     /// `pp.analyze.typeAscriptions` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.typeAscriptions")]
     pub fn type_ascriptions() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "typeAscriptions"], true)
     }
     /// `pp.analyze.trustSubst` (`false`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustSubst")]
     pub fn trust_subst() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustSubst"], false)
     }
     /// `pp.analyze.trustOfNat` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustOfNat")]
     pub fn trust_of_nat() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustOfNat"], true)
     }
     /// `pp.analyze.trustOfScientific` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustOfScientific")]
     pub fn trust_of_scientific() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustOfScientific"], true)
     }
     /// `pp.analyze.trustSubtypeMk` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustSubtypeMk")]
     pub fn trust_subtype_mk() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustSubtypeMk"], true)
     }
     /// `pp.analyze.trustId` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustId")]
     pub fn trust_id() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustId"], true)
     }
     /// `pp.analyze.trustKnownFOType2TypeHOFuns` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.trustKnownFOType2TypeHOFuns")]
     pub fn trust_known_fo_type2_type_ho_funs() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "trustKnownFOType2TypeHOFuns"], true)
     }
     /// `pp.analyze.omitMax` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.omitMax")]
     pub fn omit_max() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "omitMax"], true)
     }
     /// `pp.analyze.knowsType` (`true`).
+    #[lean_obj::lean_export("Lean.pp.analyze.knowsType")]
     pub fn knows_type() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "knowsType"], true)
     }
     /// `pp.analyze.explicitHoles` (`false`).
+    #[lean_obj::lean_export("Lean.pp.analyze.explicitHoles")]
     pub fn explicit_holes() -> LeanOption<Boxed<bool>> {
         opt(&["pp", "analyze", "explicitHoles"], false)
     }
@@ -1535,18 +1588,25 @@ pub mod analyze_m_entries {
     use super::*;
 
     /// `tryUnify e₁ e₂`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.tryUnify", boxed)]
     pub fn try_unify(m: &mut AnalyzeM<'_>, e1: Expr, e2: Expr) -> R<()> {
         at_analyze_m(m, |m, _, st| super::try_unify(m, st, e1, e2))
     }
     /// `inspectOutParams arg mvar`.
+    #[lean_obj::lean_export(
+        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.inspectOutParams",
+        boxed
+    )]
     pub fn inspect_out_params(m: &mut AnalyzeM<'_>, arg: Expr, mvar: Expr) -> R<()> {
         at_analyze_m(m, |m, _, st| super::inspect_out_params(m, st, &arg, &mvar))
     }
     /// `isTrivialBottomUp e`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isTrivialBottomUp", boxed, red_arg(x0 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn is_trivial_bottom_up(m: &mut AnalyzeM<'_>, e: &Expr) -> R<bool> {
         Ok(super::is_trivial_bottom_up(m.inner(), e))
     }
     /// `canBottomUp e mvar? fuel`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.canBottomUp", boxed)]
     pub fn can_bottom_up(
         m: &mut AnalyzeM<'_>,
         e: Expr,
@@ -1561,6 +1621,7 @@ pub mod analyze_m_entries {
     }
     /// `withKnowing knowsType knowsLevel x` (its type argument erased): `x` under the reader
     /// with those two fields.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.withKnowing", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_knowing(
         m: &mut AnalyzeM<'_>,
         knows_type: bool,
@@ -1578,6 +1639,7 @@ pub mod analyze_m_entries {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     /// `checkKnowsType`: throws `analyzeFailureId` unless the type is known.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkKnowsType", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn check_knows_type(m: &mut AnalyzeM<'_>) -> R<()> {
         if !m.ctx().knows_type() {
             return Err(lean_types::lean::exception::Exception::internal(
@@ -1588,59 +1650,108 @@ pub mod analyze_m_entries {
         Ok(())
     }
     /// `annotateBoolAt n pos`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBoolAt", boxed)]
     pub fn annotate_bool_at(m: &mut AnalyzeM<'_>, n: Name, pos: Nat) -> R<()> {
         at_analyze_m(m, |m, _, st| super::annotate_bool_at(m, st, n, &pos))
     }
     /// `annotateBool n`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.annotateBool", boxed)]
     pub fn annotate_bool(m: &mut AnalyzeM<'_>, n: Name) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::annotate_bool_at(m, st, n, &cx.pos))
     }
     /// `analyze parentIsApp`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze", boxed)]
     pub fn analyze(m: &mut AnalyzeM<'_>, parent_is_app: bool) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze(m, cx, st, parent_is_app))
     }
     /// `analyze.analyzeApp`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeApp",
+        boxed
+    )]
     pub fn analyze_app(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_app(m, cx, st))
     }
     /// `analyze.analyzeAppStaged f args`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeAppStaged",
+        boxed
+    )]
     pub fn analyze_app_staged(m: &mut AnalyzeM<'_>, f: Expr, args: LArray<Expr>) -> R<()> {
         let args: Vec<Expr> = args.iter().cloned().collect();
         at_analyze_m(m, |m, cx, st| super::analyze_app_staged(m, cx, st, f, args))
     }
     /// `analyze.analyzeConst`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeConst",
+        boxed
+    )]
     pub fn analyze_const(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_const(m, cx, st))
     }
     /// `analyze.analyzeFVar`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeFVar",
+        boxed
+    )]
     pub fn analyze_fvar(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_fvar(m, cx, st))
     }
     /// `analyze.analyzeLam`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLam",
+        boxed
+    )]
     pub fn analyze_lam(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_lam(m, cx, st))
     }
     /// `analyze.analyzeLet`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLet",
+        boxed
+    )]
     pub fn analyze_let(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_let(m, cx, st))
     }
     /// `analyze.analyzeMData`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeMData",
+        boxed
+    )]
     pub fn analyze_mdata(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_mdata(m, cx, st))
     }
     /// `analyze.analyzePi`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzePi",
+        boxed
+    )]
     pub fn analyze_pi(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_pi(m, cx, st))
     }
     /// `analyze.analyzeProj`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeProj",
+        boxed
+    )]
     pub fn analyze_proj(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_proj(m, cx, st))
     }
     /// `analyze.analyzeSort`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeSort",
+        boxed,
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn analyze_sort(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::analyze_sort(m, cx, st))
     }
     /// `analyze.maybeAddBlockImplicit`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.maybeAddBlockImplicit",
+        boxed
+    )]
     pub fn maybe_add_block_implicit(m: &mut AnalyzeM<'_>) -> R<()> {
         at_analyze_m(m, |m, cx, st| super::maybe_add_block_implicit(m, cx, st))
     }
@@ -1648,6 +1759,11 @@ pub mod analyze_m_entries {
 
 /// `instance (priority := low) : MonadReaderOf SubExpr AnalyzeM`'s `read` (`_lam_0`):
 /// `Context.subExpr <$> read`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM._lam_0",
+    world,
+    boxed
+)]
 pub fn inst_monad_reader_of_sub_expr_analyze_m_read(
     ctx: &lean_obj::Obj,
     _sref: &lean_obj::Obj,
@@ -1665,6 +1781,7 @@ pub fn inst_monad_reader_of_sub_expr_analyze_m_read(
 /// `instance (priority := low) : MonadWithReaderOf SubExpr AnalyzeM`'s `withReader f x`
 /// (`_lam_0`): `fun ctx => x { ctx with subExpr := f ctx.subExpr }`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_with_reader_of_sub_expr_analyze_m_with_reader(
     f: lean_obj::Obj,
     x: lean_obj::Obj,

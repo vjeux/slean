@@ -377,45 +377,54 @@ pub fn add_fvar_subst(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId, fvar_id2: &FVarId
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.markSimplified", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn mark_simplified(s: &mut LcnfSimpM<'_>) -> Res<()> {
         super::mark_simplified(s);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.incVisited", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn inc_visited(s: &mut LcnfSimpM<'_>) -> Res<()> {
         super::inc_visited(s);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.incInline", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn inc_inline(s: &mut LcnfSimpM<'_>) -> Res<()> {
         super::inc_inline(s);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.incInlineLocal", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn inc_inline_local(s: &mut LcnfSimpM<'_>) -> Res<()> {
         super::inc_inline_local(s);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addMustInline", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn add_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: FVarId) -> Res<()> {
         super::add_must_inline(s, &fvar_id);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addFunOcc", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn add_fun_occ(s: &mut LcnfSimpM<'_>, fvar_id: FVarId) -> Res<()> {
         super::add_fun_occ(s, &fvar_id);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addFunHoOcc", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn add_fun_ho_occ(s: &mut LcnfSimpM<'_>, fvar_id: FVarId) -> Res<()> {
         super::add_fun_ho_occ(s, &fvar_id);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.updateFunDeclInfo", boxed, red_arg(x0, x1, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn update_fun_decl_info(s: &mut LcnfSimpM<'_>, code: Code, must_inline: bool) -> Res<()> {
         super::update_fun_decl_info(s, &code, must_inline)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withInlining", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_inlining(
         s: &mut LcnfSimpM<'_>,
         value: LetValue,
@@ -425,6 +434,10 @@ pub mod entries {
         super::with_inlining(s, &value, recursive, &x)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.SimpM.0.Lean.Compiler.LCNF.Simp.withInlining.check",
+        boxed
+    )]
     pub fn with_inlining_check(
         s: &mut LcnfSimpM<'_>,
         recursive: bool,
@@ -433,30 +446,37 @@ pub mod entries {
         super::with_inlining_check(s, recursive, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withIncRecDepth", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn with_inc_rec_depth(s: &mut LcnfSimpM<'_>, x: Obj) -> Res<Obj> {
         super::with_inc_rec_depth(s, &x)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Simp.SimpM.0.Lean.Compiler.LCNF.Simp.withIncRecDepth.throwMaxRecDepth", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn throw_max_rec_depth(s: &mut LcnfSimpM<'_>) -> Res<Obj> {
         super::throw_max_rec_depth(s)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withAddMustInline", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_add_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: FVarId, x: Obj) -> Res<Obj> {
         super::with_add_must_inline(s, &fvar_id, &x)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isOnceOrMustInline", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_once_or_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId) -> Res<bool> {
         Ok(super::is_once_or_must_inline(s, fvar_id))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isSmall", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn is_small(s: &mut LcnfSimpM<'_>, code: &Code) -> Res<bool> {
         super::is_small(s, code)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.shouldInlineLocal", boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn should_inline_local(s: &mut LcnfSimpM<'_>, decl: &FunDecl) -> Res<bool> {
         super::should_inline_local(s, decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.betaReduce", boxed)]
     pub fn beta_reduce(
         s: &mut LcnfSimpM<'_>,
         params: &LArray<Param>,
@@ -467,14 +487,17 @@ pub mod entries {
         super::beta_reduce(s, params, &code, &args, must_inline)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.eraseLetDecl", boxed, red_arg(x0 borrowed, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn erase_let_decl(s: &mut LcnfSimpM<'_>, decl: &LetDecl) -> Res<()> {
         super::erase_let_decl(s, decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.eraseFunDecl", boxed, red_arg(x0 borrowed, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn erase_fun_decl(s: &mut LcnfSimpM<'_>, decl: &FunDecl) -> Res<()> {
         super::erase_fun_decl(s, decl)
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.addFVarSubst", boxed, red_arg(x0, x1, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn add_fvar_subst(s: &mut LcnfSimpM<'_>, fvar_id: FVarId, fvar_id2: FVarId) -> Res<()> {
         super::add_fvar_subst(s, &fvar_id, &fvar_id2)
     }
@@ -489,22 +512,34 @@ pub mod entries {
     }
 
     /// `instMonadFVarSubstSimpMPureFalse`: its `getSubst` (a closed term; a one-method class).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadFVarSubstSimpMPureFalse")]
     pub fn inst_monad_fvar_subst_simp_m_pure_false() -> lean_obj::Obj {
         inst_paps::get_subst().into_obj()
     }
 
     /// `instMonadFVarSubstSimpMPureFalse._lam_0`: `getSubst`, `return (← get).subst`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.instMonadFVarSubstSimpMPureFalse._lam_0",
+        via = "Lean.Compiler.LCNF.Simp.SimpM",
+        boxed
+    )]
     pub fn get_subst_lam(s: &mut LcnfSimpM<'_>) -> Res<lean_obj::Obj> {
         Ok(s.with_state(|st| st.subst().clone()))
     }
 
     /// `instMonadFVarSubstStateSimpMPure`: its `modifySubst` (a closed term; a one-method class).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadFVarSubstStateSimpMPure")]
     pub fn inst_monad_fvar_subst_state_simp_m_pure() -> lean_obj::Obj {
         inst_paps::modify_subst().into_obj()
     }
 
     /// `instMonadFVarSubstStateSimpMPure._lam_0 f`: `modifySubst f`,
     /// `modify fun s => { s with subst := f s.subst }`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.instMonadFVarSubstStateSimpMPure._lam_0",
+        via = "Lean.Compiler.LCNF.Simp.SimpM",
+        boxed
+    )]
     pub fn modify_subst_lam(s: &mut LcnfSimpM<'_>, f: lean_obj::Obj) -> Res<lean_obj::Obj> {
         s.state().update(|st| {
             let v = lean_obj::closure::Closure::cast_ref(&f).apply1(st.subst().clone());
@@ -534,7 +569,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_compiler_lcnf_simp_instmonadsimpm "Lean.Compiler.LCNF.Simp.instMonadSimpM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM")] pub c_l_lean_compiler_lcnf_simp_instmonadsimpm "Lean.Compiler.LCNF.Simp.instMonadSimpM" = {
         let v82_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v82_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

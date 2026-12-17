@@ -14,6 +14,7 @@ lean_obj::import! {
 
 /// `e.replace f?` = `replaceImpl f? e`: each subterm `f?` maps to `some e'` replaced by `e'`
 /// (not entered), the others rebuilt from their replaced children, shared subterms once.
+#[lean_obj::lean_export("Lean.Expr.replace", boxed)]
 pub fn expr_replace(f: &Obj, e: &Expr) -> Expr {
     replace_impl(f, e)
 }

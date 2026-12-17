@@ -72,18 +72,27 @@ pub mod entries {
     use super::*;
 
     /// `isTactic`.
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.isTactic", boxed)]
     pub fn is_tactic(env: LeanEnvironment, kind: &Name) -> bool {
         super::is_tactic(&env, kind)
     }
     /// `getTacticExtensionString`.
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.getTacticExtensionString")]
     pub fn get_tactic_extension_string(env: LeanEnvironment, tactic: Name) -> LString {
         LString::new(&super::get_tactic_extension_string(env, tactic))
     }
     /// `getTacticExtensionString.bullet str` (private; tactic-meta, module handed over by runtime).
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.bullet"
+    )]
     pub fn bullet(s: LString) -> LString {
         LString::new(&super::bullet(s.as_str()))
     }
     /// `getTacticExtensionString.indentLine str` (private; its slice copied).
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.getTacticExtensionString.indentLine",
+        boxed
+    )]
     pub fn indent_line(s: &lean_types::init::data::string::defs::Slice) -> LString {
         let s = slean_init::core_data::init::data::string::basic::string_slice_copy(s);
         LString::new(&super::indent_line(s.as_str()))
@@ -99,6 +108,7 @@ lean_obj::global! {
 /// `alternativeOfTactic env tac` (src/Lean/Parser/Tactic/Doc.lean): an imported tactic's
 /// alternative from its module's entries (sorted by `Name.quickLt` on the tactic), else the current
 /// module's from the extension's state.
+#[lean_obj::lean_export("Lean.Parser.Tactic.Doc.alternativeOfTactic")]
 pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Option<Name> {
     use lean_containers::name::quick_cmp;
     use lean_containers::tree_map::TreeMapExt as _;
@@ -244,6 +254,7 @@ lean_obj::global! {
 
 /// `getTacticExtensions env tactic` (src/Lean/Parser/Tactic/Doc.lean): the extension docs of
 /// `tactic` from every module (each sorted by `Name.quickLt`), then the current module's.
+#[lean_obj::lean_export("Lean.Parser.Tactic.Doc.getTacticExtensions")]
 pub fn get_tactic_extensions_rs(env: LeanEnvironment, tactic: Name) -> LArray<LString> {
     use lean_obj::Value as _;
     LArray::from_obj(name_map_ext_lookup(TACTIC_DOC_EXT_EXT.get(), env, &tactic).into_obj())
@@ -395,6 +406,7 @@ pub mod lookup_entries {
     }
 
     /// `tagInfo tag`: the tag's user-facing name and docstring (`knownTacticTagExt`).
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.tagInfo", erased = [0], red_arg(x1, x2, x3))]
     pub fn tag_info(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -406,6 +418,7 @@ pub mod lookup_entries {
     }
 
     /// `customTacticName tac`: the tactic's custom name (`tacticNameExt`).
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.customTacticName", erased = [0], red_arg(x1, x2, x3))]
     pub fn custom_tactic_name(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -458,6 +471,7 @@ pub mod enumerate_entries {
     }
 
     /// `aliases tac`: the tactics whose canonical form is `tac` (`tacticAlternativeExt`).
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.aliases", erased = [0], red_arg(x1, x2, x3))]
     pub fn aliases(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -476,6 +490,7 @@ pub mod enumerate_entries {
     }
 
     /// `allTags`: the known tactic tags, sorted by their strings.
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.allTags", erased = [0], red_arg(x1, x2))]
     pub fn all_tags(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -507,6 +522,7 @@ pub mod enumerate_entries {
 
     /// `allTagsWithInfo`: the known tactic tags with their names and docstrings, sorted by the
     /// tags' strings.
+    #[lean_obj::lean_export("Lean.Parser.Tactic.Doc.allTagsWithInfo", erased = [0], red_arg(x1, x2))]
     pub fn all_tags_with_info(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
         inst_env: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
@@ -633,11 +649,21 @@ pub mod startup {
     }
 
     /// `tacticAlternativeExt : PersistentEnvExtension (Name × Name) (Name × Name) (NameMap Name)`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.44007290._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_tactic_alternative_ext() -> IoResult {
         register("tacticAlternativeExt", insert_pair, export_pairs)
     }
 
     /// `knownTacticTagExt : PersistentEnvExtension (Name × String × Option String) … (NameMap (String × Option String))`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3047250029._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_known_tactic_tag_ext() -> IoResult {
         register("knownTacticTagExt", insert_pair, export_pairs)
     }
@@ -645,6 +671,11 @@ pub mod startup {
     /// `tacticTagExt : PersistentEnvExtension (Name × Name) (Name × Name) (NameMap NameSet)`:
     /// `addEntryFn := fun tags (decl, newTag) => tags.insert decl (tags.getD decl {} |>.insert
     /// newTag)`, `exportEntriesFn` every `(decl, tag)` pair in order.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2845012366._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_tactic_tag_ext() -> IoResult {
         register(
             "tacticTagExt",
@@ -671,6 +702,11 @@ pub mod startup {
 
     /// `tacticDocExtExt : PersistentEnvExtension (Name × Array String) (Name × String) (NameMap
     /// (Array String))`: `addEntryFn := fun es (x, ext) => es.insert x (es.getD x #[] |>.push ext)`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.291731992._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_tactic_doc_ext_ext() -> IoResult {
         register(
             "tacticDocExtExt",
@@ -687,6 +723,11 @@ pub mod startup {
     }
 
     /// `tacticNameExt : PersistentEnvExtension (Name × String) (Name × String) (NameMap String)`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.754966946._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_tactic_name_ext() -> IoResult {
         register("tacticNameExt", insert_pair, export_pairs)
     }

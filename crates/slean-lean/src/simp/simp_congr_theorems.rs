@@ -256,6 +256,7 @@ pub fn add_simp_congr_theorem(
 pub mod exports {
 
     /// `addSimpCongrTheorem declName attrKind prio`.
+    #[lean_obj::lean_export("Lean.Meta.addSimpCongrTheorem", boxed, repr(x1 = u8))]
     pub fn add_simp_congr_theorem(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -266,6 +267,7 @@ pub mod exports {
     }
 
     /// `getSimpCongrTheorems`: the congruence extension's state in the current environment.
+    #[lean_obj::lean_export("Lean.Meta.getSimpCongrTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_simp_congr_theorems_core(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> Result<
@@ -295,15 +297,18 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.SimpCongrTheorems.get", boxed)]
     pub fn get(d: &SimpCongrTheorems, n: &Name) -> List<SimpCongrTheorem> {
         super::get(d, n)
     }
+    #[lean_obj::lean_export("Lean.Meta.addSimpCongrTheoremEntry")]
     pub fn add_simp_congr_theorem_entry(
         d: SimpCongrTheorems,
         e: SimpCongrTheorem,
     ) -> SimpCongrTheorems {
         super::add_simp_congr_theorem_entry(d, e)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkSimpCongrTheorem", boxed)]
     pub fn mk_simp_congr_theorem(
         m: &mut MetaM<'_>,
         n: Name,

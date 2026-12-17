@@ -9,10 +9,16 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Toml.instBEqValue`, from its IR.
+#[lean_obj::lean_export("Lake.Toml.instBEqValue")]
 pub fn lake_toml_inst_beq_value() -> lean_obj::Obj {
     K_L_LAKE_TOML_INSTBEQVALUE.get().clone()
 }
 /// `Lake.Toml.instBEqValue.beq`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lake.Toml.instBEqValue.beq",
+    boxed,
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj")
+)]
 pub fn lake_toml_inst_beq_value_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: A1, x_2: A2) -> bool {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
@@ -100,6 +106,11 @@ pub fn lake_toml_inst_beq_value_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_
         x_53 } } } _ => unreachable!("a constructor the case lists") }) != 0
 }
 /// `Array.isEqvAux._at_.Lake.Toml.RBDict.beq._at_.Lake.Toml.instBEqValue.beq.spec_1.spec_1._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.Lake.Toml.RBDict.beq._at_.Lake.Toml.instBEqValue.beq.spec_1.spec_1._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_lake_toml_rbdict_beq_at_lake_toml_inst_beq_value_beq_spec_1_spec_1_red_arg<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
@@ -159,6 +170,11 @@ pub fn array_is_eqv_aux_at_lake_toml_rbdict_beq_at_lake_toml_inst_beq_value_beq_
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Array.isEqvAux._at_.Lake.Toml.instBEqValue.beq.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.isEqvAux._at_.Lake.Toml.instBEqValue.beq.spec_0._redArg",
+    boxed,
+    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn array_is_eqv_aux_at_lake_toml_inst_beq_value_beq_spec_0_red_arg<A1: lean_obj::Value, A2: lean_obj::Value,
         A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
     let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);

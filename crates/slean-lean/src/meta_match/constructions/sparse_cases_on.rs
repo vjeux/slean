@@ -259,6 +259,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.mkSparseCasesOn", boxed)]
     pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: Name, ctors: LArray<Name>) -> R<Name> {
         super::mk_sparse_cases_on(m, &ind_name, &vec_of_array(&ctors))
     }
@@ -301,6 +302,7 @@ pub fn get_sparse_cases_on_info_core(
 pub mod queries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getSparseCasesOnInfoCore")]
     pub fn get_sparse_cases_on_info_core(
         env: lean_types::lean::environment::LeanEnvironment,
         name: Name,
@@ -311,6 +313,7 @@ pub mod queries {
 
     /// `getSparseCasesOnInfo sparseCasesOnName` (CoreM): `sparseCasesOnInfoExt.find? (← getEnv)
     /// name`.
+    #[lean_obj::lean_export("Lean.Meta.getSparseCasesOnInfo", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn get_sparse_cases_on_info(
         m: &mut lean_types::monad::CoreM<'_>,
         name: Name,
@@ -335,6 +338,7 @@ lean_obj::import! {
 
 /// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`; a different name already there
 /// panics.
+#[lean_obj::lean_export("Lean.Meta.mkSparseCasesOn._lam_0")]
 pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
     let (k, dn) = (Value::from_obj(key), Name::from_obj(decl_name));
     let s = Cache::from_obj(s);

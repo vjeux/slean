@@ -27,6 +27,11 @@ pub fn int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<bool> {
 }
 
 /// `intToBitVecPass._lam_1 f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_1",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_int_to_bit_vec_run(m: &mut PreProcessM<'_>, rfl: Obj) -> Res<Obj> {
     Ok(Obj::boxed(int_to_bit_vec_run(m, rfl)? as usize))
 }
@@ -198,6 +203,7 @@ pub fn add_int_to_bit_vec_lemmas(
 }
 
 /// `addIntToBitVecLemmas goal methods`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas", boxed)]
 pub fn entry_add_int_to_bit_vec_lemmas(
     m: &mut PreProcessM<'_>,
     goal: lean_types::lean::expr::MVarId,
@@ -230,6 +236,11 @@ pub fn add_size_hyp(
 }
 
 /// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_0",
+    via = "Lean.Meta.Sym.Simp.SimpM",
+    boxed
+)]
 pub fn int_to_bit_vec_pass_lam_0(_m: &mut lean_types::monad::SimpM<'_>, _e: &Obj) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
     Ok(SResult::rfl(false, false).into_obj())
@@ -244,7 +255,7 @@ pub mod lean_consts {
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__0___boxed" / 11;
         pap fn p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__1___boxed" / 13;
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass")] pub c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass" = {
         let v1161_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_0_boxed_0());
         let v1164_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass_lam_1_boxed_1(v1161_x_1.clone()));
         let v1163_x_1 = s("intToBitVec");

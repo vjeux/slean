@@ -27,6 +27,7 @@ fn hash_nat(n: &Nat) -> u64 {
 }
 
 /// `HeadIndex.hash`
+#[lean_obj::lean_export("Lean.HeadIndex.hash", boxed)]
 pub fn hash(i: &HeadIndex) -> u64 {
     match i.view() {
         HeadIndexView::Fvar { fvar_id } => mix_hash(11, lean_hash(fvar_id)),
@@ -69,11 +70,13 @@ pub fn beq(a: &HeadIndex, b: &HeadIndex) -> bool {
 }
 
 /// `Expr.headNumArgs e := go e 0`
+#[lean_obj::lean_export("Lean.Expr.headNumArgs", boxed)]
 pub fn head_num_args(e: &Expr) -> Nat {
     head_num_args_go(e, Nat::from_u64(0))
 }
 
 /// `Expr.headNumArgs.go`: the arguments of the head, through `let` bodies and metadata.
+#[lean_obj::lean_export("_private.Lean.HeadIndex.0.Lean.Expr.headNumArgs.go", boxed)]
 pub fn head_num_args_go(e: &Expr, n: Nat) -> Nat {
     let mut e = e;
     let mut n = n;
@@ -91,6 +94,7 @@ pub fn head_num_args_go(e: &Expr, n: Nat) -> Nat {
 }
 
 /// `toHeadIndexQuick?`: `none` when it reaches a loose bound variable.
+#[lean_obj::lean_export("_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexQuick?", boxed)]
 pub fn to_head_index_quick_q(e: &Expr) -> LOption<HeadIndex> {
     let mut e = e;
     loop {
@@ -124,6 +128,7 @@ pub fn to_head_index_quick_q(e: &Expr) -> LOption<HeadIndex> {
 }
 
 /// `toHeadIndexSlow`: as [`to_head_index_quick_q`], instantiating `let` bodies with their values.
+#[lean_obj::lean_export("_private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexSlow")]
 pub fn to_head_index_slow(e: Expr) -> HeadIndex {
     let mut e = e;
     loop {
@@ -162,6 +167,7 @@ pub fn to_head_index_slow(e: Expr) -> HeadIndex {
 }
 
 /// `Expr.toHeadIndex e`: the quick version, else the slow one.
+#[lean_obj::lean_export("Lean.Expr.toHeadIndex")]
 pub fn to_head_index(e: Expr) -> HeadIndex {
     match to_head_index_quick_q(&e).get() {
         Some(i) => i.clone(),
@@ -176,5 +182,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_headindex_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_HeadIndex_hash___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_insthashableheadindex "Lean.instHashableHeadIndex" = { obj(p_l_lean_headindex_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableHeadIndex")] pub c_l_lean_insthashableheadindex "Lean.instHashableHeadIndex" = { obj(p_l_lean_headindex_hash_boxed_0()) } }
 }

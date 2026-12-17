@@ -125,6 +125,10 @@ fn run(p: &Parser, c: ParserContext, s: ParserState) -> ParserState {
 
 /// `satisfyCharFn p expected` (private): one character satisfying `p`, else an error naming
 /// the unexpected character.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.satisfyCharFn",
+    boxed
+)]
 pub fn satisfy_char_fn(
     p: Obj,
     expected: lean_types::List<LString>,
@@ -152,6 +156,7 @@ pub fn satisfy_char_fn(
 
 /// `parseFirstMany kind expected firstP manyP` (private): one character matching `firstP`, then
 /// any matching `manyP`, then trailing whitespace, as an atom in a `kind` node.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany")]
 pub fn parse_first_many(kind: Name, expected: LString, first_p: Obj, many_p: Obj) -> Parser {
     let f = parse_first_many_lam_0_pap(
         expected.into_obj(),
@@ -165,6 +170,10 @@ pub fn parse_first_many(kind: Name, expected: LString, first_p: Obj, many_p: Obj
 
 /// `subsyntaxNodeAtom s b e` (private): the atom spanning bytes `b` to `e` of `s`'s atom, for
 /// error positions.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.subsyntaxNodeAtom",
+    boxed
+)]
 pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
     if let SyntaxView::Node { args, .. } = s.view()
         && args.len() == 1
@@ -206,6 +215,10 @@ fn text(s: &str) -> MessageData {
 }
 
 /// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.decodeCharacterReferenceAt.skipAlphanum",
+    boxed
+)]
 pub fn skip_alphanum(s: &LString, i: PosRaw) -> PosRaw {
     let st = s.as_str();
     let mut i = idx(&i);
@@ -217,6 +230,7 @@ pub fn skip_alphanum(s: &LString, i: PosRaw) -> PosRaw {
 
 /// `Lean.Html.Syntax.decodeCharacterReferenceAt s i refAt`: the character reference at the `&` at
 /// `i`, decoded, and the position after its `;`; errors are reported at `refAt`'s subsyntax.
+#[lean_obj::lean_export("Lean.Html.Syntax.decodeCharacterReferenceAt", boxed)]
 pub fn decode_character_reference_at(
     m: &mut CoreM<'_>,
     s: &LString,
@@ -316,12 +330,17 @@ pub fn decode_character_reference_at(
 
 /// `Lean.Html.Syntax.decodeCharacterReferences ref`: the string literal's value with its
 /// character references decoded.
+#[lean_obj::lean_export("Lean.Html.Syntax.decodeCharacterReferences", boxed)]
 pub fn decode_character_references(m: &mut CoreM<'_>, r: TSyntax) -> CoreResult<LString> {
     let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(&r);
     decode_character_references_go(m, r, &s, pos(0), LString::new(""))
 }
 
 /// `decodeCharacterReferences.go ref s i out` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.decodeCharacterReferences.go",
+    boxed
+)]
 pub fn decode_character_references_go(
     m: &mut CoreM<'_>,
     r: TSyntax,
@@ -357,6 +376,7 @@ pub fn decode_character_references_go(
 
 /// `Lean.Html.Syntax.rawSymbol sym trailingWs expected`: `sym` as an atom, without the token
 /// table; trailing whitespace stored in it only if `trailingWs`.
+#[lean_obj::lean_export("Lean.Html.Syntax.rawSymbol", boxed)]
 pub fn raw_symbol(sym: LString, trailing_ws: bool, expected: lean_types::List<LString>) -> Parser {
     let body = raw_symbol_lam_0_pap(sym.into_obj(), expected.into_obj());
     let f = raw_fn_pap(body.into_obj(), Obj::boxed(trailing_ws as usize));
@@ -411,6 +431,7 @@ static TERM_PARSER_0: lean_obj::LeanLazy<Parser> =
     lean_obj::LeanLazy::new(|| crate::parser::safe::entries::term_parser(Nat::small(0)));
 
 /// `Lean.Html.Syntax.interpWith kind openSym trailingWs`: a Lean term between `openSym` and `}`.
+#[lean_obj::lean_export("Lean.Html.Syntax.interpWith", boxed)]
 pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
     let open = raw_symbol(
         open_sym.clone(),
@@ -428,11 +449,13 @@ pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
 }
 
 /// `Lean.Html.Syntax.interp trailingWs`: `{ term }`.
+#[lean_obj::lean_export("Lean.Html.Syntax.interp", boxed)]
 pub fn interp(trailing_ws: bool) -> Parser {
     interp_with(html_kind("interp"), LString::new("{"), trailing_ws)
 }
 
 /// `Lean.Html.Syntax.interpMany trailingWs`: `{... term }`.
+#[lean_obj::lean_export("Lean.Html.Syntax.interpMany", boxed)]
 pub fn interp_many(trailing_ws: bool) -> Parser {
     interp_with(html_kind("interpMany"), LString::new("{..."), trailing_ws)
 }
@@ -440,6 +463,10 @@ pub fn interp_many(trailing_ws: bool) -> Parser {
 // ## Text content
 
 /// `text.isTextChar c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar",
+    boxed
+)]
 pub fn is_text_char(c: char) -> bool {
     (!crate::data::data::html::is_control(c) || crate::data::data::html::is_ascii_whitespace(c))
         && !crate::data::data::html::is_non_character(c)
@@ -448,6 +475,7 @@ pub fn is_text_char(c: char) -> bool {
 
 /// `TextAcc.flushWs acc` (private): one space for pending whitespace, unless it holds a newline
 /// at the start.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs")]
 pub fn flush_ws(acc: TextAcc) -> TextAcc {
     let keep = acc.pending_ws() && !(acc.out().as_str().is_empty() && acc.pending_newline());
     let out = if keep {
@@ -462,6 +490,7 @@ pub fn flush_ws(acc: TextAcc) -> TextAcc {
 
 /// `TextAcc.finish acc` (private): the text, trailing whitespace dropped if it holds a newline,
 /// else collapsed.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.finish")]
 pub fn finish(acc: TextAcc) -> LString {
     if acc.pending_newline() {
         acc.out().clone()
@@ -489,12 +518,20 @@ fn text_atom(m: &mut CoreM<'_>, t: &TSyntax) -> CoreResult<LString> {
 }
 
 /// `TextAcc.push acc t` (private): `t`'s text normalized onto `acc`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.push",
+    boxed
+)]
 pub fn push(m: &mut CoreM<'_>, acc: TextAcc, t: TSyntax) -> CoreResult<TextAcc> {
     let s = text_atom(m, &t)?;
     push_go(m, t, &s, pos(0), acc)
 }
 
 /// `TextAcc.push.go t s i acc` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.push.go",
+    boxed
+)]
 pub fn push_go(
     m: &mut CoreM<'_>,
     t: TSyntax,
@@ -542,6 +579,10 @@ pub fn push_go(
 // ## Comments
 
 /// `commentContentsFn` (private): the comment's contents through `-->`.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.commentContentsFn",
+    boxed
+)]
 pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let input = input_string(c).as_str();
     let mut s = s;
@@ -579,6 +620,7 @@ pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `commentFn` (private): `<!--`, then the contents.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.commentFn", boxed)]
 pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let input = input_string(c).as_str();
     let i = idx(s.pos());
@@ -595,16 +637,28 @@ pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
 // ## Tag and attribute names
 
 /// `tagName.isTagNameChar c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar",
+    boxed
+)]
 pub fn is_tag_name_char(c: char) -> bool {
     !crate::data::data::html::is_ascii_whitespace(c) && c as u32 != 0 && !['/', '>'].contains(&c)
 }
 
 /// `attrName.isAttrNameFirstChar c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameFirstChar",
+    boxed
+)]
 pub fn is_attr_name_first_char(c: char) -> bool {
     is_attr_name_char(c) && c != '{'
 }
 
 /// `attrName.isAttrNameChar c` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar",
+    boxed
+)]
 pub fn is_attr_name_char(c: char) -> bool {
     !crate::data::data::html::is_control(c)
         && ![' ', '"', '\'', '>', '/', '='].contains(&c)
@@ -619,6 +673,7 @@ pub fn element_with_expected() -> lean_types::List<LString> {
 }
 
 /// `Lean.Html.Syntax.elementWith content`: `<tag attr*/>` or `<tag attr*>content</tag>`.
+#[lean_obj::lean_export("Lean.Html.Syntax.elementWith")]
 pub fn element_with(content: Parser) -> Parser {
     /// `rawSymbol "<"`.
     static OPEN: lean_obj::LeanLazy<Parser> =
@@ -669,6 +724,7 @@ pub fn element_with(content: Parser) -> Parser {
 
 /// `Lean.Html.Syntax.contentWith itemFn`: a `content` node of `itemFn` items, antiquotable inside
 /// quotations.
+#[lean_obj::lean_export("Lean.Html.Syntax.contentWith")]
 pub fn content_with(item_fn: Obj) -> Parser {
     /// `mkAntiquot "content" contentKind (anonymous := true)`.
     static ANTIQUOT: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
@@ -720,6 +776,7 @@ pub fn content_with(item_fn: Obj) -> Parser {
 }
 
 /// `contentItemFn` (private): one content item, chosen by the next character.
+#[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.contentItemFn")]
 pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
     let input = input_string(&c).as_str().to_string();
     let i = idx(s.pos());
@@ -906,6 +963,7 @@ pub mod pp_combinators {
     }
 
     /// `parseFirstMany.parenthesizer _ _ _ _ := Parenthesizer.visitToken`.
+    #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany.parenthesizer", boxed, red_arg(x5 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn parse_first_many_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         _kind: &Name,
@@ -916,6 +974,7 @@ pub mod pp_combinators {
         visit_token(m)
     }
     /// `parseFirstMany.formatter kind _ _ _ := Formatter.visitAtom kind`.
+    #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany.formatter", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn parse_first_many_formatter(
         m: &mut FormatterM<'_>,
         kind: Name,
@@ -926,6 +985,7 @@ pub mod pp_combinators {
         visit_atom(m, kind)
     }
     /// `rawSymbol.parenthesizer sym _ _ := Parenthesizer.symbolNoAntiquot.parenthesizer sym`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.rawSymbol.parenthesizer", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn raw_symbol_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         sym: LString,
@@ -935,6 +995,7 @@ pub mod pp_combinators {
         symbol_no_antiquot_parenthesizer(m, sym)
     }
     /// `rawSymbol.formatter sym _ _`: no space after the symbol (`resetLeadWord`), then the symbol.
+    #[lean_obj::lean_export("Lean.Html.Syntax.rawSymbol.formatter", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn raw_symbol_formatter(
         m: &mut FormatterM<'_>,
         sym: LString,
@@ -947,11 +1008,13 @@ pub mod pp_combinators {
     /// `content.formatter`: the content node's items, through `withAntiquot`. Its body stays the
     /// compiled `_lam_0` (a closure over the formatter's raw monad slots), which runs
     /// `contentItem.formatter` (below) per item.
+    #[lean_obj::lean_export("Lean.Html.Syntax.content.formatter", boxed, types(ret = "()"))]
     pub fn content_formatter(m: &mut FormatterM<'_>) -> R {
         let body = content_formatter_body();
         orelse_formatter(m, CONTENT_ANTIQUOT_F.get().clone(), body.into_obj())
     }
     /// `contentItem.formatter`: by the item's kind.
+    #[lean_obj::lean_export("Lean.Html.Syntax.contentItem.formatter", boxed, types(ret = "()"))]
     pub fn content_item_formatter(m: &mut FormatterM<'_>) -> R {
         let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_formatter(m)?);
         if k == *TEXT_KIND.get() {
@@ -969,11 +1032,13 @@ pub mod pp_combinators {
         }
     }
     /// `content.parenthesizer`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.content.parenthesizer", boxed, types(ret = "()"))]
     pub fn content_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
         let body = content_parenthesizer_body();
         with_antiquot_parenthesizer(m, CONTENT_ANTIQUOT_P.get().clone(), body.into_obj())
     }
     /// `contentItem.parenthesizer`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.contentItem.parenthesizer", boxed, types(ret = "()"))]
     pub fn content_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
         let k = slean_init::core_data::init::prelude::syntax_get_kind(get_cur_parenthesizer(m)?);
         if k == *TEXT_KIND.get() || k == *COMMENT_KIND.get() {
@@ -994,6 +1059,7 @@ pub mod lambdas {
     use super::*;
 
     /// `rawSymbol`'s `_lam_0` (over `sym` and `expected`).
+    #[lean_obj::lean_export("Lean.Html.Syntax.rawSymbol._lam_0", boxed)]
     pub fn raw_symbol_lam_0(sym: &Obj, expected: Obj, c: &Obj, s: Obj) -> Obj {
         raw_symbol_body(
             LString::cast_ref(sym),
@@ -1006,6 +1072,9 @@ pub mod lambdas {
 
     /// `parseFirstMany`'s `_lam_0`: `satisfyCharFn firstP [expected] >> takeWhileFn manyP`, then
     /// `mkNodeToken kind startPos`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_0"
+    )]
     pub fn parse_first_many_lam_0(
         expected: Obj,
         first_p: Obj,
@@ -1027,16 +1096,25 @@ pub mod lambdas {
     }
 
     /// `{}`'s `collectTokens` (`parseFirstMany._lam_1`): the identity.
+    #[lean_obj::lean_export(
+        "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_1",
+        boxed
+    )]
     pub fn info_lam_1(x: &Obj) -> Obj {
         x.clone()
     }
 
     /// `{}`'s `collectKinds` (`parseFirstMany._lam_2`): the identity.
+    #[lean_obj::lean_export(
+        "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_2",
+        boxed
+    )]
     pub fn info_lam_2(x: &Obj) -> Obj {
         x.clone()
     }
 
     /// `contentWith`'s `_lam_0`: inside a quotation, the antiquotation or the node; else the node.
+    #[lean_obj::lean_export("Lean.Html.Syntax.contentWith._lam_0")]
     pub fn content_with_lam_0(
         kind: Obj,
         many: Obj,
@@ -1069,6 +1147,7 @@ pub mod lambdas {
 
 /// `Lean.Html.Syntax.TextCommentsView.getText v`: the text of the run, normalized, its character
 /// references decoded.
+#[lean_obj::lean_export("Lean.Html.Syntax.TextCommentsView.getText", boxed)]
 pub fn get_text(m: &mut CoreM<'_>, v: &TextCommentsView) -> CoreResult<LString> {
     let mut acc = TextAcc::mk(LString::new(""), false, false);
     for tc in v.stxs().iter() {
@@ -1096,6 +1175,7 @@ fn with_ref<T>(
 }
 
 /// `Lean.Html.Syntax.TextCommentsView.getSyntax v`: the run's nodes in a null node.
+#[lean_obj::lean_export("Lean.Html.Syntax.TextCommentsView.getSyntax")]
 pub fn get_syntax(v: TextCommentsView) -> Syntax {
     let args: Vec<Syntax> = v
         .stxs()
@@ -1167,6 +1247,7 @@ fn view_node_atom(m: &ViewM, stx: &Syntax) -> Obj {
 }
 
 /// `Lean.Html.Syntax.Interp.view` (and its alias `InterpView.of`).
+#[lean_obj::lean_export("Lean.Html.Syntax.Interp.view", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn interp_view(
     is_many: bool,
     inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -1188,6 +1269,7 @@ pub fn interp_view(
 }
 
 /// `Lean.Html.Syntax.Comment.view`: the comment's text without `<!--` and `-->`.
+#[lean_obj::lean_export("Lean.Html.Syntax.Comment.view", erased = [0], red_arg(x1, x2, x3))]
 pub fn comment_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1209,6 +1291,7 @@ pub fn comment_view(
 }
 
 /// `Lean.Html.Syntax.TagName.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.TagName.view", erased = [0], boxed)]
 pub fn tag_name_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1221,6 +1304,7 @@ pub fn tag_name_view(
 }
 
 /// `Lean.Html.Syntax.AttrName.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrName.view", erased = [0], boxed)]
 pub fn attr_name_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1233,6 +1317,7 @@ pub fn attr_name_view(
 }
 
 /// `Lean.Html.Syntax.AttrVal.view` (and its alias `AttrValView.of`).
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrVal.view", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn attr_val_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1251,6 +1336,7 @@ pub fn attr_val_view(
 }
 
 /// `Lean.Html.Syntax.Attr.view` (and its alias `AttrView.of`).
+#[lean_obj::lean_export("Lean.Html.Syntax.Attr.view", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn attr_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1282,6 +1368,7 @@ pub fn attr_view(
 
 /// `Lean.Html.Syntax.Element.view` (and its alias `ElementView.of`): the start tag, and the
 /// children and end tag of a non-self-closing element.
+#[lean_obj::lean_export("Lean.Html.Syntax.Element.view", erased = [0], red_arg(x1, x2, x3))]
 pub fn element_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1317,6 +1404,7 @@ pub fn element_view(
 
 /// `Lean.Html.Syntax.Content.view`: the content's items, runs of text and comments merged into
 /// one item (pushed, possibly empty, before each element or interpolation).
+#[lean_obj::lean_export("Lean.Html.Syntax.Content.view", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn content_view(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1404,6 +1492,7 @@ fn view_item(m: &ViewM, stx: Syntax) -> Obj {
 // The compiler's `_redArg` forms of the views without an automatic `red_arg` entry (raw objects).
 
 /// `Lean.Html.Syntax.TagName.view._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.TagName.view._redArg", boxed)]
 pub fn tag_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
     tag_name_view(
         Value::from_obj(inst_monad),
@@ -1413,6 +1502,7 @@ pub fn tag_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj
 }
 
 /// `Lean.Html.Syntax.AttrName.view._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrName.view._redArg", boxed)]
 pub fn attr_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
     attr_name_view(
         Value::from_obj(inst_monad),
@@ -1422,6 +1512,7 @@ pub fn attr_name_view_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Ob
 }
 
 /// `Lean.Html.Syntax.InterpView.of._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.InterpView.of._redArg", boxed)]
 pub fn interp_view_of_red_arg(is_many: u8, inst_monad: Obj, inst_error: Obj, stx: Obj) -> Obj {
     interp_view(
         is_many != 0,
@@ -1432,6 +1523,7 @@ pub fn interp_view_of_red_arg(is_many: u8, inst_monad: Obj, inst_error: Obj, stx
 }
 
 /// `Lean.Html.Syntax.AttrValView.of._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrValView.of._redArg", boxed)]
 pub fn attr_val_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
     attr_val_view(
         Value::from_obj(inst_monad),
@@ -1441,6 +1533,7 @@ pub fn attr_val_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> 
 }
 
 /// `Lean.Html.Syntax.AttrView.of._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrView.of._redArg", boxed)]
 pub fn attr_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj {
     attr_view(
         Value::from_obj(inst_monad),
@@ -1450,6 +1543,7 @@ pub fn attr_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: &Obj) -> Obj 
 }
 
 /// `Lean.Html.Syntax.ElementView.of._redArg`.
+#[lean_obj::lean_export("Lean.Html.Syntax.ElementView.of._redArg")]
 pub fn element_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: Obj) -> Obj {
     element_view(
         Value::from_obj(inst_monad),
@@ -1459,6 +1553,7 @@ pub fn element_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: Obj) -> Ob
 }
 
 /// `Lean.Html.Syntax.InterpView.of`: `@Interp.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.InterpView.of", erased = [0], boxed)]
 pub fn interp_view_of(
     is_many: bool,
     inst_monad: lean_types::init::prelude::Monad<Obj>,
@@ -1469,6 +1564,7 @@ pub fn interp_view_of(
 }
 
 /// `Lean.Html.Syntax.AttrValView.of`: `@AttrVal.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrValView.of", erased = [0], boxed)]
 pub fn attr_val_view_of(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1478,6 +1574,7 @@ pub fn attr_val_view_of(
 }
 
 /// `Lean.Html.Syntax.AttrView.of`: `@Attr.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.AttrView.of", erased = [0], boxed)]
 pub fn attr_view_of(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1487,6 +1584,7 @@ pub fn attr_view_of(
 }
 
 /// `Lean.Html.Syntax.ElementView.of`: `@Element.view`.
+#[lean_obj::lean_export("Lean.Html.Syntax.ElementView.of", erased = [0])]
 pub fn element_view_of(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -1497,6 +1595,7 @@ pub fn element_view_of(
 
 /// `tagName`'s first-character predicate, `Char.isAlpha` (the closure the compiled code builds,
 /// `tagName._lam_0`): an ASCII letter.
+#[lean_obj::lean_export("Lean.Html.Syntax.tagName._lam_0", boxed)]
 pub fn tag_name_first_char(c: u32) -> u8 {
     char::from_u32(c).is_some_and(|c| c.is_ascii_alphabetic()) as u8
 }
@@ -1510,6 +1609,7 @@ lean_obj::import! {
 /// `text`'s parser function (Html/Syntax.lean:217, `text._lam_2`, over `decl_name%`): one or more
 /// text characters (`takeWhile1Fn isTextChar "expected HTML text"`), then a token node of the kind
 /// from the start position, trailing whitespace excluded.
+#[lean_obj::lean_export("Lean.Html.Syntax.text._lam_2")]
 pub fn text_fn(kind: Obj, c: Obj, s: Obj) -> Obj {
     use lean_types::lean::parser::types::{ParserState, ParserStateApi as _};
     let start = ParserState::cast_ref(&s).pos().clone();
@@ -1542,21 +1642,25 @@ pub mod formatters {
     }
 
     /// `tagName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.tagName`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.tagName.formatter", boxed, types(ret = "()"))]
     pub fn tag_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
         crate::pp::entries::visit_atom(m, html_kind("tagName"))
     }
 
     /// `attrName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.attrName`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.attrName.formatter", boxed, types(ret = "()"))]
     pub fn attr_name_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
         crate::pp::entries::visit_atom(m, html_kind("attrName"))
     }
 
     /// `text.formatter` (Html/Syntax.lean:232): `Formatter.visitAtom textKind`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.text.formatter", boxed, types(ret = "()"))]
     pub fn text_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
         crate::pp::entries::visit_atom(m, html_kind("text"))
     }
 
     /// `comment.formatter` (Html/Syntax.lean:332): `Formatter.visitAtom commentKind`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.comment.formatter", boxed, types(ret = "()"))]
     pub fn comment_formatter(m: &mut FormatterM<'_>) -> Result<lean_obj::Obj, Exception> {
         crate::pp::entries::visit_atom(m, html_kind("comment"))
     }
@@ -1640,6 +1744,7 @@ pub mod combinator_formatters {
 
     /// `interpWith.formatter kind openSym trailingWs`: `node kind (rawSymbol openSym true
     /// ["'openSym'"] >> termParser 0 >> rawSymbol "}" trailingWs ["'}'"])`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.interpWith.formatter", boxed, types(ret = "()"))]
     pub fn interp_with_formatter(
         m: &mut FormatterM<'_>,
         kind: lean_types::init::prelude::Name,
@@ -1657,11 +1762,13 @@ pub mod combinator_formatters {
     }
 
     /// `interp.formatter trailingWs`: `interpWith.formatter interpKind "{" trailingWs`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.interp.formatter", boxed, types(ret = "()"))]
     pub fn interp_formatter(m: &mut FormatterM<'_>, trailing_ws: bool) -> R {
         interp_with_formatter(m, html_kind("interp"), LString::new("{"), trailing_ws)
     }
 
     /// `interpMany.formatter trailingWs`: `interpWith.formatter interpManyKind "{..." trailingWs`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.interpMany.formatter", boxed, types(ret = "()"))]
     pub fn interp_many_formatter(m: &mut FormatterM<'_>, trailing_ws: bool) -> R {
         interp_with_formatter(
             m,
@@ -1673,6 +1780,7 @@ pub mod combinator_formatters {
 
     /// `interpWith.parenthesizer kind openSym` (`_redArg`, `trailingWs` unused):
     /// `node kind (symbolNoAntiquot openSym >> termParser 0 >> symbolNoAntiquot "}")`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.interpWith.parenthesizer", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn interp_with_parenthesizer(
         m: &mut ParenthesizerM<'_>,
         kind: lean_types::init::prelude::Name,
@@ -1690,11 +1798,13 @@ pub mod combinator_formatters {
     }
 
     /// `interp.parenthesizer trailingWs` (unused).
+    #[lean_obj::lean_export("Lean.Html.Syntax.interp.parenthesizer", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn interp_parenthesizer(m: &mut ParenthesizerM<'_>, trailing_ws: bool) -> R {
         interp_with_parenthesizer(m, html_kind("interp"), LString::new("{"), trailing_ws)
     }
 
     /// `interpMany.parenthesizer trailingWs` (unused).
+    #[lean_obj::lean_export("Lean.Html.Syntax.interpMany.parenthesizer", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn interp_many_parenthesizer(m: &mut ParenthesizerM<'_>, trailing_ws: bool) -> R {
         interp_with_parenthesizer(
             m,
@@ -1705,12 +1815,14 @@ pub mod combinator_formatters {
     }
 
     /// `attrVal.formatter`: `node attrValKind (strLit <|> interp (trailingWs := true))`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.attrVal.formatter", boxed, types(ret = "()"))]
     pub fn attr_val_formatter(m: &mut FormatterM<'_>) -> R {
         let body = orelse_f(o(str_lit_f()), o(interp_f(Obj::boxed(1))));
         node_f(m, "attrVal", o(body))
     }
 
     /// `attrVal.parenthesizer`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.attrVal.parenthesizer", boxed, types(ret = "()"))]
     pub fn attr_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
         let body = orelse_p(o(str_lit_p()), o(interp_p(Obj::boxed(1))));
         node_p(m, "attrVal", o(body))
@@ -1718,6 +1830,7 @@ pub mod combinator_formatters {
 
     /// `attr.formatter`: `node attrKind ((attrName >> optional (rawSymbol "=" true ["'='"] >>
     /// attrVal)) <|> interpMany true <|> interp true)`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.attr.formatter", boxed, types(ret = "()"))]
     pub fn attr_formatter(m: &mut FormatterM<'_>) -> R {
         let eq = raw_symbol_f(s("="), Obj::boxed(1), strs(&["'='"]));
         let named = andthen_f(
@@ -1729,6 +1842,7 @@ pub mod combinator_formatters {
     }
 
     /// `attr.parenthesizer`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.attr.parenthesizer", boxed, types(ret = "()"))]
     pub fn attr_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
         let named = andthen_p(
             o(visit_token_p()),
@@ -1745,6 +1859,7 @@ pub mod combinator_formatters {
     /// (ppSpace >> attr) >> (rawSymbol "/>" expected <|> (rawSymbol ">" expected >> content >>
     /// rawSymbol "</" >> tagName >> rawSymbol ">")))`, `expected` = `["attribute", "'/>'",
     /// "'>'"]`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.elementWith.formatter", boxed, types(ret = "()"))]
     pub fn element_with_formatter(m: &mut FormatterM<'_>, content: Obj) -> R {
         let expected = || strs(&["attribute", "'/>'", "'>'"]);
         let lt = raw_symbol_f(s("<"), Obj::boxed(0), strs(&["'<'"]));
@@ -1764,6 +1879,7 @@ pub mod combinator_formatters {
     }
 
     /// `elementWith.parenthesizer content`.
+    #[lean_obj::lean_export("Lean.Html.Syntax.elementWith.parenthesizer", boxed, types(ret = "()"))]
     pub fn element_with_parenthesizer(m: &mut ParenthesizerM<'_>, content: Obj) -> R {
         let attrs = many_p(o(andthen_p(o(pp_space_p()), o(attr_p()))));
         let end_tag = andthen_p(
@@ -1820,7 +1936,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_STRLIT: lean_obj::Obj = "l_Lean_Parser_strLit";
     }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attr "Lean.Html.Syntax.attr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attr")] pub c_l_lean_html_syntax_attr "Lean.Html.Syntax.attr" = {
         let v655_x_1 = c_l_lean_html_syntax_attrval_closed_0();
         let v654_x_1 = 1u8;
         let v655_x_2 = f_l_lean_html_syntax_interpmany(v654_x_1);
@@ -1847,8 +1963,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrkind "Lean.Html.Syntax.attrKind" = { c_l_lean_html_syntax_attr_formatter_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrname "Lean.Html.Syntax.attrName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrKind")] pub c_l_lean_html_syntax_attrkind "Lean.Html.Syntax.attrKind" = { c_l_lean_html_syntax_attr_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrName")] pub c_l_lean_html_syntax_attrname "Lean.Html.Syntax.attrName" = {
         let v665_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_boxed_0());
         let v665_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamefirstchar_boxed_0());
         let v665_x_3 = s("attribute name");
@@ -1862,8 +1978,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrnamekind "Lean.Html.Syntax.attrNameKind" = { c_l_lean_html_syntax_attrname_formatter_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrval "Lean.Html.Syntax.attrVal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrNameKind")] pub c_l_lean_html_syntax_attrnamekind "Lean.Html.Syntax.attrNameKind" = { c_l_lean_html_syntax_attrname_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrVal")] pub c_l_lean_html_syntax_attrval "Lean.Html.Syntax.attrVal" = {
         let v667_x_1 = c_l_lean_html_syntax_attrval_closed_0();
         let v667_x_2 = G_L_LEAN_PARSER_STRLIT.get().clone();
         let v668_x_1 = f_l_lean_parser_orelse(v667_x_2.clone(), v667_x_1.clone());
@@ -1878,8 +1994,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_attrvalkind "Lean.Html.Syntax.attrValKind" = { c_l_lean_html_syntax_attrval_formatter_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_comment "Lean.Html.Syntax.comment" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.attrValKind")] pub c_l_lean_html_syntax_attrvalkind "Lean.Html.Syntax.attrValKind" = { c_l_lean_html_syntax_attrval_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.comment")] pub c_l_lean_html_syntax_comment "Lean.Html.Syntax.comment" = {
         let v672_x_1 = 0u8;
         let v672_x_2 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_commentfn_boxed_0());
         let v672_x_3 = boxed(v672_x_1 as usize);
@@ -1898,27 +2014,27 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_commentkind "Lean.Html.Syntax.commentKind" = { c_l_lean_html_syntax_comment_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_content "Lean.Html.Syntax.content" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.commentKind")] pub c_l_lean_html_syntax_commentkind "Lean.Html.Syntax.commentKind" = { c_l_lean_html_syntax_comment_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.content")] pub c_l_lean_html_syntax_content "Lean.Html.Syntax.content" = {
         let v676_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_contentitemfn_0());
         f_l_lean_html_syntax_contentwith(v676_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_contentkind "Lean.Html.Syntax.contentKind" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.contentKind")] pub c_l_lean_html_syntax_contentkind "Lean.Html.Syntax.contentKind" = {
         let v678_x_1 = s("content");
         let v678_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
         let v678_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
         let v678_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(v678_x_4.clone(), v678_x_3.clone(), v678_x_2.clone(), v678_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_element "Lean.Html.Syntax.element" = { let v679_x_1 = c_l_lean_html_syntax_content(); f_l_lean_html_syntax_elementwith(v679_x_1.clone()) } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_elementkind "Lean.Html.Syntax.elementKind" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.element")] pub c_l_lean_html_syntax_element "Lean.Html.Syntax.element" = { let v679_x_1 = c_l_lean_html_syntax_content(); f_l_lean_html_syntax_elementwith(v679_x_1.clone()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.elementKind")] pub c_l_lean_html_syntax_elementkind "Lean.Html.Syntax.elementKind" = {
         let v681_x_1 = s("element");
         let v681_x_2 = c_l_lean_html_syntax_interp_formatter_closed_2();
         let v681_x_3 = c_l_lean_html_syntax_interp_formatter_closed_1();
         let v681_x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(v681_x_4.clone(), v681_x_3.clone(), v681_x_2.clone(), v681_x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_html_x25 "Lean.Html.Syntax.«html%»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.html%")] pub c_l_lean_html_syntax_html_x25 "Lean.Html.Syntax.«html%»" = {
         let v691_x_1 = s("}");
         let v692_x_1 = f_l_lean_parser_symbol(v691_x_1.clone());
         let v692_x_2 = c_l_lean_html_syntax_content();
@@ -1956,7 +2072,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_0 "Lean.Html.Syntax.interp.formatter._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_1 "Lean.Html.Syntax.interp.formatter._closed_1" = { s("Html") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_html_syntax_interp_formatter_closed_2 "Lean.Html.Syntax.interp.formatter._closed_2" = { s("Syntax") } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_tagname "Lean.Html.Syntax.tagName" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagName")] pub c_l_lean_html_syntax_tagname "Lean.Html.Syntax.tagName" = {
         let v699_x_1 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_boxed_0());
         let v699_x_2 = obj(p_l_lean_html_syntax_tagname_lam_0_boxed_0());
         let v699_x_3 = s("tag name");
@@ -1970,8 +2086,8 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_tagnamekind "Lean.Html.Syntax.tagNameKind" = { c_l_lean_html_syntax_tagname_formatter_closed_1() } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_text "Lean.Html.Syntax.text" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.tagNameKind")] pub c_l_lean_html_syntax_tagnamekind "Lean.Html.Syntax.tagNameKind" = { c_l_lean_html_syntax_tagname_formatter_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.text")] pub c_l_lean_html_syntax_text "Lean.Html.Syntax.text" = {
         let v702_x_1 = c_l_lean_html_syntax_text_closed_1();
         let v704_x_1 = obj(p_l_lean_html_syntax_text_lam_2_1(v702_x_1.clone()));
         let v703_x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_closed_2();
@@ -1986,20 +2102,20 @@ pub mod lean_consts {
         let x_4 = c_l_lean_html_syntax_interp_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
-    lean_obj::lean_const! { pub c_l_lean_html_syntax_textkind "Lean.Html.Syntax.textKind" = { c_l_lean_html_syntax_text_closed_1() } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Html.Syntax.textKind")] pub c_l_lean_html_syntax_textkind "Lean.Html.Syntax.textKind" = { c_l_lean_html_syntax_text_closed_1() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" = {
         let x_1 = 61u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" = {
         let x_1 = 39u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" = {
         let x_1 = 34u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_5_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }
@@ -2009,23 +2125,23 @@ pub mod lean_consts {
         let x_3 = obj(p_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany_lam_1_boxed_0());
         ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_0_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" = {
         let x_1 = 62u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_tagname_istagnamechar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" = {
         let x_1 = 47u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" = {
         let x_1 = 60u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" = {
         let x_1 = 125u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" = {
         let x_1 = 123u32;
         boxed(x_1 as usize)
     } }

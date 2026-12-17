@@ -1207,6 +1207,9 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.expandRIntroPat"
+    )]
     pub fn expand_rintro_pat(
         pat: lean_types::init::prelude::TSyntax,
         acc: LArray<lean_types::init::prelude::TSyntax>,
@@ -1219,6 +1222,7 @@ pub mod exports {
         LArray::from_vec(v.into_iter().map(to_tstx).collect())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.RCases.expandRIntroPats", boxed)]
     pub fn expand_rintro_pats(
         pats: &LArray<lean_types::init::prelude::TSyntax>,
         acc: LArray<lean_types::init::prelude::TSyntax>,
@@ -1237,6 +1241,10 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases",
         lean_src = "Lean/Elab/Tactic/RCases.lean:521"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases",
+        boxed
+    )]
     pub fn eval_rcases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rcases(t, &stx)
@@ -1246,6 +1254,10 @@ pub mod exports {
         "Lean.Parser.Tactic.obtain",
         decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain",
         lean_src = "Lean/Elab/Tactic/RCases.lean:534"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain",
+        boxed
     )]
     pub fn eval_obtain(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
@@ -1257,11 +1269,16 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro",
         lean_src = "Lean/Elab/Tactic/RCases.lean:554"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro",
+        boxed
+    )]
     pub fn eval_rintro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rintro(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.RCases.rcases", boxed)]
     pub fn rcases(
         t: &mut TermM<'_>,
         tgts: LArray<lean_types::Prod<lean_types::Option<TSyntax>, Syntax>>,
@@ -1282,6 +1299,7 @@ pub mod exports {
         super::rcases(t, &tgts, pat, g).map(List::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.RCases.rintro", boxed)]
     pub fn rintro(
         t: &mut TermM<'_>,
         pats: lean_obj::Obj,
@@ -1360,18 +1378,26 @@ lean_obj::import! {
 }
 
 /// The four `Coe` instances (each its `coe` lambda; `Coe` has one field).
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.RCases.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil_lean"
+)]
 pub fn inst_coe_ident() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_ident_pap().into_obj()
 }
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4_lean"
+)]
 pub fn inst_coe_med() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_med_pap().into_obj()
 }
+#[lean_obj::lean_export("Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean")]
 pub fn inst_coe_lo() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_lo_pap().into_obj()
 }
+#[lean_obj::lean_export("Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil_lean")]
 pub fn inst_coe_rintro() -> lean_obj::Obj {
     use lean_obj::Value;
     coe_rintro_pap().into_obj()
@@ -1386,15 +1412,27 @@ pub mod coe_exports {
         f(&Syntax::from_obj(stx)).into_obj()
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.RCases.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil_lean._lam_0"
+    )]
     pub fn coe_ident(stx: lean_obj::Obj) -> lean_obj::Obj {
         conv(stx, ident_to_rcases_pat)
     }
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4_lean._lam_0"
+    )]
     pub fn coe_med(stx: lean_obj::Obj) -> lean_obj::Obj {
         conv(stx, rcases_pat_to_med)
     }
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0"
+    )]
     pub fn coe_lo(stx: lean_obj::Obj) -> lean_obj::Obj {
         conv(stx, rcases_pat_med_to_lo)
     }
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil_lean._lam_0"
+    )]
     pub fn coe_rintro(stx: lean_obj::Obj) -> lean_obj::Obj {
         conv(stx, rcases_pat_to_rintro_pat)
     }

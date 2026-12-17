@@ -205,27 +205,44 @@ pub fn remove_unused_eqn_hypotheses(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `unfoldLHS declName mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS",
+    boxed
+)]
 pub fn entry_unfold_lhs(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<MVarId> {
     unfold_lhs(m, &decl_name, &mvar_id)
 }
 
 /// `lhsDependsOn type fvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn",
+    boxed
+)]
 pub fn entry_lhs_depends_on(m: &mut MetaM<'_>, ty: Expr, fvar_id: FVarId) -> Res<bool> {
     lhs_depends_on(m, &ty, &fvar_id)
 }
 
 /// `expand progress e`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand", boxed)]
 pub fn entry_expand(progress: bool, e: Expr) -> lean_types::Prod<lean_types::Boxed<bool>, Expr> {
     let (p, e) = expand(progress, &e);
     lean_types::Prod::new(lean_types::Boxed::new(p), e)
 }
 
 /// `expandRHS? mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expandRHS?",
+    boxed
+)]
 pub fn entry_expand_rhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<lean_types::Option<MVarId>> {
     Ok(lean_types::Option::from_option(expand_rhs_q(m, &mvar_id)?))
 }
 
 /// `removeUnusedEqnHypotheses declType declValue`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses",
+    boxed
+)]
 pub fn entry_remove_unused_eqn_hypotheses(
     m: &mut CoreM<'_>,
     decl_type: Expr,
@@ -301,6 +318,10 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
 }
 
 /// `unfoldThmType declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType",
+    boxed
+)]
 pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
     unfold_thm_type(m, &decl_name)
 }
@@ -495,11 +516,19 @@ crate::name! {
 }
 
 /// `shouldUseSimpMatch e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch",
+    boxed
+)]
 pub fn entry_should_use_simp_match(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     should_use_simp_match(m, &e)
 }
 
 /// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.findMatchToSplit?",
+    boxed
+)]
 pub fn entry_find_match_to_split_q(
     deep_recursive_split: bool,
     env: lean_types::lean::environment::LeanEnvironment,
@@ -629,6 +658,10 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
 }
 
 /// `simpEqnType eqnType`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType",
+    boxed
+)]
 pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
     simp_eqn_type(m, &eqn_type)
 }
@@ -706,11 +739,16 @@ pub fn save_eqn_collect_deps(
 }
 
 /// `saveEqn.isIrrelevant fvarIdSet type`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.isIrrelevant", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_save_eqn_is_irrelevant(_m: &mut MetaM<'_>, set: FVarIdSet, ty: &Expr) -> Res<bool> {
     Ok(save_eqn_is_irrelevant(&set, ty))
 }
 
 /// `saveEqn.pushDecl fvarIdSet fvarIds localDecl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.pushDecl",
+    boxed
+)]
 pub fn entry_save_eqn_push_decl(
     m: &mut MetaM<'_>,
     set: FVarIdSet,
@@ -722,6 +760,10 @@ pub fn entry_save_eqn_push_decl(
 }
 
 /// `saveEqn.collectDeps fvarIdSet fvarIds type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps",
+    boxed
+)]
 pub fn entry_save_eqn_collect_deps(
     m: &mut MetaM<'_>,
     set: FVarIdSet,
@@ -869,6 +911,10 @@ pub fn mk_eqn_types(m: &mut MetaM<'_>, decl_names: &LArray<Name>, g: MVarId) -> 
 }
 
 /// `mkEqnTypes declNames mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes",
+    boxed
+)]
 pub fn entry_mk_eqn_types(
     m: &mut MetaM<'_>,
     decl_names: LArray<Name>,
@@ -988,6 +1034,10 @@ fn compute_eqn_types(
 
 /// `realizeEqnTypes key`: the equation types of `key.declName`'s clique `key.declNames`, under its
 /// equation options and without hygiene.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqnTypes",
+    boxed
+)]
 pub fn realize_eqn_types(
     m: &mut MetaM<'_>,
     key: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
@@ -999,6 +1049,10 @@ pub fn realize_eqn_types(
 
 /// `realizeEqn declName name type`: the equation theorem `name : type` of `declName`, proved by
 /// `mkEqnProof` (its unused hypotheses removed), with its `defeq` attribute inferred.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqn",
+    boxed
+)]
 pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> Res<()> {
     let caps = vec![decl_name.clone().into_obj(), name.into_obj(), ty.into_obj()];
     with_eqn_options::<lean_obj::Obj>(m, &decl_name, caps, |m, caps| {
@@ -1036,6 +1090,7 @@ pub fn realize_eqn(m: &mut MetaM<'_>, decl_name: Name, name: Name, ty: Expr) -> 
 
 /// `mkEqns declName declNames`: the equation theorems of `declName`, their types realized once
 /// per clique and options (`realizeValue`), each theorem realized on demand (`realizeConst`).
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqns", boxed)]
 pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> Res<LArray<Name>> {
     let d = decl_name.clone();
     crate::core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
@@ -1110,6 +1165,10 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
 /// non-recursive one (fine-grained unless `backward.eqns.nonrecursive` is off, then the one
 /// unfolding theorem), or none for an unknown constant.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor?",
+    boxed
+)]
 pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<LArray<Name>>> {
     // spec 036 FR4: Lean.Elab.PreDefinition.Eqns was rewritten in v4.37 and is held there: Rust
     // callers reach the compiled original.
@@ -1168,6 +1227,10 @@ crate::name! {
 /// `splitMatch? mvarId declNames`: the goal split at the first matcher application
 /// `findMatchToSplit?` picks that `Split.splitMatch` can split (the ones it cannot are skipped),
 /// all of it undone when there is none (`commitWhenSome?`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?",
+    boxed
+)]
 pub fn split_match_q(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -1413,6 +1476,10 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
 }
 
 /// `mkEqnProof`, as exported.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof",
+    boxed
+)]
 pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
     // v4.37 holds this port together with its Rust callers (`realizeEqn`, `mkEqns`), so it is not
     // reached there and needs no `if_ge_4_37!` dispatch.
@@ -1420,6 +1487,10 @@ pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<E
 }
 
 /// `mkEqnProof.go`, as exported.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go",
+    boxed
+)]
 pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }

@@ -63,17 +63,25 @@ pub fn goal<'b, 'a>(m: &'b mut SearchM<'a>) -> &'b mut GoalM<'a> {
 }
 
 /// `isApprox`: rational assignments allowed.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.isApprox",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
 pub fn is_approx(m: &mut SearchM<'_>) -> Res<bool> {
     Ok(m.val() == KIND_RAT)
 }
 
 /// `setImprecise`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.setImprecise", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn set_imprecise(m: &mut SearchM<'_>) -> Res<()> {
     m.inner_mut().state().update(|s| s.with_precise(false));
     Ok(())
 }
 
 /// `checkMaxSteps`: one more step; whether the cumulative steps exceed `liaSteps`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.checkMaxSteps", boxed, red_arg(x1 borrowed, x2 borrowed, x4 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn check_max_steps(m: &mut SearchM<'_>) -> Res<bool> {
     m.inner_mut().state().update(|s| {
         let n = s.steps().add(&Nat::small(1));
@@ -86,6 +94,7 @@ pub fn check_max_steps(m: &mut SearchM<'_>) -> Res<bool> {
 }
 
 /// `saveSteps`: the search's steps added to the cutsat state's.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.saveSteps", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn save_steps(m: &mut SearchM<'_>) -> Res<()> {
     let steps = m.inner_mut().with_state(|s| s.steps().clone());
     modify(goal(m), |s| {
@@ -96,6 +105,7 @@ pub fn save_steps(m: &mut SearchM<'_>) -> Res<()> {
 }
 
 /// `mkCase kind`: a decision variable for the case split, with a snapshot of the cutsat state.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkCase", boxed)]
 pub fn mk_case(m: &mut SearchM<'_>, kind: CaseKind) -> Res<FVarId> {
     let g = goal(m);
     let fvar_id = crate::meta::basic::MetaOps::mk_fresh_fvar_id(crate::grind::handles::meta(g));

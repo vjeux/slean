@@ -8,16 +8,8 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lake.instReprDynlib.repr`.
-    pap fn lake_inst_repr_dynlib_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDynlib_repr___boxed" / 2;
-}
-/// `Lake.instReprDynlib`: the closure over its one method.
-pub fn lake_inst_repr_dynlib() -> lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> {
-    <lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dynlib::Dynlib>>::mk(
-        lean_obj::Value::into_obj(lake_inst_repr_dynlib_closure()))
-}
 /// `Lake.instReprDynlib.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lake.instReprDynlib.repr._redArg", types(x0 = "lean_obj::Obj"))]
 pub fn lake_inst_repr_dynlib_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
@@ -98,6 +90,10 @@ pub fn lake_inst_repr_dynlib_repr_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_
     x_67
 }
 /// `Array.repr._at_.Lake.instReprDynlib.repr.spec_0`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Array.repr._at_.Lake.instReprDynlib.repr.spec_0",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn array_repr_at_lake_inst_repr_dynlib_repr_spec_0<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
@@ -162,6 +158,10 @@ pub fn array_repr_at_lake_inst_repr_dynlib_repr_spec_0<A1: lean_obj::Value>(x_1:
         x_15 } _ => unreachable!("a constructor the case lists") }
 }
 /// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprDynlib.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lake.instReprDynlib.repr.spec_0.spec_0.spec_2.spec_3",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lake_inst_repr_dynlib_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
         A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);

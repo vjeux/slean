@@ -69,6 +69,7 @@ pub fn run_tactic(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.runTactic", boxed)]
     pub fn run_tactic(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

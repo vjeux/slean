@@ -33,6 +33,9 @@ lean_obj::import! {
 /// `instance : Coe Ident (TSyntax ``Term.structInstLVal)` (private, line 38): its closed term, the
 /// `Coe` of its `_lam_0` (one field: the structure is the function itself), as the compiled
 /// original's static closure `pap(_lam_0, 1)` is.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake"
+)]
 pub fn inst_coe_ident_struct_inst_lval() -> Obj {
     coe_struct_inst_lval_pap().into_obj()
 }
@@ -196,6 +199,9 @@ impl FieldView {
 
 /// The `Coe Ident (TSyntax ``Term.structInstLVal)` instance's `coe stx` (its `_lam_0`):
 /// `Unhygienic.run `(Term.structInstLVal| $stx:ident)`.
+#[lean_obj::lean_export(
+    "_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake._lam_0"
+)]
 pub fn inst_coe_ident_struct_inst_lval_lam_0(stx: Obj) -> Obj {
     struct_inst_lval_unhygienic(Syntax::from_obj(stx)).into_obj()
 }
@@ -414,6 +420,7 @@ fn push_field_info(
 /// `_private.Lake.Config.Meta.0.Lake.mkConfigAuxDecls vis? structId structArity structTy views`
 /// (`MacroM`): per field, its projection and instances; then the field metadata, `ConfigFields`,
 /// `ConfigInfo` and `EmptyCollection` instances.
+#[lean_obj::lean_export("_private.Lake.Config.Meta.0.Lake.mkConfigAuxDecls", boxed)]
 pub fn mk_config_aux_decls(
     vis: lean_types::Option<TSyntax>,
     struct_id: TSyntax,
@@ -751,6 +758,7 @@ fn quot_at(ctx: &Obj, r: &Syntax) -> Quot {
 /// `_private.Lake.Config.Meta.0.Lake.mkFieldView stx` (`MacroM`, under `withRef stx`): a field's
 /// view from `$mods $[$id? @]? $ids,* $bs* : $rty := $val`, its type the dependent arrow of its
 /// binders, its default value the function of them and its structure binder.
+#[lean_obj::lean_export("_private.Lake.Config.Meta.0.Lake.mkFieldView", boxed)]
 pub fn mk_field_view(stx: TSyntax, ctx: &MacroContext, state: MacroState) -> MacroResult<Obj> {
     MacroResult::from_obj(match field_view(sx(stx), ctx.as_obj(), state.into_obj()) {
         Ok((v, s)) => ok(v.into_obj(), s),
@@ -848,6 +856,7 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
 
 /// `_private.Lake.Config.Meta.0.Lake.mkParentFieldView stx` (`MacroM`, under `withRef stx`): a
 /// parent's view from `$[$id? :]? $type`, its name `to<Type>` by default, its default value `∅`.
+#[lean_obj::lean_export("_private.Lake.Config.Meta.0.Lake.mkParentFieldView", boxed)]
 pub fn mk_parent_field_view(
     stx: TSyntax,
     ctx: &MacroContext,
@@ -924,6 +933,7 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
 /// `Lake.expandConfigDecl stx` (the `configDecl` macro, `MacroM`): `$mods configuration $declId
 /// $bs* $[$ty?]? $[extends $ps?,* $[$xty?]?]? $[where $[$ctor?]? $fs?*]? $drv` as its
 /// `structure` (fields as simple binders) and the auxiliary declarations, in a null node.
+#[lean_obj::lean_export("Lake.expandConfigDecl", boxed)]
 pub fn expand_config_decl(
     stx: Syntax,
     ctx: &MacroContext,
@@ -1135,7 +1145,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lake_configdecl "Lake.configDecl" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configDecl")] pub c_l_lake_configdecl "Lake.configDecl" = {
         let v72_x_1 = s("optDeriving");
         let v72_x_2 = c_l_lake_configdecl_closed_31();
         let v72_x_3 = c_l_lake_configdecl_closed_25();
@@ -1250,7 +1260,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_31 "Lake.configDecl._closed_31" = { s("Command") } }
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_41 "Lake.configDecl._closed_41" = { s("token") } }
     lean_obj::lean_const! { pub(crate) c_l_lake_configdecl_closed_44 "Lake.configDecl._closed_44" = { s(" where ") } }
-    lean_obj::lean_const! { pub c_l_lake_configfield "Lake.configField" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.configField")] pub c_l_lake_configfield "Lake.configField" = {
         let v101_x_1 = nat(0);
         let v100_x_1 = s("term");
         let v101_x_2 = f_l_lean_name_mkstr1(v100_x_1.clone());

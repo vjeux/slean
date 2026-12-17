@@ -15,6 +15,7 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 /// `normalizeImp e config`: `e` normalized for E-matching patterns.
+#[lean_obj::lean_export("Lean.Meta.Grind.normalizeImp", symbol = "lean_grind_normalize", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
     let use_legacy = crate::grind::simp::is_legacy_normalizer(m.inner_mut())?;
     if use_legacy {

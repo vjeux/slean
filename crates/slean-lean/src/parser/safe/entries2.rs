@@ -24,16 +24,19 @@ use lean_types::{List, Option as LOption, Prod};
 // Lean.Parser.StrInterpolation
 
 /// `Lean.Parser.isQuotableCharForStrInterpolant`.
+#[lean_obj::lean_export("Lean.Parser.isQuotableCharForStrInterpolant", boxed)]
 pub fn is_quotable_char_for_str_interpolant(x0: char) -> bool {
     si::is_quotable_char_for_str_interpolant(x0 as u32)
 }
 
 /// `Lean.Parser.interpolatedStrFn`.
+#[lean_obj::lean_export("Lean.Parser.interpolatedStrFn")]
 pub fn interpolated_str_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> ParserState {
     si::interpolated_str_fn(&Closure::from_obj(x0), &x1, x2)
 }
 
 /// `Lean.Parser.interpolatedStrNoAntiquot`.
+#[lean_obj::lean_export("Lean.Parser.interpolatedStrNoAntiquot")]
 pub fn interpolated_str_no_antiquot(x0: Parser) -> Parser {
     si::interpolated_str_no_antiquot(x0)
 }
@@ -54,6 +57,7 @@ pub fn interpolated_str_no_antiquot(x0: Parser) -> Parser {
     lean_src = "Lean/Parser/StrInterpolation.lean:74",
     doc
 )]
+#[lean_obj::lean_export("Lean.Parser.interpolatedStr")]
 pub fn interpolated_str(x0: Parser) -> Parser {
     si::interpolated_str(x0)
 }
@@ -61,16 +65,19 @@ pub fn interpolated_str(x0: Parser) -> Parser {
 // Lean.Parser.Module
 
 /// `Lean.Parser.Module.updateTokens`.
+#[lean_obj::lean_export("Lean.Parser.Module.updateTokens")]
 pub fn module_update_tokens(x0: Trie<LString>) -> Trie<LString> {
     m::update_tokens(x0)
 }
 
 /// `Lean.Parser.isTerminalCommand`.
+#[lean_obj::lean_export("Lean.Parser.isTerminalCommand", boxed)]
 pub fn is_terminal_command(x0: Syntax) -> bool {
     m::is_terminal_command(&x0)
 }
 
 /// `Lean.Parser.parseCommand`.
+#[lean_obj::lean_export("Lean.Parser.parseCommand")]
 pub fn parse_command(
     x0: InputContext,
     x1: ParserModuleContext,
@@ -84,11 +91,13 @@ pub fn parse_command(
 // Lean.Parser.Extension
 
 /// `Lean.Parser.addParserTokens`.
+#[lean_obj::lean_export("Lean.Parser.addParserTokens")]
 pub fn add_parser_tokens(x0: Trie<LString>, x1: ParserInfo) -> Except<LString, Trie<LString>> {
     x::add_parser_tokens(x0, &x1)
 }
 
 /// `Lean.Parser.addLeadingParser`.
+#[lean_obj::lean_export("Lean.Parser.addLeadingParser")]
 pub fn add_leading_parser(
     x0: x::ParserCategories,
     x1: Name,
@@ -100,6 +109,7 @@ pub fn add_leading_parser(
 }
 
 /// `Lean.Parser.addTrailingParser`.
+#[lean_obj::lean_export("Lean.Parser.addTrailingParser")]
 pub fn add_trailing_parser(
     x0: x::ParserCategories,
     x1: Name,
@@ -111,6 +121,7 @@ pub fn add_trailing_parser(
 }
 
 /// `Lean.Parser.addParser`.
+#[lean_obj::lean_export("Lean.Parser.addParser", boxed)]
 pub fn add_parser(
     x0: x::ParserCategories,
     x1: Name,
@@ -123,56 +134,67 @@ pub fn add_parser(
 }
 
 /// `Lean.Parser.ParserExtension.addEntryImpl`.
+#[lean_obj::lean_export("Lean.Parser.ParserExtension.addEntryImpl")]
 pub fn parser_extension_add_entry_impl(x0: State, x1: Entry) -> State {
     x::add_entry_impl(x0, &x1)
 }
 
 /// `Lean.Parser.getParserCategory?`.
+#[lean_obj::lean_export("Lean.Parser.getParserCategory?", boxed)]
 pub fn get_parser_category(x0: LeanEnvironment, x1: &Name) -> LOption<ParserCategory> {
     x::get_parser_category_env(&x0, x1)
 }
 
 /// `Lean.Parser.isParserCategory`.
+#[lean_obj::lean_export("Lean.Parser.isParserCategory", boxed)]
 pub fn is_parser_category(x0: LeanEnvironment, x1: &Name) -> bool {
     x::is_parser_category(&x0, x1)
 }
 
 /// `Lean.Parser.leadingIdentBehavior`.
+#[lean_obj::lean_export("Lean.Parser.leadingIdentBehavior", boxed, ret_repr = u8)]
 pub fn leading_ident_behavior(x0: LeanEnvironment, x1: &Name) -> LeadingIdentBehavior {
     x::leading_ident_behavior_env(&x0, x1)
 }
 
 /// `Lean.Parser.getSyntaxNodeKinds`.
+#[lean_obj::lean_export("Lean.Parser.getSyntaxNodeKinds")]
 pub fn get_syntax_node_kinds(x0: LeanEnvironment) -> List<Name> {
     x::get_syntax_node_kinds(&x0)
 }
 
 /// `Lean.Parser.addSyntaxNodeKind`.
+#[lean_obj::lean_export("Lean.Parser.addSyntaxNodeKind")]
 pub fn add_syntax_node_kind(x0: LeanEnvironment, x1: Name) -> LeanEnvironment {
     x::add_syntax_node_kind(x0, x1)
 }
 
 /// `Lean.Parser.getTokenTable`.
+#[lean_obj::lean_export("Lean.Parser.getTokenTable")]
 pub fn get_token_table(x0: LeanEnvironment) -> Trie<LString> {
     x::get_token_table(&x0)
 }
 
 /// `Lean.Parser.mkParserState`.
+#[lean_obj::lean_export("Lean.Parser.mkParserState", boxed)]
 pub fn mk_parser_state(x0: &LString) -> ParserState {
     x::mk_parser_state(x0)
 }
 
 /// `Lean.Parser.mkCategoryAntiquotParser`.
+#[lean_obj::lean_export("Lean.Parser.mkCategoryAntiquotParser")]
 pub fn mk_category_antiquot_parser(x0: Name) -> Parser {
     x::mk_category_antiquot_parser(&x0)
 }
 
 /// `Lean.Parser.categoryParserFnImpl`.
+#[lean_obj::lean_export("Lean.Parser.categoryParserFnImpl")]
 pub fn category_parser_fn_impl(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
     x::category_parser_fn_impl(&x0, &x1, x2)
 }
 
 /// `Lean.Parser.getParserPriority`.
+#[lean_obj::lean_export("Lean.Parser.getParserPriority", boxed)]
 pub fn get_parser_priority(x0: &Syntax) -> Except<LString, Nat> {
     x::get_parser_priority(x0)
 }
@@ -181,17 +203,20 @@ pub fn get_parser_priority(x0: &Syntax) -> Except<LString, Nat> {
 // instHashableParserCacheKey (elaborator core's since runtime's 21:17 handoff) -----
 
 /// `isQuotableCharDefault c`: one of `\ " ' r n t`.
+#[lean_obj::lean_export("Lean.Parser.isQuotableCharDefault", boxed)]
 pub fn is_quotable_char_default(c: char) -> bool {
     super::basic::is_quotable_char_default(c as u32)
 }
 
 /// `addQuotDepth i p` (private): `adaptCacheableContext` with the quotation depth shifted by `i`
 /// (`_lam_0`'s native closure over `i`).
+#[lean_obj::lean_export("_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth")]
 pub fn add_quot_depth(i: lean_obj::Int, p: Parser) -> Parser {
     super::basic::adapt_cacheable_context(super::imports::add_quot_depth_lam_0_pap(i.into_obj()), p)
 }
 
 /// `addQuotDepth`'s `fun c => { c with quotDepth := c.quotDepth + i |>.toNat }`.
+#[lean_obj::lean_export("_private.Lean.Parser.Basic.0.Lean.Parser.addQuotDepth._lam_0", boxed)]
 pub fn add_quot_depth_lam_0(i: &Obj, c: Obj) -> Obj {
     let c = CacheableParserContext::from_obj(c);
     let d = lean_obj::Int::of_nat(c.quot_depth())
@@ -209,6 +234,7 @@ lean_obj::import! {
 }
 
 /// `instHashableParserCacheKey`'s `hash k := hash (k.pos, k.parserName)`.
+#[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey._lam_0", boxed)]
 pub fn parser_cache_key_hash(k: &Obj) -> u64 {
     let k = ParserCacheKey::cast_ref(k);
     lean_types::hash_eq::mix_hash(
@@ -218,6 +244,7 @@ pub fn parser_cache_key_hash(k: &Obj) -> u64 {
 }
 
 /// `instHashableParserCacheKey` (spec 016 FR16: the native closure of the exported `hash`).
+#[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey")]
 pub fn inst_hashable_parser_cache_key() -> lean_types::init::prelude::Hashable<ParserCacheKey> {
     lean_types::init::prelude::Hashable::from_obj(parser_cache_key_hash_pap().into_obj())
 }
@@ -231,7 +258,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_parser_mkinputcontext_auto_1 "Lean.Parser.mkInputContext._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkInputContext._auto_1")] pub c_l_lean_parser_mkinputcontext_auto_1 "Lean.Parser.mkInputContext._auto_1" = {
         let v1453_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
         let v1452_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
         let v1451_x_1 = c_l_lean_parser_mkinputcontext_auto_1_closed_14();
@@ -302,13 +329,13 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_7 "Lean.Parser.mkInputContext._auto_1._closed_7" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkinputcontext_auto_1_closed_8 "Lean.Parser.mkInputContext._auto_1._closed_8" = { s("simp") } }
-    lean_obj::lean_const! { pub c_l_lean_parser_mkparserattributeimpl_auto_1 "Lean.Parser.mkParserAttributeImpl._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.mkParserAttributeImpl._auto_1")] pub c_l_lean_parser_mkparserattributeimpl_auto_1 "Lean.Parser.mkParserAttributeImpl._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_3 "Lean.Parser.mkParserOfConstantUnsafe._closed_3" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_mkparserofconstantunsafe_closed_4 "Lean.Parser.mkParserOfConstantUnsafe._closed_4" = { s("Parser") } }
-    lean_obj::lean_const! { pub c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1 "Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1")] pub c_l_lean_parser_registerbuiltindynamicparserattribute_auto_1 "Lean.Parser.registerBuiltinDynamicParserAttribute._auto_1" = {
         c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_registerbuiltinparserattribute_auto_1 "Lean.Parser.registerBuiltinParserAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerBuiltinParserAttribute._auto_1")] pub c_l_lean_parser_registerbuiltinparserattribute_auto_1 "Lean.Parser.registerBuiltinParserAttribute._auto_1" = {
         c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_0 "Lean.Parser.registerBuiltinParserAttribute._auto_1._closed_0" = { s("exact") } }
@@ -352,5 +379,5 @@ pub mod lean_consts {
         let x_3 = boxed(2);
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_parser_registerparsercategory_auto_1 "Lean.Parser.registerParserCategory._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.registerParserCategory._auto_1")] pub c_l_lean_parser_registerparsercategory_auto_1 "Lean.Parser.registerParserCategory._auto_1" = { c_l_lean_parser_registerbuiltinparserattribute_auto_1_closed_18() } }
 }

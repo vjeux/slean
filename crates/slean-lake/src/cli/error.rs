@@ -98,6 +98,7 @@ fn message(e: &Obj) -> String {
 }
 
 /// `Lake.CliError.toString`.
+#[lean_obj::lean_export("Lake.CliError.toString")]
 pub fn cli_error_to_string(e: Obj) -> LString {
     LString::new(&message(&e))
 }

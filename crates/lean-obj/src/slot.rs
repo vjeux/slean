@@ -103,8 +103,12 @@ fn lookup_any(symbol: &'static str) -> Option<&'static (dyn Any + Send + Sync)> 
     let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     let r = &mut *g;
     let index = r.index.get_or_insert_with(|| {
-        let mut index = Index::default();
-        for e in crate::lean_export::entries() {
+        // Sized for every entry up front: the link section holds tens of thousands (every
+        // `#[lean_export]`), and growing the table as they go in rehashed it a dozen times at the
+        // first lookup of every start.
+        let entries = crate::lean_export::entries();
+        let mut index = Index::with_capacity_and_hasher(entries.len(), Default::default());
+        for e in entries {
             if !e.symbol.is_empty() {
                 index.insert(e.symbol, e.slot);
             }

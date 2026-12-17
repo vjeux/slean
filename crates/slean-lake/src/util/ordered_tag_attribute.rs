@@ -59,6 +59,7 @@ fn bin_search_contains(items: &[Obj], k: &Obj) -> bool {
 
 /// `Lake.OrderedTagAttribute.hasTag attr env decl`: an imported declaration's tag is looked up
 /// in its module's (sorted) entries, a local one in the extension's state.
+#[lean_obj::lean_export("Lake.OrderedTagAttribute.hasTag", boxed)]
 pub fn has_tag(
     attr: &Obj,
     env: lean_types::lean::environment::LeanEnvironment,
@@ -89,6 +90,7 @@ pub fn has_tag(
 
 /// `Lake.OrderedTagAttribute.getAllEntries attr env`: every imported module's entries, then the
 /// local ones.
+#[lean_obj::lean_export("Lake.OrderedTagAttribute.getAllEntries", boxed)]
 pub fn get_all_entries(
     attr: &Obj,
     env: lean_types::lean::environment::LeanEnvironment,
@@ -124,6 +126,7 @@ lean_obj::import! {
 /// `Lake.registerOrderedTagAttribute name descr validate ref`: a tag attribute whose entries keep
 /// their order (an array extension, `mainOnly`), added only globally, to declarations of the
 /// current module, after `validate`; it cannot be erased.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute", io, boxed)]
 pub fn register_ordered_tag_attribute(
     name: lean_types::init::prelude::Name,
     descr: lean_obj::LString,
@@ -172,12 +175,14 @@ pub fn register_ordered_tag_attribute(
 }
 
 /// `registerOrderedTagAttribute._lam_0 es`: `es`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_0", boxed)]
 pub fn rota_lam_0(es: &Obj) -> Obj {
     es.clone()
 }
 
 /// `registerOrderedTagAttribute._lam_1 s` (`statsFn`): `"tag attribute" ++ Format.line ++
 /// "number of local entries: " ++ format s.size`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_1", boxed)]
 pub fn rota_lam_1(s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let n = LArray::<Obj>::cast_ref(s).len();
@@ -192,11 +197,13 @@ pub fn rota_lam_1(s: &Obj) -> Obj {
 }
 
 /// `registerOrderedTagAttribute._lam_2 env es` (`exportEntriesFn`): `es` for every level.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_2", boxed)]
 pub fn rota_lam_2(_env: &Obj, es: Obj) -> Obj {
     Obj::new_ctor(0, [es.clone(), es.clone(), es], 0).finish()
 }
 
 /// `registerOrderedTagAttribute._lam_3 s n` (`addEntryFn`): `s.push n`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_3")]
 pub fn rota_lam_3(s: Obj, n: Obj) -> Obj {
     let mut v: Vec<Obj> = LArray::<Obj>::from_obj(s).iter().cloned().collect();
     v.push(n);
@@ -205,6 +212,11 @@ pub fn rota_lam_3(s: Obj, n: Obj) -> Obj {
 
 /// `registerOrderedTagAttribute._lam_4 name decl` (`erase`): ``throwError "Attribute `[{name}]`
 /// cannot be erased"``.
+#[lean_obj::lean_export(
+    "Lake.registerOrderedTagAttribute._lam_4",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn rota_lam_4(
     m: &mut lean_types::monad::CoreM<'_>,
     name: Obj,
@@ -217,17 +229,20 @@ pub fn rota_lam_4(
 }
 
 /// `registerOrderedTagAttribute._lam_5 empty _ _` (`addImportedFn`): `pure {}`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_5", world, boxed)]
 pub fn rota_lam_5(empty: Obj, _a: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
 /// `registerOrderedTagAttribute._lam_6 empty` (`mkInitial`): `pure {}`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_6", world, boxed)]
 pub fn rota_lam_6(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
 /// `registerOrderedTagAttribute._lam_7 ext decl s`: `ext.addEntry`'s update, the entry added to
 /// the state with `addEntryFn`.
+#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_7")]
 pub fn rota_lam_7(ext: Obj, decl: Obj, s: Obj) -> Obj {
     let add_entry = field(&ext, 3);
     let st = lean_obj::closure::Closure::cast_ref(&add_entry).apply(vec![field(&s, 1), decl]);
@@ -237,6 +252,11 @@ pub fn rota_lam_7(ext: Obj, decl: Obj, s: Obj) -> Obj {
 /// `registerOrderedTagAttribute._lam_8 ext validate name decl stx kind` (`add`): no arguments,
 /// global only, a declaration of this module, `validate decl`, then the entry added.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lake.registerOrderedTagAttribute._lam_8",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn rota_lam_8(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
@@ -305,8 +325,8 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
     }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedorderedtagattribute "Lake.instInhabitedOrderedTagAttribute" = { c_l_lake_instinhabitedorderedtagattribute_default() } }
-    lean_obj::lean_const! { pub c_l_lake_instinhabitedorderedtagattribute_default "Lake.instInhabitedOrderedTagAttribute.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute")] pub c_l_lake_instinhabitedorderedtagattribute "Lake.instInhabitedOrderedTagAttribute" = { c_l_lake_instinhabitedorderedtagattribute_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedOrderedTagAttribute.default")] pub c_l_lake_instinhabitedorderedtagattribute_default "Lake.instInhabitedOrderedTagAttribute.default" = {
         let v240_x_1 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_3_boxed_0());
         let v240_x_2 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_2_boxed_0());
         let v240_x_3 = obj(p_l_lake_instinhabitedorderedtagattribute_default_lam_1_boxed_0());
@@ -317,7 +337,7 @@ pub mod lean_consts {
         let v241_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
         ctor(0, [v241_x_2.clone(), v241_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._auto_1")] pub c_l_lake_registerorderedtagattribute_auto_1 "Lake.registerOrderedTagAttribute._auto_1" = {
         let v365_x_1 = s("decl_name%");
         let v366_x_1 = f_l_lean_mkatom(v365_x_1.clone());
         let v366_x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();

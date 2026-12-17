@@ -308,10 +308,12 @@ impl Builder {
 }
 
 /// `Thread.new name`: empty tables.
+#[lean_obj::lean_export("Lean.Firefox.Thread.new")]
 pub fn thread_new(name: LString) -> Thread {
     Builder::new(name.as_str().to_owned()).to_thread()
 }
 /// `FrameTable.push t e`: each field's column extended.
+#[lean_obj::lean_export("Lean.Firefox.FrameTable.push")]
 pub fn frame_table_push(t: FrameTable, e: lean_types::lean::util::profiler::Entry) -> FrameTable {
     use lean_types::lean::util::profiler::EntryApi;
     FrameTable::mk(
@@ -333,6 +335,7 @@ pub fn frame_table_push(t: FrameTable, e: lean_types::lean::util::profiler::Entr
 
 /// `Profile.export name startTime traceStates opts`: one thread per thread id (the main thread
 /// under `runFrontend`), the traces ordered by their first start time.
+#[lean_obj::lean_export("Lean.Firefox.Profile.export", io, boxed)]
 pub fn profile_export(
     name: LString,
     start_time: f64,
@@ -477,6 +480,7 @@ impl Builder {
 }
 /// `Profile.collide ps`: the threads of every profile merged into one, samples with the same stack
 /// combined.
+#[lean_obj::lean_export("Lean.Firefox.Profile.collide")]
 pub fn profile_collide(ps: LArray<Profile>) -> LOption<Profile> {
     let ps = &ps;
     let Some(base) = ps.get(0) else {
@@ -522,27 +526,32 @@ fn from_json_float_closure() -> Obj {
 }
 
 /// `instance : Coe Float Milliseconds := ⟨fun s => .mk (s * 1000)⟩`.
+#[lean_obj::lean_export("Lean.Firefox.instCoeFloatMilliseconds")]
 pub fn inst_coe_float_milliseconds() -> Obj {
     scale_closure(1000.0)
 }
 
 /// `instance : OfScientific Milliseconds := ⟨fun m s e => .mk (OfScientific.ofScientific m s e)⟩`.
+#[lean_obj::lean_export("Lean.Firefox.instOfScientificMilliseconds")]
 pub fn inst_of_scientific_milliseconds() -> Obj {
     float_of_scientific_pap().into_obj()
 }
 
 /// `instance : ToJson Milliseconds where toJson x := toJson x.ms`.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonMilliseconds")]
 pub fn inst_to_json_milliseconds() -> Obj {
     float_to_json_pap().into_obj()
 }
 
 /// `instance : FromJson Milliseconds`.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonMilliseconds")]
 pub fn inst_from_json_milliseconds() -> Obj {
     from_json_float_closure()
 }
 
 /// `instance : Add Milliseconds where add x y := ⟨x.ms + y.ms⟩`: `Float.add` (`lean_float_add`)
 /// over the two values, in Rust (spec 002 FR28: no compiled `Float.add` boxed form).
+#[lean_obj::lean_export("Lean.Firefox.instAddMilliseconds")]
 pub fn inst_add_milliseconds() -> Obj {
     crate::data::data::lsp::closure_fn(2, |a| {
         let x = Boxed::<f64>::from_obj(a[0].clone()).get();
@@ -553,21 +562,25 @@ pub fn inst_add_milliseconds() -> Obj {
 }
 
 /// `instance : Coe Float Microseconds := ⟨fun s => .mk (s * 1000000)⟩`.
+#[lean_obj::lean_export("Lean.Firefox.instCoeFloatMicroseconds")]
 pub fn inst_coe_float_microseconds() -> Obj {
     scale_closure(1000000.0)
 }
 
 /// `instance : OfScientific Microseconds`.
+#[lean_obj::lean_export("Lean.Firefox.instOfScientificMicroseconds")]
 pub fn inst_of_scientific_microseconds() -> Obj {
     float_of_scientific_pap().into_obj()
 }
 
 /// `instance : ToJson Microseconds where toJson x := toJson x.μs`.
+#[lean_obj::lean_export("Lean.Firefox.instToJsonMicroseconds")]
 pub fn inst_to_json_microseconds() -> Obj {
     float_to_json_pap().into_obj()
 }
 
 /// `instance : FromJson Microseconds`.
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonMicroseconds")]
 pub fn inst_from_json_microseconds() -> Obj {
     from_json_float_closure()
 }
@@ -582,18 +595,25 @@ fn boxed_float(v: f64) -> lean_obj::Obj {
 // initializer: each `0.0` boxed.
 
 /// `addTrace.go._boxed_const_1`: `Float.ofScientific 0 true 1`.
+#[lean_obj::lean_export("_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1")]
 pub fn add_trace_go_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
 
 /// `collideSamples`' `opaqueFix₃` specialization's `_boxed_const_1`: `default : Milliseconds`
 /// (`UInt64.toFloat 0`).
+#[lean_obj::lean_export(
+    "WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1"
+)]
 pub fn collide_samples_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
 
 /// `Profile.export`'s `qsort.sort` specialization's `_closed_0._boxed_const_1`: `Float.ofNat 0`
 /// (`getFirstStart?`'s `0`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1"
+)]
 pub fn export_qsort_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
@@ -606,7 +626,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { pub c_l_lean_firefox_categories "Lean.Firefox.categories" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Firefox.categories")] pub c_l_lean_firefox_categories "Lean.Firefox.categories" = {
         let v643_x_1 = c_l_lean_firefox_categories_closed_3();
         let v643_x_2 = s("green");
         let v641_x_1 = s("Kernel");

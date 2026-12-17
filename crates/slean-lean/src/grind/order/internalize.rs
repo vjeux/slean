@@ -116,12 +116,19 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `getType?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.getType?"
+)]
 pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
 }
 
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
 /// equality, or `•`/casts/`OfNatModule.toQ`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.isForbiddenParent",
+    boxed
+)]
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
     if crate::grind::arith::util::is_int_module_virtual_parent(&parent) {
         return true;
@@ -141,6 +148,9 @@ pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
 }
 
 /// `split p`: `p ≤ 0` as `lhs ≤ rhs + c` with the positive monomials on the left.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.split"
+)]
 pub fn split(p: Poly) -> Prod<Poly, Prod<Poly, Int>> {
     let (l, r, c) = split_rec(&p);
     Prod::new(l, Prod::new(r, c))
@@ -204,6 +214,7 @@ pub fn mk_eq_norm0(s: Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
 }
 
 /// `mkCnstr? e kind lhs rhs`: the normalized constraint (through the order's ring, if any).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstr?", boxed, repr(x1 = u8))]
 pub fn mk_cnstr_q(
     m: &mut OrderM<'_>,
     e: Expr,
@@ -234,6 +245,7 @@ pub fn mk_cnstr_q(
 }
 
 /// `setStructId e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.setStructId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn set_struct_id(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
     let id = get_struct_id(m)?;
     modify_with(m.inner_mut(), |s| {
@@ -246,6 +258,7 @@ pub fn set_struct_id(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `updateTermMap e eNew h α`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.updateTermMap", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn update_term_map(g: &mut GoalM<'_>, e: Expr, e_new: Expr, h: Expr, alpha: Expr) -> Res<()> {
     modify_with(g, |s| {
         let tm = PersistentHashMap::<ExprPtr, TermMapEntry>::cast_ref(s.term_map())
@@ -265,6 +278,7 @@ pub fn update_term_map(g: &mut GoalM<'_>, e: Expr, e_new: Expr, h: Expr, alpha: 
 
 /// `mkNode.getOriginal? e`: the original of an auxiliary term, recording a natural cast of an
 /// internalized term on the way.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
     let s = get_prime(g)?;
     if let Some(p) = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
@@ -286,6 +300,10 @@ pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
 }
 
 /// `mkNode e`: `e`'s node, created (with empty edge lists) on first use.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode",
+    boxed
+)]
 pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     let s = get_struct(m)?;
     if let Some(id) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
@@ -349,6 +367,7 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
 
 /// `internalizeCnstr e kind lhs rhs`: the constraint's nodes, then its truth value when the
 /// graph already decides it, else its registration for propagation.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.internalizeCnstr", boxed, repr(x1 = u8))]
 pub fn internalize_cnstr(
     m: &mut OrderM<'_>,
     e: Expr,
@@ -429,6 +448,10 @@ pub fn internalize_cnstr(
 }
 
 /// `toOffsetTerm? e`: `e = a + k` through the order's ring (partial orders only).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTerm?",
+    boxed
+)]
 pub fn to_offset_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<OffsetTermResult>> {
     let s = get_order(m)?;
     if s.is_partial_inst_q().get().is_none() {
@@ -449,6 +472,10 @@ pub fn to_offset_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<OffsetTermRe
 }
 
 /// `internalizeTerm e`: the offset term `e = a + k` as the edges `e -(k)-> a` and `a -(-k)-> e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.internalizeTerm",
+    boxed
+)]
 pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
     let Some(r) = to_offset_term_q(m, e.clone())?.get().cloned() else {
         return Ok(());
@@ -474,6 +501,10 @@ pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `adaptNat.adaptCnstr lhs rhs isLT`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.adaptNat.adaptCnstr",
+    boxed
+)]
 pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool) -> Res<Expr> {
     let r1 = crate::grind::arith::cutsat::nat::nat_to_int(g, lhs.clone())?;
     let (lhs2, h1) = (r1.fst().clone(), r1.snd().clone());
@@ -496,6 +527,10 @@ pub fn adapt_cnstr(g: &mut GoalM<'_>, e: Expr, lhs: Expr, rhs: Expr, is_lt: bool
 }
 
 /// `adaptNat.adaptTerm`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.adaptNat.adaptTerm",
+    boxed
+)]
 pub fn adapt_term(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let r = crate::grind::arith::cutsat::nat::nat_to_int(g, e.clone())?;
     let (e_new, h) = (r.fst().clone(), r.snd().clone());
@@ -505,6 +540,10 @@ pub fn adapt_term(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `adaptNat e`: the `Int` version of a `Nat` atom or constraint (cached in the term map).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.adaptNat",
+    boxed
+)]
 pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let s = get_prime(g)?;
     if let Some(entry) = PersistentHashMap::<ExprPtr, TermMapEntry>::cast_ref(s.term_map())
@@ -531,6 +570,10 @@ pub fn adapt_nat(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `adapt α e`: `Nat` atoms and constraints moved to `Int`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.adapt",
+    boxed
+)]
 pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
     if lean_glue::instances::lean_expr_eqv(alpha.obj(), konst(NAT.get(), vec![]).obj()) {
         let e_new = adapt_nat(g, e)?;
@@ -541,6 +584,7 @@ pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
 }
 
 /// `alreadyInternalizedHere e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.alreadyInternalizedHere", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn already_internalized_here(m: &mut OrderM<'_>, e: &Expr) -> Res<bool> {
     let s = get_struct(m)?;
     let k = ExprPtr::mk(e.clone());
@@ -548,6 +592,7 @@ pub fn already_internalized_here(m: &mut OrderM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `internalize e parent?`: the order solver's internalization hook.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     if !grind_ctx(g).config().order() {
         return Ok(());
@@ -595,6 +640,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
 
 /// `mkCnstrNorm0 s ringInst kind lhs rhs` (pure): the `≤` or `<` normalization proof. A missing
 /// `<` instance is `Option.get!`'s panic and `default`, as in Lean.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstrNorm0", boxed, repr(x2 = u8))]
 pub fn mk_cnstr_norm0(
     s: Order,
     ring_inst: Expr,
@@ -674,6 +720,7 @@ fn non_arith_cnstr<'a, A: crate::sym::arith::monad::ArithM<'a>>(
 /// `mkCommRingCnstr? s kind lhs rhs` (in `RingM`): `lhs - rhs` as a polynomial, split into
 /// `lhs' ≤ rhs' + k` with the positive monomials on the left, denoted and shared, with the
 /// `le_iff`/`lt_iff` proof.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCommRingCnstr?", boxed, repr(x1 = u8))]
 pub fn mk_comm_ring_cnstr_q(
     m: &mut RingM<'_>,
     s: Order,
@@ -758,6 +805,7 @@ pub fn mk_comm_ring_cnstr_q(
 
 /// `mkNonCommRingCnstr? s kind lhs rhs` (in `NonCommRingM`): as [`mk_comm_ring_cnstr_q`] over
 /// the non-commutative reification and `toPoly_nc`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNonCommRingCnstr?", boxed, repr(x1 = u8))]
 pub fn mk_non_comm_ring_cnstr_q(
     m: &mut NonCommRingM<'_>,
     s: Order,
@@ -838,6 +886,10 @@ pub fn mk_non_comm_ring_cnstr_q(
 
 /// `toOffsetTermCommRing? e` (in `RingM`): `e` as `a + k`, `a` the polynomial without its
 /// constant (denoted and shared), with `e = a + k`'s proof.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTermCommRing?",
+    boxed
+)]
 pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<OffsetTermResult>> {
     use crate::grind::arith::comm_ring::arith_insts::RingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
@@ -871,6 +923,10 @@ pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Off
 
 /// `toOffsetTermNonCommRing? e` (in `NonCommRingM`): as [`to_offset_term_comm_ring_q`] over
 /// the non-commutative reification and `toPoly_nc`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTermNonCommRing?",
+    boxed
+)]
 pub fn to_offset_term_non_comm_ring_q(
     m: &mut NonCommRingM<'_>,
     e: Expr,

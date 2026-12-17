@@ -26,6 +26,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 # Step 3: the native Meta engines (isDefEq, SynthInstance) on the kernel's arena.
 slean-meta-arena = { path = "../slean-meta-arena" }
 slean-olean = { path = "../slean-olean" }
+# CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
+slean-olean-abi = { path = "../slean-olean-abi" }
 slean-omega = { path = "../slean-omega" }
 slean-record = { path = "../slean-record", features = ["keyed"] }
 slean-rt = { path = "../slean-rt" }

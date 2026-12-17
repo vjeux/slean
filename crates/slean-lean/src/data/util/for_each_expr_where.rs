@@ -20,16 +20,19 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 
 /// `cacheSize`: the visited cache's slots, `8192 - 1`.
+#[lean_obj::lean_export("Lean.ForEachExprWhere.cacheSize")]
 pub fn cache_size() -> usize {
     8191
 }
 
 /// `notAnExpr` (private): the visited cache's initial entries, a value that is no expression.
+#[lean_obj::lean_export("_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.notAnExpr")]
 pub fn not_an_expr() -> lean_types::Prod<Obj, Obj> {
     lean_types::Prod::new(Obj::boxed(0), Obj::boxed(0))
 }
 
 /// `initCache`: an empty visited cache and no checked subterms.
+#[lean_obj::lean_export("Lean.ForEachExprWhere.initCache")]
 pub fn init_cache() -> State {
     let not_an_expr = not_an_expr().into_obj();
     let visited: Vec<Expr> = (0..cache_size())
@@ -74,6 +77,7 @@ fn with_state<R>(r: &Obj, f: impl FnOnce(&mut LArray<Expr>, &mut HashSet<Expr>) 
 }
 
 /// `visited e : ForEachM m Bool`: [`visited_slot`] when the action runs.
+#[lean_obj::lean_export("Lean.ForEachExprWhere.visited", erased = [0, 1], boxed, red_arg(x3, x4, x5, x6 borrowed), red_arg_boxed)]
 pub fn visited(
     _world: STWorld<Obj>,
     _lift: MonadLiftT<Obj, Obj>,
@@ -95,6 +99,7 @@ pub fn visited(
 }
 
 /// `checked e : ForEachM m Bool`: [`checked_set`] when the action runs.
+#[lean_obj::lean_export("Lean.ForEachExprWhere.checked", erased = [0, 1], boxed, red_arg(x3, x4, x5, x6 borrowed), red_arg_boxed)]
 pub fn checked(
     _world: STWorld<Obj>,
     _lift: MonadLiftT<Obj, Obj>,
@@ -193,6 +198,7 @@ fn run(d: &Dict, p: &Obj, f: &Obj, stop: bool, r: &Obj, mut stack: Vec<Expr>) ->
 /// `visit.go e : StateRefT' ω State m Unit` (`go d; go b` over binders, applications, `let`s,
 /// metadata and projections): [`run`] from `e` when the action runs.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.visit.go", erased = [0, 1], boxed, red_arg(x3, x4, x5, x6, x7, x8, x9 borrowed), red_arg_boxed)]
 pub fn go(
     _world: STWorld<Obj>,
     _lift: MonadLiftT<Obj, Obj>,
@@ -227,6 +233,7 @@ pub fn go(
 
 /// `visit p f e stopWhenVisited` (`Expr.forEachWhere`'s implementation): `go e |>.run' initCache`,
 /// a fresh state cell for each run.
+#[lean_obj::lean_export("Lean.ForEachExprWhere.visit", erased = [0, 1], boxed, red_arg(x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn visit(
     _world: STWorld<Obj>,
     _lift: MonadLiftT<Obj, Obj>,

@@ -156,6 +156,7 @@ pub fn elab_bv_decide_types(
 /// `elabBVDecideConfig cfg init logExceptions` (`declare_config_elab elabBVDecideConfig
 /// BVDecideConfig`, Attr.lean:42): the configuration syntax over `init` through the shared
 /// engine, its exceptions logged when `logExceptions` and the tactic context's `recover` are set.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.elabBVDecideConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_bv_decide_config(
     t: &mut lean_types::monad::TacticM<'_>,
     cfg: Syntax,
@@ -177,6 +178,7 @@ pub fn elab_bv_decide_config(
 }
 
 /// `isPotentialTypeAnalysisType cfg declName`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType", boxed)]
 pub fn entry_is_potential_type_analysis_type(
     m: &mut CoreM<'_>,
     cfg: &BVDecideConfig,
@@ -186,6 +188,7 @@ pub fn entry_is_potential_type_analysis_type(
 }
 
 /// `elabBVDecideTypes stx? cfg`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.elabBVDecideTypes", boxed)]
 pub fn entry_elab_bv_decide_types(
     m: &mut CoreM<'_>,
     stx: lean_types::Option<TSyntax>,
@@ -201,11 +204,13 @@ pub fn entry_elab_bv_decide_types(
 }
 
 /// `symIntToBitVecName`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.symIntToBitVecName")]
 pub fn entry_sym_int_to_bit_vec_name() -> Name {
     sym_int_to_bit_vec_name()
 }
 
 /// `metaIntToBitVecName`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.metaIntToBitVecName")]
 pub fn entry_meta_int_to_bit_vec_name() -> Name {
     meta_int_to_bit_vec_name()
 }

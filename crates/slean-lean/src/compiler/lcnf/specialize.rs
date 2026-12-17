@@ -921,6 +921,10 @@ impl Spec {
 }
 
 /// `Lean.Compiler.LCNF.Specialize.main`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main",
+    boxed
+)]
 pub fn specialize_main(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     crate::compiler::lcnf::spec_info::entries::save_spec_entries(m, decls.clone())?;
     let mut s = Spec {
@@ -944,6 +948,7 @@ lean_obj::import! {
 }
 
 /// `specialize : Pass`: `Specialize.main`, from and to the base phase.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.specialize")]
 pub fn specialize() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
@@ -968,6 +973,11 @@ pub fn specialize() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
 /// for the context `ctx` that `read` returned; the reader context and `StateRefT State
 /// CompilerM`'s arguments are unused.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_0",
+    world,
+    boxed
+)]
 pub fn monad_scope_get_scope(
     ctx: &lean_obj::Obj,
     _reader_ctx: &lean_obj::Obj,
@@ -984,6 +994,7 @@ pub fn monad_scope_get_scope(
 /// `MonadScope SpecializeM`'s `withScope f x` (`_lam_1`): `withReader (fun ctx => { ctx with
 /// scope := f ctx.scope }) x`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM._lam_1", erased = [0], world, boxed)]
 pub fn monad_scope_with_scope(
     f: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1025,6 +1036,7 @@ pub mod cache_entries {
     use lean_types::lean::data::s_map::SMap;
 
     /// `cacheSpec key declName`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.cacheSpec", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn cache_spec(
         c: &mut lean_types::monad::CoreM<'_>,
         key: lean_types::lean::expr::Expr,
@@ -1035,6 +1047,7 @@ pub mod cache_entries {
     }
 
     /// `findSpecCache? key`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.findSpecCache?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn find_spec_cache_q(
         c: &mut lean_types::monad::CoreM<'_>,
         key: &lean_types::lean::expr::Expr,
@@ -1046,6 +1059,7 @@ pub mod cache_entries {
     }
 
     /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Specialize.addEntry")]
     pub fn add_entry(
         cache: SMap<lean_types::lean::expr::Expr, Name>,
         e: CacheEntry,
@@ -1198,6 +1212,11 @@ pub mod startup {
     /// `builtin_initialize registerTraceClass `Compiler.specialize (inherited := true);
     /// registerTraceClass `Compiler.specialize.candidate; registerTraceClass
     /// `Compiler.specialize.step`: its `initFn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Specialize.4224660852._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
         let r = || {
             crate::core::rt::names::hygienic_private_name(
@@ -1237,6 +1256,11 @@ pub mod spec_cache_ext_startup {
     }
 
     /// The extension's `initFn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@.Lean.Compiler.LCNF.Specialize.2768337261._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_spec_cache_ext()
     -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
         use lean_obj::Obj;
@@ -1352,7 +1376,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
         pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
     }
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM")] pub c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM" = {
         let v1903_x_1 = f_l_instmonadeio_redarg();
         let x_1 = f_l_statereft_x27_instmonad_redarg(v1903_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();

@@ -1121,26 +1121,31 @@ pub fn rel_thm_name(rel: u8, comm: bool, char: bool) -> Name {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `Kind.isRing k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.Kind.isRing", boxed)]
 pub fn entry_kind_is_ring(k: &Kind) -> bool {
     kind_is_ring(k)
 }
 
 /// `Kind.isComm k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.Kind.isComm", boxed)]
 pub fn entry_kind_is_comm(k: &Kind) -> bool {
     kind_is_comm(k)
 }
 
 /// `getKind`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getKind", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_get_kind(d: &mut NormM<'_>) -> Res<Kind> {
     Ok(get_kind(d))
 }
 
 /// `getArithType? e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getArithType?")]
 pub fn entry_get_arith_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_arith_type_q(&e))
 }
 
 /// `isFieldKind kind`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isFieldKind", boxed, red_arg(x0 borrowed, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn entry_is_field_kind(s: &mut SymM<'_>, kind: &Kind) -> Res<bool> {
     is_field_kind(s, kind)
 }
@@ -1150,6 +1155,10 @@ fn pair(p: (Expr, Expr)) -> lean_types::Prod<Expr, Expr> {
 }
 
 /// `mkSMulStep kind isNat e₁ k a`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkSMulStep",
+    boxed
+)]
 pub fn entry_mk_smul_step(
     d: &mut NormM<'_>,
     kind: &Kind,
@@ -1162,6 +1171,10 @@ pub fn entry_mk_smul_step(
 }
 
 /// `mkCastLitStep? kind e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCastLitStep?",
+    boxed
+)]
 pub fn entry_mk_cast_lit_step_q(
     d: &mut NormM<'_>,
     kind: &Kind,
@@ -1173,6 +1186,7 @@ pub fn entry_mk_cast_lit_step_q(
 }
 
 /// `mkFieldStep thm e₁ e₂`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkFieldStep", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_field_step(
     d: &mut NormM<'_>,
     thm: Expr,
@@ -1183,6 +1197,10 @@ pub fn entry_mk_field_step(
 }
 
 /// `mkDivStep e a b`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDivStep",
+    boxed
+)]
 pub fn entry_mk_div_step(
     d: &mut NormM<'_>,
     e: Expr,
@@ -1193,6 +1211,10 @@ pub fn entry_mk_div_step(
 }
 
 /// `mkInvStep? e x`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvStep?",
+    boxed
+)]
 pub fn entry_mk_inv_step_q(
     d: &mut NormM<'_>,
     e: Expr,
@@ -1202,6 +1224,7 @@ pub fn entry_mk_inv_step_q(
 }
 
 /// `fieldChar0?`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.fieldChar0?", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_field_char0_q(d: &mut NormM<'_>) -> Res<LOption<lean_types::Prod<Expr, Expr>>> {
     Ok(LOption::from_option(field_char0_q(d)?.map(pair)))
 }
@@ -1215,6 +1238,10 @@ fn nat_pairs(v: Vec<(Nat, Nat)>) -> LArray<lean_types::Prod<Nat, Nat>> {
 }
 
 /// `getInvVars vars`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.getInvVars",
+    boxed
+)]
 pub fn entry_get_inv_vars(
     d: &mut NormM<'_>,
     vars: LArray<Expr>,
@@ -1224,11 +1251,19 @@ pub fn entry_get_inv_vars(
 }
 
 /// `sharesMonomial p x y`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.sharesMonomial",
+    boxed
+)]
 pub fn entry_shares_monomial(p: &Poly, x: &Nat, y: &Nat) -> bool {
     shares_monomial(p, x, y)
 }
 
 /// `invAtomPairs vars p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.invAtomPairs",
+    boxed
+)]
 pub fn entry_inv_atom_pairs(
     d: &mut NormM<'_>,
     vars: LArray<Expr>,
@@ -1239,11 +1274,16 @@ pub fn entry_inv_atom_pairs(
 }
 
 /// `mkInvVarsOk type u ctx invsE`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvVarsOk")]
 pub fn entry_mk_inv_vars_ok(ty: Expr, u: Level, ctx: Expr, invs_e: Expr) -> Expr {
     mk_inv_vars_ok(&ty, &u, &ctx, &invs_e)
 }
 
 /// `mkContext type zero vars`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkContext",
+    boxed
+)]
 pub fn entry_mk_context(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: Expr,
@@ -1255,6 +1295,7 @@ pub fn entry_mk_context(
 }
 
 /// `polyConfig`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.polyConfig", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_poly_config(
     d: &mut NormM<'_>,
 ) -> Res<lean_types::lean::meta::sym::arith::safe_poly::PolyConfig> {
@@ -1262,6 +1303,7 @@ pub fn entry_poly_config(
 }
 
 /// `mkDefEqStep e e'`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDefEqStep", boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_def_eq_step(
     d: &mut NormM<'_>,
     e: Expr,
@@ -1271,6 +1313,7 @@ pub fn entry_mk_def_eq_step(
 }
 
 /// `splitPoly char? p`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.splitPoly")]
 pub fn entry_split_poly(
     char_q: LOption<Nat>,
     p: Poly,
@@ -1280,46 +1323,64 @@ pub fn entry_split_poly(
 }
 
 /// `commonPart p q`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.commonPart")]
 pub fn entry_common_part(p: Poly, q: Poly) -> Poly {
     common_part(&p, &q)
 }
 
 /// `mkIffSymm a b h`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkIffSymm")]
 pub fn entry_mk_iff_symm(a: Expr, b: Expr, h: Expr) -> Expr {
     mk_iff_symm(&a, &b, &h)
 }
 
 /// `mkPropExt a b h`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkPropExt")]
 pub fn entry_mk_prop_ext(a: Expr, b: Expr, h: Expr) -> Expr {
     mk_prop_ext(&a, &b, &h)
 }
 
 /// `polyConst p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.polyConst",
+    boxed
+)]
 pub fn entry_poly_const(p: &Poly) -> Int {
     poly_const(p)
 }
 
 /// `gcdMonCoeffs p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.gcdMonCoeffs",
+    boxed
+)]
 pub fn entry_gcd_mon_coeffs(p: &Poly) -> Nat {
     gcd_mon_coeffs(p)
 }
 
 /// `divMonCoeffs k p`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.divMonCoeffs")]
 pub fn entry_div_mon_coeffs(k: Nat, p: Poly) -> Poly {
     div_mon_coeffs(&k, &p)
 }
 
 /// `modInv? k c`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.modInv?",
+    boxed
+)]
 pub fn entry_mod_inv_q(k: &Int, c: Nat) -> LOption<Int> {
     LOption::from_option(mod_inv_q(k, &c))
 }
 
 /// `solvableCoeff? c p`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.solvableCoeff?")]
 pub fn entry_solvable_coeff_q(c: Nat, p: Poly) -> LOption<Int> {
     LOption::from_option(solvable_coeff_q(&c, &p))
 }
 
 /// `relThmName rel comm char`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.relThmName", boxed, repr(x0 = u8))]
 pub fn entry_rel_thm_name(
     rel: lean_types::lean::meta::sym::arith::norm::RelKind,
     comm: bool,
@@ -1330,6 +1391,10 @@ pub fn entry_rel_thm_name(
 
 /// `normalizeDvdCore e₁ dvdFn k x p vars`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeDvdCore",
+    boxed
+)]
 pub fn entry_normalize_dvd_core(
     d: &mut NormM<'_>,
     e1: Expr,
@@ -2563,6 +2628,7 @@ fn ainvs_of(
 }
 
 /// `invAtomsList ainvs`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.invAtomsList")]
 pub fn entry_inv_atoms_list(
     a: LArray<lean_types::Prod<Nat, lean_types::Prod<Nat, Expr>>>,
 ) -> lean_types::List<lean_types::Prod<Nat, Nat>> {
@@ -2570,6 +2636,10 @@ pub fn entry_inv_atoms_list(
 }
 
 /// `mkInvAtomsOk ring ctx vars ainvs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvAtomsOk",
+    boxed
+)]
 pub fn entry_mk_inv_atoms_ok(
     ring: CommRing,
     ctx: Expr,
@@ -2581,6 +2651,10 @@ pub fn entry_mk_inv_atoms_ok(
 }
 
 /// `renameMon m f commutative`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renameMon",
+    boxed
+)]
 pub fn entry_rename_mon(
     m: Mon,
     f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
@@ -2590,6 +2664,10 @@ pub fn entry_rename_mon(
 }
 
 /// `renamePoly p f commutative`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renamePoly",
+    boxed
+)]
 pub fn entry_rename_poly(
     p: Poly,
     f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
@@ -2599,6 +2677,7 @@ pub fn entry_rename_poly(
 }
 
 /// `compactVars re`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.compactVars", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_compact_vars(
     d: &mut NormM<'_>,
     re: RingExpr,
@@ -2610,6 +2689,10 @@ pub fn entry_compact_vars(
 
 /// `mkPolyQExpr q vars invs`.
 #[allow(clippy::type_complexity)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkPolyQExpr",
+    boxed
+)]
 pub fn entry_mk_poly_q_expr(
     d: &mut NormM<'_>,
     q: PolyQ,
@@ -2631,6 +2714,10 @@ pub fn entry_mk_poly_q_expr(
 }
 
 /// `mkCertificate e₁ re p vars ainvs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCertificate",
+    boxed
+)]
 pub fn entry_mk_certificate(
     d: &mut NormM<'_>,
     e1: Expr,
@@ -2645,6 +2732,7 @@ pub fn entry_mk_certificate(
 
 /// `normalizeRelCore rel relFn order? e lhs rhs l r pl pr vars ainvs lhsOnly`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRelCore", boxed, repr(x0 = u8))]
 pub fn entry_normalize_rel_core(
     d: &mut NormM<'_>,
     rel: lean_types::lean::meta::sym::arith::norm::RelKind,
@@ -2766,6 +2854,10 @@ pub fn is_interpreted(e: &Expr) -> bool {
 }
 
 /// `chainResults e e₁ r₁ r₂` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.chainResults",
+    boxed
+)]
 pub fn entry_chain_results(
     s: &mut SymM<'_>,
     e: Expr,
@@ -2777,16 +2869,28 @@ pub fn entry_chain_results(
 }
 
 /// `isMonomial p` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isMonomial",
+    boxed
+)]
 pub fn entry_is_monomial(p: &Poly) -> bool {
     is_monomial(p)
 }
 
 /// `allInvVars invVars m` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.allInvVars",
+    boxed
+)]
 pub fn entry_all_inv_vars(inv_vars: &lean_obj::Obj, m: &Mon) -> bool {
     all_inv_vars(PersistentHashMap::<Nat, Nat>::cast_ref(inv_vars), m)
 }
 
 /// `isInterpreted e` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isInterpreted",
+    boxed
+)]
 pub fn entry_is_interpreted(e: Expr) -> bool {
     is_interpreted(&e)
 }
@@ -3968,6 +4072,11 @@ fn spine_m(d: &mut SimpM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
 // methods above.
 
 /// `instMonadCommRingNormM`'s `getCommRing` continuation (`_lam_0`, after `getKind`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_comm_ring_get(
     d: &mut NormM<'_>,
     _inh: &lean_obj::Obj,
@@ -3979,6 +4088,11 @@ pub fn norm_comm_ring_get(
 }
 
 /// `instMonadCommRingNormM`'s `modifyCommRing f` (`_lam_2`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_2",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_comm_ring_modify(
     d: &mut NormM<'_>,
     _monad: lean_obj::Obj,
@@ -3991,6 +4105,11 @@ pub fn norm_comm_ring_modify(
 }
 
 /// `instMonadCommSemiringNormM`'s `getCommSemiring` continuation (`_lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_comm_semiring_get(
     d: &mut NormM<'_>,
     _inh: &lean_obj::Obj,
@@ -4002,6 +4121,11 @@ pub fn norm_comm_semiring_get(
 }
 
 /// `instMonadCommSemiringNormM`'s `modifyCommSemiring f` (`_lam_2`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM._lam_2",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_comm_semiring_modify(
     d: &mut NormM<'_>,
     _monad: lean_obj::Obj,
@@ -4014,6 +4138,11 @@ pub fn norm_comm_semiring_modify(
 }
 
 /// `instMonadRingNormM`'s `getRing` continuation (`_lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadRingNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_ring_get(
     d: &mut NormM<'_>,
     _inh: &lean_obj::Obj,
@@ -4026,6 +4155,11 @@ pub fn norm_ring_get(
 }
 
 /// `instMonadRingNormM`'s `modifyRing f` (`_lam_3`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadRingNormM._lam_3",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_ring_modify(
     d: &mut NormM<'_>,
     _monad: lean_obj::Obj,
@@ -4038,6 +4172,11 @@ pub fn norm_ring_modify(
 }
 
 /// `instMonadSemiringNormM`'s `getSemiring` continuation (`_lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_semiring_get(
     d: &mut NormM<'_>,
     _inh: &lean_obj::Obj,
@@ -4050,6 +4189,11 @@ pub fn norm_semiring_get(
 }
 
 /// `instMonadSemiringNormM`'s `modifySemiring f` (`_lam_3`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_3",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_semiring_modify(
     d: &mut NormM<'_>,
     _monad: lean_obj::Obj,
@@ -4062,6 +4206,11 @@ pub fn norm_semiring_modify(
 }
 
 /// `instMonadGetVarNormM`'s `getVar x` (`_lam_0`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadGetVarNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_get_var(
     d: &mut NormM<'_>,
     _inh: &lean_obj::Obj,
@@ -4071,11 +4220,21 @@ pub fn norm_get_var(
 }
 
 /// `instMonadCanonNormM`'s `canonExpr e` (`_lam_0`): `shareCommon (← Sym.canon e)`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_canon_expr(d: &mut NormM<'_>, e: lean_obj::Obj) -> Res<lean_obj::Obj> {
     canon_expr(d, Expr::from_obj(e)).map(|e| e.into_obj())
 }
 
 /// `instMonadCanonNormM`'s `synthInstance? e` (`_lam_1`): `Sym.synthInstance? e`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_1",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_synth_instance_q(d: &mut NormM<'_>, e: lean_obj::Obj) -> Res<lean_obj::Obj> {
     use lean_types::OptionApi as _;
     Ok(match synth_instance_q(d, Expr::from_obj(e))? {
@@ -4086,6 +4245,11 @@ pub fn norm_synth_instance_q(d: &mut NormM<'_>, e: lean_obj::Obj) -> Res<lean_ob
 }
 
 /// `instMonadMkVarNormM`'s `mkVar e` (`_lam_0`; `ExprPtr`'s captured `BEq`/`Hashable` unused).
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0",
+    via = "Lean.Meta.Sym.Arith.NormM",
+    boxed
+)]
 pub fn norm_mk_var(
     d: &mut NormM<'_>,
     _beq: lean_obj::Obj,
@@ -4150,12 +4314,12 @@ pub mod lean_consts {
         pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedRing_default";
         pub static G_L_LEAN_META_SYM_ARITH_INSTINHABITEDSEMIRING_DEFAULT: lean_obj::Obj = "l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default";
     }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadcanonnormm "Lean.Meta.Sym.Arith.instMonadCanonNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCanonNormM")] pub c_l_lean_meta_sym_arith_instmonadcanonnormm "Lean.Meta.Sym.Arith.instMonadCanonNormM" = {
         let v1097_x_1 = obj(p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_1_boxed_0());
         let v1097_x_2 = obj(p_l_lean_meta_sym_arith_instmonadcanonnormm_lam_0_boxed_0());
         ctor(0, [v1097_x_2.clone(), v1097_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadcommringnormm "Lean.Meta.Sym.Arith.instMonadCommRingNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommRingNormM")] pub c_l_lean_meta_sym_arith_instmonadcommringnormm "Lean.Meta.Sym.Arith.instMonadCommRingNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4299,7 +4463,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_7 "Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_7" = {
         obj(p_l_statereft_x27_lift_boxed_3(boxed(0), boxed(0), boxed(0)))
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadcommsemiringnormm "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadCommSemiringNormM")] pub c_l_lean_meta_sym_arith_instmonadcommsemiringnormm "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4353,16 +4517,16 @@ pub mod lean_consts {
         let x_51 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_39.clone(), boxed(0), boxed(0), x_50.clone(), x_48.clone()));
         ctor(0, [x_51.clone(), x_49.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadgetvarnormm "Lean.Meta.Sym.Arith.instMonadGetVarNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadGetVarNormM")] pub c_l_lean_meta_sym_arith_instmonadgetvarnormm "Lean.Meta.Sym.Arith.instMonadGetVarNormM" = {
         let v1119_x_1 = G_L_LEAN_INSTINHABITEDEXPR.get().clone();
         obj(p_l_lean_meta_sym_arith_instmonadgetvarnormm_lam_0_boxed_1(v1119_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadmkvarnormm "Lean.Meta.Sym.Arith.instMonadMkVarNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadMkVarNormM")] pub c_l_lean_meta_sym_arith_instmonadmkvarnormm "Lean.Meta.Sym.Arith.instMonadMkVarNormM" = {
         let v1122_x_1 = obj(p_l_lean_meta_sym_insthashableexprptr_lam_0_boxed_0());
         let v1122_x_2 = obj(p_l_lean_meta_sym_instbeqexprptr_lam_0_boxed_0());
         obj(p_l_lean_meta_sym_arith_instmonadmkvarnormm_lam_0_boxed_2(v1122_x_2.clone(), v1122_x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadringnormm "Lean.Meta.Sym.Arith.instMonadRingNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadRingNormM")] pub c_l_lean_meta_sym_arith_instmonadringnormm "Lean.Meta.Sym.Arith.instMonadRingNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -4417,7 +4581,7 @@ pub mod lean_consts {
         let x_52 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), x_39.clone(), boxed(0), boxed(0), x_51.clone(), x_49.clone()));
         ctor(0, [x_52.clone(), x_50.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_meta_sym_arith_instmonadsemiringnormm "Lean.Meta.Sym.Arith.instMonadSemiringNormM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.instMonadSemiringNormM")] pub c_l_lean_meta_sym_arith_instmonadsemiringnormm "Lean.Meta.Sym.Arith.instMonadSemiringNormM" = {
         let x_1 = c_l_lean_meta_sym_arith_instmonadcommringnormm_closed_1();
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();

@@ -13,6 +13,7 @@ lean_obj::import! {
 }
 
 /// `Lake.mkTargetJobConfig fetch`: `{fetchFn := fetch, format := formatQuery}`.
+#[lean_obj::lean_export("Lake.mkTargetJobConfig", erased = [0, 4], boxed, red_arg(x3, x5))]
 pub fn mk_target_job_config(
     _pkg_name: &lean_types::init::prelude::Name,
     _name: &lean_types::init::prelude::Name,
@@ -24,6 +25,7 @@ pub fn mk_target_job_config(
 }
 
 /// `Lake.NConfigDecl.targetConfig self h`: the target configuration (the opaque one's value).
+#[lean_obj::lean_export("Lake.NConfigDecl.targetConfig", erased = [3], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn n_config_decl_target_config(
     _p: &lean_types::init::prelude::Name,
     _n: &lean_types::init::prelude::Name,
@@ -34,6 +36,7 @@ pub fn n_config_decl_target_config(
 
 /// `Lake.NConfigDecl.targetConfig? self`: the target configuration if the declaration is a
 /// target (an anonymous kind).
+#[lean_obj::lean_export("Lake.NConfigDecl.targetConfig?", boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn n_config_decl_target_config_q(
     _p: &lean_types::init::prelude::Name,
     _n: &lean_types::init::prelude::Name,

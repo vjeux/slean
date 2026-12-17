@@ -150,16 +150,22 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Reduce.0.Lean.Elab.Tactic.VCGen.reduceProjAndUnfold?",
+        boxed
+    )]
     pub fn reduce_proj_and_unfold_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::reduce_proj_and_unfold_q(
             m, &e,
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceHead?", boxed)]
     pub fn reduce_head_q(s: &mut SymM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::reduce_head_q(s, &e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceHead", boxed)]
     pub fn reduce_head(s: &mut SymM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce_head(s, &e)
     }

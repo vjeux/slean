@@ -22,6 +22,7 @@ use lean_types::prelude::*;
     decl = "_private.Lean.Elab.Tactic.Grind.LiftLet.0.Lean.Elab.Tactic.Grind.evalSymLiftLets",
     lean_src = "Lean/Elab/Tactic/Grind/LiftLet.lean:14"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.LiftLet.0.Lean.Elab.Tactic.Grind.evalSymLiftLets", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sym_lift_lets(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     with_main_context(t, |t| {
         ensure_sym(t)?;

@@ -93,24 +93,28 @@ impl St {
 }
 
 /// `State.add s fvarId`.
+#[lean_obj::lean_export("Lean.CollectFVars.State.add")]
 pub fn state_add(s: State, fvar_id: FVarId) -> State {
     let mut st = St::of(s);
     st.add(fvar_id);
     st.state()
 }
 /// `visit e s`.
+#[lean_obj::lean_export("Lean.CollectFVars.visit")]
 pub fn visit(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.visit(&e);
     st.state()
 }
 /// `main e s`.
+#[lean_obj::lean_export("Lean.CollectFVars.main")]
 pub fn main(e: Expr, s: State) -> State {
     let mut st = St::of(s);
     st.main(&e);
     st.state()
 }
 /// `collectFVars s e`: `main e s`.
+#[lean_obj::lean_export("Lean.collectFVars")]
 pub fn collect_fvars(s: State, e: Expr) -> State {
     main(e, s)
 }

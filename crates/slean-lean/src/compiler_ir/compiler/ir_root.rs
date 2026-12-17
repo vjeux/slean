@@ -17,6 +17,7 @@ crate::static_name! {
 
 /// `Lean.IR.compile`: checks the IR of `decls`, records their `sorry` dependencies, adds them to
 /// the environment and infers their `meta` closure.
+#[lean_obj::lean_export("Lean.IR.compile", boxed)]
 pub fn compile(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Result<LArray<Decl>, Exception> {
     log_decls(m, INIT.get().clone(), decls.clone())?;
     check_decls(m, decls.clone())?;
@@ -35,6 +36,12 @@ crate::static_name! {
 
 /// `builtin_initialize registerTraceClass `compiler.ir; …`: its `initFn` (`ref := decl_name%`, the
 /// `initFn`'s own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::compiler_ir::hygienic_private_name(
         &["Lean", "Compiler", "IR"],

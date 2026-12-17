@@ -226,10 +226,12 @@ pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<Optio
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorem.declName", boxed)]
     pub fn theorem_decl_name(thm: &Theorem) -> LOption<Name> {
         LOption::from_option(super::theorem_decl_name(thm))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.mkCbvTheoremFromConst", boxed)]
     pub fn mk_cbv_theorem_from_const(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -239,11 +241,16 @@ pub mod exports {
         super::mk_cbv_theorem_from_const(m, &decl_name, inv)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.CbvEvalState.addEntry")]
     pub fn cbv_eval_state_add_entry(s: CbvEvalState, e: CbvEvalEntry) -> CbvEvalState {
         crate::tactic_meta::init_ports();
         super::cbv_eval_state_add_entry(s, &e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.CbvEvalExt.0.Lean.Meta.Tactic.Cbv.CbvEvalState.rebuildLemmas",
+        boxed
+    )]
     pub fn cbv_eval_state_rebuild_lemmas(entries: &Obj, app_fn: Name, lemmas: Obj) -> Obj {
         crate::tactic_meta::init_ports();
         super::cbv_eval_state_rebuild_lemmas(
@@ -254,11 +261,13 @@ pub mod exports {
         .into_obj()
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.CbvEvalState.erase", boxed)]
     pub fn cbv_eval_state_erase(s: CbvEvalState, decl_name: &Name) -> LOption<CbvEvalState> {
         crate::tactic_meta::init_ports();
         LOption::from_option(super::cbv_eval_state_erase(&s, decl_name))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getCbvEvalLemmas", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn get_cbv_eval_lemmas(c: &mut CoreM<'_>, target: &Name) -> CoreResult<LOption<Theorems>> {
         crate::tactic_meta::init_ports();
         super::get_cbv_eval_lemmas(c, target).map(LOption::from_option)

@@ -22,6 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, OptionApi};
 
 /// `Lean.IR.isTailCallTo`: whether `b` is `let x := g ys; ret x`.
+#[lean_obj::lean_export("Lean.IR.isTailCallTo", boxed)]
 pub fn is_tail_call_to(g: &Name, b: &FnBody) -> bool {
     match b.view() {
         FnBodyView::Vdecl { x, e, b: k, .. } => match (e.view(), k.view()) {
@@ -36,6 +37,7 @@ pub fn is_tail_call_to(g: &Name, b: &FnBody) -> bool {
 }
 
 /// `Lean.IR.usesModuleFrom`: an import (not only at compile time) under `modulePrefix`.
+#[lean_obj::lean_export("Lean.IR.usesModuleFrom", boxed)]
 pub fn uses_module_from(env: &LeanEnvironment, module_prefix: &Name) -> bool {
     crate::env::environment::header(env)
         .modules()
@@ -113,6 +115,7 @@ fn collect_decl(env: &LeanEnvironment, s: &mut CollectState, d: &Decl) {
 
 /// `Lean.IR.collectUsedDecls`: the declarations `decls` use (initializers included) and
 /// themselves, in first-use order.
+#[lean_obj::lean_export("Lean.IR.collectUsedDecls", boxed)]
 pub fn collect_used_decls(env: &LeanEnvironment, decls: List<Decl>) -> LArray<Name> {
     let mut s = CollectState {
         set: TreeSet::empty(),
@@ -187,6 +190,7 @@ fn collect_maps_fn_body(
 
 /// `Lean.IR.mkVarJPMaps d`: the type of each variable and parameter of `d`, and the parameters of
 /// each join point (`CollectMaps.collectDecl d ({}, {})`: the body first, then the parameters).
+#[lean_obj::lean_export("Lean.IR.mkVarJPMaps")]
 pub fn mk_var_jp_maps(d: Decl) -> Prod<VarTypeMap, JPParamsMap> {
     let (mut vs, mut js) = (VarTypeMap::empty(), JPParamsMap::empty());
     if let DeclView::Fdecl { xs, body, .. } = d.view() {

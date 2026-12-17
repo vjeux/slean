@@ -687,6 +687,7 @@ pub fn lift_simp_m(
 }
 
 pub mod exports {
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn elab_config(
         t: &mut lean_types::monad::TacticM<'_>,
         cfg: lean_types::init::prelude::Syntax,
@@ -702,6 +703,7 @@ pub mod exports {
 
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.knownJP?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn known_jp_q(
         v: &mut DoVCGenM<'_>,
         jp: &lean_types::lean::expr::FVarId,
@@ -712,6 +714,7 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::known_jp_q(v, jp)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.mkSpecContext", boxed)]
     pub fn mk_spec_context(
         t: &mut lean_types::monad::TacticM<'_>,
         opt_config: lean_types::init::prelude::Syntax,
@@ -723,6 +726,7 @@ pub mod exports {
     }
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.liftSimpM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn lift_simp_m(
         v: &mut DoVCGenM<'_>,
         x: lean_obj::Obj,
@@ -732,6 +736,7 @@ pub mod exports {
     }
 
     /// `instMonadLiftSimpMVCGenM`'s `monadLift x` (`_lam_0`): `liftSimpM x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM._lam_0", erased = [0], via = "Lean.Elab.Tactic.Do.VCGenM", boxed)]
     pub fn monad_lift_simp_m(
         v: &mut DoVCGenM<'_>,
         x: lean_obj::Obj,
@@ -742,6 +747,7 @@ pub mod exports {
 
     /// `withJP jp info k` (`ReaderT.adapt`: `k` with `jp ↦ info` added to the context's join
     /// points).
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.withJP", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_jp(
         v: &mut DoVCGenM<'_>,
         jp: lean_types::lean::expr::FVarId,
@@ -767,33 +773,40 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.burnOne", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn burn_one(v: &mut DoVCGenM<'_>) -> MetaResult<()> {
         super::burn_one(v);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.addSubGoalAsVC", boxed)]
     pub fn add_sub_goal_as_vc(v: &mut DoVCGenM<'_>, goal: MVarId) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::add_sub_goal_as_vc(v, &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.emitVC", boxed)]
     pub fn emit_vc(v: &mut DoVCGenM<'_>, sub_goal: Expr, name: Name) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
         super::emit_vc(v, &sub_goal, &name)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.isDuplicable", boxed)]
     pub fn is_duplicable(e: &Expr) -> bool {
         super::is_duplicable(e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.isJP", boxed)]
     pub fn is_jp(n: &Name) -> bool {
         super::is_jp(n)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.getNumJoinParams", boxed)]
     pub fn get_num_join_params(m: &mut MetaM<'_>, join_ty: Expr, res_ty: &Expr) -> MetaResult<Nat> {
         Ok(Nat::small(super::get_num_join_params(m, &join_ty, res_ty)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.reduceProjBeta?", boxed)]
     pub fn reduce_proj_beta_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::reduce_proj_beta_q(m, &e)?))
     }
@@ -809,8 +822,8 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM___lam__0___boxed" / 9;
         pap fn p_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig_evalExpr___boxed" / 6;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm "Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM" = { obj(p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM")] pub c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm "Lean.Elab.Tactic.Do.instMonadLiftSimpMVCGenM" = { obj(p_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig")] pub c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig" = {
         let v1960_x_1 = boxed(0);
         let v1964_x_1 = s("Config");
         let v1964_x_2 = s("VCGen");

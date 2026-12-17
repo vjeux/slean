@@ -1359,6 +1359,10 @@ enum Wrap {
     /// Both sides of a `Result` as other views (`Result<Obj, E>` where `Result<Lean<Expr>, E>` is
     /// wanted): `lean_obj::retype_result(…)`.
     RetypeResult,
+    /// A borrow where the port takes the value by reference (`&T` wanted, `T` given): `&…`.
+    Borrow,
+    /// A value where the port takes it owned (`T` wanted, `&T` given): `….clone()`.
+    Own,
 }
 
 /// The owned and borrowed retype conversions [`Wrap::Retype`] writes, as prefixes closed by `)`.
@@ -1384,18 +1388,61 @@ fn object_view(ty: &str) -> Option<bool> {
         || t.starts_with("LArray<")
         || t.starts_with("LTask<")
         || t.starts_with("LScalarArray<")
-        || matches!(t, "Obj" | "LString" | "Nat" | "Int" | "Closure");
+        || matches!(t, "Obj" | "LString" | "Nat" | "Int" | "Closure")
+        // A generic parameter (`T`, `T0`, `K`): a lean-calls call site generic over its `Value`s,
+        // which a port taking `Obj` gets through a retype (`Value::into_obj`, `Value::from_obj`).
+        || generic_param(t);
     view.then_some(borrowed)
+}
+
+/// Whether a type is a lone generic parameter name: an uppercase letter and digits (`T`, `T0`, `K`).
+fn generic_param(t: &str) -> bool {
+    let mut cs = t.chars();
+    cs.next().is_some_and(|c| c.is_ascii_uppercase()) && cs.all(|c| c.is_ascii_digit())
 }
 
 /// The retype a mismatch label (`expected \`A\`, found \`B\``) between two views of a Lean
 /// object calls for: `Some(borrowed)` when both are views, borrowed alike.
 pub fn retype_of(label: &str) -> Option<bool> {
+    // rustc names a generic parameter `type parameter \`T\``.
+    let label = label
+        .replace("expected type parameter `", "expected `")
+        .replace("found type parameter `", "found `");
+    let label = label.as_str();
     let rest = label.strip_prefix("expected `")?;
     let (want, rest) = rest.split_once("`, found `")?;
     let have = rest.strip_suffix('`')?;
     let (w, h) = (object_view(want)?, object_view(have)?);
     (w == h && want != have).then_some(w)
+}
+
+/// A mismatch only in borrowing (spec 016 FR54): `Some(true)` for `expected `&T`, found `T``
+/// (borrow the argument), `Some(false)` for `expected `T`, found `&T`` (clone it), `T` the same.
+pub fn borrow_of(label: &str) -> Option<bool> {
+    let rest = label.strip_prefix("expected `")?;
+    let (want, rest) = rest.split_once("`, found `")?;
+    let have = rest.strip_suffix('`')?;
+    if let Some(w) = want.strip_prefix('&') {
+        (w.trim_start() == have).then_some(true)
+    } else {
+        let h = have.strip_prefix('&')?;
+        (h.trim_start() == want).then_some(false)
+    }
+}
+
+/// Whether an expression needs no parentheses before `.clone()` or after `&`: a path, a call or a
+/// field chain, no operator or space at its top level.
+fn is_simple_expr(e: &str) -> bool {
+    let mut depth = 0i32;
+    for c in e.chars() {
+        match c {
+            '(' | '[' | '{' | '<' => depth += 1,
+            ')' | ']' | '}' | '>' => depth -= 1,
+            c if depth == 0 && (c.is_whitespace() || "+-*/%!|^=?".contains(c)) => return false,
+            _ => {}
+        }
+    }
+    !e.is_empty()
 }
 
 /// Whether a mismatch label is between two `Result`s whose `Ok` and `Err` types are each the same
@@ -1475,6 +1522,13 @@ fn wrap(
             Wrap::Retype { borrowed: false } => format!("{RETYPE_OWNED}{arg})"),
             Wrap::Retype { borrowed: true } => format!("{RETYPE_BORROWED}{arg})"),
             Wrap::RetypeResult => format!("{RETYPE_RESULT}{arg})"),
+            Wrap::Borrow if is_simple_expr(&arg) => format!("&{arg}"),
+            Wrap::Borrow => format!("&({arg})"),
+            Wrap::Own => match arg.strip_prefix('&') {
+                Some(inner) if is_simple_expr(inner) => format!("{inner}.clone()"),
+                _ if is_simple_expr(&arg) => format!("{arg}.clone()"),
+                _ => format!("({arg}).clone()"),
+            },
         };
         if !new.contains("::from_repr(")
             && !new.ends_with(" as u8)")
@@ -2628,6 +2682,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         || covers(&kept, &p.file, p.byte_start, p.byte_end))
                 {
                     Wrap::RetypeResult
+                } else if let Some(borrow) = borrow_of(&p.label)
+                    && inside(&kept, &p.file, p.byte_start, p.byte_end)
+                {
+                    // An argument of a rewritten call the port borrows or takes owned.
+                    if borrow { Wrap::Borrow } else { Wrap::Own }
                 } else if compared_index(&p.label, &enums)
                     && let Ok(text) = std::fs::read_to_string(&p.file)
                     && let Some((s, e)) = compared_call(
@@ -2995,14 +3054,14 @@ mod tests {
     fn absolute_port_paths_name_their_crate() {
         let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for c in ["slean-lake", "slean-lean"] {
-            std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
-        }
-        std::fs::write(
-            root.join("crates/slean-lake/ports.txt"),
-            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLake.x = a::x\n",
-        )
-        .unwrap();
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-lean"),
+            "pub mod pp {\n    pub mod formatter {\n        #[lean_obj::lean_export(\"Lean.ppDedent.formatter\")]\n        pub fn pp_dedent_formatter() -> Obj { todo!() }\n    }\n}\n",
+        );
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-lake"),
+            "lean_obj::lean_ports! {\n    export \"Lean.ppDedent.formatter\" = ::slean_lean::pp::formatter::pp_dedent_formatter;\n}\npub mod a {\n    #[lean_obj::lean_export(\"Lake.x\")]\n    pub fn x() -> Obj { todo!() }\n}\n",
+        );
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.ppDedent.formatter"),
@@ -3031,12 +3090,10 @@ mod tests {
             "lean_obj::import! {\n    /// `Lean.Meta.Match.getEquationsForImpl`\n    pub fn get_equations_for_impl(n0: Name) -> Name = \"lean_get_match_equations_for\";\n    /// `panicCore`\n    pub fn panic_core(msg0: LString) -> Obj = \"lean_panic_fn\";\n}\n",
         )
         .unwrap();
-        std::fs::create_dir_all(root.join("crates/slean-init")).unwrap();
-        std::fs::write(
-            root.join("crates/slean-init/ports.txt"),
-            "panicCore = core_data::panic_core\n",
-        )
-        .unwrap();
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-init"),
+            "pub mod core_data {\n    #[lean_obj::lean_export(\"panicCore\")]\n    pub fn panic_core() -> Obj { todo!() }\n}\n",
+        );
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.Meta.Match.getEquationsForImpl"),
@@ -3053,6 +3110,51 @@ mod tests {
             ))
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 016 FR54: an argument a rewritten call wants borrowed is borrowed, one it wants owned is
+    /// cloned (positive control: a mismatch in the type itself is neither).
+    /// spec 016 FR54: a call site generic over its values (`T: Value`) reaches a port taking `Obj`
+    /// through a retype, both ways (positive control: a non-generic name is not a view).
+    #[test]
+    fn generic_parameters_retype_to_obj() {
+        assert_eq!(
+            retype_of("expected `Obj`, found type parameter `T`"),
+            Some(false)
+        );
+        assert_eq!(
+            retype_of("expected type parameter `T`, found `Obj`"),
+            Some(false)
+        );
+        assert_eq!(
+            retype_of("expected `&Lean<Inhabited<Obj>>`, found `&Lean<Inhabited<T>>`"),
+            Some(true)
+        );
+        assert_eq!(
+            retype_of("expected `Obj`, found type parameter `Foo`"),
+            None
+        );
+    }
+
+    #[test]
+    fn borrow_mismatches_are_converted() {
+        assert_eq!(
+            borrow_of("expected `&Lean<Expr>`, found `Lean<Expr>`"),
+            Some(true)
+        );
+        assert_eq!(
+            borrow_of("expected `Lean<Name>`, found `&Lean<Name>`"),
+            Some(false)
+        );
+        assert_eq!(
+            borrow_of("expected `&Lean<Expr>`, found `Lean<Name>`"),
+            None
+        );
+        assert_eq!(borrow_of("expected `u32`, found `char`"), None);
+        assert!(is_simple_expr("stx.get_arg(&i).clone()"));
+        assert!(is_simple_expr("crate::a::f::<T>(x, y)"));
+        assert!(!is_simple_expr("a + b"));
+        assert!(!is_simple_expr("x as u8"));
     }
 
     #[test]

@@ -24,6 +24,7 @@ fn text_empty() -> TT {
 }
 
 /// `Lean.Widget.TaggedText.appendText s₀ t`: `s₀` appended to the last text of `t`.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.appendText", erased = [0], red_arg(x1, x2))]
 pub fn append_text(s0: LString, t: TT) -> TT {
     match t.view() {
         TaggedTextView::Text { a0: s } => TT::text(s.clone().append(s0.as_str())),
@@ -44,6 +45,7 @@ pub fn append_text(s0: LString, t: TT) -> TT {
 }
 
 /// `Lean.Widget.TaggedText.appendTag acc t₀ a₀`: `tag t₀ a₀` appended to `acc`.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.appendTag", erased = [0], red_arg(x1, x2, x3))]
 pub fn append_tag(acc: TT, t0: Obj, a0: TT) -> TT {
     match acc.view() {
         TaggedTextView::Append { a0: as_ } => TT::append(as_.clone().push(TT::tag(t0, a0))),
@@ -53,6 +55,7 @@ pub fn append_tag(acc: TT, t0: Obj, a0: TT) -> TT {
 }
 
 /// `Lean.Widget.TaggedText.map f t`: `f` applied to every tag.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn map(f: Obj, t: TT) -> TT {
     map_aux(&Closure::from_obj(f), &t)
 }
@@ -69,6 +72,7 @@ fn map_aux(f: &Closure, t: &TT) -> TT {
 }
 
 /// `Lean.Widget.TaggedText.rewrite f t`: every `tag t a` replaced by `f t a`.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.rewrite", erased = [0, 1], red_arg(x2, x3))]
 pub fn rewrite(f: Obj, t: TT) -> TT {
     rewrite_aux(&Closure::from_obj(f), &t)
 }
@@ -138,6 +142,7 @@ fn map_except_reader(f: &Closure, t: &TT, r: &Obj) -> Result<TT, LString> {
 
 /// `Lean.Widget.TaggedText.instRpcEncodable`: `rpcEncode a := toJson <$> a.mapM rpcEncode`,
 /// `rpcDecode a := do TaggedText.mapM rpcDecode (← fromJson? a)`.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.instRpcEncodable", erased = [0], red_arg(x1))]
 pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
@@ -212,6 +217,9 @@ fn state_m_monad() -> lean_types::init::prelude::Monad<Obj> {
 
 /// The private `MonadPrettyFormat (StateM TaggedState)` instance: each method a `StateM
 /// TaggedState` action, a closure from the state to `(value, state)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState"
+)]
 pub fn inst_monad_pretty_format_state_m_tagged_state()
 -> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
     use lean_types::init::data::format::basic::{MonadPrettyFormat, MonadPrettyFormatApi as _};
@@ -299,6 +307,7 @@ pub fn inst_monad_pretty_format_state_m_tagged_state()
 /// `Lean.Widget.TaggedText.prettyTagged f indent w`: `f` pretty-printed at width `w` from
 /// `indent`, each tag of the output `(tag, indent)` with the indentation where it starts:
 /// `(f.prettyM w indent : StateM TaggedState Unit).run {} |>.snd.out`.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.prettyTagged", boxed)]
 pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Nat>> {
     let act = slean_init::core_data::init::data::format::basic::pretty_m(
         f,
@@ -319,12 +328,14 @@ pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Na
 }
 
 /// `Lean.Widget.TaggedText.stripTags tt`: the text without its tags.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.stripTags", erased = [0], red_arg(x1))]
 pub fn strip_tags(tt: TT) -> LString {
     strip_tags_go(LString::new(""), LArray::from_vec(vec![tt]))
 }
 
 /// `Lean.Widget.TaggedText.stripTags.go acc ts`: the texts of the stack `ts` (top last) appended
 /// to `acc`.
+#[lean_obj::lean_export("_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.stripTags.go", erased = [0], red_arg(x1, x2))]
 pub fn strip_tags_go(acc: LString, ts: LArray<TT>) -> LString {
     let mut acc = acc;
     let mut ts: Vec<TT> = ts.iter().cloned().collect();
@@ -426,6 +437,7 @@ fn map_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
 }
 
 /// `Lean.Widget.TaggedText.mapM f t`: `f` on every tag, in order.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.mapM", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn map_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
     map_m_go(&Dict::new(&inst), &f, t)
 }
@@ -467,6 +479,7 @@ fn for_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
 }
 
 /// `Lean.Widget.TaggedText.forM f t`: `f t a` at every tag, then its subtree, in order.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.forM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn for_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
     for_m_go(&Dict::new(&inst), &f, t)
 }
@@ -486,6 +499,7 @@ fn rewrite_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
 }
 
 /// `Lean.Widget.TaggedText.rewriteM f t`: like `mapM`, `f t a` replacing each tagged subtree.
+#[lean_obj::lean_export("Lean.Widget.TaggedText.rewriteM", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn rewrite_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> Obj {
     rewrite_m_go(&Dict::new(&inst), &f, t)
 }
@@ -494,7 +508,7 @@ pub fn rewrite_m(inst: lean_types::init::prelude::Monad<Obj>, f: Obj, t: TT) -> 
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1")] pub c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }

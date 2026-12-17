@@ -196,6 +196,7 @@ pub fn num_alts(c: &CasesInfo) -> usize {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.getCasesInfo?", boxed)]
     pub fn get_cases_info_q(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -204,6 +205,7 @@ pub mod exports {
             m, &decl_name,
         )?))
     }
+    #[lean_obj::lean_export("Lean.CasesInfo.numAlts", boxed)]
     pub fn num_alts(c: &CasesInfo) -> Nat {
         Nat::small(super::num_alts(c))
     }

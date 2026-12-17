@@ -240,66 +240,82 @@ pub fn is_matcher_app_core(env: &Environment, e: &Expr) -> bool {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.isEmpty", boxed)]
     pub fn overlaps_is_empty(o: &Overlaps) -> bool {
         super::overlaps_is_empty(o)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.insert")]
     pub fn overlaps_insert(o: Overlaps, overlapping: Nat, overlapped: Nat) -> Overlaps {
         super::overlaps_insert(o, overlapping, overlapped)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.overlapping", boxed)]
     pub fn overlaps_overlapping(o: &Overlaps, overlapped: &Nat) -> LArray<Nat> {
         LArray::from_vec(super::overlaps_overlapping(o, overlapped))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.numAlts", boxed)]
     pub fn num_alts(info: &MatcherInfo) -> Nat {
         nat(super::num_alts(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.arity", boxed)]
     pub fn arity(info: &MatcherInfo) -> Nat {
         nat(super::arity(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getFirstDiscrPos", boxed)]
     pub fn get_first_discr_pos(info: &MatcherInfo) -> Nat {
         nat(super::get_first_discr_pos(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getFirstAltPos", boxed)]
     pub fn get_first_alt_pos(info: &MatcherInfo) -> Nat {
         nat(super::get_first_alt_pos(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getMotivePos", boxed)]
     pub fn get_motive_pos(info: &MatcherInfo) -> Nat {
         nat(super::get_motive_pos(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.getNumEqsFromDiscrInfos", boxed)]
     pub fn get_num_eqs_from_discr_infos(infos: &LArray<DiscrInfo>) -> Nat {
         nat(super::get_num_eqs_from_discr_infos(infos))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getNumDiscrEqs", boxed)]
     pub fn get_num_discr_eqs(info: &MatcherInfo) -> Nat {
         nat(super::get_num_discr_eqs(info))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.altNumParams")]
     pub fn alt_num_params(info: MatcherInfo) -> LArray<Nat> {
         LArray::from_vec(super::alt_num_params(&info).into_iter().map(nat).collect())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Extension.State.addEntry")]
     pub fn state_add_entry(s: State, e: Entry) -> State {
         super::state_add_entry(s, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Extension.State.switch")]
     pub fn state_switch(s: State) -> State {
         super::state_switch(s)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isMatcherCore", boxed)]
     pub fn is_matcher_core(env: Environment, decl_name: Name) -> bool {
         super::is_matcher_core(&env, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isMatcherAppCore?", boxed)]
     pub fn is_matcher_app_core_q(env: Environment, e: &Expr) -> lean_types::Option<MatcherInfo> {
         lean_types::Option::from_option(super::is_matcher_app_core_q(&env, e))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isMatcherAppCore", boxed)]
     pub fn is_matcher_app_core(env: Environment, e: &Expr) -> bool {
         super::is_matcher_app_core(&env, e)
     }
@@ -322,6 +338,7 @@ pub mod consts {
     });
 
     /// `Extension.instInhabitedState`.
+    #[lean_obj::lean_export("Lean.Meta.Match.Extension.instInhabitedState")]
     pub fn extension_inst_inhabited_state() -> Obj {
         STATE.get().clone()
     }
@@ -355,6 +372,7 @@ pub mod generic {
     }
 
     /// `getMatcherInfo? declName`: `return getMatcherInfoCore? (← getEnv) declName`.
+    #[lean_obj::lean_export("Lean.Meta.getMatcherInfo?", erased = [0], red_arg(x1, x2, x3))]
     pub fn get_matcher_info_q(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -367,6 +385,7 @@ pub mod generic {
     }
 
     /// `isMatcher declName`: `return isMatcherCore (← getEnv) declName`.
+    #[lean_obj::lean_export("Lean.Meta.isMatcher", erased = [0], red_arg(x1, x2, x3))]
     pub fn is_matcher(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, decl_name: Name) -> Obj {
         with_env(&inst_monad, &inst_env, decl_name.into_obj(), |n, env| {
             Obj::boxed(is_matcher_core(env, Name::cast_ref(n)) as usize)
@@ -374,6 +393,7 @@ pub mod generic {
     }
 
     /// `isMatcherApp e`: `return isMatcherAppCore (← getEnv) e`.
+    #[lean_obj::lean_export("Lean.Meta.isMatcherApp", erased = [0], red_arg(x1, x2, x3))]
     pub fn is_matcher_app(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, e: Expr) -> Obj {
         with_env(&inst_monad, &inst_env, e.into_obj(), |e, env| {
             Obj::boxed(is_matcher_app_core(env, Expr::cast_ref(e)) as usize)
@@ -381,6 +401,7 @@ pub mod generic {
     }
 
     /// `isMatcherLike declName`: `return isMatcherLikeCore (← getEnv) declName`.
+    #[lean_obj::lean_export("Lean.Meta.isMatcherLike", erased = [0], red_arg(x1, x2, x3))]
     pub fn is_matcher_like(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -393,6 +414,7 @@ pub mod generic {
 
     /// `Match.addMatcherInfo matcherName info`: `modifyEnv fun env => Extension.addMatcherInfo env
     /// matcherName info`.
+    #[lean_obj::lean_export("Lean.Meta.Match.addMatcherInfo", erased = [0], boxed, red_arg(x2, x3, x4))]
     pub fn add_matcher_info(
         _inst_monad: &Monad<Obj>,
         inst_env: MonadEnv<Obj>,
@@ -423,12 +445,14 @@ pub mod ranges {
     use lean_types::init::data::range::polymorphic::p_range::{Rco, RcoApi};
 
     /// `info.getDiscrRange`: `getFirstDiscrPos...(getFirstDiscrPos + numDiscrs)`.
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getDiscrRange", boxed)]
     pub fn get_discr_range(info: &MatcherInfo) -> Rco<Nat> {
         let lo = get_first_discr_pos(info);
         Rco::mk(nat(lo), nat(lo + small(info.num_discrs())))
     }
 
     /// `info.getAltRange`: `getFirstAltPos...(getFirstAltPos + numAlts)`.
+    #[lean_obj::lean_export("Lean.Meta.Match.MatcherInfo.getAltRange", boxed)]
     pub fn get_alt_range(info: &MatcherInfo) -> Rco<Nat> {
         let lo = get_first_alt_pos(info);
         Rco::mk(nat(lo), nat(lo + num_alts(info)))
@@ -439,6 +463,7 @@ pub mod ranges {
 pub mod env_entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Extension.getMatcherInfo?")]
     pub fn extension_get_matcher_info_q(
         env: Environment,
         decl_name: Name,
@@ -446,6 +471,7 @@ pub mod env_entries {
         lean_types::Option::from_option(super::extension_get_matcher_info_q(&env, &decl_name))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.Extension.addMatcherInfo")]
     pub fn extension_add_matcher_info(
         env: Environment,
         matcher_name: Name,
@@ -454,6 +480,7 @@ pub mod env_entries {
         super::extension_add_matcher_info(env, &matcher_name, info)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getMatcherInfoCore?")]
     pub fn get_matcher_info_core_q(
         env: Environment,
         decl_name: Name,
@@ -461,10 +488,12 @@ pub mod env_entries {
         lean_types::Option::from_option(super::get_matcher_info_core_q(&env, &decl_name))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.markMatcherLike")]
     pub fn mark_matcher_like(env: Environment, decl_name: Name) -> Environment {
         super::mark_matcher_like(env, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isMatcherLikeCore", boxed)]
     pub fn is_matcher_like_core(env: Environment, decl_name: Name) -> bool {
         super::is_matcher_like_core(&env, &decl_name)
     }

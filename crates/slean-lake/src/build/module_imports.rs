@@ -121,6 +121,11 @@ fn job_of_task(task: Obj) -> Obj {
 
 /// `Module.fetchExportInfo self`: its `metaExportInfo` facet.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.fetchExportInfo",
+    world,
+    boxed
+)]
 pub fn module_fetch_export_info(
     m: Obj,
     fetch: Obj,
@@ -144,6 +149,11 @@ pub fn module_fetch_export_info(
 /// `Module.recParseImports mod`: the input's resolved imports, each once, in order (a sync map
 /// of the input job).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recParseImports",
+    world,
+    boxed
+)]
 pub fn module_rec_parse_imports(
     m: Obj,
     fetch: Obj,
@@ -357,6 +367,11 @@ fn rec_compute_imports(
 
 /// `Module.recComputeTransImports mod`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recComputeTransImports",
+    world,
+    boxed
+)]
 pub fn module_rec_compute_trans_imports(
     m: Obj,
     fetch: Obj,
@@ -371,6 +386,11 @@ pub fn module_rec_compute_trans_imports(
 
 /// `Module.recComputePrecompileImports mod`: imports of libraries that precompile are included.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recComputePrecompileImports",
+    world,
+    boxed
+)]
 pub fn module_rec_compute_precompile_imports(
     m: Obj,
     fetch: Obj,
@@ -626,6 +646,11 @@ pub fn module_fetch_import_libs_traced(
 /// [`module_fetch_import_libs_traced`] leaving archived libraries out: a module's own library
 /// links with its import libraries, and an archive's are not there (spec 031 FR18).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.fetchImportLibs",
+    world,
+    boxed
+)]
 pub fn module_fetch_import_libs(
     this: &Obj,
     imps: &LArray<Obj>,
@@ -658,6 +683,7 @@ pub fn module_fetch_import_libs(
 /// came from a downloaded archive as their recorded traces only ([`archived_lib_job`], spec 031
 /// FR18).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.fetchImportLibs", world, boxed)]
 pub fn fetch_import_libs(
     mods: &LArray<Obj>,
     fetch: Obj,
@@ -776,6 +802,7 @@ fn load_order(
 
 /// `Lake.mkLoadOrder libs`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.mkLoadOrder", world, boxed, red_arg(x0 borrowed, x6, void), red_arg_boxed)]
 pub fn mk_load_order(
     libs: &LArray<Obj>,
     _fetch: &Obj,
@@ -795,6 +822,7 @@ pub fn mk_load_order(
 /// on Linux and macOS, Lake's shared library first among the plugins when anything loads. A
 /// `ModuleDeps` holds `[dynlibs, plugins]`; a `LakeInstall` holds `sharedDynlib` at field 4.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.computeModuleDeps", world, boxed)]
 pub fn compute_module_deps(
     imp_libs: &LArray<Obj>,
     extern_libs: LArray<Obj>,
@@ -865,6 +893,7 @@ fn flush_imports(s: Obj, pending: &mut Vec<(Obj, Obj)>, non_module: bool) -> Obj
 /// must agree on their disambiguation hash, else Lake's error). A module importing itself
 /// fails; a non-module file importing a module-system module warns.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.fetchImportInfo", world, boxed)]
 pub fn fetch_import_info(
     file_name: LString,
     pkg_name: &Name,
@@ -1091,6 +1120,11 @@ fn tmix(a: Obj, b: Obj) -> Obj {
 /// transTrace]`; `ModuleOutputArtifacts` `[olean, oleanServer?, oleanPrivate?, ilean, irSig?,
 /// ir?, c?, bc?, ltar?]` and the byte `isModule`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.computeExportInfo",
+    world,
+    boxed
+)]
 pub fn module_compute_export_info(
     m: Obj,
     fetch: Obj,
@@ -1157,6 +1191,11 @@ pub fn module_compute_export_info(
 /// transitive traces; a module (module system) also needs its server and private oleans, its
 /// IR signature and its IR (else Lake's "No ... generated" errors).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.computeMetaExportInfo",
+    world,
+    boxed
+)]
 pub fn module_compute_meta_export_info(
     m: Obj,
     fetch: Obj,
@@ -1404,6 +1443,11 @@ fn trace_options(opts: &Obj, caption: &str) -> Obj {
 /// platform-independent modules, Lean, the source, the options and the pure traces of
 /// `isModule`, the name, the package id and the Lean arguments) and its pre-setup.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recFetchPreSetup",
+    world,
+    boxed
+)]
 pub fn module_rec_fetch_pre_setup(
     m: Obj,
     fetch: Obj,
@@ -1965,6 +2009,7 @@ fn trans_import_arts(
 
 /// `Lake.fetchTransImportArts directImports directArts nonModule`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.fetchTransImportArts", world, boxed)]
 pub fn fetch_trans_import_arts(
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
@@ -2067,6 +2112,7 @@ fn module_setup_in(
 
 /// `Lake.mkModuleSetup mod presetup`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.mkModuleSetup", world, boxed)]
 pub fn mk_module_setup(
     m: Obj,
     presetup: Obj,
@@ -2135,6 +2181,7 @@ pub fn mk_module_setup(
 /// `Module.recFetchSetup mod`: the module's setup from its pre-setup, registered as
 /// `<mod>:setup`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.recFetchSetup", world, boxed)]
 pub fn module_rec_fetch_setup(
     m: Obj,
     fetch: Obj,
@@ -2271,6 +2318,11 @@ fn resolve_descrs_in(
 
 /// `ModuleOutputDescrs.resolve descrs service? scope?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.ModuleOutputDescrs.resolve",
+    world,
+    boxed
+)]
 pub fn module_output_descrs_resolve(
     descrs: Obj,
     service: LOption<Obj>,
@@ -2333,6 +2385,11 @@ fn resolve_output_artifacts_in(
 
 /// `resolveModuleOutputArtifacts out`: the outputs' module artifacts.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.resolveModuleOutputArtifacts",
+    world,
+    boxed
+)]
 pub fn resolve_module_output_artifacts(
     out: Obj,
     fetch: Obj,
@@ -2351,6 +2408,7 @@ pub fn resolve_module_output_artifacts(
 /// module artifacts (`arts`, tag 1), falling back to the archive (its log dropped) when they do
 /// not resolve and an archive is recorded.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.resolveModuleOutputs", world, boxed)]
 pub fn resolve_module_outputs(
     out: Obj,
     fetch: Obj,
@@ -2501,6 +2559,7 @@ fn cache_output_artifacts_in(
 
 /// `Module.cacheOutputArtifacts mod isModule useLocalFile postponesCompile`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.cacheOutputArtifacts", world, boxed, red_arg(x0, x1, x2, x3, x8 borrowed, x9, void), red_arg_boxed)]
 pub fn module_cache_output_artifacts(
     m: Obj,
     is_module: bool,
@@ -2538,6 +2597,13 @@ fn restore_in(
 
 /// `Module.restoreNeededArtifacts mod cached`: the ilean restored to the build directory.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.restoreNeededArtifacts",
+    world,
+    boxed,
+    red_arg(x0, x1, x7, void),
+    red_arg_boxed
+)]
 pub fn module_restore_needed_artifacts(
     m: Obj,
     cached: Obj,
@@ -2565,6 +2631,13 @@ pub fn module_restore_needed_artifacts(
 /// `Module.restoreAllArtifacts mod cached`: every cached artifact restored to the build
 /// directory.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.restoreAllArtifacts",
+    world,
+    boxed,
+    red_arg(x0, x1, x7, void),
+    red_arg_boxed
+)]
 pub fn module_restore_all_artifacts(
     m: Obj,
     cached: Obj,
@@ -2609,6 +2682,7 @@ pub fn module_restore_all_artifacts(
 /// `Module.computeIRArtifacts mod elabArts reuse`: the elaboration artifacts with the IR
 /// signature, IR and C computed (hashed) from their files; the archive kept only when reused.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.computeIRArtifacts", world, boxed, red_arg(x0, x1, x2, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn module_compute_ir_artifacts(
     m: Obj,
     elab_arts: Obj,
@@ -2679,6 +2753,10 @@ lean_obj::import! {
 /// Lean options (its object 8, through `LeanOptions.toOptions`), else the option's default
 /// (`Lean.Option.get` at `KVMap.instValueBool`: a value that is not a Boolean reads as the
 /// default). Always `false` in <= v4.35 where `compiler.postponeCompile` did not exist.
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile",
+    boxed
+)]
 pub fn presetup_postpone_compile(p: Obj) -> bool {
     {
         let opts =
@@ -2768,6 +2846,7 @@ fn compute_artifacts_in(
 
 /// `Module.computeArtifacts mod isModule skipIR` (`FetchM`: run over the log).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.computeArtifacts", world, boxed, red_arg(x0, x1, x2, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn module_compute_artifacts(
     m: Obj,
     is_module: bool,
@@ -2817,6 +2896,7 @@ fn adjust_m_time_in(
 
 /// `adjustMTime arts traceFile`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.adjustMTime", world, boxed, red_arg(x0, x1 borrowed, x7, void), red_arg_boxed)]
 pub fn adjust_m_time(
     arts: Obj,
     trace_file: &lean_types::init::system::file_path::FilePath,
@@ -2935,6 +3015,7 @@ fn build_lean_in(
 
 /// `Module.buildLean mod presetup`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.buildLean", world, boxed)]
 pub fn module_build_lean(
     m: Obj,
     presetup: Obj,
@@ -3023,6 +3104,7 @@ fn unpack_ltar_in(
 
 /// `Module.unpackLtar self ltar inputHash`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.unpackLtar", world, boxed, red_arg(x0, x1, x2, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn module_unpack_ltar(
     m: Obj,
     ltar: lean_types::init::system::file_path::FilePath,
@@ -3582,6 +3664,11 @@ fn elab_fetch_core(
 /// ready, the job trace set to the pre-setup's and the artifacts fetched from the cache, replayed
 /// or built (`fetchCore`), their modification times adjusted to the trace file's.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildElabArts",
+    world,
+    boxed
+)]
 pub fn module_rec_build_elab_arts(
     m: Obj,
     fetch: Obj,
@@ -3733,6 +3820,7 @@ fn pack_ltar_in(
 
 /// `Module.packLtar self arts`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.packLtar", world, boxed)]
 pub fn module_pack_ltar(
     m: Obj,
     arts: Obj,
@@ -3752,6 +3840,7 @@ pub fn module_pack_ltar(
 /// archive (packed when missing, unless `--no-build`, which wants a rebuild); the job's trace is
 /// `<mod>:ltar` with the archive's; registered as `<mod>:ltar`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.recBuildLtar", world, boxed)]
 pub fn module_rec_build_ltar(
     m: Obj,
     fetch: Obj,
@@ -3903,6 +3992,11 @@ fn track_outputs(
 /// trace; the IR artifacts computed and their times adjusted; outputs tracked when enabled.
 /// Registered as `<mod>:irArts`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildIRArts",
+    world,
+    boxed
+)]
 pub fn module_rec_build_ir_arts(
     m: Obj,
     fetch: Obj,
@@ -4157,6 +4251,11 @@ fn rec_build_c_to_o(
 
 /// `Module.recBuildLeanCToOExport self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildLeanCToOExport",
+    world,
+    boxed
+)]
 pub fn module_rec_build_lean_c_to_o_export(
     m: Obj,
     fetch: Obj,
@@ -4171,6 +4270,11 @@ pub fn module_rec_build_lean_c_to_o_export(
 
 /// `Module.recBuildLeanCToONoExport self`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildLeanCToONoExport",
+    world,
+    boxed
+)]
 pub fn module_rec_build_lean_c_to_o_no_export(
     m: Obj,
     fetch: Obj,
@@ -4186,6 +4290,11 @@ pub fn module_rec_build_lean_c_to_o_no_export(
 /// `Module.recBuildLeanBcToO self`: in the module's package, its bitcode compiled by the
 /// toolchain's cc (`buildLeanO`), registered as `<mod>:bc.o`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildLeanBcToO",
+    world,
+    boxed
+)]
 pub fn module_rec_build_lean_bc_to_o(
     m: Obj,
     fetch: Obj,
@@ -4257,6 +4366,11 @@ fn wait_unless_canceled(job: Obj, log: Obj) -> Result<(Option<Obj>, Obj), Obj> {
 /// ("Module.moreLinkObjs"/"Module.moreLinkLibs"), the link information with the library's link
 /// arguments traced and the caption `<root>:linkInfo`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo",
+    world,
+    boxed
+)]
 pub fn rec_compute_module_link_info(
     root: Obj,
     should_export: bool,
@@ -4480,6 +4594,11 @@ pub fn rec_compute_module_link_info(
 /// the other libraries' shared ones), its library's extra link libraries and its package's
 /// extern libraries' dynlibs; registered as `<mod>:dynlib`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.Module.recBuildDynlib",
+    world,
+    boxed
+)]
 pub fn module_rec_build_dynlib(
     m: Obj,
     fetch: Obj,
@@ -4606,6 +4725,7 @@ pub fn module_rec_build_dynlib(
 /// modification time and text hash), its header parsed (`Lean.parseImports'`) and each import
 /// resolved in the workspace. A `ModuleInput` holds `[path, trace, header, imports]`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Module.recFetchInput", world, boxed)]
 pub fn module_rec_fetch_input(
     m: Obj,
     fetch: Obj,
@@ -4864,6 +4984,7 @@ fn server_setup_body(
 /// precompiling imports, and the module's dynlibs and plugins; then the setup with the server
 /// options.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.setupEditedModule", world, boxed)]
 pub fn setup_edited_module(
     m: Obj,
     header: lean_types::lean::setup::ModuleHeader,
@@ -5034,6 +5155,7 @@ pub fn setup_edited_module(
 /// its extern libraries when it precompiles modules, its dynlibs and plugins) as `_unknown` with
 /// the given options.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.setupExternalModule", world, boxed)]
 pub fn setup_external_module(
     file_name: LString,
     header: lean_types::lean::setup::ModuleHeader,
@@ -5222,6 +5344,7 @@ fn compute_imports_aux(
 /// (parsed from the file when not given) set up as the workspace module whose source the path
 /// is, else as an external file with the workspace's server options.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.setupServerModule", world, boxed)]
 pub fn setup_server_module(
     file_name: LString,
     path: lean_types::init::system::file_path::FilePath,
@@ -5352,6 +5475,7 @@ fn lean_spawn_args(
 /// arguments, or for an external file the setup against the root package with the workspace's
 /// options and arguments.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.prepareLeanCommand", world, boxed)]
 pub fn prepare_lean_command(
     lean_file: lean_types::init::system::file_path::FilePath,
     more_args: LArray<LString>,
@@ -5555,7 +5679,7 @@ fn native_artifacts_in(
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj};
-    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1" = {
         let _x_1 = nat(0);
         let v349_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v346_x_1 = boxed(0);
@@ -5565,7 +5689,7 @@ pub mod lean_consts {
         let v349_x_2 = ctor(0, [v347_x_2.clone(), v347_x_1.clone()], 0).finish();
         ctor(0, [v349_x_2.clone(), v349_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11")] pub c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11 "Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11" = {
         let _x_1 = nat(0);
         let v353_x_1 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v350_x_1 = boxed(0);

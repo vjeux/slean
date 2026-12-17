@@ -230,31 +230,52 @@ pub fn single_goal_at_insert_pos(tree: &InfoTree, file_map: &FileMap, c: &Candid
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.isSorryTactic",
+        boxed
+    )]
     pub fn is_sorry_tactic(stx: Syntax) -> bool {
         crate::tactic_meta::init_ports();
         super::is_sorry_tactic(&stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep",
+        boxed
+    )]
     pub fn compute_append_sep(tactic_seq: &Syntax, file_map: FileMap) -> LString {
         crate::tactic_meta::init_ports();
         super::compute_append_sep(tactic_seq, &file_map)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.mkEmptyRangeStx"
+    )]
     pub fn mk_empty_range_stx(p: PosRaw) -> Syntax {
         crate::tactic_meta::init_ports();
         super::mk_empty_range_stx(&p)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.mkRangeStx"
+    )]
     pub fn mk_range_stx(range: Range) -> Syntax {
         crate::tactic_meta::init_ports();
         super::mk_range_stx(&range)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.collectGoalsAndCtxFromMessage",
+        boxed
+    )]
     pub fn collect_goals_and_ctx_from_message(msg: &MessageData) -> LArray<GoalCtx> {
         crate::tactic_meta::init_ports();
         LArray::from_vec(super::collect_goals_and_ctx_from_message(msg))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.findTacticSeqBody"
+    )]
     pub fn find_tactic_seq_body(
         cmd: Syntax,
         range: Range,
@@ -265,6 +286,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.singleGoalAtInsertPos",
+        boxed
+    )]
     pub fn single_goal_at_insert_pos(tree: InfoTree, file_map: FileMap, c: Candidate) -> bool {
         crate::tactic_meta::init_ports();
         super::single_goal_at_insert_pos(&tree, &file_map, &c)
@@ -275,7 +300,7 @@ pub mod exports {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_elab_tactic_autotry_0_lean_elab_tactic_autotry_computeappendsep_boxed_const_1 "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1")] pub c_l_private_lean_elab_tactic_autotry_0_lean_elab_tactic_autotry_computeappendsep_boxed_const_1 "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1" = {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }

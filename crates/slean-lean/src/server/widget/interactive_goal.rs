@@ -52,6 +52,7 @@ fn strip(c: &CodeWithInfos) -> LString {
 
 /// `Lean.Widget.InteractiveGoalCore.pretty g userName? goalPrefix`: the goal as `case`, the
 /// hypotheses one per line and the target after `goalPrefix`.
+#[lean_obj::lean_export("Lean.Widget.InteractiveGoalCore.pretty")]
 pub fn interactive_goal_core_pretty(
     g: InteractiveGoalCore,
     user_name_q: LOption<LString>,
@@ -108,6 +109,9 @@ pub fn interactive_goal_core_pretty(
 }
 
 /// `Lean.Widget.InteractiveGoalCore.pretty.addLine fmt`: `fmt ++ Format.line` unless `fmt` is nil.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.InteractiveGoalCore.pretty.addLine"
+)]
 pub fn interactive_goal_core_pretty_add_line(fmt: Format) -> Format {
     if is_nil(&fmt) {
         fmt
@@ -117,6 +121,7 @@ pub fn interactive_goal_core_pretty_add_line(fmt: Format) -> Format {
 }
 
 /// `Lean.Widget.InteractiveGoal.pretty g`.
+#[lean_obj::lean_export("Lean.Widget.InteractiveGoal.pretty")]
 pub fn interactive_goal_pretty(g: InteractiveGoal) -> Format {
     interactive_goal_core_pretty(
         g.to_interactive_goal_core().clone(),
@@ -126,6 +131,7 @@ pub fn interactive_goal_pretty(g: InteractiveGoal) -> Format {
 }
 
 /// `Lean.Widget.InteractiveTermGoal.pretty g`: with no case name and `⊢ `.
+#[lean_obj::lean_export("Lean.Widget.InteractiveTermGoal.pretty")]
 pub fn interactive_term_goal_pretty(g: InteractiveTermGoal) -> Format {
     static PREFIX: LeanLazy<LString> = LeanLazy::new(|| LString::new("⊢ "));
     interactive_goal_core_pretty(
@@ -136,6 +142,7 @@ pub fn interactive_term_goal_pretty(g: InteractiveTermGoal) -> Format {
 }
 
 /// `Lean.Widget.InteractiveGoals.append l r`.
+#[lean_obj::lean_export("Lean.Widget.InteractiveGoals.append", boxed)]
 pub fn interactive_goals_append(l: InteractiveGoals, r: &InteractiveGoals) -> InteractiveGoals {
     let mut goals: Vec<InteractiveGoal> = l.goals().iter().cloned().collect();
     goals.extend(r.goals().iter().cloned());
@@ -169,6 +176,7 @@ fn delab_closure() -> Closure {
 
 /// `Lean.Widget.addInteractiveHypothesisBundle hyps ids type value? tactic` (MetaM): `hyps` with
 /// the bundle of the variables `ids` of type `type` (and value `value?`) pushed.
+#[lean_obj::lean_export("Lean.Widget.addInteractiveHypothesisBundle", boxed)]
 pub fn add_interactive_hypothesis_bundle(
     m: &mut MetaM<'_>,
     hyps: LArray<InteractiveHypothesisBundle>,
@@ -224,6 +232,10 @@ pub(crate) fn default_delab() -> Obj {
 
 /// `Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged tactic value` (MetaM): the
 /// value, or an omission when `ppGoal.shouldShowLetValue` says to hide it.
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged",
+    boxed
+)]
 pub fn add_interactive_hypothesis_bundle_pp_let_value_expr_tagged(
     m: &mut MetaM<'_>,
     tactic: bool,
@@ -292,6 +304,7 @@ fn pp_names() -> (&'static Name, &'static Name) {
 
 /// `Lean.Widget.goalToInteractive mvarId` (MetaM): `Meta.ppGoal` keeping the subexpression
 /// information, hypotheses of equal types bundled.
+#[lean_obj::lean_export("Lean.Widget.goalToInteractive", boxed)]
 pub fn goal_to_interactive(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -420,6 +433,7 @@ pub fn goal_to_interactive(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Widget.instAppendInteractiveGoals`: `InteractiveGoals.append`.
+#[lean_obj::lean_export("Lean.Widget.instAppendInteractiveGoals")]
 pub fn inst_append_interactive_goals()
 -> lean_types::init::prelude::Append<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
     let f = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
@@ -433,6 +447,7 @@ pub fn inst_append_interactive_goals()
 }
 
 /// `Lean.Widget.instEmptyCollectionInteractiveGoals`: `⟨#[]⟩`.
+#[lean_obj::lean_export("Lean.Widget.instEmptyCollectionInteractiveGoals")]
 pub fn inst_empty_collection_interactive_goals() -> lean_types::init::core::EmptyCollection<
     lean_types::lean::widget::interactive_goal::InteractiveGoals,
 > {
@@ -447,6 +462,7 @@ pub fn inst_empty_collection_interactive_goals() -> lean_types::init::core::Empt
 /// local instances, in any monad that controls `MetaM`; throws for an unknown goal. The
 /// continuations' Lean values (the instances, the goal, `action`, the declaration) are their
 /// captures (spec 003 FR13).
+#[lean_obj::lean_export("Lean.Widget.withGoalCtx", erased = [0, 6], red_arg(x1, x2, x3, x4, x5, x7, x8))]
 pub fn with_goal_ctx_generic(
     inst_control: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>,
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -555,22 +571,22 @@ pub mod lean_consts {
         pap fn p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed" / 2;
         pap fn p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_" / 2;
     }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivegoal "Lean.Widget.instRpcEncodableInteractiveGoal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInteractiveGoal")] pub c_l_lean_widget_instrpcencodableinteractivegoal "Lean.Widget.instRpcEncodableInteractiveGoal" = {
         let v1836_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivegoal_dec_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_boxed_0());
         let v1836_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivegoal_enc_00_x40_lean_widget_interactivegoal_3114798910_hygctx_hyg_1_0());
         ctor(0, [v1836_x_2.clone(), v1836_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivegoals "Lean.Widget.instRpcEncodableInteractiveGoals" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInteractiveGoals")] pub c_l_lean_widget_instrpcencodableinteractivegoals "Lean.Widget.instRpcEncodableInteractiveGoals" = {
         let v1839_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivegoals_dec_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_boxed_0());
         let v1839_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivegoals_enc_00_x40_lean_widget_interactivegoal_1490754142_hygctx_hyg_1_0());
         ctor(0, [v1839_x_2.clone(), v1839_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivehypothesisbundle "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInteractiveHypothesisBundle")] pub c_l_lean_widget_instrpcencodableinteractivehypothesisbundle "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle" = {
         let v1842_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_dec_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_boxed_0());
         let v1842_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivehypothesisbundle_enc_00_x40_lean_widget_interactivegoal_562241082_hygctx_hyg_1_0());
         ctor(0, [v1842_x_2.clone(), v1842_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_widget_instrpcencodableinteractivetermgoal "Lean.Widget.instRpcEncodableInteractiveTermGoal" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Widget.instRpcEncodableInteractiveTermGoal")] pub c_l_lean_widget_instrpcencodableinteractivetermgoal "Lean.Widget.instRpcEncodableInteractiveTermGoal" = {
         let v1845_x_1 = obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_dec_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_boxed_0());
         let v1845_x_2 = obj(p_l_lean_widget_instrpcencodableinteractivetermgoal_enc_00_x40_lean_widget_interactivegoal_2553565095_hygctx_hyg_1_0());
         ctor(0, [v1845_x_2.clone(), v1845_x_1.clone()], 0).finish()

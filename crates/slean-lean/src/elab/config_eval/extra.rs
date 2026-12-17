@@ -154,6 +154,7 @@ pub mod entries {
     use super::*;
 
     /// `EvalConfigItem.evalSetOptions`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions", boxed)]
     pub fn eval_set_options(
         m: &mut TermM<'_>,
         option_prefix: Name,

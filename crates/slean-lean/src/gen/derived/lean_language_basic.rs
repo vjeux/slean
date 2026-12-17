@@ -9,6 +9,7 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30`: `deriving TypeName`'s name of `Lean.Language.SnapshotTree`.
+#[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30")]
 pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
         <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
@@ -17,6 +18,7 @@ pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30() -
         "Lean")), lean_obj::LString::new("Language")), lean_obj::LString::new("SnapshotTree"))
 }
 /// `Lean.Language.instInhabitedSnapshotTask`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTask", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_language_inst_inhabited_snapshot_task<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -28,6 +30,7 @@ pub fn lean_language_inst_inhabited_snapshot_task<A2: lean_obj::Value>(x_2: A2) 
     x_3
 }
 /// `Lean.Language.instInhabitedSnapshotTask.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTask.default", erased = [0], types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_3: lean_obj::Obj = { let (i1_1,): (lean_obj::Obj,) = (x_2.clone(),);
@@ -39,6 +42,10 @@ pub fn lean_language_inst_inhabited_snapshot_task_default<A2: lean_obj::Value>(x
     x_3
 }
 /// `Lean.Language.instInhabitedSnapshotTask.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Lean.Language.instInhabitedSnapshotTask.default._redArg",
+    types(x0 = "lean_obj::Obj")
+)]
 pub fn lean_language_inst_inhabited_snapshot_task_default_red_arg<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);

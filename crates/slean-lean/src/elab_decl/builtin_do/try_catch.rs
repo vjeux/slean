@@ -65,6 +65,10 @@ fn c(parts: &[&str], us: Vec<lean_types::lean::level::Level>) -> Expr {
 }
 
 /// `elabDoCatch lifter body catch_` (private): `tryCatch body handler` for one `catch`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.TryCatch.0.Lean.Elab.Do.elabDoCatch",
+    boxed
+)]
 pub fn elab_do_catch(
     m: &mut DoElabM<'_>,
     lifter: EffectForwarder,
@@ -145,6 +149,7 @@ pub fn elab_do_catch(
     decl = "Lean.Elab.Do.elabDoTry",
     lean_src = "Lean/Elab/BuiltinDo/TryCatch.lean:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoTry", boxed)]
 pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doTry| try $trySeq:doSeq $[$catches]* $[finally $finSeq?]?)`
     let s = raw(&stx);

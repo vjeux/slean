@@ -7,15 +7,3 @@ use super::*;
 use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.Grind.instBEqConfig.beq`.
-    pap fn lean_grind_inst_beq_config_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_instBEqConfig_beq___boxed" / 2;
-}
-/// `Lean.Grind.instBEqConfig`: the closure over its one method.
-#[lean_obj::lean_export("Lean.Grind.instBEqConfig")]
-pub fn lean_grind_inst_beq_config() -> lean_types::init::prelude::BEq<lean_types::init::grind::config::Config> {
-    <lean_types::init::prelude::BEq<lean_types::init::grind::config::Config> as lean_types::init::prelude::BEqApi<lean_types::init::grind::config::Config>>::mk(
-        lean_obj::Value::into_obj(lean_grind_inst_beq_config_closure()))
-}
-}

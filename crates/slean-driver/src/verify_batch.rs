@@ -633,7 +633,6 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
 pub(crate) fn link_ports() {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     std::hint::black_box(slean_frontend::compacted_region_entry_points());
-    std::hint::black_box(slean_olean_abi::lean::entry_points());
     std::hint::black_box(slean_frontend::import_image_entry_points());
     std::hint::black_box(slean_frontend::lean_entry_points());
     std::hint::black_box(slean_frontend::kernel_entry_points());

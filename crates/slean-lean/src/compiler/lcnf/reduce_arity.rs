@@ -293,6 +293,7 @@ pub(crate) fn mk_forall_params(
 }
 
 /// `Lean.Compiler.LCNF.Decl.reduceArity`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.reduceArity", boxed)]
 pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>> {
     let code = match decl.value().view() {
         DeclValueView::Code { code } => code.clone(),
@@ -444,6 +445,11 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
 /// `reduceArity.run` (`reduceArity._lam_0`): `decls.foldlM (init := #[]) fun decls decl =>
 /// return decls ++ (← decl.reduceArity)`. Its first argument is the fold's initial capacity (`0`),
 /// which the compiled closure fixes.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.reduceArity._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn reduce_arity_lam_0(
     m: &mut CompilerM<'_>,
     capacity: &lean_obj::Obj,
@@ -467,6 +473,7 @@ lean_obj::import! {
 }
 
 /// `reduceArity : Pass`: from and to the mono phase.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.reduceArity")]
 pub fn reduce_arity() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
@@ -504,31 +511,37 @@ pub mod entries {
     }
 
     /// `FindUsed.visitFVar fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitFVar", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn visit_fvar(m: &mut FindUsedM<'_>, fvar_id: FVarId) -> Res<()> {
         with_find_used(m, |f| f.visit_fvar(&fvar_id))
     }
 
     /// `FindUsed.visitArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitArg", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn visit_arg(m: &mut FindUsedM<'_>, arg: Arg) -> Res<()> {
         with_find_used(m, |f| f.visit_arg(&arg))
     }
 
     /// `FindUsed.visitLetValue e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visitLetValue", boxed)]
     pub fn visit_let_value(m: &mut FindUsedM<'_>, e: LetValue) -> Res<()> {
         with_find_used(m, |f| f.visit_let_value(&e))
     }
 
     /// `FindUsed.visit code`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.visit", boxed)]
     pub fn visit(m: &mut FindUsedM<'_>, code: Code) -> Res<()> {
         with_find_used(m, |f| f.visit(&code))
     }
 
     /// `FindUsed.collectUsedParams decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FindUsed.collectUsedParams", boxed)]
     pub fn collect_used_params(_m: &mut CompilerM<'_>, decl: Decl) -> Res<FVarIdHashSet> {
         Ok(super::collect_used_params(&decl))
     }
 
     /// `ReduceArity.reduce code`, on the handle's `Context`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ReduceArity.reduce", boxed)]
     pub fn reduce(m: &mut ReduceArityM<'_>, code: Code) -> Res<Code> {
         let ctx = m.ctx().clone();
         let r = Reduce {

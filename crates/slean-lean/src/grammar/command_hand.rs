@@ -28,6 +28,7 @@ pub fn end_local_scope_syntax(depth: &Nat) -> Syntax {
 }
 
 /// Port entry of `endLocalScopeSyntax`.
+#[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax")]
 pub fn end_local_scope_syntax_entry(depth: Nat) -> lean_types::init::prelude::TSyntax {
     lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(end_local_scope_syntax(
         &depth,
@@ -37,6 +38,7 @@ pub fn end_local_scope_syntax_entry(depth: Nat) -> lean_types::init::prelude::TS
 // Constants of `src/Lean/Parser/Term.lean` built from their definitions (spec 002 FR16).
 
 /// `Term.identProjKind`: `` `Lean.Parser.Term.identProj ``.
+#[lean_obj::lean_export("Lean.Parser.Term.identProjKind")]
 pub fn ident_proj_kind() -> Name {
     ["Lean", "Parser", "Term", "identProj"]
         .iter()
@@ -56,25 +58,36 @@ static COE_LEAN: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(coe_lean_lam_pap()));
 
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean` (`matchAltExpr` to `matchAlt`).
+#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean")]
 pub fn inst_coe_tsyntax_lean() -> lean_obj::Obj {
     COE_LEAN.get().clone()
 }
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1` (`bracketedBinderF` to
 /// `bracketedBinder`: `coe s := ⟨s⟩`).
+#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1")]
 pub fn inst_coe_tsyntax_lean_1() -> lean_obj::Obj {
     lean_obj::Value::into_obj(coe_lean_1_lam_pap())
 }
 /// `Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2` (`matchExprAltExpr` to `matchExprAlt`).
+#[lean_obj::lean_export("Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2")]
 pub fn inst_coe_tsyntax_lean_2() -> lean_obj::Obj {
     COE_LEAN.get().clone()
 }
 
 /// The coercions' lambdas: the syntax itself.
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0",
+    boxed
+)]
 pub fn coe_tsyntax_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
     stx.clone()
 }
 /// The `bracketedBinderF` coercion's lambda: the syntax itself (its own entry: one exported
 /// function per declaration).
+#[lean_obj::lean_export(
+    "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0",
+    boxed
+)]
 pub fn coe_tsyntax_1_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
     stx.clone()
 }
@@ -114,6 +127,7 @@ pub fn do_skip_descr() -> lean_types::init::prelude::ParserDescr {
 
 /// `Lean.Parser.Term.dropParens` (src/Lean/Parser/Term.lean): `(($stx))` is `stx`, repeatedly (the
 /// quotation pattern: a `Term.paren` node of three arguments).
+#[lean_obj::lean_export("Lean.Parser.Term.dropParens")]
 pub fn drop_parens(stx: Syntax) -> Syntax {
     use lean_types::init::prelude::SyntaxView;
     let paren = dotted("Lean.Parser.Term.paren");
@@ -157,6 +171,7 @@ fn doc_comment_open_fn(sym: LString, ws: lean_obj::closure::Closure) -> lean_obj
 
 /// `Lean.Parser.Command.docCommentOpen sym` (src/Lean/Parser/Term.lean): the token `sym`, its
 /// trailing whitespace cut back to the delimiter when a comment follows it on the same line.
+#[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen")]
 pub fn doc_comment_open(sym: LString) -> lean_types::lean::parser::types::Parser {
     use lean_obj::Value as _;
     use lean_types::lean::parser::types::{Parser, ParserApi};
@@ -177,11 +192,13 @@ pub mod doc_comment_open_entries {
     use lean_types::lean::parser::types::{ParserContext, ParserState};
 
     /// `(·.isWhitespace)`.
+    #[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen._lam_0", boxed)]
     pub fn ws(ch: u32) -> u8 {
         is_whitespace(ch) as u8
     }
 
     /// `fn c s`.
+    #[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen._lam_1")]
     pub fn run(sym: Obj, _ws: Obj, c: Obj, s: Obj) -> Obj {
         let sym = LString::from_obj(sym);
         let c = ParserContext::from_obj(c);

@@ -57,6 +57,10 @@ const OPT_DECL_SIG: &[&str] = &["Lean", "Parser", "Command", "optDeclSig"];
 const DECL_SIG: &[&str] = &["Lean", "Parser", "Command", "declSig"];
 
 /// `variable (unused : Nat)`: `stack.matches [`null, none, `null, ``Command.variable]`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_variable(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(matches(
@@ -71,6 +75,10 @@ pub fn ignore_variable(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
 }
 
 /// `structure Foo (unused : Nat)`, `inductive Foo (unused : Foo)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_structure_inductive_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(
@@ -88,6 +96,10 @@ pub fn ignore_structure_inductive_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -
 
 /// `structure Foo where foo (unused : Nat) : Nat`, `inductive Foo where | mk (unused : Nat) :
 /// Foo`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_ctor_field_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(
@@ -104,6 +116,10 @@ pub fn ignore_ctor_field_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
 }
 
 /// `opaque foo (unused : Nat) : Nat`, `axiom foo (unused : Nat) : Nat`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_opaque_axiom_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(
@@ -120,6 +136,10 @@ pub fn ignore_opaque_axiom_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
 }
 
 /// Dependent arrow, `def foo : (unused : Nat) → Nat := id`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_dep_arrow(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(matches(
@@ -134,6 +154,10 @@ pub fn ignore_dep_arrow(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
 
 /// A function argument in a let declaration, `def foo := let x (unused : Nat) := 1; x` (when
 /// `linter.unusedVariables.funArgs` is false).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_let_fun_arg(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     if fun_args(opts) {
         return 0;
@@ -158,6 +182,10 @@ pub fn ignore_let_fun_arg(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
 
 /// A function argument in a declaration signature, `def foo (unused : Nat) := 1` (when
 /// `linter.unusedVariables.funArgs` is false).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_decl_sig_fun_arg(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     if fun_args(opts) {
         return 0;
@@ -173,6 +201,10 @@ pub fn ignore_decl_sig_fun_arg(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
 
 /// A function argument in a function definition, `def foo := fun (unused : Nat) => 1` (when
 /// `linter.unusedVariables.funArgs` is false).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_fun_binder(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     if fun_args(opts) {
         return 0;
@@ -194,6 +226,10 @@ pub fn ignore_fun_binder(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
 
 /// A pattern variable, `def foo := match 0 with | unused => 1` (when
 /// `linter.unusedVariables.patternVars` is false).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_pattern_var(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     if crate::elab::linter::unused_variables::get_linter_unused_variables_pattern_vars(
         LinterOptions::cast_ref(opts),
@@ -288,6 +324,10 @@ fn foreign_attrs(mods: &Syntax) -> bool {
 
 /// A definition with a foreign implementation, `@[extern "bla"] def foo (unused : Nat) : Nat :=
 /// …` or `@[implemented_by bla] def foo (unused : Nat) : Nat := …`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ignore_foreign_def_binder(_decl: &Obj, stack: Obj, _opts: &Obj) -> u8 {
     let s = entries(&stack);
     u8::from(
@@ -325,33 +365,83 @@ fn add(h: Closure) -> IoResult<()> {
 }
 
 /// The `initFn`s: `builtin_initialize addBuiltinUnusedVariablesIgnoreFn (…)`, in the source's order.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_variable() -> IoResult<()> {
     add(variable_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_structure_inductive_binder() -> IoResult<()> {
     add(structure_inductive_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_ctor_field_binder() -> IoResult<()> {
     add(ctor_field_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_opaque_axiom_binder() -> IoResult<()> {
     add(opaque_axiom_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_dep_arrow() -> IoResult<()> {
     add(dep_arrow_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_let_fun_arg() -> IoResult<()> {
     add(let_fun_arg_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_decl_sig_fun_arg() -> IoResult<()> {
     add(decl_sig_fun_arg_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_fun_binder() -> IoResult<()> {
     add(fun_binder_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_pattern_var() -> IoResult<()> {
     add(pattern_var_pap())
 }
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_foreign_def_binder() -> IoResult<()> {
     add(foreign_def_pap())
 }
@@ -397,6 +487,11 @@ fn builtin_ignore_fns(builtin_ref: &Obj) -> Obj {
 /// `builtin_initialize unusedVariablesIgnoreFnsExt : PersistentEnvExtension Name (Name ×
 /// IgnoreFunction) (List Name × Array IgnoreFunction) ← registerPersistentEnvExtension {…}`: its
 /// `initFn` (`name := decl_name%`, `asyncMode := .mainOnly`, no replay).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
     use lean_types::containers::ListApi as _;
     use lean_types::containers::OptionApi as _;
@@ -438,11 +533,17 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
 }
 
 /// `exportEntriesFn s := s.1.reverse.toArray` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2"
+)]
 pub fn ext_lam_0(s: Obj) -> Obj {
     local_names(&s).into_obj()
 }
 
 /// `statsFn s := format "number of local entries: " ++ format s.1.length` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2"
+)]
 pub fn ext_lam_1(s: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
@@ -459,6 +560,10 @@ pub fn ext_lam_1(s: Obj) -> Obj {
 }
 
 /// `exportEntriesFnEx _ s := exportEntriesFn s` at every level (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2",
+    boxed
+)]
 pub fn ext_lam_2(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let a = local_names(&s);
@@ -466,6 +571,9 @@ pub fn ext_lam_2(_env: &Obj, s: Obj) -> Obj {
 }
 
 /// `addEntryFn (entries, s) (n, h) := (n :: entries, s.push h)` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2"
+)]
 pub fn ext_lam_3(s: Obj, e: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     let s = Prod::<Obj, Obj>::from_obj(s);
@@ -477,6 +585,11 @@ pub fn ext_lam_3(s: Obj, e: Obj) -> Obj {
 
 /// `mkInitial := return ([], ← builtinUnusedVariablesIgnoreFnsRef.get)` (`initFn._lam_4`, over
 /// the ref): the `EST.Out` the compiled lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn ext_lam_4(builtin_ref: &Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     let state = Prod::<Obj, Obj>::new(
@@ -489,6 +602,11 @@ pub fn ext_lam_4(builtin_ref: &Obj) -> Obj {
 /// `addImportedFn as := do ([], ·) <$> as.foldlM (init := ← builtinUnusedVariablesIgnoreFnsRef.get)
 /// fun s as => as.foldlM (init := s) fun s n => s.push <$> mkIgnoreFn n` (`initFn._lam_5`, over
 /// the ref): the `EST.Out` the compiled lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn ext_lam_5(builtin_ref: &Obj, imported: &Obj, ctx: &Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     use lean_types::lean::environment::Context;
@@ -559,6 +677,12 @@ fn mk_attr(builtin: bool, attr: Name) -> IoResult<Obj> {
 
 /// `builtin_initialize let mkAttr … ; mkAttr true `builtin_unused_variables_ignore_fn; mkAttr false
 /// `unused_variables_ignore_fn`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_ignore_fn_attrs() -> IoResult<Obj> {
     mk_attr(true, name(&["builtin_unused_variables_ignore_fn"]))?;
     mk_attr(false, name(&["unused_variables_ignore_fn"]))
@@ -570,6 +694,11 @@ pub fn init_fn_ignore_fn_attrs() -> IoResult<Obj> {
 /// ``addBuiltinUnusedVariablesIgnoreFn) (mkConst decl))`, or the extension's new entry `(decl, ←
 /// mkIgnoreFn decl)`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     builtin: u8,
@@ -682,6 +811,11 @@ pub fn attr_add(
 
 /// `AttributeImpl`'s default `erase`: ``throwError m!"Attribute `[{attr}]` cannot be erased"``
 /// (`initFn._lam_0`, over the attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,

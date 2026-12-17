@@ -232,6 +232,9 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.specComponents?"
+    )]
     pub fn spec_components_q(
         concl: Expr,
     ) -> lean_types::Option<
@@ -249,12 +252,19 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.occursMVar",
+        boxed
+    )]
     pub fn occurs_mvar(mvar_ids: LArray<MVarId>, e: &Expr) -> bool {
         crate::tactic_do::util::init();
         let ids: Vec<MVarId> = mvar_ids.iter().cloned().collect();
         super::occurs_mvar(&ids, e)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.conjunctiveArgs?"
+    )]
     pub fn conjunctive_args_q(
         env: LeanEnvironment,
         c: Name,
@@ -269,12 +279,17 @@ pub mod exports {
         }))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveIn",
+        boxed
+    )]
     pub fn is_conjunctive_in(env: LeanEnvironment, qs: LArray<MVarId>, e: Expr) -> bool {
         crate::tactic_do::util::init();
         let qs: Vec<MVarId> = qs.iter().cloned().collect();
         super::is_conjunctive_in(&env, &qs, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveInPosts", boxed)]
     pub fn is_conjunctive_in_posts(
         m: &mut MetaM<'_>,
         concl: Expr,

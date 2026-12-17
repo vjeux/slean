@@ -1602,6 +1602,10 @@ pub fn complete_namespaces(
 /// The compiled entries.
 pub mod exports {
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.completeNamespaces",
+        boxed
+    )]
     pub fn complete_namespaces(
         m: &mut CompletionM<'_>,
         ctx: ContextInfo,
@@ -1612,6 +1616,7 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Server.Completion.idCompletion", io, boxed)]
     pub fn id_completion(
         uri: LString,
         pos: Position,
@@ -1638,11 +1643,15 @@ pub mod exports {
         )
     }
     /// `truncate.go newLen id`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go"
+    )]
     pub fn truncate_go(new_len: lean_obj::Nat, id: Name) -> lean_types::Prod<Name, lean_obj::Nat> {
         let (n, len) = super::truncate_go(&id, new_len.to_u64().map_or(usize::MAX, |d| d as usize));
         lean_types::Prod::new(n, lean_obj::Nat::from_u64(len as u64))
     }
 
+    #[lean_obj::lean_export("Lean.Server.Completion.errorNameCompletion", io, boxed)]
     pub fn error_name_completion(
         uri: LString,
         pos: Position,
@@ -1654,6 +1663,7 @@ pub mod exports {
         super::error_name_completion(uri, pos, completion_info_pos, ctx, partial_id, caps)
     }
 
+    #[lean_obj::lean_export("Lean.Server.Completion.optionCompletion", io, boxed)]
     pub fn option_completion(
         uri: LString,
         pos: Position,
@@ -1666,6 +1676,7 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Server.Completion.dotCompletion", io, boxed)]
     pub fn dot_completion(
         uri: LString,
         pos: Position,
@@ -1677,6 +1688,7 @@ pub mod exports {
         super::dot_completion(uri, pos, completion_info_pos, ctx, info, tk)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Server.Completion.dotIdCompletion", io, boxed)]
     pub fn dot_id_completion(
         uri: LString,
         pos: Position,
@@ -1699,6 +1711,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore",
+        boxed
+    )]
     pub fn id_completion_core(
         m: &mut CompletionM<'_>,
         ctx: ContextInfo,
@@ -1710,6 +1726,10 @@ pub mod exports {
         super::id_completion_core(m, &ctx, stx, &id, &hover_info, dangling_dot)
     }
     /// `idCompletionCore.searchAlias matchAlias addAlias alias declNames ns`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore.searchAlias",
+        boxed
+    )]
     pub fn search_alias(
         m: &mut CompletionM<'_>,
         match_alias: lean_obj::Obj,
@@ -1745,6 +1765,11 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.runM",
+        io,
+        boxed
+    )]
     pub fn run_m(
         uri: LString,
         pos: Position,
@@ -1766,6 +1791,7 @@ pub mod exports {
     fn unit_except(r: CR<Unit>) -> CR<Unit> {
         r
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addItem", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn add_item(
         m: &mut CompletionM<'_>,
         item: CompletionItem,
@@ -1774,6 +1800,7 @@ pub mod exports {
     {
         unit_except(super::add_item(m, &item, id))
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItem", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed, repr(x2 = u8))]
     pub fn add_unresolved_completion_item(
         m: &mut CompletionM<'_>,
         label: Name,
@@ -1786,6 +1813,7 @@ pub mod exports {
             m, &label, id, kind, tags,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addUnresolvedCompletionItemForDecl", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn add_unresolved_completion_item_for_decl(
         m: &mut CompletionM<'_>,
         label: Name,
@@ -1796,6 +1824,7 @@ pub mod exports {
             m, &label, &decl_name,
         ))
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addKeywordCompletionItem", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn add_keyword_completion_item(
         m: &mut CompletionM<'_>,
         keyword: LString,
@@ -1803,6 +1832,7 @@ pub mod exports {
     {
         unit_except(super::add_keyword_completion_item(m, keyword))
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.addNamespaceCompletionItem", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn add_namespace_completion_item(
         m: &mut CompletionM<'_>,
         ns: Name,
@@ -1810,6 +1840,10 @@ pub mod exports {
     {
         unit_except(super::add_namespace_completion_item(m, &ns))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.bestLabelForDecl?",
+        boxed
+    )]
     pub fn best_label_for_decl_q(
         m: &mut CompletionM<'_>,
         ctx: ContextInfo,
@@ -1823,6 +1857,7 @@ pub mod exports {
         super::best_label_for_decl_q(m, &ctx, &decl_name, &id, dangling_dot)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Server.Completion.fieldIdCompletion", io, boxed)]
     pub fn field_id_completion(
         uri: LString,
         pos: Position,
@@ -1845,6 +1880,10 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates",
+        boxed
+    )]
     pub fn find_end_section_completion_candidates(
         id_components: &LArray<LString>,
         scope_names: LArray<LString>,
@@ -1861,6 +1900,9 @@ pub mod exports {
                 .collect(),
         )
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.findEndSectionCompletionCandidates.mkCandidate"
+    )]
     pub fn mk_candidate(scope_names: LArray<LString>, idx: lean_obj::Nat) -> LString {
         let names: Vec<String> = scope_names.iter().map(|s| s.as_str().to_string()).collect();
         LString::new(&super::mk_candidate(
@@ -1868,6 +1910,7 @@ pub mod exports {
             idx.to_u64().unwrap_or(u64::MAX) as usize,
         ))
     }
+    #[lean_obj::lean_export("Lean.Server.Completion.endSectionCompletion", io, boxed)]
     pub fn end_section_completion(
         uri: LString,
         pos: Position,
@@ -1886,6 +1929,7 @@ pub mod exports {
             &names,
         )))
     }
+    #[lean_obj::lean_export("Lean.Server.Completion.tacticCompletion", io, boxed)]
     pub fn tactic_completion(
         uri: LString,
         pos: Position,
@@ -1896,11 +1940,13 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.normPrivateName?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn norm_private_name_q(m: &mut MetaM<'_>, decl_name: Name) -> R<lean_types::Option<Name>> {
         Ok(lean_types::Option::from_option(super::norm_private_name_q(
             m, &decl_name,
         )?))
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchDecl?", boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x7 borrowed, void), red_arg_boxed)]
     pub fn match_decl_q(
         m: &mut MetaM<'_>,
         ns: &Name,
@@ -1916,15 +1962,27 @@ pub mod exports {
             &decl_name,
         )?))
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.matchAtomic",
+        boxed
+    )]
     pub fn match_atomic(id: &Name, decl_name: &Name, dangling_dot: bool) -> bool {
         super::match_atomic(id, decl_name, dangling_dot)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate"
+    )]
     pub fn truncate(id: Name, new_len: lean_obj::Nat) -> Name {
         super::truncate(&id, new_len.to_u64().unwrap_or(u64::MAX) as usize)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.stripPrivatePrefix",
+        boxed
+    )]
     pub fn strip_private_prefix(n: &Name) -> Name {
         super::strip_private_prefix(n)
     }
+    #[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.cmpModPrivate", boxed, ret_repr = u8)]
     pub fn cmp_mod_private(n1: Name, n2: Name) -> u8 {
         match super::cmp_mod_private(&n1, &n2) {
             Ordering::Less => 0,
@@ -1932,15 +1990,31 @@ pub mod exports {
             Ordering::Greater => 2,
         }
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.NameSetModPrivate.ofArray",
+        boxed
+    )]
     pub fn name_set_mod_private_of_array(names: &LArray<Name>) -> TreeSet<Name> {
         super::name_set_mod_private_of_array(names)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.getDotCompletionTypeNameSet",
+        boxed
+    )]
     pub fn get_dot_completion_type_name_set(m: &mut MetaM<'_>, ty: Expr) -> R<TreeSet<Name>> {
         super::get_dot_completion_type_name_set(m, ty)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDefEqToAppOf",
+        boxed
+    )]
     pub fn is_def_eq_to_app_of(m: &mut MetaM<'_>, e: Expr, decl_name: &Name) -> R<bool> {
         super::is_def_eq_to_app_of(m, e, decl_name)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotCompletionMethod",
+        boxed
+    )]
     pub fn is_dot_completion_method(
         m: &mut MetaM<'_>,
         type_name: Name,
@@ -1948,6 +2022,10 @@ pub mod exports {
     ) -> R<bool> {
         super::is_dot_completion_method(m, &type_name, info)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod.visit",
+        boxed
+    )]
     pub fn is_dot_id_completion_method_visit(
         m: &mut MetaM<'_>,
         type_name_set: TreeSet<Name>,
@@ -1955,6 +2033,10 @@ pub mod exports {
     ) -> R<bool> {
         super::is_dot_id_completion_method_visit(m, &type_name_set, ty)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.isDotIdCompletionMethod",
+        boxed
+    )]
     pub fn is_dot_id_completion_method(
         m: &mut MetaM<'_>,
         type_name_set: TreeSet<Name>,

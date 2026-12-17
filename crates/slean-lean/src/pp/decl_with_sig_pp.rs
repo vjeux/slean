@@ -128,6 +128,7 @@ pp_fns! {
 #[lean_obj::builtin_formatter("Lean.PrettyPrinter.Delaborator.declSigWithId",
         decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter",
         lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16")]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.declSigWithId.formatter", boxed)]
 pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N0.get().clone(),
         PP_C3.get().clone()).map(drop) }
@@ -136,6 +137,7 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_formatter(m: &mut Format
 #[lean_obj::builtin_parenthesizer("Lean.PrettyPrinter.Delaborator.declSigWithId",
         decl = "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer",
         lean_src = "Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:16")]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer", boxed)]
 pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N0.get().clone(),
         PP_C7.get().clone()).map(drop) }

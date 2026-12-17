@@ -464,6 +464,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMCases",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Cases.lean:191"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMCases", boxed)]
     pub fn elab_m_cases(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: Syntax,
@@ -473,6 +474,7 @@ pub mod exports {
     }
     use lean_types::Option as LOption;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.synthIsAnd", boxed)]
     pub fn synth_is_and(
         m: &mut MetaM<'_>,
         u: Level,
@@ -485,6 +487,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mCasesAddGoal", boxed)]
     pub fn m_cases_add_goal(
         m: &mut MetaM<'_>,
         u: Level,
@@ -500,6 +503,7 @@ pub mod exports {
         Ok(pack(m_cases_add_goal_ref(m, &u, &goals, &σs, &tt, &q, &h)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mCasesExists", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn m_cases_exists(
         m: &mut MetaM<'_>,
         h: Expr,
@@ -516,6 +520,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mCasesCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn m_cases_core(
         m: &mut MetaM<'_>,
         u: Level,

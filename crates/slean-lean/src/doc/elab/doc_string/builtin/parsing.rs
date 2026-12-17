@@ -12,6 +12,10 @@ use lean_types::lean::doc_string::view::InlineViewView;
 
 /// `parseQuotedStrLit.reposition text posOfStr str posInStr`: the position in the file of a
 /// position in the string literal's contents.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.reposition",
+    boxed
+)]
 pub fn parse_quoted_str_lit_reposition(
     text: &FileMap,
     pos_of_str: PosRaw,
@@ -24,6 +28,10 @@ pub fn parse_quoted_str_lit_reposition(
 
 /// `parseQuotedStrLit.repositionSyntax text posOfStr str stx`: the syntax's positions moved from
 /// the literal's contents into the file (as synthetic ones).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionSyntax",
+    boxed
+)]
 pub fn parse_quoted_str_lit_reposition_syntax(
     text: &FileMap,
     pos_of_str: PosRaw,
@@ -61,6 +69,10 @@ pub fn parse_quoted_str_lit_reposition_syntax(
 }
 
 /// `parseQuotedStrLit.repositionInfo text posOfStr str info`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionInfo",
+    boxed
+)]
 pub fn parse_quoted_str_lit_reposition_info(
     text: &FileMap,
     pos_of_str: PosRaw,
@@ -89,6 +101,10 @@ pub fn parse_quoted_str_lit_reposition_info(
 
 /// `parseQuotedStrLit.nextn str n p`: `n.fold (init := p) fun _ _ _ => p.next str`, whose step
 /// ignores the accumulator: `p` itself for `n = 0`, else the position after `p`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.nextn",
+    boxed
+)]
 pub fn parse_quoted_str_lit_nextn(str: &LString, n: Nat, p: PosRaw) -> PosRaw {
     if n == Nat::small(0) {
         p
@@ -98,6 +114,10 @@ pub fn parse_quoted_str_lit_nextn(str: &LString, n: Nat, p: PosRaw) -> PosRaw {
 }
 
 /// `parseQuotedStrLit.posIndex str p`: the number of `prev` steps from `p` to the start.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.posIndex",
+    boxed
+)]
 pub fn parse_quoted_str_lit_pos_index(str: &LString, p: PosRaw) -> Nat {
     let mut p = p.byte_idx().clone();
     let mut n: usize = 0;
@@ -109,6 +129,10 @@ pub fn parse_quoted_str_lit_pos_index(str: &LString, p: PosRaw) -> Nat {
 }
 
 /// `argumentRange.isBlank x`: the inline element is text of whitespace only.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank",
+    boxed
+)]
 pub fn argument_range_is_blank(x: TSyntax) -> bool {
     match crate::parser::safe::view::inline_view_of(x.raw())
         .as_ref()
@@ -624,6 +648,7 @@ fn throw_text(inst_monad: &lean_obj::Obj, inst_err: &lean_obj::Obj, msg: LString
 /// into the file after the opening quote (and `r#…#` of a raw literal); parse errors repositioned
 /// the same way and thrown.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Doc.parseQuotedStrLit", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
 pub fn parse_quoted_str_lit_generic(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst_fm: lean_types::lean::data::position::MonadFileMap<lean_obj::Obj>,

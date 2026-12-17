@@ -12,6 +12,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
 /// `Lean.Elab.InlayHintLinkLocation.toLspLocation text l` (IO).
+#[lean_obj::lean_export("Lean.Elab.InlayHintLinkLocation.toLspLocation", io, boxed)]
 pub fn inlay_hint_link_location_to_lsp_location(
     text: FileMap,
     l: ih::InlayHintLinkLocation,
@@ -39,6 +40,7 @@ fn markdown_tooltip(t: &LOption<LString>) -> LOption<lf::InlayHintTooltip> {
 }
 
 /// `Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart text p` (IO).
+#[lean_obj::lean_export("Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart", io, boxed)]
 pub fn inlay_hint_label_part_to_lsp_inlay_hint_label_part(
     text: FileMap,
     p: ih::InlayHintLabelPart,
@@ -56,6 +58,7 @@ pub fn inlay_hint_label_part_to_lsp_inlay_hint_label_part(
 }
 
 /// `Lean.Elab.InlayHintLabel.toLspInlayHintLabel text label` (IO).
+#[lean_obj::lean_export("Lean.Elab.InlayHintLabel.toLspInlayHintLabel", io, boxed)]
 pub fn inlay_hint_label_to_lsp_inlay_hint_label(
     text: FileMap,
     label: ih::InlayHintLabel,
@@ -77,6 +80,7 @@ pub fn inlay_hint_label_to_lsp_inlay_hint_label(
 }
 
 /// `Lean.Elab.InlayHintKind.toLspInlayHintKind k`.
+#[lean_obj::lean_export("Lean.Elab.InlayHintKind.toLspInlayHintKind", boxed, repr(x0 = u8), ret_repr = u8)]
 pub fn inlay_hint_kind_to_lsp_inlay_hint_kind(k: ih::InlayHintKind) -> lf::InlayHintKind {
     match k {
         ih::InlayHintKind::Type => lf::InlayHintKind::Type,
@@ -85,6 +89,7 @@ pub fn inlay_hint_kind_to_lsp_inlay_hint_kind(k: ih::InlayHintKind) -> lf::Inlay
 }
 
 /// `Lean.Elab.InlayHintTextEdit.toLspTextEdit text e`.
+#[lean_obj::lean_export("Lean.Elab.InlayHintTextEdit.toLspTextEdit")]
 pub fn inlay_hint_text_edit_to_lsp_text_edit(text: FileMap, e: ih::InlayHintTextEdit) -> TextEdit {
     TextEdit::mk(
         crate::data::data::lsp_utf16::utf8_range_to_lsp_range(text, e.range().clone()),
@@ -95,6 +100,7 @@ pub fn inlay_hint_text_edit_to_lsp_text_edit(text: FileMap, e: ih::InlayHintText
 }
 
 /// `Lean.Elab.InlayHintInfo.toLspInlayHint text i` (IO).
+#[lean_obj::lean_export("Lean.Elab.InlayHintInfo.toLspInlayHint", io, boxed)]
 pub fn inlay_hint_info_to_lsp_inlay_hint(
     text: FileMap,
     i: ih::InlayHintInfo,
@@ -124,6 +130,7 @@ pub fn inlay_hint_info_to_lsp_inlay_hint(
 
 /// `Lean.Server.FileWorker.applyEditToHint? hintMod ihi range newText`: the hint moved past the
 /// edit (`none` if the edit touches it).
+#[lean_obj::lean_export("Lean.Server.FileWorker.applyEditToHint?", boxed)]
 pub fn apply_edit_to_hint_q(
     hint_mod: &Name,
     ihi: ih::InlayHintInfo,
@@ -226,6 +233,7 @@ pub mod hints {
 
     /// `handleInlayHints p s`: the inlay hints in `p.range`, reusing the hints of the snapshots
     /// finished before the last edit and waiting for consistent latency after an edit.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleInlayHints", io, boxed)]
     pub fn handle_inlay_hints(
         p: InlayHintParams,
         s: InlayHintState,
@@ -393,6 +401,7 @@ pub mod hints {
     }
 
     /// `handleInlayHintsDidChange p` (`StateT InlayHintState RequestM Unit`).
+    #[lean_obj::lean_export("Lean.Server.FileWorker.handleInlayHintsDidChange", io, boxed)]
     pub fn handle_inlay_hints_did_change(
         p: &DidChangeTextDocumentParams,
         s: InlayHintState,
@@ -411,6 +420,11 @@ pub mod hints {
 
     /// `handleInlayHintsDidChange.updateOldInlayHints p oldInlayHints`: the old hints moved by the
     /// edits, without the ones an edit touched.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.updateOldInlayHints",
+        io,
+        boxed
+    )]
     pub fn update_old_inlay_hints(
         p: &DidChangeTextDocumentParams,
         old_inlay_hints: &LArray<InlayHintInfo>,
@@ -456,6 +470,11 @@ pub mod hints {
 
     /// `handleInlayHintsDidChange.determineLastEditTimestamp? p oldInlayHints`: none when the edit
     /// only inserted inlay hints' texts.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.determineLastEditTimestamp?",
+        io,
+        boxed
+    )]
     pub fn determine_last_edit_timestamp_q(
         p: &DidChangeTextDocumentParams,
         old_inlay_hints: &LArray<InlayHintInfo>,
@@ -534,6 +553,7 @@ pub mod consts {
         LeanLazy::new(|| InlayHintState::mk(LArray::new(), Nat::small(0), LOption::none(), false));
 
     /// `InlayHintState.init`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.InlayHintState.init")]
     pub fn inlay_hint_state_init() -> InlayHintState {
         INIT.get().clone()
     }
@@ -551,6 +571,7 @@ static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude:
         )
     });
 /// `instTypeNameInlayHintState`.
+#[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameInlayHintState")]
 pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
     TYPE_NAME_INLAY_HINT_STATE.get().clone()
 }

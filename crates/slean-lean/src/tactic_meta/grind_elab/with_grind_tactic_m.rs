@@ -83,6 +83,7 @@ pub fn with_grind_tactic_m(
 }
 
 /// The export of `withGrindTacticM`: `k` is the Lean closure.
+#[lean_obj::lean_export("Lean.Elab.Command.withGrindTacticM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_with_grind_tactic_m(c: &mut CommandM<'_>, k: Obj) -> Res<Obj> {
     with_grind_tactic_m(c, vec![k], |t, caps| {
         Closure::cast_ref(&caps[0])

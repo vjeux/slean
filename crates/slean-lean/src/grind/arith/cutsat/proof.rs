@@ -751,6 +751,7 @@ fn mk_pow_eq_proof(
 }
 
 /// `EqCnstr.toExprProof c'` (`lean_cutsat_eq_cnstr_to_proof`, private `toExprProofImpl`).
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl", symbol = "lean_cutsat_eq_cnstr_to_proof", monad = CutsatProofM, owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], boxed)]
 pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
     let key = c2.as_obj().clone();
     caching(m, &key, |m| {
@@ -1672,18 +1673,23 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
 }
 
 /// Exports of the private `toExprProof` functions.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.toExprProof", monad = CutsatProofM, boxed)]
 pub fn entry_dvd_to_expr_proof(m: &mut PM<'_>, c: DvdCnstr) -> Res<Expr> {
     dvd_to_expr_proof(m, c)
 }
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.LeCnstr.toExprProof", monad = CutsatProofM, boxed)]
 pub fn entry_le_to_expr_proof(m: &mut PM<'_>, c: LeCnstr) -> Res<Expr> {
     le_to_expr_proof(m, c)
 }
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.toExprProof", monad = CutsatProofM, boxed)]
 pub fn entry_diseq_to_expr_proof(m: &mut PM<'_>, c: DiseqCnstr) -> Res<Expr> {
     diseq_to_expr_proof(m, c)
 }
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.CooperSplit.toExprProof", monad = CutsatProofM, boxed)]
 pub fn entry_cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
     cooper_to_expr_proof(m, s)
 }
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProofCore", monad = CutsatProofM, owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], boxed)]
 pub fn entry_unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
     unsat_to_expr_proof_core(m, h)
 }
@@ -2196,11 +2202,13 @@ pub fn with_proof_context(
 }
 
 /// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof", boxed)]
 pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<Expr> {
     with_proof_context(g, |pm| unsat_to_expr_proof_core(pm, h))
 }
 
 /// `setInconsistent h`: the conflict recorded while case splits are active, else the goal closed.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.setInconsistent", boxed)]
 pub fn set_inconsistent_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<()> {
     if get(g)?.case_splits() {
         super::util::modify(g, move |s| s.with_conflict_q(LOption::some(h)));
@@ -2224,6 +2232,10 @@ pub fn to_context_expr_core(
 }
 
 /// `toContextExprCore`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.toContextExprCore",
+    boxed
+)]
 pub fn entry_to_context_expr_core(
     m: &mut lean_types::monad::MetaM<'_>,
     vars: LArray<Expr>,
@@ -2235,6 +2247,7 @@ pub fn entry_to_context_expr_core(
 }
 
 /// `getIntRingId?` (`Cutsat/CommRing.lean`): the commutative-ring id of `Int`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getIntRingId?", boxed, red_arg(x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
     let int = crate::sym::sym_m::get_int_expr(crate::grind::handles::sym(g))?;
     crate::grind::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
@@ -2256,6 +2269,7 @@ fn collect_entry(
 
 /// `EqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables read,
 /// the state threaded).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.collectDecVars", boxed)]
 pub fn entry_eq_collect_dec_vars(
     c: EqCnstr,
     _dec_vars: &DecVarSet,
@@ -2265,6 +2279,7 @@ pub fn entry_eq_collect_dec_vars(
 }
 
 /// `CooperSplit.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.CooperSplit.collectDecVars", boxed)]
 pub fn entry_cooper_collect_dec_vars(
     c: CooperSplit,
     _dec_vars: &DecVarSet,
@@ -2274,6 +2289,7 @@ pub fn entry_cooper_collect_dec_vars(
 }
 
 /// `DvdCnstr.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.collectDecVars", boxed)]
 pub fn entry_dvd_collect_dec_vars(
     c: DvdCnstr,
     _dec_vars: &DecVarSet,
@@ -2283,6 +2299,7 @@ pub fn entry_dvd_collect_dec_vars(
 }
 
 /// `LeCnstr.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.collectDecVars", boxed)]
 pub fn entry_le_collect_dec_vars(
     c: LeCnstr,
     _dec_vars: &DecVarSet,
@@ -2292,6 +2309,7 @@ pub fn entry_le_collect_dec_vars(
 }
 
 /// `DiseqCnstr.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.collectDecVars", boxed)]
 pub fn entry_diseq_collect_dec_vars(
     c: DiseqCnstr,
     _dec_vars: &DecVarSet,
@@ -2301,6 +2319,7 @@ pub fn entry_diseq_collect_dec_vars(
 }
 
 /// `UnsatProof.collectDecVars`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.UnsatProof.collectDecVars", boxed)]
 pub fn entry_unsat_proof_collect_dec_vars(
     h: UnsatProof,
     _dec_vars: &DecVarSet,
@@ -2310,6 +2329,7 @@ pub fn entry_unsat_proof_collect_dec_vars(
 }
 
 /// `getRingContext` (private): the ring context of the proof.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getRingContext", monad = CutsatProofM, boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
     Ok(m.ctx().ring_ctx().clone())
 }

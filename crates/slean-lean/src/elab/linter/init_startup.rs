@@ -4,15 +4,20 @@
 
 crate::builtin_options! {
     namespace "Lean.Linter";
-    init_fn_linter_all = "linter.all": Bool = false, "enable all linters";
-    init_fn_linter_extra = "linter.extra": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4", io, boxed)] init_fn_linter_all = "linter.all": Bool = false, "enable all linters";
+    #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._hygCtx._hyg.4", io, boxed)] init_fn_linter_extra = "linter.extra": Bool = false,
         "enables the set of extra linters — linters that are turned off by default and only available via `lake lint`. An extra linter early-returns unless this option is true.";
-    init_fn_linter_core_internal = "linter.coreInternal": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4", io, boxed)] init_fn_linter_core_internal = "linter.coreInternal": Bool = false,
         "enables the set of core-internal linters — linters that enforce conventions of the Lean repository itself and are not intended for use by non-core projects.";
 }
 
 /// `builtin_initialize builtinLinterSetsRef : IO.Ref (Array (Name × NameSet)) ← IO.mkRef #[]`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.2175836875._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_linter_sets_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -24,6 +29,11 @@ pub fn init_fn_builtin_linter_sets_ref()
 
 /// `builtin_initialize envLinterOptionsRef : IO.Ref (Array (Lean.Option Bool)) ← IO.mkRef #[]`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.677559138._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_env_linter_options_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -36,6 +46,11 @@ pub fn init_fn_env_linter_options_ref()
 /// `builtin_initialize addBuiltinLinterSet `linter.coreInternal <| NameSet.empty |>.insert
 /// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`. v4.37
 /// (v4.37.0-rc2) inserts `linter.csimpNoncomputable` and `linter.redundantVisibility` after it.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_containers::TreeSetExt as _;
     let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<lean_types::init::prelude::Name>::empty()
@@ -92,6 +107,9 @@ fn builtin_merged(r: &Obj) -> LinterSets {
 
 /// `linterSetsExt`'s `addEntryFn` (`initFn._lam_0`): the entry folded into `merged` and pushed
 /// onto `localEntries`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.426764049._hygCtx._hyg.2"
+)]
 pub fn linter_sets_add_entry(st: Obj, e: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
@@ -105,6 +123,10 @@ pub fn linter_sets_add_entry(st: Obj, e: Obj) -> Obj {
 
 /// `linterSetsExt`'s `exportEntriesFnEx` (`initFn._lam_1`, derived from `exportEntriesFn`): the
 /// local entries at every `.olean` level.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    boxed
+)]
 pub fn linter_sets_export_entries_ex(_env: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let a = st.ctor().expect("a LinterSetsState").field(1).clone();
@@ -112,18 +134,31 @@ pub fn linter_sets_export_entries_ex(_env: &Obj, st: &Obj) -> Obj {
 }
 
 /// `linterSetsExt`'s `statsFn` (`initFn._lam_2`): the default, `Format.nil`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    boxed
+)]
 pub fn linter_sets_stats(_st: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::nil().into_obj()
 }
 
 /// `linterSetsExt`'s `exportEntriesFn := fun st => st.localEntries` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    boxed
+)]
 pub fn linter_sets_export_entries(st: &Obj) -> Obj {
     st.ctor().expect("a LinterSetsState").field(1).clone()
 }
 
 /// `linterSetsExt`'s `mkInitial` (`initFn._lam_4`, over the borrowed `builtinLinterSetsRef`):
 /// `{ merged := builtins folded, localEntries := #[] }`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn linter_sets_mk_initial(r: &Obj) -> Obj {
     let st = linter_sets_state(builtin_merged(r), lean_obj::LArray::new());
     lean_obj::closure::est_out(Ok(st))
@@ -131,6 +166,11 @@ pub fn linter_sets_mk_initial(r: &Obj) -> Obj {
 
 /// `linterSetsExt`'s `addImportedFn` (`initFn._lam_5`): the builtins, then every imported
 /// module's entries in order, folded in; no local entries.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn linter_sets_add_imported(r: &Obj, ess: &Obj, _ctx: &Obj) -> Obj {
     use lean_obj::Value as _;
     let ess = lean_obj::LArray::<lean_obj::LArray<Entry>>::cast_ref(ess);
@@ -153,6 +193,11 @@ lean_obj::import! {
 /// `builtin_initialize linterSetsExt : PersistentEnvExtension (Name × NameSet) (Name × NameSet)
 /// LinterSetsState ← registerPersistentEnvExtension { … }` (Linter/Init.lean:57): its `initFn`,
 /// the descriptor the compiled closed terms build (`asyncMode := .mainOnly`, no replay).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.426764049._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_linter_sets_ext() -> Result<
     lean_types::lean::environment::PersistentEnvExtension<
         Entry,
@@ -203,6 +248,10 @@ pub fn init_fn_linter_sets_ext() -> Result<
 /// (Lean/EnvExtension.lean, `initFn._lam_0`): the entries of declarations the environment has,
 /// exported (and to the server) only those it has when exporting. It is the same rule as
 /// slean-core's `default_export`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2",
+    boxed
+)]
 pub fn env_linter_snapshot_export(env: Obj, s: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
@@ -239,6 +288,11 @@ pub fn env_linter_snapshot_export(env: Obj, s: &Obj) -> Obj {
 /// `builtin_initialize envLinterSnapshotExt : MapDeclarationExtension EnvLinterSnapshot ←
 /// mkMapDeclarationExtension `envLinterSnapshotExt (asyncMode := .sync)` (Linter/Init.lean:176):
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_env_linter_snapshot_ext()
 -> Result<lean_types::lean::env_extension::MapDeclarationExtension<Obj>, IoError> {
     use lean_obj::Value as _;
@@ -255,8 +309,8 @@ pub fn init_fn_env_linter_snapshot_ext()
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lean_linter_instemptycollectionlintersets "Lean.Linter.instEmptyCollectionLinterSets" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_linter_instemptycollectionlintersets_aux_1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_linter_instinhabitedlintersets "Lean.Linter.instInhabitedLinterSets" = { boxed(1) } }
-    lean_obj::lean_const! { pub c_l_lean_linter_instinhabitedlintersets_aux_1 "Lean.Linter.instInhabitedLinterSets._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets")] pub c_l_lean_linter_instemptycollectionlintersets "Lean.Linter.instEmptyCollectionLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instEmptyCollectionLinterSets._aux_1")] pub c_l_lean_linter_instemptycollectionlintersets_aux_1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets")] pub c_l_lean_linter_instinhabitedlintersets "Lean.Linter.instInhabitedLinterSets" = { boxed(1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Linter.instInhabitedLinterSets._aux_1")] pub c_l_lean_linter_instinhabitedlintersets_aux_1 "Lean.Linter.instInhabitedLinterSets._aux_1" = { boxed(1) } }
 }

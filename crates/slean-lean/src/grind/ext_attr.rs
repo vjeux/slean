@@ -20,6 +20,7 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
 }
 
 /// `validateExtAttr declName`: an `[ext]` theorem or a structure.
+#[lean_obj::lean_export("Lean.Meta.Grind.validateExtAttr", boxed)]
 pub fn validate_ext_attr(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     if crate::tactic_meta::meta::tactic::ext::exports::is_ext_theorem(m, decl_name.clone())? {
         return Ok(());
@@ -39,6 +40,7 @@ pub fn validate_ext_attr(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
 }
 
 /// `ExtTheorems.eraseDecl s declName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.ExtTheorems.eraseDecl", boxed)]
 pub fn ext_theorems_erase_decl(m: &mut CoreM<'_>, s: Obj, decl_name: Name) -> Res<Obj> {
     let s = PersistentHashSet::<Name>::from_obj(s);
     if s.contains(&decl_name) {

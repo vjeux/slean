@@ -81,6 +81,11 @@ fn sync_map_declaration_extension(name: Name, export: Obj) -> Result<Obj, IoErro
 
 /// `private builtin_initialize trivialStructureInfoExt : MapDeclarationExtension (Option
 /// TrivialStructureInfo) ← mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_trivial_structure_info_ext() -> Result<Obj, IoError> {
     sync_map_declaration_extension(
         trivial_structure_info_ext_name(),
@@ -90,17 +95,30 @@ pub fn init_fn_trivial_structure_info_ext() -> Result<Obj, IoError> {
 
 /// `trivialStructureInfoExt`'s `exportEntriesFn` (`initFn._lam_0`; its first argument is the
 /// hoisted `0` of the arrays' capacity).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.1308376395._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_trivial_structure_info_ext_lam_0(_zero: &Obj, env: Obj, s: &Obj) -> Obj {
     map_declaration_export(env, s)
 }
 
 /// `builtin_initialize monoTypeExt : MapDeclarationExtension Expr ← mkMapDeclarationExtension
 /// (asyncMode := .sync)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_mono_type_ext() -> Result<Obj, IoError> {
     sync_map_declaration_extension(MONO_TYPE_EXT.get().clone(), mono_type_export().into_obj())
 }
 
 /// `monoTypeExt`'s `exportEntriesFn` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.MonoTypes.735612717._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_mono_type_ext_lam_0(env: Obj, s: &Obj) -> Obj {
     map_declaration_export(env, s)
 }

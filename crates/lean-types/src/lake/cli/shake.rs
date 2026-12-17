@@ -4,6 +4,7 @@
 
 #[lean_obj::lean_struct("_private.Lake.CLI.Shake.0.Lake.Shake.Bitset", trivial)]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
+#[lean(skip(Inhabited))]
 #[lean(default = <Bitset as BitsetApi>::mk(lean_obj::Nat::from_u64(0)))]
 pub struct Bitset {
     to_nat: lean_obj::Nat,

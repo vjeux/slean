@@ -558,6 +558,7 @@ pub fn explain_counter_example_quality(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `reconstructCounterExample aig assignment atomsAssignment`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
 pub fn entry_reconstruct_counter_example(
     aig: AIG<BVBit>,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
@@ -567,6 +568,7 @@ pub fn entry_reconstruct_counter_example(
 }
 
 /// `explainCounterExampleQuality counterExample`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", boxed)]
 pub fn entry_explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: CounterExample,

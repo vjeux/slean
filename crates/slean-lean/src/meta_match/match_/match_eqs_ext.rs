@@ -65,10 +65,12 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.MatchEqns.size", boxed)]
     pub fn size(e: &MatchEqns) -> Nat {
         nat(super::match_eqns_size(e))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.registerMatchEqns", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn register_match_eqns(
         m: &mut lean_types::monad::CoreM<'_>,
         match_decl_name: Name,
@@ -98,6 +100,7 @@ pub mod exports {
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.isMatchEqnTheorem", boxed)]
     pub fn is_match_eqn_theorem(env: LeanEnvironment, decl_name: Name) -> bool {
         super::is_match_eqn_theorem(&env, &decl_name)
     }
@@ -164,6 +167,7 @@ lean_obj::import! {
 }
 
 /// `registerMatchEqns`'s `_lam_0`: the state with the matcher's equations registered.
+#[lean_obj::lean_export("Lean.Meta.Match.registerMatchEqns._redArg._lam_0")]
 pub fn register_lam_0(match_eqns: Obj, match_decl_name: Obj, s: Obj) -> Obj {
     register_state(
         MatchEqnsExtState::from_obj(s),

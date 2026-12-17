@@ -123,6 +123,10 @@ pub mod entries {
     type Info = Prod<Name, Prod<Nat, Prod<Boxed<bool>, Prod<Boxed<bool>, Boxed<bool>>>>>;
 
     /// `projInfo` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.projInfo",
+        boxed
+    )]
     pub fn proj_info(m: &mut MetaM<'_>, c: Name) -> R<lean_types::Option<Info>> {
         Ok(match super::proj_info(m, &c)? {
             Some(i) => lean_types::Option::some(Prod::new(
@@ -139,10 +143,15 @@ pub mod entries {
         })
     }
     /// `testAppOf`.
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.testAppOf",
+        boxed
+    )]
     pub fn test_app_of(m: &mut MetaM<'_>, e: Expr, c: &Name) -> R<bool> {
         super::test_app_of(m, e, c)
     }
     /// `parentProj?`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.parentProj?", boxed)]
     pub fn parent_proj_q(
         m: &mut MetaM<'_>,
         explicit: bool,
@@ -154,6 +163,7 @@ pub mod entries {
         })
     }
     /// `isParentProj`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isParentProj", boxed)]
     pub fn is_parent_proj(m: &mut MetaM<'_>, explicit: bool, e: &Expr) -> R<bool> {
         Ok(super::parent_proj_q(m, explicit, e)?.is_some())
     }
@@ -322,6 +332,7 @@ pub mod entries2 {
     use super::*;
 
     /// `fieldNotationCandidate?`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.fieldNotationCandidate?", boxed)]
     pub fn field_notation_candidate_q(
         m: &mut MetaM<'_>,
         f: Expr,

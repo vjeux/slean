@@ -337,6 +337,7 @@ pub fn intro_n(s: &mut SymM<'_>, mvar_id: MVarId, num: usize, hygienic: bool) ->
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `introCore mvarId max names hygienic`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore", boxed)]
 pub fn entry_intro_core(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -356,6 +357,7 @@ pub fn entry_intro_core(
 }
 
 /// `introN mvarId num hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Sym.introN", boxed)]
 pub fn entry_intro_n(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -366,6 +368,7 @@ pub fn entry_intro_n(
 }
 
 /// `intros mvarId names hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Sym.intros", boxed)]
 pub fn entry_intros(
     s: &mut SymM<'_>,
     mvar_id: MVarId,

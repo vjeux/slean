@@ -62,6 +62,11 @@ lean_obj::import! {
 }
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.395056849._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.395056849._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
         name(&[P::S("declModifiers")]),
@@ -436,6 +441,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
 }
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.1135912363._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Command.0.Lean.Parser.Command.initFn._@.Lean.Parser.Command.1135912363._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_1135912363_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_builtin_node_kind(name(&[
         P::S("Lean"),

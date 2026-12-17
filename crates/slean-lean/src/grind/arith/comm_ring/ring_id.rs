@@ -28,6 +28,7 @@ fn id_of(
 }
 
 /// `getCommRingId? type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getCommRingId?", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
     id_of(g, ty, |r| match r {
         ClassifyResultView::CommRing { id } => Some(id),
@@ -36,6 +37,7 @@ pub fn get_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 }
 
 /// `getNonCommRingId? type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getNonCommRingId?", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_non_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
     id_of(g, ty, |r| match r {
         ClassifyResultView::NonCommRing { id } => Some(id),
@@ -44,6 +46,7 @@ pub fn get_non_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 }
 
 /// `getCommSemiringId? type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getCommSemiringId?", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
     id_of(g, ty, |r| match r {
         ClassifyResultView::CommSemiring { id } => Some(id),
@@ -52,6 +55,7 @@ pub fn get_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 }
 
 /// `getNonCommSemiringId? type`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getNonCommSemiringId?", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_non_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
     id_of(g, ty, |r| match r {
         ClassifyResultView::NonCommSemiring { id } => Some(id),

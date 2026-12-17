@@ -136,6 +136,17 @@ fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     })
 }
 
+/// spec 035 FR11: of [`crate::shared_lib::STOCK_LIBS`], what a Windows release builds itself from Lean's sources
+/// (`release_src::build_manifest_lib`: every executable's manifest, which leanc links on Windows), so
+/// that it is no stock file there.
+const BUILT_FROM_LEANS_SOURCES: [&str; 1] = ["lib/lean/libleanmanifest.a"];
+
+/// Whether `rel`, one of [`crate::shared_lib::STOCK_LIBS`], is a stock file in a toolchain or release for
+/// `windows` (a Windows one builds [`BUILT_FROM_LEANS_SOURCES`] itself).
+fn is_stock_lib(rel: &str, windows: bool) -> bool {
+    !(windows && BUILT_FROM_LEANS_SOURCES.contains(&rel))
+}
+
 /// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds none of stock Lean's static libraries
 /// ([`crate::shared_lib::STOCK_LIBS`]) and at least one DLL of slean's in `bin` (it exports the
 /// binary's entry point), and that each import library in `lib/lean` has its DLL in `bin`.
@@ -143,7 +154,7 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
     let left: Vec<&str> = crate::shared_lib::STOCK_LIBS
         .iter()
         .copied()
-        .filter(|l| dir.join(l).symlink_metadata().is_ok())
+        .filter(|l| is_stock_lib(l, true) && dir.join(l).symlink_metadata().is_ok())
         .collect();
     if !left.is_empty() {
         return Err(format!(
@@ -224,7 +235,7 @@ pub fn links_are_sleans(toolchain: &Path) -> bool {
         .is_file()
         && crate::shared_lib::STOCK_LIBS
             .iter()
-            .filter(|l| l.starts_with("lib/lean/"))
+            .filter(|l| l.starts_with("lib/lean/") && is_stock_lib(l, cfg!(windows)))
             .all(|l| !toolchain.join(l).exists())
 }
 
@@ -4345,6 +4356,19 @@ mod tests {
             "no DLL of slean's"
         );
         assert!(!stage.join("bin/zlib1.dll").exists());
+        // Verify: a stock static library left is refused; the manifest library, which a Windows
+        // release builds from Lean's sources (FR11), is not stock Lean's there.
+        std::fs::write(stage.join("lib/lean/libleanmanifest.a"), b"!<arch>\n").unwrap();
+        let e = windows_libs_are_sleans(&stage).unwrap_err();
+        assert!(!e.contains("libleanmanifest"), "{e}");
+        std::fs::write(stage.join("lib/lean/libleanrt.a"), b"!<arch>\n").unwrap();
+        let e = windows_libs_are_sleans(&stage).unwrap_err();
+        assert!(
+            e.contains("lib/lean/libleanrt.a") && !e.contains("libleanmanifest"),
+            "{e}"
+        );
+        assert!(!is_stock_lib("lib/lean/libleanmanifest.a", true));
+        assert!(is_stock_lib("lib/lean/libleanmanifest.a", false));
         let _ = std::fs::remove_dir_all(&base);
     }
 

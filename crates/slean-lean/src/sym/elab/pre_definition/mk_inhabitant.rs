@@ -181,6 +181,7 @@ pub fn mk_inhabitant_for(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `mkInhabitantFor failedToMessage xs type`.
+#[lean_obj::lean_export("Lean.Elab.mkInhabitantFor", boxed)]
 pub fn entry_mk_inhabitant_for(
     m: &mut MetaM<'_>,
     failed_to_message: MessageData,
@@ -192,6 +193,10 @@ pub fn entry_mk_inhabitant_for(
 }
 
 /// `mkInhabitant? type useOfNonempty`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.MkInhabitant.0.Lean.Elab.mkInhabitant?",
+    boxed
+)]
 pub fn entry_mk_inhabitant_q(
     m: &mut MetaM<'_>,
     ty: Expr,
@@ -205,6 +210,7 @@ pub fn entry_mk_inhabitant_q(
 }
 
 /// `mkInhabitantForAux? xs insts type useOfNonempty`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.MkInhabitant.0.Lean.Elab.mkInhabitantForAux?", owned_slots = [2], boxed)]
 pub fn entry_mk_inhabitant_for_aux_q(
     m: &mut MetaM<'_>,
     xs: LArray<Expr>,

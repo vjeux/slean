@@ -107,6 +107,7 @@ fn default_node() -> Obj {
 }
 
 /// `PersistentArrayNode.isNode n`.
+#[lean_obj::lean_export("Lean.PersistentArrayNode.isNode", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn is_node(n: &PNode) -> bool {
     node_of(n.as_obj()).0
 }
@@ -159,35 +160,43 @@ fn build(p: Parts) -> PArr {
 // ----- Constants -----
 
 /// `initShift`.
+#[lean_obj::lean_export("Lean.PersistentArray.initShift")]
 pub fn init_shift() -> usize {
     INIT_SHIFT
 }
 /// `branching`.
+#[lean_obj::lean_export("Lean.PersistentArray.branching")]
 pub fn branching() -> usize {
     BRANCHING
 }
 /// `tooBig`: `USize.size / 8`.
+#[lean_obj::lean_export("Lean.PersistentArray.tooBig")]
 pub fn too_big() -> Nat {
     Nat::from_u64(1u64 << 61)
 }
 /// `mul2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.mul2Shift", boxed)]
 pub fn mul2_shift(i: usize, shift: usize) -> usize {
     shl(i, shift)
 }
 /// `div2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.div2Shift", boxed)]
 pub fn div2_shift(i: usize, shift: usize) -> usize {
     shr(i, shift)
 }
 /// `mod2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.mod2Shift", boxed)]
 pub fn mod2_shift(i: usize, shift: usize) -> usize {
     i & shl(1, shift).wrapping_sub(1)
 }
 /// `mkEmptyArray`.
+#[lean_obj::lean_export("Lean.PersistentArray.mkEmptyArray", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn mk_empty_array() -> LArray<Obj> {
     LArray::new()
 }
 /// `PersistentArray.empty`: a closed term in Lean, built once here and shared (an update copies
 /// it, as it copies Lean's).
+#[lean_obj::lean_export("Lean.PersistentArray.empty", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn empty() -> PArr {
     static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         PArr::mk(
@@ -202,6 +211,7 @@ pub fn empty() -> PArr {
     PArr::from_obj(EMPTY.get().clone())
 }
 /// `isEmpty a`.
+#[lean_obj::lean_export("Lean.PersistentArray.isEmpty", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn is_empty(a: &PArr) -> bool {
     a.size().is_zero()
 }
@@ -231,6 +241,7 @@ fn get_aux_obj(inst: &Inhabited<Obj>, mut n: &Obj, mut i: usize, mut shift: usiz
     }
 }
 /// `getAux n i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.getAux", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn get_aux(inst: &Inhabited<Obj>, n: &PNode, i: usize, shift: usize) -> Obj {
     get_aux_obj(inst, n.as_obj(), i, shift)
 }
@@ -257,6 +268,7 @@ fn set_aux_obj(n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
     }
 }
 /// `setAux n i shift a`.
+#[lean_obj::lean_export("Lean.PersistentArray.setAux", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn set_aux(n: PNode, i: usize, shift: usize, a: Obj) -> PNode {
     PNode::from_obj(set_aux_obj(n.into_obj(), i, shift, a))
 }
@@ -283,11 +295,13 @@ fn modify_aux_obj(f: &Closure, n: Obj, i: usize, shift: usize) -> Obj {
     }
 }
 /// `modifyAux f n i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.modifyAux", erased = [0], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn modify_aux(_inst: &Inhabited<Obj>, f: Obj, n: PNode, i: usize, shift: usize) -> PNode {
     let f = Closure::from_obj(f);
     PNode::from_obj(modify_aux_obj(&f, n.into_obj(), i, shift))
 }
 /// `modify t i f`.
+#[lean_obj::lean_export("Lean.PersistentArray.modify", erased = [0], boxed, red_arg(x2, x3 borrowed, x4), red_arg_boxed)]
 pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
     let f = Closure::from_obj(f);
     let mut p = parts(t);
@@ -310,6 +324,7 @@ fn mk_new_path_obj(shift: usize, a: LArray<Obj>) -> Obj {
     }
 }
 /// `mkNewPath shift a`.
+#[lean_obj::lean_export("Lean.PersistentArray.mkNewPath", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
 pub fn mk_new_path(shift: usize, a: LArray<Obj>) -> PNode {
     PNode::from_obj(mk_new_path_obj(shift, a))
 }
@@ -332,6 +347,7 @@ fn insert_new_leaf_obj(n: Obj, i: usize, shift: usize, a: LArray<Obj>) -> Obj {
     }
 }
 /// `insertNewLeaf n i shift a`.
+#[lean_obj::lean_export("Lean.PersistentArray.insertNewLeaf", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed)]
 pub fn insert_new_leaf(n: PNode, i: usize, shift: usize, a: LArray<Obj>) -> PNode {
     PNode::from_obj(insert_new_leaf_obj(n.into_obj(), i, shift, a))
 }
@@ -352,6 +368,7 @@ fn mk_new_tail_parts(mut p: Parts) -> Parts {
     p
 }
 /// `mkNewTail t`.
+#[lean_obj::lean_export("Lean.PersistentArray.mkNewTail", erased = [0], red_arg(x1))]
 pub fn mk_new_tail(t: PArr) -> PArr {
     build(mk_new_tail_parts(parts(t)))
 }
@@ -406,11 +423,13 @@ fn pop_leaf_obj(n: Obj) -> (Option<LArray<Obj>>, LArray<Obj>) {
     }
 }
 /// `popLeaf n`.
+#[lean_obj::lean_export("Lean.PersistentArray.popLeaf", erased = [0], red_arg(x1))]
 pub fn pop_leaf(n: PNode) -> Prod<LOption<LArray<Obj>>, LArray<PNode>> {
     let (l, cs) = pop_leaf_obj(n.into_obj());
     Prod::new(LOption::from_option(l), cs.assume_elems())
 }
 /// `pop t`.
+#[lean_obj::lean_export("Lean.PersistentArray.pop", erased = [0], red_arg(x1))]
 pub fn pop(t: PArr) -> PArr {
     let mut p = parts(t);
     if p.tail.len() > 0 {
@@ -521,6 +540,7 @@ pub(crate) fn elem_refs(t: &PArr) -> Vec<&Obj> {
 }
 
 /// `foldl t f init start`.
+#[lean_obj::lean_export("Lean.PersistentArray.foldl", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed), red_arg_boxed)]
 pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
     let f = Closure::from_obj(f);
     let mut acc = Some(init);
@@ -530,6 +550,7 @@ pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
     acc.unwrap()
 }
 /// `foldr t f init`: the tail from the right, then the root from the right.
+#[lean_obj::lean_export("Lean.PersistentArray.foldr", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn foldr(t: PArr, f: Obj, init: Obj) -> Obj {
     let f = Closure::from_obj(f);
     elems(&t)
@@ -538,6 +559,7 @@ pub fn foldr(t: PArr, f: Obj, init: Obj) -> Obj {
         .fold(init, |acc, x| f.apply2(x, acc))
 }
 /// `filter as p`.
+#[lean_obj::lean_export("Lean.PersistentArray.filter", erased = [0], red_arg(x1, x2))]
 pub fn filter(as_: PArr, p: Obj) -> PArr {
     let p = Closure::from_obj(p);
     let mut out = parts(empty());
@@ -564,6 +586,7 @@ fn append_obj(t1: PArr, t2: &PArr) -> PArr {
     build(p)
 }
 /// `findSome? t f`: the first `some` in order.
+#[lean_obj::lean_export("Lean.PersistentArray.findSome?", erased = [0, 1], red_arg(x2, x3))]
 pub fn find_some_q(t: PArr, f: Obj) -> LOption<Obj> {
     let f = Closure::from_obj(f);
     for x in elems(&t) {
@@ -575,6 +598,7 @@ pub fn find_some_q(t: PArr, f: Obj) -> LOption<Obj> {
     LOption::from_option(None)
 }
 /// `findSomeRev? t f`: the first `some` from the end.
+#[lean_obj::lean_export("Lean.PersistentArray.findSomeRev?", erased = [0, 1], red_arg(x2, x3))]
 pub fn find_some_rev_q(t: PArr, f: Obj) -> LOption<Obj> {
     let f = Closure::from_obj(f);
     for x in elems(&t).into_iter().rev() {
@@ -593,6 +617,7 @@ fn to_list_obj(t: &PArr) -> List<Obj> {
         .fold(List::nil(), |l, x| List::cons(x, l))
 }
 /// `any a p`: in order, stopping at the first `true`.
+#[lean_obj::lean_export("Lean.PersistentArray.any", erased = [0], boxed, red_arg(x1, x2))]
 pub fn any(a: PArr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
     elems(&a)
@@ -600,6 +625,7 @@ pub fn any(a: PArr, p: Obj) -> bool {
         .any(|x| p.apply1(x).unbox() == Some(1))
 }
 /// `all a p`: `!any a fun v => !p v`.
+#[lean_obj::lean_export("Lean.PersistentArray.all", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
 pub fn all(a: PArr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
     elems(&a)
@@ -618,6 +644,7 @@ fn map_node(f: &Closure, n: &Obj) -> Obj {
     }
 }
 /// `map f t`: the root, then the tail.
+#[lean_obj::lean_export("Lean.PersistentArray.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn map(f: Obj, t: PArr) -> PArr {
     let f = Closure::from_obj(f);
     let mut p = parts(t);
@@ -630,6 +657,7 @@ pub fn map(f: Obj, t: PArr) -> PArr {
 // ----- Monadic folds -----
 
 /// `foldlM t f init start`.
+#[lean_obj::lean_export("Lean.PersistentArray.foldlM", erased = [0, 1, 3], boxed, red_arg(x2, x4, x5, x6, x7 borrowed), red_arg_boxed)]
 pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
@@ -637,6 +665,7 @@ pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj
     Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::data::monad::step_item)
 }
 /// `forM t f start`.
+#[lean_obj::lean_export("Lean.PersistentArray.forM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed), red_arg_boxed)]
 pub fn for_m(inst: Monad<Obj>, t: PArr, f: Obj, start: &Nat) -> Obj {
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
@@ -668,10 +697,12 @@ fn collect_stats_obj(n: &Obj, s: Stats, d: &Nat) -> Stats {
     a.iter().fold(s, |s, c| collect_stats_obj(c, s, &d1))
 }
 /// `collectStats n s d`.
+#[lean_obj::lean_export("Lean.PersistentArray.collectStats", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
 pub fn collect_stats(n: &PNode, s: Stats, d: Nat) -> Stats {
     collect_stats_obj(n.as_obj(), s, &d)
 }
 /// `stats r`.
+#[lean_obj::lean_export("Lean.PersistentArray.stats", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn stats(r: &PArr) -> Stats {
     collect_stats_obj(
         r.root().as_obj(),
@@ -680,6 +711,7 @@ pub fn stats(r: &PArr) -> Stats {
     )
 }
 /// `Stats.toString s`.
+#[lean_obj::lean_export("Lean.PersistentArray.Stats.toString")]
 pub fn stats_to_string(s: Stats) -> LString {
     LString::new(&format!(
         "{{nodes := {}, depth := {}, tail size := {}}}",
@@ -689,6 +721,7 @@ pub fn stats_to_string(s: Stats) -> LString {
     ))
 }
 /// `mkPersistentArray n v`: `v` pushed `n` times.
+#[lean_obj::lean_export("Lean.mkPersistentArray", erased = [0], red_arg(x1, x2))]
 pub fn mk_persistent_array(n: Nat, v: Obj) -> Obj {
     let mut p = parts(empty());
     for _ in 0..index(&n) {
@@ -697,10 +730,12 @@ pub fn mk_persistent_array(n: Nat, v: Obj) -> Obj {
     build(p).into_obj()
 }
 /// `mkPArray n v`.
+#[lean_obj::lean_export("Lean.mkPArray", erased = [0], red_arg(x1, x2))]
 pub fn mk_p_array(n: Nat, v: Obj) -> Obj {
     mk_persistent_array(n, v)
 }
 /// `List.toPArray' xs`.
+#[lean_obj::lean_export("Lean.List.toPArray'", erased = [0], red_arg(x1))]
 pub fn list_to_p_array(xs: List<Obj>) -> PArr {
     let mut p = parts(empty());
     for x in xs.iter() {
@@ -709,6 +744,7 @@ pub fn list_to_p_array(xs: List<Obj>) -> PArr {
     build(p)
 }
 /// `Array.toPArray' xs`.
+#[lean_obj::lean_export("Lean.Array.toPArray'", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn array_to_p_array(xs: &LArray<Obj>) -> PArr {
     let mut p = parts(empty());
     for x in xs.iter() {
@@ -719,6 +755,7 @@ pub fn array_to_p_array(xs: &LArray<Obj>) -> PArr {
 
 /// `foldrM t f init` (src/Lean/Data/PersistentArray.lean): `foldrMAux f t.root (← t.tail.foldrM
 /// f init)`, the elements from the last (the tail's end) to the first.
+#[lean_obj::lean_export("Lean.PersistentArray.foldrM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn foldr_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj) -> Obj {
     let mut items = elems(&t);
     items.reverse();
@@ -754,6 +791,7 @@ fn any_m_from(d: &Dict, items: LArray<Obj>, i: usize, p: Obj) -> Obj {
 }
 
 /// `anyM t p`: `anyMAux p t.root <||> t.tail.anyM p`.
+#[lean_obj::lean_export("Lean.PersistentArray.anyM", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn any_m(inst: Monad<Obj>, t: PArr, p: Obj) -> Obj {
     any_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, p)
 }
@@ -775,11 +813,13 @@ pub(crate) fn find_some_m_from(d: &Dict, items: LArray<Obj>, i: usize, f: Obj) -
 }
 
 /// `findSomeM? t f`: the root's leaves, then the tail.
+#[lean_obj::lean_export("Lean.PersistentArray.findSomeM?", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn find_some_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
     find_some_m_from(&Dict::new(&inst), LArray::from_vec(elems(&t)), 0, f)
 }
 
 /// `findSomeRevM? t f`: the tail from its end, then the root's leaves from the last.
+#[lean_obj::lean_export("Lean.PersistentArray.findSomeRevM?", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn find_some_rev_m_q(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
     let mut items = elems(&t);
     items.reverse();
@@ -810,6 +850,7 @@ fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> Obj {
 }
 
 /// `PersistentArray.forIn t init f`: the root's leaves, then the tail, until `.done`.
+#[lean_obj::lean_export("Lean.PersistentArray.forIn", erased = [0, 1, 3], boxed, red_arg(x2, x4 borrowed, x5, x6), red_arg_boxed)]
 pub fn for_in(inst: Monad<Obj>, t: &PArr, init: Obj, f: Obj) -> Obj {
     for_in_from(&Dict::new(&inst), LArray::from_vec(elems(t)), 0, init, f)
 }
@@ -865,6 +906,7 @@ fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, 
 }
 
 /// `mapM f t`: `mapMAux f t.root`, then `t.tail.mapM f`, in `t`'s shape.
+#[lean_obj::lean_export("Lean.PersistentArray.mapM", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn map_m(inst: Monad<Obj>, f: Obj, t: PArr) -> Obj {
     let items = LArray::from_vec(elems(&t));
     map_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, t.into_obj())
@@ -892,16 +934,19 @@ fn node_elems_from(n: &PNode, i: usize, shift: usize) -> Vec<Obj> {
 }
 
 /// `anyMAux p n`: `p` on the node's elements, `true` at the first `true`.
+#[lean_obj::lean_export("Lean.PersistentArray.anyMAux", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn any_m_aux(inst: Monad<Obj>, p: Obj, n: PNode) -> Obj {
     any_m_from(&Dict::new(&inst), LArray::from_vec(node_elems(&n)), 0, p)
 }
 
 /// `findSomeMAux f n`: `f` on the node's elements, the first `some`.
+#[lean_obj::lean_export("Lean.PersistentArray.findSomeMAux", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn find_some_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
     find_some_m_from(&Dict::new(&inst), LArray::from_vec(node_elems(&n)), 0, f)
 }
 
 /// `findSomeRevMAux f n`: `f` on the node's elements from the last, the first `some`.
+#[lean_obj::lean_export("Lean.PersistentArray.findSomeRevMAux", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn find_some_rev_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
     let mut items = node_elems(&n);
     items.reverse();
@@ -927,22 +972,26 @@ fn for_in_step_from(d: &Dict, items: LArray<Obj>, i: usize, b: Obj, f: Obj) -> O
 }
 
 /// `forInAux f n b`: `f` on the node's elements over `ForInStep`, until a `.done`.
+#[lean_obj::lean_export("Lean.PersistentArray.forInAux", erased = [0, 1, 2], boxed, red_arg(x3, x5, x6 borrowed, x7), red_arg_boxed)]
 pub fn for_in_aux(inst: Monad<Obj>, _inh: &Inhabited<Obj>, f: Obj, n: &PNode, b: Obj) -> Obj {
     for_in_step_from(&Dict::new(&inst), LArray::from_vec(node_elems(n)), 0, b, f)
 }
 
 /// `forMFrom0 t f`: `forMAux f t.root *> t.tail.forM f`, every element in order.
+#[lean_obj::lean_export("Lean.PersistentArray.forMFrom0", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn for_m_from0(inst: Monad<Obj>, t: PArr, f: Obj) -> Obj {
     for_m(inst, t, f, &nat(0))
 }
 
 /// `forMFrom0`'s `_lam_0`: `fun x y => f y`, the element action in the form its `Array.forM`
 /// takes.
+#[lean_obj::lean_export("Lean.PersistentArray.forMFrom0._redArg._lam_0")]
 pub fn for_m_from0_lam_0(f: Obj, _x: Obj, y: Obj) -> Obj {
     Closure::cast_ref(&f).apply1(y)
 }
 
 /// `forFromMAux f n i shift`: `f` on the node's elements from index `i` (at height `shift`).
+#[lean_obj::lean_export("_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.forFromMAux", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6), red_arg_boxed)]
 pub fn for_from_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, i: usize, shift: usize) -> Obj {
     let items = LArray::from_vec(node_elems_from(&n, i, shift));
     Dict::new(&inst).fold_with(
@@ -955,12 +1004,14 @@ pub fn for_from_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, i: usize, shift: usize
 }
 
 /// `foldlMAux f n b`: `f` folded over the node's elements.
+#[lean_obj::lean_export("_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlMAux", erased = [0, 1, 3], red_arg(x2, x4, x5, x6))]
 pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, b: Obj) -> Obj {
     let items = LArray::from_vec(node_elems(&n));
     Dict::new(&inst).fold_with(items, 0, b, vec![f], crate::data::monad::step_item)
 }
 
 /// `foldlFromMAux f n i shift b`: `f` folded over the node's elements from index `i`.
+#[lean_obj::lean_export("_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlFromMAux", erased = [0, 1, 3], boxed, red_arg(x2, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn foldl_from_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, i: usize, shift: usize, b: Obj) -> Obj {
     let items = LArray::from_vec(node_elems_from(&n, i, shift));
     Dict::new(&inst).fold_with(items, 0, b, vec![f], crate::data::monad::step_item)
@@ -1000,6 +1051,7 @@ fn map_node_m_from(
 }
 
 /// `mapMAux f n`: the node with `f` applied to its elements in order, in its shape.
+#[lean_obj::lean_export("Lean.PersistentArray.mapMAux", erased = [0, 1, 3], red_arg(x2, x4, x5))]
 pub fn map_m_aux(inst: Monad<Obj>, f: Obj, n: PNode) -> Obj {
     let items = LArray::from_vec(node_elems(&n));
     map_node_m_from(&Dict::new(&inst), items, 0, LArray::new(), f, n.into_obj())
@@ -1010,6 +1062,7 @@ lean_obj::import! {
 }
 
 /// `instance : ToString Stats := ⟨Stats.toString⟩` (src/Lean/Data/PersistentArray.lean).
+#[lean_obj::lean_export("Lean.PersistentArray.instToStringStats")]
 pub fn inst_to_string_stats() -> Obj {
     stats_to_string_pap().into_obj()
 }
@@ -1071,6 +1124,7 @@ pub fn find_map_rev_ref<T: Value, R>(
 // `empty` keeps `PersistentArray<Obj>`: generic in its result only, the glue could not infer it.
 
 /// `PersistentArray.get!` ([`get_bang_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.get!", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>"))]
 pub fn get_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &Nat) -> T {
     lean_obj::retype(get_bang_obj(
         lean_obj::retype_ref(inst),
@@ -1080,26 +1134,31 @@ pub fn get_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &Nat) 
 }
 
 /// `PersistentArray.set` ([`set_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.set", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, types(x1 = "lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>", x3 = "lean_obj::Obj"))]
 pub fn set<T: Value>(t: PersistentArray<T>, i: &Nat, a: T) -> PersistentArray<T> {
     lean_obj::retype(set_obj(lean_obj::retype(t), i, a.into_obj()))
 }
 
 /// `PersistentArray.push` ([`push_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.push", erased = [0], red_arg(x1, x2), types(x1 = "lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>", x2 = "lean_obj::Obj"))]
 pub fn push<T: Value>(t: PersistentArray<T>, a: T) -> PersistentArray<T> {
     lean_obj::retype(push_obj(lean_obj::retype(t), a.into_obj()))
 }
 
 /// `PersistentArray.toArray` ([`to_array_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.toArray", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed, types(x1 = "&lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>"))]
 pub fn to_array<T: Value>(t: &PersistentArray<T>) -> LArray<T> {
     lean_obj::retype(to_array_obj(lean_obj::retype_ref(t)))
 }
 
 /// `PersistentArray.append` ([`append_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.append", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>", x2 = "&lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>"))]
 pub fn append<T: Value>(t1: PersistentArray<T>, t2: &PersistentArray<T>) -> PersistentArray<T> {
     lean_obj::retype(append_obj(lean_obj::retype(t1), lean_obj::retype_ref(t2)))
 }
 
 /// `PersistentArray.toList` ([`to_list_obj`]).
+#[lean_obj::lean_export("Lean.PersistentArray.toList", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed, types(x1 = "&lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>"))]
 pub fn to_list<T: Value>(t: &PersistentArray<T>) -> List<T> {
     lean_obj::retype(to_list_obj(lean_obj::retype_ref(t)))
 }

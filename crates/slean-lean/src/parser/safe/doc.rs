@@ -5026,6 +5026,7 @@ pub fn without_verso_syntax(p: &Parser) -> Parser {
 /// reported. A token the error names gives the range (the parser's own `unexpected` text kept,
 /// else one describing the token); else at the end or at a newline there is no range; else the
 /// character at `pos`, or the whole run of a growable delimiter character.
+#[lean_obj::lean_export("Lean.Doc.Parser.locateError", boxed)]
 pub fn locate_error(
     ictx: &lean_types::lean::parser::types::InputContext,
     p: lean_types::init::prelude::PosRaw,
@@ -5134,6 +5135,7 @@ fn parenthesizer_or_else(
 }
 
 /// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.formatter", boxed, types(ret = "()"))]
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5143,6 +5145,7 @@ pub fn if_verso_formatter(
 }
 
 /// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.parenthesizer", boxed, types(ret = "()"))]
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5152,6 +5155,11 @@ pub fn if_verso_parenthesizer(
 }
 
 /// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.ifVersoModuleDocs.formatter",
+    boxed,
+    types(ret = "()")
+)]
 pub fn if_verso_module_docs_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5161,6 +5169,11 @@ pub fn if_verso_module_docs_formatter(
 }
 
 /// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer",
+    boxed,
+    types(ret = "()")
+)]
 pub fn if_verso_module_docs_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5171,6 +5184,7 @@ pub fn if_verso_module_docs_parenthesizer(
 
 /// `withoutVersoSyntax._lam_0` (src/Lean/DocString/Parser.lean): `fun c => { c with options :=
 /// c.options.set `doc.verso false }`, the context adaptation its closure carries.
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax._lam_0")]
 pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::data::kv_map::DataValueApi as _;
     let c = ParserContext::from_obj(c);
@@ -5186,6 +5200,7 @@ pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `afterMarker marker ws contents c s`, exported: the parser functions compiled code passes.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker")]
 pub fn after_marker_entry(
     marker: Obj,
     ws: Obj,
@@ -5204,11 +5219,13 @@ pub fn after_marker_entry(
 }
 
 /// `afterMarker`'s `_lam_0 contents c s`: `contents c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_0")]
 pub fn after_marker_lam_0(contents: Obj, c: Obj, s: Obj) -> Obj {
     Closure::from_obj(contents).apply2(c, s)
 }
 
 /// `afterMarker`'s `_lam_1 p q c s`: `andthenFn p q c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_1")]
 pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
     let (p, q) = (Closure::from_obj(p), Closure::from_obj(q));
     let c = ParserContext::from_obj(c);
@@ -5216,6 +5233,7 @@ pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
 }
 
 /// `afterMarker`'s `_lam_2 ws k c s`: `withPositionHere (withTrailing ws >> k) c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_2")]
 pub fn after_marker_lam_2(ws: Obj, k: Obj, c: Obj, s: Obj) -> Obj {
     let (ws, k) = (Closure::from_obj(ws), Closure::from_obj(k));
     let body = rs(move |c, s| {
