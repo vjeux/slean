@@ -2842,7 +2842,9 @@ impl Dec {
             return k;
         }
         // One free variable may be several objects (an `FVarId` built again from its name):
-        // it is the same variable when its name is.
+        // it is the same variable when its name is. The object is kept: it is recorded by
+        // address.
+        self.roots.push(fv.clone());
         let n = self.name(st, fv);
         let k = match self.fvar_names.get(&n) {
             Some(&k) => k,
@@ -2862,6 +2864,7 @@ impl Dec {
         if let Some(&k) = self.fvars.get(&fv.addr()) {
             return Some(k);
         }
+        self.roots.push(fv.clone());
         let n = self.name(st, fv);
         if !self.fvar_names.contains_key(&n) {
             let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
@@ -2876,6 +2879,8 @@ impl Dec {
         let fv = self.fvar_objs.get(k)?.clone();
         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&fv);
         let d = self.lctx.fvar_id_to_decl().find(id)?.clone();
+        // Kept: its user name is recorded by address.
+        self.roots.push(d.as_obj().clone());
         Some(match d.view() {
             LocalDeclView::Cdecl {
                 user_name,
