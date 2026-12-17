@@ -1911,7 +1911,7 @@ fn check_script(
             }
             crate::normalize::KernelComparison::KernelTimeout => {
                 res.decline_reason = Some(
-                    "deferred: kernel heartbeat (only the kernel's deterministic timeouts differ; spec 040 FR45)"
+                    "deferred: kernel heartbeat (only the kernel's resource limits differ, its deterministic timeouts or its recursion depth; spec 040 FR45)"
                         .into(),
                 );
                 res.detail = format!("(- reference, + slean):\n{diff}");

@@ -296,10 +296,13 @@ fn digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Whether a diagnostic body is the kernel's deterministic timeout (its heartbeat budget spent:
-/// `(kernel) deterministic timeout`, or a timeout `at 'kernel'`/`` at `kernel` ``).
+/// Whether a diagnostic body is one of the kernel's resource limits: its deterministic timeout
+/// (its heartbeat budget spent: `(kernel) deterministic timeout`, or a timeout `at
+/// 'kernel'`/`` at `kernel` ``), or its recursion depth (`(kernel) deep recursion detected`),
+/// which slean's kernel reaches at other points than Lean's (spec 001 DEC-6).
 fn kernel_timeout(body: &str) -> bool {
-    (body.starts_with("(kernel)") && body.contains("deterministic timeout"))
+    (body.starts_with("(kernel)")
+        && (body.contains("deterministic timeout") || body.contains("deep recursion")))
         || (body.contains("deterministic) timeout") && body.contains("kernel"))
 }
 
@@ -837,6 +840,19 @@ mod kernel_tests {
         assert_eq!(kernel_comparison(whnf, accepted), KernelComparison::Differs);
         assert_eq!(
             kernel_comparison(timeout, "t.lean:9:2: info: no\n"),
+            KernelComparison::Differs
+        );
+        // spec 001 DEC-6: the kernel's recursion depth, which slean's kernel reaches at other
+        // points than Lean's, is one of its limits too; the elaborator's is not.
+        let deep = "t.lean:7:0: error: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(deep, accepted),
+            KernelComparison::KernelTimeout
+        );
+        let elab_deep =
+            "t.lean:7:0: error: maximum recursion depth has been reached\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(elab_deep, accepted),
             KernelComparison::Differs
         );
     }

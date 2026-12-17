@@ -700,18 +700,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r => r,
             };
             match r {
-                // The evaluation-based checker gave up (a recursion limit): the reference
-                // port checks the declaration instead. The worker's state may be mid-way
-                // through an operation, so it starts a new session. Out of steps or cancelled
-                // ([`Worker::set_limits`]), there is no verdict: the reference port has neither
-                // bound.
+                // The evaluation-based checker gave up (out of its stack, out of steps or
+                // cancelled, [`Worker::set_limits`]): no verdict, and no second checker (vjeux,
+                // Dec 17, 2026). The worker's state may be mid-way through an operation, so it
+                // starts a new session.
                 Err(e) if e.failure == Failure::Decline => {
                     self.vk.reset_session();
-                    if std::mem::take(&mut self.vk.limit_hit) {
-                        Err(e)
-                    } else {
-                        crate::check_decl(&mut self.tc, decls, k)
-                    }
+                    Err(e)
                 }
                 r => r,
             }
@@ -802,9 +797,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// and drops their terms with the session (spec 014 FR15): a check holds only the
     /// declarations in flight. The worker decodes after starting a new session if the current
     /// one is full, and again, into whichever overlay checks next, after a session ends: the
-    /// reference port's for a declaration it checks (an inductive block, the quotient package,
-    /// one the evaluation-based checker declines), the
-    /// evaluation-based checker's after a new session. `decode` must write the same
+    /// reference port's for a declaration it checks (an inductive block, the quotient package),
+    /// the evaluation-based checker's after a new session. `decode` must write the same
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
     pub fn check_decoded(
@@ -870,17 +864,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 r => r,
             };
-            match r {
-                // As in [`Worker::check`]: the reference port takes a declaration the
-                // evaluation-based checker declines, unless it ran out of steps or was cancelled.
-                Err(e) if e.failure == Failure::Decline => {
-                    self.vk.reset_session();
-                    if std::mem::take(&mut self.vk.limit_hit) {
-                        return Err(e);
-                    }
-                }
-                r => return r,
+            // As in [`Worker::check`]: a decline is no verdict.
+            if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+                self.vk.reset_session();
             }
+            return r;
         }
         if self.tc.st.num_local_exprs() > self.ref_limit() {
             self.tc.reset_session();

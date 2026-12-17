@@ -174,6 +174,42 @@ impl Scopes {
     }
 }
 
+/// This thread's kernel scope: its limits, cancellation token and tick count, for a check that
+/// runs on another thread in its place ([`Scope::enter`]).
+pub(crate) struct Scope {
+    max_heartbeat: usize,
+    max_rec_depth: usize,
+    cancel_tk: Option<lean_obj::Shared<Obj>>,
+    ticks: usize,
+}
+
+impl Scope {
+    /// The scope of this thread's current check.
+    pub(crate) fn current() -> Scope {
+        Scope {
+            max_heartbeat: MAX_HEARTBEAT.with(|m| m.get()),
+            max_rec_depth: MAX_REC_DEPTH.with(|m| m.get()),
+            cancel_tk: CANCEL_TK.with(|c| {
+                c.borrow()
+                    .as_ref()
+                    .map(|t| lean_obj::Shared::new(t.clone()))
+            }),
+            ticks: ticks(),
+        }
+    }
+
+    /// Enters the scope on this thread, its tick count included, for the life of the [`Scopes`].
+    pub(crate) fn enter(&self) -> Scopes {
+        let s = Scopes::new(
+            self.max_heartbeat,
+            self.max_rec_depth,
+            self.cancel_tk.as_ref().map(|t| t.get()),
+        );
+        set_ticks(self.ticks);
+        s
+    }
+}
+
 impl Drop for Scopes {
     fn drop(&mut self) {
         let tk = self.cancel_tk.take();
