@@ -376,11 +376,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let env2 = self.push(env, v);
                 self.infer(b, env2, sub, infer_only)
             }
-            ExprView::NatSmall(_) => self.lit_type(true, infer_only),
+            // `infer_lit`: a numeral's size is checked as it enters the kernel, a small one's too.
+            ExprView::NatSmall(_) => {
+                self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                self.lit_type(true, infer_only)
+            }
             ExprView::NatBig(id) => {
-                if crate::tc::nat_bytes(self.st.nat(id)) > crate::tc::nat_max_size() {
-                    return reject(crate::tc::NAT_TOO_BIG);
-                }
+                self.check_nat_size(crate::tc::nat_bytes(self.st.nat(id)))?;
                 self.lit_type(true, infer_only)
             }
             ExprView::Str(_) => self.lit_type(false, infer_only),

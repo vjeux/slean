@@ -30,6 +30,7 @@ const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
+const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 
@@ -1016,6 +1017,33 @@ fn numerals_are_bounded_as_lean_bounds_them() {
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
         assert!(!l.contains("Kernel."), "{census}");
+    }
+}
+
+/// spec 014 FR31: with LEAN_NAT_MAX_SIZE below a machine word, the evaluation-based kernel refuses
+/// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
+/// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
+/// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
+/// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
+#[test]
+fn small_numerals_are_bounded_as_lean_bounds_them() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let refused = expected(NAT_TINY);
+    assert_eq!(refused.lines().count(), 5, "{refused}");
+    for (value, out) in [
+        ("4", refused.as_str()),
+        (" 4", refused.as_str()),
+        ("+4", refused.as_str()),
+        ("4 ", ""),
+        ("x", ""),
+        ("-1", ""),
+        ("99999999999999999999", ""),
+    ] {
+        let got = run(&lean, NAT_TINY, &[("LEAN_NAT_MAX_SIZE", value.into())]);
+        assert_eq!(got, out, "LEAN_NAT_MAX_SIZE={value:?}");
     }
 }
 
