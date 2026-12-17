@@ -113,7 +113,8 @@ pub trait ReduceCtx: Sized {
 
     /// Whether the `let` variable `fv` reduces to its value: [`ReduceCtx::zeta_delta`], unless the
     /// context decides per variable (Meta's `whnfEasyCases`: an implementation detail always
-    /// does, a `have` never does).
+    /// does, a `have` never does). Asked of `let` variables only, so a context may note what
+    /// the unfolding implies.
     #[inline(always)]
     fn zeta_delta_fvar(&self, _fv: crate::FVarId) -> bool {
         self.zeta_delta()
