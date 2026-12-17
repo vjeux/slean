@@ -54,7 +54,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// search for over 9 minutes and 135 GiB (a CFSG certificate, gruszka-verify, Dec 16).
     /// (Lean's `cheap_proj` always stops at `whnf_core`: here that cost Mathlib 3% more
     /// instructions, its instances' projections left stuck.) A result is memoized as the full
-    /// one when no structure was left in `whnf_core`.
+    /// one when no structure was left in `whnf_core`. A recursor's major premise is brought to
+    /// `whnf` under the same bound (as with Lean's `cheap_rec`, which stops at `whnf_core`).
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -71,10 +72,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         self.guard()?;
-        let outer = std::mem::replace(&mut self.proj_left, false);
+        let outer = std::mem::replace(&mut self.cheap_left, false);
         let r = self.whnf_core_miss(v, true);
-        let left = self.proj_left;
-        self.proj_left = outer || left;
+        let left = self.cheap_left;
+        self.cheap_left = outer || left;
         let r = r?;
         if !left {
             self.memo_mut(v).whnf_core = r;
@@ -105,7 +106,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     match self.probe(PROJ_PROBE, |k| k.whnf(s))? {
                         Some(x) => x,
                         None => {
-                            self.proj_left = true;
+                            self.cheap_left = true;
                             self.whnf_core_cheap(s)?
                         }
                     }
@@ -119,10 +120,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(f, &args)?;
                 self.whnf_core_again(r, cheap)
             }
-            Tag::Const => match self.reduce_recursor(v)? {
-                Some(r) => self.whnf_core_again(r, cheap),
-                None => Ok(v),
-            },
+            Tag::Const => {
+                // A recursor's major premise likewise (spec 014 FR37): to `whnf` when that takes
+                // under [`PROJ_PROBE`] steps, else the application waits (`Bool.and
+                // (enumOK 1100 …) … =?= cjOK`, where `cjOK` unfolds to the left side, ran a
+                // 1,100-point search for over 8 minutes and 135 GiB, a CFSG certificate,
+                // gruszka-verify, Dec 16).
+                let r = if cheap {
+                    match self.probe(PROJ_PROBE, |k| k.reduce_recursor(v))? {
+                        Some(r) => r,
+                        None => {
+                            self.cheap_left = true;
+                            None
+                        }
+                    }
+                } else {
+                    self.reduce_recursor(v)?
+                };
+                match r {
+                    Some(r) => self.whnf_core_again(r, cheap),
+                    None => Ok(v),
+                }
+            }
             _ => Ok(v),
         }
     }

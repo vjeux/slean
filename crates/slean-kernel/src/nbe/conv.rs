@@ -114,9 +114,33 @@ const PAST: usize = 4;
 /// side, when it lands on the same head.
 const PAST_PROBE: u64 = 1 << 10;
 
-/// The forms one lazy delta run unfolded through, with the side each came from
-/// (`true`: the right).
-type Past = smallvec::SmallVec<[(bool, V); PAST]>;
+/// The forms one lazy delta run unfolded through, each side's apart (spec 014 FR33): one list
+/// for both let the side that unfolds most fill it, and the other side's first form, the one the
+/// first side lands on, was not remembered (a CFSG certificate's `Function.update … =?=
+/// runProgram …`: the right side took the four slots, the left side's form was dropped, and
+/// both sides were computed for over 9 minutes and 135 GiB; gruszka-verify, Dec 16).
+#[derive(Default)]
+struct Past {
+    /// The left side's forms, met by the right side.
+    left: smallvec::SmallVec<[V; PAST]>,
+    /// The right side's forms, met by the left side.
+    right: smallvec::SmallVec<[V; PAST]>,
+}
+
+impl Past {
+    fn new() -> Past {
+        Past::default()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.left.is_empty() && self.right.is_empty()
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.left.len() + self.right.len()
+    }
+}
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// Definitional equality.
@@ -536,11 +560,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `BEq.beq` application the other began at, and not remembering it computed a recursion
     /// for over 41 minutes and 124 GiB; gruszka-verify, Dec 15).
     fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
-        if past.len() < PAST
+        let side = if right {
+            &mut past.right
+        } else {
+            &mut past.left
+        };
+        if side.len() < PAST
             && matches!(h, ReducibilityHints::Regular(_) | ReducibilityHints::Abbrev)
             && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
         {
-            past.push((right, v));
+            side.push(v);
         }
     }
 
@@ -550,8 +579,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     #[cold]
     #[inline(never)]
     fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
-        for &(right, p) in past.iter() {
-            let cur = if right { t } else { s };
+        let left = past.left.iter().map(|&p| (s, p));
+        let right = past.right.iter().map(|&p| (t, p));
+        for (cur, p) in left.chain(right) {
             // The very form the other side unfolded through: equal by transitivity.
             if cur == p {
                 return Ok(true);
@@ -1153,6 +1183,29 @@ mod tests {
             "the other side cannot unfold: evaluate"
         );
         assert_eq!(nat_wait(false, false, true, true), Wait::Neither);
+    }
+
+    /// spec 014 FR33: each side's forms are remembered apart: a side that filled its own room
+    /// leaves the other side's, whose first form is still met.
+    #[test]
+    fn a_side_s_forms_do_not_take_the_other_side_s_room() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut past = super::Past::new();
+        let hint = slean_term::decl::ReducibilityHints::Regular(1);
+        for i in 0..super::PAST as u64 + 2 {
+            let x = w.mk_nat_small(10 + i);
+            let r = w.mk_app(w.w.nat_succ, x);
+            w.remember(&mut past, true, r, hint);
+        }
+        assert_eq!(past.len(), super::PAST, "the right side's room is full");
+        let x = w.mk_nat_small(1);
+        let l = w.mk_app(w.w.nat_succ, x);
+        w.remember(&mut past, false, l, hint);
+        assert_eq!(past.len(), super::PAST + 1, "the left side's form is kept");
+        let other = w.mk_nat_small(9);
+        assert!(w.met_past(other, l, &past).expect("no error"));
     }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's
