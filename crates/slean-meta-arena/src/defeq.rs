@@ -1013,7 +1013,10 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
 /// `unstuckMVar e successK failK`, `synthPending` answering `false` (natural metavariables).
 fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
-        if C::synth_pending(chk, m)? {
+        crate::trace(|| format!("stuck on {}", chk.pp(m)));
+        let done = C::synth_pending(chk, m)?;
+        crate::trace(|| format!("stuck on {}: synthPending {done}", chk.pp(m)));
+        if done {
             return Ok(Some(crate::inst(chk, e)));
         }
         // A metavariable of an outer level stuck: type class resolution aborts.
