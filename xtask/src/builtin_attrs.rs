@@ -422,7 +422,7 @@ pub(crate) fn fr19_module(
     search: &[PathBuf],
     module: &str,
 ) -> Result<(BTreeMap<String, Fr19>, String), String> {
-    let ir = lean_abi_gen::calls::module_ir(search, module)?;
+    let ir = crate::abi::calls::module_ir(search, module)?;
     let decls: HashMap<Name, &Decl> = ir.decls.iter().map(|d| (d.name().clone(), d)).collect();
     let mut ev = Eval {
         decls: &decls,

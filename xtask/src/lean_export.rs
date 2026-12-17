@@ -2427,7 +2427,7 @@ pub(crate) fn check_imports(
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
     for m in env.module_infos()? {
-        let Ok(ir) = lean_abi_gen::calls::module_ir(search, &m.name.to_string()) else {
+        let Ok(ir) = crate::abi::calls::module_ir(search, &m.name.to_string()) else {
             continue;
         };
         for d in &ir.decls {
@@ -3172,7 +3172,7 @@ mod tests {
         c.fns = vec![f, d];
         c.table.modules.push("Lean.M".into());
         let t = render_text(&c);
-        let ports = lean_abi_gen::calls::exports::read_ports(&t).unwrap();
+        let ports = crate::abi::calls::exports::read_ports(&t).unwrap();
         assert_eq!(ports.len(), 3);
         assert!(t.contains("# pending (why): Lean.f = m::f\n"));
         assert!(t.contains("Lean.M = module\n"));
@@ -3189,7 +3189,7 @@ mod tests {
         )));
     }
 
-    /// spec 016 FR67: lean-abi-gen reads an attributed crate's port list through xtask's reader
+    /// spec 016 FR67: the abi module reads an attributed crate's port list through xtask's reader
     /// (its attributes rendered), not through its ports.txt, which it no longer has.
     #[test]
     fn the_generators_read_an_attributed_crates_port_list() {
@@ -3202,8 +3202,7 @@ mod tests {
             "#[lean_obj::lean_export(\"Lean.f\")]\npub fn f(x: u8) -> u8 { x }\n",
         )
         .unwrap();
-        lean_abi_gen::set_port_list_reader(|d| ports_text_raw(d).ok());
-        let text = lean_abi_gen::port_list(&dir).unwrap();
+        let text = crate::abi::port_list(&dir).unwrap();
         assert!(text.contains("\nLean.f = f\n"), "{text}");
         std::fs::remove_dir_all(&root).unwrap();
     }

@@ -31,7 +31,6 @@ slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
-lean-abi-gen = { path = "../crates/lean-abi-gen" }
 lean-export-abi = { path = "../crates/lean-export-abi" }
 lean-layout = { path = "../crates/lean-layout" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar

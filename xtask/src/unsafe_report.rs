@@ -458,9 +458,6 @@ pub(crate) const FORBID: &[&str] = &[
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
     // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate
     // they expand in).
-    // lean-abi-gen: its 26 counted blocks were code it writes, in string literals; the generator
-    // itself has no unsafe code.
-    "lean-abi-gen",
     "lean-derive",
     // Lean's constructor layout for #[lean_struct]/#[lean_enum] (spec 016 FR68): arithmetic only.
     "lean-layout",

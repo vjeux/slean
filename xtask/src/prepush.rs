@@ -775,8 +775,8 @@ mod tests {
             ("crates/d", vec![]),
             ("crates/slean-lean", vec![]),
             ("crates/slean-lake", vec![]),
-            ("crates/lean-abi-gen", vec![]),
-            ("xtask", vec!["crates/lean-abi-gen"]),
+            ("crates/lean-obj", vec![]),
+            ("xtask", vec!["crates/lean-obj"]),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
@@ -818,7 +818,7 @@ mod tests {
             ),
             None
         );
-        assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
+        assert!(why(&["crates/lean-obj/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
     }
 
     /// spec 004 DEC-7: a land format-checks the packages holding the Rust files it changes, each

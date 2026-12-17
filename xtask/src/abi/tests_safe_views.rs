@@ -1,0 +1,57 @@
+//! The safe views' glue, generated from the toolchain's .olean files (`LEAN_SYSROOT`).
+
+use crate::abi::types::TypeDb;
+
+/// spec 016 FR45: the hot inductives' `Kind::view` (Expr here; Level and Name too) is
+/// `#[inline]`, so a caller's `match e.view()` fuses with it; a cold one (Literal, in the same
+/// module) stays a call. The computed-field accessors (Expr's `data` here) are `#[inline]` too.
+#[test]
+fn hot_views_are_inline() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.Expr");
+    let code: String = views.files.values().cloned().collect();
+    let inline_view = |ty: &str| {
+        code.contains(&format!(
+            "#[inline(always)]\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {ty}View<'_>"
+        ))
+    };
+    assert!(inline_view("Expr"), "Expr's view is inline");
+    assert!(!inline_view("Literal"), "Literal's view is a call");
+    assert!(
+        code.contains("#[inline]\n    fn data(&self) -> u64 {"),
+        "Expr's computed `data` accessor is inline"
+    );
+}
+
+/// spec 016 FR49: a structure's object field gets an in-place `update_<field>` only when asked
+/// for (Core.Cache's instLevelType here, not its sibling instLevelValue).
+#[test]
+fn in_place_updates_on_request() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    tdb.updates = ["Lean.Core.Cache.instLevelType".to_string()]
+        .into_iter()
+        .collect();
+    let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.CoreM");
+    let code: String = views.files.values().cloned().collect();
+    assert!(
+        code.contains("fn update_inst_level_type(self, f: impl FnOnce("),
+        "instLevelType's update"
+    );
+    assert!(code.contains(".take("), "the field is taken out");
+    assert!(
+        !code.contains("fn update_inst_level_value("),
+        "not asked for"
+    );
+    assert!(
+        tdb.updates_emitted
+            .lock()
+            .unwrap()
+            .contains("Lean.Core.Cache.instLevelType")
+    );
+}

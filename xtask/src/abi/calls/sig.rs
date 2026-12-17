@@ -33,7 +33,7 @@ pub struct Signature {
 impl Signature {
     /// The monad's name as the handle tables key it: an unnamed stack's key (spec 016 FR41), or
     /// the head constant's name.
-    pub fn monad_name(&self, tdb: &crate::types::TypeDb) -> Option<String> {
+    pub fn monad_name(&self, tdb: &crate::abi::types::TypeDb) -> Option<String> {
         self.anon_monad
             .clone()
             .or_else(|| self.monad.map(|m| tdb.name(m)))
@@ -115,7 +115,7 @@ fn instantiate_rev(st: &mut Local, e: ExprId, off: u32, subst: &[ExprId]) -> Exp
 /// One step of weak-head unfolding of a type: beta-reduces a `fun` head, or replaces a
 /// definition at the head by its value applied to the arguments. `None` when the head is
 /// neither (an inductive type, an opaque constant, a variable).
-fn unfold_step(tdb: &crate::types::TypeDb, st: &mut Local, e: ExprId) -> Option<ExprId> {
+fn unfold_step(tdb: &crate::abi::types::TypeDb, st: &mut Local, e: ExprId) -> Option<ExprId> {
     let mut head = e;
     let mut args = Vec::new();
     loop {
@@ -172,7 +172,7 @@ fn has_handle(n: &str) -> bool {
 /// spec 016 FR42: a type as an unnamed stack's key spells it: a constant by its name, an
 /// application in parentheses with its arguments (instance arguments included), anything else
 /// (a bound variable, a lambda, a literal) as `_`.
-fn spell(tdb: &crate::types::TypeDb, st: &Local, e: ExprId, depth: u32) -> String {
+fn spell(tdb: &crate::abi::types::TypeDb, st: &Local, e: ExprId, depth: u32) -> String {
     match st.expr_view(e) {
         ExprView::Const(n, _) => tdb.name(n),
         ExprView::MData(_, x) => spell(tdb, st, x, depth),
@@ -222,7 +222,7 @@ fn is_monad(n: &str) -> bool {
 /// parameters: the type's binders, then those its codomain unfolds to, until there are `arity`.
 /// `None` when the codomain stops unfolding before (an opaque or ill-typed signature).
 pub fn signature(
-    tdb: &crate::types::TypeDb,
+    tdb: &crate::abi::types::TypeDb,
     st: &mut Local,
     ty: ExprId,
     arity: usize,
@@ -246,7 +246,7 @@ pub fn signature(
             ExprView::MData(_, x) => e = x,
             _ => {
                 if !unfolded {
-                    let h = crate::calls::head_const(st, e);
+                    let h = crate::abi::calls::head_const(st, e);
                     let name = h.map(|n| tdb.name(n));
                     // A transformer adding no binders (`OptionT m α := m (Option α)`,
                     // `ExceptT ε m α := m (Except ε α)`): the monad is the one it transforms, so
@@ -262,7 +262,7 @@ pub fn signature(
                         let (_, args) = super::skeleton::spine(tdb, st, e);
                         let base = args
                             .get(1)
-                            .and_then(|&m| crate::calls::head_const(st, m))
+                            .and_then(|&m| crate::abi::calls::head_const(st, m))
                             .map(|m| tdb.name(m));
                         if base.as_deref().is_some_and(has_handle) {
                             e = unfold_step(tdb, st, e)?;
@@ -283,7 +283,7 @@ pub fn signature(
                         let mut next = unfold_step(tdb, st, e);
                         let mut steps = 0;
                         while let Some(x) = next {
-                            let head = crate::calls::head_const(st, x).map(|m| tdb.name(m));
+                            let head = crate::abi::calls::head_const(st, x).map(|m| tdb.name(m));
                             if matches!(st.expr_view(x), ExprView::Pi(..))
                                 || head.as_deref().is_some_and(is_monad)
                             {
@@ -315,7 +315,7 @@ pub fn signature(
                         let (_, args) = super::skeleton::spine(tdb, st, e);
                         let m = args
                             .get(mi)
-                            .and_then(|&x| crate::calls::head_const(st, x))
+                            .and_then(|&x| crate::abi::calls::head_const(st, x))
                             .map(|x| tdb.name(x));
                         if let (Some(&s), Some(m)) = (args.get(si), m)
                             && has_handle(&m)

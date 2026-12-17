@@ -1,7 +1,7 @@
 //! Safe views (SAFETY.md, tier 3): the code of the `lean-types` crate, generated over lean-obj's
 //! checked core, with no `unsafe` anywhere (`#![forbid(unsafe_code)]`).
 //!
-//! Per Lean type `T` of a module (same selection, names and layouts as [`crate::views`]):
+//! Per Lean type `T` of a module (same selection, names and layouts as [`crate::abi::views`]):
 //! - a marker `kinds::T` implementing `lean_obj::Kind`: `view()` checks the object's shape
 //!   (boxed scalar or constructor, tag, field count, scalar size) and hands out the fields
 //!   borrowed; `matches()` checks a shape without destructuring;
@@ -17,9 +17,9 @@
 //! call Lean's `<ctor>._override` (a call into compiled code: tier-2 glue), and `Hash`/`Eq` from
 //! Lean's own instances (also through the glue).
 
-use crate::types::{Field, Inductive, RustTy, Scalar, TypeDb};
-use crate::views::{
-    BUILTIN_REPR, CtorView, Skipped, Views, field_ident, generic_decl, generic_or_obj, upper_camel,
+use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb};
+use crate::abi::views::{
+    BUILTIN_REPR, CtorView, Views, field_ident, generic_decl, generic_or_obj, upper_camel,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeMap;
@@ -279,31 +279,12 @@ impl TypeDb {
         kept
     }
 
-    /// spec 016 FR60: the (Lean name, view path) of every type that gets a safe view, before any
-    /// pruning: what `abi-gen --safe --prune-types` looks for in the workspace.
-    pub fn safe_view_names(&mut self) -> Vec<(String, String)> {
-        let keep = self.keep_types.take();
-        let (views, _) = self.emit_safe_views(&|_: &str| true);
-        drop(views);
-        let names: Vec<(String, String)> = self
-            .emitted
-            .iter()
-            .flatten()
-            .filter_map(|n| Some((n.clone(), self.view_path(n)?)))
-            .collect();
-        self.keep_types = keep;
-        self.emitted = None;
-        self.derive_emitted.clear();
-        names
-    }
-
     /// The safe views of the types of modules `select` accepts, one string per module: the
     /// module's code, and its markers (to go in the module's `kinds` submodule).
     pub fn emit_safe_views(
         &mut self,
         select: &dyn Fn(&str) -> bool,
     ) -> (Views, BTreeMap<String, String>) {
-        let mut skipped = Skipped::default();
         let mut chosen: Vec<Inductive> = Vec::new();
         let mut names: Vec<String> = self.impure.keys().cloned().collect();
         names.sort();
@@ -328,7 +309,7 @@ impl TypeDb {
             {
                 continue;
             }
-            if self.impure.get(&name).copied() == Some(crate::types::Impure::Erased) {
+            if self.impure.get(&name).copied() == Some(crate::abi::types::Impure::Erased) {
                 continue;
             }
             let layout = |c: &str| {
@@ -337,7 +318,6 @@ impl TypeDb {
                     .or_else(|| self.layouts.get(&format!("{c}._impl")))
             };
             if ind.ctors.iter().any(|c| layout(c).is_none()) {
-                skipped.no_layout.push(name.clone());
                 continue;
             }
             if ind.ctors.iter().any(|c| {
@@ -347,7 +327,6 @@ impl TypeDb {
                     .iter()
                     .any(|f| matches!(f, Field::Spilled { .. }))
             }) {
-                skipped.spilled.push(name.clone());
                 continue;
             }
             chosen.push(ind);
@@ -368,12 +347,12 @@ impl TypeDb {
         let mut markers: BTreeMap<String, String> = BTreeMap::new();
         let mut used: FxHashMap<String, FxHashSet<String>> = FxHashMap::default();
         // The classes lean-derive derives for each type (spec 002 FR17).
-        let derivable: Vec<(&'static str, FxHashSet<String>)> = crate::derive_attrs::CLASSES
+        let derivable: Vec<(&'static str, FxHashSet<String>)> = crate::abi::derive_attrs::CLASSES
             .iter()
             .map(|(c, _)| (*c, self.derivable(&chosen, c)))
             .collect();
         let mut derive_emitted: Vec<(String, String, &'static str, Vec<bool>)> = Vec::new();
-        // `deriving RpcEncodable` (crate::derive_rpc).
+        // `deriving RpcEncodable` (crate::abi::derive_rpc).
         let rpc_ok = self.rpc_derivable(&chosen);
         // The configuration types `#[derive(LeanConfig)]` describes (spec 002 FR20): a pseudo-class
         // with no instance export.
@@ -420,10 +399,10 @@ impl TypeDb {
             // A derived instance whose type's lean-types impl is the hand-written one its fields get
             // (LevelMVarId's `Repr`): exported through its derive_hand.rs function.
             for (c, b) in self.derived.get(&ind.name).into_iter().flatten() {
-                if crate::derive_attrs::hand_derived_fn(c, &path).is_some() {
+                if crate::abi::derive_attrs::hand_derived_fn(c, &path).is_some() {
                     derive_emitted.push((
                         ind.name.clone(),
-                        format!("{}{path}", crate::derive_attrs::HAND_DERIVED_PATH),
+                        format!("{}{path}", crate::abi::derive_attrs::HAND_DERIVED_PATH),
                         *c,
                         b.clone(),
                     ));
@@ -512,12 +491,12 @@ impl TypeDb {
                     let want = match rust {
                         "bool" => Some(RustTy::Bool),
                         r => [
-                            crate::types::Scalar::U8,
-                            crate::types::Scalar::U16,
-                            crate::types::Scalar::U32,
-                            crate::types::Scalar::U64,
-                            crate::types::Scalar::USize,
-                            crate::types::Scalar::F64,
+                            crate::abi::types::Scalar::U8,
+                            crate::abi::types::Scalar::U16,
+                            crate::abi::types::Scalar::U32,
+                            crate::abi::types::Scalar::U64,
+                            crate::abi::types::Scalar::USize,
+                            crate::abi::types::Scalar::F64,
                         ]
                         .into_iter()
                         .find(|s| s.rust() == r)
@@ -526,7 +505,10 @@ impl TypeDb {
                     if let Some(v) = want.and_then(|w| self.trivial_scalar_default(name, &w).ok()) {
                         derive_emitted.push((
                             name.clone(),
-                            format!("{}{rust}|{v}", crate::derive_attrs::SCALAR_DEFAULT_PATH),
+                            format!(
+                                "{}{rust}|{v}",
+                                crate::abi::derive_attrs::SCALAR_DEFAULT_PATH
+                            ),
                             *c,
                             borrow.clone(),
                         ));
@@ -562,7 +544,7 @@ impl TypeDb {
                         // field.
                         format!(
                             "{}{rust}|{}|{field}",
-                            crate::derive_attrs::TRIVIAL_PATH,
+                            crate::abi::derive_attrs::TRIVIAL_PATH,
                             // A scalar field has no view: the structure is the scalar itself.
                             if rust.contains("::") {
                                 self.view_path(name).unwrap_or_default()
@@ -577,15 +559,7 @@ impl TypeDb {
             }
         }
         self.derive_emitted = derive_emitted;
-        let types = chosen.len();
-        (
-            Views {
-                files: code,
-                types,
-                skipped,
-            },
-            markers,
-        )
+        (Views { files: code }, markers)
     }
 
     /// One type's code and marker.
@@ -1218,7 +1192,7 @@ impl TypeDb {
 /// spec 016 FR61: where field `f` lives, as lean-types' `view_macros` read it (`obj(T, i)`,
 /// `boxed(F, T, i)`, `scalar(F, acc, off)`, `bool(acc, off)`, `enm(F, R, acc, off)`,
 /// `usize(i, byte)`), or None for a field with no storage.
-fn macro_place(f: &crate::views::FieldView, num_objs: u32, g: &[u32]) -> Option<String> {
+fn macro_place(f: &crate::abi::views::FieldView, num_objs: u32, g: &[u32]) -> Option<String> {
     Some(match f.place {
         Field::Object { idx, .. } => {
             if is_scalar(&f.ty) {
@@ -1402,7 +1376,7 @@ fn ctor_fn(name: &str, c: &CtorView, g: &[u32]) -> (String, String) {
 }
 
 /// The functional update `with_<field>` (declaration and implementation).
-fn updater(f: &crate::views::FieldView, c: &CtorView, g: &[u32]) -> Option<(String, String)> {
+fn updater(f: &crate::abi::views::FieldView, c: &CtorView, g: &[u32]) -> Option<(String, String)> {
     let name = format!("with_{}", f.ident.trim_start_matches("r#"));
     let ty = fty(&f.ty, g);
     let set = match f.place {
@@ -1441,7 +1415,7 @@ fn updater(f: &crate::views::FieldView, c: &CtorView, g: &[u32]) -> Option<(Stri
 /// implementation): the field is taken out of the object (exclusive, copied first only when
 /// shared), `f` applied to it, and set back, so `f` gets the field exclusive when nothing else
 /// holds it (a `with_<field>(f(get))` would hand `f` a shared field, and copy it).
-fn modifier(f: &crate::views::FieldView, g: &[u32]) -> Option<(String, String)> {
+fn modifier(f: &crate::abi::views::FieldView, g: &[u32]) -> Option<(String, String)> {
     let Field::Object { idx, .. } = f.place else {
         return None;
     };
@@ -1515,111 +1489,4 @@ pub fn native_computed(sym: &str) -> Option<&'static str> {
         .map(|(_, f)| *f)
 }
 
-/// The glue line of a computed-field constructor's `_override` (Obj-typed, for lean-glue).
-/// A nullary constructor's `_override` is a data global of the compiled code (set by its
-/// module's initializer), not a function: `(true, a global! item)` then.
-pub(crate) fn override_glue(c: &CtorView) -> Option<(bool, String)> {
-    let sym = c.override_sym.as_ref()?;
-    if native_computed(sym).is_some() {
-        return None;
-    }
-    let params: Vec<String> = c
-        .fields
-        .iter()
-        .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
-        .map(|f| {
-            let t = match &f.ty {
-                RustTy::Bool => "bool".to_string(),
-                RustTy::Scalar(s) => s.rust().to_string(),
-                RustTy::Char => "u32".to_string(),
-                RustTy::Enum { repr, .. } => repr.rust().to_string(),
-                _ => "lean_obj::Obj".to_string(),
-            };
-            format!("{}: {t}", f.ident)
-        })
-        .collect();
-    if params.is_empty() {
-        return Some((
-            true,
-            format!(
-                "    /// `{}._override`\n    pub static {sym}: lean_obj::Obj = \"{sym}\";\n",
-                c.lean_name
-            ),
-        ));
-    }
-    // spec 016 FR70: an erased field (a proof) is still a C argument of `_override`, passed as
-    // `box(0)`: the call list names it `_` (a void one is none).
-    let call = if c.fields.iter().any(|f| matches!(f.place, Field::Erased)) {
-        let args: Vec<String> = c
-            .fields
-            .iter()
-            .filter(|f| !matches!(f.place, Field::Void))
-            .map(|f| match f.place {
-                Field::Erased => "_".to_string(),
-                _ => f.ident.to_string(),
-            })
-            .collect();
-        format!("({})", args.join(", "))
-    } else {
-        String::new()
-    };
-    Some((
-        false,
-        format!(
-            "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\"{call};\n",
-            c.lean_name,
-            params.join(", ")
-        ),
-    ))
-}
-
-impl TypeDb {
-    /// The glue lines of every computed-field constructor among the types `select` accepts.
-    pub fn override_glue_lines(&self, select: &dyn Fn(&str) -> bool) -> Vec<(bool, String)> {
-        let mut out = Vec::new();
-        let mut names: Vec<String> = self.impure.keys().cloned().collect();
-        names.sort();
-        for name in names {
-            let Some(ind) = self.inductive(&format!("{name}._impl")) else {
-                continue;
-            };
-            let Some(logical) = self.inductive(&name) else {
-                continue;
-            };
-            if !select(&logical.module) {
-                continue;
-            }
-            let g = self.type_params(&logical);
-            let mut accessors_done = false;
-            for c in &ind.ctors {
-                let view = self.ctor_view(&logical, c, &g);
-                if let Some(l) = override_glue(&view) {
-                    out.push(l);
-                }
-                // The computed fields' accessors (`<T>.<field>._override`, borrowed), once per type.
-                let nullary = ind
-                    .ctors
-                    .iter()
-                    .any(|k| self.ctor_view(&logical, k, &g).fields.is_empty());
-                if nullary && !accessors_done && !view.computed.is_empty() {
-                    accessors_done = true;
-                    for (i, (_, place)) in view.computed.iter().enumerate() {
-                        if let (true, Some(t)) =
-                            (is_scalar(&computed_ty(place)), computed_fty(place))
-                        {
-                            let sym = &view.computed_syms[i];
-                            if native_computed(sym).is_some() {
-                                continue;
-                            }
-                            out.push((
-                                false,
-                                format!("    /// `{sym}`: a computed field's accessor\n    pub fn {sym}(x: &lean_obj::Obj) -> {t} = \"{sym}\";\n"),
-                            ));
-                        }
-                    }
-                }
-            }
-        }
-        out
-    }
-}
+impl TypeDb {}

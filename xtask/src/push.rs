@@ -2167,7 +2167,7 @@ mod union_tests {
     fn append_only_files_use_the_line_keyed_merge() {
         let attrs = include_str!("../../.gitattributes");
         for f in [
-            "crates/lean-abi-gen/updates.txt",
+            "xtask/src/abi/updates.txt",
             "crates/slean-oracle/data/mathlib-canary.txt",
         ] {
             assert!(

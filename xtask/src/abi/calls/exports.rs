@@ -7,7 +7,7 @@
 
 use super::sig::signature;
 use super::skeleton::{IMPORT_HANDLES, Ret, lt, red_args, ret_of, spine};
-use crate::types::{RustTy, TypeDb};
+use crate::abi::types::{RustTy, TypeDb};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
 use slean_ir::name::Name;
@@ -39,7 +39,7 @@ pub struct Port {
 }
 
 /// A port's Rust path as the generated exports name it: a path relative to the crate under
-/// `crate::`, or a `::`-absolute path (another crate's function, e.g. lean-types' derived
+/// `crate::abi::`, or a `::`-absolute path (another crate's function, e.g. lean-types' derived
 /// instances) as it is.
 pub fn rust_path(p: &str) -> String {
     if p.starts_with("::") {
@@ -156,7 +156,7 @@ fn c_type(t: &IrType) -> Option<&'static str> {
 
 /// A value's lean-types type (`T`/`&T` positions): type parameters read as `Obj`.
 fn object_type(rt: &RustTy) -> String {
-    let s = lt(crate::safe_views::sty(rt, &[]));
+    let s = lt(crate::abi::safe_views::sty(rt, &[]));
     // Type parameters (`T0`, ...) are polymorphic values: objects.
     s.split_inclusive(|c: char| !c.is_alphanumeric() && c != '_')
         .map(|w| {

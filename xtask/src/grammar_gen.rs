@@ -1270,14 +1270,14 @@ pub fn rust_fn_name(lean: &str, module_prefix: &str) -> String {
     let joined = rest
         .split('.')
         .map(|c| {
-            lean_abi_gen::types::snake(c)
+            crate::abi::types::snake(c)
                 .trim_start_matches("r#")
                 .to_string()
         })
         .collect::<Vec<_>>()
         .join("_");
     // a keyword (`extern`) becomes a raw identifier again
-    lean_abi_gen::types::snake(&joined)
+    crate::abi::types::snake(&joined)
 }
 
 /// Emits a Rust expression for `t`: calls go to the module's own generated functions (`local`)
@@ -1396,7 +1396,7 @@ pub fn emit_module(lib: &Path, module: &str, out_crate: &str) -> Result<Emitted,
     // The parameters compiled Lean borrows (`@&`, from the module's IR): a port taking one gets
     // an entry taking it by reference.
     let borrowed: BTreeMap<String, Vec<bool>> =
-        match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
+        match crate::abi::calls::module_ir(&[lib.to_path_buf()], module) {
             Ok(ir) => ir
                 .decls
                 .iter()
@@ -1598,7 +1598,7 @@ fn param_name(n: &str, i: usize) -> String {
     if n.contains('@') || n.contains("_hyg") {
         format!("p{i}")
     } else {
-        lean_abi_gen::types::snake(n)
+        crate::abi::types::snake(n)
     }
 }
 

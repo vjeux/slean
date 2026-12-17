@@ -694,19 +694,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean-abi-gen"
-version = "0.0.0"
-dependencies = [
- "rayon",
- "rustc-hash",
- "serde_json",
- "slean-db",
- "slean-ir",
- "slean-olean",
- "slean-term",
-]
-
-[[package]]
 name = "lean-containers"
 version = "0.0.0"
 dependencies = [
@@ -1961,7 +1948,6 @@ dependencies = [
  "blake3",
  "clap",
  "cpp_demangle",
- "lean-abi-gen",
  "lean-export-abi",
  "lean-layout",
  "memchr",

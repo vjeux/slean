@@ -2,9 +2,9 @@
 //! deriving handlers generated, and the `#[derive(lean_derive::..)]` attributes that describe
 //! those types to lean-derive (its crate documentation gives the attribute syntax).
 
-use crate::safe_views::fty;
-use crate::types::{DerivedFn, Field, Inductive, RustTy, TypeDb};
-use crate::views::CtorView;
+use crate::abi::safe_views::fty;
+use crate::abi::types::{Field, Inductive, RustTy, TypeDb};
+use crate::abi::views::CtorView;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
@@ -198,128 +198,6 @@ pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
     "Repr",
     "level_mvar_id_derived_repr",
 )];
-/// spec 002 FR17: derived instances of parametric types whose method reaches the values of a
-/// parameter through that parameter's instance object (`[BEq α]`), which lean-derive's `#[derive]`
-/// (`T: BEq`) cannot take: the declaration, its function in lean-types' derive_hand.rs, the export's
-/// parameters (name, type) as `abi-gen --exports` types them, and its result.
-pub const PARAMETRIC_HAND_DERIVED: &[(&str, &str, &[(&str, &str)], &str)] = &[
-    (
-        "FloatArray.instBEq.beq",
-        "float_array_beq",
-        &[
-            ("a", "lean_types::FloatArray"),
-            ("b", "lean_types::FloatArray"),
-        ],
-        "bool",
-    ),
-    (
-        "instBEqOption.beq",
-        "option_beq_by_inst",
-        &[
-            ("inst", "lean_types::init::prelude::BEq<lean_obj::Obj>"),
-            ("a", "lean_types::Option<lean_obj::Obj>"),
-            ("b", "lean_types::Option<lean_obj::Obj>"),
-        ],
-        "bool",
-    ),
-    (
-        "Std.Sat.AIG.instHashableDecl.hash",
-        "aig_decl_hash_by_inst",
-        &[
-            ("inst", "lean_types::init::prelude::Hashable<lean_obj::Obj>"),
-            (
-                "x",
-                "lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>",
-            ),
-        ],
-        "u64",
-    ),
-    (
-        "Std.Sat.AIG.instDecidableEqDecl.decEq",
-        "aig_decl_dec_eq_by_inst",
-        &[
-            ("inst", "lean_obj::Obj"),
-            (
-                "a",
-                "lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>",
-            ),
-            (
-                "b",
-                "lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>",
-            ),
-        ],
-        "bool",
-    ),
-    (
-        "Std.Tactic.BVDecide.instHashableBVBit.hash",
-        "bv_bit_hash",
-        &[(
-            "x",
-            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
-        )],
-        "u64",
-    ),
-    (
-        "Std.Tactic.BVDecide.instDecidableEqBVBit.decEq",
-        "bv_bit_dec_eq",
-        &[
-            (
-                "a",
-                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
-            ),
-            (
-                "b",
-                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
-            ),
-        ],
-        "bool",
-    ),
-    (
-        "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash",
-        "packed_bit_vec_hash",
-        &[(
-            "x",
-            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
-        )],
-        "u64",
-    ),
-    (
-        "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq",
-        "packed_bit_vec_dec_eq",
-        &[
-            (
-                "a",
-                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
-            ),
-            (
-                "b",
-                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
-            ),
-        ],
-        "bool",
-    ),
-    (
-        "Std.Tactic.BVDecide.instHashableBVPred.hash",
-        "bv_pred_hash",
-        &[(
-            "x",
-            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred",
-        )],
-        "u64",
-    ),
-    (
-        "Std.Tactic.BVDecide.instReprBVBit.repr",
-        "bv_bit_repr",
-        &[
-            (
-                "x",
-                "lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
-            ),
-            ("prec", "&lean_obj::Nat"),
-        ],
-        "lean_types::init::data::format::basic::Format",
-    ),
-];
 /// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
 /// scalar's derived default, a scalar constant (spec 016 FR36).
 pub const SCALAR_DEFAULT_PATH: &str = "scalar-default:";
@@ -514,7 +392,7 @@ impl TypeDb {
                     Some((ns, last)) => (format!("{ns}."), last.to_string()),
                     None => (String::new(), t.clone()),
                 };
-                // `deriving RpcEncodable`'s `enc`/`dec` (crate::derive_rpc).
+                // `deriving RpcEncodable`'s `enc`/`dec` (crate::abi::derive_rpc).
                 self.register_rpc_derived(&decls, &t);
                 for &(c, m) in CLASSES {
                     let inst = format!("{ns}inst{c}{last}");
@@ -666,18 +544,10 @@ impl TypeDb {
                 }
             }
         }
-        let Some((b, sym)) = decls.get(&f) else {
+        let Some((b, _)) = decls.get(&f) else {
             return false;
         };
-        let inst_const = decls.get(inst).is_some_and(|(p, _)| p.is_empty());
-        self.derived_fns.insert(
-            f,
-            DerivedFn {
-                closure_sym: sym.clone(),
-                arity: b.len(),
-                inst_const,
-            },
-        );
+        self.derived_fns.insert(f);
         let classes = self.derived.entry(t.to_string()).or_default();
         if !classes.iter().any(|(k, _)| *k == class) {
             classes.push((class, b.clone()));
@@ -854,7 +724,7 @@ impl TypeDb {
             return None;
         }
         let (fname, ty) = fields.remove(0);
-        let ty = crate::views::generic_or_obj(ty, &[]);
+        let ty = crate::abi::views::generic_or_obj(ty, &[]);
         if matches!(&ty, RustTy::View { path, .. } if Some(path.as_str()) == self.view_path(&ind.name).as_deref())
         {
             return None;
@@ -863,7 +733,7 @@ impl TypeDb {
             ty,
             RustTy::Erased | RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
         ))
-        .then(|| crate::views::field_ident(&fname, 0));
+        .then(|| crate::abi::views::field_ident(&fname, 0));
         Some((fname, ty, getter))
     }
 
@@ -956,7 +826,7 @@ impl TypeDb {
                 let pcv = self.ctor_view(&p, &p.ctors[0], &g);
                 let flat = self.flattened(&p, &pcv, &get, depth + 1)?;
                 out.extend(flat.into_iter().map(|mut fl| {
-                    fl.ty = crate::derive_default::subst(&fl.ty, &g, args);
+                    fl.ty = crate::abi::derive_default::subst(&fl.ty, &g, args);
                     fl
                 }));
                 continue;
@@ -1015,7 +885,10 @@ impl TypeDb {
                 let g = self.type_params(&p);
                 let pcv = self.ctor_view(&p, &p.ctors[0], &g);
                 let prust = format!("crate::{}", self.view_path(&p.name)?);
-                let pargs: Vec<String> = targs.iter().map(crate::derive_default::want_ty).collect();
+                let pargs: Vec<String> = targs
+                    .iter()
+                    .map(crate::abi::derive_default::want_ty)
+                    .collect();
                 let pargs = format!("<{}>", pargs.join(", "));
                 args.push(self.structure_mk(&p, &prust, &pargs, &pcv)?);
                 continue;
@@ -1094,7 +967,7 @@ impl TypeDb {
             };
             for d in dirs.flatten() {
                 // Every crate's port list, an attributed crate's included (spec 016 FR67).
-                let Some(text) = crate::port_list(&d.path()) else {
+                let Some(text) = crate::abi::port_list(&d.path()) else {
                     continue;
                 };
                 for l in text.lines() {
@@ -1112,7 +985,7 @@ impl TypeDb {
     }
 
     fn field_repr(&self, e: ExprId, inst: &str) -> Result<Option<String>, String> {
-        if !self.derived_fns.contains_key(&format!("{inst}.repr")) {
+        if !self.derived_fns.contains(&format!("{inst}.repr")) {
             // Only an instance with a Rust value (an instance applied to literals: its function's).
             let decl = inst.split(' ').next().unwrap_or(inst);
             return Ok(self.rust_valued().contains(decl).then(|| inst.to_string()));
@@ -1228,27 +1101,6 @@ impl TypeDb {
         Some(out)
     }
 
-    /// Whether the instance `decl` is a class's at a proposition (`instInhabitedTrue : Inhabited
-    /// True`, from `deriving instance Inhabited for True`): no lean-types view has a proposition,
-    /// so lean-derive never derives it (spec 016 FR46: the constants generator's).
-    pub fn instance_of_prop(&self, decl: &str) -> bool {
-        let t = self.db.terms();
-        let Some(rec) = self.record(decl) else {
-            return false;
-        };
-        let (_, args) = self.head_args(ExprId(self.db.consts()[rec as usize].ty));
-        let Some((Some(h), xs)) = args.first().map(|a| self.head_args(*a)) else {
-            return false;
-        };
-        xs.is_empty()
-            && self.record(&h).is_some_and(|r| {
-                matches!(
-                    t.expr_view(ExprId(self.db.consts()[r as usize].ty)),
-                    ExprView::Sort(l) if matches!(t.level_view(l), slean_term::LevelView::Zero)
-                )
-            })
-    }
-
     pub(crate) fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
         let t = self.db.terms();
         let mut args = Vec::new();
@@ -1279,7 +1131,7 @@ impl TypeDb {
         let sub = |t: &RustTy, i: usize| -> (String, bool) {
             match self.cast_ty(classes, t, arg(i)) {
                 Some(s) => (s, true),
-                None => (crate::safe_views::sty(t, &[]), false),
+                None => (crate::abi::safe_views::sty(t, &[]), false),
             }
         };
         match ty {
@@ -1330,7 +1182,7 @@ impl TypeDb {
                 let (a, aty) = self.name_map_arg(head.as_deref()?, arg(0))?;
                 let s = self
                     .cast_ty(classes, &aty, Some(a))
-                    .unwrap_or_else(|| crate::safe_views::sty(&aty, &[]));
+                    .unwrap_or_else(|| crate::abi::safe_views::sty(&aty, &[]));
                 Some(format!(
                     "crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, {s}>"
                 ))
@@ -1462,7 +1314,7 @@ impl TypeDb {
         // Profiler.lean: `toJson x.ms`, `Milliseconds.mk <$> fromJson? j`), their field's.
         // So is `Char` (its `val` and a proof), stored as its `u32`: `#[lean(char)]` shows it.
         let char = matches!(ty, RustTy::Char) && head.as_deref() == Some("Char");
-        let float = matches!(ty, RustTy::Scalar(crate::types::Scalar::F64))
+        let float = matches!(ty, RustTy::Scalar(crate::abi::types::Scalar::F64))
             && (head.as_deref() == Some("Float")
                 || (matches!(
                     head.as_deref(),
@@ -1508,9 +1360,13 @@ impl TypeDb {
             // A generic type's parameter: the impl bounds it by the class.
             RustTy::Param(_) => true,
             RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
-            RustTy::Scalar(crate::types::Scalar::U64 | crate::types::Scalar::USize) => true,
+            RustTy::Scalar(crate::abi::types::Scalar::U64 | crate::abi::types::Scalar::USize) => {
+                true
+            }
             RustTy::Scalar(
-                crate::types::Scalar::U8 | crate::types::Scalar::U16 | crate::types::Scalar::U32,
+                crate::abi::types::Scalar::U8
+                | crate::abi::types::Scalar::U16
+                | crate::abi::types::Scalar::U32,
             ) => raw,
             // A `Char` is a `u32`: its comparisons and hash are `UInt32`'s; its `Repr` is
             // `Char.quote`'s, through `#[lean(char)]` (lean-types' `repr_char`).
@@ -1574,7 +1430,7 @@ impl TypeDb {
                                 || path == "lean::data::json::basic::JsonNumber")))
             }
             // `Float`'s `ToJson` and `FromJson` (derive_hand.rs).
-            RustTy::Scalar(crate::types::Scalar::F64) => {
+            RustTy::Scalar(crate::abi::types::Scalar::F64) => {
                 matches!(class, "ToJson" | "FromJson")
             }
             RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
@@ -1591,7 +1447,7 @@ impl TypeDb {
     /// The types to derive `class` for: those whose instance the handler generated, whose shape
     /// lean-derive handles, and whose fields' types all have an instance (iterated to a fixpoint).
     /// The types whose derived `Inhabited` default lean-derive can build: each default value's
-    /// kernel term translated (crate::derive_default), the defaults it reaches through other
+    /// kernel term translated (crate::abi::derive_default), the defaults it reaches through other
     /// derived instances included. Records the expressions and what is left out, and why.
     fn derivable_inhabited(&self, chosen: &[Inductive]) -> FxHashSet<String> {
         let cands: Vec<&Inductive> = chosen
@@ -1617,7 +1473,7 @@ impl TypeDb {
             let mut exprs = FxHashMap::default();
             let mut bad = Vec::new();
             for ind in cands.iter().filter(|ind| ok.contains(&ind.name)) {
-                let mut cx = crate::derive_default::DefaultCx {
+                let mut cx = crate::abi::derive_default::DefaultCx {
                     insts: &insts,
                     ok: &ok,
                     deps: Vec::new(),
@@ -2024,7 +1880,7 @@ impl TypeDb {
                         let c = &ind.ctors[0];
                         format!(
                             "{rust}::{}",
-                            crate::views::upper_camel(c.rsplit('.').next().unwrap_or(c))
+                            crate::abi::views::upper_camel(c.rsplit('.').next().unwrap_or(c))
                         )
                     } else {
                         self.structure_mk(ind, &rust, &gargs, &cv)?
@@ -2122,23 +1978,6 @@ impl TypeDb {
 }
 
 impl TypeDb {
-    /// Whether the declaration's result (past its parameters) is a `Bool` or a `Decidable`
-    /// proposition: a `bool` to typed glue.
-    pub fn returns_bool(&self, name: &str) -> bool {
-        let Some(r) = self.record(name) else {
-            return false;
-        };
-        let t = self.db.terms();
-        let mut e = ExprId(self.db.consts()[r as usize].ty);
-        while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
-            e = body;
-        }
-        matches!(
-            self.head_args(e).0.as_deref(),
-            Some("Bool" | "Decidable" | "DecidableEq" | "DecidableRel" | "DecidablePred")
-        )
-    }
-
     /// The types `#[derive(LeanConfig)]` describes (spec 002 FR20, DEC-12): every `S` some
     /// constant has an `EvalConfigItem S`, `EvalExpr S` or `EvalTerm S` type for (the
     /// `def_eval_config_item` definitions and the derived instances) and, transitively, the
@@ -2294,7 +2133,7 @@ impl TypeDb {
             return None;
         }
         let ppath = format!("crate::{}", self.view_path(&p.name)?);
-        let getter = crate::views::field_ident(&fname, 0);
+        let getter = crate::abi::views::field_ident(&fname, 0);
         let mut s = format!(
             "#[derive(lean_derive::LeanConfig)]\n#[lean(name = \"{}\", rust = {rust}, trivial)]\n#[lean(arg = {getter}, ty = {ppath})]\n#[lean(struct_ctor = \"{}\")]\n",
             ind.name, tr.ctor
@@ -2320,7 +2159,7 @@ impl TypeDb {
 
 impl TypeDb {
     /// The Rust expression of a structure field's declared default (`S.f._default := id T v`), or
-    /// `None` when lean-abi-gen cannot state it: a Boolean, a `Nat` numeral or literal, a string
+    /// `None` when abi-verify cannot state it: a Boolean, a `Nat` numeral or literal, a string
     /// literal, `none`, an enumeration's constructor, or a constant whose definition is one of
     /// these.
     fn config_default(&self, e: ExprId, depth: u32) -> Option<String> {
@@ -2386,7 +2225,7 @@ impl TypeDb {
         let path = self.view_path(&ind.name)?;
         let mut seen = FxHashSet::default();
         for (i, c) in ind.ctors.iter().enumerate() {
-            let mut v = crate::views::upper_camel(c.rsplit('.').next().unwrap_or(c));
+            let mut v = crate::abi::views::upper_camel(c.rsplit('.').next().unwrap_or(c));
             if !seen.insert(v.clone()) {
                 v = format!("{v}{i}");
             }
@@ -2410,7 +2249,7 @@ impl TypeDb {
 
     /// The `dflt_arg`/`dflt_set` items of a LeanConfig structure (`LeanDefault`): each constructor
     /// field's default (a parent's `lean_default()`), and the inherited fields whose default the
-    /// structure overrides; `None` when some field has no default lean-abi-gen can state.
+    /// structure overrides; `None` when some field has no default abi-verify can state.
     fn config_default_items(&self, ind: &Inductive, cv: &CtorView, depth: u32) -> Option<String> {
         if depth > 8 {
             return None;
@@ -2450,7 +2289,7 @@ fn module_structures(
     module: &str,
 ) -> Vec<(String, Vec<(String, Option<String>)>)> {
     let name = slean_ir::name::Name::from_dotted(module);
-    let Some(olean) = crate::calls::resolve_olean(search, &name) else {
+    let Some(olean) = crate::abi::calls::resolve_olean(search, &name) else {
         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
             eprintln!("derive: no .olean for {module} in {search:?}");
         }
@@ -2501,7 +2340,7 @@ fn module_structures(
 /// closure symbol (the `___boxed` form when EmitC gives it one: a parameter borrowed or unboxed,
 /// or an unboxed result).
 fn ir_decls(search: &[PathBuf], module: &str) -> Option<FxHashMap<String, (Vec<bool>, String)>> {
-    let ir = crate::calls::module_ir(search, module).ok()?;
+    let ir = crate::abi::calls::module_ir(search, module).ok()?;
     Some(
         ir.decls
             .iter()
@@ -2534,7 +2373,7 @@ fn rpc_only(classes: &[&str]) -> bool {
 
 /// spec 002 FR17: a field with no storage (a proof, a type): not in the view, not a constructor
 /// argument; Lean's derive handlers skip it (`Repr` shows it as `_`).
-fn stored_not(f: &crate::views::FieldView) -> bool {
+fn stored_not(f: &crate::abi::views::FieldView) -> bool {
     matches!(f.place, Field::Erased | Field::Void)
 }
 

@@ -4,7 +4,7 @@
 //!
 //! - [`ExportArgs`]: the attribute's arguments and their canonical spelling;
 //! - [`mangle`]: Lean's `Name.mangle`, the C symbol of a declaration;
-//! - [`handles`]: the monad handles and their slots (lean-abi-gen's `import-handles.txt`);
+//! - [`handles`]: the monad handles and their slots (its `import-handles.txt`);
 //! - [`port_block`]: the `export!` port block an attribute on a function stands for, which the macro
 //!   expands as `export!` expands a generated one;
 //! - [`Skeleton`]: a port block's ABI (its arguments' and result's C kinds and its symbol forms),
@@ -529,11 +529,11 @@ pub struct Handle {
     pub roles: &'static str,
 }
 
-/// The monad handles of lean-abi-gen's `import-handles.txt`.
+/// The monad handles of its `import-handles.txt`.
 pub fn handles() -> &'static [Handle] {
     static H: std::sync::OnceLock<Vec<Handle>> = std::sync::OnceLock::new();
     H.get_or_init(|| {
-        include_str!("../../lean-abi-gen/import-handles.txt")
+        include_str!("../import-handles.txt")
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
             .filter_map(|l| {
@@ -649,7 +649,7 @@ pub fn port_block(
     }
     let mut handle = match (&args.monad, &args.via) {
         (Some(m), _) => Some(handle_named(m).ok_or_else(|| {
-            format!("monad = {m}: no monad handle of that name (lean-abi-gen's import-handles.txt)")
+            format!("monad = {m}: no monad handle of that name (import-handles.txt)")
         })?),
         (None, Some(v)) => Some(handle_of_monad(v).ok_or_else(|| {
             format!("via = {v:?}: no monad with a handle of that name (import-handles.txt)")

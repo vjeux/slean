@@ -6,9 +6,9 @@
 //! (instances, `{}`, `#[]`, small arithmetic on literals), substituting a definition's
 //! arguments for its bound variables; anything else is left out, with the reason.
 
-use crate::safe_views::fty;
-use crate::types::{Field, Inductive, RustTy, Scalar, TypeDb};
-use crate::views::upper_camel;
+use crate::abi::safe_views::fty;
+use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb};
+use crate::abi::views::upper_camel;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
 use std::rc::Rc;
@@ -382,7 +382,7 @@ impl TypeDb {
             // `instInhabitedFloat := ⟨UInt64.toFloat 0⟩`: a float from a natural number literal.
             (
                 "UInt64.toFloat" | "Float.ofNat" | "Nat.toFloat",
-                RustTy::Scalar(crate::types::Scalar::F64),
+                RustTy::Scalar(crate::abi::types::Scalar::F64),
             ) if args.len() == 1 => {
                 let n = self
                     .eval_nat(arg(0)?, env, d)
@@ -588,7 +588,7 @@ impl TypeDb {
                         "<{}>",
                         targs
                             .iter()
-                            .map(|t| crate::safe_views::sty(t, &[]))
+                            .map(|t| crate::abi::safe_views::sty(t, &[]))
                             .collect::<Vec<_>>()
                             .join(", ")
                     )
@@ -939,11 +939,11 @@ impl TypeDb {
 
     /// The constructors of `ind`'s view as its API names them: the runtime constructors (a
     /// computed-field type's `._impl` ones), duplicate names numbered as the view numbers them.
-    fn api_ctors(&self, ind: &Inductive, generics: &[u32]) -> Vec<crate::views::CtorView> {
+    fn api_ctors(&self, ind: &Inductive, generics: &[u32]) -> Vec<crate::abi::views::CtorView> {
         let runtime = self
             .inductive(&format!("{}._impl", ind.name))
             .map_or_else(|| ind.ctors.clone(), |i| i.ctors);
-        let mut ctors: Vec<crate::views::CtorView> = runtime
+        let mut ctors: Vec<crate::abi::views::CtorView> = runtime
             .iter()
             .map(|c| self.ctor_view(ind, c, generics))
             .collect();

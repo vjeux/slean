@@ -508,7 +508,7 @@ pub fn emit_pp_module(
 ) -> Result<crate::grammar_gen::Emitted, String> {
     let md = read_module(lib, module)?;
     let borrowed: BTreeMap<String, Vec<bool>> =
-        match lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], module) {
+        match crate::abi::calls::module_ir(&[lib.to_path_buf()], module) {
             Ok(ir) => ir
                 .decls
                 .iter()
@@ -527,7 +527,7 @@ pub fn emit_pp_module(
     // init entry) carries its registry attribute, keyed by its parser's full name.
     let unquote = |s: &str| s.replace(['«', '»'], "");
     let search = [lib.to_path_buf()];
-    let registered: BTreeSet<String> = lean_abi_gen::calls::init_order(&search, module)
+    let registered: BTreeSet<String> = crate::abi::calls::init_order(&search, module)
         .map(|es| {
             es.iter()
                 .filter_map(|e| {
@@ -541,7 +541,7 @@ pub fn emit_pp_module(
                 .collect()
         })
         .unwrap_or_default();
-    let lines: BTreeMap<String, usize> = lean_abi_gen::calls::decl_lines(&search, module)
+    let lines: BTreeMap<String, usize> = crate::abi::calls::decl_lines(&search, module)
         .unwrap_or_default()
         .into_iter()
         .map(|(n, l)| (unquote(&n), l))
@@ -566,7 +566,7 @@ pub fn emit_pp_module(
                     if n.contains('@') || n.contains("_hyg") || n == "_" {
                         format!("p{i}")
                     } else {
-                        let s = lean_abi_gen::types::snake(n);
+                        let s = crate::abi::types::snake(n);
                         // a parameter must not shadow the handle or the file's helpers
                         if matches!(s.as_str(), "m" | "name" | "fclo" | "frun" | "pclo" | "prun") {
                             format!("{s}_")

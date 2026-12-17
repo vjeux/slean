@@ -1662,8 +1662,8 @@ mod fr19_tests {
             "xtask/src/lander.rs",
             "Cargo.toml",
             "crates/x/Cargo.lock",
-            "crates/lean-abi-gen/updates.txt",
-            "crates/lean-abi-gen/import-handles.txt",
+            "xtask/src/abi/updates.txt",
+            "crates/lean-export-abi/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
         ] {

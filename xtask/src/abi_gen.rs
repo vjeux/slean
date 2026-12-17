@@ -1,8 +1,8 @@
 //! `cargo xtask abi-gen`: the attributed crates' module tables and attributes from the IR
 //! (`--module-init`), and their check with lean-types' items' (`cargo xtask abi-verify`), with
-//! crates/lean-abi-gen.
+//! the abi module.
 
-use lean_abi_gen::types::TypeDb;
+use crate::abi::types::TypeDb;
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
@@ -20,7 +20,7 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       and the checkout's built libraries: <out>/<Module>.json per module of Lean and Lake, and
       <out>/summary.json for every defining module.
   abi-gen --check-init-order <dir of Lean's generated C, e.g. a build's stage1/lib/temp>
-      Checks lean_abi_gen::calls::init_order against the initializers of Lean's generated C, for
+      Checks the init order (abi::calls::init_order) against the initializers of Lean's generated C, for
       every module of Init, Std, Lean and Lake.
 ";
 
@@ -162,8 +162,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut st = slean_term::Local::new(tdb.db.terms());
         let (mut functions, mut skipped) = (0, 0);
         for m in &args[i + 1..] {
-            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-            let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
+            let ir = crate::abi::calls::module_ir(&search, m)?;
+            let sk = crate::abi::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
             println!(
                 "// ===== {m}: {} functions, {} skipped",
                 sk.functions,
@@ -185,8 +185,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let i = args.iter().position(|a| a == "--red-args").unwrap_or(0);
         let mut st = slean_term::Local::new(tdb.db.terms());
         for m in &args[i + 1..] {
-            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
-            let reds = lean_abi_gen::calls::skeleton::red_args(&ir.decls);
+            let ir = crate::abi::calls::module_ir(&search, m)?;
+            let reds = crate::abi::calls::skeleton::red_args(&ir.decls);
             let total = ir
                 .decls
                 .iter()
@@ -221,7 +221,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 let names: Vec<String> = match (full, tdb.record(&r.full.to_string())) {
                     (Some(d), Some(rec)) => {
                         let ty = ExprId(tdb.db.consts()[rec as usize].ty);
-                        lean_abi_gen::calls::sig::signature(&tdb, &mut st, ty, d.params().len())
+                        crate::abi::calls::sig::signature(&tdb, &mut st, ty, d.params().len())
                             .map(|s| {
                                 let own = s.params.iter().filter(|p| !p.from_monad).count();
                                 s.params
@@ -268,15 +268,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let search = vec![sysroot.join("lib").join("lean")];
         let i = args.iter().position(|a| a == "--schedule").unwrap_or(0);
         for m in &args[i + 1..] {
-            for s in lean_abi_gen::calls::init_schedule(&search, m)? {
+            for s in crate::abi::calls::init_schedule(&search, m)? {
                 match s {
-                    lean_abi_gen::calls::Step::Init(e) => println!(
+                    crate::abi::calls::Step::Init(e) => println!(
                         "init {}{} {}",
                         if e.meta { "[meta] " } else { "" },
                         e.decl,
                         e.init_fn.map(|f| format!("<- {f}")).unwrap_or_default()
                     ),
-                    lean_abi_gen::calls::Step::Constant { name, meta } => {
+                    crate::abi::calls::Step::Constant { name, meta } => {
                         println!("const {}{name}", if meta { "[meta] " } else { "" })
                     }
                 }
@@ -322,7 +322,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .and_then(|i| args.get(i + 1).cloned())
                 .unwrap_or_else(|| "porting/without-symbol.json".into()),
         );
-        let list = lean_abi_gen::calls::without_symbol(&search, &tdb, &modules)?;
+        let list = crate::abi::calls::without_symbol(&search, &tdb, &modules)?;
         let total: usize = list.values().map(Vec::len).sum();
         let mut text = String::from("{\n");
         for (k, (m, names)) in list.iter().enumerate() {
@@ -353,7 +353,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             })
             .cloned()
             .collect();
-        let stats = lean_abi_gen::calls::signature_stats(&search, &tdb, &modules)?;
+        let stats = crate::abi::calls::signature_stats(&search, &tdb, &modules)?;
         let mut v: Vec<(&String, &usize)> = stats.iter().collect();
         v.sort_by(|a, b| b.1.cmp(a.1));
         println!("{} modules", modules.len());
@@ -574,12 +574,12 @@ fn out_dir(args: &[String], default: &str) -> PathBuf {
     )
 }
 
-/// `--scan-symbols`: the symbol inventory of [`lean_abi_gen::calls::scan_symbols`].
+/// `--scan-symbols`: the symbol inventory of [`crate::abi::calls::scan_symbols`].
 fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     let (search, roots, source) = scan_inputs(args, sysroot, "--scan-symbols")?;
     let out = out_dir(args, "porting/symbols");
     let start = std::time::Instant::now();
-    let inv = lean_abi_gen::calls::scan_symbols(&roots, &search)?;
+    let inv = crate::abi::calls::scan_symbols(&roots, &search)?;
     let symbols: usize = inv.by_module.values().map(|m| m.len()).sum();
     eprintln!(
         "abi-gen: {} modules, {} IR declarations, {} referenced symbols in {} defining modules ({:.1} s)",
@@ -890,7 +890,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let mut st = slean_term::Local::new(tdb.db.terms());
     let lean_h_inline: rustc_hash::FxHashSet<String> = {
         let lean_h = resolve_lean_h(&stock);
-        lean_abi_gen::calls::skeleton::lean_h_inline_functions(
+        crate::abi::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
         )
     };
@@ -946,10 +946,10 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let ports = lean_abi_gen::calls::exports::read_ports(&text)?;
-        let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
+        let ports = crate::abi::calls::exports::read_ports(&text)?;
+        let mut by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
             BTreeMap::new();
-        let mut pending_by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
+        let mut pending_by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
             BTreeMap::new();
         let mut module_only: BTreeSet<String> = BTreeSet::new();
         let find_rec = |lean: &str| -> Option<u32> {
@@ -971,8 +971,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         for p in ports {
             // spec 016 FR31: `M = module` swaps module `M` whole with no ported function (a module
             // of imports only, such as `Lean`): its block forwards every required symbol.
-            if lean_abi_gen::calls::exports::is_module_only(&p) {
-                lean_abi_gen::calls::module_ir(&search, &p.lean)
+            if crate::abi::calls::exports::is_module_only(&p) {
+                crate::abi::calls::module_ir(&search, &p.lean)
                     .map_err(|e| format!("{}: `{} = module`: {e}", dir.display(), p.lean))?;
                 module_only.insert(p.lean.clone());
                 by_module.entry(p.lean.clone()).or_default();
@@ -1003,8 +1003,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         // spec 016 FR53: compiler-made functions slean's Rust names that no port provides.
         let mut unported: Vec<String> = Vec::new();
         for (module, ports) in &by_module {
-            let ir = lean_abi_gen::calls::module_ir(&search, module)?;
-            let sched = lean_abi_gen::calls::init_schedule(&search, module)?;
+            let ir = crate::abi::calls::module_ir(&search, module)?;
+            let sched = crate::abi::calls::init_schedule(&search, module)?;
             // Each port's C symbols, and whether a port is not an `@[extern]` declaration's.
             let (all_module_symbols, had_non_native_ports) = {
                 use slean_ir::interp::Env as _;
@@ -1031,7 +1031,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 }
                 (all_syms, non_native)
             };
-            let pi = lean_abi_gen::calls::exports::port_items(
+            let pi = crate::abi::calls::exports::port_items(
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
             if !pi.natives.is_empty() {
@@ -1190,9 +1190,9 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 })
                 .collect();
             {
-                use lean_abi_gen::calls::Step;
+                use crate::abi::calls::Step;
                 use slean_ir::interp::Env as _;
-                let schedule = lean_abi_gen::calls::init_schedule(&search, module)?;
+                let schedule = crate::abi::calls::init_schedule(&search, module)?;
                 let c = |n: &slean_ir::name::Name| {
                     env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
                 };
@@ -1381,7 +1381,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     let s = env
                         .export_name(d.name())
                         .unwrap_or_else(|| env.symbol_stem(d.name()));
-                    if lean_abi_gen::calls::compiler_made(&s)
+                    if crate::abi::calls::compiler_made(&s)
                         && (rust_refs.contains(&s) || rust_refs.contains(&format!("{s}___boxed")))
                         && !symbols.contains(&s)
                     {
@@ -1399,8 +1399,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
         // spec 016 FR27: a pending #[lean_export] type-checks its own glue.
         for (module, ports) in &pending_by_module {
-            let ir = lean_abi_gen::calls::module_ir(&search, module)?;
-            let pi = lean_abi_gen::calls::exports::port_items(
+            let ir = crate::abi::calls::module_ir(&search, module)?;
+            let pi = crate::abi::calls::exports::port_items(
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
             crate::lean_export::check_items(&pi.code, &src, module, &mut check);
@@ -1512,7 +1512,7 @@ pub(crate) struct Section {
     pub(crate) end: &'static str,
 }
 
-/// `--check-init-order`: [`lean_abi_gen::calls::init_order`] against Lean's generated C.
+/// `--check-init-order`: [`crate::abi::calls::init_order`] against Lean's generated C.
 fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     use slean_ir::interp::Env;
     use slean_ir::name::{IrPhases, Name, module_init_fn_name};
@@ -1535,7 +1535,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
     let (mut import_diffs, mut imports) = (0, 0);
     for m in env.module_infos()? {
         let module = m.name.to_string();
-        let order = match lean_abi_gen::calls::init_schedule(&search, &module) {
+        let order = match crate::abi::calls::init_schedule(&search, &module) {
             Ok(o) => o,
             Err(e) => {
                 println!("{module}: {e}");
@@ -1556,7 +1556,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         let comptime = module_init_fn_name(&m.name, None, IrPhases::Comptime);
         let all = module_init_fn_name(&m.name, None, IrPhases::All);
         let c_name = |f: &Name| env.export_name(f).unwrap_or_else(|| env.symbol_stem(f));
-        use lean_abi_gen::calls::Step;
+        use crate::abi::calls::Step;
         let expect = |keep: &dyn Fn(&Step) -> bool| -> Vec<String> {
             order
                 .iter()
@@ -1705,7 +1705,7 @@ fn print_sig(
         return;
     };
     let ty = ExprId(tdb.db.consts()[rec as usize].ty);
-    let Some(sig) = lean_abi_gen::calls::sig::signature(tdb, st, ty, decl.params().len()) else {
+    let Some(sig) = crate::abi::calls::sig::signature(tdb, st, ty, decl.params().len()) else {
         println!(
             "{name}: the type does not unfold to {} parameters",
             decl.params().len()
@@ -1766,28 +1766,28 @@ pub fn dump_ir(lib: &std::path::Path, module: &str, pat: &str) -> Result<(), Str
     Ok(())
 }
 
-/// A Lean module's initialization code ([`lean_abi_gen::builtins::translate`]): its eagerly
+/// A Lean module's initialization code ([`crate::abi::builtins::translate`]): its eagerly
 /// evaluated constants and built-in registrations.
 fn module_init_code(
     env: &slean_ir::fileenv::FileEnv,
     search: &[PathBuf],
     module: &str,
-) -> Result<Option<lean_abi_gen::builtins::Registrations>, String> {
-    use lean_abi_gen::calls::Step;
+) -> Result<Option<crate::abi::builtins::Registrations>, String> {
+    use crate::abi::calls::Step;
     use slean_ir::name::Name;
     // The eagerly evaluated constants and the init entries, in Lean's order.
     let (mut constants, mut regs): (Vec<Name>, Vec<Name>) = (Vec::new(), Vec::new());
-    for step in lean_abi_gen::calls::init_schedule(search, module)? {
+    for step in crate::abi::calls::init_schedule(search, module)? {
         match step {
             Step::Constant { name, .. } => constants.push(name),
             Step::Init(e) => regs.push(e.decl),
         }
     }
-    let ir = lean_abi_gen::calls::module_ir(search, module)?;
-    if constants.is_empty() && !regs.iter().any(lean_abi_gen::builtins::is_registration) {
+    let ir = crate::abi::calls::module_ir(search, module)?;
+    if constants.is_empty() && !regs.iter().any(crate::abi::builtins::is_registration) {
         return Ok(None);
     }
-    Ok(Some(lean_abi_gen::builtins::translate(
+    Ok(Some(crate::abi::builtins::translate(
         env, &ir, &constants, &regs,
     )))
 }
@@ -1850,7 +1850,7 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
     tdb.find_derived(&[lib.clone()])?;
     // spec 016 FR49: the in-place field updates asked for, one `<structure>.<field>` a line.
-    let updates_file = std::path::Path::new("crates/lean-abi-gen/updates.txt");
+    let updates_file = std::path::Path::new("xtask/src/abi/updates.txt");
     if let Ok(text) = std::fs::read_to_string(updates_file) {
         tdb.updates = text
             .lines()
@@ -2010,7 +2010,7 @@ fn derived_hash_eq(
             None => (String::new(), n.clone()),
         };
         if !decls_of.contains_key(&ind.module) {
-            let ir = lean_abi_gen::calls::module_ir(&search, &ind.module)?;
+            let ir = crate::abi::calls::module_ir(&search, &ind.module)?;
             decls_of.insert(
                 ind.module.clone(),
                 ir.decls
@@ -2197,14 +2197,14 @@ pub(crate) fn pure_rust_needs_init(
     module: &str,
     rust_read: &std::collections::HashSet<String>,
 ) -> bool {
-    let steps = lean_abi_gen::calls::init_schedule(search, module).unwrap_or_default();
+    let steps = crate::abi::calls::init_schedule(search, module).unwrap_or_default();
     if steps
         .iter()
-        .any(|s| matches!(s, lean_abi_gen::calls::Step::Init(_)))
+        .any(|s| matches!(s, crate::abi::calls::Step::Init(_)))
     {
         return true;
     }
-    lean_abi_gen::calls::module_ir(search, module)
+    crate::abi::calls::module_ir(search, module)
         .map(|ir| {
             ir.decls.iter().any(|d| {
                 matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
@@ -2286,10 +2286,10 @@ impl InitChains {
         // but Lean's C initializer stores it, and a Rust reader of the global (a swapped module's
         // generated constant, an `import!` static) needs it stored first. A compiled reader is
         // safe either way: its own initializer runs its imports'.
-        let w = lean_abi_gen::calls::init_schedule(&self.search, module)
+        let w = crate::abi::calls::init_schedule(&self.search, module)
             .map(|s| !s.is_empty())
             .unwrap_or(true)
-            || lean_abi_gen::calls::module_ir(&self.search, module)
+            || crate::abi::calls::module_ir(&self.search, module)
                 .map(|ir| {
                     ir.decls.iter().any(|d| {
                         matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
@@ -2386,16 +2386,16 @@ impl InitChains {
                 continue;
             }
             let (mut inits, mut consts) = (0, 0);
-            if let Ok(steps) = lean_abi_gen::calls::init_schedule(&self.search, m) {
+            if let Ok(steps) = crate::abi::calls::init_schedule(&self.search, m) {
                 for st in &steps {
                     match st {
-                        lean_abi_gen::calls::Step::Init(_) => inits += 1,
-                        lean_abi_gen::calls::Step::Constant { .. } => consts += 1,
+                        crate::abi::calls::Step::Init(_) => inits += 1,
+                        crate::abi::calls::Step::Constant { .. } => consts += 1,
                     }
                 }
             }
             let (mut h, mut g) = (0, 0);
-            if let Ok(ir) = lean_abi_gen::calls::module_ir(&self.search, m) {
+            if let Ok(ir) = crate::abi::calls::module_ir(&self.search, m) {
                 for d in &ir.decls {
                     if !matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
                     {
@@ -2862,8 +2862,8 @@ fn default_version_symbols(
 
 /// spec 016 FR60: the Lean types the workspace names, from which `abi-gen --safe` prunes the
 /// checked-in safe views (written by `abi-gen --safe --prune-types`).
-const TYPES_USED: &str = "crates/lean-abi-gen/types-used.txt";
+const TYPES_USED: &str = "xtask/src/abi/types-used.txt";
 
 /// spec 016 FR60: the functional updates the workspace calls (written by `abi-gen --safe
 /// --prune-types`).
-const WITH_USED: &str = "crates/lean-abi-gen/with-used.txt";
+const WITH_USED: &str = "xtask/src/abi/with-used.txt";

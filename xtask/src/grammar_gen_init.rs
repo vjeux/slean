@@ -315,7 +315,7 @@ fn closure_in(
     let module = module.to_string();
     let f = name.to_string();
     if !irs.contains_key(&module) {
-        let ir = lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], &module)?;
+        let ir = crate::abi::calls::module_ir(&[lib.to_path_buf()], &module)?;
         irs.insert(module.clone(), ir);
     }
     let decl = irs[&module]
@@ -414,7 +414,7 @@ fn compiled_lambda(
         .ok_or_else(|| format!("{n}: no module"))?
         .to_string();
     if !irs.contains_key(&module) {
-        let ir = lean_abi_gen::calls::module_ir(&[lib.to_path_buf()], &module)?;
+        let ir = crate::abi::calls::module_ir(&[lib.to_path_buf()], &module)?;
         irs.insert(module.clone(), ir);
     }
     let (head, tail) = n
@@ -525,7 +525,7 @@ pub fn emit_init_module(
         let rust = format!(
             "{}_closure",
             f.split('.')
-                .map(|c| lean_abi_gen::types::snake(c)
+                .map(|c| crate::abi::types::snake(c)
                     .trim_start_matches("r#")
                     .to_string())
                 .collect::<Vec<_>>()

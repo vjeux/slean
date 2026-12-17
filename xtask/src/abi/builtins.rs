@@ -7,7 +7,7 @@
 //! a ported module registers through these instead: each is its IR body translated to Rust (the
 //! bodies are straight-line: constants, `Name` closed terms, a closure over `f._boxed`, a
 //! registrar call), and refers to `l_f___boxed` by name, which is the Rust export once the module
-//! is swapped. The order is the initializer's ([`crate::calls::init_order`]).
+//! is swapped. The order is the initializer's ([`crate::abi::calls::init_order`]).
 
 use slean_ir::fileenv::FileEnv;
 use slean_ir::name::Name;
@@ -23,8 +23,6 @@ pub struct Registrations {
     pub translated: Vec<String>,
     /// Registrations that use something the translator does not handle, with the reason.
     pub unsupported: Vec<(String, String)>,
-    /// The registration functions (`reg_<symbol>`), in initialization order.
-    pub reg_fns: Vec<String>,
 }
 
 /// Whether `n` is a registration declaration (`<parent>._regBuiltin.<...>_N`, not a helper).
@@ -495,7 +493,6 @@ pub fn translate(
     let mut fns = String::new();
     let mut translated = Vec::new();
     let mut unsupported = Vec::new();
-    let mut reg_fns = Vec::new();
     let items = constants.iter().map(|n| ("init", n)).chain(
         registrations
             .iter()
@@ -515,9 +512,6 @@ pub fn translate(
                     "/// `{n}`\npub unsafe fn {f}() -> {} {{\n    unsafe {{\n{code}    }}\n}}\n",
                     cty(ty)
                 );
-                if prefix == "reg" {
-                    reg_fns.push(f);
-                }
                 translated.push(n.to_string());
             }
             Err(e) => unsupported.push((n.to_string(), e)),
@@ -538,7 +532,6 @@ pub fn translate(
         code,
         translated,
         unsupported,
-        reg_fns,
     }
 }
 

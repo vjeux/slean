@@ -90,7 +90,7 @@ panic = "unwind"
 
 # The xtask tools (`cargo xtask`, .cargo/config.toml): optimized (the oracle parses
 # multi-gigabyte exports and runs thousands of processes) but without LTO or debug info, so an edit
-# to xtask or lean-abi-gen rebuilds in seconds.
+# to xtask rebuilds in seconds.
 [profile.xtask]
 inherits = "release"
 lto = "off"

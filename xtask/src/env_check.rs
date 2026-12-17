@@ -5,7 +5,7 @@
 //!
 //! The names are read from string literals (`"SLEAN_JIT"`) in the crates' sources, leaving out
 //! their `tests/` and `benches/` directories, slean-config's own registry and the tools that only
-//! pass variables to the binaries they test (slean-oracle, lean-abi-gen).
+//! pass variables to the binaries they test (slean-oracle).
 //!
 //! FR10: the names the consolidation retired (slean-config's `RETIRED`) are refused anywhere in
 //! crates/ (tests and tools included), xtask/src and tests/, in code or prose: a check that still
@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 /// The crates whose sources are not the binary's: they pass variables to what they run.
-const TOOL_CRATES: &[&str] = &["slean-oracle", "lean-abi-gen", "slean-config"];
+const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-config"];
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();

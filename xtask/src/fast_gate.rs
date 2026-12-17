@@ -38,7 +38,6 @@ pub const CORE: &[&str] = &[
     "slean-olean-abi",
     "slean-olean",
     "slean-lean",
-    "lean-abi-gen",
     "slean-ir",
     "slean-cli",
     "lean-glue",

@@ -28,7 +28,7 @@ fn module_file(root: &Path, rel: &str) -> PathBuf {
 /// The hand-written file of a migrated Lean module, if it was migrated (spec 016 FR68):
 /// `crates/lean-types/src/<path>.rs`, which `abi-gen --safe` leaves the module to.
 pub fn migrated_file(module: &str) -> Option<PathBuf> {
-    let rel = lean_abi_gen::types::module_path(module);
+    let rel = crate::abi::types::module_path(module);
     let p = module_file(Path::new("crates/lean-types/src"), &rel);
     p.exists().then_some(p)
 }
@@ -1058,7 +1058,7 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
 
 /// [`verify`] on the migrated file's `text` (`file` for messages).
 fn verify_text(module: &str, generated: &str, text: &str, file: &str) -> Result<(), String> {
-    let rel = lean_abi_gen::types::module_path(module);
+    let rel = crate::abi::types::module_path(module);
     let pre = format!("crate::{rel}::");
     let mut expected = generated_types(generated, &pre)?;
     // A tuple constructor's fields are macro-scoped binders: their Lean names are not compared.

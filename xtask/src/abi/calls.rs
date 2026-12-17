@@ -1,5 +1,5 @@
 //! Typed calls, module skeletons and symbol forms from Lean's compiled IR (IR track; see the
-//! crate documentation). Parameter and result types come from [`crate::types::TypeDb::rust_type`].
+//! crate documentation). Parameter and result types come from [`crate::abi::types::TypeDb::rust_type`].
 //!
 //! [`scan_symbols`] is the symbol inventory: every C symbol of one
 //! module that another module's compiled code references, read from the IR of every module in the
@@ -229,172 +229,6 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
         }
     }
     Ok(out)
-}
-
-/// spec 016 FR46: which of `names`, instances of `module` named like a derived instance
-/// ([`is_derived_instance`]), an `instance` command wrote by hand. A
-/// `deriving` clause's instance has its range (`Lean.declRangeExt`) on the clause (`deriving
-/// Inhabited, BEq`); a hand-written one's starts at its command (`instance : BEq KVMap where`,
-/// after any docstring, attributes and modifiers). A clause on a `def` or `abbrev` (delta
-/// deriving) counts as hand-written: lean-derive's handlers derive inductive types and
-/// structures. The source is the module's `.lean` next to its `.olean`'s toolchain
-/// (`<root>/src/lean/…`, Lake's under `src/lean/lake/`) or the Lean checkout's
-/// (`<root>/../../../src/…`, `src/lake/…`). A declaration with no range of its own takes its
-/// parent's (`instBEqFoo.beq`); one with none, or a module with no source, is not counted
-/// hand-written, so it stays lean-derive's.
-pub fn hand_written(
-    search_path: &[PathBuf],
-    module: &str,
-    names: &[Name],
-) -> Result<FxHashSet<Name>, String> {
-    let mut out = FxHashSet::default();
-    if names.is_empty() {
-        return Ok(out);
-    }
-    let name = Name::from_dotted(module);
-    let olean =
-        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
-    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
-    let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
-    let pos = decl_positions(&img, &md)?;
-    // `<root>/lib/lean/<path>.olean`, or a `.slean` search_path root `<root>/lib/lean`.
-    let rel = module.replace('.', "/") + ".lean";
-    let mut candidate_roots: Vec<PathBuf> = Vec::new();
-    if let Some(r) = olean
-        .ancestors()
-        .nth(module.split('.').count())
-        .and_then(|lib| lib.parent())
-        .and_then(|p| p.parent())
-    {
-        candidate_roots.push(r.to_path_buf());
-    }
-    for dir in search_path {
-        if let Some(r) = dir.parent().and_then(|p| p.parent()) {
-            candidate_roots.push(r.to_path_buf());
-        }
-    }
-    let Some(source) = candidate_roots.iter().find_map(|root| {
-        [
-            root.join("src/lean").join(&rel),
-            root.join("src/lean/lake").join(&rel),
-            root.join("../../../src").join(&rel),
-            root.join("../../../src/lake").join(&rel),
-        ]
-        .into_iter()
-        .find_map(|p| std::fs::read_to_string(p).ok())
-    }) else {
-        return Ok(out);
-    };
-    let lines: Vec<&str> = source.lines().collect();
-    for n in names {
-        let mut at = Some(n.clone());
-        let p = loop {
-            match at {
-                Some(a) if !a.is_anonymous() => match pos.get(&a) {
-                    Some(&p) => break Some(p),
-                    None => at = Some(a.prefix()),
-                },
-                _ => break None,
-            }
-        };
-        let Some((line, col)) = p else { continue };
-        let rest: String = lines
-            .iter()
-            .skip(line.saturating_sub(1))
-            .take(40)
-            .enumerate()
-            .map(|(i, l)| {
-                if i == 0 {
-                    l.chars().skip(col).collect::<String>()
-                } else {
-                    (*l).to_string()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        // A delta-derived instance (`def SuggestionStyle := Json deriving Inhabited, ToJson`):
-        // its clause sits on a `def`/`abbrev` command, which lean-derive's handlers do not cover,
-        // on the command's line or on a line of its own under it, indented (`def LMVarIdSet := …`
-        // then `  deriving Inhabited, EmptyCollection`) or at column 0 (Std.Time's units:
-        // `@[expose] def Offset : Type := UnitVal 86400` then `deriving Repr, Inhabited, …`): the
-        // command a `deriving` clause continues is the nearest line above that starts at column 0.
-        // A `deriving instance … for T` command is a command of its own and stays lean-derive's.
-        let line_text = lines.get(line.saturating_sub(1)).copied().unwrap_or("");
-        let clause = command_keyword(line_text) == Some("deriving")
-            && !line_text
-                .trim_start()
-                .strip_prefix("deriving")
-                .is_some_and(|r| r.trim_start().starts_with("instance"));
-        let owner = if clause {
-            lines[..line.saturating_sub(1)]
-                .iter()
-                .rev()
-                .find(|l| !l.is_empty() && !l.starts_with(char::is_whitespace))
-                .and_then(|l| command_keyword(l))
-        } else {
-            command_keyword(line_text)
-        };
-        if command_keyword(&rest).is_some_and(|k| matches!(k, "instance" | "def" | "abbrev"))
-            || owner.is_some_and(|k| matches!(k, "def" | "abbrev"))
-        {
-            out.insert(n.clone());
-        }
-    }
-    Ok(out)
-}
-
-/// The keyword of the command starting `text`, after its docstring, attributes and modifiers
-/// (`/-- … -/ @[simp] private instance …` → `instance`).
-fn command_keyword(text: &str) -> Option<&str> {
-    const MODIFIERS: [&str; 10] = [
-        "private",
-        "protected",
-        "public",
-        "noncomputable",
-        "partial",
-        "unsafe",
-        "nonrec",
-        "scoped",
-        "local",
-        "meta",
-    ];
-    let mut t = text.trim_start();
-    loop {
-        if let Some(r) = t.strip_prefix("/--") {
-            t = r.split_once("-/")?.1.trim_start();
-        } else if let Some(r) = t.strip_prefix("@[") {
-            // Attributes nest brackets (`@[implemented_by f, inline]`).
-            let mut depth = 1usize;
-            let mut end = None;
-            for (i, ch) in r.char_indices() {
-                match ch {
-                    '[' => depth += 1,
-                    ']' => {
-                        depth -= 1;
-                        if depth == 0 {
-                            end = Some(i);
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            t = r[end? + 1..].trim_start();
-        } else {
-            let word = t
-                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .next()
-                .unwrap_or("");
-            if word.is_empty() {
-                return None;
-            }
-            if MODIFIERS.contains(&word) {
-                t = t[word.len()..].trim_start();
-                continue;
-            }
-            return Some(word);
-        }
-    }
 }
 
 /// Each declaration of `module` with a range (`Lean.declRangeExt`, in any part of its `.olean`
@@ -1049,7 +883,7 @@ impl Inventory {
 }
 
 /// The names of a constructor's fields (its binders after the type's parameters).
-fn ctor_field_names(tdb: &crate::types::TypeDb, ctor: &str, num_params: u32) -> Vec<String> {
+fn ctor_field_names(tdb: &crate::abi::types::TypeDb, ctor: &str, num_params: u32) -> Vec<String> {
     use slean_term::{ExprId, ExprView, Terms};
     let Some(rec) = tdb.record(ctor) else {
         return Vec::new();
@@ -1066,26 +900,6 @@ fn ctor_field_names(tdb: &crate::types::TypeDb, ctor: &str, num_params: u32) -> 
         e = body;
     }
     out
-}
-
-/// Whether `name` is a derived instance of one of the classes lean-derive generates (spec 002
-/// FR17): its instance object (`…inst<Class>…`), an instance function under it or its
-/// `.default`. Those are lean-derive's.
-pub fn is_derived_instance(name: &str) -> bool {
-    const CLASSES: [&str; 8] = [
-        "BEq",
-        "Hashable",
-        "Repr",
-        "ToJson",
-        "FromJson",
-        "Inhabited",
-        "DecidableEq",
-        "Ord",
-    ];
-    name.split('.').any(|c| {
-        c.strip_prefix("inst")
-            .is_some_and(|rest| CLASSES.iter().any(|k| rest.starts_with(k)))
-    })
 }
 
 /// spec 016 FR53: whether the C symbol `s` names a function the compiler made (a specialization, a
@@ -1127,7 +941,7 @@ pub(crate) fn head_const(
 /// constant (`_boxed`, `_redArg`, specializations, lambdas, closed terms).
 pub fn signature_stats(
     search_path: &[PathBuf],
-    tdb: &crate::types::TypeDb,
+    tdb: &crate::abi::types::TypeDb,
     modules: &[String],
 ) -> Result<BTreeMap<String, usize>, String> {
     use slean_term::{ExprId, ExprView, Terms};
@@ -1188,7 +1002,7 @@ const AUX_SUFFIXES: &[&str] = &[
 /// formers and the elaborator's auxiliary definitions (recursors, matchers, ...) are left out.
 pub fn without_symbol(
     search_path: &[PathBuf],
-    tdb: &crate::types::TypeDb,
+    tdb: &crate::abi::types::TypeDb,
     modules: &[String],
 ) -> Result<BTreeMap<String, Vec<String>>, String> {
     use slean_db::format::kind;

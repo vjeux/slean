@@ -6,8 +6,8 @@
 //! RPC reference carries, a widget's `props`, `SubExpr.Pos`, or a type deriving it itself), and
 //! the object types such fields read as (lean-derive's `cast`).
 
-use crate::derive_attrs::Shape;
-use crate::types::{Inductive, RustTy, TypeDb};
+use crate::abi::derive_attrs::Shape;
+use crate::abi::types::{Inductive, RustTy, TypeDb};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::ExprId;
 
@@ -146,7 +146,7 @@ impl TypeDb {
         match ty {
             RustTy::Param(_) => true,
             RustTy::Bool | RustTy::Nat | RustTy::Str => true,
-            RustTy::Scalar(crate::types::Scalar::U64) => true,
+            RustTy::Scalar(crate::abi::types::Scalar::U64) => true,
             RustTy::Enum { path, .. } => JSON_ENUMS.contains(&path.as_str()) || ok.contains(path),
             RustTy::Array(t) | RustTy::Option(t) => self.rpc_field_ok(t, last, ok),
             RustTy::View {

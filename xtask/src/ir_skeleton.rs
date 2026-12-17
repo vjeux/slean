@@ -226,7 +226,7 @@ pub(crate) fn skeleton_parts_from_ir(
     skip: &BTreeSet<String>,
     import_order: &[(String, bool)],
     lean_h_inline: &rustc_hash::FxHashSet<String>,
-    schedule: &[lean_abi_gen::calls::Step],
+    schedule: &[crate::abi::calls::Step],
 ) -> SkeletonParts {
     use slean_ir::interp::Env as _;
     let mut decls: BTreeMap<String, &Decl> = ir
@@ -294,10 +294,10 @@ pub(crate) fn skeleton_parts_from_ir(
     let c_sym = |n: &slean_ir::name::Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));
     for step in schedule {
         match step {
-            lean_abi_gen::calls::Step::Init(e) if e.init_fn.is_some() => {
+            crate::abi::calls::Step::Init(e) if e.init_fn.is_some() => {
                 add_global(c_sym(&e.decl));
             }
-            lean_abi_gen::calls::Step::Constant { name, .. } => {
+            crate::abi::calls::Step::Constant { name, .. } => {
                 add_global(c_sym(name));
             }
             _ => {}

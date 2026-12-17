@@ -2,7 +2,7 @@
 # `monad` layers), one per line, tab-separated: the monad's Lean name, the handle, its number of
 # trailing arguments, and what the check does with each slot, in compiled order (`-` a context,
 # `c` a state cell it compares, `r` a state cell it only restores between its two runs, `s` a
-# scalar passed unboxed, `v` a state passed and returned by value). Read by lean-abi-gen
+# scalar passed unboxed, `v` a state passed and returned by value). Read by lean-export-abi and xtask
 # (calls/skeleton.rs IMPORT_HANDLES); a change here regenerates only the crates with ports in the
 # changed monads (spec 016 FR40).
 Lean.Core.CoreM	CoreM	2	-c

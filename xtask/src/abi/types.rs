@@ -311,18 +311,6 @@ pub struct Inductive {
     pub is_rec: bool,
 }
 
-/// A derived instance function, for the instance object over it (spec 002 FR17).
-#[derive(Clone, Debug, Default)]
-pub struct DerivedFn {
-    /// The C symbol a closure over the function names: its `___boxed` form when it has one.
-    pub closure_sym: String,
-    /// Its parameter count.
-    pub arity: usize,
-    /// Whether the instance declaration itself is a constant (an IR declaration without
-    /// parameters).
-    pub inst_const: bool,
-}
-
 /// The declarations and compiler layout data of `Init`, `Std`, `Lean` and `Lake`.
 /// A module's structures (`structureExt`): structure name -> its fields in order, each with the
 /// parent structure of a subobject field.
@@ -348,8 +336,8 @@ pub struct TypeDb {
     pub derive_emitted: Vec<(String, String, &'static str, Vec<bool>)>,
     /// Instance function declaration -> what the instance object over it needs (set by
     /// [`TypeDb::find_derived`]).
-    pub derived_fns: FxHashMap<String, DerivedFn>,
-    /// The types with a derived `RpcEncodable` instance (its `enc` and `dec`, crate::derive_rpc).
+    pub derived_fns: FxHashSet<String>,
+    /// The types with a derived `RpcEncodable` instance (its `enc` and `dec`, crate::abi::derive_rpc).
     pub rpc_types: FxHashSet<String>,
     /// (Type name, class) -> its derived instance's name, when not `<ns>.inst<Class><Last>` (a
     /// `deriving instance` command names it after its own namespace: `Lean.Syntax.instRepr`).
@@ -379,15 +367,15 @@ pub struct TypeDb {
     pub rust_valued: std::sync::OnceLock<FxHashSet<String>>,
     /// `<structure>.<field>`: the object fields whose safe views get an in-place update
     /// `update_<field>` (spec 016 FR49; `abi-gen --safe` reads them from
-    /// crates/lean-abi-gen/updates.txt).
+    /// xtask/src/abi/updates.txt).
     pub updates: FxHashSet<String>,
     /// The ones [`TypeDb::emit_safe_views`] generated.
     pub updates_emitted: std::sync::Mutex<FxHashSet<String>>,
-    /// spec 016 FR60: the types the workspace names (crates/lean-abi-gen/types-used.txt): when
+    /// spec 016 FR60: the types the workspace names (xtask/src/abi/types-used.txt): when
     /// set, [`TypeDb::emit_safe_views`] emits only those and the types they reach.
     pub keep_types: Option<FxHashSet<String>>,
     /// spec 016 FR60: the functional updates (`with_<field>`) the workspace calls
-    /// (crates/lean-abi-gen/with-used.txt): when set, the others are left out, but for the types
+    /// (xtask/src/abi/with-used.txt): when set, the others are left out, but for the types
     /// lean-derive derives.
     pub keep_withs: Option<FxHashSet<String>>,
     /// The types whose updates stay whatever `keep_withs` says: lean-derive's expansions (a
@@ -680,7 +668,7 @@ impl TypeDb {
             trivial,
             emitted: None,
             derived: FxHashMap::default(),
-            derived_fns: FxHashMap::default(),
+            derived_fns: FxHashSet::default(),
             rpc_types: FxHashSet::default(),
             derived_inst: FxHashMap::default(),
             ambiguous_inst: Default::default(),
@@ -1090,15 +1078,16 @@ mod tests {
         let tdb = TypeDb::load(&tmp).expect("TypeDb::load from .store.slean");
         assert!(tdb.modules.iter().any(|m| m == "Init.Prelude"));
         assert!(tdb.layouts.contains_key("Nat.succ"));
-        let ir_store =
-            crate::calls::module_ir(std::slice::from_ref(&tmp), "Init.Prelude").expect("module_ir");
+        let ir_store = crate::abi::calls::module_ir(std::slice::from_ref(&tmp), "Init.Prelude")
+            .expect("module_ir");
         let ir_stock =
-            crate::calls::module_ir(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
+            crate::abi::calls::module_ir(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
         assert_eq!(ir_store.decls.len(), ir_stock.decls.len());
-        let ranges_store = crate::calls::decl_ranges(std::slice::from_ref(&tmp), "Init.Prelude")
-            .expect("decl_ranges");
+        let ranges_store =
+            crate::abi::calls::decl_ranges(std::slice::from_ref(&tmp), "Init.Prelude")
+                .expect("decl_ranges");
         let ranges_stock =
-            crate::calls::decl_ranges(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
+            crate::abi::calls::decl_ranges(std::slice::from_ref(&stock), "Init.Prelude").unwrap();
         assert_eq!(ranges_store.len(), ranges_stock.len());
         let env = slean_ir::fileenv::FileEnv::open_modules(
             &[slean_ir::name::Name::from_dotted("Init.Prelude")],

@@ -1,6 +1,6 @@
 //! lean.h's `static inline` primitives that compiled Lean calls with no symbol to link against, as
 //! Rust functions with lean.h's exact semantics, for code generated from Lean's IR (spec 016 FR53:
-//! lean-abi-gen's `prim_more` writes calls of them).
+//! the abi module's `prim_more` read them).
 
 use crate::{LArray, Nat, Obj, Value as _};
 

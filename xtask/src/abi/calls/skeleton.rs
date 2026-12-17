@@ -1,11 +1,11 @@
 //! Module skeletons: one typed Rust function per compiled definition of a
 //! module, forwarding to its compiled code by its C symbol. Parameter and result types come from
-//! the definition's Lean type ([`crate::types::TypeDb::rust_type_in`]); borrowing, boxing and
+//! the definition's Lean type ([`crate::abi::types::TypeDb::rust_type_in`]); borrowing, boxing and
 //! erasure come from its IR signature; a `MetaM` or `CoreM` function takes the monad's handle
 //! (`lean_types::monad`) in place of the contexts and state cells its type unfolds to.
 
 use super::sig::{Signature, signature};
-use crate::types::{Abi, RustTy, TypeDb, rust_ident, snake};
+use crate::abi::types::{Abi, RustTy, TypeDb, rust_ident, snake};
 use rustc_hash::FxHashSet;
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
@@ -22,25 +22,20 @@ pub struct Skeleton {
     pub functions: usize,
     /// Compiled definitions without a function, with the reason.
     pub skipped: Vec<(String, String)>,
-    /// `lean_obj::global!` items (the module's constants, for the crates' globals readers).
-    pub globals: String,
 }
 
 /// A monad with a handle in `lean_types::monad`: its Lean name, the handle's type, and the fields
-/// holding the arguments it stands for, in their order (crates/lean-abi-gen/handles.txt, spec 016
+/// holding the arguments it stands for, in their order (xtask/src/abi/handles.txt, spec 016
 /// FR40).
 pub(crate) static HANDLES: std::sync::LazyLock<
     Vec<(&'static str, &'static str, &'static [&'static str])>,
 > = std::sync::LazyLock::new(|| {
-    table_rows(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/handles.txt"
-    )))
-    .map(|f| {
-        let fields: Vec<&'static str> = f[2].split(' ').collect();
-        (f[0], f[1], &*Box::leak(fields.into_boxed_slice()))
-    })
-    .collect()
+    table_rows(include_str!("../handles.txt"))
+        .map(|f| {
+            let fields: Vec<&'static str> = f[2].split(' ').collect();
+            (f[0], f[1], &*Box::leak(fields.into_boxed_slice()))
+        })
+        .collect()
 });
 
 /// The rows of a handle table file: its lines other than blank ones and `#` comments, each split
@@ -233,19 +228,19 @@ fn agrees(rt: &RustTy, t: &IrType) -> bool {
 }
 
 /// The Rust type for a value whose Lean type maps to `rt` and whose IR type is `t`: `rt` when
-/// they agree, else the IR's own (`crate::Obj` for an object, the scalar for a scalar).
+/// they agree, else the IR's own (`crate::abi::Obj` for an object, the scalar for a scalar).
 pub(crate) fn fit(rt: RustTy, t: &IrType) -> RustTy {
     if agrees(&rt, t) {
         return rt;
     }
     match t {
-        IrType::UInt8 => RustTy::Scalar(crate::types::Scalar::U8),
-        IrType::UInt16 => RustTy::Scalar(crate::types::Scalar::U16),
-        IrType::UInt32 => RustTy::Scalar(crate::types::Scalar::U32),
-        IrType::UInt64 => RustTy::Scalar(crate::types::Scalar::U64),
-        IrType::USize => RustTy::Scalar(crate::types::Scalar::USize),
-        IrType::Float => RustTy::Scalar(crate::types::Scalar::F64),
-        IrType::Float32 => RustTy::Scalar(crate::types::Scalar::F32),
+        IrType::UInt8 => RustTy::Scalar(crate::abi::types::Scalar::U8),
+        IrType::UInt16 => RustTy::Scalar(crate::abi::types::Scalar::U16),
+        IrType::UInt32 => RustTy::Scalar(crate::abi::types::Scalar::U32),
+        IrType::UInt64 => RustTy::Scalar(crate::abi::types::Scalar::U64),
+        IrType::USize => RustTy::Scalar(crate::abi::types::Scalar::USize),
+        IrType::Float => RustTy::Scalar(crate::abi::types::Scalar::F64),
+        IrType::Float32 => RustTy::Scalar(crate::abi::types::Scalar::F32),
         _ => RustTy::Obj,
     }
 }
@@ -357,7 +352,7 @@ pub(crate) fn handle_of(
 /// A type's spelling in a signature: scalars by value, handles with their scalar arguments boxed
 /// (the views' convention).
 pub(crate) fn spell(rt: &RustTy) -> String {
-    crate::views::render_field(rt, &[])
+    crate::abi::views::render_field(rt, &[])
 }
 
 /// Rust code turning the owned C-ABI value `x` into a value of `rt`.
@@ -400,42 +395,7 @@ pub(crate) fn spine(
 
 /// The skeleton of `module` from its IR declarations `decls`.
 pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
-    module_render(tdb, env, st, decls, Render::Skeleton)
-}
-
-/// `module`'s compiled declarations as `lean_obj::import!` items (SAFETY.md tier 2):
-/// the same declarations and names as [`module_skeleton`], typed with lean-types' handles. An
-/// extern whose C function is in `inline` (lean.h's `static inline` functions,
-/// [`lean_h_inline_functions`]) has no symbol to link and is skipped.
-pub fn module_imports(
-    tdb: &TypeDb,
-    env: &FileEnv,
-    st: &mut Local,
-    decls: &[Decl],
-    inline: &rustc_hash::FxHashSet<String>,
-) -> Skeleton {
-    module_imports_kept(tdb, env, st, decls, inline, &|_, _| true)
-}
-
-/// [`module_imports`] restricted to the items whose Rust names `keep` accepts (spec 016 FR47:
-/// the ones the workspace reaches); the others are left out without a `skipped` entry.
-pub fn module_imports_kept(
-    tdb: &TypeDb,
-    env: &FileEnv,
-    st: &mut Local,
-    decls: &[Decl],
-    inline: &rustc_hash::FxHashSet<String>,
-    keep: &dyn Fn(&str, &str) -> bool,
-) -> Skeleton {
-    let mut sk = module_render(tdb, env, st, decls, Render::Import(inline, keep));
-    if sk.functions > 0 {
-        sk.code = format!("lean_obj::import! {{\n{}}}\n", sk.code);
-    }
-    if !sk.globals.is_empty() {
-        sk.code
-            .push_str(&format!("lean_obj::global! {{\n{}}}\n", sk.globals));
-    }
-    sk
+    module_render(tdb, env, st, decls)
 }
 
 /// The functions lean.h defines `static inline` (`static inline lean_object * lean_ctor_get(`):
@@ -455,24 +415,7 @@ pub fn lean_h_inline_functions(lean_h: &str) -> rustc_hash::FxHashSet<String> {
         .collect()
 }
 
-#[derive(Clone, Copy)]
-enum Render<'a> {
-    Skeleton,
-    /// lean.h's inline functions, and which items to generate, by item name and Lean declaration
-    /// (spec 016 FR47).
-    Import(
-        &'a rustc_hash::FxHashSet<String>,
-        &'a dyn Fn(&str, &str) -> bool,
-    ),
-}
-
-fn module_render(
-    tdb: &TypeDb,
-    env: &FileEnv,
-    st: &mut Local,
-    decls: &[Decl],
-    render: Render<'_>,
-) -> Skeleton {
+fn module_render(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
     let mut sk = Skeleton::default();
     // Names first, so that colliding ones are told apart by their namespace.
     let mut fns: Vec<(&Decl, u32)> = Vec::new();
@@ -516,19 +459,6 @@ fn module_render(
             }
             name
         };
-        // spec 016 FR47: an item the workspace does not reach is left out (after naming, so the
-        // names of the others do not depend on which are kept). A constant is a `global!` item,
-        // its name upper-cased.
-        if let Render::Import(_, keep) = render {
-            let item = if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
-                name.trim_start_matches("r#").to_uppercase()
-            } else {
-                name.clone()
-            };
-            if !keep(&item, &lean) {
-                continue;
-            }
-        }
         let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
         let arity = d.params().len();
         let Some(sig) = signature(tdb, st, ty, arity) else {
@@ -538,20 +468,7 @@ fn module_render(
             ));
             continue;
         };
-        let rendered = match render {
-            Render::Skeleton => function(tdb, env, st, d, &sig, &name),
-            Render::Import(_, _) if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
-                match global_item(tdb, env, st, d, &sig, &name) {
-                    Ok(item) => {
-                        sk.globals.push_str(&item);
-                        continue;
-                    }
-                    Err(why) => Err(why),
-                }
-            }
-            Render::Import(inline, _) => import_item(tdb, env, st, d, &sig, &name, inline),
-        };
-        match rendered {
+        match function(tdb, env, st, d, &sig, &name) {
             Ok(code) => {
                 sk.code.push_str(&code);
                 sk.functions += 1;
@@ -566,14 +483,13 @@ fn module_render(
 /// (lean-types' `monad` layers), their numbers of trailing arguments, and what the check does
 /// with each slot, in compiled order (`-` a context, `c` a state cell it compares, `r` a state
 /// cell it only restores between its two runs: grind's goal, grind and sym states, spec 025 FR5).
-/// The rows live in crates/lean-abi-gen/import-handles.txt (spec 016 FR40).
+/// The rows live in crates/lean-export-abi/import-handles.txt (spec 016 FR40).
 pub(crate) static IMPORT_HANDLES: std::sync::LazyLock<
     Vec<(&'static str, &'static str, usize, &'static str)>,
 > = std::sync::LazyLock::new(|| {
-    table_rows(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/import-handles.txt"
-    )))
+    table_rows(include_str!(
+        "../../../../crates/lean-export-abi/import-handles.txt"
+    ))
     .map(|f| {
         (
             f[0],
@@ -588,305 +504,6 @@ pub(crate) static IMPORT_HANDLES: std::sync::LazyLock<
 /// A type of an `import!` item: lean-types' spelling (`safe_views`), from outside lean-types.
 pub(crate) fn lt(s: String) -> String {
     s.replace("crate::", "lean_types::")
-}
-
-/// A value's lean-types type in an argument or result position: scalars unboxed (enums as their
-/// representation), the rest handles, unit-like values as `Obj`.
-fn lt_value(rt: &RustTy, g: &[u32]) -> String {
-    match rt {
-        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".into(),
-        RustTy::Enum { repr, .. } => repr.rust().into(),
-        RustTy::Bool | RustTy::Scalar(_) | RustTy::Char => lt(crate::safe_views::fty(rt, g)),
-        _ => lt(crate::safe_views::sty(rt, g)),
-    }
-}
-
-/// One `global!` item: a constant's global variable (spec 016 FR7), for an object-typed constant.
-fn global_item(
-    tdb: &TypeDb,
-    env: &FileEnv,
-    st: &mut Local,
-    d: &Decl,
-    sig: &Signature,
-    name: &str,
-) -> Result<String, String> {
-    if let Some(slean_ir::name::Comp::Str(s)) = d.name().comps().last()
-        && s.starts_with('_')
-    {
-        return Err(format!("an auxiliary declaration (`{s}`)"));
-    }
-    if d.result_type().is_scalar() {
-        return Err("a scalar constant (global! holds objects)".into());
-    }
-    let rt = match ret_of(tdb, st, sig, d) {
-        Ret::Plain(rt) => rt,
-        Ret::Eio { .. } => return Err("an EIO constant".into()),
-    };
-    let mut generics = std::collections::BTreeSet::new();
-    params_of(&rt, &mut generics);
-    let symbol = env
-        .export_name(d.name())
-        .unwrap_or_else(|| env.symbol_stem(d.name()));
-    let ty = match rt {
-        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".to_string(),
-        rt => lt(crate::safe_views::sty(&rt, &[])),
-    };
-    // A polymorphic constant has one value for every instance: its parameters read as `Obj`.
-    let ty = ty
-        .split_inclusive(|c: char| !c.is_alphanumeric() && c != '_')
-        .map(|w| {
-            let (word, sep) = w.split_at(
-                w.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '_')
-                    .len(),
-            );
-            let param = word
-                .strip_prefix('T')
-                .and_then(|n| n.parse::<u32>().ok())
-                .is_some_and(|n| generics.contains(&n));
-            if param {
-                format!("lean_obj::Obj{sep}")
-            } else {
-                w.to_string()
-            }
-        })
-        .collect::<String>();
-    Ok(format!(
-        "    /// `{}`\n    pub static {}: {ty} = \"{symbol}\";\n",
-        d.name(),
-        name.trim_start_matches("r#").to_uppercase()
-    ))
-}
-
-/// One `import!` item: the safe signature, the C symbol and the C argument list in compiled
-/// order.
-fn import_item(
-    tdb: &TypeDb,
-    env: &FileEnv,
-    st: &mut Local,
-    d: &Decl,
-    sig: &Signature,
-    name: &str,
-    inline: &rustc_hash::FxHashSet<String>,
-) -> Result<String, String> {
-    let arity = d.params().len() as u32;
-    let lean = d.name().to_string();
-    let (symbol, extern_c) = match d {
-        Decl::Extern { ext, .. } => match ext.iter().find(|e| {
-            matches!(e, ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _)
-                if { let s = b.to_string(); s == "c" || s == "all" })
-        }) {
-            Some(ExternEntry::Standard(_, c)) => (c.clone(), true),
-            Some(ExternEntry::Inline(..)) => return Err("an inline C extern".into()),
-            _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
-        },
-        _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
-    };
-    if extern_c && inline.contains(&symbol) {
-        return Err("an extern whose C function lean.h defines static inline (no symbol)".into());
-    }
-    if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
-        return Err("a constant (a global, for global!)".into());
-    }
-    // Compiler-made or macro-made declarations (`_override` constructors, which lean-glue has,
-    // `_aux_…_macroRules_…`, …) are not what ports call.
-    if let Some(slean_ir::name::Comp::Str(s)) = d.name().comps().last()
-        && s.starts_with('_')
-    {
-        return Err(format!("an auxiliary declaration (`{s}`)"));
-    }
-    let monad = sig.monad_name(tdb);
-    let monad_args = sig
-        .params
-        .iter()
-        .zip(d.params())
-        .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
-        .count();
-    let found = IMPORT_HANDLES
-        .iter()
-        .find(|(m, _, n, _)| monad.as_deref() == Some(*m) && *n == monad_args);
-    // spec 016 FR33: a value-state monad (`MacroM`) keeps its raw import under the declaration's
-    // name, as before it had a handle, with a wrapper over its handle beside it (`<name>_m`).
-    let value_state = found.is_some_and(|(_, _, _, roles)| roles.contains('v'));
-    let handle = found.filter(|_| !value_state);
-    let mut generics: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
-    let mut rust_params: Vec<String> = Vec::new();
-    let mut call: Vec<String> = Vec::new();
-    let mut slots = 0;
-    let mut owned_slots: Vec<usize> = Vec::new();
-    // The value-state monad's context and state: whether each is borrowed.
-    let mut vs_borrows: Vec<bool> = Vec::new();
-    if let Some((_, h, _, _)) = handle {
-        rust_params.push(format!("m: &mut lean_types::monad::{h}<'_>"));
-    }
-    for (i, (p, q)) in sig.params.iter().zip(d.params()).enumerate() {
-        if q.ty == IrType::Void {
-            continue;
-        }
-        if slots > 0 && !(p.from_monad && handle.is_some()) {
-            return Err("the monad's arguments are not the last ones".into());
-        }
-        if q.ty == IrType::Erased {
-            if !extern_c {
-                call.push("_".into());
-            }
-            continue;
-        }
-        if p.from_monad && handle.is_some() {
-            // A scalar (a scalar reader's value) has no reference to take.
-            if !q.borrow && !q.ty.is_scalar() {
-                owned_slots.push(slots);
-            }
-            slots += 1;
-            continue;
-        }
-        let rt = tdb.rust_type_in(st, p.ty, p.depth, arity);
-        if rt == RustTy::Erased {
-            if q.ty.is_scalar() {
-                return Err("an erased scalar argument".into());
-            }
-            call.push("_".into());
-            continue;
-        }
-        let rt = fit(rt, &q.ty);
-        params_of(&rt, &mut generics);
-        let g: Vec<u32> = generics.iter().copied().collect();
-        let pname = format!(
-            "{}{}",
-            rust_ident(&param_name(&tdb.name(p.name))).trim_start_matches("r#"),
-            i
-        );
-        let ty = lt_value(&rt, &g);
-        if q.borrow && !q.ty.is_scalar() {
-            rust_params.push(format!("{pname}: &{ty}"));
-        } else {
-            rust_params.push(format!("{pname}: {ty}"));
-        }
-        if value_state && p.from_monad {
-            vs_borrows.push(q.borrow && !q.ty.is_scalar());
-        }
-        call.push(pname);
-    }
-    if handle.is_some() {
-        let owned = if owned_slots.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " owned({})",
-                owned_slots
-                    .iter()
-                    .map(|k| k.to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        };
-        // A scalar reader's value (`s` in the handle's roles), passed unboxed.
-        let scalar_slots: Vec<String> = handle
-            .map(|(_, _, _, roles)| {
-                roles
-                    .bytes()
-                    .enumerate()
-                    .filter(|(_, r)| *r == b's')
-                    .map(|(k, _)| k.to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
-        let scalar = if scalar_slots.is_empty() {
-            String::new()
-        } else {
-            format!(" scalar({})", scalar_slots.join(", "))
-        };
-        call.push(format!("m..{slots}{owned}{scalar}"));
-    }
-    let ret_ty = match ret_of(tdb, st, sig, d) {
-        Ret::Plain(rt) => {
-            params_of(&rt, &mut generics);
-            let g: Vec<u32> = generics.iter().copied().collect();
-            lt_value(&rt, &g)
-        }
-        Ret::Eio { value, error } => {
-            params_of(&value, &mut generics);
-            params_of(&error, &mut generics);
-            let g: Vec<u32> = generics.iter().copied().collect();
-            format!(
-                "core::result::Result<{}, {}>",
-                lt_value(&value, &g),
-                lt_value(&error, &g)
-            )
-        }
-    };
-    let generic_ids: Vec<u32> = generics.iter().copied().collect();
-    let arg_names: Vec<String> = call.iter().filter(|c| *c != "_").cloned().collect();
-    let call_list: Vec<String> = call.clone();
-    let generics = if generics.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "<{}>",
-            generics
-                .iter()
-                .map(|i| format!("T{i}: lean_obj::Value"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    };
-    let in_order = call.len() == rust_params.len() - usize::from(handle.is_some())
-        && handle.is_none()
-        && !call.iter().any(|c| c == "_");
-    let call = if in_order {
-        String::new()
-    } else {
-        format!("({})", call.join(", "))
-    };
-    let line = format!(
-        "    /// `{lean}`\n    pub fn {name}{generics}({}) -> {ret_ty} = \"{symbol}\"{call};\n",
-        rust_params.join(", ")
-    );
-    if !value_state {
-        return Ok(line);
-    }
-    // spec 016 FR33: `<name>_m` over a `MacroM` handle: it passes the handle's context and state
-    // (the raw import's last two arguments) and keeps the result's state as the handle's.
-    let (head, args) = spine(tdb, st, sig.result);
-    let n = rust_params.len();
-    if head.as_deref() != Some("EStateM.Result")
-        || args.len() != 3
-        || vs_borrows.len() != 2
-        || arg_names.len() != n
-    {
-        return Err("a MacroM function whose result is not an EStateM.Result".into());
-    }
-    let mut g_set: std::collections::BTreeSet<u32> = generic_ids.iter().copied().collect();
-    let value = tdb.rust_type_in(st, args[2], arity, arity);
-    let error = tdb.rust_type_in(st, args[0], arity, arity);
-    params_of(&value, &mut g_set);
-    params_of(&error, &mut g_set);
-    if g_set.len() != generic_ids.len() {
-        return Err("a MacroM result naming type parameters its raw import does not".into());
-    }
-    let stored = |rt: &RustTy| match rt {
-        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".to_string(),
-        _ => lt(crate::safe_views::sty(rt, &generic_ids)),
-    };
-    let (vt, et) = (stored(&value), stored(&error));
-    if vs_borrows[1] {
-        // A borrowed state cannot be moved out for the call: the raw import only.
-        return Ok(line);
-    }
-    // The C arguments: the declaration's own (`_` for an erased one), then the handle's context
-    // (owned when the IR takes it owned) and its state, moved out (`m..2 value`).
-    let own_call: String = call_list[..call_list.len() - 2]
-        .iter()
-        .map(|a| format!("{a}, "))
-        .collect();
-    let owned_ctx = if vs_borrows[0] { "" } else { " owned(0)" };
-    let m_line = format!(
-        "    /// `{lean}` over a `MacroM` handle: its context and state, the result's state kept as\n    /// the handle's (spec 016 FR33).\n    pub fn {name}_m{generics}(m: &mut lean_types::monad::MacroM<'_>{}) -> core::result::Result<{vt}, {et}> = \"{symbol}\"({own_call}m..2 value{owned_ctx});\n",
-        rust_params[..n - 2]
-            .iter()
-            .map(|p| format!(", {p}"))
-            .collect::<String>(),
-    );
-    Ok(format!("{line}{m_line}"))
 }
 
 /// One forwarding function.
