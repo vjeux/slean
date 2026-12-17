@@ -528,6 +528,16 @@ pub(crate) struct Vk<
     /// The order of the inductive block the reference port is checking
     /// ([`crate::inductive::BlockChecker`]).
     block: u32,
+    /// An unsafe or partial definition and the definitions of its block, visible while its
+    /// value is checked (Lean's `add_mutual`; spec 014 FR15).
+    block_defs: smallvec::SmallVec<[NameId; 4]>,
+    /// The safety mode of the declaration being checked: which constants its terms may use.
+    safety: DefinitionSafety,
+    /// The safety mode of the inductive block the reference port is checking.
+    block_safety: DefinitionSafety,
+    /// Bumped by a use of a constant only the declaration's safety mode or block allows: a
+    /// check that made one holds for that declaration alone.
+    mode_uses: u64,
     names: Names,
     // Values.
     vals: Vec<Node>,
@@ -995,6 +1005,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             level_eq: FxHashMap::default(),
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
+            block_defs: smallvec::SmallVec::new(),
+            safety: DefinitionSafety::Safe,
+            block_safety: DefinitionSafety::Safe,
+            mode_uses: 0,
             scoped: 0,
             eager: false,
             debug_unfolds: 0,
@@ -1651,7 +1665,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && !self.own_consts.is_empty()
             && let Some(&(c, order)) = self.own_consts.get(&n)
         {
-            return (order < self.limit).then_some(c);
+            return (order < self.limit || self.block_defs.contains(&n)).then_some(c);
         }
         let env: &'a Env = self.env;
         match env.get(n) {
@@ -1659,7 +1673,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(e) if e.order == self.block_types && matches!(e.info, ConstantInfo::Induct(_)) => {
                 Some(&e.info)
             }
-            Some(_) => None,
+            // An unsafe or partial definition's block, while its value is checked.
+            Some(e) => self.block_defs.contains(&n).then_some(&e.info),
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }

@@ -35,6 +35,9 @@ pub(crate) trait BlockChecker {
     /// Type-checks the closed store term `e`, with universe parameters `lparams`, seeing the
     /// constants `vis` names. `Ok(false)`: not checked (the caller checks the term itself).
     fn check_block_term(&mut self, e: ExprId, lparams: &[NameId], vis: BlockVis) -> R<bool>;
+    /// Starts deciding for a block, checking its terms in its safety mode: an unsafe block's may
+    /// use unsafe constants.
+    fn begin_block(&mut self, is_unsafe: bool);
     /// The first of the `n` parameters of `b` whose type is not definitionally that of the same
     /// parameter of `a`, the block's first type, its binders exposed by `whnf` (each pair under one
     /// local of `a`'s parameter's type): `b` another of the block's types when `b_whnf`, its binders
@@ -469,9 +472,11 @@ impl Checker<'_> {
         } else {
             DefinitionSafety::Safe
         };
-        // The block checker sees the export's terms, and only for a safe declaration (it rejects
-        // unsafe constants, which an unsafe declaration may use).
-        let nbe = nbe.filter(|_| !d.is_unsafe);
+        // The block checker sees the export's terms, in the declaration's safety mode.
+        let mut nbe = nbe;
+        if let Some(n) = nbe.as_deref_mut() {
+            n.begin_block(d.is_unsafe);
+        }
         let deferred = nbe.is_some();
         let r = AddInductive::new(&res.aux_decl, nnested, d, nbe).run(self);
         self.safety = saved_safety;
