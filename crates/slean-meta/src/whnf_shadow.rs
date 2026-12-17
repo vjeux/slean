@@ -1786,20 +1786,22 @@ fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::
         None
     };
     let aux_recursor = crate::completion_name::is_aux_recursor(&env, &name);
+    // `unfoldDefinition?`: `env.find? (skipRealize := true) (mkSmartUnfoldingNameFor c)`; a
+    // `_sunfold` not realized yet leaves `c` to its own value (`fib 50 = 12586269025 := rfl`
+    // unfolds `Nat.brecOn`, whose `below` shares every value, not the exponential `_sunfold`).
     let sname = Name::str(name.clone(), lean_obj::LString::new("_sunfold"));
-    let sunfold =
-        slean_env::environment::find(&env, &sname, false).and_then(|ci| match ci.view() {
-            ConstantInfoView::DefnInfo { val } => {
-                let params: Vec<Name> = val
-                    .to_constant_val()
-                    .level_params()
-                    .iter()
-                    .cloned()
-                    .collect();
-                Some((params, val.value().clone()))
-            }
-            _ => None,
-        });
+    let sunfold = slean_env::environment::find(&env, &sname, true).and_then(|ci| match ci.view() {
+        ConstantInfoView::DefnInfo { val } => {
+            let params: Vec<Name> = val
+                .to_constant_val()
+                .level_params()
+                .iter()
+                .cloned()
+                .collect();
+            Some((params, val.value().clone()))
+        }
+        _ => None,
+    });
     let projection = slean_core::proj_fns::get_projection_fn_info_q(env.clone(), name.clone())
         .get()
         .cloned()
