@@ -1388,13 +1388,27 @@ fn object_view(ty: &str) -> Option<bool> {
         || t.starts_with("LArray<")
         || t.starts_with("LTask<")
         || t.starts_with("LScalarArray<")
-        || matches!(t, "Obj" | "LString" | "Nat" | "Int" | "Closure");
+        || matches!(t, "Obj" | "LString" | "Nat" | "Int" | "Closure")
+        // A generic parameter (`T`, `T0`, `K`): a lean-calls call site generic over its `Value`s,
+        // which a port taking `Obj` gets through a retype (`Value::into_obj`, `Value::from_obj`).
+        || generic_param(t);
     view.then_some(borrowed)
+}
+
+/// Whether a type is a lone generic parameter name: an uppercase letter and digits (`T`, `T0`, `K`).
+fn generic_param(t: &str) -> bool {
+    let mut cs = t.chars();
+    cs.next().is_some_and(|c| c.is_ascii_uppercase()) && cs.all(|c| c.is_ascii_digit())
 }
 
 /// The retype a mismatch label (`expected \`A\`, found \`B\``) between two views of a Lean
 /// object calls for: `Some(borrowed)` when both are views, borrowed alike.
 pub fn retype_of(label: &str) -> Option<bool> {
+    // rustc names a generic parameter `type parameter \`T\``.
+    let label = label
+        .replace("expected type parameter `", "expected `")
+        .replace("found type parameter `", "found `");
+    let label = label.as_str();
     let rest = label.strip_prefix("expected `")?;
     let (want, rest) = rest.split_once("`, found `")?;
     let have = rest.strip_suffix('`')?;
@@ -3100,6 +3114,28 @@ mod tests {
 
     /// spec 016 FR54: an argument a rewritten call wants borrowed is borrowed, one it wants owned is
     /// cloned (positive control: a mismatch in the type itself is neither).
+    /// spec 016 FR54: a call site generic over its values (`T: Value`) reaches a port taking `Obj`
+    /// through a retype, both ways (positive control: a non-generic name is not a view).
+    #[test]
+    fn generic_parameters_retype_to_obj() {
+        assert_eq!(
+            retype_of("expected `Obj`, found type parameter `T`"),
+            Some(false)
+        );
+        assert_eq!(
+            retype_of("expected type parameter `T`, found `Obj`"),
+            Some(false)
+        );
+        assert_eq!(
+            retype_of("expected `&Lean<Inhabited<Obj>>`, found `&Lean<Inhabited<T>>`"),
+            Some(true)
+        );
+        assert_eq!(
+            retype_of("expected `Obj`, found type parameter `Foo`"),
+            None
+        );
+    }
+
     #[test]
     fn borrow_mismatches_are_converted() {
         assert_eq!(
