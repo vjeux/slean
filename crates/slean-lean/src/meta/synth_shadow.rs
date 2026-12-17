@@ -75,6 +75,8 @@ pub(crate) struct SynthState {
         slean_meta_arena::synth::NestedKey,
         (Option<AbstractResult>, u8),
     >,
+    /// The keys this question added to the kept nested answers ([`SynthHost::nested_insert`]).
+    nested_new: Vec<slean_meta_arena::synth::NestedKey>,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -111,31 +113,52 @@ pub(crate) struct SynthMemo {
         ExprId,
         (std::rc::Rc<[slean_meta_arena::synth::Instance]>, Obj),
     >,
-    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
+    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` holds
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
         (Option<AbstractResult>, u8),
     >,
-    nested_env: Option<Obj>,
+    /// The environment's `trackedGen` and `declChangeLog` size (while they stay, no environment
+    /// dependency of an answer changed: `validEnvDeps`), and the options the answers read that the
+    /// keys do not hold (`canonInstances`, `maxSynthPendingDepth`), and whether the environment
+    /// is exporting (which instances are visible, a key component of Lean's).
+    nested_stamp: Option<(u64, u64, bool, u32, bool)>,
 }
 
 impl SynthMemo {
-    /// What holds for a question with the erased instances `erased` in the environment `env` (by
-    /// address): hidden answers stay while the erased set is the same; `getUnify`'s and
-    /// `getInstances`' candidates and nested answers while the environment is (another can make
-    /// a constant reducible, which changes the keys).
-    fn refresh(&mut self, erased: &Obj, env: &Obj) {
+    /// What holds for a question with the erased instances `erased` and the stamp `stamp`
+    /// ([`SynthMemo::nested_stamp`]): hidden answers and `getInstances`' candidates stay while the
+    /// erased set is the same, nested answers while the stamp is.
+    fn refresh(&mut self, erased: &Obj, stamp: (u64, u64, bool, u32, bool)) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.instances.clear();
             self.erased = Some(erased.clone());
         }
-        if !self.nested_env.as_ref().is_some_and(|e| e.ptr_eq(env)) {
+        if self.nested_stamp != Some(stamp) {
             self.nested.clear();
-            self.nested_env = Some(env.clone());
+            self.nested_stamp = Some(stamp);
         }
     }
+}
+
+/// [`SynthMemo::nested_stamp`] for a question in `chk`'s environment and options.
+fn nested_stamp(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    canon: bool,
+) -> (u64, u64, bool, u32, bool) {
+    use slean_meta_arena::ArenaCtx as _;
+    let env = &chk.ctx.env;
+    (
+        crate::env::environment::tracked_gen(env)
+            .to_u64()
+            .unwrap_or(u64::MAX),
+        env.decl_change_log().size().to_u64().unwrap_or(u64::MAX),
+        canon,
+        chk.ctx.config().max_synth_pending_depth,
+        env.is_exporting(),
+    )
 }
 
 thread_local! {
@@ -537,6 +560,18 @@ impl SynthHost for MetaCtx {
         }
     }
 
+    fn nested_insert(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        closed: bool,
+        key: slean_meta_arena::synth::NestedKey,
+        v: (Option<AbstractResult>, u8),
+    ) {
+        if closed {
+            state(chk).nested_new.push(key.clone());
+        }
+        Self::nested_cache(chk, closed).insert(key, v);
+    }
+
     fn nested_cache<'c>(
         chk: &'c mut slean_kernel::Checker<'_, Self>,
         closed: bool,
@@ -629,6 +664,7 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
 /// declines), or compares its answer with Lean's (`Want::Answer`, `Want::Stuck`: the shadow).
 pub(crate) fn native_main(
     m: &mut MetaM<'_>,
+    key_ty: &Expr,
     ty: &Expr,
     max_result_size: usize,
     before: lean_types::lean::metavar_context::MetavarContext,
@@ -715,6 +751,7 @@ pub(crate) fn native_main(
         terms: 0,
         max_size: opts.max_size,
         nested_open: Default::default(),
+        nested_new: Vec::new(),
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -778,6 +815,9 @@ pub(crate) fn native_main(
             let out = (|| {
                 dec.begin(lctx.clone(), Some(before.clone()));
                 let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
+                    return Out::Skipped;
+                };
+                let Some(kid) = dec.expr(&mut chk.st, key_ty.as_obj()) else {
                     return Out::Skipped;
                 };
                 let mut li = Vec::new();
@@ -868,7 +908,8 @@ pub(crate) fn native_main(
                     .filter(|_| kept)
                     .unwrap_or_default();
                 let erased = state(chk).erased.clone();
-                memo.refresh(&erased, chk.ctx.env.as_obj());
+                let stamp = nested_stamp(chk, opts.canon);
+                memo.refresh(&erased, stamp);
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -884,11 +925,11 @@ pub(crate) fn native_main(
                 let t0 = shadowing.then(std::time::Instant::now);
                 let (r, steps) = if debug {
                     slean_meta_arena::with_trace(300, || {
-                        slean_meta_arena::synth::main(chk, tid, max_result_size)
+                        slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size)
                     })
                 } else {
                     (
-                        slean_meta_arena::synth::main(chk, tid, max_result_size),
+                        slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size),
                         Vec::new(),
                     )
                 };
@@ -1014,6 +1055,17 @@ pub(crate) fn native_main(
             }
             if ran {
                 *session = Some(GlueSession::take(chk));
+            }
+            // A declined question's nested answers go: Lean answers it, its own nested queries filling
+            // its cache. Only a question the engine answered leaves its answers to later ones.
+            let answered = matches!(out, Out::Agree(..) | Out::Differ(..));
+            if let Some(s) = chk.ctx.synth.as_mut() {
+                let new = std::mem::take(&mut s.nested_new);
+                if !answered && let Some(t) = s.tree.as_mut() {
+                    for k in &new {
+                        t.memo.nested.remove(k);
+                    }
+                }
             }
             if let Some(t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
                 SYNTH_MEMO.with(|m| *m.borrow_mut() = Some(t.memo));
@@ -1395,7 +1447,8 @@ pub(super) fn synth_pending_outside(
         let mut memo = SYNTH_MEMO
             .with(|x| x.borrow_mut().take())
             .unwrap_or_default();
-        memo.refresh(&erased, env.as_obj());
+        let stamp = nested_stamp(chk, seed.opts.canon);
+        memo.refresh(&erased, stamp);
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,
@@ -1413,6 +1466,7 @@ pub(super) fn synth_pending_outside(
             terms: chk.st.num_local_exprs(),
             max_size: seed.opts.max_size,
             nested_open: Default::default(),
+            nested_new: Vec::new(),
         }));
         let r = slean_meta_arena::synth::synth_pending(chk, m);
         if let Some(s) = chk.ctx.synth.take()

@@ -128,6 +128,15 @@ pub trait SynthHost: ArenaCtx {
         chk: &'c mut Checker<'_, Self>,
         closed: bool,
     ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, u8)>;
+
+    /// Records a resolution's answer in [`SynthHost::nested_cache`] (a question the engine declines
+    /// drops the answers it recorded: Lean answers it, filling its own cache).
+    fn nested_insert(
+        chk: &mut Checker<'_, Self>,
+        closed: bool,
+        key: NestedKey,
+        v: (Option<AbstractResult>, u8),
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1481,6 +1490,39 @@ pub fn main<C: SynthHost>(
     s.synth(chk)
 }
 
+/// [`main`] for a question asked from outside, through the cache of the resolutions nested in
+/// questions ([`SynthHost::nested_cache`], [`synth_instance`]): Lean's `synthInstance?` keeps every
+/// query's answer in one cache, the outermost queries' and the nested ones', so a question finds
+/// what a nested query of an earlier question found (its answer, binders included) and the nested
+/// queries after it find its answer. `key_ty` is the question's type before `preprocessOutParam`,
+/// `ty` after it.
+pub fn main_cached<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    key_ty: ExprId,
+    ty: ExprId,
+    max_result_size: usize,
+) -> R<Option<AbstractResult>> {
+    let (_, key, _) = preprocess(chk, key_ty)?;
+    // Only an answer without metavariables holds for later questions ([`synth_instance`]).
+    if chk.st.expr(key).has_mvar() {
+        return main(chk, ty, max_result_size);
+    }
+    let nkey = NestedKey {
+        local_insts: C::local_instances(chk).clone(),
+        ty: eqv_key(chk, &mut FxHashMap::default(), key),
+        synth_pending_depth: chk.ctx.config().synth_pending_depth,
+        max_result_size,
+    };
+    if let Some((r, reads)) = C::nested_cache(chk, true).get(&nkey).cloned() {
+        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
+        return Ok(r);
+    }
+    let r = main(chk, ty, max_result_size)?;
+    let reads = chk.ctx.recorded_reads();
+    C::nested_insert(chk, true, nkey, (r.clone(), reads));
+    Ok(r)
+}
+
 // ---------------------------------------------------------------------------------------------
 // `synthInstance?` and `synthPending` for a resolution nested in this one (an instance-typed
 // metavariable `isDefEq` is stuck on): the query preprocessed, resolved at a new metavariable
@@ -1733,7 +1775,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
-    C::nested_cache(chk, closed).insert(nkey, (r.clone(), reads));
+    C::nested_insert(chk, closed, nkey, (r.clone(), reads));
     apply_abstract_result(chk, ty, r)
 }
 

@@ -1244,7 +1244,7 @@ fn synth_instance_search(
             let before = m.mctx();
             let ngen = m.inner().with_state(|s| s.ngen().clone());
             if !crate::meta::whnf_shadow::synth_shadow::shadow_enabled() {
-                match native_main(m, &t, max_result_size, before, ngen, Want::Promote, 0)? {
+                match native_main(m, &ty, &t, max_result_size, before, ngen, Want::Promote, 0)? {
                     Some(Native::Answer(res)) => return Ok(res),
                     Some(Native::Stuck) => return crate::meta::basic_misc::throw_is_def_eq_stuck(),
                     None => return main(m, t, max_result_size),
@@ -1259,7 +1259,7 @@ fn synth_instance_search(
                 Err(_) => None,
             };
             if let Some(want) = want {
-                native_main(m, &t, max_result_size, before, ngen, want, obj_ns)?;
+                native_main(m, &ty, &t, max_result_size, before, ngen, want, obj_ns)?;
             }
             r
         })
