@@ -20,11 +20,10 @@ mod visited;
 
 /// The swapped symbols, referenced from the `leanexport` binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
 
-#[path = "gen/exports.rs"]
-pub mod exports;
+pub mod module_init;
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {

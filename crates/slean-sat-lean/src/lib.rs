@@ -6,11 +6,10 @@
 #![forbid(unsafe_code)]
 
 pub mod bitblast;
-#[path = "gen/exports.rs"]
-pub mod exports;
 pub mod lrat;
+pub mod module_init;
 
 /// The C entries of the replacements: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
