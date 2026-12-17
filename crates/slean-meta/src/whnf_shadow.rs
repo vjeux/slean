@@ -1488,9 +1488,9 @@ fn cleanup_nat_offset_major(
         0 => a,
         1 => chk.st.mk_app(succ, a),
         _ => {
-            let add = nat_const(chk, "Nat.add");
-            let lit = chk.st.mk_nat_small(k - 1);
-            let sum = chk.st.mk_apps(add, &[a, lit]);
+            // `mkNatSucc (mkNatAdd e (toExpr (k - 1)))`: `HAdd.hAdd` and `OfNat.ofNat`, as the
+            // terms a match then hands on (structuralMutual's `isOdd (n + 1)`).
+            let sum = slean_meta_arena::offset::mk_nat_add_lit(chk, a, k - 1);
             chk.st.mk_app(succ, sum)
         }
     })

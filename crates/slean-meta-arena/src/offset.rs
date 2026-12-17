@@ -279,6 +279,12 @@ pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &BigUint) -> E
 }
 
 /// `mkNatAdd a b`
+/// `mkNatAdd e (toExpr k)`: `e + k` as `HAdd.hAdd` of a literal `OfNat.ofNat`.
+pub fn mk_nat_add_lit(chk: &mut Checker<'_, impl ArenaCtx>, e: ExprId, k: u64) -> ExprId {
+    let lit = mk_nat_lit(chk, &BigUint::from(k));
+    mk_nat_add(chk, e, lit)
+}
+
 fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> ExprId {
     let n = name(chk, "HAdd.hAdd");
     let ls = zero_levels(chk, 3);
