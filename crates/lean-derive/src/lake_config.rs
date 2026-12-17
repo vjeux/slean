@@ -185,8 +185,14 @@ impl Parse for ItemOpts {
                     input.parse::<Token![=]>()?;
                     o.empty = Some(inst_expr(input)?);
                 }
-                // lean-export-abi's (`lake_config::exported`).
-                "export" => {}
+                // lean-export-abi's (`lake_config::exported`, with its options).
+                "export" => {
+                    if input.peek(syn::token::Paren) {
+                        let _c;
+                        syn::parenthesized!(_c in input);
+                        let _: Tokens = _c.parse()?;
+                    }
+                }
                 "encode_rt" | "decode_rt" => {
                     input.parse::<Token![=]>()?;
                     let p: Path = input.parse()?;
@@ -364,9 +370,11 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
         let Some(e) = exports.iter().find(|e| e.sig.ident == *f) else {
             return quote!();
         };
-        let (doc, lean) = (&e.doc, &e.lean);
+        let doc = &e.doc;
         if export {
-            quote!(#[doc = #doc] #[::lean_obj::lean_export(#lean)])
+            // The options `export(..)` gives it (the declaration alone by default).
+            let args: Tokens = e.args.render().parse().expect("rendered export arguments");
+            quote!(#[doc = #doc] #[::lean_obj::lean_export(#args)])
         } else {
             quote!(#[doc = #doc])
         }
@@ -617,6 +625,21 @@ mod tests {
         );
         assert!(
             s.contains("#[::lean_obj::lean_export(\"Lake.CacheConfig.decodeToml\")]pubfncache_config_decode_toml("),
+            "{s}"
+        );
+        // `export(..)`'s options, the IR block's.
+        let input: DeriveInput = syn::parse_quote! {
+            #[lake(
+                config = "Lake.PackageConfig",
+                decode_toml(x_1: &Name, t: Obj, es: LArray<Obj>),
+                empty = empty_pkg(),
+                export(decode_toml(boxed)),
+            )]
+            struct PackageConfig {}
+        };
+        let s = lake_config(&input).unwrap().to_string().replace(' ', "");
+        assert!(
+            s.contains("#[::lean_obj::lean_export(\"Lake.PackageConfig.decodeToml\",boxed)]pubfnpackage_config_decode_toml("),
             "{s}"
         );
     }
