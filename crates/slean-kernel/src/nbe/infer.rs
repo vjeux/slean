@@ -327,14 +327,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
                 Ok(self.mk_sort(l))
             }
-            ExprView::Let(_, t, val, b, _) => {
+            ExprView::Let(n, t, val, b, _) => {
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
                     self.ensure_sort(s)?;
                     let tv = self.eval(t, env, sub)?;
                     let vt = self.infer(val, env, sub, false)?;
                     if !self.def_eq(vt, tv)? {
-                        return reject("type mismatch at let-declaration");
+                        return reject(format!(
+                            "let-declaration type mismatch '{}'",
+                            self.name_str(n)
+                        ));
                     }
                     // The body is checked with the variable free and bound to its value, as
                     // Lean's kernel checks it: a comparison folds `Nat` arithmetic only on terms
@@ -357,9 +360,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             ExprView::NatSmall(_) => self.lit_type(true, infer_only),
             ExprView::NatBig(id) => {
                 if crate::tc::nat_bytes(self.st.nat(id)) > crate::tc::nat_max_size() {
-                    return reject(
-                        "the kernel refused a `Nat` numeral because its size exceeds the maximum",
-                    );
+                    return reject(crate::tc::NAT_TOO_BIG);
                 }
                 self.lit_type(true, infer_only)
             }

@@ -73,7 +73,11 @@ fn evaluation_kernel_decides() -> bool {
 #[derive(Clone, Debug)]
 pub enum Verdict {
     Accept,
+    /// Rejected by the kernel's check, with its message.
     Reject(String),
+    /// Rejected by the bridge's own checks of the declaration before the kernel's (its names, a
+    /// mutual block's own checks), with Lean's kernel's message.
+    Refused(String),
     /// A resource limit or a value left out: no verdict.
     Decline(String),
     /// A declaration the bridge does not hand to the fast kernel.
@@ -85,6 +89,7 @@ impl Verdict {
         match self {
             Verdict::Accept => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
+            Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
             Verdict::Decline(m) => format!("decline ({})", one_line(m)),
             Verdict::Unsupported(w) => format!("unsupported ({w})"),
         }
@@ -249,7 +254,7 @@ fn decide(
         if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
             return inductive(env, d, true);
         }
-        return match port_check(env, d, kind, None, PortUse::Decide { unfolds: true }) {
+        return match port_check(env, d, kind, true) {
             Ok(Port::Accepts(counts)) => {
                 let diag = with_unfolds(env, &counts);
                 env.add_unchecked(d).map(|e| e.set_diag(&diag))
@@ -277,12 +282,9 @@ fn decide(
     DEPTH_LIMIT.with(|c| c.set(None));
     match v {
         Verdict::Accept => env.add_unchecked(d),
-        Verdict::Reject(m) => rejected(env, d, m),
-        // A mutual block whose own checks fail (the ones the evaluation-based kernel's order cannot
-        // make, [`mutual_unsupported`]): Lean's kernel rejects it.
-        Verdict::Unsupported(why) if MUTUAL_REJECTED.contains(&why) => {
-            rejected(env, d, why.to_string())
-        }
+        // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
+        Verdict::Reject(m) => Err(rejection(env, d, &m)),
+        Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
         // Declined (near Lean's kernel's recursion limit, which the port counts as Lean's kernel
         // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
         _ => by_port(env, d),
@@ -306,50 +308,95 @@ fn with_unfolds(env: &Environment, counts: &[(Obj, u64)]) -> crate::environment:
     diag
 }
 
+/// spec 014 FR31: the fast kernel's rejection of `d`, with message `m`, as Lean's kernel exception:
+/// `other` with the message, but for a declaration that involves an earlier error's stand-in (a
+/// synthetic sorry, [`synthetic_sorry`]): Lean's exception then prints it (its value's type, when a
+/// constant it names was added with a `sorry` type after its own rejection), and the elaborator
+/// leaves out an error that holds one (`Lean/Log.lean`); the report holds it too.
+fn rejection(env: &Environment, d: &Obj, m: &str) -> Box<crate::exception::KernelError> {
+    use crate::exception::KernelError as K;
+    match synthetic_sorry(env, d) {
+        Some(s) if matches!(decl_kind(d), DeclKind::Definition | DeclKind::Theorem) => {
+            K::definition_type_mismatch(env, d, &s)
+        }
+        Some(s) => K::expr_type_mismatch(env, &crate::local_ctx::LocalCtx::new(), &s, &s),
+        None => crate::exception::other(env, m),
+    }
+}
+
+/// A synthetic sorry (`sorryAx α true`) in `d`'s own terms or in the types of the constants they
+/// name, each node visited once.
+fn synthetic_sorry(env: &Environment, d: &Obj) -> Option<Obj> {
+    let own: Vec<&Obj> = match decl_kind(d) {
+        DeclKind::Axiom => vec![decl_val(d).get_type()],
+        DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque => {
+            let v = decl_val(d);
+            vec![v.get_type(), v.get_value()]
+        }
+        DeclKind::MutualDefinition => list_iter(d.field(0))
+            .map(crate::declaration::Val)
+            .flat_map(|v| [v.get_type(), v.get_value()])
+            .collect(),
+        DeclKind::Inductive | DeclKind::Quot => Vec::new(),
+    };
+    let sorry_ax = crate::name::mk_name(&["sorryAx"]);
+    let bool_true = crate::name::mk_name(&["Bool", "true"]);
+    let is_const = |e: &Obj, n: &Obj| {
+        expr_kind(e) == ExprKind::Const && crate::name::name_eq(const_name(e), n)
+    };
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut types: Vec<Obj> = Vec::new();
+    let mut scan = |roots: &[&Obj], types: Option<&mut Vec<Obj>>| -> Option<Obj> {
+        let mut types = types;
+        let mut stack: Vec<&Obj> = roots.to_vec();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e.addr()) {
+                continue;
+            }
+            match expr_kind(e) {
+                ExprKind::App => {
+                    let f = app_fn(e);
+                    if is_const(app_arg(e), &bool_true)
+                        && expr_kind(f) == ExprKind::App
+                        && is_const(app_fn(f), &sorry_ax)
+                    {
+                        return Some(e.clone());
+                    }
+                    stack.extend([f, app_arg(e)]);
+                }
+                ExprKind::Const => {
+                    if let Some(ts) = types.as_deref_mut()
+                        && let Some(c) = env.find(const_name(e))
+                    {
+                        ts.push(c.get_type().clone());
+                    }
+                }
+                ExprKind::Lambda | ExprKind::Pi => {
+                    stack.extend([binding_domain(e), binding_body(e)])
+                }
+                ExprKind::Let => stack.extend([let_type(e), let_value(e), let_body(e)]),
+                ExprKind::MData => stack.push(mdata_expr(e)),
+                ExprKind::Proj => stack.push(proj_expr(e)),
+                _ => {}
+            }
+        }
+        None
+    };
+    if let Some(s) = scan(&own, Some(&mut types)) {
+        return Some(s);
+    }
+    let named: Vec<&Obj> = types.iter().collect();
+    scan(&named, None)
+}
+
 /// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
 fn by_port(env: &Environment, d: &Obj) -> R<Environment> {
     // The port's loads need no margin under the recursion limit.
     DEPTH_LIMIT.with(|c| c.set(None));
-    match port_check(
-        env,
-        d,
-        decl_kind(d),
-        None,
-        PortUse::Decide { unfolds: false },
-    ) {
+    match port_check(env, d, decl_kind(d), false) {
         Ok(Port::Accepts(_)) => env.add_unchecked(d),
         Ok(Port::Rejects(ex)) => Err(ex),
-        Err(why) => match why.strip_prefix("decoding: reject (") {
-            // The declaration's own checks, made by decoding: its rejection.
-            Some(m) => rejected(env, d, m.trim_end_matches(')').to_string()),
-            None => declined(env, d, &why),
-        },
-    }
-}
-
-/// slean-kernel rejected `d` with message `m`: Lean's exception, as the port reports it (spec 014
-/// FR31); the port's acceptance, when the evaluation-based kernel's rejection was not its
-/// (logged as a disagreement); else the message.
-fn rejected(env: &Environment, d: &Obj, m: String) -> R<Environment> {
-    match lean_rejection_or_why(env, d) {
-        Ok(ex) => Err(ex),
-        Err(why) if why == PORT_ACCEPTS => {
-            log_line(&format!(
-                "slean-kernel disagreement: {} port=accept fast={}",
-                decl_label(d),
-                Verdict::Reject(m).label()
-            ));
-            env.add_unchecked(d)
-        }
-        Err(why) => {
-            census(|| {
-                (
-                    decl_label(d),
-                    format!("{} ({why})", Verdict::Reject(m.clone()).label()),
-                )
-            });
-            Err(crate::exception::other(env, &m))
-        }
+        Err(why) => declined(env, d, &why),
     }
 }
 
@@ -376,14 +423,7 @@ fn inductive(env: &Environment, d: &Obj, unfolds: bool) -> R<Environment> {
     match r {
         IndOutcome::Added(e) => Ok(e),
         IndOutcome::Stopped(ex) => Err(ex),
-        IndOutcome::Rejected(m) => match lean_rejection(env, d) {
-            // spec 014 FR31: Lean's exception, as the port reports it.
-            Some(ex) => Err(ex),
-            None => {
-                census(|| (decl_label(d), Verdict::Reject(m.clone()).label()));
-                Err(crate::exception::other(env, &m))
-            }
-        },
+        IndOutcome::Rejected(ex) => Err(ex),
         IndOutcome::Declined(why) => declined(env, d, &why),
     }
 }
@@ -1328,12 +1368,6 @@ impl Drop for Known {
 }
 
 thread_local! {
-    /// Decoding leaves a declaration's own checks to the port ([`decode_with`], for
-    /// [`lean_rejection`]).
-    static LAX_DECODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-thread_local! {
     /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
@@ -1798,45 +1832,69 @@ const ANONYMOUS_STAND_IN: &str = "\u{0}anonymous";
 /// ([`Dec::unsupported`], DIFFERENCES.md).
 const STAND_IN_NAME: &str = "the name the fast kernel gives the anonymous constant";
 
-/// Why a mutual block (`Declaration.mutualDefnDecl`) is one Lean's kernel rejects, if it is. slean-kernel
-/// checks a block's members one after another, the others visible while it checks a value (its
-/// `check_decl`, spec 014 FR20), where `add_mutual` checks every member's type before any member is
-/// visible, then every value with all of them: the verdicts agree unless a member's type names a
-/// member (visible to the fast kernel when a member before it named it). The block's own checks
-/// (a safe block, members of another safety or other universe parameters) are left to
-/// slean-kernel's reference port, with Lean's messages. An empty block is [`decode_with`]'s.
-/// The reasons [`mutual_unsupported`] and [`decode_with`] give for a mutual block, each one Lean's
-/// kernel rejects.
-const MUTUAL_REJECTED: [&str; 4] = [
-    "an empty mutual block",
-    "a safe mutual block",
-    "a mutual block of mixed safety or universe parameters",
-    "a mutual block whose types name its members",
-];
-
-fn mutual_unsupported(d: &Obj) -> Option<&'static str> {
+/// `add_mutual`'s own checks of a mutual block (`Declaration.mutualDefnDecl`), made by the bridge
+/// in Lean's order with Lean's messages (spec 014 FR31; `src/kernel/environment.cpp` of Lean
+/// v4.36.0): the block's emptiness and safety, then each member's safety, universe parameters,
+/// name and header. A header naming a member is one Lean's kernel rejects: `add_mutual` checks
+/// every member's type before any member is visible, where slean-kernel checks the members one
+/// after another, the ones before visible (its `check_decl`, spec 014 FR20). The rest of a header,
+/// and the values, are the fast kernel's.
+fn mutual_rejection(env: &Environment, d: &Obj) -> Option<String> {
     use crate::declaration::{DefinitionSafety, Val};
     let members: Vec<Val<'_>> = list_iter(d.field(0)).map(Val).collect();
-    let first = members.first()?;
+    let Some(first) = members.first() else {
+        return Some("invalid empty mutual definition".into());
+    };
     let safety = first.get_safety();
     if safety == DefinitionSafety::Safe {
-        return Some("a safe mutual block");
-    }
-    let lparams = first.get_lparams();
-    if members.iter().any(|v| {
-        v.get_safety() != safety || !crate::environment::names_eq(v.get_lparams(), lparams)
-    }) {
-        return Some("a mutual block of mixed safety or universe parameters");
+        return Some(
+            "invalid mutual definition, declaration is not tagged as unsafe/partial".into(),
+        );
     }
     let names: Vec<&Obj> = members.iter().map(|v| v.get_name()).collect();
-    if members.iter().any(|v| names_any(v.get_type(), &names)) {
-        return Some("a mutual block whose types name its members");
+    for (j, v) in members.iter().enumerate() {
+        if v.get_safety() != safety {
+            return Some(
+                "invalid mutual definition, declarations must have the same safety annotation"
+                    .into(),
+            );
+        }
+        if !crate::environment::names_eq(v.get_lparams(), first.get_lparams()) {
+            return Some(
+                "invalid mutual definition, declarations must have the same universe level parameters"
+                    .into(),
+            );
+        }
+        let n = v.get_name();
+        if names[..j].iter().any(|m| crate::name::name_eq(m, n)) {
+            return Some(format!(
+                "invalid mutual definition, duplicate declaration name '{}'",
+                crate::name::name_to_string(n)
+            ));
+        }
+        if env.find(n).is_some() {
+            return Some(already_declared(n));
+        }
+        if let Some(m) = named_member(v.get_type(), &names) {
+            return Some(format!(
+                "unknown constant '{}'",
+                crate::name::name_to_string(m)
+            ));
+        }
     }
     None
 }
 
-/// Whether `e` holds a constant named one of `names` (each node visited once).
-fn names_any(e: &Obj, names: &[&Obj]) -> bool {
+/// Lean's kernel's message for a declaration of a name the environment has (`alreadyDeclared`).
+fn already_declared(n: &Obj) -> String {
+    format!(
+        "constant has already been declared '{}'",
+        crate::name::name_to_string(n)
+    )
+}
+
+/// The first of `names` `e` holds a constant of (each node visited once).
+fn named_member<'a>(e: &Obj, names: &[&'a Obj]) -> Option<&'a Obj> {
     let mut seen: FxHashSet<usize> = FxHashSet::default();
     let mut stack = vec![e];
     while let Some(e) = stack.pop() {
@@ -1846,8 +1904,8 @@ fn names_any(e: &Obj, names: &[&Obj]) -> bool {
         match expr_kind(e) {
             ExprKind::Const => {
                 let n = const_name(e);
-                if names.iter().any(|m| crate::name::name_eq(m, n)) {
-                    return true;
+                if let Some(m) = names.iter().find(|m| crate::name::name_eq(m, n)) {
+                    return Some(m);
                 }
             }
             ExprKind::App => stack.extend([app_fn(e), app_arg(e)]),
@@ -1858,7 +1916,7 @@ fn names_any(e: &Obj, names: &[&Obj]) -> bool {
             _ => {}
         }
     }
-    false
+    None
 }
 
 /// Why the fast kernel leaves a declaration to slean-kernel's reference port ([`too_deep_for_the_reference`]).
@@ -1881,35 +1939,22 @@ fn decode_with<B: TermsMut>(
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let own_names = own_names(d, kind);
-    if kind == DeclKind::MutualDefinition && own_names.is_empty() {
-        return Err(Verdict::Unsupported("an empty mutual block"));
-    }
-    // For Lean's report of a rejection ([`lean_rejection`]), the declaration's own checks are
-    // left to the port, which makes them in Lean's order.
-    let lax = LAX_DECODE.with(|c| c.get());
-    // spec 014 FR15: a mutual block is checked as `add_mutual` checks it when the fast kernel's
-    // order cannot tell (see [`mutual_unsupported`]): Lean's kernel rejects those, with the messages
-    // of slean-kernel's reference port.
-    if !lax
-        && kind == DeclKind::MutualDefinition
-        && let Some(why) = mutual_unsupported(d)
+    // spec 014 FR31: a mutual block's own checks, in Lean's order and with its messages.
+    if kind == DeclKind::MutualDefinition
+        && let Some(m) = mutual_rejection(env, d)
     {
-        return Err(Verdict::Unsupported(why));
+        return Err(Verdict::Refused(m));
     }
     // A name the environment already has: Lean's kernel rejects the declaration.
-    for n in own_names.iter().filter(|_| !lax) {
+    for n in &own_names {
         if env.find(n).is_some() {
-            return Err(Verdict::Reject(format!(
-                "already declared '{}'",
-                crate::name::name_to_string(n)
-            )));
+            return Err(Verdict::Refused(already_declared(n)));
         }
     }
     let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
-    // A block that declares a name twice: Lean's kernel rejects it (`add_mutual`'s duplicate
-    // check), with its own message.
-    if !lax && skip.len() < own_names.len() {
-        return Err(Verdict::Reject(
+    // A block that declares a name twice: Lean's kernel rejects it.
+    if skip.len() < own_names.len() {
+        return Err(Verdict::Refused(
             "a duplicate declaration name in the block".into(),
         ));
     }
@@ -2437,8 +2482,8 @@ fn adopt_imports(known: &mut Known, imports: Obj) {
 enum IndOutcome {
     /// Checked, and its generated constants added to the environment.
     Added(Environment),
-    /// Rejected, with slean-kernel's message.
-    Rejected(String),
+    /// Rejected, with Lean's exception from the check (spec 014 FR31).
+    Rejected(Box<crate::exception::KernelError>),
     /// Stopped at one of Lean's kernel's limits, with its exception (a deterministic timeout,
     /// `deepRecursion`).
     Stopped(Box<crate::exception::KernelError>),
@@ -2460,7 +2505,9 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
         let skip = match decoded {
             Ok(skip) if matches!(kind, DeclKind::Inductive | DeclKind::Quot) => skip,
             Ok(_) => return IndOutcome::Declined("not an inductive block".into()),
-            Err(Verdict::Reject(m)) => return IndOutcome::Rejected(m),
+            Err(Verdict::Refused(m)) => {
+                return IndOutcome::Rejected(crate::exception::other(env, &m));
+            }
             Err(v) => return IndOutcome::Declined(format!("decoding: {}", v.label())),
         };
         let Some(frozen) = known.store.as_ref() else {
@@ -2552,8 +2599,16 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
                         IndOutcome::Added(out)
                     }
                 }
+                // spec 014 FR31: Lean's exception, its kind and terms from this check; else its
+                // message.
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    IndOutcome::Rejected(e.msg.clone())
+                    let lean = e.detail.as_deref().and_then(|rej| {
+                        let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
+                        encode_rejection(env, Some(d), &tc.st, &e.msg, rej, parts, None)
+                    });
+                    IndOutcome::Rejected(
+                        lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
+                    )
                 }
                 Err(e) if out_of_stack(&e) => {
                     IndOutcome::Stopped(Box::new(crate::exception::KernelError::DeepRecursion))
@@ -2854,95 +2909,6 @@ fn decode_query(
     r
 }
 
-/// spec 014 FR31: Lean's kernel exception for a declaration the fast kernel rejects, as the
-/// reference kernel raises it: the check run again by slean-kernel's reference port alone (in
-/// the order of Lean's checks), its rejection's kind, terms and local context given back as
-/// Lean's objects. `None` when that check does not reject with a report of Lean's (a rejection of
-/// slean's own, a decline, an acceptance) or a term cannot be given back.
-fn lean_rejection(env: &Environment, d: &Obj) -> Option<Box<crate::exception::KernelError>> {
-    lean_rejection_or_why(env, d).ok()
-}
-
-/// [`lean_rejection`], or why there is none.
-fn lean_rejection_or_why(
-    env: &Environment,
-    d: &Obj,
-) -> Result<Box<crate::exception::KernelError>, String> {
-    use crate::exception::{KernelError as K, other};
-    let kind = decl_kind(d);
-    match kind {
-        // `add_quot` declares the package's constants in order, each name checked first.
-        DeclKind::Quot => {
-            for p in QUOT_NAMES {
-                let n = crate::name::mk_name(p);
-                if env.find(&n).is_some() {
-                    return Ok(K::already_declared(env, &n));
-                }
-            }
-            return Err("the quotient package".into());
-        }
-        // A name the environment has: `check_name`, the first check of a declaration's.
-        DeclKind::Axiom | DeclKind::Definition | DeclKind::Theorem | DeclKind::Opaque => {
-            let n = decl_val(d).get_name();
-            if env.find(n).is_some() {
-                return Ok(K::already_declared(env, n));
-            }
-        }
-        // `add_mutual`'s own checks, in its order: the block's safety, then each member's safety,
-        // universe parameters and name, and its header (`check_constant_val`), before any value.
-        // A partial block's headers are checked as safe ones (Lean checks them in the partial
-        // mode, which differs only in allowing partial constants in them).
-        DeclKind::MutualDefinition => {
-            use crate::declaration::{DefinitionSafety, Val};
-            let members: Vec<Val<'_>> = list_iter(d.field(0)).map(Val).collect();
-            let Some(first) = members.first() else {
-                return Ok(other(env, "invalid empty mutual definition"));
-            };
-            let safety = first.get_safety();
-            if safety == DefinitionSafety::Safe {
-                return Ok(other(
-                    env,
-                    "invalid mutual definition, declaration is not tagged as unsafe/partial",
-                ));
-            }
-            let mut found: Vec<&Obj> = Vec::new();
-            for (j, v) in members.iter().enumerate() {
-                if v.get_safety() != safety {
-                    return Ok(other(
-                        env,
-                        "invalid mutual definition, declarations must have the same safety annotation",
-                    ));
-                }
-                if !crate::environment::names_eq(v.get_lparams(), first.get_lparams()) {
-                    return Ok(other(
-                        env,
-                        "invalid mutual definition, declarations must have the same universe level parameters",
-                    ));
-                }
-                if found.iter().any(|n| crate::name::name_eq(n, v.get_name())) {
-                    return Ok(other(
-                        env,
-                        &format!(
-                            "invalid mutual definition, duplicate declaration name '{}'",
-                            crate::name::name_to_string(v.get_name())
-                        ),
-                    ));
-                }
-                found.push(v.get_name());
-                if env.find(v.get_name()).is_some() {
-                    return Ok(K::already_declared(env, v.get_name()));
-                }
-                match port_reject(env, d, kind, Some((j, safety == DefinitionSafety::Unsafe))) {
-                    Err(why) if why == PORT_ACCEPTS => {}
-                    r => return r,
-                }
-            }
-        }
-        DeclKind::Inductive => {}
-    }
-    port_reject(env, d, kind, None)
-}
-
 /// Lean's kernel's rules for slean-kernel's reference port, those of the Lean version slean targets
 /// (spec 036 FR2: v4.37's where they differ), and its limits (spec 014 FR31): its heartbeats, counted
 /// from where this thread's are, to the scope's limit, past which the port stops with a
@@ -2970,24 +2936,6 @@ fn lean_limits_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::excepti
     }
 }
 
-/// Why [`port_reject`] has no report: the port accepts the declaration.
-const PORT_ACCEPTS: &str = "the reference port accepts";
-
-/// [`lean_rejection`]'s check by slean-kernel's reference port: of `d` (its own checks the
-/// port's), or with `header` (`(j, unsafe)`) of member `j`'s header alone, as an axiom of that
-/// safety.
-fn port_reject(
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-    header: Option<(usize, bool)>,
-) -> Result<Box<crate::exception::KernelError>, String> {
-    match port_check(env, d, kind, header, PortUse::Report)? {
-        Port::Rejects(ex) => Ok(ex),
-        Port::Accepts(_) => Err(PORT_ACCEPTS.into()),
-    }
-}
-
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
 /// thread has, and past it reports `deepRecursion` ([`DEEP_RECURSION_DECLINE`]; spec 014 FR31). The
@@ -3004,17 +2952,6 @@ fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
     e.failure == slean_kernel::Failure::Decline && e.msg == DEEP_RECURSION_DECLINE
 }
 
-/// What [`port_check`] is for.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PortUse {
-    /// Lean's report of a rejection: the declaration's own checks left to the port, made in
-    /// Lean's order ([`LAX_DECODE`]).
-    Report,
-    /// The verdict: the declaration's own checks made by decoding, as the fast kernel's are; with
-    /// `unfolds`, its unfoldings counted as Lean's kernel counts them under `diagnostics`.
-    Decide { unfolds: bool },
-}
-
 /// What slean-kernel's reference port made of a declaration ([`port_check`]).
 enum Port {
     /// Accepted, with the unfoldings Lean's kernel counts under `diagnostics` (by constant),
@@ -3024,21 +2961,18 @@ enum Port {
     Rejects(Box<crate::exception::KernelError>),
 }
 
-/// slean-kernel's reference port's check of `d`, for `usage` (with unfoldings counted, its
-/// reductions in v4.36's order, as the counts are).
-fn port_check(
-    env: &Environment,
-    d: &Obj,
-    kind: DeclKind,
-    header: Option<(usize, bool)>,
-    usage: PortUse,
-) -> Result<Port, String> {
-    let unfolds = matches!(usage, PortUse::Decide { unfolds: true });
+/// slean-kernel's reference port's check of `d`; with `unfolds`, its unfoldings counted as Lean's
+/// kernel counts them under `diagnostics` (its reductions in v4.36's order, as the counts are).
+fn port_check(env: &Environment, d: &Obj, kind: DeclKind, unfolds: bool) -> Result<Port, String> {
     with_known(|known| {
-        LAX_DECODE.with(|c| c.set(usage == PortUse::Report));
-        let decoded = prepare(known, env, d, kind);
-        LAX_DECODE.with(|c| c.set(false));
-        let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
+        let skip = match prepare(known, env, d, kind) {
+            Ok(skip) => skip,
+            // The declaration's own checks, made by decoding (spec 014 FR31): its rejection.
+            Err(Verdict::Refused(m)) => {
+                return Ok(Port::Rejects(crate::exception::other(env, &m)));
+            }
+            Err(v) => return Err(format!("decoding: {}", v.label())),
+        };
         let frozen = known.store.as_ref().ok_or("no store")?;
         let theorems = known.theorems;
         let loading = slean_kernel::Loading::new(Loader::new(
@@ -3076,24 +3010,13 @@ fn port_check(
                 dec.scratch = true;
                 dec.by_id = Some(FxHashMap::default());
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                let r = match header {
-                    // A mutual block member's header, as an axiom (`check_constant_val`).
-                    Some((j, is_unsafe)) => {
-                        let v = crate::declaration::Val(
-                            list_iter(d.field(0)).nth(j).expect("a member"),
-                        );
-                        let cval = dec.cval(v);
-                        let ax = ConstantInfo::Axiom(td::AxiomVal { cval, is_unsafe });
-                        (vec![ExportDecl::Constant(ax)], None)
-                    }
-                    None => decode_own(d, kind, &mut dec),
-                };
+                let r = decode_own(d, kind, &mut dec);
                 unsupported = dec.unsupported;
                 by_id = dec.by_id.take().unwrap_or_default();
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                 r
             };
-            let r = if kind == DeclKind::Inductive && header.is_none() {
+            let r = if kind == DeclKind::Inductive {
                 tc.add_inductive_decoded(|local| decode(local).1.expect("an inductive block"))
                     .map(|_| ())
             } else {

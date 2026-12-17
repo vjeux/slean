@@ -709,9 +709,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
-            return reject(
-                "the kernel refused a `Nat` numeral because its size exceeds the maximum",
-            );
+            return reject(crate::tc::NAT_TOO_BIG);
         }
         Ok(())
     }
@@ -896,9 +894,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             3 => {
                 let k = self.count_arg(v2, "Nat.pow")?;
                 if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
-                    return reject(
-                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
-                    );
+                    return reject(crate::tc::POW_TOO_BIG);
                 }
                 v1.pow(k)
             }

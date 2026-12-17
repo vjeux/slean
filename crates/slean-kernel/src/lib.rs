@@ -78,7 +78,10 @@ pub fn build_env(store: &Frozen, decls: &[ExportDecl]) -> Result<Env, CheckError
                     name: store.name_to_string(n),
                     error: KernelError {
                         failure: Failure::Reject,
-                        msg: format!("already declared '{}'", store.name_to_string(n)),
+                        msg: format!(
+                            "constant has already been declared '{}'",
+                            store.name_to_string(n)
+                        ),
                         detail: None,
                     },
                 });

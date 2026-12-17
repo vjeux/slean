@@ -220,7 +220,10 @@ impl Checker<'_> {
         self.ensure(n)?;
         if self.find_const(n).is_some() {
             return self.reject_at(
-                format!("already declared '{}'", self.st.name_to_string(n)),
+                format!(
+                    "constant has already been declared '{}'",
+                    self.st.name_to_string(n)
+                ),
                 crate::tc::Detail::AlreadyDeclared(n),
             );
         }
@@ -232,7 +235,10 @@ impl Checker<'_> {
             match l.load_info(n, &mut self.st) {
                 Ok(Some(_)) => {
                     return self.reject_at(
-                        format!("already declared '{}'", self.st.name_to_string(n)),
+                        format!(
+                            "constant has already been declared '{}'",
+                            self.st.name_to_string(n)
+                        ),
                         crate::tc::Detail::AlreadyDeclared(n),
                     );
                 }
@@ -254,7 +260,7 @@ impl Checker<'_> {
         if node.has_mvar() {
             return self.reject_at(
                 format!(
-                    "declaration '{}' has metavariables",
+                    "declaration has metavariables '{}'",
                     self.st.name_to_string(n)
                 ),
                 crate::tc::Detail::DeclHasMVars(n, e),
@@ -263,7 +269,7 @@ impl Checker<'_> {
         if node.has_fvar() {
             return self.reject_at(
                 format!(
-                    "declaration '{}' has free variables",
+                    "declaration has free variables '{}'",
                     self.st.name_to_string(n)
                 ),
                 crate::tc::Detail::DeclHasFVars(n, e),

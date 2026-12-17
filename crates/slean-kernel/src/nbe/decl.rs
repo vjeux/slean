@@ -63,7 +63,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             match loading.loader().load(cv.name, &mut self.st) {
                 Ok(Some(_)) => {
-                    return reject(format!("already declared '{}'", self.name_str(cv.name)));
+                    return reject(format!(
+                        "constant has already been declared '{}'",
+                        self.name_str(cv.name)
+                    ));
                 }
                 Ok(None) => {}
                 Err(m) => {
@@ -75,7 +78,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         if self.decl(cv.name).is_some() {
-            return reject(format!("already declared '{}'", self.name_str(cv.name)));
+            return reject(format!(
+                "constant has already been declared '{}'",
+                self.name_str(cv.name)
+            ));
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -95,13 +101,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let node = self.ex(e);
         if node.has_mvar() {
             return reject(format!(
-                "declaration '{}' has metavariables",
+                "declaration has metavariables '{}'",
                 self.name_str(n)
             ));
         }
         if node.has_fvar() {
             return reject(format!(
-                "declaration '{}' has free variables",
+                "declaration has free variables '{}'",
                 self.name_str(n)
             ));
         }
@@ -192,7 +198,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l = self.check_header(&t.cval)?;
                 if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) {
                     return reject(format!(
-                        "theorem type is not Prop, '{}'",
+                        "type of theorem '{}' is not a proposition",
                         self.name_str(t.cval.name)
                     ));
                 }

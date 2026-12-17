@@ -192,7 +192,7 @@ fn a_declaration_its_loader_holds_is_declared_already() {
             .expect("the check thread")
     });
     let e = r.expect_err("a duplicate");
-    assert!(e.contains("already declared"), "{e}");
+    assert!(e.contains("already been declared"), "{e}");
 }
 
 /// spec 014 FR20: a constant may have the anonymous name (Lean's parser recovery makes one, and
