@@ -1374,10 +1374,23 @@ fn major_induct(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     rv: &slean_term::decl::RecursorVal,
 ) -> Option<NameId> {
-    // `getMajorInduct`: the recursor's name without its last component (`T.rec` ↦ `T`).
-    match chk.st.name_view(rv.cval.name) {
-        TNameView::Str(p, _) | TNameView::Num(p, _) => Some(p),
-        TNameView::Anonymous => None,
+    // `getMajorInduct` (Lean/Declaration.lean): the head of the major premise's type, read off
+    // the recursor's type (a nested inductive's auxiliary recursor `T.rec_1` eliminates another
+    // type than `T`).
+    let major_idx = rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices;
+    let mut ty = rv.cval.ty;
+    for _ in 0..major_idx {
+        let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) else {
+            return None;
+        };
+        ty = b;
+    }
+    let TExprView::Pi(_, dom, _, _) = chk.st.expr_view(ty) else {
+        return None;
+    };
+    match chk.st.expr_view(chk.st.app_head(dom)) {
+        TExprView::Const(c, _) => Some(c),
+        _ => None,
     }
 }
 
