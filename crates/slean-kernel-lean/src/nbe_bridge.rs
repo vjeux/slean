@@ -1258,6 +1258,9 @@ const BUILTINS: &[&[&str]] = &[
 struct Known {
     /// Unique to this store's life ([`MetaArena`]).
     id: u64,
+    /// The number of times the store was thawed: an overlay made before a thaw may hold
+    /// objects the store gained since, under other ids ([`MetaArena`]).
+    thaws: u64,
     /// Frozen between checks; thawed to decode more.
     store: Option<Frozen>,
     /// Theorems are decoded with their values.
@@ -1409,6 +1412,7 @@ impl Known {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Known {
             id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            thaws: 0,
             store: Some(Store::new().freeze()),
             theorems,
             memo: Memo::default(),
@@ -2335,20 +2339,22 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
 /// (the terms decoded or made in earlier calls) and the store it is on.
 #[derive(Default)]
 pub struct MetaArena {
-    store: u64,
+    store: (u64, u64),
     parts: Option<slean_term::LocalParts>,
 }
 
 impl MetaArena {
-    /// The store the overlay is on (0: none yet). A caller's record of overlay ids holds while
-    /// this stays the same.
-    pub fn store_id(&self) -> u64 {
+    /// The store the overlay is on, and its thaws (0: none yet). A caller's record of overlay
+    /// ids holds while this stays the same.
+    pub fn store_id(&self) -> (u64, u64) {
         self.store
     }
 }
 
 /// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
-/// one when the store is another, or was reset): what earlier calls interned stays, with its ids.
+/// one when the store is another, was reset, or was thawed since: interning finds an object in
+/// the store first, so an overlay must not hold what the store gained): what earlier calls
+/// interned stays, with its ids.
 /// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
 pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
     env: &Environment,
@@ -2377,7 +2383,7 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let parts = if arena.store == known.id {
+        let parts = if arena.store == (known.id, known.thaws) {
             arena.parts.take()
         } else {
             // Another store's overlay: its ids mean nothing here.
@@ -2396,7 +2402,7 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         chk.set_stack_room(room);
         let r = f(&mut chk, kept);
         arena.parts = Some(chk.into_local().into_parts());
-        arena.store = known.id;
+        arena.store = (known.id, known.thaws);
         r
     })
 }
@@ -2430,6 +2436,7 @@ fn prepare(
 /// is of other imports, this file's constants the last check decoded dropped.
 fn thaw_for(known: &mut Known, env: &Environment) -> Store {
     reset_for(known, env);
+    known.thaws += 1;
     match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,
         _ => {

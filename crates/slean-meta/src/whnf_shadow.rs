@@ -124,6 +124,8 @@ struct Stats {
     heads: Option<FxHashMap<String, u64>>,
     /// Declines by reason.
     declines: Option<FxHashMap<String, u64>>,
+    /// Questions run on the arena kept from an earlier one ([`Persist`]).
+    kept: u64,
     last: Option<std::time::Instant>,
 }
 
@@ -144,6 +146,7 @@ impl Stats {
             samples: Vec::new(),
             heads: None,
             declines: None,
+            kept: 0,
             last: None,
         }
     }
@@ -177,6 +180,12 @@ fn report(s: &Stats) {
     if !why.is_empty() {
         eprintln!("{}-shadow declines: {:?}", s.class, why);
     }
+    eprintln!(
+        "{}-shadow arena: kept for {} of {} questions",
+        s.class,
+        s.kept,
+        s.agree + s.differ + s.declined + s.skipped
+    );
     if samples_enabled() {
         for x in &s.samples {
             eprintln!("{}-shadow sample: {x}", s.class);
@@ -1768,12 +1777,14 @@ fn shadow_at(
         });
     let Persist { arena, dec } = &mut persist;
     let mut too_big = false;
+    let mut was_kept = false;
     let outcome = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
         arena,
         ctx,
         |chk, kept| {
+            was_kept = kept;
             if !kept {
                 *dec = Dec::new(lctx.clone());
             }
@@ -1788,7 +1799,7 @@ fn shadow_at(
     if !too_big {
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
     }
-    record_outcome(class, input, obj_ns, outcome);
+    record_outcome(class, input, obj_ns, outcome, was_kept);
 }
 
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
@@ -2032,9 +2043,10 @@ fn give_back_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) 
 }
 
 /// Counts a question's outcome in the class's statistics.
-fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome) {
+fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kept: bool) {
     with_stats(|all| {
         let s = &mut all[class as usize];
+        s.kept += kept as u64;
         s.obj_all_ns += obj_ns;
         match outcome {
             Outcome::Agree {
@@ -2463,16 +2475,21 @@ impl Dec {
             match st.expr_view(e) {
                 TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {
+                    // Its declaration (decoded once), whose metavariables the question reads too.
                     let k = (k & !FOREIGN_FVAR) as usize;
-                    if self.fvar_decls.get(k).is_none_or(|d| d.is_none()) {
-                        let d = self.fvar_decl(st, k)?;
-                        stack.push(d.ty);
-                        stack.extend(d.value);
-                        if self.fvar_decls.len() <= k {
-                            self.fvar_decls.resize(k + 1, None);
+                    let d = match self.fvar_decls.get(k).copied().flatten() {
+                        Some(d) => d,
+                        None => {
+                            let d = self.fvar_decl(st, k)?;
+                            if self.fvar_decls.len() <= k {
+                                self.fvar_decls.resize(k + 1, None);
+                            }
+                            self.fvar_decls[k] = Some(d);
+                            d
                         }
-                        self.fvar_decls[k] = Some(d);
-                    }
+                    };
+                    stack.push(d.ty);
+                    stack.extend(d.value);
                 }
                 TExprView::Sort(l) => self.collect_level(st, l),
                 TExprView::Const(_, ls) => {
