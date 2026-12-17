@@ -1405,28 +1405,64 @@ fn to_ctor_when_k(
     use crate::basic::TransparencyMode as T;
     let ty = chk.infer(major)?;
     let ty = chk.whnf(ty)?;
+    let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
     let th = chk.st.app_spine(ty, &mut targs);
     let TExprView::Const(d, us) = chk.st.expr_view(th) else {
         return Ok(major);
     };
-    if d != induct || targs.len() < rv.num_params as usize {
+    let np = rv.num_params as usize;
+    if d != induct || targs.len() < np {
+        return Ok(major);
+    }
+    // An index with a metavariable: no K (it would be assigned, or answer for one).
+    if chk.st.expr(ty).has_expr_mvar()
+        && targs[np..].iter().any(|&a| chk.st.expr(a).has_expr_mvar())
+    {
         return Ok(major);
     }
     let Some(ctor) = first_ctor(chk, d) else {
         return Ok(major);
     };
     let k = chk.st.mk_const(ctor, us);
-    let ctor_app = chk.st.mk_apps(k, &targs[..rv.num_params as usize]);
+    let ctor_app = chk.st.mk_apps(k, &targs[..np]);
     let new_ty = chk.infer(ctor_app)?;
     let t = if matches!(chk.ctx.transparency, T::All) {
         T::All
     } else {
         T::Default
     };
+    // `withAtLeastTransparency .default <| withNewMCtxDepth <| isDefEq majorType newType`.
     let m = chk.ctx.at_matcher;
-    let ok = MetaCtx::with_transparency(chk, t, m, |chk| chk.is_def_eq(ty, new_ty))?;
+    let ok = MetaCtx::with_transparency(chk, t, m, |chk| {
+        with_new_mctx_depth(chk, |chk| {
+            slean_meta_arena::defeq::is_def_eq(chk, ty, new_ty)
+        })
+    })?;
     Ok(if ok { ctor_app } else { major })
+}
+
+/// `withNewMCtxDepth x` (`allowLevelAssignments := false`): the metavariables of the context
+/// read-only while `x` runs, and what `x` assigned forgotten after it.
+fn with_new_mctx_depth<T>(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    f: impl FnOnce(&mut slean_kernel::Checker<'_, MetaCtx>) -> T,
+) -> T {
+    use slean_meta_arena::ArenaCtx as _;
+    let cp = chk.ctx.mctx().checkpoint();
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx_mut();
+        let saved = (m.depth, m.level_assign_depth);
+        m.depth += 1;
+        m.level_assign_depth = m.depth;
+        saved
+    };
+    let r = f(chk);
+    let m = chk.ctx.mctx_mut();
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
+    m.rollback(cp);
+    r
 }
 
 /// The first constructor of the inductive type `d`.
