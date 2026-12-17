@@ -21,6 +21,9 @@ name = "lean4"
 bootstrap = true
 defaultTargets = ["Init", "Std", "Lean", "LeanExport", "Lake", "LakeMain", "LeanChecker", "LeanIR", "Leanc"]
 buildType = "release"
+# Lean expects its libraries to always have a `lib` prefix (as Lean's own lakefile says: on Windows,
+# Lake names them `Init.a` otherwise, and leanc links `-lInit`)
+libPrefixOnWindows = true
 buildDir = {build}
 srcDir = {src}
 irDir = "lib/temp"
@@ -680,6 +683,8 @@ mod tests {
             "{t}"
         );
         assert!(t.contains("bootstrap = true"));
+        // spec 035 FR11: the static archives are `libInit.a`, `libStd.a` on Windows too.
+        assert!(t.contains("\nlibPrefixOnWindows = true\n"), "{t}");
         assert!(t.contains("srcDir = \"/s/src\"") && t.contains("buildDir = \"/b\""));
         // spec 035 FR11: a Windows path's separators are escaped, so that the TOML holds the path
         // (`"D:\a"` would read as an invalid escape).
