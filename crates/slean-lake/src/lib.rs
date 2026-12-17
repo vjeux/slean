@@ -670,6 +670,7 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.Util.Version.0.Lake.parseSpecialDescr" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.Util.Version.0.Lake.runVerParse" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.Util.Version.0.Lake.SemVerCore.parseM" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
+    derived ::lean_types::lake::build::common::{"Lake.OutputStatus"} in "Lake.Build.Common";
     derived ::lean_types::lake::build::facets::{"Lake.ModuleExportInfo", "Lake.ModuleImportInfo", "Lake.ModuleLinkInfo", "Lake.ModuleMetaExportInfo"} in "Lake.Build.Facets";
     derived ::lean_types::lake::build::job::basic::{"Lake.JobAction", "Lake.JobState"} in "Lake.Build.Job.Basic";
     derived ::lean_types::lake::build::key::{"Lake.BuildKey"} in "Lake.Build.Key";
@@ -701,6 +702,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::toml::elab::expression::{"_private.Lake.Toml.Elab.Expression.0.Lake.Toml.ElabState", "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy"} in "Lake.Toml.Elab.Expression";
     derived ::lean_types::lake::util::binder::{"Lake.BinderSyntaxView"} in "Lake.Util.Binder";
     derived ::lean_types::lake::util::date::{"Lake.Date"} in "Lake.Util.Date";
+    derived ::lean_types::lake::util::e_state_t::{"Lake.EResult"} in "Lake.Util.EStateT";
     derived ::lean_types::lake::util::log::{"Lake.AnsiMode", "Lake.Log", "Lake.Log.Pos", "Lake.LogEntry", "Lake.LogLevel", "Lake.Verbosity"} in "Lake.Util.Log";
     derived ::lean_types::lake::util::version::{"Lake.ComparatorOp", "Lake.SemVerCore", "Lake.StdVer", "Lake.VerComparator", "Lake.VerRange"} in "Lake.Util.Version";
 }

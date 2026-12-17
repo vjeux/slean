@@ -5322,17 +5322,19 @@ fn derived_exports(
             };
             let s = n.to_string_escaped(false);
             // `T.ctorElim` of an inductive type `T`, `T.c.elim` of its constructor `T.c` (a
-            // definition named `elim`, `MkBinding.elim`, is none).
-            let eliminator = match s.strip_suffix(".ctorElim") {
-                Some(t) => tdb.inductive(t).is_some(),
-                None => s
-                    .strip_suffix(".elim")
-                    .and_then(|c| Some((c, c.rsplit_once('.')?.0)))
-                    .is_some_and(|(c, t)| {
-                        tdb.inductive(t)
-                            .is_some_and(|i| i.ctors.iter().any(|k| k == c))
-                    }),
-            };
+            // definition named `elim`, `MkBinding.elim`, is none). A private type's are only its
+            // module's to call, and its module's code is Rust: none is exported.
+            let eliminator = !s.starts_with("_private.")
+                && match s.strip_suffix(".ctorElim") {
+                    Some(t) => tdb.inductive(t).is_some(),
+                    None => s
+                        .strip_suffix(".elim")
+                        .and_then(|c| Some((c, c.rsplit_once('.')?.0)))
+                        .is_some_and(|(c, t)| {
+                            tdb.inductive(t)
+                                .is_some_and(|i| i.ctors.iter().any(|k| k == c))
+                        }),
+                };
             if eliminator {
                 ir_decls.push((s, "an eliminator".to_string()));
             } else {
