@@ -1318,6 +1318,7 @@ dependencies = [
  "object",
  "slean-config",
  "slean-db",
+ "slean-hash",
  "slean-lean",
  "slean-olean",
  "slean-panic",

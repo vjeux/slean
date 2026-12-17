@@ -148,13 +148,9 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         let cache = crate::jit::shim::cache_dir().ok_or("no cache directory for shims")?;
         let key = crate::jit::seal::key()?;
         let what = exe.display().to_string();
-        // The toolchain's IR: a release whose Lean core is a store ships none, which
-        // `store_ir_dir` writes out of the store once (perf-jit's, spec 015 FR18), before the
-        // toolchain's `lib/lean`.
-        let search: Vec<PathBuf> = crate::jit::shim::store_ir_dir(&lib_dir)
-            .into_iter()
-            .chain([lib_dir.clone()])
-            .collect();
+        // The toolchain's IR: its `lib/lean`'s module files, or a release's store holding them,
+        // read module by module from the region cache (spec 015 FR34).
+        let search: Vec<PathBuf> = vec![lib_dir.clone()];
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
             shared_link_flags(&lib_dir.display().to_string(), true)

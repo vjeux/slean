@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 slean-panic = { path = "../slean-panic" }
 slean-olean = { path = "../slean-olean" }
+# spec 015 FR34: Lean's `Name.hash`, by which a module file's declarations are found.
+slean-hash = { path = "../slean-hash" }
 # spec 038 FR3: a module held in a store (a release's Lean core) for `init!`'s constants.
 slean-db = { path = "../slean-db" }
 # Only with `capi`: the safe API its entry points are written on.

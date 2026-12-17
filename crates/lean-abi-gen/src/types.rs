@@ -1117,7 +1117,7 @@ mod tests {
             std::slice::from_ref(&tmp),
         )
         .expect("FileEnv::open_modules from .store.slean");
-        assert!(!env.module_infos().is_empty());
+        assert!(!env.module_infos().unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

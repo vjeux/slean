@@ -524,7 +524,7 @@ fn build_with(
     let lake = Name::from_dotted("Lake");
     let mut units = Vec::new();
     let mut pkg_dirs: Vec<PathBuf> = vec![root_dir.clone()];
-    for info in env.module_infos() {
+    for info in env.module_infos()? {
         let (ir, dir) = if let Some((i, ir)) = by_name.get(&info.name) {
             let m = &plan.modules[*i];
             let dir = plan.packages[m.pkg].build_dir.join("slean");

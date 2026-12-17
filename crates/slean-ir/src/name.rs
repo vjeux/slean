@@ -195,6 +195,35 @@ impl Name {
         r
     }
 
+    /// `Name.hash`, the hash Lean caches in every name object: `mixHash` of the prefix's hash and
+    /// the last component's (`String.hash`, or the number itself), from 1723 for `anonymous`.
+    pub fn lean_hash(&self) -> u64 {
+        self.0.iter().fold(1723, |h, c| {
+            slean_hash::mix_hash(
+                h,
+                match c {
+                    Comp::Str(s) => slean_hash::string_hash(s.as_bytes()),
+                    Comp::Num(n) => *n,
+                },
+            )
+        })
+    }
+
+    /// `Name.demangle?` (Lean.Compiler.NameMangling): the name whose mangling (`Name.mangle n ""`)
+    /// is `s`, if any: `Name.demangle s`, checked by mangling it back.
+    pub fn demangle(s: &str) -> Option<Name> {
+        let chars: Vec<char> = s.chars().collect();
+        let mut d = Demangler {
+            s: &chars,
+            comps: Vec::new(),
+        };
+        d.name_start(0)?;
+        let n = Name::from_comps(d.comps);
+        let mut back = String::with_capacity(s.len());
+        mangle_aux(&n.0, &mut back);
+        (back == s).then_some(n)
+    }
+
     /// `Name.mangle pre`: the C symbol of this name with the given prefix (usually `l_`).
     pub fn mangle(&self, pre: &str) -> String {
         // Room for the usual symbol (a separator per component, few escapes): growing the string
@@ -382,6 +411,126 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
             }
             let _ = write!(r, "{i}_");
         }
+    }
+}
+
+/// `Name.demangleAux` with its `decodeNum` and `nameStart` (Lean.Compiler.NameMangling, Lean
+/// v4.36.0), over the characters `s` of a mangled name, adding the components it reads to
+/// `comps`; `None` where a number does not fit in 64 bits (a component slean-ir cannot hold).
+struct Demangler<'a> {
+    s: &'a [char],
+    comps: Vec<Comp>,
+}
+
+impl Demangler<'_> {
+    fn push_str(&mut self, acc: String) {
+        self.comps.push(Comp::Str(acc.into()));
+    }
+
+    /// `parseLowerHex? k s p 0`: `k` lowercase hexadecimal digits at `p`, and the position after.
+    fn lower_hex(&self, k: usize, p: usize) -> Option<(usize, u32)> {
+        let mut v = 0u32;
+        for i in 0..k {
+            let d = match *self.s.get(p + i)? {
+                c @ '0'..='9' => c as u32 - 48,
+                c @ 'a'..='f' => c as u32 - 87,
+                _ => return None,
+            };
+            v = (v << 4) | d;
+        }
+        Some((p + k, v))
+    }
+
+    /// `demangleAux s p res acc ucount` (its tail calls as a loop).
+    fn aux(&mut self, mut p: usize, mut acc: String, mut ucount: usize) -> Option<()> {
+        let underscores = |n: usize| std::iter::repeat_n('_', n / 2);
+        loop {
+            let Some(&ch) = self.s.get(p) else {
+                acc.extend(underscores(ucount));
+                self.push_str(acc);
+                return Some(());
+            };
+            p += 1;
+            if ch == '_' {
+                ucount += 1;
+                continue;
+            }
+            if ucount % 2 == 0 {
+                acc.extend(underscores(ucount));
+                acc.push(ch);
+                ucount = 0;
+                continue;
+            }
+            if ch.is_ascii_digit() {
+                let mut done = std::mem::take(&mut acc);
+                done.extend(underscores(ucount));
+                self.push_str(done);
+                if ch == '0' && self.s.get(p) == Some(&'0') {
+                    p += 1;
+                    ucount = 0;
+                    continue;
+                }
+                return self.decode_num(p, ch as u64 - 48);
+            }
+            let hex = match ch {
+                'x' => self.lower_hex(2, p),
+                'u' => self.lower_hex(4, p),
+                'U' => self.lower_hex(8, p),
+                _ => None,
+            };
+            if let Some((q, v)) = hex {
+                acc.extend(underscores(ucount));
+                // `Char.ofNat`: the null character for a value that is no character.
+                acc.push(char::from_u32(v).unwrap_or('\0'));
+                p = q;
+                ucount = 0;
+                continue;
+            }
+            let done = std::mem::take(&mut acc);
+            self.push_str(done);
+            acc.extend(underscores(ucount));
+            acc.push(ch);
+            ucount = 0;
+        }
+    }
+
+    /// `decodeNum s p res n`: the digits of a numeric component, then the `_` after it and the
+    /// separator before the next component.
+    fn decode_num(&mut self, mut p: usize, mut n: u64) -> Option<()> {
+        loop {
+            let Some(&ch) = self.s.get(p) else {
+                self.comps.push(Comp::Num(n));
+                return Some(());
+            };
+            p += 1;
+            if ch.is_ascii_digit() {
+                n = n.checked_mul(10)?.checked_add(ch as u64 - 48)?;
+                continue;
+            }
+            self.comps.push(Comp::Num(n));
+            if p == self.s.len() {
+                return Some(());
+            }
+            return self.name_start(p + 1);
+        }
+    }
+
+    /// `nameStart s p res`.
+    fn name_start(&mut self, mut p: usize) -> Option<()> {
+        let Some(&ch) = self.s.get(p) else {
+            return Some(());
+        };
+        p += 1;
+        if ch.is_ascii_digit() {
+            if ch == '0' && self.s.get(p) == Some(&'0') {
+                return self.aux(p + 1, String::new(), 0);
+            }
+            return self.decode_num(p, ch as u64 - 48);
+        }
+        if ch == '_' {
+            return self.aux(p, String::new(), 1);
+        }
+        self.aux(p, ch.to_string(), 0)
     }
 }
 
@@ -588,5 +737,63 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// spec 015 FR34: a mangled name demangles to the name it came from (`Name.demangle?`), every
+    /// pair of components among escapes, underscores, digits, disambiguated starts, non-ASCII
+    /// letters and numbers; a string no name mangles to is refused; `Lean.Shell`'s specializations
+    /// of `IO.println` (which a program on `Lean` imports) demangle to names that mangle back.
+    #[test]
+    fn mangled_names_demangle_to_their_names() {
+        let comps = [
+            Comp::Str("Lean".into()),
+            Comp::Str("_closed_3".into()),
+            Comp::Str("a_".into()),
+            Comp::Str("1x".into()),
+            Comp::Str("_x41".into()),
+            Comp::Str("\u{1f600}".into()),
+            Comp::Str("\u{3b1}\u{2081}".into()),
+            Comp::Str("b'".into()),
+            Comp::Str("".into()),
+            Comp::Str("_".into()),
+            Comp::Str("__".into()),
+            Comp::Num(0),
+            Comp::Num(42),
+        ];
+        for a in &comps {
+            for b in &comps {
+                for c in [vec![a.clone()], vec![a.clone(), b.clone()]] {
+                    let n = Name::from_comps(c);
+                    assert_eq!(Name::demangle(&n.mangle("")).as_ref(), Some(&n), "{n:?}");
+                }
+            }
+        }
+        assert_eq!(Name::demangle(""), Some(Name::anonymous()));
+        for bad in ["_x4", "a__b_", "_", "a.b", "99999999999999999999999_"] {
+            let back = Name::demangle(bad).map(|n| n.mangle(""));
+            assert!(back.is_none() || back.as_deref() == Some(bad), "{bad}");
+        }
+        for s in [
+            "IO_println___at___00__private_Lean_Shell_0__Lean_ShellOptions_process_spec__3",
+            "IO_print___at___00IO_println___at___00__private_Lean_Shell_0__Lean_ShellOptions_process_spec__3_spec__5",
+        ] {
+            let n = Name::demangle(s).expect(s);
+            assert_eq!(n.mangle("l_"), format!("l_{s}"));
+            assert_eq!(n.comps().first(), Some(&Comp::Str("IO".into())));
+        }
+    }
+
+    /// spec 015 FR34: `Name.hash` as Lean caches it in name objects (Lean v4.36.0: `` `Nat.hash ``
+    /// is `mixHash 1723 "Nat".hash`, a number component hashes as itself), 1723 for `anonymous`.
+    #[test]
+    fn names_hash_as_lean_does() {
+        assert_eq!(Name::anonymous().lean_hash(), 1723);
+        let nat = slean_hash::mix_hash(1723, 7337748955408223552);
+        assert_eq!(n("Nat").lean_hash(), nat);
+        assert_eq!(n("Nat").num(3).lean_hash(), slean_hash::mix_hash(nat, 3));
+        assert_eq!(
+            n("Nat").str("add").lean_hash(),
+            slean_hash::mix_hash(nat, slean_hash::string_hash(b"add"))
+        );
     }
 }

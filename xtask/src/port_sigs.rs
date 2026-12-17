@@ -291,12 +291,16 @@ pub(crate) fn ordered_imports<'a>(
 
 /// The initializer stems (`initialize_<stem>`) and `meta` flags of `module`'s imports, in its
 /// header's order.
-pub(crate) fn import_order(env: &slean_ir::fileenv::FileEnv, module: &str) -> Vec<(String, bool)> {
-    env.module_infos()
+pub(crate) fn import_order(
+    env: &slean_ir::fileenv::FileEnv,
+    module: &str,
+) -> Result<Vec<(String, bool)>, String> {
+    Ok(env
+        .module_infos()?
         .into_iter()
         .find(|m| m.name.to_string() == module)
         .map(|m| import_order_of(&m))
-        .unwrap_or_default()
+        .unwrap_or_default())
 }
 
 /// [`import_order`] of one module's information.
@@ -1018,7 +1022,7 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
                     &obj,
                     referenced.as_ref().unwrap(),
                     &BTreeSet::new(),
-                    &import_order(&env, m),
+                    &import_order(&env, m)?,
                 )?
             );
             continue;

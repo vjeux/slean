@@ -2098,7 +2098,7 @@ pub(crate) fn check_imports(
     }
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
-    for m in env.module_infos() {
+    for m in env.module_infos()? {
         let Ok(ir) = lean_abi_gen::calls::module_ir(search, &m.name.to_string()) else {
             continue;
         };

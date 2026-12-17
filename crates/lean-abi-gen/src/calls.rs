@@ -853,7 +853,7 @@ fn order_by_dependencies(steps: &mut Vec<Step>, decls: &[Decl]) {
 pub fn scan_symbols(roots: &[String], search_path: &[PathBuf]) -> Result<Inventory, String> {
     let roots: Vec<Name> = roots.iter().map(|r| Name::from_dotted(r)).collect();
     let env = FileEnv::open_modules(&roots, search_path)?;
-    let infos = env.module_infos();
+    let infos = env.module_infos()?;
     let module_of: FxHashMap<&Name, usize> = infos
         .iter()
         .enumerate()
@@ -1260,7 +1260,7 @@ pub fn scan_layouts(
 ) -> Result<LayoutInventory, String> {
     let roots: Vec<Name> = roots.iter().map(|r| Name::from_dotted(r)).collect();
     let env = FileEnv::open_modules(&roots, search_path)?;
-    let infos = env.module_infos();
+    let infos = env.module_infos()?;
     let is_ctor = |f: &str| tdb.layouts.contains_key(f);
     let per_module: Vec<(String, Vec<LayoutEvent>, usize)> = infos
         .par_iter()

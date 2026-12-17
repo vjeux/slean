@@ -1723,14 +1723,14 @@ fn write_exports(
     // `module_infos`: that sorts every module's declarations, so calling it per swapped module
     // cost a run most of its time.
     let import_orders: std::collections::HashMap<String, Vec<(String, bool)>> = env
-        .module_infos()
+        .module_infos()?
         .iter()
         .map(|m| (m.name.to_string(), crate::port_sigs::import_order_of(m)))
         .collect();
     stamp("import orders", t1);
     // spec 002 FR29: the initializer chains the glue writes skip the Init and Std modules that have
     // nothing to initialize (see `flatten_inits`).
-    let init_chains = InitChains::new(&env, &search_for_inits(sysroot));
+    let init_chains = InitChains::new(&env, &search_for_inits(sysroot))?;
     let rust_named = crate::link_check::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
@@ -4078,7 +4078,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
     let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
     let (mut set_diffs, mut constants, mut reordered) = (0, 0, 0);
     let (mut import_diffs, mut imports) = (0, 0);
-    for m in env.module_infos() {
+    for m in env.module_infos()? {
         let module = m.name.to_string();
         let order = match lean_abi_gen::calls::init_schedule(&search, &module) {
             Ok(o) => o,
@@ -7568,11 +7568,11 @@ struct InitChains {
 }
 
 impl InitChains {
-    fn new(env: &slean_ir::fileenv::FileEnv, search: &[PathBuf]) -> Self {
+    fn new(env: &slean_ir::fileenv::FileEnv, search: &[PathBuf]) -> Result<Self, String> {
         use slean_ir::name::{IrPhases, module_init_fn_name};
         let mut module_of_stem = std::collections::HashMap::new();
         let mut imports = std::collections::HashMap::new();
-        for m in env.module_infos().iter() {
+        for m in env.module_infos()?.iter() {
             let stem = module_init_fn_name(&m.name, m.package.as_deref(), IrPhases::All)
                 .trim_start_matches("initialize_")
                 .to_string();
@@ -7606,7 +7606,7 @@ impl InitChains {
         if let Ok(path) = std::env::var("SLEAN_INIT_REPORT") {
             chains.write_report(std::path::Path::new(&path));
         }
-        chains
+        Ok(chains)
     }
 
     /// Whether `module`'s compiled initializer has steps of its own (`init_schedule`); an
