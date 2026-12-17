@@ -5,6 +5,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use super::Vk;
+use super::terms::FnType;
 use super::value::*;
 use crate::tc::{R, reject};
 
@@ -312,8 +313,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let mut body_ty = None;
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
-                    self.ensure_sort(s)?;
+                    if let Err(err) = self.ensure_sort(s) {
+                        return self.type_expected(err, t, env, sub);
+                    }
                     let x = self.open_local(d, V::NONE);
+                    self.note_binder(x, e);
                     let env2 = self.push(env, x);
                     let r = self.infer(b, env2, sub, false);
                     self.close(x);
@@ -335,21 +339,30 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             ExprView::Pi(_, t, b, _) => {
                 let s = self.infer(t, env, sub, infer_only)?;
-                let u = self.ensure_sort(s)?;
+                let u = match self.ensure_sort(s) {
+                    Ok(u) => u,
+                    Err(err) => return self.type_expected(err, t, env, sub),
+                };
                 let d = self.eval(t, env, sub)?;
                 let x = self.open_local(d, V::NONE);
+                self.note_binder(x, e);
                 let env2 = self.push(env, x);
                 let r = self.infer(b, env2, sub, infer_only);
                 self.close(x);
                 let s2 = r?;
-                let v = self.ensure_sort(s2)?;
+                let v = match self.ensure_sort(s2) {
+                    Ok(v) => v,
+                    Err(err) => return self.type_expected(err, b, env2, sub),
+                };
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
                 Ok(self.mk_sort(l))
             }
             ExprView::Let(n, t, val, b, _) => {
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
-                    self.ensure_sort(s)?;
+                    if let Err(err) = self.ensure_sort(s) {
+                        return self.type_expected(err, t, env, sub);
+                    }
                     let tv = self.eval(t, env, sub)?;
                     let vt = self.infer(val, env, sub, false)?;
                     if !self.def_eq(vt, tv)? {
@@ -364,6 +377,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     // does not evaluate the value (arena perf/let-fold).
                     let v = self.eval(val, env, sub)?;
                     let x = self.open_local(tv, v);
+                    if self.query {
+                        self.local_names.insert(self.node(x).a, n);
+                    }
                     let env2 = self.push(env, x);
                     let r = self.infer(b, env2, sub, false);
                     self.close(x);
@@ -391,7 +407,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.ensure_const(s)?;
                 let xt = self.infer(x, env, sub, infer_only)?;
                 let xv = self.eval(x, env, sub)?;
-                self.proj_type(s, i, xv, xt)
+                match self.proj_type(s, i, xv, xt) {
+                    Err(err) if self.plain(&err, "invalid projection") => self
+                        .query_reject("invalid projection", |k, rb| {
+                            Ok(crate::tc::Detail::InvalidProj(k.term_in(e, env, sub, rb)?))
+                        }),
+                    r => r,
+                }
             }
             ExprView::FVar(_) => reject("unexpected free variable in a declaration"),
             ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
@@ -437,14 +459,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut ft = self.infer(f, env, sub, infer_only)?;
         let mut i = 0;
         while i < len {
-            let p = self.ensure_pi(ft)?;
+            let p = match self.ensure_pi(ft) {
+                Ok(p) => p,
+                Err(err) => return self.fun_expected(err, f, rev, i, env, sub),
+            };
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
                 // The type of a lambda: its codomain is inferred, one argument at a time.
                 let a = rev[len - 1 - i];
                 let an = self.ex(a);
-                if !infer_only {
-                    self.check_arg(a, &an, env, sub, V(pn.d))?;
+                if !infer_only && let Err(err) = self.check_arg(a, &an, env, sub, V(pn.d)) {
+                    return self.app_mismatch(err, f, rev, i, env, sub, FnType::Value(p));
                 }
                 let x = if self.uses_arg(p) {
                     self.eval_node(a, &an, env, sub)?
@@ -464,13 +489,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // read).
             let (mut tenv, s) = (EnvId(pn.b), Sub(pn.c));
             // The Pi term the walk is at, by its node (read once: it is the previous body).
-            let mut tn = self.ex(ExprId(pn.a));
+            let mut tn_id = ExprId(pn.a);
+            let mut tn = self.ex(tn_id);
             let mut d = V(pn.d);
             loop {
                 let a = rev[len - 1 - i];
                 let an = self.ex(a);
-                if !infer_only {
-                    self.check_arg(a, &an, env, sub, d)?;
+                if !infer_only && let Err(err) = self.check_arg(a, &an, env, sub, d) {
+                    let fty = FnType::Term(tn_id, tenv, s);
+                    return self.app_mismatch(err, f, rev, i, env, sub, fty);
                 }
                 let body = tn.binder_body();
                 let bn = self.ex(body);
@@ -483,6 +510,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 i += 1;
                 if i < len && bn.kind() == ExprKind::Pi {
                     tn = bn;
+                    tn_id = body;
                     // The domain is needed only to check the next argument.
                     if !infer_only {
                         d = self.eval(bn.binder_type(), tenv, s)?;
@@ -571,12 +599,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     unreachable!("a lambda")
                 };
                 let s = self.infer(t, env, sub, false)?;
-                self.ensure_sort(s)?;
+                if let Err(err) = self.ensure_sort(s) {
+                    return self.type_expected(err, t, env, sub);
+                }
                 let d = self.eval(t, env, sub)?;
                 if !self.def_eq(d, wd)? {
                     return Ok(false);
                 }
                 let x = self.open_local(d, V::NONE);
+                self.note_binder(x, e);
                 opened.push(x);
                 env = self.push(env, x);
                 let wbody = self.ex(wt).binder_body();
@@ -673,6 +704,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let s1 = self.type_of(d)?;
                 let u = self.ensure_sort(s1)?;
                 let x = self.open_local(d, V::NONE);
+                self.note_binder(x, ExprId(n.a));
                 let r = self.inst(v, x);
                 self.close(x);
                 let b = r?;
@@ -688,7 +720,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.intern(Node::new(Tag::PiTyped, open, n.a, n.b, n.c, d.0))
             }
             Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
-            Tag::FVar => self.lctx[n.a as usize].ty,
+            Tag::FVar => {
+                let t = self.lctx[n.a as usize].ty;
+                // A query's variable its context does not declare (spec 014 FR29).
+                if t.is_none() {
+                    return reject("unknown free variable");
+                }
+                t
+            }
             Tag::Proj => {
                 let x = V(n.c);
                 let xt = self.type_of(x)?;

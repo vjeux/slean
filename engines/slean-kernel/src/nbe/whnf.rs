@@ -469,9 +469,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // Structure eta before reducing the major premise, as in Lean after lean4 PR #15351
-        // (the result is the same, and a major without a weak head normal form reduces).
-        if self.tag(major) != Tag::Str
+        // A query's terms are Lean's (spec 014 FR29): Lean v4.36.0's order (`inductive_reduce_rec`,
+        // src/kernel/inductive.h), the major premise reduced first, then structure eta for one
+        // that is not a literal. A check takes structure eta first, as Lean after lean4 PR #15351
+        // (the same result; a major without a weak head normal form reduces): its verdicts are
+        // Lean's (tests/elab/kernel_is_prop_issue's `Issue.controlSeed`, which Lean rejects, is
+        // accepted in the other order).
+        if !self.query
+            && self.tag(major) != Tag::Str
             && let Some(induct) = self.major_induct(r)
         {
             major = self.ctor_when_structure(r, induct, major)?;
@@ -484,6 +489,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_ctx.pop();
         }
         major = mw?;
+        if self.query
+            && !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
+            && let Some(induct) = self.major_induct(r)
+        {
+            major = self.ctor_when_structure(r, induct, major)?;
+        }
         // A `Nat` literal's constructor and field are read off the literal, without making the
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
         let mut lit: Option<Option<V>> = None;
