@@ -1468,8 +1468,9 @@ impl TypeDb {
             RustTy::Scalar(
                 crate::types::Scalar::U8 | crate::types::Scalar::U16 | crate::types::Scalar::U32,
             ) => raw,
-            // A `Char` is a `u32`, whose `Repr` is `UInt32`'s.
-            RustTy::Char => raw && !repr,
+            // A `Char` is a `u32`: its comparisons and hash are `UInt32`'s; its `Repr` is
+            // `Char.quote`'s, through `#[lean(char)]` (lean-types' `repr_char`).
+            RustTy::Char => raw || repr,
             RustTy::Enum { path, .. } => ok.contains(path) || hand_base(class, path),
             // `Std.TreeMap String α compare`'s `ToJson` and `FromJson` (Lean/Data/Json/FromToJson/
             // Extra.lean).
@@ -1929,6 +1930,12 @@ impl TypeDb {
                                 "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
                                 f.lean_name, f.ident
                             ));
+                        } else if matches!(f.ty, RustTy::Char) {
+                            // A `Char` (its `u32`): `Char.quote`'s.
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {}, char)]\n",
+                                f.lean_name, f.ident
+                            ));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
                             let cast = matches!(f.ty, RustTy::Obj)
@@ -2034,6 +2041,8 @@ impl TypeDb {
                                 {
                                     // Through the instance Lean's handler chose.
                                     format!("{} = \"{inst}\"", f.ident)
+                                } else if matches!(f.ty, RustTy::Char) {
+                                    format!("{} = char", f.ident)
                                 } else {
                                     f.ident.clone()
                                 }

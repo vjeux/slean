@@ -673,9 +673,12 @@ pub fn elim_vals(fields: &syn::Fields) -> syn::Result<Vec<ElimVal>> {
                     if input.peek(LitStr) {
                         input.parse::<LitStr>()?;
                     } else {
-                        let _k: Ident = input.parse()?;
-                        input.parse::<Token![=]>()?;
-                        scalar = Some(input.parse::<Ident>()?.to_string());
+                        let k: Ident = input.parse()?;
+                        // `char`: a `Char` (its `u32`, the type's own layout).
+                        if k != "char" {
+                            input.parse::<Token![=]>()?;
+                            scalar = Some(input.parse::<Ident>()?.to_string());
+                        }
                     }
                     if !input.is_empty() {
                         input.parse::<Token![,]>()?;

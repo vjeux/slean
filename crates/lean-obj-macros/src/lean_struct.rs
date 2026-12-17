@@ -119,17 +119,21 @@ pub(crate) struct Field {
     pub(crate) lean: String,
     /// Whether the Lean name was given (`#[lean("..")]`) rather than derived from the Rust name.
     pub(crate) lean_given: bool,
+    /// `#[lean(char)]`: a `Char` (its `u32`).
+    pub(crate) char: bool,
     pub(crate) ty: Type,
     pub(crate) store: Store,
     pub(crate) place: lean_layout::Place,
     pub(crate) docs: Vec<Attribute>,
 }
 
-/// The items of a field's `#[lean(..)]`: a Lean name and/or `scalar = R`.
+/// The items of a field's `#[lean(..)]`: a Lean name, `scalar = R` and/or `char` (a `Char`
+/// stored as its `u32`, whose `Repr` is `Char.quote`'s).
 #[derive(Default)]
 pub(crate) struct FieldOpts {
     pub(crate) lean: Option<String>,
     pub(crate) scalar: Option<Scalar>,
+    pub(crate) char: bool,
 }
 
 impl Parse for FieldOpts {
@@ -140,10 +144,17 @@ impl Parse for FieldOpts {
                 o.lean = Some(input.parse::<LitStr>()?.value());
             } else {
                 let k: Ident = input.parse()?;
+                if k == "char" {
+                    o.char = true;
+                    if !input.is_empty() {
+                        input.parse::<Token![,]>()?;
+                    }
+                    continue;
+                }
                 if k != "scalar" {
                     return Err(syn::Error::new(
                         k.span(),
-                        "expected a Lean name (\"name\") or `scalar = u8|u16|u32|u64`",
+                        "expected a Lean name (\"name\"), `scalar = u8|u16|u32|u64` or `char`",
                     ));
                 }
                 input.parse::<Token![=]>()?;
@@ -181,6 +192,7 @@ pub(crate) fn take_field_opts(
             let o: FieldOpts = a.parse_args()?;
             opts.lean = o.lean.or(opts.lean);
             opts.scalar = o.scalar.or(opts.scalar);
+            opts.char |= o.char;
         } else if a.path().is_ident("doc") {
             docs.push(a);
         } else {
@@ -298,11 +310,13 @@ pub(crate) fn lay_out(
         let (opts, docs) = take_field_opts(&mut attrs)?;
         let store = store_of(&ty, &opts);
         let lean_given = opts.lean.is_some();
+        let char = opts.char;
         let lean = opts.lean.unwrap_or_else(|| lower_camel(&ident.to_string()));
         fields.push(Field {
             ident,
             lean,
             lean_given,
+            char,
             ty,
             store,
             place: lean_layout::Place::Object(0),

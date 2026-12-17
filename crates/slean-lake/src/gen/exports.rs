@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6fcc6ab55975e0ab
+//! ports.txt fingerprint: 86e14fa0f5ee8476
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -3634,19 +3634,16 @@ lean_obj::export! {
     scalar_globals [];
     init_steps runtime [constant l_Lake_instInhabitedCliError_default "Lake.instInhabitedCliError.default", constant l_Lake_instInhabitedCliError "Lake.instInhabitedCliError"] meta [];
     global l_Lake_instReprCliError = crate::derived::lake_inst_repr_cli_error;
-    port "Lake.instReprCliError.repr" = crate::derived::lake_inst_repr_cli_error_repr {
-        fn l_Lake_instReprCliError_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lake_instReprCliError_repr___boxed;
-    }
-    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr'._at_.Lake.instReprCliError.repr.spec_0.spec_0.spec_1.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lake_inst_repr_cli_error_repr_spec_0_spec_0_spec_1_spec_3 {
-        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr_x27___at___00Lake_instReprCliError_repr_spec__0_spec__0_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
     port "Lake.CliError.toString" = crate::cli::error::cli_error_to_string {
         fn l_Lake_CliError_toString(x0: lean_obj::Obj) -> lean_obj::LString;
     }
     global l_Lake_CliError_instToString = crate::build::consts::cli_load::cli_error_inst_to_string;
     global l_Lake_instInhabitedCliError_default = ::lean_types::lake::cli::error::lake_inst_inhabited_cli_error_default::<::slean_lean::data::derive_rt::Rt>;
     global l_Lake_instInhabitedCliError = ::lean_types::lake::cli::error::lake_inst_inhabited_cli_error::<::slean_lean::data::derive_rt::Rt>;
+    port "Lake.instReprCliError.repr" = ::lean_types::lake::cli::error::lake_inst_repr_cli_error_repr::<::slean_lean::data::derive_rt::Rt, _> {
+        fn l_Lake_instReprCliError_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprCliError_repr___boxed;
+    }
     port "Lake.CliError.missingCommand.elim" = ::lean_types::lake::cli::error::lake_cli_error_missing_command_elim::<::slean_lean::data::derive_rt::Rt, _, _> {
         fn l_Lake_CliError_missingCommand_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_CliError_missingCommand_elim___redArg(x1, x3);

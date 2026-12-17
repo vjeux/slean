@@ -205,7 +205,11 @@ pub(crate) fn structure_carrier(
         if d.wants(&["Repr"]) && !d.has("reprfield") {
             for f in fields {
                 let (n, g) = (&f.lean, &f.ident);
-                described.extend(quote!(#[lean(reprfield = #n, get = #g)]));
+                if f.char {
+                    described.extend(quote!(#[lean(reprfield = #n, get = #g, char)]));
+                } else {
+                    described.extend(quote!(#[lean(reprfield = #n, get = #g)]));
+                }
             }
         }
     }
@@ -250,10 +254,22 @@ pub(crate) fn inductive_carrier(
         for k in ctors {
             let full = crate::lean_struct::ctor_full(lean, &k.lean);
             let v = &k.variant;
-            let fids: Vec<&Ident> = k
+            // A `Char` argument shows as `Char.quote`'s.
+            let fids: Vec<Tokens> = k
                 .fields
                 .as_ref()
-                .map(|(f, _)| f.iter().map(|f| &f.ident).collect())
+                .map(|(f, _)| {
+                    f.iter()
+                        .map(|f| {
+                            let id = &f.ident;
+                            if f.char {
+                                quote!(#id = char)
+                            } else {
+                                quote!(#id)
+                            }
+                        })
+                        .collect()
+                })
                 .unwrap_or_default();
             described.extend(quote!(#[lean(reprctor = #full, variant = #v, args(#(#fids),*))]));
         }

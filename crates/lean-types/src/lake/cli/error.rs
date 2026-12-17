@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_enum("Lake.CliError")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanRepr)]
 #[lean(default = <CliError as CliErrorApi>::missing_command())]
 pub enum CliError {
     MissingCommand,
@@ -22,6 +22,7 @@ pub enum CliError {
         arg: lean_obj::LString,
     },
     UnknownShortOption {
+        #[lean(char)]
         opt: u32,
     },
     UnknownLongOption {
@@ -66,6 +67,7 @@ pub enum CliError {
     },
     InvalidTargetSpec {
         spec: lean_obj::LString,
+        #[lean(char)]
         too_many: u32,
     },
     InvalidFacet {
