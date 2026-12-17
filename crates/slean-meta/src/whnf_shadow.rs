@@ -377,6 +377,8 @@ struct MetaCtx {
     mvar_lets: Cell<bool>,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
+    /// Lean's names by object (kept alive: the address is the key), as the checker's names.
+    name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
@@ -905,7 +907,11 @@ impl MetaCtx {
 
     /// The checker's name for Lean's `n`.
     fn name_id(&self, st: &mut Local<'_>, n: &Name) -> NameId {
-        match n.view() {
+        let key = n.as_obj().addr();
+        if let Some(&(_, id)) = self.name_ids.borrow().get(&key) {
+            return id;
+        }
+        let id = match n.view() {
             NameView::Anonymous => NameId::ANONYMOUS,
             NameView::Str { pre, str: s } => {
                 let p = self.name_id(st, pre);
@@ -916,7 +922,11 @@ impl MetaCtx {
                 let p = self.name_id(st, pre);
                 st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
             }
-        }
+        };
+        self.name_ids
+            .borrow_mut()
+            .insert(key, (n.as_obj().clone(), id));
+        id
     }
 
     fn name_obj(&self, st: &Local<'_>, n: NameId) -> Name {
@@ -2636,6 +2646,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         classes: RefCell::new(FxHashMap::default()),
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
+        name_ids: RefCell::new(FxHashMap::default()),
         imported: RefCell::new(ImportedMemo::default()),
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
@@ -2866,6 +2877,7 @@ struct GlueSession {
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
     locals: FxHashMap<NameId, Obj>,
+    name_ids: FxHashMap<usize, (Obj, NameId)>,
     /// The environment it is for (kept: its address is the session's identity).
     env: Obj,
 }
@@ -2884,6 +2896,7 @@ impl GlueSession {
             facts: std::mem::take(&mut *chk.ctx.facts.borrow_mut()),
             sunfold_values: std::mem::take(&mut *chk.ctx.sunfold_values.borrow_mut()),
             locals: std::mem::take(&mut *chk.ctx.session_locals.borrow_mut()),
+            name_ids: std::mem::take(&mut *chk.ctx.name_ids.borrow_mut()),
             env: chk.ctx.env.as_obj().clone(),
         }
     }
@@ -2900,6 +2913,7 @@ impl GlueSession {
         *chk.ctx.facts.borrow_mut() = self.facts;
         *chk.ctx.sunfold_values.borrow_mut() = self.sunfold_values;
         *chk.ctx.session_locals.borrow_mut() = self.locals;
+        *chk.ctx.name_ids.borrow_mut() = self.name_ids;
     }
 }
 
