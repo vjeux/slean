@@ -12,7 +12,8 @@
 //!   `lake clean` and `lake env lean --version`;
 //! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
 //!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
-//!   writes the first environment's module data; an import whose image is extended from the
+//!   writes the first environment's module data; `importModules` again in one process getting
+//!   the kept environment (spec 011 FR32); an import whose image is extended from the
 //!   image of its first modules (spec 011 FR31), its environment the cold import's, and not from a
 //!   base another import saved with other import flags; and a REPL
 //!   session's imports kept in its process (spec 011 FR32), answered as fresh imports.
@@ -774,6 +775,20 @@ public import Lean.Elab.Term.TermElabM
 public abbrev Elab := Lean.Elab.Term.TermElab
 ";
 
+/// spec 011 FR32: a program importing `Init.Prelude` twice through `importModules` (persistent,
+/// `leakEnv`): the second import is the process's kept environment (its constant map the same
+/// object), with the same modules.
+const KEPT_MAIN: &str = "import Lean.Environment
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\")
+  enableInitializersExecution
+  let a ← importModules #[{module := `Init.Prelude}] {} (loadExts := true) (leakEnv := true)
+  enableInitializersExecution
+  let b ← importModules #[{module := `Init.Prelude}] {} (loadExts := true) (leakEnv := true)
+  IO.println s!\"{a.header.moduleNames.size == b.header.moduleNames.size} {ptrAddrUnsafe a.constants.map₁ == ptrAddrUnsafe b.constants.map₁}\"
+";
+
 /// An import whose image becomes the base of [`EXTENDED_IMPORT`]'s.
 const BASE_IMPORT: &str = "import Lean.Elab.Command
 ";
@@ -867,6 +882,16 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("expected `1 0 1 true`, got:\n{text}"));
         }
         Ok("an environment made before an extension was registered reads its initial state".into())
+    });
+    // spec 011 FR32: `importModules` goes through the environment loader: an import again is the
+    // process's kept environment
+    step(&mut steps, "env: importModules kept", || {
+        std::fs::write(dir.join("Kept.lean"), KEPT_MAIN).map_err(|e| e.to_string())?;
+        let text = lean(&["--run", "Kept.lean", &sysroot.to_string_lossy()])?;
+        if text.trim() != "true true" {
+            return Err(format!("expected `true true`, got:\n{text}"));
+        }
+        Ok("the same import again is the kept environment".into())
     });
     // spec 011 FR31: an import's image extended from its best base, as a cold import makes it
     step(&mut steps, "env: an image extended", || {

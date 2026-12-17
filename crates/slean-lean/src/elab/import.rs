@@ -157,8 +157,9 @@ pub fn import_modules_persistent(
 /// lean-patches 0040; the level is `OLeanLevel`'s index): `importModules (loadExts := true)`, the
 /// environment mapped back from slean's heap image cache when an identical import was saved
 /// earlier and offered to it otherwise. Only persistent environments (`leakEnv`, with initializer
-/// execution on) are cached; on a hit the imported modules' initializers still run.
-fn import_modules_with_image(
+/// execution on) are cached; on a hit the imported modules' initializers still run. Every such
+/// import comes here, `importModules`' included (spec 011 FR32).
+pub(crate) fn import_modules_with_image(
     imports: LArray<Import>,
     opts: Options,
     trust_level: u32,

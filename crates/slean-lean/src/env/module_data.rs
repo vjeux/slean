@@ -2129,6 +2129,23 @@ pub fn import_modules(
     level: OLeanLevel,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
+    // loaded, initializers on) goes through it: the process's kept imports, the image cache and
+    // the extension of a kept or saved base, each giving the environment this import makes.
+    if leak_env
+        && load_exts
+        && crate::data::util::importing_flag::is_initializer_execution_enabled()
+    {
+        return crate::elab::import::import_modules_with_image(
+            imports,
+            opts,
+            trust_level,
+            plugins,
+            leak_env,
+            level as u8,
+            arts,
+        );
+    }
     let profiler = {
         use lean_types::init::prelude::NameApi;
         let n = Name::str(Name::anonymous(), lean_obj::LString::new("profiler"));
