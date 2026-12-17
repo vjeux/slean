@@ -1,0 +1,27 @@
+# upstream-audit 4.36.0 -> 4.37.0 (spec 036 FR5): `<class> <path>` or `<class> <dir>/`, a
+# file's most specific line deciding its class. `cargo xtask upstream-audit --from 4.36.0 --to
+# 4.37.0 [--strict]` checks that every changed, added and deleted file of the two release
+# tarballs matches a line. Seeded from perf-snapshot's file audit (Dec 17): 3,617 files.
+
+# The bootstrap snapshot: slean builds from Rust alone (spec 006 FR2, DEC-7).
+stage0-na stage0/
+
+# Upstream's tests: `oracle lean-tests --lean-version 4.37.0` runs the release's own suite.
+test-suite tests/
+
+# Documentation, CI, editor settings and maintainer scripts: none is the toolchain's behavior.
+docs-ci-na doc/
+docs-ci-na .github/
+docs-ci-na script/
+docs-ci-na flake.nix
+docs-ci-na .gitattributes
+docs-ci-na .tombi.toml
+docs-ci-na CONTRIBUTING.md
+
+# Not verified yet: CaDiCaL rel-2.1.2 -> rel-3.0.1 (slean-cadical) and leantar 0.1.20 ->
+# 0.1.22-pre2 (slean-leantar).
+gap-open CMakeLists.txt
+
+# The Lean sources (port-drift's changed and removed declarations) and src/'s C++, headers and
+# build files, to account for file by file.
+gap-open src/

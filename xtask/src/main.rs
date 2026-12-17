@@ -87,6 +87,7 @@ mod sync_engines;
 mod tactic_prof;
 mod types_used;
 mod unsafe_report;
+mod upstream_audit;
 mod util;
 mod verify_batch;
 mod version_diff;
@@ -123,6 +124,7 @@ fn usage() -> String {
         slean_native_corpus::USAGE,
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
         port_drift::USAGE,
+        upstream_audit::USAGE,
         version_diff::USAGE,
         startup::USAGE,
         byname::USAGE,
@@ -208,6 +210,7 @@ fn main() {
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("port-drift") => port_drift::run(args),
+        Some("upstream-audit") => upstream_audit::run(args),
         Some("version-diff") => version_diff::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
