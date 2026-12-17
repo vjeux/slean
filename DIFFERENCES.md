@@ -30,6 +30,10 @@ This is not a sandbox. As with stock Lean, building a project runs its code: `la
 
 The `.olean` files slean writes hold the same module as stock Lean's: the same declarations, types, definitions' values and extension entries. Their bytes can differ: objects can be laid out or shared differently (slean writes a big number once where it occurs several times), and theorem proofs can differ (below). Stock Lean reads them and stock `leanchecker` accepts them. `.ilean` and `.ir` files are byte for byte stock Lean's.
 
+## Generated metavariable and unique IDs
+
+The numbers in the `?m.N` and `_uniq.N` names that messages print can differ from stock Lean's: slean's native meta engines do not reproduce the exact increments of Lean's name generator (`Core.ngen`). The IDs mean nothing outside the run that made them, so the oracle compares each output up to a consistent renaming: every distinct `?m.N` and `_uniq.N` is renumbered in order of first appearance, on each side. Two IDs that one side keeps apart and the other merges still count as a difference (spec 001 FR1, DEC-9).
+
 ## Opt-in proof shortcuts
 
 

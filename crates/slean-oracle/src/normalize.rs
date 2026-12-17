@@ -172,20 +172,68 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
+/// spec 001 FR1, DEC-9: each side's `?m.<N>` and `_uniq.<N>` renumbered by first appearance (each
+/// kind on its own, from 1): outputs that differ only in the generated counters' values read the
+/// same, while two IDs merged into one, or one split into two, still differ. A `?m.` or `_uniq.`
+/// right after a letter, digit or `_` is part of another name and stays.
+pub fn alpha_ids(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut maps: [std::collections::HashMap<&str, usize>; 2] = Default::default();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut last) = (0, 0);
+    while i < b.len() {
+        let prefix = if b[i..].starts_with(b"?m.") {
+            Some((0, 3))
+        } else if b[i..].starts_with(b"_uniq.") && (i == 0 || !is_word(b[i - 1])) {
+            Some((1, 6))
+        } else {
+            None
+        };
+        let Some((kind, len)) = prefix else {
+            i += 1;
+            continue;
+        };
+        let start = i + len;
+        let mut j = start;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == start {
+            i += 1;
+            continue;
+        }
+        let next = maps[kind].len() + 1;
+        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
+        out.push_str(&text[last..start]);
+        out.push_str(&n.to_string());
+        (i, last) = (j, j);
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
+pub fn same_messages(a: &str, b: &str) -> bool {
+    a == b || alpha_ids(a) == alpha_ids(b)
+}
+
 /// Equality of two outputs up to a carriage return at the end of a line, like
-/// `diff --strip-trailing-cr`.
+/// `diff --strip-trailing-cr`, and up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9).
 pub fn same_output(a: &str, b: &str) -> bool {
     let strip = |s: &str| -> Vec<String> {
-        s.split('\n')
+        alpha_ids(s)
+            .split('\n')
             .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
             .collect()
     };
-    strip(a) == strip(b)
+    a == b || strip(a) == strip(b)
 }
 
 /// A unified-style line diff of two texts (`-` lines only in `a`, `+` lines only in `b`),
-/// at most `max_lines` lines long.
+/// at most `max_lines` lines long, each side's generated IDs renumbered first ([`alpha_ids`], spec 001
+/// DEC-9: only real differences are shown).
 pub fn line_diff(a: &str, b: &str, max_lines: usize) -> String {
+    let (a, b) = (alpha_ids(a), alpha_ids(b));
     let la: Vec<&str> = a.lines().collect();
     let lb: Vec<&str> = b.lines().collect();
     // Trim the common prefix and suffix, then run an LCS on what is left (outputs that
@@ -348,6 +396,36 @@ pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`
+    /// passes, while two IDs merged into one or one split into two still fail (positive
+    /// controls), and a `?m.`/`_uniq.` inside another name, or another kind of ID, stays.
+    #[test]
+    fn generated_ids_compare_up_to_renaming() {
+        assert!(same_output(
+            "type mismatch ?m.43 : ?m.44\n_uniq.7",
+            "type mismatch ?m.12 : ?m.13\n_uniq.900"
+        ));
+        assert!(!same_output("?m.1 =?= ?m.2", "?m.5 =?= ?m.5"), "merged");
+        assert!(!same_output("?m.1 =?= ?m.1", "?m.5 =?= ?m.6"), "split");
+        assert!(!same_output("?m.1 ?m.2 ?m.1", "?m.3 ?m.4 ?m.4"));
+        assert!(same_messages("?m.10 ?u.3", "?m.11 ?u.3"));
+        assert!(
+            !same_messages("?u.3", "?u.4"),
+            "only ?m and _uniq are renumbered"
+        );
+        assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.5 a?m.1 ?m.x");
+        assert_eq!(
+            alpha_ids("?m.9 ?m.10 ?m.9 _uniq.3"),
+            "?m.1 ?m.2 ?m.1 _uniq.1"
+        );
+        // A diff shows only the real difference, with the IDs renumbered.
+        let d = line_diff("?m.4 ok\nx", "?m.8 ok\ny", 10);
+        assert!(
+            d.contains("x") && d.contains("y") && !d.contains("?m.8") && !d.contains("ok"),
+            "{d}"
+        );
+    }
 
     #[test]
     fn mvars() {
