@@ -2993,7 +2993,9 @@ fn shadow_question_on(
             let lines: Vec<String> = steps
                 .into_iter()
                 .enumerate()
-                .filter(|&(k, _)| k < 20 || k + 40 >= n)
+                .filter(|&(k, _)| {
+                    std::env::var_os("PELAB_ALL_STEPS").is_some() || k < 20 || k + 40 >= n
+                })
                 .map(|(k, x)| {
                     if k == 20 && n > 60 {
                         format!("… {} steps …\n      {}", n - 60, clip(x))
