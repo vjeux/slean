@@ -138,6 +138,27 @@ pub trait SynthHost: ArenaCtx {
         key: NestedKey,
         v: (Option<AbstractResult>, u8),
     );
+
+    /// `findCachedResult?` in Meta's resolution cache for a nested query without metavariables
+    /// whose key `key` mentions the question's variables only: the entry for its raw key, else for
+    /// its `SynthNorm` key (whose entries outlive the declaration that made them), as its value and
+    /// the reads it rests on; `None` where Meta's cache has none (or the host no such cache).
+    fn lean_cache_find(
+        _chk: &mut Checker<'_, Self>,
+        _key: ExprId,
+    ) -> R<Option<(Option<AbstractResult>, u8)>> {
+        Ok(None)
+    }
+
+    /// `cacheResult` for the answer `r` (resting on the reads `reads`) of such a query, missing from
+    /// Meta's cache: Meta's cache gets it with the question's answer.
+    fn lean_cache_add(
+        _chk: &mut Checker<'_, Self>,
+        _key: ExprId,
+        _r: &Option<AbstractResult>,
+        _reads: u8,
+    ) {
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -991,23 +1012,7 @@ fn has_unused_arguments<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 
 /// The free variables of `e` (`collectFVars`), added to `used`.
 fn collect_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, used: &mut FxHashSet<ExprId>) {
-    let mut seen = FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(e) = todo.pop() {
-        if !chk.st.expr(e).has_fvar() || !seen.insert(e) {
-            continue;
-        }
-        match chk.st.expr_view(e) {
-            ExprView::FVar(_) => {
-                used.insert(e);
-            }
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => todo.push(x),
-            _ => {}
-        }
-    }
+    used.extend(fvars_in_order(chk, e));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1515,10 +1520,8 @@ pub fn main_cached<C: SynthHost>(
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size,
     };
-    if let Some((r, reads)) = C::nested_cache(chk, true).get(&nkey).cloned() {
-        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
-        return Ok(r);
-    }
+    // Meta's cache was asked first (the question is one it does not hold): the answer only goes
+    // in, as Meta's does.
     let r = main(chk, ty, max_result_size)?;
     let reads = chk.ctx.recorded_reads();
     C::nested_insert(chk, true, nkey, (r.clone(), reads));
@@ -1760,6 +1763,18 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         return apply_abstract_result(chk, ty, r);
     }
+    // Meta's cache, which keeps the answers of Lean's queries for the questions and the
+    // declarations after (its persistent tier, under the `SynthNorm` key, which names variables by
+    // position: the search's own variables too), for a query without metavariables the kept answers
+    // above do not hold.
+    let lean = closed && kind == PreprocessKind::NoMVars;
+    if lean && let Some((r, reads)) = C::lean_cache_find(chk, key)? {
+        chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
+        if cached {
+            C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+        }
+        return apply_abstract_result(chk, ty, r);
+    }
     let outer_reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(0);
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
@@ -1782,6 +1797,9 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let r = r?;
     if cached {
         C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+    }
+    if lean {
+        C::lean_cache_add(chk, key, &r, reads);
     }
     apply_abstract_result(chk, ty, r)
 }
@@ -1940,4 +1958,111 @@ fn mentions_checker_fvar<C: ArenaCtx>(
         }
     }
     false
+}
+
+/// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a
+/// `.noMVars` query ([`synth_norm`]).
+pub struct Norm {
+    /// The closure's free variables by canonical position, each after the variables its type
+    /// mentions (`idx2fvar`).
+    pub idx2fvar: Vec<ExprId>,
+    /// Their types, each abstracted over the variables before it (`fvarTypes`).
+    pub types: Vec<ExprId>,
+    /// The key type abstracted over the closure (`normType`).
+    pub norm_type: ExprId,
+    /// The local instances, their variables abstracted over the closure (`canonLocalInsts`).
+    pub canon_local_insts: Vec<(NameId, ExprId)>,
+}
+
+/// `SynthNorm.normalizeContext? key insts`: the free variables of the local instances `insts`,
+/// then of `key`, and transitively of their types, each after those its type mentions; `None`
+/// where Lean bails (a let-bound variable, or a type with an unassigned metavariable) or the
+/// closure is empty (the key is context-free as it is).
+pub fn synth_norm<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    key: ExprId,
+    insts: &[(NameId, ExprId)],
+) -> Option<Norm> {
+    let mut st = NormSt::default();
+    for &(_, f) in insts {
+        norm_add_fvars(chk, &mut st, f)?;
+    }
+    norm_add_fvars(chk, &mut st, key)?;
+    if st.idx2fvar.is_empty() {
+        return None;
+    }
+    let norm_type = chk.abstract_fvars(key, &st.idx2fvar);
+    let canon_local_insts = insts
+        .iter()
+        .map(|&(c, f)| (c, chk.abstract_fvars(f, &st.idx2fvar)))
+        .collect();
+    Some(Norm {
+        idx2fvar: st.idx2fvar,
+        types: st.types,
+        norm_type,
+        canon_local_insts,
+    })
+}
+
+#[derive(Default)]
+struct NormSt {
+    set: FxHashSet<ExprId>,
+    idx2fvar: Vec<ExprId>,
+    types: Vec<ExprId>,
+}
+
+/// `SynthNorm.addFVars e` (`None`: bail).
+fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: ExprId) -> Option<()> {
+    if !chk.st.expr(e).has_fvar() {
+        return Some(());
+    }
+    for x in fvars_in_order(chk, e) {
+        if st.set.contains(&x) {
+            continue;
+        }
+        let d = chk.local_decl(x)?;
+        // A let-bound variable's value is visible to unfolding.
+        if d.value.is_some() {
+            return None;
+        }
+        let mut ty = d.ty;
+        if chk.st.expr(ty).has_mvar() {
+            ty = inst(chk, ty);
+            if chk.st.expr(ty).has_mvar() {
+                return None;
+            }
+        }
+        norm_add_fvars(chk, st, ty)?;
+        let t = chk.abstract_fvars(ty, &st.idx2fvar);
+        st.types.push(t);
+        st.set.insert(x);
+        st.idx2fvar.push(x);
+    }
+    Some(())
+}
+
+/// `(collectFVars {} e).fvarIds`: the free variables of `e` in the order `CollectFVars.main` visits
+/// them (a binder's type before its body, a function before its argument), each once.
+fn fvars_in_order<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
+    let mut out = Vec::new();
+    let mut seen = FxHashSet::default();
+    let mut stack = vec![e];
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::FVar(_) => {
+                if !out.contains(&x) {
+                    out.push(x);
+                }
+            }
+            ExprView::App(f, a) => stack.extend([a, f]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([b, t]),
+            ExprView::Let(_, t, v, b, _) => stack.extend([b, v, t]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    out
 }
