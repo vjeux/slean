@@ -77,7 +77,22 @@ pub trait TrieSource<C: ArenaCtx> {
         &mut self,
         chk: &mut Checker<'_, C>,
         n: &Self::Node,
-    ) -> TrieView<Self::Node, Self::Value>;
+    ) -> std::rc::Rc<TrieView<Self::Node, Self::Value>>;
+
+    /// The child of the node `n` (whose view is `view`) under the key `k` (`binSearch` of its
+    /// children).
+    fn find_child(
+        &mut self,
+        _chk: &mut Checker<'_, C>,
+        _n: &Self::Node,
+        view: &TrieView<Self::Node, Self::Value>,
+        k: &Key,
+    ) -> Option<Self::Node> {
+        match view {
+            TrieView::Node(_, cs) => cs.iter().find(|(ck, _)| ck == k).map(|(_, c)| c.clone()),
+            TrieView::Chain(..) => None,
+        }
+    }
 }
 
 const N_NAT_SUCC: &str = "Nat.succ";
@@ -194,7 +209,11 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
-fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
+fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, root: bool) -> R<ExprId> {
+    crate::synth::timed(13, || reduce_dt_impl(chk, e, root))
+}
+
+fn reduce_dt_impl<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
     loop {
         loop {
             e = chk.whnf_core(e, false, false)?;
@@ -353,9 +372,9 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
             return Ok(result);
         }
         if let Some(c) = d.root_find(chk, &Key::Star)
-            && let TrieView::Node(vs, _) = d.view(chk, &c)
+            && let TrieView::Node(vs, _) = &*d.view(chk, &c)
         {
-            result.extend(vs);
+            result.extend(vs.iter().cloned());
         }
         crate::trace(|| format!("  root child found: {}", d.root_find(chk, &k).is_some()));
         if let Some(c) = d.root_find(chk, &k) {
@@ -377,13 +396,13 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
 ) -> R<()> {
     let view = d.view(chk, c);
     if skip > 0 {
-        return match view {
+        return match &*view {
             TrieView::Chain(key, child) => {
-                process(chk, d, skip - 1 + key.arity(), todo, &child, result)
+                process(chk, d, skip - 1 + key.arity(), todo, child, result)
             }
             TrieView::Node(_, children) => {
                 for (k, child) in children {
-                    process(chk, d, skip - 1 + k.arity(), todo.clone(), &child, result)?;
+                    process(chk, d, skip - 1 + k.arity(), todo.clone(), child, result)?;
                 }
                 Ok(())
             }
@@ -392,7 +411,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     crate::trace(|| {
         format!(
             "  process skip {skip} node {}",
-            match &view {
+            match &*view {
                 TrieView::Chain(k, _) => format!("chain {k:?}"),
                 TrieView::Node(vs, cs) => format!(
                     "node {} values, keys {:?}",
@@ -403,21 +422,21 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
         )
     });
     let Some((e, todo)) = todo.pop() else {
-        if let TrieView::Node(vs, _) = view {
-            result.extend(vs);
+        if let TrieView::Node(vs, _) = &*view {
+            result.extend(vs.iter().cloned());
         }
         return Ok(());
     };
-    match view {
+    match &*view {
         TrieView::Chain(key, child) => {
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
-                process(chk, d, key.arity(), todo, &child, result)
-            } else if key == Key::Star {
-                process(chk, d, 0, todo, &child, result)
-            } else if key == k {
+                process(chk, d, key.arity(), todo, child, result)
+            } else if *key == Key::Star {
+                process(chk, d, 0, todo, child, result)
+            } else if *key == k {
                 let todo = todo.with_key_args(chk, &k, e);
-                process(chk, d, 0, todo, &child, result)
+                process(chk, d, 0, todo, child, result)
             } else {
                 Ok(())
             }
@@ -428,7 +447,7 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
             }
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
-                for (ck, child) in &children {
+                for (ck, child) in children {
                     process(chk, d, ck.arity(), todo.clone(), child, result)?;
                 }
                 return Ok(());
@@ -437,9 +456,9 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
             if children[0].0 == Key::Star {
                 process(chk, d, 0, todo.clone(), &children[0].1, result)?;
             }
-            if let Some((_, child)) = children.iter().find(|(ck, _)| *ck == k) {
+            if let Some(child) = d.find_child(chk, c, &view, &k) {
                 let todo = todo.with_key_args(chk, &k, e);
-                process(chk, d, 0, todo, child, result)?;
+                process(chk, d, 0, todo, &child, result)?;
             }
             Ok(())
         }
@@ -459,9 +478,9 @@ pub fn get_match<C: ArenaCtx, S: TrieSource<C>>(
         let mut result = Vec::new();
         // `getStarResult d`
         if let Some(c) = d.root_find(chk, &Key::Star)
-            && let TrieView::Node(vs, _) = d.view(chk, &c)
+            && let TrieView::Node(vs, _) = &*d.view(chk, &c)
         {
-            result.extend(vs);
+            result.extend(vs.iter().cloned());
         }
         let (k, e) = get_key(chk, e, true, true)?;
         if k == Key::Star {
@@ -483,10 +502,11 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
     c: &S::Node,
     result: &mut Vec<S::Value>,
 ) -> R<()> {
-    match d.view(chk, c) {
+    let view = d.view(chk, c);
+    match &*view {
         TrieView::Node(vs, children) => {
             let Some((e, todo)) = todo.pop() else {
-                result.extend(vs);
+                result.extend(vs.iter().cloned());
                 return Ok(());
             };
             if children.is_empty() {
@@ -500,9 +520,9 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             if k == Key::Star {
                 return Ok(());
             }
-            if let Some((_, child)) = children.iter().find(|(ck, _)| *ck == k) {
+            if let Some(child) = d.find_child(chk, c, &view, &k) {
                 let todo = todo.with_key_args(chk, &k, e);
-                match_loop(chk, d, todo, child, result)?;
+                match_loop(chk, d, todo, &child, result)?;
             }
             Ok(())
         }
@@ -510,13 +530,13 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            if key == Key::Star {
-                return match_loop(chk, d, todo, &child, result);
+            if *key == Key::Star {
+                return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;
-            if k == key {
+            if k == *key {
                 let todo = todo.with_key_args(chk, &k, e);
-                match_loop(chk, d, todo, &child, result)?;
+                match_loop(chk, d, todo, child, result)?;
             }
             Ok(())
         }

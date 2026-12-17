@@ -773,12 +773,12 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
         &mut self,
         chk: &mut slean_kernel::Checker<'_, MetaCtx>,
         n: &Obj,
-    ) -> slean_meta_arena::discr::TrieView<Obj, NameId> {
+    ) -> std::rc::Rc<slean_meta_arena::discr::TrieView<Obj, NameId>> {
         use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
         use slean_meta_arena::discr::TrieView;
         type T = lean_types::lean::meta::discr_tree::types::Trie<Name>;
         let t = discr_trie_force(<T as Value>::cast_ref(n));
-        match discr_trie_view(&t) {
+        std::rc::Rc::new(match discr_trie_view(&t) {
             CompatTrieView::Chain { key, child } => {
                 TrieView::Chain(decode_hint_key(chk, key), child.as_obj().clone())
             }
@@ -790,7 +790,7 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
                     .collect();
                 TrieView::Node(vs, cs)
             }
-        }
+        })
     }
 }
 

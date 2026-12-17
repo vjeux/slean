@@ -715,6 +715,14 @@ fn instances_of<C: SynthHost>(
             None
         };
         let t_loop = std::time::Instant::now();
+        PHASE_NS[if kept.is_some() {
+            10
+        } else if closed {
+            11
+        } else {
+            12
+        }]
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let globals = match kept {
             Some(g) => g,
             None => {
@@ -1795,10 +1803,10 @@ pub struct NestedKey {
 
 /// Nanoseconds per engine phase (inclusive): `getInstances`, `tryResolve`, `mkTableKey`,
 /// unused, nested `synthInstance?`.
-pub static PHASE_NS: [std::sync::atomic::AtomicU64; 10] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 10];
+pub static PHASE_NS: [std::sync::atomic::AtomicU64; 14] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 14];
 
-fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
+pub(crate) fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
     let t0 = std::time::Instant::now();
     let r = f();
     PHASE_NS[i].fetch_add(

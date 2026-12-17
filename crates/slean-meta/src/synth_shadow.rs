@@ -66,7 +66,9 @@ pub(crate) struct InstTree {
 pub(crate) struct SynthMemo {
     /// The tree's root map object (kept alive: its address is the memo's identity).
     tree: Option<Obj>,
-    nodes: FxHashMap<usize, (Obj, TrieView<Obj, InstanceEntry>)>,
+    nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, InstanceEntry>>)>,
+    /// The children of the nodes with many, by key (by the node's address).
+    child_index: FxHashMap<usize, FxHashMap<Key, usize>>,
     roots: FxHashMap<Key, Option<Obj>>,
     root_all: Option<Vec<(Key, Obj)>>,
     /// `getUnify`'s candidates for types without metavariables (they depend on the term and the
@@ -175,6 +177,7 @@ impl InstTree {
         let root = d.as_obj().clone();
         if memo.tree.as_ref().map(|t| t.addr()) != Some(root.addr()) {
             memo.nodes.clear();
+            memo.child_index.clear();
             memo.roots.clear();
             memo.unify.clear();
             memo.instances.clear();
@@ -258,7 +261,7 @@ impl TrieSource<MetaCtx> for InstTree {
         &mut self,
         chk: &mut slean_kernel::Checker<'_, MetaCtx>,
         n: &Obj,
-    ) -> TrieView<Obj, InstanceEntry> {
+    ) -> std::rc::Rc<TrieView<Obj, InstanceEntry>> {
         type T = Trie<lean_types::lean::meta::instances::InstanceEntry>;
         if let Some((_, v)) = self.memo.nodes.get(&n.addr()) {
             return v.clone();
@@ -281,8 +284,31 @@ impl TrieSource<MetaCtx> for InstTree {
                 TrieView::Node(vs, cs)
             }
         };
+        let v = std::rc::Rc::new(v);
         self.memo.nodes.insert(n.addr(), (n.clone(), v.clone()));
         v
+    }
+
+    fn find_child(
+        &mut self,
+        _chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        n: &Obj,
+        view: &TrieView<Obj, InstanceEntry>,
+        k: &Key,
+    ) -> Option<Obj> {
+        let TrieView::Node(_, cs) = view else {
+            return None;
+        };
+        if cs.len() <= 8 {
+            return cs.iter().find(|(ck, _)| ck == k).map(|(_, c)| c.clone());
+        }
+        let index = self.memo.child_index.entry(n.addr()).or_insert_with(|| {
+            cs.iter()
+                .enumerate()
+                .map(|(i, (ck, _))| (ck.clone(), i))
+                .collect()
+        });
+        index.get(k).map(|&i| cs[i].1.clone())
     }
 }
 
@@ -497,6 +523,13 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                 eprintln!(
                     "synth-shadow engine phases (inclusive): getInstances {:.1}, tryResolve {:.1}, mkTableKey {:.1}, nested synthInstance {:.1} ms; getInstances: telescope+isClass {:.1}, instances {:.1}, locals {:.1} ms; tryResolve: getSubgoals {:.1}, isDefEq {:.1} ms; snapshot+restore {:.1} ms",
                     ph(0), ph(1), ph(2), ph(4), ph(5), ph(6), ph(7), ph(3), ph(8), ph(9)
+                );
+                eprintln!(
+                    "synth-shadow instances memo: {} hits, {} closed misses, {} goals with metavariables; reduceDT {:.1} ms",
+                    slean_meta_arena::synth::PHASE_NS[10].load(Relaxed),
+                    slean_meta_arena::synth::PHASE_NS[11].load(Relaxed),
+                    slean_meta_arena::synth::PHASE_NS[12].load(Relaxed),
+                    slean_meta_arena::synth::PHASE_NS[13].load(Relaxed) as f64 / 1e6
                 );
                 eprintln!(
                     "synth-shadow setup steps: enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
@@ -772,7 +805,6 @@ pub(crate) fn shadow(
                 let env_addr = chk.ctx.env.as_obj().addr();
                 if memo.nested_env != env_addr {
                     memo.nested.clear();
-                    memo.instances.clear();
                     memo.nested_env = env_addr;
                 }
                 let tree = InstTree::new(&globals, memo);
