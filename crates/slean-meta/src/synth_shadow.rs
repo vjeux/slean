@@ -71,6 +71,9 @@ pub(crate) struct SynthMemo {
     nodes: FxHashMap<usize, (Obj, TrieView<Obj, InstanceEntry>)>,
     roots: FxHashMap<Key, Option<Obj>>,
     root_all: Option<Vec<(Key, Obj)>>,
+    /// `getUnify`'s candidates for types without metavariables (they depend on the term and the
+    /// tree alone).
+    unify: FxHashMap<ExprId, Vec<InstanceEntry>>,
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
@@ -167,6 +170,7 @@ impl InstTree {
         if memo.tree.as_ref().map(|t| t.addr()) != Some(root.addr()) {
             memo.nodes.clear();
             memo.roots.clear();
+            memo.unify.clear();
             memo.root_all = None;
             memo.tree = Some(root);
         }
@@ -302,7 +306,17 @@ impl SynthHost for MetaCtx {
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
         let mut tree = state(chk).tree.take().expect("the instance tree");
         let t0 = std::time::Instant::now();
-        let r = slean_meta_arena::discr::get_unify(chk, &mut tree, ty);
+        let closed = !chk.st.expr(ty).has_mvar();
+        let r = match tree.memo.unify.get(&ty) {
+            Some(es) if closed => Ok(es.clone()),
+            _ => {
+                let r = slean_meta_arena::discr::get_unify(chk, &mut tree, ty);
+                if closed && let Ok(es) = &r {
+                    tree.memo.unify.insert(ty, es.clone());
+                }
+                r
+            }
+        };
         let s = state(chk);
         s.getunify_ns += t0.elapsed().as_nanos() as u64;
         s.tree = Some(tree);

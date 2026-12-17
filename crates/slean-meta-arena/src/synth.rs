@@ -655,6 +655,31 @@ fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<V
     // The local instances before the telescope adds its own (Lean reads them first).
     let t_tele = std::time::Instant::now();
     let locals: Vec<(NameId, ExprId)> = C::local_instances(chk).clone();
+    // A class (an inductive type) applied: the telescope opens nothing and `whnf` leaves it as
+    // it is, so `isClass?` is its head.
+    let quick = {
+        let mut args = Vec::new();
+        let h = chk.st.app_spine(ty, &mut args);
+        match chk.st.expr_view(h) {
+            ExprView::Const(c, _)
+                if C::is_class(chk, c)
+                    && matches!(
+                        chk.find_or_load_const(c).as_deref(),
+                        Some(slean_term::decl::ConstantInfo::Induct(_))
+                    ) =>
+            {
+                Some(c)
+            }
+            _ => None,
+        }
+    };
+    if let Some(class_name) = quick {
+        PHASE_NS[5].fetch_add(
+            t_tele.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        return instances_of(chk, ty, class_name, locals);
+    }
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
             return decline("getInstances: type class instance expected");
@@ -663,6 +688,19 @@ fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<V
             t_tele.elapsed().as_nanos() as u64,
             std::sync::atomic::Ordering::Relaxed,
         );
+        instances_of(chk, ty, class_name, locals)
+    })
+}
+
+/// `getInstances`' candidates once the class is known: the global ones by priority, then the
+/// local ones of the class.
+fn instances_of<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    class_name: NameId,
+    locals: Vec<(NameId, ExprId)>,
+) -> R<Vec<Instance>> {
+    {
         let mut entries = C::global_instances(chk, ty)?;
         let t_loop = std::time::Instant::now();
         // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
@@ -714,7 +752,7 @@ fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<V
             std::sync::atomic::Ordering::Relaxed,
         );
         Ok(out)
-    })
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
