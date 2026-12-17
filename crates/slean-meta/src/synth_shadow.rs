@@ -733,6 +733,7 @@ pub(crate) fn native_main(
         arena,
         dec: pdec,
         session,
+        imported,
         ..
     } = &mut persist;
     // The native answer, encoded, and the generator's index after it (when promoted).
@@ -750,8 +751,11 @@ pub(crate) fn native_main(
         |chk, kept| {
             if !kept {
                 *pdec = Dec::new(lctx.clone());
-                // The isDefEq shadow's session was on the emptied overlay.
+                // The isDefEq shadow's session and imported memos, and the instance tree's memo,
+                // were on the emptied overlay (their ids mean nothing now).
                 *session = None;
+                *imported = Default::default();
+                drop_memo();
             }
             let dec = &mut *pdec;
             let mut moved = false;
