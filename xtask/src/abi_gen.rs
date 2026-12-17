@@ -4507,26 +4507,24 @@ fn derived_exports(
     let mut skipped = Vec::new();
     let mut extra_params: Vec<(String, usize)> = Vec::new();
     // spec 016 FR69: the derived instances a migrated module's `#[derive(Lean..)]` exports itself
-    // (lean-export-abi's `derived`): left out here, its crate's section names the module instead
-    // (`derived ::lean_types::<module path>`), one line for all of them.
+    // (lean-export-abi's `derived`): left out here, its crate's section lists the module's items
+    // instead (`derived ::lean_types::<module path>::{"Lean.T", ..}`), whose
+    // `__lean_derived_<..>!` macros instantiate their functions and instance objects there.
     let covered = crate::lean_types_check::derived_exports_of_migrated(tdb.modules.iter())?;
     // The IR translation pass treats them as another generator's (it must not re-add them).
     other_gen.extend(
         covered
             .iter()
-            .filter(|(_, (_, f))| *f)
+            .filter(|(_, (_, f, _))| *f)
             .map(|(d, _)| d.clone()),
     );
     let mut derived_lines: std::collections::BTreeMap<
         &str,
-        std::collections::BTreeMap<String, Vec<String>>,
+        std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     > = Default::default();
-    // Each covered function's module is named in the section of the crate that swaps its
+    // Each covered declaration's item is listed in the section of the crate that swaps its
     // declaration's module, whichever pass would have written it.
-    for (decl, (rel, f)) in &covered {
-        if !*f {
-            continue;
-        }
+    for (decl, (rel, _, ty)) in &covered {
         let Some(module) = tdb.module_of(decl) else {
             continue;
         };
@@ -4545,7 +4543,7 @@ fn derived_exports(
             .or_default()
             .entry(format!("derived ::lean_types::{rel}"))
             .or_default()
-            .push(decl.clone());
+            .insert(ty.clone());
     }
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
@@ -4566,7 +4564,7 @@ fn derived_exports(
         let f = snake_decl(&decl);
         // The method (or `Inhabited`'s default) the derive defines: its port is the module's line;
         // an instance that is the closure over it is still built here, over its C entry.
-        let skip_method = matches!(covered.get(&decl), Some((_, true)));
+        let skip_method = matches!(covered.get(&decl), Some((_, true, _)));
         if skip_method && *class == "Inhabited" {
             continue;
         }
@@ -4874,6 +4872,10 @@ fn derived_exports(
             .filter(|d| d.inst_const && d.arity > 0)
         {
             let inst = row_inst.clone();
+            // The item's macro builds it (`DerivedKind::Closure`).
+            if matches!(covered.get(&inst), Some((_, false, _))) {
+                continue;
+            }
             if hand_ported.contains(&inst) {
                 // The crate builds this instance object itself (a hand-written `global`).
                 skipped.push(format!("{inst} (hand-ported)"));
@@ -5578,7 +5580,7 @@ fn derived_exports(
     // follow: only written functions' callees are written.
     let derive_fns: std::collections::HashSet<&str> = covered
         .iter()
-        .filter(|(_, (_, f))| *f)
+        .filter(|(_, (_, f, _))| *f)
         .map(|(d, _)| d.as_str())
         .collect();
     let made_in_derived = |s: &str| {
@@ -6412,8 +6414,9 @@ fn derived_exports(
         let mut section = format!("{head}{BEGIN}\n");
         // A migrated module's line is always on: the derive always exports (a pending line would
         // define its symbols twice; the port-list reader rejects one, spec 016 FR69).
-        for line in derived_lines.get(c).into_iter().flat_map(|m| m.keys()) {
-            section.push_str(&format!("{line}\n"));
+        for (line, items) in derived_lines.get(c).into_iter().flatten() {
+            let items: Vec<String> = items.iter().map(|t| format!("{t:?}")).collect();
+            section.push_str(&format!("{line}::{{{}}}\n", items.join(", ")));
         }
         for e in &entries[c] {
             if active.contains(e.as_str()) {
