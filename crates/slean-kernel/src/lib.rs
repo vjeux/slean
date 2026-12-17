@@ -143,9 +143,6 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
     Ok(())
 }
 
-/// Local terms a worker keeps before starting a new session.
-const SESSION_EXPRS: usize = 1 << 22;
-
 /// Checks declaration `k` of an export with `tc`, whose environment holds the whole
 /// export.
 pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()> {
@@ -186,7 +183,7 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
     }
 }
 
-/// What [`check_export_with`] checks and measures.
+/// What [`nbe::check_export_nbe`] checks and measures.
 #[derive(Clone, Debug)]
 pub struct CheckOptions {
     /// Kernel threads.
@@ -267,7 +264,7 @@ impl Default for CheckOptions {
     }
 }
 
-/// The outcome of [`check_export_with`].
+/// The outcome of [`nbe::check_export_nbe`].
 #[derive(Debug)]
 pub struct CheckReport {
     /// The verdict.
@@ -277,152 +274,6 @@ pub struct CheckReport {
     /// Every failure found, by declaration index (with [`CheckOptions::keep_going`], one
     /// per failing declaration; otherwise those found before the workers stopped).
     pub errors: Vec<CheckError>,
-}
-
-/// Checks every declaration of an export on `threads` kernel threads, each with a
-/// large stack (see [`tc::STACK_SIZE`]).
-pub fn check_export(
-    store: &Frozen,
-    decls: &[ExportDecl],
-    threads: usize,
-) -> Result<(), CheckError> {
-    let opts = CheckOptions {
-        threads,
-        ..CheckOptions::default()
-    };
-    check_export_with(store, decls, &opts).result
-}
-
-/// Checks the declarations of an export selected by `opts`.
-///
-/// Workers take consecutive chunks of declarations from a shared counter, so each
-/// worker checks its declarations in increasing order: a worker's caches only hold
-/// facts about terms of earlier declarations, whose constants are all visible to later
-/// ones. A rejection anywhere stops the others; the error reported is the rejection
-/// of lowest index found (or a decline if nothing was rejected).
-pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    let mut env = match build_env(store, decls) {
-        Ok(env) => env,
-        Err(e) => {
-            return CheckReport {
-                result: Err(e.clone()),
-                slowest: Vec::new(),
-                errors: vec![e],
-            };
-        }
-    };
-    env.set_renovation(opts.renovation.clone());
-    let todo: Vec<usize> = match &opts.only {
-        Some(v) => {
-            let mut v = v.clone();
-            v.sort_unstable();
-            v.dedup();
-            v
-        }
-        None => (0..decls.len()).collect(),
-    };
-    let threads = opts.threads.clamp(1, 1024);
-    const CHUNK: usize = 16;
-    let next = AtomicUsize::new(0);
-    let stop = AtomicBool::new(false);
-    let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
-    let times: Mutex<Vec<(f64, usize)>> = Mutex::new(Vec::new());
-    std::thread::scope(|s| {
-        let mut handles = Vec::new();
-        for i in 0..threads {
-            let (env, next, stop, errors, times, todo) =
-                (&env, &next, &stop, &errors, &times, &todo);
-            let h = std::thread::Builder::new()
-                .name(format!("slean-kernel-{i}"))
-                .stack_size(tc::STACK_SIZE)
-                .spawn_scoped(s, move || {
-                    let mut tc = Checker::new(store, env);
-                    tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
-                    let mut mine: Vec<(f64, usize)> = Vec::new();
-                    loop {
-                        let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                        if start >= todo.len() || stop.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
-                            if tc.st.num_local_exprs() > SESSION_EXPRS {
-                                // Giving back what a heavy declaration grew the overlay to.
-                                tc.reset_declaration(SESSION_EXPRS);
-                            }
-                            let t = (opts.slowest > 0).then(std::time::Instant::now);
-                            let r = check_decl(&mut tc, decls, k);
-                            if let Some(t) = t {
-                                mine.push((t.elapsed().as_secs_f64(), k));
-                                if mine.len() >= 4 * opts.slowest + 64 {
-                                    keep_slowest(&mut mine, opts.slowest);
-                                }
-                            }
-                            if let Err(e) = r {
-                                let name = decl_name(&decls[k])
-                                    .map_or_else(String::new, |n| store.name_to_string(n));
-                                if e.failure == Failure::Reject {
-                                    stop.store(true, Ordering::Relaxed);
-                                }
-                                errors
-                                    .lock()
-                                    .unwrap_or_else(|p| p.into_inner())
-                                    .push(CheckError {
-                                        decl: k,
-                                        name,
-                                        error: *e,
-                                    });
-                                // A worker's later declarations may depend on this one.
-                                tc.reset_session();
-                            }
-                            if stop.load(Ordering::Relaxed) {
-                                break;
-                            }
-                        }
-                    }
-                    keep_slowest(&mut mine, opts.slowest);
-                    times.lock().unwrap_or_else(|p| p.into_inner()).extend(mine);
-                })
-                .expect("spawn a kernel thread");
-            handles.push(h);
-        }
-        for h in handles {
-            if h.join().is_err() {
-                errors
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .push(CheckError {
-                        decl: 0,
-                        name: String::new(),
-                        error: KernelError {
-                            failure: Failure::Decline,
-                            msg: "internal error: the kernel panicked".into(),
-                            detail: None,
-                        },
-                    });
-            }
-        }
-    });
-    let errors = errors.into_inner().unwrap_or_else(|p| p.into_inner());
-    let best = errors
-        .iter()
-        .filter(|e| e.error.failure == Failure::Reject)
-        .min_by_key(|e| e.decl)
-        .or_else(|| errors.iter().min_by_key(|e| e.decl));
-    let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
-    keep_slowest(&mut slowest, opts.slowest);
-    let result = match best {
-        Some(e) => Err(e.clone()),
-        None => Ok(()),
-    };
-    let mut errors = errors;
-    errors.sort_by_key(|e| e.decl);
-    CheckReport {
-        result,
-        slowest,
-        errors,
-    }
 }
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).

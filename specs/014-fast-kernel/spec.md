@@ -6,7 +6,7 @@
 
 ## Intent
 
-`slean check` type-checks lean4export exports and .olean closures with the evaluation-based kernel (`slean-kernel/src/nbe`, the default; `--kernel ref` selects the substitution port of Lean's kernel). It exists to be fast: the target is to beat every checker of the Lean kernel arena, in instructions and wall time, on the arena's Mathlib export and the lean-bench exports. Speed never buys a different verdict. Every speedup is measured, and none may change what is accepted or rejected.
+`slean check` type-checks lean4export exports and .olean closures with the evaluation-based kernel (`slean-kernel/src/nbe`; the substitution port of Lean's kernel, `slean-kernel/src/tc.rs`, builds the terms an inductive block generates and checks the quotient package and what the evaluation-based kernel declines, and is no checker of its own: vjeux, Dec 17, 2026). It exists to be fast: the target is to beat every checker of the Lean kernel arena, in instructions and wall time, on the arena's Mathlib export and the lean-bench exports. Speed never buys a different verdict. Every speedup is measured, and none may change what is accepted or rejected.
 
 ## Terms
 
@@ -102,7 +102,7 @@
 
 ### DEC-1 — Evaluation-based kernel by default
 
-The default kernel evaluates terms to hash-consed values (normalization by evaluation, after nano-lean's design) instead of substituting into terms as Lean's kernel does. Sharing, memoization and comparison are cheap on values. The substitution port stays available as `--kernel ref`, and the evaluation-based kernel uses it for inductive types, quotients and unsafe or partial definitions. Rejected: optimizing the substitution port further, whose instantiation copies the terms that evaluation shares. Dec 8, 2026.
+The default kernel evaluates terms to hash-consed values (normalization by evaluation, after nano-lean's design) instead of substituting into terms as Lean's kernel does. Sharing, memoization and comparison are cheap on values. The substitution port builds the terms an inductive block generates and checks the quotient package and what the evaluation-based kernel declines; it is no checker of its own (vjeux, Dec 17, 2026). Rejected: optimizing the substitution port further, whose instantiation copies the terms that evaluation shares. Dec 8, 2026.
 
 ### DEC-2 — No structural comparison in `quick`
 

@@ -1,4 +1,4 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--progress SECS] [--stats]`:
+//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--db`, the declarations are a slean-db database's: its mapped store, and its proofs loaded
@@ -9,7 +9,7 @@
 //! `slean check FILE.ndjson`, every declaration is checked even after a failure, and all
 //! failures are reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
-use slean_kernel::{Checker, Failure, check_decl, tc};
+use slean_kernel::Failure;
 use slean_olean::closure::ClosureModule;
 use slean_olean::closure::{mod_name, open_closure};
 use slean_olean::decls::{
@@ -18,7 +18,6 @@ use slean_olean::decls::{
 use slean_term::Terms;
 use slean_term::decl::ExportDecl;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -115,14 +114,9 @@ fn closure_decls_cold(
     ))
 }
 
-/// Local terms a worker keeps before starting a new session.
-const SESSION_EXPRS: usize = 1 << 22;
-/// Declarations a worker takes at a time (consecutive, so each worker's order increases).
-const CHUNK: usize = 16;
-
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--progress SECS] [--stats]"
+        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -209,8 +203,6 @@ pub fn main(args: &[String]) -> i32 {
     let mut dirs = Vec::new();
     let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut stats = false;
-    // The evaluation-based checker (`--kernel nbe`, the default) or the reference port.
-    let mut nbe = true;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut db_path: Option<PathBuf> = None;
     let mut cold_proofs = false;
@@ -234,11 +226,6 @@ pub fn main(args: &[String]) -> i32 {
             }
             "--stats" => stats = true,
             "--cold-proofs" => cold_proofs = true,
-            "--kernel" => match it.next().map(String::as_str) {
-                Some("nbe") => nbe = true,
-                Some("ref") => nbe = false,
-                v => return usage(&format!("--kernel takes nbe or ref, not {v:?}")),
-            },
             s if s.starts_with("--roots=") => {
                 roots.extend(s["--roots=".len()..].split(',').map(mod_name));
             }
@@ -407,91 +394,30 @@ pub fn main(args: &[String]) -> i32 {
     };
     let todo = &todo;
     let t3 = Instant::now();
-    let next = AtomicUsize::new(0);
-    let failures: Mutex<Vec<(usize, Failure, String)>> = Mutex::new(Vec::new());
-    let slowest: Mutex<Vec<(Duration, usize)>> = Mutex::new(Vec::new());
-    // The evaluation-based checker runs with its own schedule (namespace order, a part of
-    // the declarations per worker); the reference port with chunks from a counter.
-    if nbe {
-        let opts = slean_kernel::CheckOptions {
-            threads,
-            only: Some(todo.to_vec()),
-            slowest: 10,
-            progress,
-            keep_going: true,
-            theorem_values: values.clone(),
-            renovation: None,
-            session_budget: Some(OLEAN_SESSION_BUDGET),
-        };
-        let report = slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts);
-        let mut f = failures.lock().unwrap_or_else(|p| p.into_inner());
-        for e in report.errors {
-            f.push((e.decl, e.error.failure, e.error.msg));
-        }
-        let mut s = slowest.lock().unwrap_or_else(|p| p.into_inner());
-        for (secs, k) in report.slowest {
-            s.push((Duration::from_secs_f64(secs), k));
-        }
-    }
-    if !nbe {
-        std::thread::scope(|s| {
-            let mut handles = Vec::new();
-            for i in 0..threads {
-                let (env, next, failures, slowest) = (&env, &next, &failures, &slowest);
-                let values = values.clone();
-                let h = std::thread::Builder::new()
-                    .name(format!("slean-kernel-{i}"))
-                    .stack_size(tc::STACK_SIZE)
-                    .spawn_scoped(s, move || {
-                        let mut tc = Checker::new(store, env);
-                        tc.set_theorem_values(values.clone());
-                        tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
-                        let mut mine: Vec<(Duration, usize)> = Vec::new();
-                        loop {
-                            let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                            if start >= todo.len() {
-                                break;
-                            }
-                            for &k in &todo[start..(start + CHUNK).min(todo.len())] {
-                                if tc.st.num_local_exprs() > SESSION_EXPRS {
-                                    tc.reset_session();
-                                }
-                                let t = Instant::now();
-                                let r = check_decl(&mut tc, decls, k);
-                                mine.push((t.elapsed(), k));
-                                if let Err(e) = r {
-                                    failures.lock().unwrap_or_else(|p| p.into_inner()).push((
-                                        k,
-                                        e.failure,
-                                        e.msg.clone(),
-                                    ));
-                                    tc.reset_session();
-                                }
-                            }
-                        }
-                        mine.sort_unstable_by(|a, b| b.cmp(a));
-                        mine.truncate(10);
-                        slowest
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner())
-                            .extend(mine);
-                    })
-                    .expect("spawn a kernel thread");
-                handles.push(h);
-            }
-            for h in handles {
-                if h.join().is_err() {
-                    failures.lock().unwrap_or_else(|p| p.into_inner()).push((
-                        usize::MAX,
-                        Failure::Decline,
-                        "internal error: the kernel panicked".into(),
-                    ));
-                }
-            }
-        });
-    }
+    // The evaluation-based checker's own schedule: namespace order, a part of the declarations
+    // per worker.
+    let opts = slean_kernel::CheckOptions {
+        threads,
+        only: Some(todo.to_vec()),
+        slowest: 10,
+        progress,
+        keep_going: true,
+        theorem_values: values.clone(),
+        renovation: None,
+        session_budget: Some(OLEAN_SESSION_BUDGET),
+    };
+    let report = slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts);
+    let mut failures: Vec<(usize, Failure, String)> = report
+        .errors
+        .into_iter()
+        .map(|e| (e.decl, e.error.failure, e.error.msg))
+        .collect();
+    let mut slowest: Vec<(Duration, usize)> = report
+        .slowest
+        .into_iter()
+        .map(|(secs, k)| (Duration::from_secs_f64(secs), k))
+        .collect();
     let t_check = t3.elapsed();
-    let mut failures = failures.into_inner().unwrap_or_else(|p| p.into_inner());
     failures.sort_by_key(|f| f.0);
     let rejected = failures.iter().filter(|f| f.1 == Failure::Reject).count();
     let declined = failures.len() - rejected;
@@ -511,7 +437,6 @@ pub fn main(args: &[String]) -> i32 {
         println!("{what}: declaration #{k} {name} (in {module}): {msg}");
     }
     if stats {
-        let mut slowest = slowest.into_inner().unwrap_or_else(|p| p.into_inner());
         slowest.sort_unstable_by(|a, b| b.cmp(a));
         for (d, k) in slowest.iter().take(10) {
             eprintln!("  {d:.2?} {}", decl_name(store, &decls[*k]));
