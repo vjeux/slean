@@ -272,8 +272,11 @@ fn report(s: &Stats) {
             why
         );
     }
-    SETUP_NS.with(|t| {
-        let t = t.borrow();
+    {
+        let t: Vec<u64> = SETUP_NS
+            .iter()
+            .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
+            .collect();
         eprintln!(
             "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
             s.class,
@@ -285,7 +288,7 @@ fn report(s: &Stats) {
             t[5] as f64 / 1e6,
             t[6] as f64 / 1e6
         );
-    });
+    }
     if samples_enabled() {
         let mut heads: Vec<(&String, &(u64, u64, u64))> =
             s.by_head.iter().flat_map(|m| m.iter()).collect();
@@ -2759,11 +2762,10 @@ pub(crate) fn continue_session(
     true
 }
 
-thread_local! {
-    /// Nanoseconds of a question's setup by step: begin, decoding the inputs, collect, hints,
-    /// local contexts and declarations, lending and the rest, the starting context.
-    static SETUP_NS: std::cell::RefCell<[u64; 7]> = const { std::cell::RefCell::new([0; 7]) };
-}
+/// Nanoseconds of the questions' setup by step (all threads): begin, decoding the inputs, collect,
+/// hints, local contexts and declarations, lending and the rest, the starting context.
+static SETUP_NS: [std::sync::atomic::AtomicU64; 7] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 7];
 
 /// The overlay's size past which the arena starts over (its terms are never freed otherwise).
 const ARENA_EXPRS_MAX: usize = 4 << 20;
@@ -2831,7 +2833,10 @@ fn shadow_question_on(
     let lap = |i: usize, t: &mut Option<std::time::Instant>| {
         if let Some(t) = t {
             let now = std::time::Instant::now();
-            SETUP_NS.with(|s| s.borrow_mut()[i] += (now - *t).as_nanos() as u64);
+            SETUP_NS[i].fetch_add(
+                (now - *t).as_nanos() as u64,
+                std::sync::atomic::Ordering::Relaxed,
+            );
             *t = now;
         }
     };
