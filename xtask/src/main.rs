@@ -56,7 +56,6 @@ mod pantograph;
 mod pap_check;
 mod perf;
 mod perf_tests;
-mod port_drift;
 mod post_merge;
 mod prepush;
 mod push;
@@ -84,8 +83,6 @@ mod unsafe_report;
 mod upstream_audit;
 mod util;
 mod verify_batch;
-mod version_diff;
-mod version_gates;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -117,9 +114,7 @@ fn usage() -> String {
         slean_native::USAGE,
         slean_native_corpus::USAGE,
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
-        port_drift::USAGE,
         upstream_audit::USAGE,
-        version_diff::USAGE,
         startup::USAGE,
         byname::USAGE,
         core_modules::USAGE,
@@ -201,9 +196,7 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),
-        Some("port-drift") => port_drift::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
-        Some("version-diff") => version_diff::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("submit") => lander::submit(args),

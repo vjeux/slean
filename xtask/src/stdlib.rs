@@ -182,16 +182,16 @@ fn slean_args(raw: &[String]) -> Result<Args, String> {
 pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let args = slean_args(&raw)?;
-    let minor = parse_minor(&args)?;
-    let no_stock = args.has("no-stock");
-    // spec 036 FR9: main builds Lean v4.36.0 only, as pure Rust (spec 002 FR28/FR29): no other
-    // version's compiled code is linked any more.
-    if !minor.is_default() {
-        return Err(format!(
-            "xtask slean builds Lean v{} only (spec 036 FR9: pure Rust, no other version's compiled code)",
-            slean_version::LeanMinor::V4_36.default_version_str()
-        ));
+    if let Some(v) = args.value("lean-version") {
+        let pin = crate::lean_src::source_tarball_for(v)?;
+        if pin.version != crate::lean_src::DEFAULT_LEAN_VERSION {
+            return Err(format!(
+                "xtask slean builds Lean v{} only (spec 036 DEC-4: pure branch per release)",
+                crate::lean_src::DEFAULT_LEAN_VERSION
+            ));
+        }
     }
+    let no_stock = args.has("no-stock");
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
@@ -224,19 +224,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else if asan {
         "target/slean-asan-toolchain".to_string()
     } else if pgo == Pgo::Generate {
-        if minor.is_default() {
-            "target/slean-pgo-gen-toolchain".to_string()
-        } else {
-            format!("target/slean-pgo-gen-toolchain-{}", minor.minor_str())
-        }
+        "target/slean-pgo-gen-toolchain".to_string()
     } else if pgo != Pgo::Off {
-        if minor.is_default() {
-            "target/slean-pgo-toolchain".to_string()
-        } else {
-            format!("target/slean-pgo-toolchain-{}", minor.minor_str())
-        }
-    } else if !minor.is_default() {
-        format!("target/slean-toolchain-{}", minor.minor_str())
+        "target/slean-pgo-toolchain".to_string()
     } else {
         "target/slean-toolchain".to_string()
     };
@@ -266,7 +256,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         pgo == Pgo::Generate,
     );
     let pic_shared = if shared_mode == SharedFrom::PicGate {
-        Some(pic_shared_library(&args, minor, &root)?)
+        Some(pic_shared_library(&args, &root)?)
     } else {
         None
     };
@@ -354,7 +344,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // (Five binaries linked one after the other used to make a toolchain build link five times.)
     const PACKAGES: [&str; 1] = ["slean-cli"];
     const LIBRARIES: [&str; 5] = TOOLCHAIN_LIBRARIES;
-    let cargo_args = toolchain_cargo_args_for(profile, &features, &PACKAGES, minor);
+    let cargo_args = toolchain_cargo_args(profile, &features, &PACKAGES);
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
     let wrapper: Vec<(&str, String)> = match (std::env::var_os("RUSTC_WRAPPER"), sccache()) {
@@ -384,7 +374,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let rust_symbols = if !cfg!(windows) {
         BTreeSet::new()
     } else {
-        let mut scan: Vec<String> = toolchain_cargo_args_for("gate", &features, &LIBRARIES, minor);
+        let mut scan: Vec<String> = toolchain_cargo_args("gate", &features, &LIBRARIES);
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
         // target directory and link-argument file.
@@ -398,11 +388,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             {
                 scan.drain(i..i + 2);
             }
-            let normal = if minor.is_default() {
-                root.join("target/slean")
-            } else {
-                root.join(format!("target/slean-{}", minor.minor_str()))
-            };
+            let normal = root.join("target/slean");
             (target.clone(), normal.join("link-args.txt"))
         } else {
             (target.clone(), base_link.clone())
@@ -411,8 +397,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .iter()
             .position(|a| a == "--features")
             .and_then(|i| scan.get(i + 1).cloned());
-        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref(), minor)? {
-            if !LIBRARIES.contains(&p.as_str()) && p != "slean-version" {
+        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref())? {
+            if !LIBRARIES.contains(&p.as_str()) {
                 scan.push("-p".into());
                 scan.push(p);
             }
@@ -478,7 +464,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Some(match args.value("toolchain-base") {
             Some(d) => PathBuf::from(d),
-            None => stock_toolchain(&args, minor)?,
+            None => stock_toolchain(&args)?,
         })
     };
     // spec 035 FR10: the binary's link also writes slean's `libleanshared` (`.so`, `.dylib` on
@@ -549,12 +535,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             let mut a = cargo_args.clone();
             if shared_out.is_some() {
                 a[0] = "rustc".to_string();
-                if let Some(i) = a
-                    .windows(2)
-                    .position(|w| w[0] == "-p" && w[1] == "slean-version")
-                {
-                    a.drain(i..i + 2);
-                }
                 bin_args.extend([
                     "--".to_string(),
                     "-C".to_string(),
@@ -636,7 +616,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let toolchain = match &base {
         Some(b) => assemble_toolchain(&built, b, &toolchain_dir)?,
-        None => assemble_standalone_toolchain(&built, minor, &toolchain_dir)?,
+        None => assemble_standalone_toolchain(&built, &toolchain_dir)?,
     };
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
@@ -655,14 +635,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, None) => None,
     };
     if let Some(shared) = &shared {
-        let rt = if minor.is_default() {
-            Some(build_rt_static(&cargo, &root)?)
-        } else {
-            None
-        };
+        let rt = Some(build_rt_static(&cargo, &root)?);
         crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
     }
-    if cfg!(windows) && minor.is_default() {
+    if cfg!(windows) {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
         // `libsynchronization.a` so `leanc.exe` and `lake.exe build` link native Windows
         // executables with zero external Visual Studio or MinGW installation.
@@ -706,10 +682,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         // `src/lean`), in place of the pinned sources.
         let src = match args.value("library-src") {
             Some(d) => PathBuf::from(d),
-            None => crate::lean_src::ensure(minor)?.join("src"),
+            None => crate::lean_src::ensure()?.join("src"),
         };
-        let out = root.join("target/slean-library").join(minor.minor_str());
-        let b = crate::library_src::build_and_install(&toolchain, &src, &out, minor)?;
+        let out = root.join("target/slean-library").join("4.36");
+        let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
             b.modules,
@@ -790,31 +766,15 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     generate.push("--pgo-generate".into());
     build_slean(generate.into_iter())?;
 
-    let minor = parse_minor(args)?;
-    let dir = if minor.is_default() {
-        root.join("target/pgo")
-    } else {
-        root.join(format!("target/pgo-{}", minor.minor_str()))
-    };
+    let dir = root.join("target/pgo");
     let raw_dir = dir.join("raw");
     let logs = dir.join("logs");
     for d in [&raw_dir, &logs] {
         let _ = std::fs::remove_dir_all(d);
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
-    let lean = if minor.is_default() {
-        root.join("target/slean-pgo-gen-toolchain/bin/lean")
-    } else {
-        root.join(format!(
-            "target/slean-pgo-gen-toolchain-{}/bin/lean",
-            minor.minor_str()
-        ))
-    };
-    let tests = if minor.is_default() {
-        root.join("target/lean4/tests/elab")
-    } else {
-        root.join(format!("target/lean4-{}/tests/elab", minor.minor_str()))
-    };
+    let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
+    let tests = root.join("target/lean4/tests/elab");
     let mut files = pgo_training_files(&tests)?;
     // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
     let import_lean = dir.join("ImportLean.lean");
@@ -873,7 +833,7 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     }
     eprintln!("pgo: profile {}", profdata.display());
     if args.has("prune-pgo-gen") {
-        prune_pgo_gen_dirs(&root, minor, &raw_dir);
+        prune_pgo_gen_dirs(&root, &raw_dir);
     }
     let mut optimized = base;
     optimized.push("--pgo-use".into());
@@ -883,16 +843,11 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
 
 /// Drops the instrumented PGO build directories and raw profiles once `slean.profdata` is merged,
 /// keeping peak disk usage bounded on CI runners (`--prune-pgo-gen`, spec 035 DEC-7).
-fn prune_pgo_gen_dirs(root: &Path, minor: slean_version::LeanMinor, raw_dir: &Path) {
-    let suffix = if minor.is_default() {
-        String::new()
-    } else {
-        format!("-{}", minor.minor_str())
-    };
+fn prune_pgo_gen_dirs(root: &Path, raw_dir: &Path) {
     for p in [
         root.join("target/pgo-gen"),
-        root.join(format!("target/slean-pgo-gen{suffix}")),
-        root.join(format!("target/slean-pgo-gen-toolchain{suffix}")),
+        root.join("target/slean-pgo-gen"),
+        root.join("target/slean-pgo-gen-toolchain"),
         raw_dir.to_path_buf(),
     ] {
         if p.exists() {
@@ -967,15 +922,8 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     }
 }
 
-fn parse_minor(args: &Args) -> Result<slean_version::LeanMinor, String> {
-    match args.value("lean-version") {
-        Some(v) => slean_version::LeanMinor::parse(v),
-        None => Ok(slean_version::LeanMinor::V4_36),
-    }
-}
-
-/// Elan's install of the official Lean release for `minor`, if present (spec 036 FR3).
-pub(crate) fn official_toolchain_for(minor: slean_version::LeanMinor) -> Option<PathBuf> {
+/// Elan's install of the official Lean v4.36.0 release, if present.
+pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
         .or_else(|| {
@@ -988,18 +936,11 @@ pub(crate) fn official_toolchain_for(minor: slean_version::LeanMinor) -> Option<
     } else {
         "bin/lean"
     };
-    for dir_name in minor.elan_toolchain_dirs() {
-        let dir = elan.join("toolchains").join(dir_name);
-        if dir.join(lean_bin).exists() {
-            return Some(dir);
-        }
-    }
-    None
-}
-
-/// Elan's install of the official Lean v4.36.0 release, if present.
-pub(crate) fn official_toolchain() -> Option<PathBuf> {
-    official_toolchain_for(slean_version::LeanMinor::V4_36)
+    let dir = elan.join("toolchains").join(format!(
+        "leanprover--lean4---v{}",
+        crate::lean_src::DEFAULT_LEAN_VERSION
+    ));
+    dir.join(lean_bin).exists().then_some(dir)
 }
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
@@ -1046,11 +987,7 @@ fn shared_from(nonpic: bool, pgo_generate: bool) -> SharedFrom {
 /// spec 035 FR10: the libleanshared of a non-PIC build (spec 004 FR22): the gate build's of the
 /// same sources (`cargo xtask slean` at the same Lean version, PIC), copied out of its toolchain to
 /// `target/slean-pic[-<minor>]/` before the non-PIC build replaces any of it.
-fn pic_shared_library(
-    args: &Args,
-    minor: slean_version::LeanMinor,
-    root: &Path,
-) -> Result<PathBuf, String> {
+fn pic_shared_library(args: &Args, root: &Path) -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
     let mut c = Command::new(&exe);
     c.current_dir(root).arg("slean");
@@ -1071,13 +1008,8 @@ fn pic_shared_library(
             "spec 035 FR10: the gate build of the non-PIC build's libleanshared failed ({s})"
         ));
     }
-    let suffix = if minor.is_default() {
-        String::new()
-    } else {
-        format!("-{}", minor.minor_str())
-    };
     let src = root
-        .join(format!("target/slean-toolchain{suffix}"))
+        .join("target/slean-toolchain")
         .join("lib/lean")
         .join(crate::shared_lib::SONAME);
     if !crate::shared_lib::is_sleans(&src)? {
@@ -1086,7 +1018,7 @@ fn pic_shared_library(
             src.display()
         ));
     }
-    let dir = root.join(format!("target/slean-pic{suffix}"));
+    let dir = root.join("target/slean-pic");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let dst = dir.join(crate::shared_lib::SONAME);
     let tmp = dir.join(format!(
@@ -1245,11 +1177,7 @@ fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Ve
 /// Lean base: installs `bin/lean`, creates `lib/lean`, and populates `include/lean`, `src/lean`,
 /// `share/lean/lean.mk`, `bin/leanmake`, and `LICENSE` from the version's pinned source tarball
 /// (`lean_src::ensure` + `release_src::install`).
-fn assemble_standalone_toolchain(
-    built: &[(PathBuf, &str)],
-    minor: slean_version::LeanMinor,
-    dir: &Path,
-) -> Result<PathBuf, String> {
+fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Result<PathBuf, String> {
     let bin = dir.join("bin");
     let lib_lean = dir.join("lib/lean");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
@@ -1267,8 +1195,13 @@ fn assemble_standalone_toolchain(
     }
     let platform = crate::release::Platform::host()
         .ok_or("xtask slean --no-stock: unsupported host platform")?;
-    let lean_source = crate::lean_src::ensure(minor)?;
-    crate::release_src::install(&lean_source, dir, minor.default_version_str(), platform)?;
+    let lean_source = crate::lean_src::ensure()?;
+    crate::release_src::install(
+        &lean_source,
+        dir,
+        crate::lean_src::DEFAULT_LEAN_VERSION,
+        platform,
+    )?;
     // spec 035 FR11 (perf-db, small change): on Windows the toolchain carries LLVM-MinGW's C toolchain
     // and runtime DLLs, as its release does: its binaries load libunwind and libc++ from `bin`, and
     // `leanc` (the library's static archives, users' executables) runs `bin/clang.exe` and links
@@ -1469,19 +1402,19 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
 /// itself, from the C the release's `lean --c` generates for every package (against its own
 /// `lean.h`, with the functions Rust replaces weak): the release's objects are never linked, and no
 /// `.ir` is (spec 002 FR30).
-fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Result<PathBuf, String> {
+fn stock_toolchain(args: &Args) -> Result<PathBuf, String> {
     if let Some(base) = args.value("toolchain-base").map(PathBuf::from)
         && crate::stock_lean::usable(&base)
     {
         return Ok(base);
     }
-    official_toolchain_for(minor)
+    official_toolchain()
         .filter(|d| crate::stock_lean::usable(d))
         .ok_or_else(|| {
             format!(
                 "no usable Lean v{} release: install it with `elan toolchain install leanprover/lean4:v{}`, or pass --toolchain-base",
-                minor.default_version_str(),
-                minor.default_version_str()
+                crate::lean_src::DEFAULT_LEAN_VERSION,
+                crate::lean_src::DEFAULT_LEAN_VERSION
             )
         })
 }
@@ -1576,7 +1509,6 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
-        let minor = parse_minor(args).unwrap_or(slean_version::LeanMinor::V4_36);
         let base = if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
@@ -1588,11 +1520,7 @@ fn out_dir(args: &Args) -> PathBuf {
         } else {
             "target/slean"
         };
-        if minor.is_default() {
-            util::repo_root().join(base)
-        } else {
-            util::repo_root().join(format!("{base}-{}", minor.minor_str()))
-        }
+        util::repo_root().join(base)
     })
 }
 
@@ -1639,14 +1567,10 @@ fn workspace_closure(
     root: &Path,
     roots: &[&str],
     features: Option<&str>,
-    minor: slean_version::LeanMinor,
 ) -> Result<Vec<String>, String> {
     let mut c = Command::new(cargo);
     c.current_dir(root)
         .args(["metadata", "--format-version", "1"]);
-    if !minor.is_default() {
-        c.arg("--no-default-features");
-    }
     if let Some(f) = features {
         c.args(["--features", f]);
     }
@@ -1941,16 +1865,11 @@ mod tests {
             crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["toolchain-base"]).unwrap()
         };
         let with_base = args(&["--toolchain-base", &b]);
-        for minor in [
-            slean_version::LeanMinor::V4_36,
-            slean_version::LeanMinor::V4_37,
-        ] {
-            assert_eq!(super::stock_toolchain(&with_base, minor), Ok(base.clone()));
-            assert_ne!(
-                super::stock_toolchain(&args(&["--toolchain-base", "/no/such/toolchain"]), minor),
-                Ok(base.clone())
-            );
-        }
+        assert_eq!(super::stock_toolchain(&with_base), Ok(base.clone()));
+        assert_ne!(
+            super::stock_toolchain(&args(&["--toolchain-base", "/no/such/toolchain"])),
+            Ok(base.clone())
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -2089,7 +2008,7 @@ mod tests {
         }
         let profdata = pgo_dir.join("slean.profdata");
         std::fs::write(&profdata, "merged").unwrap();
-        super::prune_pgo_gen_dirs(&tmp, slean_version::LeanMinor::V4_36, &raw_dir);
+        super::prune_pgo_gen_dirs(&tmp, &raw_dir);
         assert!(!tmp.join("target/pgo-gen").exists());
         assert!(!tmp.join("target/slean-pgo-gen").exists());
         assert!(!tmp.join("target/slean-pgo-gen-toolchain").exists());
@@ -2722,43 +2641,20 @@ pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 5] = [
     "slean-leanchecker",
 ];
 
-fn toolchain_cargo_args_for(
-    profile: &str,
-    features: &[&str],
-    packages: &[&str],
-    minor: slean_version::LeanMinor,
-) -> Vec<String> {
+fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {
     let mut args: Vec<String> = vec!["build".into(), "--profile".into(), profile.into()];
-    if !minor.is_default() {
-        args.push("-p".into());
-        args.push("slean-version".into());
-    }
     for p in packages {
         args.push("-p".into());
         args.push(p.to_string());
     }
-    if !minor.is_default() {
-        args.push("--no-default-features".into());
-    }
-    let mut extra_features: Vec<String> = Vec::new();
-    if !minor.is_default() {
-        let vf = minor.feature_name();
-        extra_features.push(format!("slean-version/{vf}"));
-        for p in packages {
-            extra_features.push(format!("{p}/{vf}"));
-        }
-    }
-    let mut saw_features = false;
     let mut i = 0;
     while i < features.len() {
         if features[i] == "--features" && i + 1 < features.len() {
-            saw_features = true;
-            let mut qualified: Vec<String> = features[i + 1]
+            let qualified: Vec<String> = features[i + 1]
                 .split(',')
                 .filter(|f| !f.is_empty())
                 .flat_map(|f| packages.iter().map(move |p| format!("{p}/{f}")))
                 .collect();
-            qualified.extend(extra_features.iter().cloned());
             args.push("--features".into());
             args.push(qualified.join(","));
             i += 2;
@@ -2767,14 +2663,5 @@ fn toolchain_cargo_args_for(
             i += 1;
         }
     }
-    if !saw_features && !extra_features.is_empty() {
-        args.push("--features".into());
-        args.push(extra_features.join(","));
-    }
     args
-}
-
-#[allow(dead_code)]
-fn toolchain_cargo_args(profile: &str, features: &[&str], packages: &[&str]) -> Vec<String> {
-    toolchain_cargo_args_for(profile, features, packages, slean_version::LeanMinor::V4_36)
 }

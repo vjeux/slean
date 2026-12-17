@@ -48,7 +48,6 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-sat",
     "slean-snapshot-client",
     "slean-term",
-    "slean-version",
 ];
 
 /// spec 036 FR3, FR4, FR8: Lean-version-pinned port and bridge crates edited in place on each
@@ -535,16 +534,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 036 FR9: main and every lean-<minor> branch carry zero `ports-compat.txt` files, zero
-    /// multi-version `compat/` overlay trees, zero `compat_entries.rs` files, zero `lean_4_3*`
-    /// Cargo features in port crates, and zero `slean_version::if_*_4_3*!` macro invocations in
-    /// port crates.
+    /// spec 036 FR9, DEC-4: pure branches — `crates/slean-version/` is deleted, and every workspace
+    /// crate carries zero `ports-compat.txt` files, zero `compat/` overlay trees, zero
+    /// `compat_entries.rs` files, zero `lean_4_3*` Cargo features, and zero `slean_version`
+    /// references.
     #[test]
     fn zero_port_compat_files_overlays_or_version_macros() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("workspace root");
-        for krate in PORT_CRATES {
+        assert!(
+            !root.join("crates/slean-version").exists(),
+            "crates/slean-version/ must be deleted (spec 036 DEC-4)"
+        );
+        for krate in ENGINE_CRATES.iter().chain(PORT_CRATES.iter()) {
             let dir = root.join("crates").join(krate);
             assert!(
                 !dir.join("ports-compat.txt").exists(),
@@ -555,7 +558,8 @@ mod tests {
                 "crates/{krate}/compat/ overlay tree must be deleted (spec 036 FR9)"
             );
             let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
-            for feat in [
+            for forbidden in [
+                "slean-version",
                 "lean_4_33",
                 "lean_4_34",
                 "lean_4_35",
@@ -563,8 +567,8 @@ mod tests {
                 "lean_4_37",
             ] {
                 assert!(
-                    !manifest.contains(feat),
-                    "crates/{krate}/Cargo.toml must not declare {feat} (spec 036 FR9)"
+                    !manifest.contains(forbidden),
+                    "crates/{krate}/Cargo.toml must not contain {forbidden} (spec 036 FR9, DEC-4)"
                 );
             }
             let mut files = Vec::new();
@@ -578,8 +582,8 @@ mod tests {
                     for (idx, line) in text.lines().enumerate() {
                         let code = line.split("//").next().unwrap_or("");
                         assert!(
-                            !code.contains("slean_version::if_"),
-                            "{}:{}: port crate must not invoke slean_version::if_* (spec 036 FR9)",
+                            !code.contains("slean_version"),
+                            "{}:{}: crate must not reference slean_version (spec 036 DEC-4)",
                             f.display(),
                             idx + 1
                         );
@@ -587,9 +591,5 @@ mod tests {
                 }
             }
         }
-        assert!(
-            !root.join("crates/slean-version/compat").exists(),
-            "crates/slean-version/compat/ overlay tree must be deleted (spec 036 FR9)"
-        );
     }
 }

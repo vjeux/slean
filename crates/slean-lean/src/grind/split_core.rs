@@ -6,7 +6,6 @@
 //! Safe code over the `GrindM` / `GoalM` handles and lean-types views; entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::handles::{Res, meta, trace_goal};
 use crate::m;
 use lean_obj::closure::Closure;

@@ -263,7 +263,7 @@ jobs:
           -p lean-glue -p slean-cdn -p slean-frontend -p slean-install
           -p slean-leanc -p slean-ndjson -p slean-panic -p slean-rt
           -p slean-rt-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
-          -p slean-snapshot-client -p slean-version
+          -p slean-snapshot-client
           -- -D warnings
 
   # slean itself, on a fresh clone and both platforms, built as a release builds it: from Rust and

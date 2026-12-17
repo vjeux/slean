@@ -29,7 +29,6 @@ slean-cdn = { path = "../crates/slean-cdn" }
 slean-install = { path = "../crates/slean-install" }
 slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
-slean-version = { path = "../crates/slean-version" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
 lean-abi-gen = { path = "../crates/lean-abi-gen" }

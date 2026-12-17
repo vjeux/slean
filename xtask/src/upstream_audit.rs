@@ -358,7 +358,7 @@ pub fn dir_tree(dir: &Path) -> Result<Tree, String> {
 /// The verified tarball of release `version` in `cache` (fetched if absent), and the release's
 /// exact version (its archive root's): its pin's SHA-256 must match, else nothing is kept.
 fn tarball(version: &str, cache: &Path) -> Result<(PathBuf, &'static str), String> {
-    let pin = slean_version::source_tarball_for(version).map_err(|e| {
+    let pin = crate::lean_src::source_tarball_for(version).map_err(|e| {
         format!("{e}: no pinned source tarball (spec 036 FR7); pass --from-tree/--to-tree")
     })?;
     let path = cache.join(format!("lean4-{}.tar.gz", pin.version));
@@ -448,7 +448,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     // A pinned release by its exact version (`4.35` is 4.35.0).
     let exact = |v: String| {
-        slean_version::source_tarball_for(&v)
+        crate::lean_src::source_tarball_for(&v)
             .map(|p| p.version.to_string())
             .unwrap_or(v)
     };

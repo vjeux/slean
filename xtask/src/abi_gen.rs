@@ -25,45 +25,21 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
 ";
 
 /// The sysroot abi-gen generates from: `LEAN_SYSROOT` if set, else elan's stock toolchain for
-/// `minor` (spec 036 FR2).
-pub(crate) fn resolve_abi_sysroot(
-    minor: slean_version::LeanMinor,
-    explicit_version: bool,
-) -> Result<PathBuf, String> {
-    resolve_sysroot(minor, explicit_version)
-}
-
-/// Resolve the Lean toolchain sysroot for `minor` (spec 036 FR2):
-/// 1. explicit `LEAN_SYSROOT` (caller chose a specific sysroot),
-/// 2. elan's installed stock toolchain for `minor`.
-pub(crate) fn resolve_sysroot(
-    minor: slean_version::LeanMinor,
-    _explicit_version: bool,
-) -> Result<PathBuf, String> {
+/// this branch's Lean version (spec 036 DEC-4).
+pub(crate) fn resolve_sysroot() -> Result<PathBuf, String> {
     if let Some(env) = std::env::var_os("LEAN_SYSROOT") {
         return Ok(PathBuf::from(env));
     }
-    let elan = std::env::var_os("ELAN_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")));
-    if let Some(elan) = elan {
-        for dir in minor.elan_toolchain_dirs() {
-            let p = elan.join("toolchains").join(dir);
-            if p.join("lib/lean").is_dir() {
-                return Ok(p);
-            }
-        }
+    if let Some(p) = crate::stdlib::official_toolchain()
+        && p.join("lib/lean").is_dir()
+    {
+        return Ok(p);
     }
     Err(format!(
-        "no Lean {} toolchain found in elan ({:?}); install with `elan toolchain install leanprover/lean4:v{}` or set LEAN_SYSROOT",
-        minor.default_version_str(),
-        minor.elan_toolchain_dirs(),
-        minor.default_version_str()
+        "no Lean {} toolchain found in elan; install with `elan toolchain install leanprover/lean4:v{}` or set LEAN_SYSROOT",
+        crate::lean_src::DEFAULT_LEAN_VERSION,
+        crate::lean_src::DEFAULT_LEAN_VERSION
     ))
-}
-
-fn abi_out_dir(minor: slean_version::LeanMinor) -> PathBuf {
-    PathBuf::from("target/lean-abi").join(minor.minor_str())
 }
 
 /// The package of a module of Init's or Std's (spec 002 FR29), whose compiled original stays
@@ -83,15 +59,12 @@ struct InitStdObjects {
     referenced: std::collections::BTreeSet<String>,
 }
 
-fn init_std_objects(
-    stock: &std::path::Path,
-    minor: slean_version::LeanMinor,
-) -> Result<InitStdObjects, String> {
+fn init_std_objects(stock: &std::path::Path) -> Result<InitStdObjects, String> {
     let modules = crate::stock_lean::modules(stock, &["Init", "Std"])?;
     let mut dirs = std::collections::BTreeMap::new();
     let mut referenced = std::collections::BTreeSet::new();
     for pkg in ["Init", "Std"] {
-        let dir = abi_out_dir(minor).join("stock-obj").join(pkg);
+        let dir = PathBuf::from("target/lean-abi/stock-obj").join(pkg);
         let archive = stock.join("lib/lean").join(format!("lib{pkg}.a"));
         crate::stock_lean::extract(&archive, &dir, &modules)?;
         dirs.insert(pkg, dir);
@@ -143,11 +116,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.push(raw[i].clone());
         i += 1;
     }
-    let explicit_version = lean_version_flag.is_some();
-    let minor = match lean_version_flag.as_deref() {
-        Some(v) => slean_version::LeanMinor::parse(v)?,
-        None => slean_version::LeanMinor::V4_36,
-    };
+    if let Some(v) = lean_version_flag.as_deref() {
+        let pin = crate::lean_src::source_tarball_for(v)?;
+        if pin.version != crate::lean_src::DEFAULT_LEAN_VERSION {
+            return Err(format!(
+                "abi-gen targets Lean v{} only on this branch (spec 036 DEC-4)",
+                crate::lean_src::DEFAULT_LEAN_VERSION
+            ));
+        }
+    }
     let sysroot = match library_dir_flag {
         Some(dir) => {
             // Accept either `<root>` (containing `lib/lean`) or `<root>/lib/lean` directly.
@@ -165,7 +142,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 dir
             }
         }
-        None => resolve_abi_sysroot(minor, explicit_version)?,
+        None => resolve_sysroot()?,
     };
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
@@ -308,7 +285,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
-        module_tables(&args, &sysroot, minor)?;
+        module_tables(&args, &sysroot)?;
         if args.iter().any(|a| a == "--verify") {
             verify_lean_types(&sysroot)?;
         }
@@ -821,65 +798,6 @@ pub(crate) const DERIVED_SECTION: Section = Section {
     end: "# ---- end of derived instances ----",
 };
 
-/// A ports-compat file's text, parsed for the Lean version `minor` (`path` names it in errors).
-pub(crate) fn parse_ports_compat(
-    text: &str,
-    path: &std::path::Path,
-    minor: slean_version::LeanMinor,
-) -> Result<std::collections::HashMap<String, String>, String> {
-    let mut out = std::collections::HashMap::new();
-    let cur = minor.minor();
-    for (lineno, raw) in text.lines().enumerate() {
-        let line = raw.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Some((pred, rest)) = line.split_once(char::is_whitespace) else {
-            return Err(format!(
-                "{}:{}: expected `<pred> <lean> = <rust>`",
-                path.display(),
-                lineno + 1
-            ));
-        };
-        let rest = rest.trim();
-        let Some((lean, rust)) = rest.split_once('=') else {
-            return Err(format!("{}:{}: missing `=`", path.display(), lineno + 1));
-        };
-        let (op, ver) = if let Some(v) = pred.strip_prefix("<=") {
-            ("<=", v)
-        } else if let Some(v) = pred.strip_prefix(">=") {
-            (">=", v)
-        } else if let Some(v) = pred.strip_prefix("==") {
-            ("==", v)
-        } else if let Some(v) = pred.strip_prefix('<') {
-            ("<", v)
-        } else if let Some(v) = pred.strip_prefix('>') {
-            (">", v)
-        } else {
-            return Err(format!(
-                "{}:{}: unknown predicate `{pred}`",
-                path.display(),
-                lineno + 1
-            ));
-        };
-        let target = slean_version::LeanMinor::parse(ver)
-            .map_err(|e| format!("{}:{}: {e}", path.display(), lineno + 1))?
-            .minor();
-        let matches = match op {
-            "<=" => cur <= target,
-            ">=" => cur >= target,
-            "==" => cur == target,
-            "<" => cur < target,
-            ">" => cur > target,
-            _ => false,
-        };
-        if matches {
-            out.insert(lean.trim().to_string(), rust.trim().to_string());
-        }
-    }
-    Ok(out)
-}
-
 /// spec 016 FR67: the module tables of each attributed crate's swapped modules, derived from the
 /// IR (each module's imports and phases, the globals its init entries set, its init steps and its
 /// `@[extern]` declarations' boxed forms), with every #[lean_export] attribute checked against its
@@ -892,19 +810,9 @@ pub(crate) fn parse_ports_compat(
 ///
 /// `--init-gaps` also prints, for each module whose compiled initializer runs, the computed
 /// constants that have no Rust behind them (spec 016 FR37's condition).
-fn module_tables(
-    args: &[String],
-    sysroot: &std::path::Path,
-    minor: slean_version::LeanMinor,
-) -> Result<(), String> {
+fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
-    if !minor.is_default() {
-        return Err(format!(
-            "abi-gen --verify/--module-init: the module tables are main's Lean version's, not {} (spec 036 DEC-4)",
-            minor.minor_str()
-        ));
-    }
     let stock = sysroot.to_path_buf();
     let only: Vec<std::ffi::OsString> = args
         .windows(2)
@@ -1154,7 +1062,7 @@ fn module_tables(
             // say (its member of `lib/lean/libInit.a` or `libStd.a`).
             let parts = if let Some(pkg) = init_std_package(module) {
                 if init_std_objs.is_none() {
-                    init_std_objs = Some(init_std_objects(&stock, minor)?);
+                    init_std_objs = Some(init_std_objects(&stock)?);
                 }
                 let objs = init_std_objs.as_ref().expect("just set");
                 crate::ir_skeleton::skeleton_parts(
@@ -2894,10 +2802,7 @@ fn default_version_symbols(
     out: &mut std::collections::BTreeSet<String>,
 ) {
     use proc_macro2::TokenTree;
-    let default_minor: u32 = slean_version::LeanMinor::V4_36
-        .minor_str()
-        .parse()
-        .unwrap_or(36);
+    let default_minor: u32 = 36;
     let toks: Vec<TokenTree> = tokens.into_iter().collect();
     let mut i = 0;
     while i < toks.len() {

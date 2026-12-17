@@ -638,76 +638,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{line}");
         }
     }
-    let versions_hours: u64 = args
-        .iter()
-        .position(|a| a == "--versions-hours")
-        .and_then(|i| args.get(i + 1))
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(2);
-    let mut versions = Ok(String::new());
-    if !args.iter().any(|a| a == "--no-versions")
-        && now.saturating_sub(state.last_versions_unix) >= versions_hours * 3600
-    {
-        let t = std::time::Instant::now();
-        // One version at a time (each check takes the build's jobs).
-        let results: Vec<(&str, Option<String>)> = OTHER_VERSIONS
-            .iter()
-            .map(|(v, feature)| (*v, version_compile(&root, feature)))
-            .collect();
-        let (line, all) = versions_line(&head, &results, t.elapsed().as_secs());
-        println!("{line}");
-        state.last_versions_unix = now;
-        if !all {
-            versions = Err(line);
-        }
-    }
-    // spec 004 FR6 (layer 2): one other version's lean-tests a cycle, in rotation (vjeux, Dec 15);
-    // `--version-tests V` runs V (a release's verdict) without moving the rotation.
-    let mut version_tests = Ok(String::new());
-    if !args.iter().any(|a| a == "--no-version-tests") {
-        let forced = args
-            .iter()
-            .position(|a| a == "--version-tests")
-            .and_then(|i| args.get(i + 1))
-            .cloned();
-        let v = forced.clone().unwrap_or_else(|| {
-            OTHER_VERSIONS[state.version_rotation % OTHER_VERSIONS.len()]
-                .0
-                .to_string()
-        });
-        let t = std::time::Instant::now();
-        let line = match version_lean_tests(&root, &v) {
-            Ok(failing) => {
-                let before = state.version_failing.get(&v).cloned();
-                let fresh_v = before
-                    .as_ref()
-                    .map(|b| new_failures(&failing, b))
-                    .unwrap_or_default();
-                let l = version_tests_line(
-                    &head,
-                    &v,
-                    &failing,
-                    &fresh_v,
-                    before.is_none(),
-                    t.elapsed().as_secs(),
-                );
-                state.version_failing.insert(v.clone(), failing);
-                if !fresh_v.is_empty() {
-                    version_tests = Err(l.clone());
-                }
-                l
-            }
-            Err(e) => {
-                let l = format!("post-merge: {head}: lean-tests on v{v}: {e}");
-                version_tests = Err(l.clone());
-                l
-            }
-        };
-        println!("{line}");
-        if forced.is_none() {
-            state.version_rotation += 1;
-        }
-    }
+    // spec 036 DEC-2 & DEC-4: each release branch IS one Lean version (no `lean_4_3*` Cargo
+    // features or `slean-version` crate on main); `--no-versions`, `--versions-hours`,
+    // `--no-version-tests`, and `--version-tests` remain accepted as no-ops for existing callers.
+    let versions: Result<String, String> = Ok(String::new());
+    let version_tests: Result<String, String> = Ok(String::new());
     state.last_run = Some(head.clone());
     if ok {
         state.last_green = Some(head.clone());
@@ -904,13 +839,11 @@ fn version_compile(root: &Path, feature: &str) -> Option<String> {
     .err()
 }
 
-/// The `cargo check` of one version: slean-init and every library a toolchain links
-/// (`TOOLCHAIN_LIBRARIES`), with the version's feature on each, as `xtask slean --lean-version`
-/// builds them (Dec 15: a check of slean-init and slean-cli with only slean-version's feature
-/// passed 4.34 while its toolchain failed in slean-elab's linters).
-pub fn version_check_args(feature: &str) -> Vec<String> {
+/// spec 036 DEC-4: pure branches — `crates/slean-version/` and `lean_4_3*` features are gone;
+/// `version_check_args` checks the toolchain libraries directly.
+pub fn version_check_args(_feature: &str) -> Vec<String> {
     let libs = crate::stdlib::TOOLCHAIN_LIBRARIES;
-    let mut a: Vec<String> = ["check", "--lib", "-p", "slean-version", "-p", "slean-init"]
+    let mut a: Vec<String> = ["check", "--lib", "-p", "slean-init"]
         .into_iter()
         .map(String::from)
         .collect();
@@ -918,12 +851,6 @@ pub fn version_check_args(feature: &str) -> Vec<String> {
         a.push("-p".into());
         a.push(p.to_string());
     }
-    a.push("--no-default-features".into());
-    let features: Vec<String> = std::iter::once(format!("slean-version/{feature}"))
-        .chain(libs.iter().map(|p| format!("{p}/{feature}")))
-        .collect();
-    a.push("--features".into());
-    a.push(features.join(","));
     a
 }
 
@@ -2006,7 +1933,7 @@ mod tests {
     /// slean-version's own feature and slean-init stay in).
     #[test]
     fn the_versions_check_compiles_what_the_toolchain_builds() {
-        let a = version_check_args("lean_4_34");
+        let a = version_check_args("4.36.0");
         let packages: Vec<&str> = a
             .windows(2)
             .filter(|w| w[0] == "-p")
@@ -2015,19 +1942,9 @@ mod tests {
         for p in crate::stdlib::TOOLCHAIN_LIBRARIES {
             assert!(packages.contains(&p), "{a:?}");
         }
-        assert!(packages.contains(&"slean-init") && packages.contains(&"slean-version"));
-        let f = a
-            .iter()
-            .position(|x| x == "--features")
-            .map(|i| a[i + 1].clone())
-            .unwrap();
-        assert!(
-            f.contains("slean-version/lean_4_34") && f.contains("slean-cli/lean_4_34"),
-            "{f}"
-        );
-        assert!(
-            a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
-        );
+        assert!(packages.contains(&"slean-init"));
+        assert!(!packages.contains(&"slean-version"));
+        assert!(a.contains(&"--lib".to_string()));
     }
 
     /// spec 004 FR6: a commit's toolchain builds with the tasks its own xtask has: `stdlib` only

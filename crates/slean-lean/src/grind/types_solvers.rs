@@ -11,7 +11,6 @@
 //! `GoalM`. Entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::goal_types::{
     get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent, set_enode,
 };

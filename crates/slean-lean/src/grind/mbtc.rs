@@ -9,7 +9,6 @@
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::handles::{Res, config, meta};
 use crate::m;
 use crate::name;

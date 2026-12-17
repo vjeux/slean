@@ -892,31 +892,22 @@ fn build(args: &Args) -> Result<(), String> {
     if stock_free {
         eprintln!("release: assembled with no stock toolchain (spec 035 DEC-9)");
     }
-    // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from Lean's own
-    // source tarball, pinned and verified, not from the stock copy.
-    let minor = slean_version::LeanMinor::parse(&tag.lean)?;
-    if minor.default_version_str() != tag.lean {
+    // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from this
+    // branch's vendored `stdlib/`, byte for byte its pinned source tarball.
+    if tag.lean != crate::lean_src::DEFAULT_LEAN_VERSION {
         return Err(format!(
-            "spec 035 FR4: no pinned source tarball of Lean v{} (v{} is pinned)",
-            tag.lean,
-            minor.default_version_str()
+            "spec 035 FR4, spec 036 DEC-4: this branch targets Lean v{} (got tag v{})",
+            crate::lean_src::DEFAULT_LEAN_VERSION,
+            tag.lean
         ));
     }
-    let lean_source = crate::lean_src::ensure(minor)?;
+    let lean_source = crate::lean_src::ensure()?;
     let sources = crate::release_src::install(&lean_source, &stage, &tag.lean, platform)?;
-    if minor.is_default() {
-        eprintln!(
-            "release: Lean v{}'s {sources} source files and licenses from the repository's stdlib/ (its source tarball's files, tree digest {}), slean's own headers and leanmake",
-            tag.lean,
-            &crate::lean_src::STDLIB_DIGEST[..16]
-        );
-    } else {
-        eprintln!(
-            "release: Lean v{}'s {sources} source files, headers, licenses and leanmake from its source tarball (sha256 {})",
-            tag.lean,
-            minor.source_tarball_sha256()
-        );
-    }
+    eprintln!(
+        "release: Lean v{}'s {sources} source files and licenses from the repository's stdlib/ (its source tarball's files, tree digest {}), slean's own headers and leanmake",
+        tag.lean,
+        &crate::lean_src::STDLIB_DIGEST[..16]
+    );
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
@@ -1008,7 +999,7 @@ fn build(args: &Args) -> Result<(), String> {
         // release its core was compared with byte for byte.
         "stock": if stock_free { None } else { stock_version.clone() },
         "core_compared_with": if stock_free { stock_version.clone() } else { None },
-        "lean_source": minor.source_tarball_sha256(),
+        "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
         "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_store": core,

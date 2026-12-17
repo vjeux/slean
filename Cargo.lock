@@ -1683,10 +1683,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-version"
-version = "0.0.0"
-
-[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1988,7 +1984,6 @@ dependencies = [
  "slean-oracle",
  "slean-snapshot-client",
  "slean-term",
- "slean-version",
  "syn",
  "tar",
  "wait4",

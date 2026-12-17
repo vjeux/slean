@@ -48,7 +48,7 @@
 //! # Dependencies
 //!
 //! Only the layer below every crate that calls `Init` and `Std` (lean-obj, lean-types,
-//! lean-containers, slean-rt, slean-leanobj, slean-hash, slean-version): slean-data, slean-core,
+//! lean-containers, slean-rt, slean-leanobj, slean-hash): slean-data, slean-core,
 //! slean-meta and the rest call slean-init, so it depends on none of them. A Rust twin of an Init
 //! function living in one of those crates moves down here.
 

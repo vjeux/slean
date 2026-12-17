@@ -161,10 +161,7 @@ pub fn repo_root() -> PathBuf {
 /// Refuses a slean toolchain assembled under this repository's `target/` (by `cargo xtask
 /// slean`) whose lean-patches set is not the tree's (spec 031 FR16): its Lean would lack what
 /// the tree's Rust expects, and every affected test would fail for that reason alone.
-fn check_slean_toolchain(
-    bin: &std::path::Path,
-    _minor: slean_version::LeanMinor,
-) -> Result<(), String> {
+fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
     let Some(dir) = bin.parent().and_then(|b| b.parent()) else {
         return Ok(());
     };
@@ -356,51 +353,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(k) = &a.keep_outputs {
         std::fs::create_dir_all(k).map_err(|e| e.to_string())?;
     }
-    let minor = match a.lean_version.as_deref() {
-        Some(v) => slean_version::LeanMinor::parse(v)?,
-        None => slean_version::LeanMinor::V4_36,
+    let expected_version: &str = match a.lean_version.as_deref() {
+        Some(v) => crate::lean_src::source_tarball_for(v)?.version,
+        None => crate::lean_src::DEFAULT_LEAN_VERSION,
     };
-    if !minor.is_default() {
-        if a.corpus == "lean-tests" {
-            a.corpus = format!("lean-tests-{}", minor.minor_str());
-        } else if a.corpus == "lean-tests-smoke" {
-            a.corpus = format!("lean-tests-smoke-{}", minor.minor_str());
-        }
-        if a.reference.is_none() {
-            // The version's first installed elan toolchain (v4.37.0, else v4.37.0-rc2 …).
-            let home = std::env::var_os("HOME").unwrap_or_default();
-            let toolchains = PathBuf::from(home).join(".elan/toolchains");
-            let elan_tc = minor
-                .elan_toolchain_dirs()
-                .iter()
-                .map(|d| toolchains.join(d))
-                .find(|p| p.exists())
-                .unwrap_or_else(|| {
-                    toolchains.join(format!(
-                        "leanprover--lean4---v{}",
-                        minor.default_version_str()
-                    ))
-                });
-            a.reference = Some(elan_tc);
-            a.allow_other_reference = true;
-        }
-        if a.slean.is_none() && !a.reference_only {
-            let tc = format!("target/slean-toolchain-{}", minor.minor_str());
-            let tc_lean = repo_root().join(&tc).join("bin/lean");
-            if !tc_lean.exists() {
-                // spec 040 FR59: never the default version's slean against this version's
-                // reference (tactics, Dec 15: a failed 4.37 build left 4.36 tested silently).
-                return Err(format!(
-                    "oracle: --lean-version {v}: no slean toolchain for it at {tc} (build it with `cargo xtask slean --lean-version {v}`, or name one with --slean)",
-                    v = minor.default_version_str()
-                ));
-            }
-            a.slean = Some(tc_lean);
-        }
+    if expected_version != crate::lean_src::DEFAULT_LEAN_VERSION {
+        return Err(format!(
+            "oracle: this branch targets Lean v{} only (spec 036 DEC-4); check out the `lean-{expected_version}` branch to test v{expected_version}",
+            crate::lean_src::DEFAULT_LEAN_VERSION
+        ));
     }
     // spec 040 FR59: the slean under test is of the version the run compares against.
     if let Some(s) = &a.slean {
-        check_slean_version(s, minor)?;
+        check_slean_version(s, expected_version)?;
     }
     let reference = Reference::locate(
         a.reference.as_deref(),
@@ -467,7 +432,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Some(match a.slean.clone() {
             Some(p) => {
-                check_slean_toolchain(&p, minor)?;
+                check_slean_toolchain(&p)?;
                 p
             }
             None => build_slean()?,
@@ -1294,35 +1259,32 @@ pub fn version_in(output: &str) -> Option<String> {
     v.starts_with(|c: char| c.is_ascii_digit()).then_some(v)
 }
 
-/// spec 040 FR59: refuses a slean whose `--version` names another Lean minor version than the
+/// spec 040 FR59: refuses a slean whose `--version` names another Lean version than the
 /// run's (an output naming no Lean version slean knows passes: older or wrapped binaries).
-pub fn slean_version_matches(
-    reported: Option<&str>,
-    minor: slean_version::LeanMinor,
-) -> Result<(), String> {
+pub fn slean_version_matches(reported: Option<&str>, expected: &str) -> Result<(), String> {
     let Some(v) = reported else {
         return Ok(());
     };
-    match slean_version::LeanMinor::parse(v) {
-        Ok(m) if m == minor => Ok(()),
+    let Ok(exp) = crate::lean_src::source_tarball_for(expected) else {
+        return Ok(());
+    };
+    match crate::lean_src::source_tarball_for(v) {
+        Ok(got) if got.version == exp.version => Ok(()),
         // Not a Lean version slean knows (another tool's own version): nothing to compare.
         Err(_) => Ok(()),
         Ok(_) => Err(format!(
             "oracle: the slean under test reports Lean {v}, but the run compares against Lean {}",
-            minor.default_version_str()
+            exp.version
         )),
     }
 }
 
-fn check_slean_version(
-    bin: &std::path::Path,
-    minor: slean_version::LeanMinor,
-) -> Result<(), String> {
+fn check_slean_version(bin: &std::path::Path, expected: &str) -> Result<(), String> {
     let Ok(o) = std::process::Command::new(bin).arg("--version").output() else {
         return Ok(());
     };
     let text = String::from_utf8_lossy(&o.stdout).to_string();
-    slean_version_matches(version_in(&text).as_deref(), minor)
+    slean_version_matches(version_in(&text).as_deref(), expected)
         .map_err(|e| format!("{e} ({})", bin.display()))
 }
 
@@ -1336,16 +1298,14 @@ mod version_tests {
     fn a_slean_of_another_version_is_refused() {
         let out = "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b, Release)\n";
         assert_eq!(version_in(out).as_deref(), Some("4.36.0"));
-        let v437 = slean_version::LeanMinor::parse("4.37.0").unwrap();
-        let v436 = slean_version::LeanMinor::parse("4.36.0").unwrap();
-        let e = slean_version_matches(Some("4.36.0"), v437).unwrap_err();
+        let e = slean_version_matches(Some("4.36.0"), "4.37.0").unwrap_err();
         assert!(
             e.contains("reports Lean 4.36.0") && e.contains("4.37"),
             "{e}"
         );
-        assert_eq!(slean_version_matches(Some("4.36.0"), v436), Ok(()));
-        assert_eq!(slean_version_matches(None, v437), Ok(()));
-        assert_eq!(slean_version_matches(Some("0.1.0"), v437), Ok(()));
+        assert_eq!(slean_version_matches(Some("4.36.0"), "4.36.0"), Ok(()));
+        assert_eq!(slean_version_matches(None, "4.37.0"), Ok(()));
+        assert_eq!(slean_version_matches(Some("0.1.0"), "4.37.0"), Ok(()));
         assert_eq!(version_in("no version here"), None);
     }
 }

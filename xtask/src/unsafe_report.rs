@@ -454,8 +454,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-lake",
-    // spec 031 FR25: Lake's exported functions through lean_obj::import! only.
-    "slean-version",
     // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
     // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate

@@ -469,10 +469,7 @@ fn on_default_version(path: &syn::Path) -> bool {
     let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
         return true;
     };
-    let default = slean_version::LeanMinor::ALL
-        .iter()
-        .find(|m| m.is_default())
-        .map_or(0, |m| m.minor());
+    let default: usize = 36;
     let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     if name.starts_with("if_else_") {
         false
@@ -1148,10 +1145,7 @@ fn is_version_gate(path: &syn::Path) -> bool {
 fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
     let name = mac.path.segments.last()?.ident.to_string();
     let rest = name.strip_prefix("if_else_")?;
-    let default = slean_version::LeanMinor::ALL
-        .iter()
-        .find(|m| m.is_default())
-        .map_or(0, |m| m.minor());
+    let default: usize = 36;
     let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     let then = if let Some(n) = v("ge_4_") {
         default >= n

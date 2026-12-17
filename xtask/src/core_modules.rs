@@ -207,7 +207,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
-        None => crate::stdlib::official_toolchain_for(slean_version::LeanMinor::V4_36)
+        None => crate::stdlib::official_toolchain()
             .ok_or("no stock v4.36.0 toolchain installed (pass --reference)")?,
     };
     let lib = toolchain.join("lib/lean");
