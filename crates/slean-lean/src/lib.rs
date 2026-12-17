@@ -2496,7 +2496,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::compiler::ir::compiler_m::{"Lean.IR.LogEntry"};
     derived ::lean_types::lean::compiler::ir::emit_llvm::{"Lean.IR.EmitLLVM.RefcountKind", "Lean.IR.EmitLLVM.ShouldForwardControlFlow"};
     derived ::lean_types::lean::compiler::lcnf::aux_decl_cache::{"Lean.Compiler.LCNF.CacheAuxDeclResult"};
-    derived ::lean_types::lean::compiler::lcnf::basic::{"Lean.Compiler.LCNF.Arg", "Lean.Compiler.LCNF.CodeDecl", "Lean.Compiler.LCNF.CtorInfo", "Lean.Compiler.LCNF.Decl", "Lean.Compiler.LCNF.DeclValue", "Lean.Compiler.LCNF.LetDecl", "Lean.Compiler.LCNF.LetValue", "Lean.Compiler.LCNF.LitValue", "Lean.Compiler.LCNF.Param", "Lean.Compiler.LCNF.Purity", "Lean.Compiler.LCNF.Signature"};
+    derived ::lean_types::lean::compiler::lcnf::basic::{"Lean.Compiler.LCNF.Alt", "Lean.Compiler.LCNF.Arg", "Lean.Compiler.LCNF.Code", "Lean.Compiler.LCNF.CodeDecl", "Lean.Compiler.LCNF.CtorInfo", "Lean.Compiler.LCNF.Decl", "Lean.Compiler.LCNF.DeclValue", "Lean.Compiler.LCNF.LetDecl", "Lean.Compiler.LCNF.LetValue", "Lean.Compiler.LCNF.LitValue", "Lean.Compiler.LCNF.Param", "Lean.Compiler.LCNF.Purity", "Lean.Compiler.LCNF.Signature"};
     derived ::lean_types::lean::compiler::lcnf::compiler_m::{"Lean.Compiler.LCNF.CompilerM.Context", "Lean.Compiler.LCNF.CompilerM.State", "Lean.Compiler.LCNF.NormFVarResult", "Lean.Compiler.LCNF.Phase"};
     derived ::lean_types::lean::compiler::lcnf::config_options::{"Lean.Compiler.LCNF.ConfigOptions"};
     derived ::lean_types::lean::compiler::lcnf::elim_dead_branches::{"Lean.Compiler.LCNF.UnreachableBranches.Value"};

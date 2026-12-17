@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.Alt")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
+#[lean(skip(Inhabited), extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <Alt as AltApi>::default(<Code as CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new())))]
 pub enum Alt {
     Alt {
@@ -30,7 +30,7 @@ pub enum Alt {
     extra(Hashable = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Inhabited),
     extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
-    skip(Elim)
+    extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8])
 )]
 #[lean(default = <Arg as ArgApi>::erased())]
 pub enum Arg {
@@ -52,7 +52,7 @@ pub struct Cases {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.Code")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
+#[lean(skip(Inhabited), extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <Code as CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new()))]
 pub enum Code {
     Let {
@@ -129,7 +129,7 @@ pub enum Code {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.CodeDecl")]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), skip(Elim))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <CodeDecl as CodeDeclApi>::r#let(<LetDecl as LetDeclApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <LetValue as LetValueApi>::lit(<LitValue as crate::derive::Inhabited>::default_value()))))]
 pub enum CodeDecl {
     Let {
@@ -207,7 +207,7 @@ pub struct Decl {
 
 #[lean_obj::lean_enum("Lean.Compiler.LCNF.DeclValue")]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), skip(Elim))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]), extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]))]
 #[lean(default = <DeclValue as DeclValueApi>::code(<Code as CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<Arg>>::new())))]
 pub enum DeclValue {
     Code {
@@ -251,7 +251,7 @@ pub struct LetDecl {
     extra(Hashable = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
     no_inst(Inhabited),
     extra(Inhabited = [::lean_types::lean::compiler::lcnf::basic::Purity as u8]),
-    skip(Elim)
+    extra(Elim = [::lean_types::lean::compiler::lcnf::basic::Purity as u8])
 )]
 #[lean(default = <LetValue as LetValueApi>::lit(<LitValue as crate::derive::Inhabited>::default_value()))]
 #[lean(no_red(BEq, Hashable))]

@@ -8273,8 +8273,6 @@ lean_obj::import! {
         a1: u8) -> u8 = "l_Lean_Compiler_instBEqInlineAttributeKind_beq";
     fn call_l_lean_compiler_insthashableinlineattributekind_hash(
         a0: u8) -> u64 = "l_Lean_Compiler_instHashableInlineAttributeKind_hash";
-    fn call_l_lean_compiler_lcnf_code_ctorelim_redarg(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_Code_ctorElim___redArg";
     fn call_l_lean_compiler_lcnf_hashcode(a0: u8, a1: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_hashCode";
     fn call_l_lean_compiler_lcnf_instbeqdecl_beq(a0: u8, a1: &lean_obj::Obj,
         a2: &lean_obj::Obj) -> u8 = "l_Lean_Compiler_LCNF_instBEqDecl_beq";
@@ -8289,8 +8287,6 @@ lean_obj::import! {
     fn call_l_lean_compiler_lcnf_insthashablepurity_hash(a0: u8) -> u64 = "l_Lean_Compiler_LCNF_instHashablePurity_hash";
     fn call_l_lean_compiler_lcnf_insthashablesignature_hash_redarg(
         a0: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableSignature_hash___redArg";
-    fn call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(a0: lean_obj::Obj,
-        a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_LetValue_ctorElim___redArg";
     fn call_l_lean_doc_instreprblock_repr_at_00array_repr_at_00lean_versomoduledocs_instreprsnippet_repr_spec_0_spec_0(
         a0: lean_obj::Obj,
         a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Doc_instReprBlock_repr___at___00Array_repr___at___00Lean_VersoModuleDocs_instReprSnippet_repr_spec__0_spec__0";

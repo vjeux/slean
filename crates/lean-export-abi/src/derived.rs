@@ -668,11 +668,20 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         && !head.structure
         && !o.skip.iter().any(|c| c == "Elim")
     {
+        // An inductive family's value parameters (LCNF's `Code (pu : Purity)`), before the motive:
+        // `extra(Elim = [Purity as u8])`.
+        let index: Vec<Option<String>> = o
+            .extra_reprs
+            .iter()
+            .find(|(c, _)| c == "Elim")
+            .map(|(_, r)| r.clone())
+            .unwrap_or_default();
         elims(
             &head.lean,
             enum_repr,
             is_raw(&head.lean),
             o.borrowed.iter().any(|c| c == "Elim"),
+            &index,
             e,
             &mut out,
         )?;
@@ -868,18 +877,25 @@ fn rpc_encodable(ty: &Ident, inst: &str, borrowed: bool, out: &mut Vec<DerivedEx
 /// Lean's IR has them. An enumeration's return their continuation (`k`, borrowed); an
 /// inductive's case on the value (owned, or borrowed with `borrowed(Elim)`) and apply the
 /// continuation (owned) to the constructor's fields, a nullary constructor's being `k` itself.
-/// Each is generic over the runtime, then over its arguments' types, as abi-gen's were.
+/// Each is generic over the runtime, then over its arguments' types, as abi-gen's were. An
+/// inductive family's value parameters (`index`, each an enumeration's representation or an
+/// object) come first, unread: `extra(Elim = [..])`'s types (`P0`, ..).
 fn elims(
     lean: &str,
     enum_repr: Option<&'static str>,
     raw: bool,
     borrowed: bool,
+    index: &[Option<String>],
     e: &syn::ItemEnum,
     out: &mut Vec<DerivedExport>,
 ) -> syn::Result<()> {
     let enumeration = enum_repr.is_some();
-    // A parametric type's eliminators take its type parameters first, erased.
+    // A parametric type's eliminators take its type parameters first, erased, then its value
+    // parameters.
     let n = e.generics.type_params().count();
+    let m = index.len();
+    let idx_names: Vec<Ident> = (0..m).map(|i| format_ident!("_p{i}")).collect();
+    let idx_tys: Vec<Ident> = (0..m).map(|i| format_ident!("P{i}")).collect();
     let value = quote!(::lean_obj::Value);
     let obj = quote!(::lean_obj::Obj);
     let mut arms = TokenStream::new();
@@ -944,8 +960,10 @@ fn elims(
     // borrowed or a scalar; a reduced-arity form over the arguments the body reads (an
     // enumeration's value is not one of them).
     let abi = |decl: &str, erased: Vec<usize>, value: usize, k: usize, boxed_full: bool| {
-        let erased: Vec<usize> = (0..n).chain(erased.into_iter().map(|i| i + n)).collect();
-        let (value, k) = (value + n, k + n);
+        let erased: Vec<usize> = (0..n)
+            .chain(erased.into_iter().map(|i| i + n + m))
+            .collect();
+        let (value, k) = (value + n + m, k + n + m);
         let k_borrowed = enumeration;
         let mut red = Vec::new();
         if !enumeration {
@@ -958,16 +976,24 @@ fn elims(
             index: k,
             borrowed: k_borrowed,
         });
+        // A value parameter that is an enumeration's representation is a scalar argument.
+        let mut reprs: Vec<(usize, String)> = index
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| r.clone().map(|r| (n + i, r)))
+            .collect();
+        if let Some(r) = enum_repr
+            && !raw
+        {
+            reprs.push((value, r.to_string()));
+        }
         ExportArgs {
             lean: decl.to_string(),
             erased,
-            boxed: boxed_full || enumeration || borrowed,
+            boxed: boxed_full || enumeration || borrowed || !reprs.is_empty(),
             red_arg: Some(red),
             red_arg_boxed: enumeration || borrowed,
-            reprs: match enum_repr {
-                Some(r) if !raw => vec![(value, r.to_string())],
-                _ => Vec::new(),
-            },
+            reprs,
             ..ExportArgs::default()
         }
     };
@@ -1004,8 +1030,12 @@ fn elims(
             push(
                 out,
                 decl,
-                syn::parse_quote!(fn #f<R, #ev_gen A4: #value>(_x_2: #ev, x_4: &A4) -> #obj),
-                if raw { 2 } else { 1 },
+                syn::parse_quote!(
+                    fn #f<R, #(#idx_tys,)* #ev_gen A4: #value>(
+                        #(#idx_names: #idx_tys,)* _x_2: #ev, x_4: &A4
+                    ) -> #obj
+                ),
+                m + if raw { 2 } else { 1 },
                 quote!({ #value::as_obj(x_4).clone() }),
                 args,
             );
@@ -1014,8 +1044,12 @@ fn elims(
             push(
                 out,
                 decl,
-                syn::parse_quote!(fn #f<R, A2: #value, A4: #value>(x_2: #t2, x_4: A4) -> #obj),
-                2,
+                syn::parse_quote!(
+                    fn #f<R, #(#idx_tys,)* A2: #value, A4: #value>(
+                        #(#idx_names: #idx_tys,)* x_2: #t2, x_4: A4
+                    ) -> #obj
+                ),
+                m + 2,
                 case(&x, &k),
                 args,
             );
@@ -1041,9 +1075,11 @@ fn elims(
             out,
             decl,
             syn::parse_quote!(
-                fn #f<R, A2: #value, #ev3_gen A5: #value>(_x_2: &A2, _x_3: #ev3, x_5: &A5) -> #obj
+                fn #f<R, #(#idx_tys,)* A2: #value, #ev3_gen A5: #value>(
+                    #(#idx_names: #idx_tys,)* _x_2: &A2, _x_3: #ev3, x_5: &A5
+                ) -> #obj
             ),
-            if raw { 3 } else { 2 },
+            m + if raw { 3 } else { 2 },
             quote!({ #value::as_obj(x_5).clone() }),
             args,
         );
@@ -1053,9 +1089,11 @@ fn elims(
             out,
             decl,
             syn::parse_quote!(
-                fn #f<R, A2: #value, A3: #value, A5: #value>(_x_2: &A2, x_3: #t3, x_5: A5) -> #obj
+                fn #f<R, #(#idx_tys,)* A2: #value, A3: #value, A5: #value>(
+                    #(#idx_names: #idx_tys,)* _x_2: &A2, x_3: #t3, x_5: A5
+                ) -> #obj
             ),
-            3,
+            m + 3,
             case(&x, &k),
             args,
         );
