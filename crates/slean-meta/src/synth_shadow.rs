@@ -881,8 +881,10 @@ fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Ex
 
 /// [`slean_meta_arena::ArenaCtx::fun_info_cached`] for a type class resolution question: Lean's
 /// `getFunInfoNArgs` takes no names when its cache (`Meta.Cache.funInfo`) holds the key, or when
-/// the function is a constant without universe metavariables (`realizeValue` computes it in a
-/// context of its own).
+/// the function is a constant without universe metavariables whose realizations are enabled
+/// (`realizeValue` computes it in a context of its own; otherwise it runs inline,
+/// `areRealizationsEnabledForConst`: an imported constant, or one in the local realization
+/// contexts).
 pub(super) fn fun_info_cached(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     f: ExprId,
@@ -891,8 +893,19 @@ pub(super) fn fun_info_cached(
     if chk.ctx.lean_caches.is_none() {
         return false;
     }
-    let realize = matches!(chk.st.expr_view(f), TExprView::Const(_, ls)
-        if !chk.st.levels(ls).iter().any(|&l| chk.st.level(l).has_mvar()));
+    let realize = match chk.st.expr_view(f) {
+        TExprView::Const(c, ls)
+            if !chk
+                .st
+                .levels(ls)
+                .iter()
+                .any(|&l| chk.st.level(l).has_mvar()) =>
+        {
+            let n = chk.ctx.name_obj(&chk.st, c);
+            slean_env::environment::are_realizations_enabled_for_const(&chk.ctx.env, &n)
+        }
+        _ => false,
+    };
     let Some(e) = encode_head(chk, f) else {
         count_fresh(chk, true);
         return realize;
