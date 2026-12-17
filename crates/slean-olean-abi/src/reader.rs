@@ -82,12 +82,174 @@ impl Drop for Fd {
     }
 }
 
+// ----- spec 011 FR32: regions shared by the imports of a process -----
+
+/// spec 011 FR32: what a region file is now, as [`read_file_with`] reads it: its directory's
+/// archive's entry (the archive's identity, the entry's place and base address, its source file's
+/// identity), or the file's identity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    File(FileId),
+    Archived {
+        archive: FileId,
+        offset: u64,
+        size: u64,
+        base_addr: u64,
+        source: FileId,
+    },
+}
+
+/// The [`Source`] of the region file `path`; `None` when there is none.
+fn source_of(path: &str) -> Option<Source> {
+    match crate::archive::lookup(path) {
+        Some((a, e)) => Some(Source::Archived {
+            archive: a.id(),
+            offset: e.offset,
+            size: e.size,
+            base_addr: e.base_addr,
+            source: e.source,
+        }),
+        None => FileId::of_path(path.as_bytes()).map(Source::File),
+    }
+}
+
+/// spec 011 FR32: a region a read loaded under [`Policy::DATA`], which later reads of the same
+/// unchanged file with the same dependencies share: its file, what the file was, the dependency
+/// regions it was read with (their addresses, in order), what it loaded, and how many reads hold it.
+struct SharedRegion {
+    path: Box<[u8]>,
+    source: Source,
+    deps: Vec<usize>,
+    /// What it loaded: its root's and bytes' addresses, size, base address and whether mapped.
+    root: usize,
+    buffer: usize,
+    size: usize,
+    base_addr: usize,
+    is_mmap: bool,
+    refs: usize,
+}
+
+/// The shared regions by their buffer's address, and the latest one of each file.
+#[derive(Default)]
+struct SharedRegions {
+    by_buffer: rustc_hash::FxHashMap<usize, SharedRegion>,
+    latest: rustc_hash::FxHashMap<Box<[u8]>, usize>,
+}
+
+fn shared() -> &'static std::sync::Mutex<SharedRegions> {
+    static S: OnceLock<std::sync::Mutex<SharedRegions>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// How many reads a region an earlier read loaded served (spec 011 FR32).
+static SHARED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// spec 011 FR32: the region an earlier read of `path` loaded, when the file is what it was then and
+/// `deps` are the regions it was read with, in order: held once more, nothing mapped, read,
+/// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
+fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
+    let &buffer = shared().lock().unwrap().latest.get(path.as_bytes())?;
+    // what the file is now, outside the lock (a `stat`, or the archive's lookup)
+    let now = source_of(path)?;
+    let mut t = shared().lock().unwrap();
+    let r = t.by_buffer.get_mut(&buffer)?;
+    let same_deps =
+        r.deps.len() == deps.len() && r.deps.iter().zip(deps).all(|(a, d)| *a == d.begin);
+    // the same file: between the two locks the region may have been released and its address
+    // reused by another file's (a hard link, or two paths into one archive, share a source)
+    if r.path.as_ref() != path.as_bytes() || r.source != now || !same_deps {
+        return None;
+    }
+    r.refs += 1;
+    let loaded = Loaded {
+        root: r.root as *mut lean_object,
+        buffer: r.buffer as *mut u8,
+        size: r.size,
+        base_addr: r.base_addr,
+        is_mmap: r.is_mmap,
+    };
+    SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // the identity of the file read, as a read records it
+    let (Source::File(id) | Source::Archived { source: id, .. }) = now;
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.as_bytes().into(), id);
+    Some(loaded)
+}
+
+/// spec 011 FR32: notes the region a read of `path` loaded (its file then `source`, its dependencies
+/// `deps`) for later reads of the file to share, when it was read as data (not as a snapshot whose
+/// closures made it an image's).
+fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded) {
+    let data = validated()
+        .lock()
+        .unwrap()
+        .get(&(loaded.buffer as usize))
+        .is_some_and(|v| v.policy == Policy::DATA);
+    if !data {
+        return;
+    }
+    let mut t = shared().lock().unwrap();
+    let key: Box<[u8]> = path.as_bytes().into();
+    t.latest.insert(key.clone(), loaded.buffer as usize);
+    t.by_buffer.insert(
+        loaded.buffer as usize,
+        SharedRegion {
+            path: key,
+            source,
+            deps: deps.iter().map(|d| d.begin).collect(),
+            root: loaded.root as usize,
+            buffer: loaded.buffer as usize,
+            size: loaded.size,
+            base_addr: loaded.base_addr,
+            is_mmap: loaded.is_mmap,
+            refs: 1,
+        },
+    );
+}
+
+/// spec 011 FR32: one holder of the region at `buffer` lets it go: whether it was the last, its
+/// bytes then to be released and everything kept by their address forgotten (true for a region no
+/// read shared).
+pub fn shared_release(buffer: *mut u8) -> bool {
+    let mut t = shared().lock().unwrap();
+    let Some(r) = t.by_buffer.get_mut(&(buffer as usize)) else {
+        return true;
+    };
+    r.refs -= 1;
+    if r.refs > 0 {
+        return false;
+    }
+    let r = t.by_buffer.remove(&(buffer as usize)).expect("present");
+    if t.latest.get(&r.path) == Some(&(buffer as usize)) {
+        t.latest.remove(&r.path);
+    }
+    true
+}
+
+/// spec 011 FR32: how many reads the region at `buffer` is held by (0 for one no read shares).
+pub fn shared_holders(buffer: *mut u8) -> usize {
+    shared()
+        .lock()
+        .unwrap()
+        .by_buffer
+        .get(&(buffer as usize))
+        .map_or(0, |r| r.refs)
+}
+
 /// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
 ///
 /// # Safety
 /// `buffer`/`size`/`is_mmap` must come from one [`read_file_with`], and nothing may use the region's
 /// objects afterwards.
 pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
+    // spec 011 FR32: never a region other reads still hold (the extern releases one at its last)
+    debug_assert_eq!(
+        shared_holders(buffer),
+        0,
+        "a shared region released while held"
+    );
     if validated()
         .lock()
         .unwrap()
@@ -110,14 +272,6 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
-/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
-/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
-/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
-/// message.
-///
-/// # Safety
-/// `deps` must describe regions that stay loaded as long as the result is used.
 /// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
 /// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
 /// archived regions alike.
@@ -143,154 +297,187 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
     Ok((header[5], base as usize))
 }
 
+/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
+/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
+/// message. A file this process already read as data, unchanged since and with the same `deps`, is
+/// that read's region, held once more until each read frees it (spec 011 FR32).
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
 pub unsafe fn read_file_with(
     path: &str,
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    // An archived region maps from the directory's archive, without opening its file; its header
-    // and the 16 bytes after it read from the archive file first, as a file's are (spec 017 FR26).
-    if let Some((archive, e)) = crate::archive::lookup(path) {
-        let mut first = [0u8; HEADER_SIZE + 16];
-        let want = first.len().min(e.size as usize);
-        let first = (want >= HEADER_SIZE + 8
-            && archive.read_region_bytes(&e, 0, &mut first[..want]))
-        .then_some(first);
-        if let Some(buffer) = archive.map_anywhere(&e)
-            // SAFETY: the mapping holds the region's bytes.
-            && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy, first) }
-        {
-            return r;
-        }
+    // spec 011 FR32: an unchanged file a read of this process loaded as data is that read's region
+    // (heap images and snapshots with closures are read each time: slean-image releases its own)
+    let shareable = !policy.allow_code;
+    if shareable && let Some(l) = shared_read(path, &deps) {
+        return Ok(l);
     }
-    #[cfg(unix)]
-    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
-        let cpath = CString::new(path)
-            .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
-        // SAFETY: a valid C string.
-        let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
-        if fd < 0 {
-            return Err(format!("failed to open file '{path}': {}", strerror()));
+    let source = if shareable { source_of(path) } else { None };
+    let dep_views = deps.clone();
+    // The read of the file (or its archive's entry), shared by no earlier read.
+    let fresh = || -> Result<Loaded, String> {
+        // An archived region maps from the directory's archive, without opening its file; its header
+        // and the 16 bytes after it read from the archive file first, as a file's are (spec 017 FR26).
+        if let Some((archive, e)) = crate::archive::lookup(path) {
+            let mut first = [0u8; HEADER_SIZE + 16];
+            let want = first.len().min(e.size as usize);
+            let first = (want >= HEADER_SIZE + 8
+                && archive.read_region_bytes(&e, 0, &mut first[..want]))
+            .then_some(first);
+            if let Some(buffer) = archive.map_anywhere(&e)
+                // SAFETY: the mapping holds the region's bytes.
+                && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy, first) }
+            {
+                return r;
+            }
         }
-        let fd = Fd(fd);
-        // SAFETY: `st` is written by fstat.
-        let mut st: libc::stat = unsafe { std::mem::zeroed() };
-        if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
-            return Err(format!("failed to stat file '{path}': {}", strerror()));
-        }
-        let file_id = Some(FileId::of_stat(&st));
-        identities()
-            .lock()
-            .unwrap()
-            .insert(path.as_bytes().into(), file_id.unwrap());
-        let size = st.st_size as usize;
-        // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
-        // slot): read from the file, not through the mapping, so that loading a region touches none
-        // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
-        // resident memory was the first page of each of its 44,000 region files).
-        let mut header = [0u8; HEADER_SIZE + 16];
-        let n = readn(fd.0, &mut header);
-        if n < 0 {
-            return Err(format!("failed to read file '{path}': {}", strerror()));
-        }
-        let (version, base_addr) = region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
-        // A region file shorter than that (a module's 96-byte `.olean.server` or `.olean.private`:
-        // the root slot alone) gives the bytes it has, the rest zero ([`finish`] reads only those
-        // inside the file).
-        let head: Option<[u8; 16]> = (n as usize >= HEADER_SIZE + 8)
-            .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
+        #[cfg(unix)]
+        let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
+            let cpath = CString::new(path)
+                .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
+            // SAFETY: a valid C string.
+            let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+            if fd < 0 {
+                return Err(format!("failed to open file '{path}': {}", strerror()));
+            }
+            let fd = Fd(fd);
+            // SAFETY: `st` is written by fstat.
+            let mut st: libc::stat = unsafe { std::mem::zeroed() };
+            if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
+                return Err(format!("failed to stat file '{path}': {}", strerror()));
+            }
+            let file_id = Some(FileId::of_stat(&st));
+            identities()
+                .lock()
+                .unwrap()
+                .insert(path.as_bytes().into(), file_id.unwrap());
+            let size = st.st_size as usize;
+            // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
+            // slot): read from the file, not through the mapping, so that loading a region touches none
+            // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
+            // resident memory was the first page of each of its 44,000 region files).
+            let mut header = [0u8; HEADER_SIZE + 16];
+            let n = readn(fd.0, &mut header);
+            if n < 0 {
+                return Err(format!("failed to read file '{path}': {}", strerror()));
+            }
+            let (version, base_addr) =
+                region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
+            // A region file shorter than that (a module's 96-byte `.olean.server` or `.olean.private`:
+            // the root slot alone) gives the bytes it has, the rest zero ([`finish`] reads only those
+            // inside the file).
+            let head: Option<[u8; 16]> = (n as usize >= HEADER_SIZE + 8)
+                .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
 
-        // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
-        // fixup walk may write into the mapping.
-        let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+            // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
+            // fixup walk may write into the mapping.
+            let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+                .unwrap_or(std::ptr::null_mut());
+            let is_mmap = !buffer.is_null();
+            if buffer.is_null() {
+                // SAFETY: a heap buffer of `size` bytes, filled from the file.
+                unsafe {
+                    buffer = libc::malloc(size.max(1)) as *mut u8;
+                    if buffer.is_null() {
+                        return Err(format!("failed to read file '{path}'"));
+                    }
+                    libc::lseek(fd.0, 0, libc::SEEK_SET);
+                    let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
+                    if r < 0 || r as usize != size {
+                        libc::free(buffer as *mut libc::c_void);
+                        return Err(format!("failed to read file '{path}'"));
+                    }
+                }
+            }
+            (file_id, size, version, base_addr, buffer, is_mmap, head)
+        };
+        #[cfg(windows)]
+        let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
+            use std::io::{Read, Seek, SeekFrom};
+            use std::os::windows::io::AsRawHandle;
+            let mut file = std::fs::File::open(path)
+                .map_err(|e| format!("failed to open file '{path}': {e}"))?;
+            let meta = file
+                .metadata()
+                .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
+            let file_id = Some(FileId::of_metadata(&meta));
+            identities()
+                .lock()
+                .unwrap()
+                .insert(path.as_bytes().into(), file_id.unwrap());
+            let size = meta.len() as usize;
+            let mut header = [0u8; HEADER_SIZE];
+            let mut n = 0usize;
+            while n < HEADER_SIZE {
+                let r = file
+                    .read(&mut header[n..])
+                    .map_err(|e| format!("failed to read file '{path}': {e}"))?;
+                if r == 0 {
+                    break;
+                }
+                n += r;
+            }
+            let (version, base_addr) = region_header(path, &header[..n])?;
+            let mut buffer = slean_olean::archive::map_at(
+                file.as_raw_handle() as isize,
+                0,
+                size,
+                base_addr as u64,
+                false,
+            )
             .unwrap_or(std::ptr::null_mut());
-        let is_mmap = !buffer.is_null();
-        if buffer.is_null() {
-            // SAFETY: a heap buffer of `size` bytes, filled from the file.
-            unsafe {
-                buffer = libc::malloc(size.max(1)) as *mut u8;
-                if buffer.is_null() {
-                    return Err(format!("failed to read file '{path}'"));
-                }
-                libc::lseek(fd.0, 0, libc::SEEK_SET);
-                let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
-                if r < 0 || r as usize != size {
-                    libc::free(buffer as *mut libc::c_void);
-                    return Err(format!("failed to read file '{path}'"));
+            let is_mmap = !buffer.is_null();
+            if buffer.is_null() {
+                // SAFETY: allocates a `size`-byte buffer via `libc::malloc`, filled from `file`.
+                unsafe {
+                    buffer = libc::malloc(size.max(1)) as *mut u8;
+                    if buffer.is_null() {
+                        return Err(format!("failed to read file '{path}'"));
+                    }
+                    let ok = file.seek(SeekFrom::Start(0)).is_ok()
+                        && file
+                            .read_exact(std::slice::from_raw_parts_mut(buffer, size))
+                            .is_ok();
+                    if !ok {
+                        libc::free(buffer as *mut libc::c_void);
+                        return Err(format!("failed to read file '{path}'"));
+                    }
                 }
             }
+            (
+                file_id,
+                size,
+                version,
+                base_addr,
+                buffer,
+                is_mmap,
+                None::<[u8; 16]>,
+            )
+        };
+        // SAFETY: the buffer holds the file's `size` bytes.
+        unsafe {
+            finish(
+                path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id, head,
+            )
         }
-        (file_id, size, version, base_addr, buffer, is_mmap, head)
     };
-    #[cfg(windows)]
-    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
-        use std::io::{Read, Seek, SeekFrom};
-        use std::os::windows::io::AsRawHandle;
-        let mut file =
-            std::fs::File::open(path).map_err(|e| format!("failed to open file '{path}': {e}"))?;
-        let meta = file
-            .metadata()
-            .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
-        let file_id = Some(FileId::of_metadata(&meta));
-        identities()
-            .lock()
-            .unwrap()
-            .insert(path.as_bytes().into(), file_id.unwrap());
-        let size = meta.len() as usize;
-        let mut header = [0u8; HEADER_SIZE];
-        let mut n = 0usize;
-        while n < HEADER_SIZE {
-            let r = file
-                .read(&mut header[n..])
-                .map_err(|e| format!("failed to read file '{path}': {e}"))?;
-            if r == 0 {
-                break;
-            }
-            n += r;
-        }
-        let (version, base_addr) = region_header(path, &header[..n])?;
-        let mut buffer = slean_olean::archive::map_at(
-            file.as_raw_handle() as isize,
-            0,
-            size,
-            base_addr as u64,
-            false,
-        )
-        .unwrap_or(std::ptr::null_mut());
-        let is_mmap = !buffer.is_null();
-        if buffer.is_null() {
-            // SAFETY: allocates a `size`-byte buffer via `libc::malloc`, filled from `file`.
-            unsafe {
-                buffer = libc::malloc(size.max(1)) as *mut u8;
-                if buffer.is_null() {
-                    return Err(format!("failed to read file '{path}'"));
-                }
-                let ok = file.seek(SeekFrom::Start(0)).is_ok()
-                    && file
-                        .read_exact(std::slice::from_raw_parts_mut(buffer, size))
-                        .is_ok();
-                if !ok {
-                    libc::free(buffer as *mut libc::c_void);
-                    return Err(format!("failed to read file '{path}'"));
-                }
-            }
-        }
-        (
-            file_id,
-            size,
-            version,
-            base_addr,
-            buffer,
-            is_mmap,
-            None::<[u8; 16]>,
-        )
+    let loaded = fresh()?;
+    // what the file was before the read is what the read saw (a file's identity as its read
+    // recorded it, from the descriptor it read): the read's region stands for it
+    let seen = match source {
+        Some(Source::File(_)) => read_identity(path).map(Source::File),
+        Some(Source::Archived { .. }) => source_of(path),
+        None => None,
     };
-    // SAFETY: the buffer holds the file's `size` bytes.
-    unsafe {
-        finish(
-            path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id, head,
-        )
+    if let Some(source) = source.filter(|s| seen == Some(*s)) {
+        shared_note(path, source, &dep_views, &loaded);
     }
+    Ok(loaded)
 }
 
 /// spec 038 FR1: a region given as its file's bytes (a part of a `.slean`, decoded in memory),
@@ -964,13 +1151,15 @@ fn note_read(at_base: bool, walked: bool) {
 
 /// What this process's region reads were (spec 038 FR4's `SLEAN_LOG=region-stats`): how many
 /// regions it read, how many of them it relocated (mapped or read away from their base address),
-/// and how many it walked to validate.
-pub fn read_counts() -> (u64, u64, u64) {
+/// how many it walked to validate, and how many reads a region an earlier read loaded served
+/// (spec 011 FR32, counted apart from the others).
+pub fn read_counts() -> (u64, u64, u64, u64) {
     use std::sync::atomic::Ordering::Relaxed;
     (
         READS[0].load(Relaxed),
         READS[1].load(Relaxed),
         READS[2].load(Relaxed),
+        SHARED_READS.load(Relaxed),
     )
 }
 
