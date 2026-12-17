@@ -22,6 +22,99 @@ docs-ci-na CONTRIBUTING.md
 # 0.1.22-pre2 (slean-leantar).
 gap-open CMakeLists.txt
 
-# The Lean sources (port-drift's changed and removed declarations) and src/'s C++, headers and
-# build files, to account for file by file.
+# The Lean sources: each branch compiles its own vendored copy (spec 036 FR7), but the ported
+# declarations they change or remove (port-drift: 1,052 and 162 for 4.37) are re-ported on the
+# lean-4.37.0 branch, so every .lean file stays gap-open until port-drift's list is accounted for.
 gap-open src/
+
+# src/'s C++, headers and build files, file by file (perf-snapshot's hunk-by-hunk audit against
+# slean, Dec 17; a file with a gap in any hunk is gap-open, its owner named).
+gap-open src/CMakeLists.txt  # libuv 1.53: ENOEXEC decodes to "exec format error" (runtime)
+gap-open src/cadical.mk  # CaDiCaL 3.0.1; slean-cadical builds 2.1.2 (perf-sat)
+engine-gated src/include/lean/lean.h  # its two gaps closed: -Wconversion pragma, generated version.h
+engine-gated src/kernel/CMakeLists.txt
+engine-gated src/kernel/abstract.cpp
+engine-gated src/kernel/abstract.h
+differences-md src/kernel/declaration.cpp  # counts of 2^32 or more refused (DIFFERENCES.md)
+differences-md src/kernel/declaration.h  # counts of 2^32 or more refused (DIFFERENCES.md)
+engine-gated src/kernel/environment.cpp
+engine-gated src/kernel/environment.h
+engine-gated src/kernel/expr.cpp
+engine-gated src/kernel/expr.h
+gap-open src/kernel/expr_eq_fn.cpp  # lean_expr_{eqv,equal}_budgeted exports, deleted by a0c3d8c63 (frontend)
+engine-gated src/kernel/for_each_fn.cpp
+engine-gated src/kernel/inductive.cpp
+engine-gated src/kernel/inductive.h
+engine-gated src/kernel/instantiate.cpp
+engine-gated src/kernel/instantiate.h
+engine-gated src/kernel/level.cpp
+engine-gated src/kernel/local_ctx.cpp
+engine-gated src/kernel/local_ctx.h
+engine-gated src/kernel/ptr_pair_set.h
+engine-gated src/kernel/quot.h
+gap-open src/kernel/replace_fn.cpp  # lean_expr_instantiate_level_params export, deleted by a0c3d8c63 (frontend)
+engine-gated src/kernel/replace_fn.h
+engine-gated src/kernel/trace.h
+engine-gated src/kernel/type_checker.cpp
+engine-gated src/kernel/type_checker.h
+docs-ci-na src/lake/schemas/lakefile-toml-schema.json  # editor schema, not shipped in toolchains
+engine-gated src/lakefile.toml.in
+engine-gated src/library/CMakeLists.txt
+gap-open src/library/const_cache.cpp  # 5 imported-constant cache exports, deleted by a0c3d8c63 (frontend)
+engine-gated src/library/constructions/cases_on.cpp
+engine-gated src/library/dynlib.cpp
+engine-gated src/library/instantiate_mvars.cpp
+engine-gated src/library/ir_interpreter.cpp
+engine-gated src/library/ir_interpreter.h
+gap-open src/library/module.cpp  # region read error texts (olean/db)
+engine-gated src/library/print.cpp
+engine-gated src/runtime/CMakeLists.txt
+gap-open src/runtime/cadical.cpp  # CaDiCaL 3.0.1 (perf-sat)
+engine-gated src/runtime/compact.cpp
+engine-gated src/runtime/hash.h
+engine-gated src/runtime/interrupt.cpp
+gap-open src/runtime/io.cpp  # Windows getEnv of "=C:" names, renameIfNew error (runtime)
+engine-gated src/runtime/io.h
+engine-gated src/runtime/libuv.cpp
+engine-gated src/runtime/libuv.h
+engine-gated src/runtime/list_ref.h
+engine-gated src/runtime/memory.cpp
+engine-gated src/runtime/mpz.cpp
+engine-gated src/runtime/mpz.h
+gap-open src/runtime/object.cpp  # non-linear-use aborts print a backtrace first (runtime)
+engine-gated src/runtime/object.h
+engine-gated src/runtime/openssl.cpp
+engine-gated src/runtime/openssl.h
+engine-gated src/runtime/process.cpp
+engine-gated src/runtime/sharecommon.h
+engine-gated src/runtime/thread.cpp
+engine-gated src/runtime/thread.h
+engine-gated src/runtime/utf8.cpp
+engine-gated src/runtime/uv/buffer.h
+engine-gated src/runtime/uv/dns.cpp
+engine-gated src/runtime/uv/dns.h
+engine-gated src/runtime/uv/event_loop.cpp
+engine-gated src/runtime/uv/event_loop.h
+gap-open src/runtime/uv/net_addr.cpp  # IPv6Addr.ofString is none for any "%" (runtime)
+engine-gated src/runtime/uv/net_addr.h
+gap-open src/runtime/uv/process.cpp  # Windows command search and spawn details (runtime)
+engine-gated src/runtime/uv/process.h
+engine-gated src/runtime/uv/signal.cpp
+engine-gated src/runtime/uv/signal.h
+gap-open src/runtime/uv/system.cpp  # osGetenv name check, getPasswd gid, Windows osGetGroup (runtime)
+engine-gated src/runtime/uv/system.h
+engine-gated src/runtime/uv/tcp.cpp
+engine-gated src/runtime/uv/tcp.h
+engine-gated src/runtime/uv/timer.cpp
+engine-gated src/runtime/uv/timer.h
+engine-gated src/runtime/uv/udp.cpp
+engine-gated src/runtime/uv/udp.h
+engine-gated src/runtime/uv/util.h
+differences-md src/stdlib.make.in  # Windows DLL split: slean ships its own library set (DIFFERENCES.md)
+engine-gated src/util/io.h
+engine-gated src/util/kvmap.cpp
+engine-gated src/util/kvmap.h
+engine-gated src/util/name.cpp
+engine-gated src/util/name.h
+engine-gated src/util/nat.h
+engine-gated src/util/shell.cpp
