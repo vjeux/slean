@@ -5,6 +5,8 @@
 
 use slean_olean_abi::externs::{lean_compacted_region_free, lean_compacted_region_read};
 use slean_olean_abi::reader::REFUSED;
+// Lean's Init ports: what the runtime takes from Init.
+use slean_init as _;
 use slean_rt::lean::*;
 use std::ffi::CStr;
 use std::path::PathBuf;

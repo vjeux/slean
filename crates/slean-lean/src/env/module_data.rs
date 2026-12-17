@@ -235,7 +235,7 @@ pub fn olean_forced() -> bool {
 /// `.ir`) as one one-module value store at `target` (spec 018 FR12) under the local profile: its
 /// sections raw and packed (a module's parts take ~5x less room, encoded in ~35 ms for a 1.5 MB
 /// Mathlib module), written under a temporary name and renamed into place. The parts are saved to
-/// memory (`native_slean::capture_saves`), never to the disk.
+/// memory (slean-olean-abi's `capture_saves`), never to the disk.
 fn write_module_slean(
     env: LeanEnvironment,
     target: &std::path::Path,
@@ -248,7 +248,7 @@ fn write_module_slean(
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = target.with_extension("olean");
-    let (saved, captured) = crate::env::native_slean::capture_saves(|| {
+    let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
         write_module_parts(
             env,
             FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy())),

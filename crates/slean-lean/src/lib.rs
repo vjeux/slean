@@ -44,6 +44,10 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(crate::sym::selftest::probes());
     v.extend(crate::tactic::selftest::probes());
     v.extend(crate::pp::selftest::probes());
+    // slean-core's test entry points (crates/slean-lean/tests/core/lean, and tests/core/abi's of
+    // the generated glue: `cargo xtask abi-selftest`).
+    v.extend(crate::core::selftest::entry_points());
+    v.extend(crate::core::abi_selftest::entry_points());
     v
 }
 

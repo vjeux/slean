@@ -24,6 +24,8 @@ slean-kernel = { path = "../slean-kernel" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-olean = { path = "../slean-olean" }
+# CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
+slean-olean-abi = { path = "../slean-olean-abi" }
 slean-omega = { path = "../slean-omega" }
 slean-record = { path = "../slean-record", features = ["keyed"] }
 slean-rt = { path = "../slean-rt" }
