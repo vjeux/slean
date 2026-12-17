@@ -393,6 +393,19 @@ fn trim_ascii(s: &str) -> String {
         .to_string()
 }
 
+/// Whether the messages `res` match the docstring `expected` (both whitespace-normalized): equal,
+/// or holding it in substring mode, up to a consistent renaming of the generated IDs (`?m.<N>`,
+/// `?u.<N>`, `_uniq.<N>`, `_fvar.<N>`), whose numbers slean's native engines need not reproduce
+/// (spec 001 DEC-9): a docstring stock Lean wrote reads the same against slean's numbering, while
+/// two IDs merged or one split still fail.
+fn docstring_matches(expected: &str, res: &str, substring: bool) -> bool {
+    if substring {
+        slean_olean::equiv::contains_up_to_ids(res, expected)
+    } else {
+        slean_olean::equiv::same_up_to_ids(expected, res)
+    }
+}
+
 /// `elabGuardMsgs` (`@[builtin_command_elab guardMsgsCmd]`): `/-- expected -/ #guard_msgs (spec)? in
 /// cmd` checks the messages of `cmd` against the docstring.
 #[lean_obj::builtin_command_elab(
@@ -502,11 +515,7 @@ pub fn elab_guard_msgs(
             .as_str()
             .to_string()
     };
-    let passed = if substring {
-        ws(&res).contains(&ws(&expected))
-    } else {
-        ws(&expected) == ws(&res)
-    };
+    let passed = docstring_matches(&ws(&expected), &ws(&res), substring);
     if passed {
         m.state().update(|s| s.with_messages(to_passthrough));
         return Ok(());
@@ -822,4 +831,45 @@ pub mod lean_consts {
         let v492_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v492_x_5.clone(), v492_x_4.clone(), v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone())
     } }
+}
+
+#[cfg(test)]
+mod docstring_tests {
+    use super::docstring_matches;
+
+    /// spec 001 DEC-9: `#guard_msgs` matches its docstring up to the generated IDs' numbers
+    /// (tests/elab/info_trees.lean's docstring, written by stock Lean, against native
+    /// `SynthInstance`'s `_uniq.15.3`), in both modes; two IDs merged, one split, or two swapped
+    /// across kinds still fail (positive controls).
+    #[test]
+    fn guard_msgs_docstrings_match_up_to_generated_ids() {
+        let stock = "• Nat : some Sort.{?_uniq.1}\n• Nat.zero_le : some LE.le.{0} Nat _uniq.47.3 @";
+        let native =
+            "• Nat : some Sort.{?_uniq.1}\n• Nat.zero_le : some LE.le.{0} Nat _uniq.15.3 @";
+        assert!(docstring_matches(stock, native, false));
+        assert!(docstring_matches("?m.5 =?= ?m.6", "?m.12 =?= ?m.13", false));
+        assert!(
+            !docstring_matches("?m.5 =?= ?m.6", "?m.12 =?= ?m.12", false),
+            "merged"
+        );
+        assert!(
+            !docstring_matches("?m.5 =?= ?m.5", "?m.12 =?= ?m.13", false),
+            "split"
+        );
+        assert!(
+            !docstring_matches("?m.5 ?u.6", "?u.5 ?m.6", false),
+            "kinds swapped"
+        );
+        assert!(!docstring_matches("x", "y", false));
+        assert!(docstring_matches(
+            "?m.5 = ?m.6",
+            "error: ?m.12 = ?m.13 here",
+            true
+        ));
+        assert!(!docstring_matches(
+            "?m.5 = ?m.6",
+            "error: ?m.12 = ?m.12 here",
+            true
+        ));
+    }
 }

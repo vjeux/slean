@@ -172,57 +172,12 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
-/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
-/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
-/// outputs that differ only in the generated counters' values read the same, while two IDs merged
-/// into one, or one split into two, still differ. A `_fvar.` right after a letter,
-/// digit or `_` is part of another name and stays; `_uniq.` is renumbered there too (a completion
-/// item names a free variable `f_uniq.52`: its user name glued to its unique name).
-pub fn alpha_ids(text: &str) -> String {
-    let b = text.as_bytes();
-    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
-    let mut out = String::with_capacity(text.len());
-    let (mut i, mut last) = (0, 0);
-    while i < b.len() {
-        let boundary = i == 0 || !is_word(b[i - 1]);
-        let prefix = if b[i..].starts_with(b"?m.") {
-            Some((0, 3))
-        } else if b[i..].starts_with(b"?u.") {
-            Some((1, 3))
-        } else if b[i..].starts_with(b"_uniq.") {
-            Some((2, 6))
-        } else if boundary && b[i..].starts_with(b"_fvar.") {
-            Some((3, 6))
-        } else {
-            None
-        };
-        let Some((kind, len)) = prefix else {
-            i += 1;
-            continue;
-        };
-        let start = i + len;
-        let mut j = start;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j == start {
-            i += 1;
-            continue;
-        }
-        let next = maps[kind].len() + 1;
-        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
-        out.push_str(&text[last..start]);
-        out.push_str(&n.to_string());
-        (i, last) = (j, j);
-    }
-    out.push_str(&text[last..]);
-    out
-}
+/// spec 001 FR1, DEC-9: each side's generated IDs renumbered by first appearance (slean-olean's,
+/// which `#guard_msgs` compares its docstring with too).
+pub use slean_olean::equiv::alpha_ids;
 
 /// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
-pub fn same_messages(a: &str, b: &str) -> bool {
-    a == b || alpha_ids(a) == alpha_ids(b)
-}
+pub use slean_olean::equiv::same_up_to_ids as same_messages;
 
 /// Equality of two outputs up to a carriage return at the end of a line, like
 /// `diff --strip-trailing-cr`, and up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9).

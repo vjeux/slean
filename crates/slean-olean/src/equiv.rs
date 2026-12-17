@@ -808,6 +808,97 @@ impl Cmp<'_> {
     }
 }
 
+/// Whether `b` can be part of a name (`[A-Za-z0-9_]`).
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
+/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
+/// texts that differ only in the generated counters' values read the same, while two IDs merged
+/// into one, or one split into two, still differ. A `_fvar.` right after a letter, digit or `_` is
+/// part of another name and stays; `_uniq.` is renumbered there too (a completion item names a
+/// free variable `f_uniq.52`: its user name glued to its unique name). The oracle compares outputs
+/// through it, and `#guard_msgs` its docstring with the messages.
+pub fn alpha_ids(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut last) = (0, 0);
+    while i < b.len() {
+        let boundary = i == 0 || !is_word(b[i - 1]);
+        let prefix = if b[i..].starts_with(b"?m.") {
+            Some((0, 3))
+        } else if b[i..].starts_with(b"?u.") {
+            Some((1, 3))
+        } else if b[i..].starts_with(b"_uniq.") {
+            Some((2, 6))
+        } else if boundary && b[i..].starts_with(b"_fvar.") {
+            Some((3, 6))
+        } else {
+            None
+        };
+        let Some((kind, len)) = prefix else {
+            i += 1;
+            continue;
+        };
+        let start = i + len;
+        let mut j = start;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == start {
+            i += 1;
+            continue;
+        }
+        let next = maps[kind].len() + 1;
+        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
+        out.push_str(&text[last..start]);
+        out.push_str(&n.to_string());
+        (i, last) = (j, j);
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// spec 001 FR1, DEC-9: two texts are the same up to [`alpha_ids`].
+pub fn same_up_to_ids(a: &str, b: &str) -> bool {
+    a == b || alpha_ids(a) == alpha_ids(b)
+}
+
+/// spec 001 DEC-9: whether `haystack` holds `needle` up to a consistent renaming of the generated
+/// IDs: a part of `haystack` that is `needle` once each of `needle`'s IDs is mapped to one of the
+/// same kind, two IDs never to one (`#guard_msgs (substring := true)`).
+pub fn contains_up_to_ids(haystack: &str, needle: &str) -> bool {
+    if haystack.contains(needle) {
+        return true;
+    }
+    let renamed = alpha_ids(needle);
+    // The IDs' numbers, each at most 20 digits long: a match is at most this much longer.
+    let ids = renamed
+        .as_bytes()
+        .windows(2)
+        .filter(|w| w[0] == b'.' && w[1].is_ascii_digit())
+        .count();
+    if renamed == needle && ids == 0 {
+        return false;
+    }
+    // Where `needle`'s first ID's number starts: the text before it must be in `haystack` as is.
+    let head = renamed
+        .as_bytes()
+        .windows(2)
+        .position(|w| w[0] == b'.' && w[1].is_ascii_digit())
+        .map_or(renamed.len(), |p| p + 1);
+    let head = &renamed[..head];
+    haystack.match_indices(head).any(|(p, _)| {
+        let mut end = (p + needle.len() + 20 * ids + 1).min(haystack.len());
+        while !haystack.is_char_boundary(end) {
+            end -= 1;
+        }
+        alpha_ids(&haystack[p..end]).starts_with(&renamed)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1141,5 +1232,40 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("declaration d"), "{err}");
+    }
+
+    /// spec 001 DEC-9: a text holds another up to the generated IDs' numbers (`#guard_msgs`'s
+    /// substring mode): `?m.5 = ?m.6` is in `x ?m.12 = ?m.13 y`, while a renaming that merges two
+    /// of its IDs, splits one, or crosses kinds is not one (positive controls).
+    #[test]
+    fn texts_hold_each_other_up_to_generated_ids() {
+        use super::{alpha_ids, contains_up_to_ids, same_up_to_ids};
+        assert!(contains_up_to_ids("x ?m.12 = ?m.13 y", "?m.5 = ?m.6"));
+        assert!(contains_up_to_ids("a ?m.3 b ?m.12 = ?m.12", "?m.5 = ?m.5"));
+        assert!(contains_up_to_ids("plain text", "text"));
+        assert!(
+            !contains_up_to_ids("x ?m.12 = ?m.12 y", "?m.5 = ?m.6"),
+            "merged"
+        );
+        assert!(
+            !contains_up_to_ids("x ?m.12 = ?m.13 y", "?m.5 = ?m.5"),
+            "split"
+        );
+        assert!(
+            !contains_up_to_ids("x ?u.12 = ?m.13 y", "?m.5 = ?m.6"),
+            "another kind"
+        );
+        assert!(!contains_up_to_ids("plain text", "other"));
+        // tests/elab/info_trees.lean under native `SynthInstance`: a child generator's
+        // `_uniq.<N>.<M>`, its first number renumbered.
+        assert!(same_up_to_ids(
+            "some Sort.{?_uniq.1} ... _uniq.47.3 @",
+            "some Sort.{?_uniq.1} ... _uniq.15.3 @"
+        ));
+        assert!(!same_up_to_ids(
+            "_uniq.47.3 _uniq.48.3",
+            "_uniq.15.3 _uniq.15.3"
+        ));
+        assert_eq!(alpha_ids("_uniq.47.3"), "_uniq.1.3");
     }
 }
