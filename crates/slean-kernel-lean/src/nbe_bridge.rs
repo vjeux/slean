@@ -324,11 +324,12 @@ fn decide(
     if !evaluation_kernel_decides() {
         return by_port(env, d);
     }
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
-    let v = check_caught(env, d);
-    let counts = UNFOLDS.with(|u| u.borrow_mut().take());
-    DEPTH_LIMIT.with(|c| c.set(None));
+    let (mut v, mut counts) = counted_check(env, d, diag);
+    // spec 014 FR31: out of this thread's stack, the check runs again on a thread with a large one.
+    if matches!(&v, Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK) {
+        (v, counts) = counted_check_on_big_stack(env, d, diag);
+    }
+    use crate::exception::KernelError as K;
     match v {
         Verdict::Accept => match counts {
             Some(counts) => {
@@ -340,9 +341,89 @@ fn decide(
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => Err(rejection(env, d, &m)),
         Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
-        // Declined (near Lean's kernel's recursion limit, which the port counts as Lean's kernel
-        // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
+        // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
+        // DEC-6): its step budget is the scope's heartbeats, its stack the large one's, and a
+        // declaration's own term nested past the scope's recursion depth is too deep.
+        Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STEPS => {
+            // Lean's kernel leaves the thread's count past the limit, where the next check (the
+            // declaration `addDecl` then adds as an axiom) stops at its first step.
+            if let Some(max) = crate::interrupt::heartbeat_budget() {
+                crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
+            }
+            Err(Box::new(K::DeterministicTimeout))
+        }
+        Verdict::Decline(why) if why == slean_kernel::nbe::CANCELLED => {
+            Err(Box::new(K::Interrupted))
+        }
+        Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK || why == TOO_DEEP => {
+            Err(Box::new(K::DeepRecursion))
+        }
+        // Out of the evaluation-based kernel's reach: the port decides.
         _ => by_port(env, d),
+    }
+}
+
+/// slean-kernel's check of `d` in `env` and, under `diagnostics` (`diag`), the definitions it
+/// unfolded (spec 014 FR15).
+fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<Vec<(Name, u64)>>) {
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
+    let v = check_caught(env, d);
+    let counts = UNFOLDS.with(|u| u.borrow_mut().take());
+    DEPTH_LIMIT.with(|c| c.set(None));
+    (v, counts)
+}
+
+/// The stack of the thread a check runs on again when its own thread's stack is too small for it
+/// (spec 014 FR31): Lean's tests/elab_bench/simp_congr checks a large inductive's auxiliary
+/// definitions on a thread with less than the evaluation-based kernel's margin left.
+const BIG_STACK: usize = 1 << 30;
+
+/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's kernel
+/// scope, whose tick count it leaves where the check ends.
+fn counted_check_on_big_stack(
+    env: &Environment,
+    d: &LDecl,
+    diag: bool,
+) -> (Verdict, Option<Vec<(Name, u64)>>) {
+    let (shared_env, shared_d) = (
+        SharedObj::new(env.obj().clone()),
+        SharedObj::new(d.obj().clone()),
+    );
+    let scope = crate::interrupt::Scope::current();
+    let run = || {
+        let _scopes = scope.enter();
+        let env = Environment::from_obj(shared_env.get().clone());
+        let (v, counts) = counted_check(&env, LDecl::cast_ref(shared_d.get()), diag);
+        let counts: Option<Vec<(SharedObj, u64)>> = counts.map(|c| {
+            c.into_iter()
+                .map(|(n, k)| (SharedObj::new(n.into_obj()), k))
+                .collect()
+        });
+        (v, counts, crate::interrupt::ticks())
+    };
+    let joined = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .name("slean-kernel-deep".into())
+            .stack_size(BIG_STACK)
+            .spawn_scoped(s, run)
+            .map(|h| h.join())
+    });
+    match joined {
+        Ok(Ok((v, counts, ticks))) => {
+            crate::interrupt::set_ticks(ticks);
+            let counts = counts.map(|c| {
+                c.into_iter()
+                    .map(|(n, k)| (Name::from_obj(n.into_inner()), k))
+                    .collect()
+            });
+            (v, counts)
+        }
+        // No such thread, or its check panicked (which `check_caught` catches): out of stack.
+        _ => (
+            Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into()),
+            None,
+        ),
     }
 }
 
@@ -480,8 +561,6 @@ fn info_cval(c: &LInfo) -> &LConstantVal {
 
 /// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
 fn by_port(env: &Environment, d: &LDecl) -> R<Environment> {
-    // The port's loads need no margin under the recursion limit.
-    DEPTH_LIMIT.with(|c| c.set(None));
     match port_check(env, d, decl_kind(d)) {
         Ok(Port::Accepts) => env.add_unchecked(d),
         Ok(Port::Rejects(ex)) => Err(ex),
@@ -506,10 +585,7 @@ fn declined(env: &Environment, d: &LDecl, why: &str) -> R<Environment> {
 /// An inductive block or the quotient package, checked by slean-kernel and its generated constants
 /// added (with `unfolds`, the definitions its checks unfold counted).
 fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let r = nbe_inductive_caught(env, d, unfolds);
-    DEPTH_LIMIT.with(|c| c.set(None));
-    match r {
+    match nbe_inductive_caught(env, d, unfolds) {
         IndOutcome::Added(e) => Ok(e),
         IndOutcome::Stopped(ex) => Err(ex),
         IndOutcome::Rejected(ex) => Err(ex),
@@ -1292,11 +1368,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.values = false;
         dec.kvt = Some(self.kvt);
         let c = dec.constant(&ci);
-        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
-            && dec.max_depth > limit / 2
-        {
-            return Err("a term nested near the reference's depth limit".into());
-        }
         if let Some(why) = dec.unsupported {
             return Err(why.into());
         }
@@ -1341,11 +1412,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
         let e = dec.expr(value);
-        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
-            && dec.max_depth > limit / 2
-        {
-            return Err("a term nested near the reference's depth limit".into());
-        }
         if let Some(why) = dec.unsupported {
             return Err(why.into());
         }
@@ -1491,8 +1557,8 @@ thread_local! {
     /// The objects of this file the store's memo kept alive after the last check (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The recursion depth Lean's kernel allows the current check: a declaration nested deeper goes
-    /// to slean-kernel's reference port, which reports `deepRecursion` as Lean's kernel does.
+    /// The recursion depth Lean's kernel allows the current check: a declaration's own term
+    /// nested deeper is `deepRecursion` ([`past_the_depth_limit`]).
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Dec::unsupported`]).
@@ -1756,10 +1822,8 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         }
         Err(p) => std::panic::resume_unwind(p),
     };
-    // A term nested near Lean's kernel's recursion limit: the check is slean-kernel's reference
-    // port's, which reports `deepRecursion` where the fast kernel would not.
-    if too_deep_for_the_reference(depth.get()) {
-        return Verdict::Unsupported(TOO_DEEP);
+    if past_the_depth_limit(depth.get()) {
+        return Verdict::Decline(TOO_DEEP.into());
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -2053,16 +2117,18 @@ fn named_member<'a>(e: &Expr, names: &[&'a Name]) -> Option<&'a Name> {
     None
 }
 
-/// Why the fast kernel leaves a declaration to slean-kernel's reference port ([`too_deep_for_the_reference`]).
-const TOO_DEEP: &str = "a term nested near the reference's depth limit";
+/// A declaration with a term nested past the scope's recursion depth ([`past_the_depth_limit`]),
+/// which is `deepRecursion`.
+const TOO_DEEP: &str = "a term nested past the scope's recursion depth";
 
-/// Whether a term nested `depth` deep is near Lean's kernel's recursion limit, which reports
-/// `deepRecursion` where the fast kernel would not: such a check is slean-kernel's reference
-/// port's, which counts its recursion depth as Lean's kernel does.
-fn too_deep_for_the_reference(depth: usize) -> bool {
+/// Whether a term nested `depth` deep is past the scope's recursion depth (`maxRecDepth` times
+/// the kernel's factor, spec 036 FR2): Lean's kernel, which recurses at least once a level to
+/// check it, reports `deepRecursion` there, and so does slean-kernel (spec 014 FR31; spec 001
+/// DEC-6: it may meet its own stack's end sooner, or later than Lean's kernel's count).
+fn past_the_depth_limit(depth: usize) -> bool {
     DEPTH_LIMIT
         .with(|c| c.get())
-        .is_some_and(|limit| depth > limit / 2)
+        .is_some_and(|limit| depth > limit)
 }
 
 fn decode_with<B: TermsMut>(

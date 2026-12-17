@@ -212,7 +212,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::to_data`] of `v` within `steps` more counted steps (the check's own budget restored
     /// after).
     fn force_data(&mut self, v: V, steps: u64, budget: usize) -> Result<V, Unkept> {
-        let saved = (self.step_budget, self.limit_hit);
+        let saved = self.step_budget;
         self.steps = self.step_count();
         self.step_budget = self.steps.saturating_add(steps.max(MIN_STEPS));
         self.next_poll();
@@ -220,7 +220,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut nodes = 0;
         let r = self.to_data(v, &mut memo, &mut nodes, budget);
         self.steps = self.step_count();
-        (self.step_budget, self.limit_hit) = saved;
+        self.step_budget = saved;
         self.next_poll();
         r
     }

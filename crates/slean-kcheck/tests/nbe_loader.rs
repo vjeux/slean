@@ -469,16 +469,15 @@ fn a_worker_checks_declarations_decoded_into_its_overlay() {
     }
 }
 
-/// spec 014 FR15: a declaration the evaluation-based checker declines ends its session, and the
-/// decoded terms with it: the reference port checks it from its own copy, and the worker
-/// decodes again before checking the next declaration, which names the earlier ones.
+/// spec 014 FR15: a declaration the evaluation-based checker declines (a theorem decoded without
+/// its value) stops the check without a verdict: no second checker takes it (vjeux, Dec 17,
+/// 2026), and nothing is decoded again for it.
 #[test]
-fn a_worker_decodes_again_after_a_declined_declaration() {
+fn a_declined_declaration_stops_the_check_without_a_verdict() {
     let (r, calls) = decoded_verdict(AND.as_bytes().to_vec(), Some("And.left"));
-    assert_eq!(r, Ok(()));
-    // The evaluation-based checker's copy, the port's (`And.left` with its value), and the
-    // evaluation-based checker's again after the session `And.left` ended.
-    assert_eq!(calls, 3);
+    assert!(matches!(&r, Err((Failure::Decline, _))), "{r:?}");
+    // The evaluation-based checker's copy and the port's (`And`'s block), none after the decline.
+    assert_eq!(calls, 2);
 }
 
 /// spec 014 FR15: a loader may return definitions, theorems and opaque constants without

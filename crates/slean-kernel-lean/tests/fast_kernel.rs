@@ -1019,11 +1019,11 @@ fn numerals_are_bounded_as_lean_bounds_them() {
     }
 }
 
-/// spec 014 FR15, FR31: a declaration nested near Lean's kernel's recursion limit is checked by
-/// slean-kernel's reference port, which counts its recursion depth as Lean's kernel does:
-/// `deepRecursion` past the limit, accepted within it, as the reference does (none left to it).
+/// spec 014 FR15, FR31: a declaration with a term nested past the scope's recursion depth is
+/// `deepRecursion`, and one within it accepted, as the reference does (Lean's
+/// tests/elab/kernelMaxRecDepth), from the evaluation-based kernel's check: none left to another.
 #[test]
-fn a_declaration_near_the_recursion_limit_is_the_ports() {
+fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;

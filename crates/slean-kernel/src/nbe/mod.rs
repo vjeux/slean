@@ -689,9 +689,6 @@ pub(crate) struct Vk<
     steps: u64,
     step_budget: u64,
     cancel: Option<fn() -> bool>,
-    /// A poll declined (out of steps or cancelled): that decline is not a recursion limit for
-    /// the reference port to take over ([`Worker::check`]).
-    pub(crate) limit_hit: bool,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
@@ -776,6 +773,15 @@ impl Dirty {
 }
 
 /// [`Vk::dirty`] indexes.
+/// A check's decline past its step budget ([`Worker::set_limits`]), which Lean's kernel reports as a
+/// deterministic timeout where its heartbeats run out (spec 014 FR31, spec 001 DEC-6).
+pub const OUT_OF_STEPS: &str = "step budget exhausted";
+/// A cancelled check's decline ([`Worker::set_limits`]).
+pub const CANCELLED: &str = "cancelled";
+/// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
+/// as `deepRecursion` where its stack runs out.
+pub const OUT_OF_STACK: &str = "deep recursion";
+
 pub(crate) const D_EVAL_OPEN: usize = 0;
 pub(crate) const D_EVAL_CLOSED: usize = 1;
 pub(crate) const D_INST: usize = 2;
@@ -1060,7 +1066,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             steps: 0,
             step_budget: u64::MAX,
             cancel: None,
-            limit_hit: false,
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
@@ -1459,12 +1464,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
         if self.cancel.is_some_and(|c| c()) {
-            self.limit_hit = true;
-            return decline("cancelled");
+            return decline(CANCELLED);
         }
         if self.steps > self.step_budget {
-            self.limit_hit = true;
-            return decline("step budget exhausted");
+            return decline(OUT_OF_STEPS);
         }
         // A worker of under 2^18 values, environment nodes and overlay terms, and of big numbers
         // of under [`heavy::HEAVY_STEP`] bytes, holds well under [`heavy::HEAVY_FROM`].
@@ -1508,7 +1511,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             claim.gate.budget() >> 20
         );
         self.heavy_deferred = Some((claim.ticket, held));
-        self.limit_hit = true;
         decline("deferred: the run's heavy declarations hold its memory budget")
     }
 
@@ -1575,7 +1577,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let marker = 0u8;
         let sp = &marker as *const u8 as usize;
         if sp < self.stack_floor {
-            return decline("deep recursion");
+            return decline(OUT_OF_STACK);
         }
         Ok(())
     }
