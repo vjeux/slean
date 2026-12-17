@@ -714,33 +714,41 @@ fn cpp_name(s: &str) -> LName {
     )
 }
 
-/// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
-/// Except String Î±`.
+/// The interpreter's value of the declaration `c`, applied to no argument, in the environment
+/// `env` with the options `opts`, all borrowed: owned, or the interpreter's error message
+/// (`evalConst` and the kernel's native reduction).
+fn eval_const_in(env: Obj, opts: Obj, c: Obj) -> Result<LObj, String> {
+    // SAFETY: `c` is a valid borrowed `Name` and `env`, `opts` valid borrowed objects for the call
+    // (the callers' contract); `run_boxed`'s result is an owned object.
+    unsafe {
+        let cp = c as RawLean;
+        let c = lean_obj::ffi::borrow::<LObj>(&cp);
+        let f = catch(|| Ok(name_id(c)))?;
+        let r = with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut [])))?;
+        Ok(lean_obj::ffi::from_raw(r as RawLean))
+    }
+}
+
+/// `ir::run_boxed_kernel (env : Kernel.Environment) (opts : Options) (fn : Name)` of Lean up to
+/// v4.34 (`ir_interpreter.cpp`), which the kernel's `reduce_native` calls for `Lean.reduceBool c`
+/// and `Lean.reduceNat c` (spec 015 FR35): the interpreter's value of the declaration `c`, applied
+/// to no argument, in the elaboration environment over the kernel's (`Environment.ofKernelEnv`, as
+/// C++'s `elab_environment_of_kernel_env` builds it). The value is owned; an interpreter error is
+/// its message, which C++ throws through the type checker.
+pub fn run_boxed_kernel(kenv: &LObj, opts: &LObj, c: &LObj) -> Result<LObj, String> {
+    let env = slean_lean::env::environment::of_kernel_env(Value::from_obj(kenv.clone()));
+    eval_const_in(raw(&env), raw(opts), raw(c))
+}
+
+/// `evalConstCore (α) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
+/// Except String α`.
 ///
 /// # Safety
 /// Called by Lean's compiled code with valid borrowed objects.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> Obj {
-    // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is an
-    // owned `Except String Î±` holding the value `run_boxed` returned.
-    unsafe {
-        let cp = c as RawLean;
-        let c = lean_obj::ffi::borrow::<LObj>(&cp);
-        let r = catch(|| Ok(name_id(c)))
-            .and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
-        match r {
-            Ok(v) => {
-                let o = abi::lean_alloc_ctor(1, 1, 0);
-                abi::lean_ctor_set(o, 0, v);
-                o
-            }
-            Err(msg) => {
-                let o = abi::lean_alloc_ctor(0, 1, 0);
-                abi::lean_ctor_set(o, 0, abi::mk_string(&msg));
-                o
-            }
-        }
-    }
+    let r = eval_const_in(env, opts, c).map_err(|msg| LString::new(&msg));
+    into_raw(lean_types::derive::except(r)) as Obj
 }
 
 /// `interpreter::run_main`, with `main`'s arguments as Lean's `List String` (borrowed).
@@ -920,6 +928,14 @@ pub fn entry_points() -> [*const (); 7] {
 #[cfg(test)]
 mod version_abi_tests {
     use super::*;
+
+    /// spec 015 FR35: the kernel's `reduce_native` (up to v4.34) evaluates a declaration through
+    /// `run_boxed_kernel`, given the kernel environment, the options and the declaration's name as
+    /// Lean objects, which slean-kernel-lean's native-reducer hook passes.
+    #[test]
+    fn run_boxed_kernel_takes_the_kernel_s_objects() {
+        let _: fn(&LObj, &LObj, &LObj) -> Result<LObj, String> = run_boxed_kernel;
+    }
 
     /// spec 036 FR3: `lean_run_init` takes a trailing world argument before v4.37 only, as the
     /// target Lean's C++ entry point does, and v4.37's `lean_mark_non_native_module` (called by
