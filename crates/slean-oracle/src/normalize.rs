@@ -361,15 +361,19 @@ fn kernel_verdict(line: &str) -> Option<&str> {
 
 /// Lean's output with each kernel rejection's message (a diagnostic whose body holds a kernel
 /// exception's text, [`kernel_verdict`]) reduced to its position and verdict,
-/// `<file>:<line>:<column>: error: (kernel)`, its continuation lines dropped; with
+/// `<file>:<line>:<column>: error: (kernel)`, its continuation lines dropped, and each kernel
+/// exception's message printed outside a diagnostic reduced as [`kernel_line`] does; with
 /// `drop_timeouts`, the kernel's deterministic timeouts are dropped whole. Every other line stays
 /// as it is.
 fn kernel_normalized(text: &str, drop_timeouts: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut skipping = false;
+    // Under a kernel exception's message printed outside a diagnostic: its continuation lines go.
+    let mut continuing = false;
     for line in text.split('\n') {
         if let Some((prefix, body)) = diagnostic_header(line) {
             skipping = false;
+            continuing = false;
             if drop_timeouts && kernel_timeout(body) {
                 skipping = true;
                 continue;
@@ -381,13 +385,46 @@ fn kernel_normalized(text: &str, drop_timeouts: bool) -> String {
                 skipping = true;
                 continue;
             }
-        } else if skipping {
+        } else if skipping || (continuing && kernel_continuation(line)) {
+            continue;
+        } else if let Some(verdict) = kernel_line(line) {
+            out.push_str(verdict);
+            out.push('\n');
+            continuing = true;
             continue;
         }
+        continuing = false;
         out.push_str(line.strip_suffix('\r').unwrap_or(line));
         out.push('\n');
     }
     out
+}
+
+/// A kernel exception's message printed at the start of a line outside a diagnostic (an uncaught
+/// exception, leanchecker's report of a replay it rejects), reduced to its verdict: its first line
+/// without the words that introduce the terms Lean's kernel prints after it (` has type`,
+/// `, expression:`). Its kind and the declaration it names stay.
+fn kernel_line(line: &str) -> Option<&str> {
+    let l = line.strip_suffix('\r').unwrap_or(line).trim_end();
+    if !l.starts_with("(kernel) ") {
+        return None;
+    }
+    Some(
+        l.strip_suffix(" has type")
+            .or_else(|| l.strip_suffix(", expression:"))
+            .unwrap_or(l),
+    )
+}
+
+/// A continuation line of a kernel exception's message: an indented term, or a line Lean's
+/// `Kernel.Exception.toMessageData` writes between its terms.
+fn kernel_continuation(line: &str) -> bool {
+    let l = line.strip_suffix('\r').unwrap_or(line);
+    (l.starts_with(char::is_whitespace) && !l.trim().is_empty())
+        || matches!(
+            l,
+            "but it is expected to have type" | "argument has type" | "but function has type"
+        )
 }
 
 /// How two outputs of a test of Lean's suite compare once kernel-specific text is set aside
@@ -805,6 +842,39 @@ mod kernel_tests {
         let other = both.replacen("kernel accepted f\n", "kernel accepted g\n", 1);
         assert_eq!(
             kernel_comparison(reference, &other),
+            KernelComparison::Differs
+        );
+    }
+
+    /// spec 040 FR45 (e): a kernel exception's message printed outside a diagnostic (leanchecker's
+    /// report of a replay it rejects, Lean's tests/pkg/leanchecker) compares by its verdict: its
+    /// kind and the declaration it names, without Lean's terms. Positive controls: another kind,
+    /// no kernel rejection on one side, and a difference in the line after its continuation
+    /// lines all differ.
+    #[test]
+    fn a_kernel_exception_outside_a_diagnostic_compares_by_its_verdict() {
+        let head = "leanchecker found a problem in T.AddFalse\nuncaught exception: while replaying declaration 'false':\n";
+        let reference = format!(
+            "{head}(kernel) declaration type mismatch, 'false' has type\n  Prop\nbut it is expected to have type\n  False\ndone\n"
+        );
+        let slean = format!("{head}(kernel) declaration type mismatch, 'false'\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &slean),
+            KernelComparison::KernelWording
+        );
+        let kind = format!("{head}(kernel) application type mismatch\n  f x\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &kind),
+            KernelComparison::Differs
+        );
+        let none = format!("{head}No such constructor False.intro\ndone\n");
+        assert_eq!(
+            kernel_comparison(&reference, &none),
+            KernelComparison::Differs
+        );
+        let after = format!("{head}(kernel) declaration type mismatch, 'false'\ndone twice\n");
+        assert_eq!(
+            kernel_comparison(&reference, &after),
             KernelComparison::Differs
         );
     }
