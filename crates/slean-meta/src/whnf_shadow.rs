@@ -2142,7 +2142,7 @@ pub fn is_def_eq(
     } else {
         Class::DefEq
     };
-    if native_def_eq_on() && !obj_only(m) {
+    if native_def_eq_on() && !obj_only(m) && !small_question(&t, &s) {
         // `isDefEqQuick`'s `t == s` on the same object: true, with no effect.
         if t.as_obj().addr() == s.as_obj().addr() {
             return Ok(true);
@@ -2192,6 +2192,18 @@ pub fn is_def_eq(
         });
     }
     r
+}
+
+/// The depth (`Expr.approxDepth`) below which both sides of a question make it Meta's: on such
+/// small terms Meta answers in about the time the engine takes to set the question up (measured
+/// per depth on Grind and RecursionMatch: depths 0 to 3 cost Meta 0.8 s and the engine 1.3 s plus
+/// the arena's own entering and leaving).
+const NATIVE_MIN_DEPTH: u8 = 4;
+
+/// Whether Meta answers `t =?= s` itself, both sides being small ([`NATIVE_MIN_DEPTH`]).
+fn small_question(t: &Expr, s: &Expr) -> bool {
+    use lean_types::expr_data::ExprDataApi as _;
+    t.approx_depth() < NATIVE_MIN_DEPTH && s.approx_depth() < NATIVE_MIN_DEPTH
 }
 
 /// Whether Meta's own engine must answer: a trace of `isDefEq` or diagnostics are on (the native
