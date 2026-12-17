@@ -40,11 +40,6 @@ fn run(_args: Vec<CString>) -> i32 {
     1
 }
 
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
-// when named.
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> ! {
     slean_panic::install_hook();

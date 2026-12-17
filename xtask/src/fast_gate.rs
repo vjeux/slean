@@ -24,7 +24,6 @@ pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-ndjson", &["export", "ndjson"]),
     ("slean-snapshot-client", &["snapshot"]),
     ("slean-oracle", &[]),
-    ("slean-coverage", &[]),
 ];
 
 /// Crates whose changes reach everything (the object model, the runtime, the environment, the

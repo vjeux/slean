@@ -84,7 +84,7 @@ fn apply_macos_deployment_target(cmd: &mut Command) {
 }
 
 pub const USAGE: &str =
-    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--coverage | --memcheck | --asan]
+    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--memcheck | --asan]
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
@@ -161,7 +161,6 @@ const SLEAN_FLAGS: &[&str] = &[
 /// The switches `cargo xtask slean` takes. None links Lean's compiled `.ir` (spec 002 FR30, DEC-15:
 /// the cold tail's `--cold-tail*` and `--c-init-std` are gone).
 const SLEAN_SWITCHES: &[&str] = &[
-    "coverage",
     "memcheck",
     "asan",
     "lto",
@@ -199,15 +198,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
     let asan = args.has("asan");
-    if [coverage, memcheck, asan].iter().filter(|b| **b).count() > 1 {
-        return Err("--coverage, --memcheck and --asan are separate builds".into());
+    if memcheck && asan {
+        return Err("--memcheck and --asan are separate builds".into());
     }
     let pgo = pgo_mode(&args)?;
-    if pgo != Pgo::Off && (coverage || memcheck || asan) {
-        return Err("--pgo-generate and --pgo-use are builds of their own, without --coverage, --memcheck or --asan".into());
+    if pgo != Pgo::Off && (memcheck || asan) {
+        return Err(
+            "--pgo-generate and --pgo-use are builds of their own, without --memcheck or --asan"
+                .into(),
+        );
     }
     // slean-rt is the runtime: the C symbols slean's Rust crates define replace Lean's C++.
     if args.value("runtime").is_some_and(|r| r != "slean") {
@@ -219,9 +220,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let tc_name = if coverage {
-        "target/slean-coverage-toolchain".to_string()
-    } else if memcheck {
+    let tc_name = if memcheck {
         "target/slean-memcheck-toolchain".to_string()
     } else if asan {
         "target/slean-asan-toolchain".to_string()
@@ -252,11 +251,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
             pgo == Pgo::Generate,
-            coverage,
             memcheck || asan,
             args.has("debuginfo"),
         )?,
-        coverage || memcheck || asan,
+        memcheck || asan,
         &pgo,
     )
     .iter()
@@ -281,11 +279,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
-    // A coverage, memcheck or PGO build has its own Cargo target directory and toolchain, beside
-    // the normal ones.
-    let target = root.join(if coverage {
-        "target/coverage"
-    } else if memcheck {
+    // A memcheck or PGO build has its own Cargo target directory and toolchain, beside the normal
+    // ones.
+    let target = root.join(if memcheck {
         "target/memcheck"
     } else if asan {
         "target/asan"
@@ -297,22 +293,19 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target"
     });
     // The profile (spec 004 FR18, DEC-3, DEC-5): `gate` (no LTO, relinks in seconds) for the gates
-    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the coverage and PGO
-    // variants, whose numbers and baselines come from it; `release-debug` (`release` with line
+    // and the lander; `release` (thin LTO, no debug info) with --lto, and for the PGO variants,
+    // whose numbers and baselines come from it; `release-debug` (`release` with line
     // tables) with --debuginfo, and for memcheck and asan, whose reports name source lines.
     let profile = toolchain_profile(
         args.has("lto") || pgo != Pgo::Off,
         pgo == Pgo::Generate,
-        coverage,
         memcheck || asan,
         args.has("debuginfo"),
     )?;
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
-    let codegen = binary_rustflags(profile, coverage || memcheck || asan, &pgo);
-    let features: Vec<&str> = if coverage {
-        vec!["--features", "slean-runtime,coverage"]
-    } else if memcheck {
+    let codegen = binary_rustflags(profile, memcheck || asan, &pgo);
+    let features: Vec<&str> = if memcheck {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
@@ -778,12 +771,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// target/slean-pgo-toolchain. The training elaborates every eighth file of lean4's tests/elab
 /// (by name), so the benchmarks (lean-bench, tests/elab_bench) stay out of it.
 fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
-    if ["pgo-generate", "pgo-use", "coverage", "memcheck", "asan"]
+    if ["pgo-generate", "pgo-use", "memcheck", "asan"]
         .iter()
         .any(|f| args.has(f))
     {
         return Err(
-            "--pgo makes its own --pgo-generate and --pgo-use builds, without --coverage, --memcheck or --asan".into(),
+            "--pgo makes its own --pgo-generate and --pgo-use builds, without --memcheck or --asan"
+                .into(),
         );
     }
     let root = util::repo_root();
@@ -1518,7 +1512,7 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 }
 
 /// The Rust codegen flags of the toolchain binaries' build, beyond the profile's: a thin-LTO
-/// build (`release` without coverage, memcheck or asan instrumentation) compiles non-PIC
+/// build (`release` without memcheck or asan instrumentation) compiles non-PIC
 /// (`-Crelocation-model=static`, spec 004 FR22), and a PGO build adds its profile flag (FR21).
 /// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
 /// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
@@ -1526,13 +1520,12 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
 /// The cargo profile of a toolchain build (spec 004 FR18, FR21, FR25, DEC-3, DEC-5): `gate` by
 /// default; `release` (thin LTO, no debug info) for `--lto`, BOTH `--pgo-generate` and `--pgo-use`
 /// (same-commit lean-bench A/B showed a non-LTO `-O2` `pgo-gen` regresses all 15 elab benchmarks
-/// by +13–24% instructions:u by losing cross-crate thin-LTO profile context), and coverage;
+/// by +13–24% instructions:u by losing cross-crate thin-LTO profile context);
 /// `release-debug` (`release` with line tables) for them with `--debuginfo`, and for the memcheck
 /// and asan builds (`checked`), whose reports name source lines.
 fn toolchain_profile(
     release: bool,
     _pgo_generate: bool,
-    coverage: bool,
     checked: bool,
     debuginfo: bool,
 ) -> Result<&'static str, String> {
@@ -1541,7 +1534,7 @@ fn toolchain_profile(
     }
     Ok(if checked || debuginfo {
         "release-debug"
-    } else if release || coverage {
+    } else if release {
         "release"
     } else {
         "gate"
@@ -1592,9 +1585,7 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         let minor = parse_minor(args).unwrap_or(slean_version::LeanMinor::V4_36);
-        let base = if args.has("coverage") {
-            "target/slean-coverage"
-        } else if args.has("memcheck") {
+        let base = if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
             "target/slean-asan"
@@ -2198,14 +2189,13 @@ mod tests {
     #[test]
     fn release_builds_have_no_debug_info_unless_asked() {
         use super::toolchain_profile as p;
-        assert_eq!(p(false, false, false, false, false), Ok("gate"));
-        assert_eq!(p(true, true, false, false, false), Ok("release"));
-        assert_eq!(p(true, false, false, false, false), Ok("release"));
-        assert_eq!(p(false, false, true, false, false), Ok("release"));
-        assert_eq!(p(true, false, false, false, true), Ok("release-debug"));
-        assert_eq!(p(true, false, false, true, false), Ok("release-debug"));
-        assert_eq!(p(false, false, false, true, false), Ok("release-debug"));
-        assert!(p(false, false, false, false, true).is_err());
+        assert_eq!(p(false, false, false, false), Ok("gate"));
+        assert_eq!(p(true, true, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, false), Ok("release"));
+        assert_eq!(p(true, false, false, true), Ok("release-debug"));
+        assert_eq!(p(true, false, true, false), Ok("release-debug"));
+        assert_eq!(p(false, false, true, false), Ok("release-debug"));
+        assert!(p(false, false, false, true).is_err());
         let toml = std::fs::read_to_string(crate::util::repo_root().join("Cargo.toml")).unwrap();
         let section = |name: &str| -> String {
             let start = toml

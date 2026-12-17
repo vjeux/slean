@@ -10,9 +10,6 @@ use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanChecker is linked).
 use slean_leanchecker as _;
 
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 #[cfg(slean_leanchecker_linked)]
 mod linked {
     use lean_obj::{Obj, Value};

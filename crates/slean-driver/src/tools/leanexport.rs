@@ -9,9 +9,6 @@ use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanExport is linked).
 use slean_leanexport as _;
 
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 #[cfg(slean_leanexport_linked)]
 slean_version::if_ge_4_35! {
     mod linked {

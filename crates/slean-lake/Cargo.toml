@@ -44,19 +44,15 @@ lean-calls = { path = "../lean-calls" }
 slean-rt-std = { path = "../slean-rt-std" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
-# Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.
 # The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
 # `memcheck`, the interpreter's own reference counting checks.
 slean-ir = { path = "../slean-ir" }
-slean-coverage = { path = "../slean-coverage", optional = true }
 # LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
 slean-leanexport = { path = "../slean-leanexport" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
 slean-runtime = ["slean-rt/lean-lib"]
-# Function coverage hooks (`cargo xtask slean --coverage`), as for `slean-cli`.
-coverage = ["dep:slean-coverage"]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
 memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's

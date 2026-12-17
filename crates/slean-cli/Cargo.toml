@@ -31,7 +31,6 @@ serde_json = { workspace = true }
 default = ["slean-runtime"]
 # The same features as slean-driver's, which `cargo xtask slean` builds the binary with.
 slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
-coverage = ["slean-driver/coverage"]
 memcheck = ["slean-runtime", "slean-driver/memcheck"]
 asan = ["memcheck", "slean-driver/asan"]
 lean_4_33 = ["slean-version/lean_4_33"]

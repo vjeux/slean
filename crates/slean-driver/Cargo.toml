@@ -36,13 +36,11 @@ slean-term = { path = "../slean-term" }
 # Its API always (the multi-call dispatch, spec 004 FR26), bound to whichever runtime is linked; its
 # runtime only with `slean-runtime`.
 slean-rt = { path = "../slean-rt" }
-# Only with `coverage` (`cargo xtask slean --coverage`, the oracle's test selection).
 # The interpreter: `init!`'s constant evaluator, registered at startup (spec 016 FR22), and for
 # `memcheck`, the interpreter's own reference counting checks.
 slean-ir = { path = "../slean-ir" }
 # The swap machinery's startup hooks (`init!`'s constant evaluator).
 slean-leanobj = { path = "../slean-leanobj" }
-slean-coverage = { path = "../slean-coverage", optional = true }
 # `slean repl` (src/repl) calls Lean's language processor (slean-elab's ports) directly; all
 # already linked through slean-frontend.
 lean-obj = { path = "../lean-obj" }
@@ -82,15 +80,6 @@ slean-runtime = [
     "slean-leanchecker/slean-runtime",
     "slean-leanir/slean-runtime",
     "slean-frontend/slean-runtime",
-]
-# Function coverage hooks for Lean's C compiled with -fsanitize-coverage (`cargo xtask slean
-# --coverage`): the oracle maps tests to the code they reach.
-coverage = [
-    "dep:slean-coverage",
-    "slean-lake/coverage",
-    "slean-leanexport/coverage",
-    "slean-leanchecker/coverage",
-    "slean-leanir/coverage",
 ]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
 memcheck = [

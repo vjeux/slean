@@ -37,12 +37,10 @@ slean-kcheck = { path = "../slean-kcheck" }
 slean-kernel = { path = "../slean-kernel" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
-slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.
 slean-runtime = ["slean-rt/lean-lib"]
-coverage = ["dep:slean-coverage"]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`), as for `slean-leanexport`:
 # `cargo xtask slean` builds every toolchain package with the same features.
 memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]

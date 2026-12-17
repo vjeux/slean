@@ -77,7 +77,6 @@ Module initialization: a module's own compiled initializer runs and, under spec 
 Decided by vjeux, Dec 8 ("do it"). Until every crate is migrated:
 - The porting crates' `unsafe` budgets are frozen at their Dec 8 counts and only go down; a crate that reaches 0 moves to the forbid list.
 - The legacy ports from the first attempt count as tier 1 until they are rewritten or deleted, by Dec 11.
-- `slean-coverage`, the development-only coverage instrumentation, is tier 1 and is not linked into slean.
 
 Dec 8, 2026.
 

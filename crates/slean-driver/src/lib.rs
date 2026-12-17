@@ -45,11 +45,6 @@ fn unsupported(reason: &str) -> ! {
     std::process::exit(2);
 }
 
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
-// when named.
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
 /// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/kcheck`, `bin/leantar` and `bin/leanmake`
 /// are links to `bin/lean`, and

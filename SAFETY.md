@@ -72,7 +72,6 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads, and the C library heap's trim after a heavy declaration |
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
-| `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
 <!-- tier1-crates:end -->
 
 ## 3. The safe core API

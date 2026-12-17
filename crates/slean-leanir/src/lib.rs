@@ -16,10 +16,6 @@ use slean_frontend as _;
 
 /// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s and `lake`'s).
 
-// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`).
-#[cfg(feature = "coverage")]
-use slean_coverage as _;
-
 #[cfg(slean_leanir_linked)]
 mod linked {
     use lean_obj::Obj;
