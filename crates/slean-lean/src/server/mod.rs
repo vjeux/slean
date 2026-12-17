@@ -23,9 +23,3 @@ pub mod derive_rpc_rt;
 pub mod library_suggestions_startup;
 pub mod options_startup;
 pub mod server_startup;
-
-/// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
-/// the interpreter finds them by name.
-pub fn entry_points() -> Vec<*const ()> {
-    Vec::new()
-}

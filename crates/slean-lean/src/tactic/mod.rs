@@ -23,13 +23,6 @@ slean_version::if_ge_4_37! {
     pub mod v437;
 }
 
-/// Every entry point of every port, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    let mut v = Vec::new();
-    v.extend(selftest::probes());
-    v
-}
-
 /// Builds every port's closed terms once (each module's `init`; a `ports.txt` `init` line runs it
 /// at module initialization once `export!` lands). The differential probes call it first.
 pub fn init_ports() {

@@ -1,7 +1,7 @@
 //! spec 016 FR67: `#[lean_export]`'s expansion — the `export!` port block lean-export-abi derives
 //! from the attribute's arguments and the function's signature, expanded as `export!` expands a
 //! generated one (its C entries, boxed and `_redArg` forms and slot), next to the function, with
-//! the slot's registration in lean-obj's registry; and `lean_ports!`, the crate's port-list lines
+//! the slot's entry in the binary's link section; and `lean_ports!`, the crate's port-list lines
 //! that name no function (read by xtask, expanded to nothing).
 
 use crate::export::{Port, expand_pending_named, expand_port};
@@ -25,20 +25,12 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {
+        // The slot's entry in the binary's link section (spec 016 FR26), as `export!`'s.
         let (tokens, _symbols, reg) = expand_port(&port, false)?;
-        let symbol = port.symbol().to_string();
         let reg = reg.unwrap_or_default();
         quote! {
             #tokens
-            fn __lean_export_register() {
-                #reg
-            }
-            ::lean_obj::lean_export_entry!(
-                __LEAN_EXPORT_ENTRY = ::lean_obj::lean_export::ExportEntry {
-                    symbol: #symbol,
-                    register: __lean_export_register,
-                }
-            );
+            #reg
         }
     };
     // Another Lean version's build (spec 036) takes its exports from its own generated glue.

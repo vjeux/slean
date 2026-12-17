@@ -15,11 +15,6 @@ pub fn entry_points() -> Vec<*const ()> {
     // generated glue: `cargo xtask abi-selftest`).
     v.extend(slean_lean::core::selftest::entry_points());
     v.extend(slean_lean::core::abi_selftest::entry_points());
-    // Lean.Environment, Lean.EnvExtension and Lean.ScopedEnvExtension on the safe API (slean-env,
-    // generated export! entries).
-    v.extend(slean_lean::exports::entry_points());
-    // Lean/Data and Lean/Util on the safe API (slean-data, generated export! entries).
-    v.extend(slean_lean::exports::entry_points());
     v.shrink_to_fit();
     v
 }

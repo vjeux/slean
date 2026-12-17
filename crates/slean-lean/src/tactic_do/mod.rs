@@ -25,8 +25,3 @@ slean_version::if_ge_4_36! {
 }
 /// Name and constant helpers (`tactic_do_name!`, `cexpr!`): exported macros, so not behind a version macro.
 pub mod util;
-
-/// The entry points of every port, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    Vec::new()
-}

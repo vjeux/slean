@@ -391,13 +391,6 @@ pub(crate) struct Port {
     hook: Option<(LitStr, Ident, bool)>,
 }
 
-impl Port {
-    /// The full form's C symbol.
-    pub(crate) fn symbol(&self) -> &Ident {
-        &self.symbol
-    }
-}
-
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
     let i: Ident = input.parse()?;
     if i != word {
@@ -1416,9 +1409,18 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             #conv
         }
     };
-    // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always registered.
+    // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always in the
+    // binary's entries (static data in a link section, spec 016 FR26).
+    // A block of its own, so that every entry's static can have the same name.
     let reg = quote! {
-        ::lean_obj::slot::register::<fn(#(#tys),*) -> #ret>(#sym, #f);
+        {
+            ::lean_obj::lean_export_entry!(
+                __SLOT_ENTRY = ::lean_obj::lean_export::ExportEntry {
+                    symbol: #sym,
+                    slot: &(#f as fn(#(#tys),*) -> #ret),
+                }
+            );
+        }
     };
     Some((def, reg))
 }
@@ -2215,8 +2217,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 meta: |builtin| unsafe { #meta_body };
             }
 
-            /// Every entry point of the module, referenced from the binary so the linker keeps them.
-            /// First registers the ports' Rust entries for `import!` sites (spec 016 FR26).
+            /// Every entry point of the module, referenced from the binary so the linker keeps them, and
+            /// its ports' Rust entries for `import!` sites (spec 016 FR26: static link-section data).
             pub fn entry_points() -> Vec<*const ()> {
                 #(#slot_regs)*
                 let mut v = forwarders();
@@ -2378,10 +2380,8 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
         }
         Export::EntryPoints(ms) => Ok(quote! {
             /// Every entry point of the crate's ported modules, referenced from the binary so the
-            /// linker keeps them. First registers the `#[lean_export]` functions' slots (spec 016
-            /// FR67), as each module's registers its ports'.
+            /// linker keeps them.
             pub fn entry_points() -> Vec<*const ()> {
-                ::lean_obj::lean_export::register();
                 let mut v = Vec::new();
                 #(v.extend(#ms::entry_points());)*
                 v

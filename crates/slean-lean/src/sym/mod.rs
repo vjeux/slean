@@ -68,10 +68,3 @@ pub mod sym_startup;
 pub mod synth_instance;
 pub mod trace_startup;
 pub mod util;
-
-/// The entry points of every port, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    let mut v = Vec::new();
-    v.extend(selftest::probes());
-    v
-}

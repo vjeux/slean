@@ -29,8 +29,3 @@ pub mod proj_fns;
 pub mod runtime;
 pub mod startup;
 pub mod to_level;
-
-/// Every port's exported symbols, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    Vec::new()
-}

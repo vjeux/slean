@@ -33,13 +33,26 @@ fn wide_entry(x: u16) -> u8 {
     x as u8
 }
 
+// The Rust entries, as a port's glue adds them to the binary.
+lean_obj::lean_export_entry!(
+    REGISTERED = lean_obj::lean_export::ExportEntry {
+        symbol: "slean_slot_test_registered",
+        slot: &(rust_entry as fn(u8) -> u8),
+    }
+);
+lean_obj::lean_export_entry!(
+    OTHER_SIGNATURE = lean_obj::lean_export::ExportEntry {
+        symbol: "slean_slot_test_other_signature",
+        slot: &(wide_entry as fn(u16) -> u8),
+    }
+);
+
 /// spec 016 FR26: an import whose symbol has a Rust entry of its slot signature calls it; one
-/// registered with another signature, or not at all, calls the C entry.
-/// spec 021 FR23: through the out-of-line registration and lookup.
+/// whose entry has another signature, or that has none, calls the C entry. The entries are static
+/// link-section data, indexed on the first lookup (nothing registers at startup).
+/// spec 021 FR23: through the out-of-line lookup.
 #[test]
 fn an_import_calls_the_registered_rust_entry() {
-    lean_obj::slot::register::<fn(u8) -> u8>("slean_slot_test_registered", rust_entry);
-    lean_obj::slot::register::<fn(u16) -> u8>("slean_slot_test_other_signature", wide_entry);
     assert_eq!(registered(1), 3, "the Rust entry");
     assert_eq!(registered(5), 7, "the cached Rust entry");
     assert_eq!(other_signature(1), 2, "another signature: the C entry");

@@ -75,14 +75,8 @@ mod linked {
 
     pub fn run() -> i32 {
         std::hint::black_box(slean_frontend::interpreter_entry_points());
-        std::hint::black_box(slean_frontend::meta_entry_points());
+        std::hint::black_box(slean_frontend::lean_entry_points());
         std::hint::black_box(slean_frontend::kernel_entry_points());
-        std::hint::black_box(slean_frontend::parser_entry_points());
-        std::hint::black_box(slean_frontend::tactic_entry_points());
-        std::hint::black_box(slean_frontend::meta_match_entry_points());
-        std::hint::black_box(slean_frontend::simp_entry_points());
-        std::hint::black_box(slean_frontend::compiler_entry_points());
-        std::hint::black_box(slean_frontend::elab_decl_entry_points());
         std::hint::black_box(slean_lake::entry_points());
         std::hint::black_box(slean_leanexport::entry_points());
         lean_obj::lean_main::run_lean_main(initialize, main)

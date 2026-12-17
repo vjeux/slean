@@ -130,13 +130,6 @@ pub mod options_startup;
 pub mod term;
 pub mod wrap_instance;
 
-/// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
-/// compiled code, which calls them, comes later on the link line).
-pub fn entry_points() -> Vec<*const ()> {
-    let mut v = level_params::hook_entries::entry_points();
-    v
-}
-
 /// The monad handles and their runtime operations, for `use crate::meta::prelude::*`.
 pub mod prelude {
     pub use crate::core::rt::core_m::{CoreM, CoreOps, CoreResult};

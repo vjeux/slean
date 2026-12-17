@@ -64,10 +64,3 @@ pub mod do_trace_startup;
 pub mod attr_startup;
 pub mod options_startup;
 pub mod trace_startup;
-
-/// Every port's exported symbols, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    let mut v = Vec::new();
-    v.extend(selftest::probes());
-    v
-}

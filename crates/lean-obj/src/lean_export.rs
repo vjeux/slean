@@ -1,22 +1,21 @@
-//! spec 016 FR67: the slot registrations `#[lean_export]` adds to the binary. Each attributed
-//! function's glue (expanded next to the function: its C entries, boxed and `_redArg` forms and
-//! slot) adds an [`ExportEntry`] to the `slean_exports` link section (Mach-O
-//! `__DATA,slean_exports`; PE/COFF pointers in `.slexp$a`..`.slexp$z`, as spec 035 FR11's
-//! builtins), whose `register` adds its slot to the registry `import!` sites look up (spec 016
-//! FR26). [`register`] runs them all once: every crate's `entry_points()` (export!'s, called at
-//! startup before Lean's initializers) and an import's first lookup call it. The C entries
-//! themselves are kept by the module tables that list their symbols (`keep [..]`).
+//! spec 016 FR26, FR67: the ports' Rust entries in the binary, for `import!` sites to call. Each
+//! port's glue (`export!`'s generated one and `#[lean_export]`'s alike: its C entries, boxed and
+//! `_redArg` forms and slot function) adds an [`ExportEntry`] to the `slean_exports` link section
+//! (Mach-O `__DATA,slean_exports`; PE/COFF pointers in `.slexp$a`..`.slexp$z`, as spec 035
+//! FR11's builtins): static data, so nothing runs at startup. `lean_obj::slot` indexes the section
+//! on an import's first lookup. The C entries themselves are kept by the module tables that list
+//! their symbols (`keep [..]`).
 
 #[cfg(windows)]
 use std::sync::OnceLock;
 
-/// One attributed function's registration.
+/// One port's Rust entry.
 #[derive(Clone, Copy, Debug)]
 pub struct ExportEntry {
     /// The full form's C symbol (empty for the section's sentinel).
     pub symbol: &'static str,
-    /// Registers the function's slot (spec 016 FR26).
-    pub register: fn(),
+    /// The port's slot function, of its symbol's slot signature (spec 016 FR26).
+    pub slot: &'static (dyn std::any::Any + Send + Sync),
 }
 
 /// Pointer wrapper placed in COFF `.slexp$m` on Windows (spec 035 FR11): every slot in `.slexp$a`
@@ -30,8 +29,8 @@ pub struct ExportEntryPtr(pub *const ExportEntry);
 // SAFETY: `ExportEntryPtr` points exclusively to immutable `'static ExportEntry` statics.
 unsafe impl Sync for ExportEntryPtr {}
 
-/// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the registry (a static in the
-/// `slean_exports` link section, kept by the linker).
+/// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the binary's entries (a static
+/// in the `slean_exports` link section, kept by the linker).
 #[macro_export]
 macro_rules! lean_export_entry {
     ($name:ident = $entry:expr) => {
@@ -53,14 +52,12 @@ macro_rules! lean_export_entry {
     };
 }
 
-fn no_slot() {}
-
 // The section exists even in a binary with no other entry (the linker defines its bounds only
 // then).
 lean_export_entry!(
     SENTINEL = ExportEntry {
         symbol: "",
-        register: no_slot,
+        slot: &(),
     }
 );
 
@@ -114,26 +111,13 @@ pub fn entries() -> &'static [ExportEntry] {
     }
 }
 
-/// Registers every attributed function's slot, once per process.
-pub fn register() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        for e in entries() {
-            (e.register)();
-        }
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// spec 016 FR67: the registry holds at least its sentinel, and registering twice runs each
-    /// entry once.
+    /// spec 016 FR67: the section holds at least its sentinel.
     #[test]
-    fn the_registry_is_readable_and_registers_once() {
+    fn the_entries_are_readable() {
         assert!(entries().iter().any(|e| e.symbol.is_empty()));
-        register();
-        register();
     }
 }

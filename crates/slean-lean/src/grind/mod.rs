@@ -142,11 +142,6 @@ slean_version::if_lt_4_37! { pub mod grind_trace_startup; }
 slean_version::if_lt_4_37! { pub mod options_startup; }
 }
 
-/// The entry points of every port, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    Vec::new()
-}
-
 /// The ports that still forward some entry points to the original: (module, real Rust entry
 /// points, required ones), for `slean --slean-ported`.
 pub fn port_status() -> Vec<(&'static str, usize, usize)> {

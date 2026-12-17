@@ -24,11 +24,6 @@ pub mod try_startup;
 /// module's attributes (one export block per module).
 pub use crate::parser::safe::tactic_doc as parser_tactic_doc;
 
-/// Every entry point of every port, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    Vec::new()
-}
-
 /// Builds every port's closed terms once (each module's `init`). The exports call it first.
 pub fn init_ports() {
     static ONCE: std::sync::Once = std::sync::Once::new();

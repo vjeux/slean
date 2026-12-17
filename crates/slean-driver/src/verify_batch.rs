@@ -618,23 +618,15 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
         .collect())
 }
 
-/// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
-/// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link.
+/// The ports' entry points, as `slean_frontend::lean_main_with` references them: each keeps its
+/// crate's code (and Rust-to-Rust slot entries, spec 016 FR26) in the link.
 pub(crate) fn link_ports() {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     std::hint::black_box(slean_frontend::compacted_region_entry_points());
     std::hint::black_box(slean_olean_abi::lean::entry_points());
     std::hint::black_box(slean_frontend::import_image_entry_points());
-    std::hint::black_box(slean_frontend::meta_entry_points());
+    std::hint::black_box(slean_frontend::lean_entry_points());
     std::hint::black_box(slean_frontend::kernel_entry_points());
-    std::hint::black_box(slean_frontend::legacy_entry_points());
-    std::hint::black_box(slean_frontend::parser_entry_points());
-    std::hint::black_box(slean_frontend::tactic_entry_points());
-    std::hint::black_box(slean_frontend::meta_match_entry_points());
-    std::hint::black_box(slean_frontend::simp_entry_points());
-    std::hint::black_box(slean_frontend::compiler_entry_points());
-    std::hint::black_box(slean_frontend::server_entry_points());
-    std::hint::black_box(slean_frontend::elab_decl_entry_points());
 }
 
 /// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and
