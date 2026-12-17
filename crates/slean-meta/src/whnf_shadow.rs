@@ -2454,52 +2454,59 @@ fn shadow_at(
         slean_env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
     };
-    // The arena and the decoder's records, kept between questions on one store.
-    let mut persist = PERSIST
-        .with(|p| p.borrow_mut().take())
-        .unwrap_or_else(|| Persist {
+    let mut too_big = false;
+    let mut was_kept = false;
+    let mut session_kept = false;
+    // The arena's own costs: entering it (until the question starts) and leaving it (timed
+    // only when counted: a promoted question is not, unless asked).
+    let timed = !matches!(want, Want::Native(_)) || native_stats_on();
+    let t_enter = timed.then(std::time::Instant::now);
+    let mut enter_ns = 0;
+    let mut t_exit = None;
+    // The arena and the decoder's records, kept between questions on one store, used in place
+    // (a question never starts another on its thread: one that would is skipped).
+    let outcome = PERSIST.with(|p| {
+        let Ok(mut g) = p.try_borrow_mut() else {
+            return Outcome::Skipped;
+        };
+        let Persist {
+            arena,
+            dec,
+            session,
+        } = g.get_or_insert_with(|| Persist {
             arena: Default::default(),
             dec: Dec::new(lctx.clone()),
             session: None,
         });
-    let Persist {
-        arena,
-        dec,
-        session,
-    } = &mut persist;
-    let mut too_big = false;
-    let mut was_kept = false;
-    let mut session_kept = false;
-    // The arena's own costs: entering it (until the question starts) and leaving it.
-    let t_enter = std::time::Instant::now();
-    let mut enter_ns = 0;
-    let mut t_exit = None;
-    let outcome = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-        &kenv,
-        &fallback,
-        arena,
-        ctx,
-        |chk, kept| {
-            enter_ns = t_enter.elapsed().as_nanos() as u64;
-            was_kept = kept;
-            if !kept {
-                *dec = Dec::new(lctx.clone());
-                *session = None;
-            }
-            let out = shadow_question(
-                chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples, obj_ns,
-            );
-            session_kept = chk.ctx.session_kept;
-            too_big =
-                chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
-            t_exit = Some(std::time::Instant::now());
-            out
-        },
-    );
+        let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+            &kenv,
+            &fallback,
+            arena,
+            ctx,
+            |chk, kept| {
+                enter_ns = t_enter.map_or(0, |t| t.elapsed().as_nanos() as u64);
+                was_kept = kept;
+                if !kept {
+                    *dec = Dec::new(lctx.clone());
+                    *session = None;
+                }
+                let out = shadow_question(
+                    chk, dec, session, class, input, want, &lctx, &mctx, &after, ngen, samples,
+                    obj_ns, timed,
+                );
+                session_kept = chk.ctx.session_kept;
+                too_big =
+                    chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+                t_exit = timed.then(std::time::Instant::now);
+                out
+            },
+        );
+        if too_big {
+            *g = None;
+        }
+        out
+    });
     let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
-    if !too_big {
-        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
-    }
     let (outcome, promotion) = match outcome {
         // Promoted questions are counted only when asked (`SLEAN_DEBUG=defeq-native-stats`).
         Outcome::Native { promotion, .. } if !native_stats_on() => return Some(promotion),
@@ -2655,9 +2662,10 @@ fn shadow_question(
     ngen: Option<(Name, u64)>,
     samples: bool,
     obj_ns: u64,
+    timed: bool,
 ) -> Outcome {
     let out = shadow_question_on(
-        chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples, obj_ns,
+        chk, dec, session, class, input, want, lctx, mctx, after, ngen, samples, obj_ns, timed,
     );
     if !chk.ctx.fvar_objs.is_empty() {
         give_back_fvars(chk, dec);
@@ -2680,12 +2688,15 @@ fn shadow_question_on(
     ngen: Option<(Name, u64)>,
     samples: bool,
     obj_ns: u64,
+    timed: bool,
 ) -> Outcome {
-    let t0 = std::time::Instant::now();
-    let lap = |i: usize, t: &mut std::time::Instant| {
-        let now = std::time::Instant::now();
-        SETUP_NS.with(|s| s.borrow_mut()[i] += (now - *t).as_nanos() as u64);
-        *t = now;
+    let t0 = timed.then(std::time::Instant::now);
+    let lap = |i: usize, t: &mut Option<std::time::Instant>| {
+        if let Some(t) = t {
+            let now = std::time::Instant::now();
+            SETUP_NS.with(|s| s.borrow_mut()[i] += (now - *t).as_nanos() as u64);
+            *t = now;
+        }
     };
     let mut t = t0;
     dec.begin(lctx.clone(), Some(mctx.clone()));
@@ -2764,7 +2775,7 @@ fn shadow_question_on(
     );
     // Meta's name generator before the call: the engine takes names where Meta does.
     let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
-        prefix: chk.ctx.name_id(&mut chk.st, &prefix),
+        prefix: dec.name_kept(&mut chk.st, prefix.as_obj()),
         idx,
     });
     // The context the engine starts from; with samples on, a copy for the rerun that shows the
@@ -2801,7 +2812,7 @@ fn shadow_question_on(
     chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
-    let decode_ns = t0.elapsed().as_nanos() as u64;
+    let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
     if let Want::Native(_) = want {
         // The native engine answers for Meta: its effects written back on `true`.
@@ -2817,7 +2828,11 @@ fn shadow_question_on(
         };
         return Outcome::Native {
             decode_ns,
-            native_ns: t1.elapsed().as_nanos() as u64,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
             promotion,
         };
     }
@@ -3677,6 +3692,15 @@ impl Dec {
             .or_insert_with(|| std::rc::Rc::new(l.iter().copied().collect()))
             .clone();
         (l, s)
+    }
+
+    /// [`Dec::name`] of a name no decoded term holds: the object is kept, so that its address
+    /// keeps naming it.
+    fn name_kept(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
+        if !self.names.contains_key(&n.addr()) {
+            self.roots.push(n.clone());
+        }
+        self.name(st, n)
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
