@@ -6,6 +6,8 @@
 
 pub mod crates;
 pub mod crates_apply;
+pub mod flatten;
+pub mod flatten_apply;
 pub mod hygiene;
 pub mod specs;
 
@@ -22,6 +24,10 @@ pub const USAGE: &str =
       every crate covered once, the collapsed dependency graph acyclic, one class (engine,
       port, tool) per new crate, proc-macro crates only together, one build script, no
       crate-level attribute a module can't carry; then the moves and rewrites it implies.
+  consolidate flatten [--plan FILE] [--apply] [--root DIR]
+      slean-lean's src/ laid out as upstream's src/Lean/ (each file in its Lean source's
+      directory, as its header names it; plans/flatten.toml places the rest): the table written
+      to plans/flatten.tsv. Deferred until after the multi-version branching.
   consolidate dead-code-allows [--apply] [--root DIR]
       Every `#[allow(dead_code)]` (and `dead_code` in longer allow lists) deleted, so that
       `cargo xtask dead-code --crate C --fix` deletes what the blankets hid.
@@ -61,6 +67,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|| root.join("xtask/src/consolidate/plans/crates.toml"));
             crates::run(&root, &plan, a.has("apply"))
+        }
+        "flatten" => {
+            a.check(&["plan", "apply", "root"])?;
+            let plan = a
+                .value("plan")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| root.join("xtask/src/consolidate/plans/flatten.toml"));
+            flatten::run(&root, &plan, a.has("apply"))
         }
         "dead-code-allows" => {
             a.check(&["apply", "root"])?;

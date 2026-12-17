@@ -1,0 +1,22 @@
+# slean-lean's src/ laid out as upstream's src/Lean/: `cargo xtask consolidate flatten`.
+# Files whose header names their Lean source go to that source's directory (snake_case); these
+# rules place the rest.
+
+krate = "slean-lean"
+
+# Deleted before the flatten runs (the overnight deletions).
+skip = ["gen"]
+
+# Second ports of Lean directories another tree already ports: sym/elab/pre_definition (the
+# kernel-perf track's Lean.Elab.PreDefinition) next to elab's inline pre_definition tree, and
+# tactic_do's two vc_gen trees (do_.rs and vc_gen.rs both declare one). Reconcile them by hand,
+# then drop them from this list.
+keep = ["sym/elab", "tactic_do"]
+
+[dirs]
+
+[place]
+# Modules an inline `mod x { … }` tree already holds at the header's place (elab's inline
+# pre_definition { structural { … } } and term): kept apart until those trees become directories.
+"meta/structural_find_rec_arg.rs" = "meta/structural_find_rec_arg.rs"
+"elab_decl/term.rs" = "elab/elab_decl_term.rs"
